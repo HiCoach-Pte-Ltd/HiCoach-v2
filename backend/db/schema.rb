@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_11_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_11_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -840,12 +840,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_150000) do
     t.datetime "settled_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "auto_renew", default: false, null: false
+    t.datetime "renew_notice_at"
+    t.datetime "renewed_at"
+    t.uuid "renewed_from_id"
     t.index ["coach_profile_id"], name: "index_package_purchases_on_coach_profile_id"
     t.index ["intent_id"], name: "index_package_purchases_on_intent_id", unique: true
     t.index ["package_id"], name: "index_package_purchases_on_package_id"
     t.index ["package_link_id"], name: "index_package_purchases_on_link_paid_once", unique: true, where: "((status)::text = 'paid'::text)"
     t.index ["package_link_id"], name: "index_package_purchases_on_package_link_id"
     t.index ["payer_id"], name: "index_package_purchases_on_payer_id"
+    t.index ["renewed_from_id"], name: "index_package_purchases_on_renewed_from_paid_once", unique: true, where: "((status)::text = 'paid'::text)"
     t.index ["sport_id"], name: "index_package_purchases_on_sport_id"
   end
 
@@ -1393,6 +1398,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_11_150000) do
   add_foreign_key "package_purchases", "coach_profiles"
   add_foreign_key "package_purchases", "package_links"
   add_foreign_key "package_purchases", "packages"
+  add_foreign_key "package_purchases", "package_purchases", column: "renewed_from_id"
   add_foreign_key "package_purchases", "sports"
   add_foreign_key "package_purchases", "users", column: "payer_id"
   add_foreign_key "packages", "coach_profiles"

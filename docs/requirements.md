@@ -373,6 +373,11 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
   - Telling the student: when they have 1 hour of credit left, the student is told that the package will renew and for how much, with a way to turn it off. After a renewal they are told what was charged.
   - A declined card: nothing is bought, auto-renew is turned off, and the student is emailed to buy again with another card. Lessons that no credit covers follow the usual rules.
   - A package the coach has deleted or paused doesn't renew, and the student is told (Decided, Joshua, 11 Dec 2026).
+  - Built 11 Dec 2026, with these details (Recommended, for Joshua to confirm):
+    - The box "Renew automatically" is on the package link page, under the price. The student turns it off with "Turn off" next to "Your 10 hours of tennis renews automatically." on their home page. Packages bought before this was built don't renew: their buyers never saw the box.
+    - A renewal is tried once. Besides a price rise, a change to the package's hours also asks the student first. A student who owes for a lesson or is stopped from booking isn't charged; they are told it didn't renew. Wherever the student is asked first, they get a link to buy it.
+    - A bank that wants the student to approve the renewal (3-D Secure) is treated like a declined card, because the student isn't there to approve it.
+    - Only a declined renewal is emailed, with a "Buy it again" link. The other notices are in the app.
 
 ### Recurring lessons
 

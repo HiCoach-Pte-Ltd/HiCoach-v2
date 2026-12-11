@@ -21,6 +21,10 @@ class PackagePurchase < ApplicationRecord
   belongs_to :payer, class_name: "User"
   has_one :credit_batch, dependent: :nullify
   has_many :coach_earnings, dependent: :nullify
+  # Auto-renew (Packages::Renew): the purchase this one renewed, and the latest try at renewing it.
+  belongs_to :renewed_from, class_name: "PackagePurchase", optional: true
+  has_one :renewal, -> { order(created_at: :desc) }, class_name: "PackagePurchase", foreign_key: :renewed_from_id,
+                                                    inverse_of: :renewed_from, dependent: :nullify
 
   validates :status, inclusion: { in: STATUSES }
   validates :payout, inclusion: { in: Package::PAYOUTS }

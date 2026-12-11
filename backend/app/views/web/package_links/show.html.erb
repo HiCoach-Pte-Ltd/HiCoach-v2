@@ -43,7 +43,7 @@
         <p class="web-intro"><%= @page.approve_line %></p>
         <p class="web-error" id="pay-error" role="alert" hidden></p>
         <div id="pay-form" class="web-card-form" hidden></div>
-        <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= @page.path %>">Approve with your bank</button>
+        <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>">Approve with your bank</button>
         <p class="web-hint web-center">Your card details go straight to Airwallex, the payment company HiCoach uses.
           HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
           cards.<% end %></p>
@@ -111,7 +111,7 @@
           button.addEventListener("click", function () {
             busy(true);
             say("");
-            send(path + "/setup")
+            send(path + "/setup", { auto_renew: button.getAttribute("data-auto-renew") })
               .then(function (j) { setup = j; return loadForm(); })
               .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
               .then(function () {
@@ -142,6 +142,11 @@
         <% if flash[:buy_error] %>
           <p class="web-error" role="alert"><%= flash[:buy_error] %></p>
         <% end %>
+        <label class="web-check">
+          <%= hidden_field_tag :auto_renew, "0", id: nil %>
+          <input type="checkbox" name="auto_renew" value="1" checked aria-describedby="auto-renew-hint"> <span>Renew automatically</span>
+        </label>
+        <p class="web-hint" id="auto-renew-hint"><%= @page.auto_renew_hint %></p>
         <% if @page.pays? %>
           <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>

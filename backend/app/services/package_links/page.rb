@@ -103,6 +103,12 @@ module PackageLinks
     def card_missing? = pays? && !@user.nil? && card.nil?
     def card_page = "/account/card?return_to=#{path}"
 
+    # Under "Renew automatically" (Packages::Renew).
+    def auto_renew_hint
+      "When your last hour is booked, we buy this package again at #{coach_first_name}'s price then. " \
+        "We tell you when you have 1 hour left. You can turn this off on your home page."
+    end
+
     def buy_button = pays? ? "Pay #{Copy.money(@package.price_cents)}" : "Get this package"
 
     # Under the button.

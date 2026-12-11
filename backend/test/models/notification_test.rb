@@ -11,7 +11,8 @@ class NotificationTest < ActiveSupport::TestCase
                     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings price_rise_kept lesson_hold_failed lesson_unpaid
                     lesson_needs_approval lesson_hold_lost lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
                     lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
-                    package_bought parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
+                    package_bought package_renews_soon package_renewed package_renewal_stopped package_renewal_declined
+                    parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
                     student_holiday_removed student_holiday_changed calendar_event_restored credit_extended lesson_changed_by_hicoach
                     student_weather_reported weather_report_accepted weather_report_declined
                     no_show_reported no_show_withdrawn no_show_accepted no_show_declined rain_before_lesson

@@ -62,6 +62,11 @@
               <% coach.credit_lines.each do |line| %>
                 <p class="web-hint"><%= line %></p>
               <% end %>
+              <% coach.renewals.each do |renewal| %>
+                <%= form_with url: renewal.off_path, method: :post do %>
+                  <p class="web-hint"><%= renewal.line %> <button type="submit" class="web-link-button">Turn off</button></p>
+                <% end %>
+              <% end %>
             </div>
           </div>
           <div class="web-coach-actions">

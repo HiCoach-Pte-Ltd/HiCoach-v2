@@ -22,6 +22,7 @@ module Web
     def show
       @page = PackageLinks::Page.new(@link, current_user, now: Time.current)
       @approve = flash[:package_approve].present?
+      @auto_renew = flash[:package_auto_renew] != "0"
     end
 
     # POST /p/:code/buy: the one click. The saved card pays, or on a site with payments off nothing does.
@@ -34,6 +35,7 @@ module Web
       # The bank wants to approve it with the student: the page then shows Airwallex's form.
       if e.code == "package_needs_approval"
         flash[:package_approve] = "1"
+        flash[:package_auto_renew] = auto_renew? ? "1" : "0"
       else
         flash[:buy_error] = e.message
       end
@@ -68,7 +70,10 @@ module Web
       %w[setup pay].include?(action_name) ? head(:not_found) : not_found
     end
 
-    def purchase = Packages::Buy.new(@link, current_user, now: Time.current)
+    def purchase = Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?)
+
+    # "Renew automatically" is checked unless the student unchecked it.
+    def auto_renew? = params[:auto_renew].to_s != "0"
 
     def page_path = "/p/#{@link.display_code}"
 
