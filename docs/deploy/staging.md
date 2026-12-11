@@ -65,18 +65,20 @@ gcloud artifacts repositories create hicoach --repository-format=docker --locati
 gcloud sql instances create hicoach-staging --database-version=POSTGRES_17 --edition=ENTERPRISE \
   --tier=db-f1-micro --region=$REGION --storage-size=10 --storage-auto-increase \
   --database-flags=max_connections=100
-DB_PASSWORD=$(openssl rand -hex 24)
-gcloud sql users create hicoach --instance=hicoach-staging --password="$DB_PASSWORD"
 
 # the keys, made here and kept in Secret Manager
 add_secret() { printf %s "$2" | gcloud secrets create "$1" --data-file=- --replication-policy=automatic; }
-add_secret staging-database-password "$DB_PASSWORD"
+add_secret staging-database-password "$(openssl rand -hex 24)"
 add_secret staging-secret-key-base "$(openssl rand -hex 64)"
 add_secret staging-devise-jwt-secret-key "$(openssl rand -hex 64)"
 add_secret staging-ar-primary-key "$(openssl rand -hex 16)"
 add_secret staging-ar-deterministic-key "$(openssl rand -hex 16)"
 add_secret staging-ar-key-derivation-salt "$(openssl rand -hex 16)"
 add_secret staging-sample-coach-password "$SAMPLE_PASSWORD"
+
+# the database user gets the password kept above, so running this again never changes it
+DB_PASSWORD=$(gcloud secrets versions access latest --secret=staging-database-password) && [ -n "$DB_PASSWORD" ] &&
+  gcloud sql users create hicoach --instance=hicoach-staging --password="$DB_PASSWORD"
 unset DB_PASSWORD SAMPLE_PASSWORD
 
 # the account the test backend runs as: it may reach the database and read the staging keys
@@ -104,7 +106,19 @@ gcloud iam service-accounts add-iam-policy-binding $DEPLOY_SA --role=roles/iam.w
 echo "Done. In GitHub, add the variable STAGING_DEPLOY_SERVICE_ACCOUNT = $DEPLOY_SA"
 ```
 
-If a line fails with "already exists", that part was done before; the rest still runs.
+If a line fails with "already exists", that part was done before; the rest still runs. Running the block
+again keeps every password and key as it was, including the sample coach's: a new one typed then is not
+saved.
+
+If the backend's log says `password authentication failed for user "hicoach"`, the database and the saved
+password no longer match. (On 11 Dec an older version of this block was run a second time: it gave the
+database a new password and could not save it, so the test backend was down until the saved one was put
+back.) This puts the saved one back, in Cloud Shell:
+
+```sh
+P=$(gcloud secrets versions access latest --secret=staging-database-password --project=hicoach-app) && [ -n "$P" ] &&
+  gcloud sql users set-password hicoach --instance=hicoach-staging --project=hicoach-app --password="$P"; unset P
+```
 
 ### 2. Add the coach site in Firebase
 
