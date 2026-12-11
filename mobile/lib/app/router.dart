@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/auth/session_controller.dart';
 import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
+import '../features/student_side/student_booking_screen.dart';
 import '../features/student_side/student_home_screen.dart';
 import '../features/student_side/student_lesson_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
@@ -85,6 +86,9 @@ abstract final class Routes {
 
   /// Asking the coach to move a lesson, from its page.
   static String studentMove(String id) => '/my/lessons/$id/move';
+
+  /// Booking a coach, by their address, from their card on Home.
+  static String studentBook(String slug) => '/my/coaches/$slug/book';
   static const studentMessages = '/my/messages';
   static const studentAccount = '/my/account';
 
@@ -382,6 +386,11 @@ GoRouter buildRouter({
         path: '/my/lessons/:id/move',
         builder: (_, state) =>
             StudentMoveScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/my/coaches/:slug/book',
+        builder: (_, state) =>
+            StudentBookingScreen(slug: state.pathParameters['slug']!),
       ),
       GoRoute(
         path: Routes.studentMessages,

@@ -8,7 +8,15 @@ import 'pressable.dart';
 import 'status_chip.dart' show HcDashedBorderPainter;
 
 /// How a [HcSlotChip] looks and whether it can be picked.
-enum SlotChipState { free, chosen, blocked }
+enum SlotChipState {
+  free,
+  chosen,
+  blocked,
+
+  /// Free, but not now: it overlaps a time already chosen, or as many as can
+  /// be asked for are chosen. Grey on Paper 2, not struck through.
+  off,
+}
 
 /// One start time to pick (design/system/project/components/SlotChip): free,
 /// chosen (a check and the word "Chosen") or blocked (dashed, the time struck
@@ -21,8 +29,10 @@ class HcSlotChip extends StatelessWidget {
     required this.time,
     required this.state,
     this.note,
+    this.freeNote,
     this.semanticLabel,
     this.onTap,
+    this.onTapBlocked,
   });
 
   /// "9:00 am".
@@ -32,11 +42,17 @@ class HcSlotChip extends StatelessWidget {
   /// The reason under a blocked time ("Priya Lim"); ignored when chosen.
   final String? note;
 
+  /// A word under a time that can be picked ("Busy for you").
+  final String? freeNote;
+
   /// What a screen reader says, "8:00 am, Priya Lim's lesson".
   final String? semanticLabel;
 
-  /// Null for a blocked chip.
+  /// Ignored on a blocked chip.
   final VoidCallback? onTap;
+
+  /// A blocked chip that says why it can't be had when tapped.
+  final VoidCallback? onTapBlocked;
 
   @override
   Widget build(BuildContext context) {
@@ -44,11 +60,16 @@ class HcSlotChip extends StatelessWidget {
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
     final blocked = state == SlotChipState.blocked;
     final chosen = state == SlotChipState.chosen;
-    final tap = blocked ? null : onTap;
+    final off = state == SlotChipState.off;
+    final tap = blocked
+        ? onTapBlocked
+        : off
+        ? null
+        : onTap;
     return Semantics(
       button: true,
       selected: chosen,
-      enabled: !blocked,
+      enabled: blocked ? tap != null : !off,
       label: semanticLabel ?? (chosen ? '$time, chosen' : time),
       excludeSemantics: true,
       onTap: tap,
@@ -66,7 +87,7 @@ class HcSlotChip extends StatelessWidget {
             ),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: blocked
+              color: blocked || off
                   ? c.paper2
                   : (chosen || pressed)
                   ? c.emerald50
@@ -90,7 +111,7 @@ class HcSlotChip extends StatelessWidget {
                   time,
                   textAlign: TextAlign.center,
                   style: HiCoachText.bodyStrong.copyWith(
-                    color: blocked ? c.grey : c.ink,
+                    color: blocked || off ? c.grey : c.ink,
                     decoration: blocked ? TextDecoration.lineThrough : null,
                     decorationColor: c.grey,
                   ),
@@ -114,9 +135,9 @@ class HcSlotChip extends StatelessWidget {
                       ),
                     ],
                   )
-                else if (blocked && note != null)
+                else if ((blocked ? note : freeNote) case final words?)
                   Text(
-                    note!,
+                    words,
                     textAlign: TextAlign.center,
                     style: HiCoachText.caption.copyWith(
                       color: c.grey,

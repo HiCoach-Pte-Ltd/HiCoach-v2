@@ -1,0 +1,822 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/day_strip.dart';
+import 'package:hi_coach/features/student_side/booking_models.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+import '../lesson/lesson_support.dart' show deepCopy;
+import '../links/links_test.dart' show typeIn;
+import '../places/place_field_test.dart' show pause, placesReply;
+
+// Booking a coach from Home (piece A6, the app's part), on the API's example
+// answers (docs/api/examples/student_booking*.json). The app shows the API's
+// words and sends what the person picked; it works out no price or sentence.
+
+const _booking = '/api/v1/student/coaches/daniel-reyes/booking';
+const _lessonId = '00000000-0000-4000-8000-000000000041';
+const _taken = "Daniel isn't free 7:30 to 8:30 am.";
+const _held =
+    'S\$80 is held on your card, not taken. Free to cancel until 24 hours '
+    'before.';
+const _cardUrl = 'https://hicoach.app/account/card?return_to=/daniel-reyes';
+
+Map<String, dynamic> _example(String name) =>
+    deepCopy(readExample('student_$name')) as Map<String, dynamic>;
+
+Map<String, dynamic> _start(
+  String label,
+  String from,
+  String to, {
+  bool free = true,
+  bool busy = false,
+  String? taken,
+}) => {
+  'label': label,
+  'starts_at': '2026-12-13T$from:00+08:00',
+  'ends_at': '2026-12-13T$to:00+08:00',
+  'free': free,
+  'span': 'Sun 13 Dec, $label',
+  'taken_line': taken,
+  'busy': busy,
+};
+
+/// The example screen at [minutes], with a morning and an evening on Sunday,
+/// a free Monday and a Tuesday with nothing free. [changes] go on top.
+Map<String, dynamic> _screen({
+  int minutes = 60,
+  Map<String, dynamic> changes = const {},
+}) {
+  final screen = _example('booking');
+  for (final l in screen['lengths'] as List) {
+    (l as Map)['current'] = l['minutes'] == minutes;
+  }
+  final sunday = (screen['days'] as List).first as Map<String, dynamic>;
+  sunday['parts'] = [
+    {
+      'name': 'Morning',
+      'starts': [
+        _start('7:00 am', '07:00', '08:00'),
+        _start('7:30 am', '07:30', '08:30', free: false, taken: _taken),
+      ],
+    },
+    {
+      'name': 'Evening',
+      'starts': [
+        _start('5:00 pm', '17:00', '18:00'),
+        _start('5:30 pm', '17:30', '18:30', busy: true),
+        _start('6:00 pm', '18:00', '19:00'),
+      ],
+    },
+  ];
+  screen['days'] = [
+    sunday,
+    {
+      'date': '2026-12-14',
+      'name': 'Mon',
+      'number': '14',
+      'label': 'Mon 14 Dec',
+      'free': true,
+      'parts': [
+        {
+          'name': 'Morning',
+          'starts': [
+            {
+              ..._start('9:00 am', '09:00', '10:00'),
+              'starts_at': '2026-12-14T09:00:00+08:00',
+              'ends_at': '2026-12-14T10:00:00+08:00',
+              'span': 'Mon 14 Dec, 9:00 to 10:00 am',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      'date': '2026-12-15',
+      'name': 'Tue',
+      'number': '15',
+      'label': 'Tue 15 Dec',
+      'free': false,
+      'parts': <Object>[],
+    },
+  ];
+  return {...screen, ...changes};
+}
+
+Map<String, dynamic> _details({bool weekly = false, String? money}) => {
+  ..._example('booking_details'),
+  if (!weekly) 'weekly': null,
+  'money_line': ?money,
+};
+
+/// What sending answers: one lesson, unless [several].
+Map<String, dynamic> _sent({bool several = false, Object? approve}) => {
+  ..._example('booking_sent'),
+  if (several) 'lesson': null,
+  'approve': approve,
+};
+
+class _FakeSharing implements Sharing {
+  final opened = <Uri>[];
+
+  @override
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// Lisa's phone, signed in. [reply] answers first; the examples the rest.
+TestApp _app({
+  ResponseBody? Function(RequestOptions)? reply,
+  Map<String, dynamic>? screen,
+  Map<String, dynamic>? details,
+  Sharing? sharing,
+}) => TestApp(
+  token: 'tok',
+  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
+  reply: (o) =>
+      reply?.call(o) ??
+      placesReply(o) ??
+      switch ((o.method, o.path)) {
+        (_, '/api/v1/me') => jsonReply(200, {
+          'user': userJson(sides: ['student']),
+        }),
+        (_, '/api/v1/student/home') => jsonReply(200, _example('home')),
+        (_, '/api/v1/student/lessons') => jsonReply(200, _example('lessons')),
+        ('GET', _booking) => jsonReply(
+          200,
+          screen ??
+              _screen(
+                minutes: int.tryParse('${o.queryParameters['length']}') ?? 60,
+              ),
+        ),
+        ('GET', '$_booking/details') => jsonReply(200, details ?? _details()),
+        ('POST', '$_booking/place') => jsonReply(200, {
+          'name': 'Kallang Tennis Centre',
+          'address': '52 Stadium Rd, Singapore',
+          'charge_cents': 2000,
+          'charge_line': 'Daniel adds S\$20 for the trip to this place.',
+        }),
+        ('POST', _booking) => jsonReply(200, _sent()),
+        (_, final p) when p.startsWith('/api/v1/student/lessons/') => jsonReply(
+          200,
+          _example('lesson'),
+        ),
+        _ => errorReply(404, 'not_found'),
+      },
+);
+
+void testPhone(String name, Future<void> Function(WidgetTester t) body) =>
+    testWidgets(name, (t) async {
+      t.view.physicalSize = const Size(390, 2000);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await body(t);
+    });
+
+/// Home, then "Book" on Daniel's card.
+Future<TestApp> _book(WidgetTester t, TestApp app) async {
+  await app.pump(t);
+  await _tap(t, find.widgetWithText(FilledButton, 'Book'));
+  return app;
+}
+
+Future<void> _tap(WidgetTester t, Finder f) async {
+  await t.ensureVisible(f);
+  await t.pumpAndSettle();
+  await t.tap(f);
+  await t.pumpAndSettle();
+}
+
+Future<void> _tapText(WidgetTester t, String text) => _tap(t, find.text(text));
+
+/// Picks [starts] on Sunday and goes on to the details.
+Future<void> _toDetails(
+  WidgetTester t, [
+  List<String> starts = const ['7:00 am'],
+]) async {
+  for (final s in starts) {
+    await _tapText(t, s);
+  }
+  await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+}
+
+Future<void> _ask(WidgetTester t) =>
+    _tap(t, find.widgetWithText(FilledButton, 'Ask Daniel'));
+
+List<RequestOptions> _requests(TestApp app, String method, String path) =>
+    app.requestsTo(method, path).toList();
+
+Map<String, dynamic> _lastBody(TestApp app) =>
+    _requests(app, 'POST', _booking).last.data as Map<String, dynamic>;
+
+/// The notice shown after sending stays a few seconds; let it go before the
+/// test ends.
+Future<void> _noticeGone(WidgetTester t) =>
+    t.pumpAndSettle(const Duration(seconds: 5));
+
+String _path(TestApp app) => app.container.read(routerProvider).state.uri.path;
+
+void main() {
+  test('the examples parse', () {
+    BookingScreen.fromJson(_example('booking'));
+    BookingDetails.fromJson(_example('booking_details'));
+    expect(BookingSent.fromJson(_example('booking_sent')).lessonId, _lessonId);
+  });
+
+  group('The times', () {
+    testPhone("open from Book on the coach's card, at the API's 1 h", (
+      t,
+    ) async {
+      final app = await _book(t, _app());
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
+      expect(_requests(app, 'GET', _booking).single.queryParameters, isEmpty);
+      expect(find.text('Book Daniel Reyes'), findsOneWidget);
+      expect(find.text('Tennis · S\$80 an hour'), findsOneWidget);
+      for (final word in ['Length', '30 min', '1 h', '1 h 30 min', '2 h']) {
+        expect(find.text(word), findsOneWidget, reason: word);
+      }
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Evening'), findsOneWidget);
+      expect(find.text('7:00 am'), findsOneWidget);
+      // Three days keep the width of three of seven, not the whole row.
+      expect(t.getSize(find.byType(HcDayStrip)).width, lessThan(390 / 2));
+      expect(find.text('Busy for you'), findsOneWidget);
+      // The price of one lesson of the length, before anything is picked.
+      expect(find.text('1 h, S\$80'), findsOneWidget);
+      expect(
+        t
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Next'))
+            .onPressed,
+        isNull,
+      );
+      // No dead button: the custom time comes with the next pull request.
+      expect(find.text('Custom time'), findsNothing);
+    });
+
+    testPhone('picking a length reads the screen again and clears the starts', (
+      t,
+    ) async {
+      final app = await _book(t, _app());
+      await _tapText(t, '7:00 am');
+      expect(find.text('Sun 13 Dec, 7:00 am'), findsOneWidget);
+      await _tapText(t, '1 h 30 min');
+      expect(
+        _requests(app, 'GET', _booking).last.queryParameters['length'],
+        '90',
+      );
+      expect(find.text('Sun 13 Dec, 7:00 am'), findsNothing);
+    });
+
+    testPhone('a taken start is crossed out and says why when tapped', (
+      t,
+    ) async {
+      await _book(t, _app());
+      expect(find.text(_taken), findsNothing);
+      await _tapText(t, '7:30 am');
+      expect(find.text(_taken), findsOneWidget);
+      expect(find.text('Sun 13 Dec, 7:30 am'), findsNothing);
+    });
+
+    testPhone('starts are picked and listed; one that overlaps can\'t be', (
+      t,
+    ) async {
+      await _book(t, _app());
+      await _tapText(t, '5:00 pm');
+      await _tapText(t, '5:30 pm');
+      await _tapText(t, '6:00 pm');
+      expect(find.text('Sun 13 Dec, 5:00 pm'), findsOneWidget);
+      expect(find.text('Sun 13 Dec, 5:30 pm'), findsNothing);
+      expect(find.text('Sun 13 Dec, 6:00 pm'), findsOneWidget);
+      // Tapped again, a start is let go.
+      await _tapText(t, '5:00 pm');
+      expect(find.text('Sun 13 Dec, 5:00 pm'), findsNothing);
+    });
+
+    testPhone('a day with no free start can\'t be picked; another day shows '
+        'its starts', (t) async {
+      await _book(t, _app());
+      await _tapText(t, '15');
+      expect(find.text('7:00 am'), findsOneWidget);
+      await _tapText(t, '14');
+      expect(find.text('9:00 am'), findsOneWidget);
+      expect(find.text('7:00 am'), findsNothing);
+    });
+
+    testPhone('none_line when nothing is free at the length', (t) async {
+      await _book(
+        t,
+        _app(
+          screen: _screen(
+            changes: {
+              'days': <Object>[],
+              'none_line': 'Daniel has no free time for 2 h.',
+            },
+          ),
+        ),
+      );
+      expect(find.text('Daniel has no free time for 2 h.'), findsOneWidget);
+    });
+
+    testPhone('a coach that takes no bookings: the line in place of the form', (
+      t,
+    ) async {
+      await _book(
+        t,
+        _app(
+          screen: _screen(
+            changes: {
+              'state': 'closed',
+              'state_line': "Daniel isn't taking bookings yet.",
+            },
+          ),
+        ),
+      );
+      expect(find.text("Daniel isn't taking bookings yet."), findsOneWidget);
+      expect(find.text('Next'), findsNothing);
+      expect(find.text('7:00 am'), findsNothing);
+    });
+
+    testPhone('no card yet: the button opens hicoach.app\'s card page', (
+      t,
+    ) async {
+      final sharing = _FakeSharing();
+      await _book(
+        t,
+        _app(
+          sharing: sharing,
+          screen: _screen(
+            changes: {
+              'state': 'card',
+              'state_line': 'Add a card before you book.',
+              'web_label': 'Add a card to book',
+              'web_url': _cardUrl,
+            },
+          ),
+        ),
+      );
+      expect(find.text('Add a card before you book.'), findsOneWidget);
+      await _tap(t, find.widgetWithText(FilledButton, 'Add a card to book'));
+      expect(sharing.opened, [Uri.parse(_cardUrl)]);
+    });
+
+    testPhone('loading, then failed with a way to try again', (t) async {
+      var fail = true;
+      final app = _app(
+        reply: (o) =>
+            o.method == 'GET' && o.path == _booking && fail ? offline(o) : null,
+      );
+      await app.pump(t);
+      final answer = Completer<void>();
+      app.adapter.hold = answer.future;
+      await t.tap(find.widgetWithText(FilledButton, 'Book'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+      answer.complete();
+      app.adapter.hold = null;
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          'Could not reach HiCoach. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+      fail = false;
+      await _tapText(t, 'Try again');
+      expect(find.text('7:00 am'), findsOneWidget);
+    });
+  });
+
+  group('The details', () {
+    testPhone("show the API's heading, rows and money line", (t) async {
+      final app = await _book(t, _app());
+      await _toDetails(t, ['7:00 am', '5:00 pm']);
+      final asked = _requests(app, 'GET', '$_booking/details').single;
+      expect(asked.queryParameters['times[]'], [
+        '2026-12-13T07:00:00+08:00',
+        '2026-12-13T17:00:00+08:00',
+      ]);
+      expect(asked.queryParameters['length'], '60');
+      expect(find.text('Wed 16 Dec, 7:00 am'), findsOneWidget);
+      expect(find.text('1 h of tennis with Daniel, S\$80'), findsOneWidget);
+      expect(find.text(_held), findsOneWidget);
+      for (final word in [
+        'Who is it for?',
+        'Me',
+        'Chloe',
+        'A new child',
+        'Repeat every week',
+        'Place',
+        'Agree with Daniel',
+        'Court booking',
+        'Not sure yet',
+        'Note',
+        'Add',
+      ]) {
+        expect(find.text(word), findsOneWidget, reason: word);
+      }
+    });
+
+    testPhone('the money line is read again as the request changes', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) =>
+              o.path == '$_booking/details' &&
+                  o.queryParameters['repeat'] == 'true'
+              ? jsonReply(
+                  200,
+                  _details(money: 'Free to cancel until 24 hours before.'),
+                )
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      expect(find.text(_held), findsOneWidget);
+      await _tapText(t, 'Repeat every week');
+      expect(
+        _requests(app, 'GET', '$_booking/details').last.queryParameters,
+        containsPair('repeat', 'true'),
+      );
+      expect(
+        find.text('Free to cancel until 24 hours before.'),
+        findsOneWidget,
+      );
+      expect(find.text(_held), findsNothing);
+    });
+
+    testPhone('the money line failed: said, with a way to try again', (
+      t,
+    ) async {
+      var fail = true;
+      await _book(
+        t,
+        _app(
+          reply: (o) => o.path == '$_booking/details' && fail
+              ? jsonReply(500, 'oops')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      expect(find.text("Couldn't load the price."), findsOneWidget);
+      expect(
+        t
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Ask Daniel'),
+            )
+            .onPressed,
+        isNull,
+      );
+      fail = false;
+      await _tapText(t, 'Try again');
+      expect(find.text(_held), findsOneWidget);
+    });
+
+    testPhone('the rows show what is set and it is sent', (t) async {
+      final app = await _book(t, _app());
+      await _toDetails(t);
+      await _tapText(t, 'Chloe');
+      await _tapText(t, 'Court booking');
+      expect(find.text('Who books the court?'), findsOneWidget);
+      await _tapText(t, 'Daniel books the court');
+      // One row is open at a time: the court row closes, saying what is set.
+      await _tapText(t, 'Note');
+      expect(find.text('Who books the court?'), findsNothing);
+      expect(find.text('Daniel books the court'), findsOneWidget);
+      await typeIn(t, 'Note for Daniel', 'Backhand please');
+      await t.pumpAndSettle();
+      expect(find.text('Backhand please'), findsNWidgets(2));
+      await _ask(t);
+      expect(_lastBody(app), {
+        'times': ['2026-12-13T07:00:00+08:00'],
+        'length': 60,
+        'repeat': false,
+        'learner_id': '00000000-0000-4000-8000-000000000031',
+        'court_booker': 'coach',
+        'note': 'Backhand please',
+      });
+    });
+
+    testPhone('a new child: name and birth year are sent', (t) async {
+      final app = await _book(t, _app());
+      await _toDetails(t);
+      await _tapText(t, 'A new child');
+      await typeIn(t, "New child's name", 'Ethan');
+      await _tapText(t, 'Choose a year');
+      await _tap(t, find.text('2025').last);
+      await _ask(t);
+      expect(_lastBody(app), containsPair('learner_id', 'new'));
+      expect(_lastBody(app), containsPair('child_name', 'Ethan'));
+      expect(_lastBody(app), containsPair('child_birth_year', 2025));
+    });
+
+    testPhone('a place picked from the suggestions, with its charge', (
+      t,
+    ) async {
+      final app = await _book(t, _app());
+      await _toDetails(t);
+      await _tapText(t, 'Place');
+      expect(find.text('Where?'), findsOneWidget);
+      await typeIn(t, 'Where?', 'kall');
+      await pause(t);
+      await _tapText(t, 'Kallang Tennis Centre');
+      final picked =
+          _requests(app, 'POST', '$_booking/place').single.data
+              as Map<String, dynamic>;
+      expect(
+        picked['ticket'],
+        startsWith('eyJfcmFpbHMiOnsiZGF0YSI6WyJDaElKa2FsbGFuZzAxIl19fQ'),
+      );
+      expect(
+        find.text('Daniel adds S\$20 for the trip to this place.'),
+        findsOneWidget,
+      );
+      final read = _requests(app, 'GET', '$_booking/details').last;
+      expect(read.queryParameters['place_ticket'], picked['ticket']);
+      expect(read.queryParameters['place_charge_cents'], '2000');
+      await _ask(t);
+      final body = _lastBody(app);
+      expect(body['location_name'], 'Kallang Tennis Centre');
+      expect(body['place_ticket'], picked['ticket']);
+      expect(body['place_charge_cents'], 2000);
+      expect(body['place_session'], picked['session']);
+    });
+
+    testPhone('Back goes to the times with the starts still picked', (t) async {
+      await _book(t, _app());
+      await _toDetails(t);
+      await _tap(t, find.byTooltip('Back'));
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Sun 13 Dec, 7:00 am'), findsOneWidget);
+    });
+  });
+
+  group('The weekly question', () {
+    testPhone('"Just this lesson" sends the one lesson', (t) async {
+      final app = await _book(t, _app(details: _details(weekly: true)));
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('Make this a weekly lesson?'), findsOneWidget);
+      expect(
+        find.text(
+          'Every Wednesday, 7:00 to 8:00 am, with Daniel, at S\$80 a lesson.',
+        ),
+        findsOneWidget,
+      );
+      expect(_requests(app, 'POST', _booking), isEmpty);
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Just this lesson'));
+      expect(_lastBody(app)['repeat'], false);
+      await _noticeGone(t);
+    });
+
+    testPhone('"Repeat every week" sends the weekly request', (t) async {
+      final app = await _book(t, _app(details: _details(weekly: true)));
+      await _toDetails(t);
+      await _ask(t);
+      await _tap(t, find.widgetWithText(FilledButton, 'Repeat every week'));
+      expect(_lastBody(app)['repeat'], true);
+      await _noticeGone(t);
+    });
+
+    testPhone('is not asked when the API has none to ask', (t) async {
+      final app = await _book(t, _app(details: _details()));
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('Make this a weekly lesson?'), findsNothing);
+      expect(_requests(app, 'POST', _booking), hasLength(1));
+    });
+  });
+
+  group('Sending', () {
+    testPhone("shows the notice and opens the lesson's page", (t) async {
+      final app = await _book(t, _app());
+      await _toDetails(t);
+      await _ask(t);
+      expect(
+        find.text(
+          "Daniel has your request. You'll be told when Daniel answers.",
+        ),
+        findsOneWidget,
+      );
+      expect(_path(app), Routes.studentLesson(_lessonId));
+    });
+
+    testPhone('several lessons open Lessons', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? jsonReply(200, _sent(several: true))
+              : null,
+        ),
+      );
+      await _toDetails(t, ['7:00 am', '5:00 pm']);
+      await _ask(t);
+      expect(_path(app), Routes.studentLessons);
+    });
+
+    testPhone('a hold the bank wants approved opens its page', (t) async {
+      final sharing = _FakeSharing();
+      const url = 'https://hicoach.app/account/pay/$_lessonId';
+      await _book(
+        t,
+        _app(
+          sharing: sharing,
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? jsonReply(
+                  200,
+                  _sent(
+                    approve: {
+                      'lesson_id': _lessonId,
+                      'line': 'Your bank wants to approve the S\$80 hold.',
+                      'web_url': url,
+                    },
+                  ),
+                )
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(sharing.opened, [Uri.parse(url)]);
+      expect(
+        find.textContaining('Your bank wants to approve the S\$80 hold.'),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('a start gone meanwhile: said on the times, read again', (
+      t,
+    ) async {
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(422, 'slot_not_offered')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('test message for slot_not_offered'), findsOneWidget);
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Sun 13 Dec, 7:00 am'), findsNothing);
+      expect(_requests(app, 'GET', _booking), hasLength(2));
+    });
+
+    testPhone("a new child's refusal is said under the child", (t) async {
+      await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(422, 'child_birth_year')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _tapText(t, 'A new child');
+      await _ask(t);
+      final message = find.text('test message for child_birth_year');
+      expect(message, findsOneWidget);
+      expect(
+        t.getTopLeft(message).dy,
+        lessThan(t.getTopLeft(find.text('Repeat every week')).dy),
+      );
+    });
+
+    testPhone("a place's refusal opens the place row and says it there", (
+      t,
+    ) async {
+      await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(422, 'place_pick')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('Where?'), findsOneWidget);
+      expect(find.text('test message for place_pick'), findsOneWidget);
+    });
+
+    testPhone('no card: the message, and hicoach.app\'s card page opens', (
+      t,
+    ) async {
+      final sharing = _FakeSharing();
+      await _book(
+        t,
+        _app(
+          sharing: sharing,
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? jsonReply(409, {
+                  'error': {
+                    'code': 'card_needed',
+                    'message': 'Add a card before you book.',
+                    'web_url': _cardUrl,
+                  },
+                })
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('Add a card before you book.'), findsOneWidget);
+      expect(sharing.opened, [Uri.parse(_cardUrl)]);
+    });
+
+    testPhone('any other refusal is said above the button', (t) async {
+      await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(409, 'book_asked_already')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('test message for book_asked_already'), findsOneWidget);
+      expect(find.text('Who is it for?'), findsOneWidget);
+    });
+
+    testPhone('sent again after a dropped connection, it is the same request', (
+      t,
+    ) async {
+      var drop = true;
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) {
+            if (o.method != 'POST' || o.path != _booking || !drop) return null;
+            drop = false;
+            return offline(o);
+          },
+        ),
+      );
+      await _toDetails(t);
+      await _tapText(t, 'Chloe');
+      await _tapText(t, 'Note');
+      await typeIn(t, 'Note for Daniel', 'Backhand');
+      await t.pumpAndSettle();
+      await _ask(t);
+      expect(
+        find.text(
+          'Could not reach HiCoach. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
+      await _ask(t);
+      final sends = _requests(app, 'POST', _booking);
+      expect(sends, hasLength(2));
+      expect(sends.last.data, sends.first.data);
+      expect(_path(app), Routes.studentLesson(_lessonId));
+    });
+  });
+
+  for (final scale in [1.3, 2.0]) {
+    testWidgets('the times and the details fit a small phone at ${scale}x '
+        'text', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = _app();
+      await app.pump(t);
+      await t.scrollUntilVisible(
+        find.widgetWithText(FilledButton, 'Book'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await _tap(t, find.widgetWithText(FilledButton, 'Book'));
+      expect(t.takeException(), isNull);
+      await t.scrollUntilVisible(
+        find.text('5:00 pm'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await _tapText(t, '5:00 pm');
+      await _tapText(t, '7:30 am');
+      expect(t.takeException(), isNull);
+      await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+      await _tapText(t, 'Court booking');
+      expect(t.takeException(), isNull);
+      await _tapText(t, 'Place');
+      await _tapText(t, 'A new child');
+      expect(t.takeException(), isNull);
+    });
+  }
+}
