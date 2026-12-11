@@ -12,8 +12,9 @@ module Student
     # One of the student's coaches: where to book and to message them, and the credit the student
     # has with them, a line for each sport ("3 h of tennis credit, expires 1 Oct").
     CoachCard = Data.define(:name, :first_name, :photo_url, :booking_path, :chat_path, :credit_lines, :renewals)
-    # A package of theirs that renews by itself, and where turning that off is sent.
-    Renewal = Data.define(:line, :off_path)
+    # A package of theirs and whether it renews by itself: the button turns that off or on (a form
+    # posted to path), or, with no saved card, takes them to add one (a link).
+    Renewal = Data.define(:line, :button, :path, :post)
 
     def initialize(user, now:)
       @user = user
@@ -253,12 +254,23 @@ module Student
       end
     end
 
-    # Their packages with this coach that renew by itself (Packages::Renew).
+    # Their packages with this coach that can still renew (Packages::Renew), with the switch for it.
+    # One that has been renewed shows as its renewal. Packages bought before auto-renew was built start
+    # off, and the student can turn them on here (Joshua, 11 Dec 2026).
     def renewals(coach)
-      PackagePurchase.paid.where(payer_id: @user.id, coach_profile_id: coach.id, auto_renew: true, renewed_at: nil)
-                     .includes(:sport).order(:paid_at).map do |purchase|
-        Renewal.new(line: "Your #{Copy.package_title(purchase.hours, purchase.sport.name)} renews automatically.",
-                    off_path: "/account/packages/#{purchase.id}/auto_renew_off")
+      PackagePurchase.paid.where(payer_id: @user.id, coach_profile_id: coach.id, renewed_at: nil)
+                     .includes(:sport, :package, :credit_batch).order(:paid_at)
+                     .select { PackageRenewals.can_renew?(_1, now: @now) }.map do |purchase|
+        title = Copy.package_title(purchase.hours, purchase.sport.name)
+        path = "/account/packages/#{purchase.id}/auto_renew"
+        if purchase.auto_renew
+          Renewal.new(line: "Your #{title} renews automatically.", button: "Turn off", path: "#{path}_off", post: true)
+        elsif @user.usable_card(Credits.today(@now))
+          Renewal.new(line: "Your #{title} doesn't renew automatically.", button: "Turn on", path: "#{path}_on", post: true)
+        else
+          Renewal.new(line: "Your #{title} doesn't renew automatically.", button: "Add a card to turn it on",
+                      path: "/account/card", post: false)
+        end
       end
     end
 

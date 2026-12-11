@@ -63,8 +63,12 @@
                 <p class="web-hint"><%= line %></p>
               <% end %>
               <% coach.renewals.each do |renewal| %>
-                <%= form_with url: renewal.off_path, method: :post do %>
-                  <p class="web-hint"><%= renewal.line %> <button type="submit" class="web-link-button">Turn off</button></p>
+                <% if renewal.post %>
+                  <%= form_with url: renewal.path, method: :post do %>
+                    <p class="web-hint"><%= renewal.line %> <button type="submit" class="web-link-button"><%= renewal.button %></button></p>
+                  <% end %>
+                <% else %>
+                  <p class="web-hint"><%= renewal.line %> <a class="web-change-link" href="<%= renewal.path %>"><%= renewal.button %></a></p>
                 <% end %>
               <% end %>
             </div>

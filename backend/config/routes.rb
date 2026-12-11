@@ -347,8 +347,10 @@ Rails.application.routes.draw do
     post "home/weeks/:id", to: "skipped_weeks#create"
     get "home/requests/:id", to: "home#weekly_request", as: :student_weekly_request_page
     post "home/requests/:id/take_back", to: "home#take_back_weekly"
-    # The card a student or parent pays with (only while payments are on).
+    # Turning a package's auto-renew off or on (Packages::Renew).
     post "account/packages/:id/auto_renew_off", to: "package_renewals#off"
+    post "account/packages/:id/auto_renew_on", to: "package_renewals#on"
+    # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page
     post "account/card/setup", to: "cards#setup"
     post "account/card", to: "cards#create"
