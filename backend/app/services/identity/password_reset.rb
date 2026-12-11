@@ -57,8 +57,17 @@ module Identity
       end
       raise Refused.new("invalid_code", WRONG_CODE) unless user
 
-      CodeMailer.password_changed(user).deliver_later if Emails.on? && !Emails.sample?(user)
+      tell(user)
       user
     end
+
+    # The "password was changed" email. The reset already stands, so a queue that can't take the
+    # email must not turn it into an error: the person is signed in, and the failure is logged.
+    def self.tell(user)
+      CodeMailer.password_changed(user).deliver_later if Emails.on? && !Emails.sample?(user)
+    rescue StandardError => e
+      Rails.logger.error("PasswordReset: the password-changed email wasn't queued (#{e.class})")
+    end
+    private_class_method :tell
   end
 end

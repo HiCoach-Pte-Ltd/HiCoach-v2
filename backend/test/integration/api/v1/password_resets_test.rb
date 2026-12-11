@@ -77,6 +77,17 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a reset stands and signs the person in when the password-changed email can't be queued" do
+    ask(DANIEL)
+    code = emailed_code
+    failing = Minitest::Mock.new
+    failing.expect(:deliver_later, nil) { raise ActiveRecord::ConnectionNotEstablished }
+    CodeMailer.stub(:password_changed, failing) { finish(code) }
+    assert_equal 201, response.status
+    assert response.parsed_body["token"].present?
+    assert signs_in?("new-horse-battery")
+  end
+
   test "after a reset the account's address is told the password was changed, with no code and no link" do
     ask(DANIEL)
     code = emailed_code
