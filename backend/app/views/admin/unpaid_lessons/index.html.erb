@@ -64,6 +64,7 @@
           <td>
             <%= case charge.paid_to
                 when "hicoach" then "To HiCoach, marked by #{charge.marked_paid_by&.name}"
+                when UnpaidCharge::NOBODY then "Not paid: let go after a disagreement, by #{charge.marked_paid_by&.name}"
                 when "coach" then "To the coach in person, marked by #{charge.marked_paid_by&.name}"
                 else "By card"
                 end %>

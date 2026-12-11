@@ -35,8 +35,9 @@ class Wallet {
   /// Withdrawals asked for and not paid yet, as one amount.
   final MoneyOnTheWay? onTheWay;
 
-  /// What a disputed payment left the coach owing, ready-made by the backend
-  /// ("You owe S$80 for a disputed payment. ..."); null when nothing is owed.
+  /// What a payment that went back to a student left the coach owing, ready-made
+  /// by the backend ("You owe S$80 for a payment that went back to a student.
+  /// ..."); null when nothing is owed.
   final String? owedLine;
 
   /// A line the API wants shown, such as that no money is sent on the test

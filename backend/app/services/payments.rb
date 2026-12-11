@@ -17,6 +17,12 @@
 #                              -> Hold: the amount set aside on the saved card, the student absent
 #   release(intent_id)         -> lets a hold go; nothing is taken
 #   capture(intent_id, amount_cents) -> takes the money from a hold: all of it or less
+#   create_refund(intent_id, amount_cents:, request_id:)
+#                              -> Refund: money sent back to the card a payment was taken from.
+#                                 request_id is HiCoach's own id for it. Raises RefundRefused when
+#                                 Airwallex won't make it.
+#   refund(id)                 -> Refund, as it stands now
+#   find_refund(intent_id, request_id) -> Refund or nil: the one made for a request whose answer was lost
 #   dispute(id)                -> Dispute: a student's dispute of a charge with their bank
 #   create_recipient(swift_code:, account_number:, account_name:)
 #                              -> Airwallex's id for a coach's bank account, saved there to pay out to.
@@ -58,12 +64,23 @@ module Payments
   class BankAccountRefused < StandardError; end
   # Airwallex won't make a transfer as asked.
   class PayoutRefused < StandardError; end
+  # Airwallex won't send money back to a card as asked.
+  class RefundRefused < StandardError; end
 
   # A transfer out of HiCoach's Airwallex account. state is Airwallex's word for where it stands;
   # status is what that means here: "sending", "paid" or "failed".
   Transfer = Data.define(:id, :status, :state, :failure_reason) do
     def self.of(id:, state:, failure_reason: nil)
       status = { "PAID" => "paid", "FAILED" => "failed", "CANCELLED" => "failed" }.fetch(state.to_s, "sending")
+      new(id: id, status: status, state: state.to_s, failure_reason: failure_reason)
+    end
+  end
+
+  # Money going back to a card. state is Airwallex's word for where it stands; status is what that
+  # means here: "sent", "done" (from ACCEPTED on, Airwallex counts it as completed) or "failed".
+  Refund = Data.define(:id, :status, :state, :failure_reason) do
+    def self.of(id:, state:, failure_reason: nil)
+      status = { "ACCEPTED" => "done", "SETTLED" => "done", "FAILED" => "failed" }.fetch(state.to_s, "sent")
       new(id: id, status: status, state: state.to_s, failure_reason: failure_reason)
     end
   end

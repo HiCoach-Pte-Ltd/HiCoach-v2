@@ -18,6 +18,7 @@ class CardPayment < ApplicationRecord
   belongs_to :payer, class_name: "User"
   belongs_to :payment_card
   has_many :card_disputes, dependent: :destroy
+  has_many :card_refunds, dependent: :destroy
 
   validates :status, inclusion: { in: STATUSES }
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
@@ -26,4 +27,7 @@ class CardPayment < ApplicationRecord
   scope :open, -> { where(status: OPEN_STATUSES) }
 
   def held? = status == "held"
+
+  # What HiCoach sent back to the card after a disagreement; one that failed is still to be sent again.
+  def refunded_cents = card_refunds.sum(&:amount_cents)
 end

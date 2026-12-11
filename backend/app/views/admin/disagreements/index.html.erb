@@ -1,10 +1,24 @@
 <% content_for :title, "Disagreements" %>
 <h1 class="admin-title">Disagreements</h1>
 <p class="admin-hint">Lessons a student or a coach disagrees about. Each side writes once, can add photos and PDFs
-  until you decide, and both read what you decide.
-  The coach's pay for the lesson stays pending until then. For now you can only leave a lesson as it is: giving the
-  money back, or charging the lesson after all, comes next.
+  until you decide, and both read what you decide. The coach's pay for the lesson stays pending until then.
+  You can leave a lesson as it is, give all or part of it back to the student, or charge a lesson that was cancelled
+  because the coach didn't show up. Money that goes back to a card comes off the coach's wallet in full, card fee included.
   <% unless @approver %>Only staff named to approve payouts can decide.<% end %></p>
+
+<% if @failed.any? %>
+  <h2 class="admin-subtitle">Refunds that didn't go through</h2>
+  <% @failed.each do |refund| %>
+    <section class="admin-card">
+      <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.lesson.payer.name %>'s card</strong>, for the lesson with
+        <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. It is already off the coach's wallet.</p>
+      <p class="admin-text"><%= refund.failure_reason %></p>
+      <% if @approver %>
+        <%= button_to "Send it again", refund_again_admin_disagreement_path(refund.lesson.disagreement), class: "admin-button" %>
+      <% end %>
+    </section>
+  <% end %>
+<% end %>
 
 <% if @open.empty? %>
   <p class="admin-empty">No open disagreements.</p>
@@ -36,12 +50,20 @@
     <% end %>
 
     <% if @approver %>
-      <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form" do %>
+      <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
+                    html: { onsubmit: "return confirm('Decide this? It is final, and both sides are told.')" } do %>
+        <% back = Disagreements::GiveBack.new(lesson, now: @now) %>
         <label class="admin-field">
-          <span class="admin-label">Why does it stay as it is? Both sides read this.</span>
+          <span class="admin-label">Decision</span>
+          <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now)),
+                         prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
+        </label>
+        <% if (note = back.problem || back.credit_note) %><p class="admin-muted"><%= note %></p><% end %>
+        <label class="admin-field">
+          <span class="admin-label">Why? Both sides read this.</span>
           <textarea name="decision" rows="3" required maxlength="<%= Disagreement::MAX_LENGTH %>"></textarea>
         </label>
-        <button type="submit" class="admin-button">Leave it as it is</button>
+        <button type="submit" class="admin-button">Decide</button>
       <% end %>
     <% end %>
   </section>
@@ -59,7 +81,7 @@
           <td><%= lesson.learner.name %></td>
           <td><%= lesson.coach_profile.user.name %></td>
           <td><%= disagreement.opened_by.name %>: <span class="admin-text"><%= disagreement.reason %></span></td>
-          <td>Stays as it is: <span class="admin-text"><%= disagreement.decision %></span></td>
+          <td><%= decided_words(disagreement) %>: <span class="admin-text"><%= disagreement.decision %></span></td>
           <td><%= sg_time(disagreement.decided_at) %>, <%= disagreement.decided_by.name %></td>
         </tr>
       <% end %>

@@ -1,13 +1,14 @@
 # Money a coach has earned, after fees, in integer cents. The wallet is these minus withdrawals.
 # A chargeback is an earning below zero, the disputed amount the student's bank took back, and
 # chargeback_returned puts it back when the dispute is won or dropped (Payments::Chargeback); both
-# belong to their CardDispute. Package money belongs to its PackagePurchase (Packages::Earn). A
-# class_charge is one student's payment for their place in a group class (GroupClassPlace).
+# belong to their CardDispute. A refund is below zero too: what HiCoach gave back to the student after
+# a disagreement (Disagreements::GiveBack). Package money belongs to its PackagePurchase (Packages::Earn).
+# A class_charge is one student's payment for their place in a group class (GroupClassPlace).
 class CoachEarning < ApplicationRecord
   include ForLessonOrClass
 
   SOURCES = %w[lesson_charge cancellation_charge class_charge package_upfront package_credit_used package_credit_expired chargeback
-               chargeback_returned].freeze
+               chargeback_returned refund].freeze
 
   belongs_to :coach_profile
   belongs_to :withdrawal, optional: true

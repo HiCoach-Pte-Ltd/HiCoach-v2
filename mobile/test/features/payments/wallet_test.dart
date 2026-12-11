@@ -294,9 +294,11 @@ void main() {
     expect(find.byKey(const ValueKey('wallet-withdraw')), findsNothing);
   });
 
-  testPhone('a wallet that owes for a disputed payment says so', (t) async {
+  testPhone('a wallet that owes for a payment that went back says so', (
+    t,
+  ) async {
     const owed =
-        r'You owe S$30 for a disputed payment. It comes off your next '
+        r'You owe S$30 for a payment that went back to a student. It comes off your next '
         "earnings, and you can withdraw again once it's cleared.";
     final json = _example('coach_wallet');
     json['available_cents'] = -3000;

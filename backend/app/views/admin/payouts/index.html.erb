@@ -33,7 +33,7 @@
           <% last = withdrawal.latest_payout %>
           <tr>
             <td><%= link_to withdrawal.coach_profile.user.name, admin_coach_path(withdrawal.coach_profile) %></td>
-            <td><%= Copy.money(withdrawal.amount_cents) %><% if withdrawal.reduced_cents.positive? %><br><span class="admin-muted">less <%= Copy.money(withdrawal.reduced_cents) %> for a disputed payment</span><% end %></td>
+            <td><%= Copy.money(withdrawal.amount_cents) %><% if withdrawal.reduced_cents.positive? %><br><span class="admin-muted">less <%= Copy.money(withdrawal.reduced_cents) %> for a payment that went back</span><% end %></td>
             <td><%= row.bank_account ? row.bank_account.line : "None yet" %></td>
             <td><%= sg_time(withdrawal.requested_at) %></td>
             <td>

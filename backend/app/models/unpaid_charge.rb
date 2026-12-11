@@ -12,12 +12,15 @@
 # - covered_at, covered_by: a staff member had HiCoach pay the coach while the payer still owes
 #   (decided 9 Dec 2026). The coach's earning is recorded then, and not again when the payer pays.
 # - paid_to, marked_paid_by: paid outside the app, as a staff member marked it: "hicoach" (for
-#   example by PayNow; the coach earns as usual) or "coach" (cash to the coach; no earning). Empty
-#   when it was paid by card.
+#   example by PayNow; the coach earns as usual) or "coach" (cash to the coach; no earning). "nobody":
+#   HiCoach decided a disagreement for the student, so it isn't owed any more
+#   (Disagreements::GiveBack). Empty when it was paid by card.
 class UnpaidCharge < ApplicationRecord
   include ForLessonOrClass
 
+  # The ways staff can mark it paid.
   PAID_TO = %w[hicoach coach].freeze
+  NOBODY = "nobody".freeze
 
   belongs_to :payer, class_name: "User"
   belongs_to :covered_by, class_name: "User", optional: true
@@ -26,7 +29,7 @@ class UnpaidCharge < ApplicationRecord
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validates :reason, presence: true
   validate :for_one_thing
-  validates :paid_to, inclusion: { in: PAID_TO }, allow_nil: true
+  validates :paid_to, inclusion: { in: [ *PAID_TO, NOBODY ] }, allow_nil: true
 
   scope :owing, -> { where(paid_at: nil) }
 

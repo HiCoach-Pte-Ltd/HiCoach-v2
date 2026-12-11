@@ -86,6 +86,7 @@ module Coach
         end
         return Money.new(state: :unpaid, cents: unpaid.amount_cents, note: note)
       end
+      return Money.new(state: :not_charged) if unpaid&.paid_to == UnpaidCharge::NOBODY
       if unpaid&.paid_to
         return Money.new(state: unpaid.paid_to == "coach" ? :paid_to_you : :paid_to_hicoach, cents: unpaid.amount_cents)
       end
