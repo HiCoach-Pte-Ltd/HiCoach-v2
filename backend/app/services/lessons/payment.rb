@@ -24,7 +24,11 @@ module Lessons
     # What the card would be charged: the price of the minutes credits don't cover and the distance
     # charge, raised to the minimum charge (Fees.charge_cents); 0 when credits cover the whole
     # lesson and it has no distance charge.
+    # For a booking that asks for a group class, the most a place in it can cost, as for a place in any
+    # class (GroupClasses::Price); credit doesn't pay for classes.
     def card_cents
+      return GroupClasses::Price.most_cents(lesson) if lesson.for_class?
+
       Fees.charge_cents(lesson_part_cents + surcharge_cents)
     end
 

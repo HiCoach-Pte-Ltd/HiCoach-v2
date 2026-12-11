@@ -7,7 +7,7 @@ module Coach
 
     # The lesson's own title, or "Tennis lesson".
     def self.title(lesson)
-      lesson.title.presence || "#{lesson.sport.name} lesson"
+      lesson.title.presence || "#{lesson.sport.name} #{lesson.for_class? ? 'group class' : 'lesson'}"
     end
 
     # How the lesson is paid, by its state (nil when nothing is paid):

@@ -212,6 +212,18 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_includes body["rows"].map { _1.values_at("label", "value") }, [ "Times", "Wed 16 Dec, 7:30 pm; Thu 17 Dec, 7:30 pm" ]
   end
 
+  test "a booking that asks for a group class says what each student pays, and isn't found once it is one" do
+    lesson = lisa_asks(class_rates: { "1" => 8000, "2" => 6000 })
+    rows = ask("lessons/#{lesson.id}")["rows"].to_h { _1.values_at("label", "value") }
+    assert_equal [ "Up to 2 students. You get a link to send your friends once Daniel accepts.",
+                   "Each student pays S$80 with 1 in the class or S$60 with 2.", nil ], rows.values_at("Class", "Price", "Distance charge")
+
+    lesson.update_column(:status, "class_made")
+    get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
+    assert_response :not_found
+    assert_empty ask("home")["waiting_for_coach"]
+  end
+
   test "Tom sees Chloe's lesson that Lisa booked, and who pays" do
     tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
     ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: Time.current), tom, now: Time.current)

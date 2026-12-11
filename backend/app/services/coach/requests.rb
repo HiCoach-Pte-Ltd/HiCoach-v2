@@ -73,7 +73,8 @@ module Coach
     # give its series, limited to those it covers (Series::Occurrences.for_change); else nil.
     # change: what a series change changes ({scope, until_on, line}), else nil.
     # times: a reschedule request's or a booking's times when it offers several
-    # (RescheduleRequest::OfferedTime), else nil. request: the RescheduleRequest, or the booking's Lesson.
+    # (RescheduleRequest::OfferedTime), else nil. request: the RescheduleRequest, the booking's Lesson or
+    # the RecurringSeries.
     Entry = Struct.new(:kind, :id, :made_at, :learner, :starts_at, :ends_at, :card, :note, :series, :occurrences, :change,
                        :times, :request, keyword_init: true)
 
@@ -169,7 +170,7 @@ module Coach
         card = LessonCard.for_series(series, now: @now)
         Entry.new(kind: "series", id: series.id, made_at: series.created_at, learner: series.learner,
                   starts_at: series.first_starts_at, ends_at: series.first_starts_at + series.duration_minutes.minutes,
-                  card: card, note: series.student_note_for_coach, series: card[:series],
+                  card: card, note: series.student_note_for_coach, series: card[:series], request: series,
                   occurrences: Series::Occurrences.new(series))
       end
     end
@@ -209,7 +210,7 @@ module Coach
     def present(entry, all)
       { kind: entry.kind, id: entry.id, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
         student_note: entry.note.presence, series: entry.series, change: entry.change, times: times(entry),
-        make_up_line: make_up_line(entry), also_requested_by: also_requested_by(entry, all) }
+        make_up_line: make_up_line(entry), class_lines: class_lines(entry), also_requested_by: also_requested_by(entry, all) }
     end
 
     # For a booking in place of a skipped week: "Instead of Chloe's Sat 26 Dec lesson, which was
@@ -219,6 +220,12 @@ module Coach
       return unless lesson&.make_up?
 
       "Instead of #{entry.learner.name}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
+    end
+
+    # For a booking or a weekly request that asks for a group class: its size, what each student pays and
+    # what the coach earns (GroupClasses::AskedFor); empty for any other request.
+    def class_lines(entry)
+      entry.kind != "reschedule" && entry.request.for_class? ? ::GroupClasses::AskedFor.coach_lines(entry.request) : []
     end
 
     # The times a reschedule request, or a booking, offers when there are several, earliest first, each

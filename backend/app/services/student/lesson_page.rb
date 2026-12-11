@@ -34,6 +34,7 @@ module Student
       when "completed" then "Completed"
       when "cancelled" then "Cancelled"
       when "declined" then "Not booked"
+      when "class_made" then "Booked"
       end
     end
 
@@ -128,8 +129,11 @@ module Student
       "We can't hold the payment for this lesson any more. #{next_step}"
     end
 
-    # A lesson link still waiting for the student is confirmed on its own page.
+    # A lesson link still waiting for the student is confirmed on its own page, and a booking that became
+    # a group class has the class's.
     def link_path
+      return "/g/#{@lesson.group_class.shared_code}" if @lesson.status == "class_made"
+
       link = @lesson.lesson_link || @lesson.recurring_series&.lesson_link
       "/l/#{link.display_code}" if link && @lesson.status == "waiting_for_student"
     end
@@ -214,10 +218,16 @@ module Student
         ([ "Court", court_line ] if court_line),
         ([ "For", @lesson.learner.name ] if @lesson.learner.user_id != @user.id),
         ([ "Paid by", other_payer.name ] if other_payer),
-        [ "Price", Copy.money(@lesson.price_cents) ],
-        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?),
+        *price_rows,
         ([ "Payment", payment_line ] if payment_line)
       ].compact
+    end
+
+    def price_rows
+      return GroupClasses::AskedFor.student_rows(@lesson, coach_first_name) if @lesson.for_class?
+
+      [ [ "Price", Copy.money(@lesson.price_cents) ],
+        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?) ]
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence

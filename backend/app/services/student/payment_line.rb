@@ -79,8 +79,12 @@ module Student
 
     def cancelled? = @subject.status == "cancelled" || (!lesson? && @subject.group_class.status == "cancelled")
 
-    # A lesson that went ahead, or a cancellation that is charged.
-    def to_pay? = cancelled? ? lesson? && @subject.cancellation&.charged? : true
+    # A lesson or class that went ahead, or a cancellation that is charged.
+    def to_pay?
+      return @subject.to_pay? unless lesson?
+
+      @subject.status == "cancelled" ? @subject.cancellation&.charged? : true
+    end
 
     # Ended a moment ago, or waiting for the coach's answer to a report: the charge comes after.
     def still_to_charge?

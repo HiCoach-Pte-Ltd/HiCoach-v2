@@ -11,7 +11,7 @@ module GroupClasses
       raise Requests::Refused.new("link_sport", Copy.refusal("link_sport")) unless sport
 
       coach_sport = coach_profile.coach_sports.find_by!(sport: sport)
-      last = coach_profile.group_classes.where(sport: sport).order(created_at: :desc).first
+      last = coach_profile.group_classes.where(sport: sport, started_by_id: nil).order(created_at: :desc).first
       usual = UsualRates.for(coach_sport)
       capacity = usual ? usual.largest : last&.capacity
       rates = usual || last&.rate_card || Rates.new(1 => hourly_rate(coach_sport))

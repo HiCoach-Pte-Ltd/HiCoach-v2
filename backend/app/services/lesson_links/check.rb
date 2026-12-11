@@ -55,6 +55,9 @@ module LessonLinks
         ends_on: (ends_on&.iso8601 unless refusal) }
     end
 
+    # Why the time can't be had, {code:, message:}, or nil.
+    def refusal = refusal_or_skipped_weeks([])
+
     # The weeks a series link makes lessons for now: the first 4 whose time is free (Create).
     def free_weeks
       weeks.select { free?(_1) }

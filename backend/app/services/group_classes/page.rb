@@ -67,14 +67,14 @@ module GroupClasses
         full: "This class is full",
         started: "This class has started",
         taken: "This time has been taken",
-        cancelled: @group_class.cancelled_reason == "too_few" ? "This class isn't going ahead" : "#{coach_first_name} cancelled this class"
+        cancelled: cancelled_title
       }.fetch(state)
     end
 
     # The sentence under the title, or nil.
     def intro
       {
-        joined: [ "#{coach_first_name} has been told.", joined_line, guest_line, away_line ].compact.join(" "),
+        joined: [ (mine? ? "You started this class." : "#{coach_first_name} has been told."), joined_line, guest_line, away_line ].compact.join(" "),
         waiting: "You're told when a place opens.",
         full: full_intro,
         started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
@@ -91,7 +91,10 @@ module GroupClasses
     #             while cancelling is free
     #   choices   [[scope, button]]: this_class and, for a weekly class, every_week
     #   monthly   they pay monthly, so cancelling says nothing about being charged
-    MyLearner = Data.define(:id, :name, :button, :question, :note, :cost, :choices, :monthly)
+    #   starter   they started the class, so cancelling it cancels it for everyone
+    MyLearner = Data.define(:id, :name, :button, :question, :note, :cost, :choices, :monthly, :starter) do
+      def initialize(starter: false, **) = super
+    end
 
     # The learners this account can cancel a place for, its own first: empty once the class has
     # started or isn't open.
@@ -104,6 +107,8 @@ module GroupClasses
 
     # Under the choices in the pop-up.
     def leave_line(learner)
+      return "#{learner.cost ? 'Nobody else pays.' : 'Nobody is charged.'} #{coach_first_name} and everyone in the class are told." if learner.starter
+
       "#{"You aren't charged for cancelling. " unless learner.cost || learner.monthly}#{coach_first_name} is told."
     end
 
@@ -212,7 +217,10 @@ module GroupClasses
 
     # "2 students: S$90 each (S$60 an hour)", one line per class size.
     def price_lines
-      rates.map { "#{_1[:label]}: #{_1[:price]} each (#{_1[:hourly_rate]} an hour)" }
+      rates.map do |row|
+        distance = " and #{Copy.money(Price.share(@group_class.surcharge_cents, row[:students]))} for the distance" if @group_class.surcharge_cents.positive?
+        "#{row[:label]}: #{row[:price]} each (#{row[:hourly_rate]} an hour#{distance})"
+      end
     end
 
     # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
@@ -220,13 +228,13 @@ module GroupClasses
     # S$40 to S$90, by how many are in the class.".
     def price_line = "#{class_price_line}#{" Or pay #{monthly_price}." if monthly_price}"
 
-    def class_price_line
-      low, high = rates.map { _1[:price_cents] }.minmax
-      return "Each student pays #{Copy.money(low)}." if low == high
-      return "Each student pays #{Copy.money(low)} to #{Copy.money(high)}, by how many are in the class." if rates.size > 4
+    def class_price_line = Price.line(rates)
 
-      sizes = rates.each_with_index.map { |rate, i| "#{rate[:price]} with #{rate[:students]}#{' in the class' if i.zero?}" }
-      "Each student pays #{sizes.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')}."
+    # "Daniel adds a S$20 distance charge for this place, split among the students.", or nil.
+    def distance_line
+      return unless @group_class.surcharge_cents.positive?
+
+      "#{coach_first_name} adds a #{Copy.money(@group_class.surcharge_cents)} distance charge for this place, split among the students."
     end
 
     def price_note
@@ -478,6 +486,7 @@ module GroupClasses
     def my_learner(learner, place)
       member = my_members.find { _1.learner_id == learner.id }
       return my_monthly_learner(member, place) if member&.pays_monthly
+      return my_started_learner(learner, place) if learner.id == @group_class.started_by_id
 
       own = learner.user_id == @user.id
       whose = own ? "your" : "#{Copy.first_name(learner.name)}'s"
@@ -498,6 +507,23 @@ module GroupClasses
         end
       MyLearner.new(id: learner.id, name: learner.name, button: "Cancel #{whose} place", question: question, note: note, cost: cost(place),
                     choices: choices, monthly: false)
+    end
+
+    # The same for the one who started the class: what they cancel is cancelled for everyone.
+    def my_started_learner(learner, place)
+      day = Copy.day(@group_class.starts_at)
+      question, note, choices =
+        if @series.nil?
+          [ "Cancel this class?", "You started it, so it's cancelled for everyone.", [ [ "this_class", "Yes, cancel the class" ] ] ]
+        elsif place
+          [ "Do you want to cancel just this class, or the entire series?",
+            "You started it, so it's cancelled for everyone. Just this class is #{day}. The entire series is every #{@series.weekday_name} from then on.",
+            [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ]
+        else
+          [ "Cancel the entire series?", "You started it, so it's cancelled for everyone.", [ [ "every_week", "Yes, cancel the entire series" ] ] ]
+        end
+      MyLearner.new(id: learner.id, name: learner.name, button: "Cancel the class", question: question, note: note, cost: cost(place),
+                    choices: choices, monthly: false, starter: true)
     end
 
     # The same for someone who pays monthly: they give up one class, or stop paying. nil when they have
@@ -560,7 +586,30 @@ module GroupClasses
         "#{away.one? ? 'keeps' : 'keep'} the weeks after it."
     end
 
+    # Whether one of this account's learners started the class.
+    def mine? = my_names.any? && (my_places + my_members).any? { _1.learner_id == @group_class.started_by_id }
+
+    def cancelled_title
+      case @group_class.cancelled_reason
+      when "too_few" then "This class isn't going ahead"
+      when "starter" then "This class is cancelled"
+      else "#{coach_first_name} cancelled this class"
+      end
+    end
+
+    # "Priya, who started the class, cancelled it. You pay nothing.", or for the one who did: "You cancelled
+    # this class on Tue 15 Dec. You pay S$50 for your place, because it was late."
+    def starter_cancelled_intro
+      place = @user && Family.places(@user).find_by(group_class: @group_class, learner_id: @group_class.started_by_id)
+      return "#{Copy.first_name(@group_class.started_by.name)}, who started the class, cancelled it. You pay nothing." unless place
+
+      "You cancelled this class on #{Copy.day(@group_class.cancelled_at)}. " +
+        (place.late? ? "It was late, so #{Copy.money(place.late_charge_cents)} is paid for the place. Nobody else pays." : "Nobody is charged.")
+    end
+
     def cancelled_intro
+      return starter_cancelled_intro if @group_class.cancelled_reason == "starter"
+
       ask = "#{month_back_line}Ask #{coach_first_name} if another class is coming up."
       case @group_class.cancelled_reason
       when "too_few"
@@ -660,8 +709,7 @@ module GroupClasses
     end
 
     def rates
-      @rates ||= @group_class.rate_card.rows(from: @group_class.min_students, up_to: @group_class.capacity,
-                                             minutes: @group_class.duration_minutes)
+      @rates ||= Price.rows(@group_class)
     end
 
     # "S$75 to S$90 each", or "S$90 each" when every size pays the same.

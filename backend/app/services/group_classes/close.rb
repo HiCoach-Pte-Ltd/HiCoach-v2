@@ -11,13 +11,14 @@ module GroupClasses
     # every_week: the classes are every class still to come of a weekly class the coach cancelled.
     # detail: why the coach can't make it (Cancellation::DETAILS), and note: the coach's own words;
     # both optional, kept on each class and sent to the students.
+    # except: the places of the student who started the class and cancelled it, who isn't told.
     # Returns the names of the payers told, in the order they joined.
-    def self.call(classes, reason:, now:, every_week: false, note: nil, detail: nil)
+    def self.call(classes, reason:, now:, every_week: false, note: nil, detail: nil, except: [])
       classes = classes.select { _1.status == "open" }.sort_by(&:starts_at)
       return [] if classes.empty?
 
       WaitingList.close(classes, reason: reason, every_week: every_week, now: now)
-      places = GroupClassPlace.paid_for.where(group_class_id: classes.map(&:id)).includes(:learner, :payer)
+      places = GroupClassPlace.paid_for.where(group_class_id: classes.map(&:id)).where.not(id: except).includes(:learner, :payer)
                               .order(:created_at, :id).to_a
       classes.each do |group_class|
         group_class.update!(status: "cancelled", cancelled_reason: reason, cancelled_detail: detail, cancelled_note: note, cancelled_at: now)
