@@ -1,0 +1,88 @@
+module Api
+  module V1
+    module Student
+      # Booking a coach from the app (piece A6): the same services and words as hicoach.app's booking page
+      # (Web::BookingPagesController). The coach is found by their address; an unknown one, or the login's
+      # own, is "not found". Trying custom times and asking for the details step are each counted on their
+      # own, as on the website, so neither stops the booking itself.
+      class BookingsController < StudentController
+        before_action :find_coach
+        before_action -> { ::Student::App::Booking.check_open!(page) }, only: %i[custom details place]
+        rescue_from ::Requests::Refused, with: :refused
+
+        # GET /api/v1/student/coaches/:slug/booking {length}
+        def show
+          render json: ::Student::App::Booking.screen(page)
+        end
+
+        # GET /api/v1/student/coaches/:slug/booking/custom {day, starts, minutes}
+        def custom
+          raise ::Requests::Refused.new("book_custom_off", Copy.refusal("book_custom_off")) unless @coach.custom_times
+
+          time = ::Student::CustomTimePage.new(@coach, current_user, now: Time.current, day: params[:day], starts: params[:starts], minutes: params[:minutes])
+          render json: ::Student::App::Booking.custom(time)
+        end
+
+        # GET /api/v1/student/coaches/:slug/booking/details {as POST, but who it is for and the place's words}
+        def details
+          render json: ::Student::App::Booking.details(page, book, repeat: book_repeat?, custom: custom_param, class_size: params[:class_size])
+        end
+
+        # POST /api/v1/student/coaches/:slug/booking/place {ticket, session}: the place picked, with the
+        # coach's distance charge for it, before asking. Nothing is saved.
+        def place
+          pick = ::Places::Chosen.read(@coach, params[:ticket], now: Time.current, session: params[:session])
+          render json: { name: pick.name, address: pick.place.address, charge_cents: pick.quote.cents,
+                         charge_line: Copy.surcharge_booking_line(@coach, pick.quote, classes: ::Student::BookingPage.classes?(@coach)) }
+        end
+
+        # POST /api/v1/student/coaches/:slug/booking: the website's form, as JSON.
+        def create
+          result = book(learner_id: params[:learner_id], child_name: params[:child_name], child_birth_year: params[:child_birth_year],
+                        location_name: params[:location_name], court_booker: params[:court_booker], note: params[:note],
+                        place_session: params[:place_session], location_detail: params[:location_detail], again: true).call
+          render json: ::Student::App::Booking.sent(result, @coach, current_user, now: Time.current)
+        end
+
+        private
+
+        def find_coach
+          @coach = CoachProfile.find_by(slug: params[:coach_slug]) || CoachProfileOldSlug.find_by(slug: params[:coach_slug])&.coach_profile
+          not_found if @coach.nil? || @coach.user_id == current_user.id
+        end
+
+        def page = @page ||= ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
+
+        def book(**more)
+          ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: Time.current, custom: custom_param,
+                                                     sport_id: params[:sport_id], repeat: book_repeat?, class_size: params[:class_size],
+                                                     place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents], **more)
+        end
+
+        def book_repeat? = ActiveModel::Type::Boolean.new.cast(params[:repeat]) || false
+
+        # A custom time as Requests::Book reads it; nil when there is none.
+        def custom_param
+          { day: params[:day], starts: params[:starts], minutes: params[:minutes] } if params.key?(:day)
+        end
+
+        # A Time for each start sent, nil for one that can't be read (Book refuses it).
+        def times_param
+          Array(params[:times]).first(50).map do |value|
+            Time.zone.iso8601(value) if value.is_a?(String)
+          rescue ArgumentError
+            nil
+          end
+        end
+
+        def rate_count = action_name.presence_in(%w[custom details])
+
+        # A card is needed first, or a lesson is unpaid: web_url opens hicoach.app's card page until the app has one.
+        def refused(error)
+          web_url = (::Student::App::Booking.card_url(@coach) if %w[card_needed payment_owed].include?(error.code))
+          render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status
+        end
+      end
+    end
+  end
+end

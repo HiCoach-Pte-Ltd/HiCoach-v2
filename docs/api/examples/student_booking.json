@@ -1,0 +1,85 @@
+{
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "price_lines": ["Tennis · S$80 an hour"],
+  "state": "open",
+  "state_line": null,
+  "web_label": null,
+  "web_url": null,
+  "length_label": "Length",
+  "lengths": [
+    { "minutes": 30, "label": "30 min", "current": false },
+    { "minutes": 60, "label": "1 h", "current": true },
+    { "minutes": 90, "label": "1 h 30 min", "current": false },
+    { "minutes": 120, "label": "2 h", "current": false }
+  ],
+  "length_price_lines": ["1 h, S$80"],
+  "days": [
+    {
+      "date": "2026-12-13",
+      "name": "Sun",
+      "number": "13",
+      "label": "Sun 13 Dec",
+      "free": true,
+      "parts": [
+        {
+          "name": "Morning",
+          "starts": [
+            { "label": "7:00 am", "starts_at": "2026-12-13T07:00:00+08:00", "ends_at": "2026-12-13T08:00:00+08:00", "free": true,
+              "span": "Sun 13 Dec, 7:00 to 8:00 am", "taken_line": null, "busy": false },
+            { "label": "7:30 am", "starts_at": "2026-12-13T07:30:00+08:00", "ends_at": "2026-12-13T08:30:00+08:00", "free": false,
+              "span": "Sun 13 Dec, 7:30 to 8:30 am", "taken_line": "Daniel isn't free 7:30 to 8:30 am.", "busy": false }
+          ]
+        }
+      ]
+    }
+  ],
+  "none_line": null,
+  "busy_label": "Busy for you",
+  "busy_line": null,
+  "custom_label": "Custom time",
+  "max_times": 12,
+  "sports": [],
+  "class_label": null,
+  "class_choices": [],
+  "class_lines": [],
+  "who_label": "Who is it for?",
+  "people": [
+    { "id": "", "name": "Me" },
+    { "id": "00000000-0000-4000-8000-000000000031", "name": "Chloe" },
+    { "id": "new", "name": "A new child" }
+  ],
+  "new_child": { "name_label": "New child's name", "name_max": 80, "year_label": "New child's birth year", "years": [2026, 2025, 2009] },
+  "repeat_label": "Repeat every week",
+  "rows": { "place": "Place", "court": "Court booking", "note": "Note" },
+  "place": {
+    "unset": "Agree with Daniel",
+    "needed": "Needed for a class",
+    "label": "Where?",
+    "hint": "Leave it empty to agree the place with Daniel.",
+    "search": true,
+    "placeholder": "Search for a court, condo or address",
+    "charge_hint": null,
+    "max": 120,
+    "detail_label": "Court or meeting point (optional)",
+    "detail_placeholder": "For example, Court 3, or the lobby of Block B",
+    "detail_max": 60
+  },
+  "court": {
+    "unset": "Not sure yet",
+    "question": "Who books the court?",
+    "choices": [
+      { "value": "", "label": "Not sure yet" },
+      { "value": "student", "label": "I book the court" },
+      { "value": "coach", "label": "Daniel books the court" }
+    ]
+  },
+  "note": { "unset": "Add", "label": "Note for Daniel", "max": 300 },
+  "money_line": "Free to cancel until 24 hours before.",
+  "button": "Ask Daniel"
+}

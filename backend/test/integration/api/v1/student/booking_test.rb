@@ -1,0 +1,233 @@
+require "test_helper"
+
+# Booking in the app (piece A6): hicoach.app's booking page as JSON, under /api/v1/student/coaches/:slug/booking.
+# Sat 12 Dec 2026, 8:45 am: Daniel teaches tennis at S$80 an hour; his Sun 13 Dec 9:00 am and Wed 16 Dec
+# 7:00 am are free, Alex has Sun 13 Dec 10:00 am. Lisa pays for her daughter Chloe's lessons with him.
+class StudentBookingApiTest < ActionDispatch::IntegrationTest
+  include ExampleMatching
+
+  BOOKING = "/api/v1/student/coaches/daniel-reyes/booking".freeze
+  SUNDAY = "2026-12-13T09:00:00+08:00".freeze
+  WEDNESDAY = "2026-12-16T07:00:00+08:00".freeze
+  FREE = "Free to cancel until 24 hours before.".freeze
+
+  setup do
+    travel_to t("2026-12-12 08:45")
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+  end
+
+  def daniel = coach_profiles(:daniel)
+  def lisa = users(:lisa)
+
+  def ask(path = "", params: {}, user: :lisa)
+    get "#{BOOKING}#{path}", params: params, headers: auth(user)
+    response.parsed_body
+  end
+
+  def send_it(params = {}, headers: auth(:lisa), **more)
+    post BOOKING, params: params.merge(more), headers: headers, as: :json
+    response.parsed_body
+  end
+
+  def assert_refused(status, code)
+    assert_response status
+    assert_equal code, response.parsed_body.dig("error", "code")
+    assert response.parsed_body.dig("error", "message").present?
+  end
+
+  def tom_headers
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
+    ParentLinks.accept(ParentLinks.create(lisa, learners(:chloe), now: Time.current), tom, now: Time.current)
+    post "/api/v1/sessions", params: { email: tom.email, password: "correct-horse" }, as: :json
+    bearer(response.parsed_body.fetch("token"))
+  end
+
+  test "the booking screen: the coach, the lengths with their price, the days and starts, and the form's words" do
+    screen = ask
+    assert_response :ok
+    assert_matches_example "student_booking.json", screen
+    assert_equal [ "Daniel Reyes", [ "Tennis · S$80 an hour" ], "open", nil ], [ screen.dig("coach", "name"), screen["price_lines"], screen["state"], screen["state_line"] ]
+    assert_equal [ [ 30, "30 min", false ], [ 60, "1 h", true ], [ 90, "1 h 30 min", false ], [ 120, "2 h", false ] ],
+                 screen["lengths"].map { _1.values_at("minutes", "label", "current") }
+    assert_equal [ "1 h, S$80" ], screen["length_price_lines"]
+    sunday = screen["days"].find { _1["date"] == "2026-12-13" }
+    starts = sunday["parts"].flat_map { _1["starts"] }
+    nine = starts.find { _1["starts_at"] == SUNDAY }
+    assert_equal [ true, "Sun 13 Dec, 9:00 to 10:00 am", "2026-12-13T10:00:00+08:00" ], nine.values_at("free", "span", "ends_at")
+    assert_equal "Daniel isn't free 8:00 to 9:00 am.", starts.find { _1["starts_at"] == "2026-12-13T08:00:00+08:00" }["taken_line"], "Priya's lesson"
+    assert_equal [ [ "", "Me" ], [ learners(:chloe).id, "Chloe" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
+    assert_equal [ "Custom time", "Repeat every week", FREE, "Ask Daniel", 12, 300 ],
+                 [ screen["custom_label"], screen["repeat_label"], screen["money_line"], screen["button"], screen["max_times"], screen.dig("note", "max") ]
+    assert_equal({ "place" => "Place", "court" => "Court booking", "note" => "Note" }, screen["rows"])
+
+    longer = ask(params: { length: 90 })
+    assert_equal [ "1 h 30 min, S$120" ], longer["length_price_lines"]
+    assert_equal "Daniel isn't free 9:00 to 10:30 am.",
+                 longer["days"].find { _1["date"] == "2026-12-13" }["parts"].flat_map { _1["starts"] }.find { _1["starts_at"] == SUNDAY }["taken_line"]
+  end
+
+  test "Lisa asks for a lesson for Chloe and sees it; the same request sent again is the same answer" do
+    params = { times: [ SUNDAY ], learner_id: learners(:chloe).id, note: "Backhand" }
+    body = send_it(params)
+    assert_response :ok
+    assert_matches_example "student_booking_sent.json", body
+    lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+    assert_equal [ "Daniel has your request. You'll be told when Daniel answers.", [ lesson.id ], [], lesson.id, nil ],
+                 [ body["notice"], body["lesson_ids"], body["weekly_request_ids"], body.dig("lesson", "id"), body["approve"] ]
+    assert_equal "Waiting for Daniel", body.dig("lesson", "status")
+
+    again = send_it(params)
+    assert_response :ok
+    assert_equal body, again
+    assert_equal 1, Lesson.where(payer: lisa, created_via: "student_booking").count
+    assert_equal 1, Notification.where(kind: "booking_requested").count
+
+    send_it(params.merge(note: "Forehand"))
+    assert_refused :conflict, "book_asked_already"
+  end
+
+  test "while payments are on, the same request sent twice holds the card once" do
+    with_payments do |fake|
+      give_card(lisa)
+      2.times do
+        body = send_it(times: [ SUNDAY, WEDNESDAY ])
+        assert_response :ok
+        assert_equal "Daniel has your 2 requests. You'll be told when Daniel answers.", body["notice"]
+        assert_nil body["lesson"]
+      end
+      assert_equal 2, Lesson.where(payer: lisa, created_via: "student_booking").count
+      assert_equal [ 8000, 8000 ], CardPayment.where(payer: lisa).pluck(:amount_cents)
+      assert_equal 2, fake.held.size
+    end
+  end
+
+  test "a bank that wants to approve the hold: the answer names the lesson, on hicoach.app for now, twice alike" do
+    with_payments do |fake|
+      give_card(lisa)
+      fake.needs_action = true
+      body = send_it(times: [ SUNDAY ])
+      lesson = Lesson.find_by!(payer: lisa, created_via: "student_booking")
+      assert_equal lesson.id, body.dig("approve", "lesson_id")
+      assert_match(/\AYour bank wants to approve the payment for this lesson/, body.dig("approve", "line"))
+      assert_equal "https://hicoach.app/account/pay/#{lesson.id}?return_to=%2Fhome%2Flessons%2F#{lesson.id}", body.dig("approve", "web_url")
+      assert_equal body["approve"], send_it(times: [ SUNDAY ])["approve"]
+      assert_equal 1, CardPayment.where(payer: lisa).count
+    end
+  end
+
+  test "a weekly request sent twice is one weekly request" do
+    2.times do
+      body = send_it(times: [ WEDNESDAY ], repeat: true)
+      assert_response :ok
+      assert_equal "Daniel has your weekly request. You'll be told when Daniel answers.", body["notice"]
+      assert_equal [ [], 1 ], [ body["lesson_ids"], body["weekly_request_ids"].size ]
+    end
+    assert_equal 1, RecurringSeries.where(payer: lisa, status: "waiting_for_coach").count
+  end
+
+  test "with no card, the screen and the request send Lisa to hicoach.app's card page" do
+    with_payments do
+      screen = ask
+      assert_equal [ "card", "Lessons are paid by card. Nothing is taken when you add it.", "Add a card to book",
+                     "https://hicoach.app/account/card?return_to=/daniel-reyes" ],
+                   screen.values_at("state", "state_line", "web_label", "web_url")
+
+      send_it(times: [ SUNDAY ])
+      assert_refused :conflict, "card_needed"
+      assert_equal "https://hicoach.app/account/card?return_to=/daniel-reyes", response.parsed_body.dig("error", "web_url")
+      ask("/details", params: { times: [ SUNDAY ] })
+      assert_refused :conflict, "card_needed"
+      assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
+    end
+  end
+
+  test "who may book: signed in, not on their own page, for their own children; Tom books for Chloe too" do
+    get BOOKING
+    assert_refused :unauthorized, "unauthorized"
+    ask(user: :daniel)
+    assert_refused :not_found, "not_found"
+    get "/api/v1/student/coaches/nobody-here/booking", headers: auth(:lisa)
+    assert_refused :not_found, "not_found"
+
+    stranger = Children.add(users(:alex), name: "Max Tan", birth_year: 2016, now: Time.current)
+    send_it(times: [ SUNDAY ], learner_id: stranger.id)
+    assert_refused :unprocessable_entity, "book_who"
+
+    body = send_it({ times: [ SUNDAY ], learner_id: learners(:chloe).id }, headers: tom_headers)
+    assert_response :ok
+    assert_equal [ learners(:chloe), "Tom Lee" ], Lesson.find(body["lesson_ids"].sole).then { [ _1.learner, _1.payer.name ] }
+  end
+
+  test "the custom time: the lists, and whether Daniel is free then with the span and the price" do
+    custom = ask("/custom", params: { day: "2026-12-16", starts: "07:00", minutes: "75" })
+    assert_response :ok
+    assert_matches_example "student_booking_custom.json", custom
+    assert_equal [ "free", true, "Daniel has nothing on then.", "Wed 16 Dec, 7:00 to 8:15 am", [ "1 h 15 min, S$100" ] ],
+                 custom.values_at("answer", "free", "said_line", "span", "price_lines")
+    assert_equal({ "day" => "2026-12-16", "starts" => "07:00", "minutes" => "75" }, custom["time"])
+
+    taken = ask("/custom", params: { day: "2026-12-13", starts: "09:30", minutes: "60" })
+    assert_equal [ "taken", false, "Daniel isn't free 9:30 to 10:30 am." ], taken.values_at("answer", "free", "said_line")
+    assert_equal "too_soon", ask("/custom", params: { day: "2026-12-12", starts: "08:00", minutes: "60" })["answer"]
+
+    body = send_it(day: "2026-12-16", starts: "07:00", minutes: "75")
+    assert_response :ok
+    assert_equal [ t("2026-12-16 07:00"), 75 ], Lesson.find(body["lesson_ids"].sole).then { [ _1.starts_at, _1.duration_minutes ] }
+
+    daniel.update!(custom_times: false)
+    ask("/custom")
+    assert_refused :conflict, "book_custom_off"
+    assert_nil ask["custom_label"]
+  end
+
+  test "the details step: the money line, the heading, and the weekly question while Repeat every week is off" do
+    with_payments do
+      give_card(lisa)
+      details = ask("/details", params: { times: [ WEDNESDAY ] })
+      assert_response :ok
+      assert_matches_example "student_booking_details.json", details
+      assert_equal [ "S$80 is held on your card, not taken. #{FREE}", "Wed 16 Dec, 7:00 am", "1 h of tennis with Daniel, S$80" ],
+                   details.values_at("money_line", "title", "line")
+      assert_equal({ "question" => "Make this a weekly lesson?",
+                     "lines" => [ "Every Wednesday, 7:00 to 8:00 am, with Daniel, at S$80 a lesson.", "Each lesson is free to cancel until 24 hours before." ],
+                     "yes_label" => "Repeat every week", "no_label" => "Just this lesson" }, details["weekly"])
+
+      two = ask("/details", params: { times: [ SUNDAY, WEDNESDAY ], length: 30 })
+      assert_equal [ "S$80 is held on your card, not taken. #{FREE}", "2 lessons", "30 min of tennis with Daniel, S$40 each" ],
+                   two.values_at("money_line", "title", "line")
+      assert_equal "Make these weekly lessons?", two.dig("weekly", "question")
+
+      weekly = ask("/details", params: { times: [ WEDNESDAY ], repeat: true })
+      assert_equal [ FREE, nil ], weekly.values_at("money_line", "weekly")
+      assert_nil ask("/details", params: { day: "2026-12-16", starts: "07:00", minutes: "75" })["weekly"], "a custom time is never weekly"
+
+      nothing = ask("/details")
+      assert_equal [ "The price of a lesson in the next 6 days is held on your card, not taken. #{FREE}", nil, nil ],
+                   nothing.values_at("money_line", "title", "weekly")
+    end
+  end
+
+  test "the place: a suggestion's ticket gives Daniel's distance charge before asking, and the request keeps it" do
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    daniel.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd", trips_start_place: home)
+    with_places do
+      with_trips do
+        assert ask["place"]["search"]
+        get "/api/v1/places", params: { q: "kallang tennis", session: "typing-1" }, headers: auth(:lisa)
+        ticket = response.parsed_body["suggestions"][0]["ticket"]
+
+        post "#{BOOKING}/place", params: { ticket: ticket, session: "typing-1" }, headers: auth(:lisa), as: :json
+        assert_response :ok
+        assert_equal [ "Kallang Tennis Centre", 3000 ], response.parsed_body.values_at("name", "charge_cents")
+        assert_match(/\ADaniel adds a S\$30 distance charge/, response.parsed_body["charge_line"])
+        post "#{BOOKING}/place", params: { ticket: "made-up" }, headers: auth(:lisa), as: :json
+        assert_refused :unprocessable_entity, "place_pick"
+
+        params = { times: [ SUNDAY ], place_ticket: ticket, place_charge_cents: 3000, place_session: "typing-1", location_detail: "Court 3" }
+        2.times { send_it(params) }
+        lesson = Lesson.find_by!(payer: lisa, created_via: "student_booking")
+        assert_equal [ "Kallang Tennis Centre", "Court 3", 3000 ], [ lesson.location_name, lesson.location_detail, lesson.surcharge_cents ]
+      end
+    end
+  end
+end

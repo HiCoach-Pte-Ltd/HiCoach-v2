@@ -180,3 +180,10 @@ goes back to Joshua, with the website's page as the way out.
   `/:slug/money` for as starts are picked. The line comes from `Requests::Book#held_cents`, which builds
   the same lessons `call` makes and asks `Payments::PlaceHold.due?` and `Lessons::Payment` as the hold
   does. Not yet: a booking API for the app, and the app's booking screens.
+- 12 Dec 2026: A6's booking API, `/api/v1/student/coaches/:slug/booking` (`Student::App::Booking`, on
+  `Student::BookingPage`, `Student::CustomTimePage` and `Requests::Book`): the screen, the custom time,
+  the details step (the money line, its heading and the weekly question), the place's distance charge
+  (`GET /api/v1/places` now gives each suggestion its ticket), and sending. `Requests::Book` with `again`
+  answers the same request sent twice as the first, with one booking and one hold. A card, or a payment
+  the bank wants approved, opens hicoach.app until A5. Not yet: the weekly request's own page in the
+  app, and the app's booking screens.

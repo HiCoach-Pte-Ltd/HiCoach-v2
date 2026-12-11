@@ -110,6 +110,8 @@ module Student
       end
     end
 
+    def class_label = "How many students?"
+
     def class_line
       "Once #{coach_first_name} accepts, you get a link to send your friends, and they join without asking #{coach_first_name}. " \
         "Each of you pays for yourself, by how many are in the class when it starts. A class needs a place."
@@ -207,9 +209,15 @@ module Student
       end
     end
 
+    def who_label = "Who is it for?"
+
     # For "A new child": the birth years to choose from, and the longest name.
     def birth_years = Children.years(@now)
     def child_name_max = Children::NAME_MAX
+    def child_name_label = "New child's name"
+    def child_year_label = "New child's birth year"
+
+    def court_question = "Who books the court?"
 
     # [what the form sends, label] for who books the court.
     def court_choices
@@ -231,6 +239,8 @@ module Student
     def place_hint = "Leave it empty to agree the place with #{coach_first_name}."
     def place_max = Requests::Book::PLACE_MAX
     def detail_max = Requests::Book::DETAIL_MAX
+    def detail_label = "Court or meeting point (optional)"
+    def detail_placeholder = "For example, Court 3, or the lobby of Block B"
 
     # The place (spec, "A place the student gives on the coach's booking page", 9 Dec 2026): searched
     # for and picked from Google's suggestions while place search works, typed while it doesn't.
@@ -280,8 +290,6 @@ module Student
       end
       "#{coach} has #{what}. You'll be told when #{coach} answers."
     end
-
-    private
 
     # "24 hours before" or "8 pm the night before".
     def window_line

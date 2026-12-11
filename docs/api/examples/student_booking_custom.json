@@ -1,0 +1,26 @@
+{
+  "title": "Custom time",
+  "with_line": "Tennis with Daniel, S$80 an hour",
+  "day_label": "Day",
+  "starts_label": "Starts",
+  "ends_label": "Ends",
+  "days": [
+    { "value": "2026-12-12", "label": "Sat 12 Dec", "current": false },
+    { "value": "2026-12-16", "label": "Wed 16 Dec", "current": true }
+  ],
+  "starts": [
+    { "value": "00:00", "label": "12:00 am", "current": false },
+    { "value": "06:00", "label": "6:00 am", "current": true }
+  ],
+  "ends": [
+    { "value": "30", "label": "6:30 am", "current": false },
+    { "value": "75", "label": "7:15 am", "current": true }
+  ],
+  "time": { "day": "2026-12-16", "starts": "06:00", "minutes": "75" },
+  "answer": "free",
+  "free": true,
+  "said_line": "Daniel has nothing on then.",
+  "span": "Wed 16 Dec, 6:00 to 7:15 am",
+  "price_lines": ["1 h 15 min, S$100"],
+  "next_label": "Next"
+}

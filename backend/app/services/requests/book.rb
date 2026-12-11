@@ -47,7 +47,8 @@ module Requests
   # than the coach's minimum notice; for a custom time, any time that isn't CustomTime :free),
   # book_custom_off (the coach has custom times off), book_custom_time (a custom time that can't be
   # read, isn't in 15-minute steps of 30 minutes to 2 hours, or is sent with starts or weekly),
-  # book_asked_already (a request of theirs already waits for that time),
+  # book_asked_already (a request of theirs already waits for that time; with again, unless it is
+  # this same request),
   # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
   # place_pick, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed.
   class Book
@@ -108,11 +109,14 @@ module Requests
     # picked for the place, with place_charge_cents, the distance charge the page showed for it;
     # location_detail: the optional "Court or meeting point" line. class_size: the most students, to start
     # a group class; blank for a lesson. custom: a custom time as the page sends it ({day:, starts:,
-    # minutes:}, CustomTime.read), in place of times and length; nil for none.
+    # minutes:}, CustomTime.read), in place of times and length; nil for none. again: the phone app,
+    # which can send the same request twice on a bad connection: when every lesson or weekly request
+    # it asks for already waits for the coach exactly as asked, call answers with those and makes,
+    # holds and tells nothing new (hicoach.app refuses it, book_asked_already).
     def initialize(user, coach_profile, times:, now:, length: nil, sport_id: nil, repeat: false, learner_id: nil,
                    child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, note: nil,
                    place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil,
-                   custom: nil)
+                   custom: nil, again: false)
       @user = user
       @coach = coach_profile
       @times = Array(times)
@@ -132,6 +136,7 @@ module Requests
       @court_booker = court_booker.to_s.presence
       @note = note.to_s.strip.presence
       @class_size = class_size.to_s.presence
+      @again = again
     end
 
     def call
@@ -150,13 +155,17 @@ module Requests
       # So is reading the coach's Google Calendar again: a time they made busy a minute ago is refused.
       GoogleCalendar::BusyNow.read(@coach.user, now: @now)
 
+      waiting = nil
       made = CoachLock.with(@coach) do
         runs = runs!
         learner = learner!
-        refuse("book_asked_already") if runs.any? { asked_already?(_1, _2) }
+        waiting = asked_before(coach_sport, learner, runs) if @again
+        refuse("book_asked_already") if waiting.nil? && runs.any? { asked_already?(_1, _2) }
 
-        runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
+        waiting || runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
       end
+      return made_already(waiting) if waiting
+
       # Outside the coach's lock: Airwallex can take seconds.
       approve = @repeat ? nil : hold(made)
       made.each { tell_coach(_1) }
@@ -188,7 +197,41 @@ module Requests
       nil
     end
 
+    # What this request asks for, for the app's details step: the coach's sport and [[starts_at,
+    # ends_at]] of each lesson, earliest first; nil while it would be refused. Nothing is saved.
+    Asked = Data.define(:coach_sport, :runs)
+
+    def asked
+      Asked.new(coach_sport: coach_sport!, runs: runs!)
+    rescue Refused
+      nil
+    end
+
     private
+
+    # The login's requests still waiting that are this same request (the learner, sport, times,
+    # place, court, note and class), one for each lesson or weekly time asked for; nil unless all are.
+    def asked_before(coach_sport, learner, runs)
+      same = { coach_profile: @coach, payer: @user, learner: learner, sport: coach_sport.sport, status: "waiting_for_coach",
+               location_name: @location_name, court_booker: @court_booker, student_note_for_coach: @note, class_rates: @class_rates }
+      found = runs.map do |starts_at, ends_at|
+        if @repeat
+          RecurringSeries.find_by(**same, weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
+                                          duration_minutes: ((ends_at - starts_at) / 60).round, starts_on: starts_at.to_date)
+        else
+          Lesson.find_by(**same, created_via: "student_booking", starts_at: starts_at, ends_at: ends_at)
+        end
+      end
+      found if found.all?
+    end
+
+    # The same request sent again: what the first made, with the lesson whose hold the bank still
+    # wants to approve.
+    def made_already(records)
+      return Result.new(lessons: [], series: records, approve: nil) if @repeat
+
+      Result.new(lessons: records, series: [], approve: records.find { _1.card_payments.exists?(status: "needs_action") })
+    end
 
     # The coach's sport asked for: the only one when none is sent.
     def coach_sport!

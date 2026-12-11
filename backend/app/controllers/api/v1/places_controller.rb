@@ -26,7 +26,8 @@ module Api
       # GET /api/v1/places?q=kallang&session=<uuid>
       def index
         suggestions = ::Places.suggest(params[:q], session: params[:session])
-        render json: { suggestions: suggestions.map(&:to_h), recent: ::Places::Recent.call(current_user.coach_profile),
+        # ticket: what a student's booking sends back for the suggestion picked (Places::Ticket).
+        render json: { suggestions: suggestions.map { _1.to_h.merge(ticket: ::Places::Ticket.for(_1)) }, recent: ::Places::Recent.call(current_user.coach_profile),
                        credit: ::Places::CREDIT, min_letters: ::Places::MIN_LETTERS }
       end
 

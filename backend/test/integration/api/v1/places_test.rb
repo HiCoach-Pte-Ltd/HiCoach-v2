@@ -9,7 +9,11 @@ class PlacesApiTest < ActionDispatch::IntegrationTest
     with_places do
       get "/api/v1/places", params: { q: "kallang", session: "0b6f2f7e-51c7-4a36-9d7a-0d2f3b5a9c11" }, headers: auth(:daniel)
       assert_response :ok
-      assert_equal example("places.json"), response.parsed_body
+      # A ticket is signed and runs out, so it differs each time: it reads back as its suggestion.
+      body = response.parsed_body
+      tickets = body["suggestions"].map { _1.delete("ticket") }
+      assert_equal "ChIJkallang01", Places::Ticket.read(tickets.first).google_place_id
+      assert_equal example("places.json").tap { |e| e["suggestions"].each { _1.delete("ticket") } }, body
     end
   end
 

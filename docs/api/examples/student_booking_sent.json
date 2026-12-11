@@ -1,0 +1,31 @@
+{
+  "notice": "Daniel has your request. You'll be told when Daniel answers.",
+  "lesson_ids": ["00000000-0000-4000-8000-000000000041"],
+  "weekly_request_ids": [],
+  "lesson": {
+    "id": "00000000-0000-4000-8000-000000000041",
+    "status": "Waiting for Daniel",
+    "booked": false,
+    "when": "Sun 13 Dec, 9:00 am",
+    "title": "Tennis with Daniel",
+    "who": "Chloe, 1 h",
+    "coach": {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "slug": "daniel-reyes",
+      "name": "Daniel Reyes",
+      "first_name": "Daniel",
+      "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+    },
+    "alerts": [],
+    "lines": ["Daniel hasn't confirmed yet. If someone else is confirmed for this time first, you'll be told and can pick another time."],
+    "rows": [
+      { "label": "Place", "value": "Agree with Daniel", "maps_url": null },
+      { "label": "Price", "value": "S$80", "maps_url": null }
+    ],
+    "notes": [{ "label": "From you", "text": "Backhand" }],
+    "buttons": { "move": null, "cancel": null, "take_back": "Take back request", "no_moves_line": null },
+    "coach_request": null,
+    "own_request": null
+  },
+  "approve": null
+}
