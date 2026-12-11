@@ -57,6 +57,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     final session = ref.read(sessionControllerProvider.notifier);
     String? message;
     GooglePasswordNeeded? passwordNeeded;
+    EmailCodeNeeded? codeNeeded;
     try {
       if (provider == _Provider.google) {
         await session.signInWithGoogle();
@@ -65,9 +66,14 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       }
     } on GooglePasswordNeeded catch (e) {
       passwordNeeded = e;
+    } on EmailCodeNeeded catch (e) {
+      codeNeeded = e;
     } on ApiError catch (e) {
       message = switch (e.code) {
-        'sign_in_another_way' => e.message,
+        // The second and third come from asking for an emailed code.
+        'sign_in_another_way' ||
+        'too_many_tries' ||
+        'sign_in_again' => e.message,
         'provider_unavailable' =>
           "$name sign-in isn't available right now. Try again in a minute.",
         'invalid_token' => "$name sign-in didn't work. Try again.",
@@ -91,6 +97,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       );
       if (googleRefused == true && mounted) {
         setState(() => _message = "$name sign-in didn't work. Try again.");
+      }
+    } else if (codeNeeded != null) {
+      // Comes back with the API's words when the sign-in has to start again.
+      final startAgain = await context.push<String>(
+        Routes.signInCode,
+        extra: codeNeeded,
+      );
+      if (startAgain != null && mounted) {
+        setState(() => _message = startAgain);
       }
     }
   }
