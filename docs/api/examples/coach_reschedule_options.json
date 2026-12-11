@@ -11,6 +11,7 @@
     "private_note_from": null,
     "status": "confirmed",
     "late_cancellation": false,
+    "weather_stopped": false,
     "rain": null,
     "money": null,
     "credit": null,

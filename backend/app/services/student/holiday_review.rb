@@ -94,7 +94,8 @@ module Student
         group_class = place.group_class
         whose = own?(place.learner) ? "Your" : "#{Copy.first_name(place.learner.name)}'s"
         cents = GroupClasses::LateCancel.cost_cents(place, now: @now) unless @plan.coach
-        detail = [ "#{whose} place is given up.", (GroupClasses::LateCancel.cost_line(place, cents, @user) if cents),
+        given_up = place.starter? ? "#{whose == 'Your' ? 'You' : Copy.first_name(place.learner.name)} started this class, so it is cancelled for everyone." : "#{whose} place is given up."
+        detail = [ given_up, (GroupClasses::LateCancel.cost_line(place, cents, @user) if cents),
                    ("It isn't refunded, because the month is paid for." if place.monthly) ].compact.join(" ")
         [ group_class.starts_at, Line.new(title: "#{group_class.shown_title}, #{Copy.day_time(group_class.starts_at)}",
                                           detail: detail, charged: !cents.nil?) ]

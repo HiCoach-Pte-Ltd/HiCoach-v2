@@ -24,7 +24,11 @@ module Lessons
     # What the card would be charged: the price of the minutes credits don't cover and the distance
     # charge, raised to the minimum charge (Fees.charge_cents); 0 when credits cover the whole
     # lesson and it has no distance charge.
+    # For a booking that asks for a group class, the most a place in it can cost, as for a place in any
+    # class (GroupClasses::Price); credit doesn't pay for classes.
     def card_cents
+      return GroupClasses::Price.most_cents(lesson) if lesson.for_class?
+
       Fees.charge_cents(lesson_part_cents + surcharge_cents)
     end
 
@@ -40,6 +44,9 @@ module Lessons
     def no_trip_card_cents
       Fees.charge_cents(lesson_part_cents + no_trip_surcharge_cents)
     end
+
+    # The price of the minutes credits don't cover.
+    def lesson_part_cents = Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes)
 
     # The card is held 6 days before a confirmed lesson (or at booking when closer than that); a lesson
     # link waiting for the student has no hold yet. Only meaningful for a lesson still to come.
@@ -62,8 +69,6 @@ module Lessons
       @credit_on_confirming ||= Credits.balance(payer_id: @confirming.id, coach_profile_id: lesson.coach_profile_id,
                                                 sport_id: lesson.sport_id, now: @now).minutes
     end
-
-    def lesson_part_cents = Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes)
 
     def no_trip_surcharge_cents = lesson.surcharge_when_no_trip ? lesson.surcharge_cents : 0
   end

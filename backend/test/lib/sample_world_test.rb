@@ -92,12 +92,22 @@ class SampleWorldTest < ActiveSupport::TestCase
                  daniel.packages.map { [ _1.sport.name, _1.hours, _1.price_cents, _1.expiry_weeks, _1.payout, _1.status ] }
   end
 
-  test "the coach can sign in with the password given, and only then" do
+  test "the coach and Lisa can sign in with the password given, and only then; nobody else can" do
+    can_sign_in = -> { User.where(email: SampleWorld::EMAILS).select { _1.valid_password?("sample-only-password") }.map(&:name).sort }
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY, coach_password: "sample-only-password")
-    user = User.find_by!(email: "daniel@example.sg")
-    assert user.valid_password?("sample-only-password")
+    assert_equal [ "Daniel Reyes", "Lisa Moh" ], can_sign_in.call
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
-    assert_not User.find_by!(email: "daniel@example.sg").valid_password?("sample-only-password")
+    assert_empty can_sign_in.call
+  end
+
+  test "Lisa gets the password where the sample week was loaded before she had one, and keeps the one she has" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    lisa = User.find_by!(email: "lisa.moh@example.sg")
+    assert_not SampleWorld.let_lisa_sign_in!("")
+    assert SampleWorld.let_lisa_sign_in!("sample-only-password")
+    assert lisa.reload.valid_password?("sample-only-password")
+    assert_not SampleWorld.let_lisa_sign_in!("another-password")
+    assert lisa.reload.valid_password?("sample-only-password")
   end
 
   test "the sample places are put on Google Maps while place search works, so their lessons can show rain" do

@@ -16,7 +16,8 @@ module Coach
 
     # { line:, card_cents:, coach_receives_cents: }, or nil when the card shows no money.
     def self.for(lesson, now: Time.current)
-      return nil unless STATUSES.include?(lesson.status)
+      # A booking that asks for a group class says its own (GroupClasses::AskedFor).
+      return nil if lesson.for_class? || STATUSES.exclude?(lesson.status)
 
       payment = Lessons::Payment.new(lesson, now: now)
       card_cents = payment.card_cents

@@ -1,0 +1,109 @@
+module Student
+  module App
+    # The one shape a lesson takes on the app's Home and Lessons: when it is, what it is, whose it is, and one
+    # short line about what is asked or waited for. Built from what Agenda finds.
+    class Cards
+      # Every card's start is Singapore time, so the text sorts as the times do.
+      def self.by_date(cards) = cards.sort_by { _1[:starts_at] }
+
+      def initialize(user, now:)
+        @user = user
+        @now = now
+      end
+
+      # A confirmed lesson, or a place in a group class.
+      def booked(record)
+        return lesson(record) if record.is_a?(Lesson)
+
+        group_class(record.group_class, record.learner, state: "booked")
+      end
+
+      # "Daniel disagrees. Send your side."
+      def disagreement(record)
+        lesson(record, state: "waiting_for_you", line: "#{Words.coach(record)} disagrees. Send your side.")
+      end
+
+      # A lesson, or a weekly lesson, the coach sent. Its id is the link's code, which opens it.
+      def link(link)
+        first = link.first_lesson
+        lesson(first, state: "waiting_for_you", line: "Accept this #{'weekly ' if link.recurring_series_id}lesson?")
+          .merge(kind: "lesson_link", id: link.display_code)
+      end
+
+      # The coach asks to move it: "Move to Mon 14 Dec, 5:00 pm?"
+      def coach_move(request)
+        lesson(request.lesson, state: "waiting_for_you", line: "Move to #{new_time(request)}?")
+      end
+
+      # The family asked to move it: "Asked to move to Sun 13 Dec, 7:00 am."
+      def own_move(request)
+        lesson(request.lesson, state: "waiting_for_coach", line: "Asked to move to #{new_time(request)}.")
+      end
+
+      # A booking the coach hasn't answered (Agenda::Request).
+      def request(request)
+        record = request.record
+        return lesson(record, state: "waiting_for_coach", line: request_line(record, request.series)) if record.is_a?(Lesson)
+
+        card(kind: "weekly_request", id: record.id, state: "waiting_for_coach", starts_at: request.starts_at,
+             length: Copy.duration(record.duration_minutes), title: Words.lesson(record), learner: record.learner,
+             coach: Words.coach(record), place: record.location_name, line: every(request.starts_at))
+      end
+
+      # A week with no lesson that another time can be picked for (SkippedWeeks::Week).
+      def skipped_week(week)
+        card(kind: "skipped_week", id: week.id, state: "skipped", starts_at: week.starts_at, length: "No lesson",
+             title: Words.lesson(week.series), learner: week.series.learner, coach: Words.coach(week.series),
+             place: nil, line: "Pick another time by #{Copy.day(week.pick_by)}.")
+      end
+
+      # A place in line for a full class (Agenda::Wait).
+      def wait(wait)
+        group_class(wait.group_class, wait.record.learner, state: "waiting_list", line: "Full. You're on the waiting list.")
+      end
+
+      private
+
+      def lesson(record, state: "booked", line: nil)
+        card(kind: "lesson", id: record.id, state: state, starts_at: record.starts_at,
+             length: Copy.duration(record.duration_minutes), title: Words.lesson(record), learner: record.learner,
+             coach: Words.coach(record), place: record.location_name, line: line)
+      end
+
+      def group_class(record, learner, state:, line: nil)
+        card(kind: "group_class", id: record.id, state: state, starts_at: record.starts_at,
+             length: Copy.duration(record.duration_minutes), title: Words.group_class(record), learner: learner,
+             coach: Words.coach(record), place: record.location_name, line: line)
+      end
+
+      # place: what the card says when it has no line. status: the label "Waiting for Daniel", or nil.
+      def card(kind:, id:, state:, starts_at:, length:, title:, learner:, coach:, place:, line:)
+        { kind: kind, id: id, state: state, starts_at: starts_at.in_time_zone.iso8601, day: Words.day(starts_at, @now),
+          time: Copy.time(starts_at), length: length, title: title, who: Words.who(learner, @user), place: place, line: line,
+          status: ("Waiting for #{coach}" if state == "waiting_for_coach") }
+      end
+
+      # "Every Wednesday.", "2 other times offered.", "Instead of Sat 26 Dec."; nil for a plain booking.
+      def request_line(lesson, series)
+        others = lesson.times.size - 1
+        [ (every(lesson.starts_at) if series),
+          ("#{others} other #{'time'.pluralize(others)} offered." if others.positive?),
+          ("Instead of #{Copy.day(lesson.make_up_usual_starts_at)}." if lesson.make_up?) ].compact.join(" ").presence
+      end
+
+      def every(starts_at) = "Every #{starts_at.in_time_zone.strftime('%A')}."
+
+      # "Mon 14 Dec, 5:00 pm", "one of 3 new times", "Sun 13 Dec, 7:00 am, with every later lesson".
+      def new_time(request)
+        return "one of #{request.times.size} new times" if request.several_times?
+
+        line = Copy.day_time(request.new_starts_at)
+        case request.scope
+        when "all_later" then "#{line}, with every later lesson"
+        when "until" then "#{line}, with the lessons up to #{Copy.day(request.until_on)}"
+        else line
+        end
+      end
+    end
+  end
+end

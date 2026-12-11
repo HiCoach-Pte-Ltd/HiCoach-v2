@@ -1,12 +1,8 @@
 module Student
   # What the student's home (hicoach.app/home) shows (spec, "Student side, 8 Dec 2026"): the next
   # lesson, what waits for them, what waits for their coach, the lessons and group classes of the
-  # next 4 weeks, and their coaches. It covers everything the signed-in login pays for, and every
-  # lesson of a child it is a parent of, whoever booked it (Family). Every sentence is written
-  # here; the view shows it as given.
+  # next 4 weeks, and their coaches (Agenda). Every sentence is written here; the view shows it as given.
   class Home
-    WEEKS_AHEAD = 4
-
     # One line of a list: what it is, when, a line under it (or nil) and the page it opens (or nil).
     Item = Data.define(:title, :when_line, :detail, :path)
     # One of the student's coaches: where to book and to message them, and the credit the student
@@ -16,6 +12,7 @@ module Student
     def initialize(user, now:)
       @user = user
       @now = now
+      @agenda = Agenda.new(user, now: now)
     end
 
     def first_name = Copy.first_name(@user.name)
@@ -29,18 +26,18 @@ module Student
     # The coach's disagreements about a lesson, lesson links to confirm and the coach's reschedule
     # requests to answer.
     def waiting_for_you
-      @waiting_for_you ||= disagreement_items + open_links.map { link_item(_1) } + reschedule_items(from_coach: true)
+      @waiting_for_you ||= disagreement_items + @agenda.open_links.map { link_item(_1) } + @agenda.coach_moves.map { reschedule_item(_1, from_coach: true) }
     end
 
     # The student's own requests the coach hasn't answered: bookings, weekly lessons, new times.
     def waiting_for_coach
-      @waiting_for_coach ||= request_items + reschedule_items(from_coach: false)
+      @waiting_for_coach ||= @agenda.requests.map { request_item(_1) } + @agenda.own_moves.map { reschedule_item(_1, from_coach: false) }
     end
 
     # The skipped weeks of the weekly lessons that another time can be picked for (SkippedWeeks),
     # earliest first: "No lesson: Daniel is away. Pick another time by Sat 23 Jan."
     def skipped_weeks
-      @skipped_weeks ||= SkippedWeeks.for_user(@user, now: @now).map do |week|
+      @skipped_weeks ||= @agenda.skipped_weeks.map do |week|
         series = week.series
         Item.new(title: "Weekly lesson with #{coach_first_name(series.coach_profile)}#{for_line(series.learner)}",
                  when_line: Copy.day_time(week.starts_at),
@@ -50,7 +47,7 @@ module Student
     end
 
     def coaches
-      @coaches ||= coach_profiles.map do |coach|
+      @coaches ||= @agenda.coaches.map do |coach|
         name = coach.user.name
         CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
                       booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: credit_lines(coach))
@@ -59,14 +56,7 @@ module Student
 
     # The waiting lists of full classes they are on, for classes still to come, soonest first.
     def waiting_lists
-      @waiting_lists ||= begin
-        about = [ :sport, { coach_profile: :user } ]
-        rows = Family.waits(@user).waiting.includes(:learner, group_class: about, group_class_series: about).filter_map do |wait|
-          group_class = wait.group_class || wait.group_class_series.class_to_show(@now)
-          [ group_class.starts_at, wait_item(wait, group_class) ] if group_class&.to_come?(@now)
-        end
-        rows.sort_by(&:first).map(&:last)
-      end
+      @waiting_lists ||= @agenda.waits.map { wait_item(_1.record, _1.group_class) }
     end
 
     # Nothing booked, nothing waiting and no coach yet.
@@ -76,35 +66,19 @@ module Student
 
     private
 
-    def horizon = @now + WEEKS_AHEAD.weeks
-
-    def lessons = Family.lessons(@user).includes(:sport, :learner, coach_profile: :user)
-
     def upcoming
-      @upcoming ||= (lesson_rows + class_rows).sort_by(&:first).map(&:last)
+      @upcoming ||= @agenda.upcoming.map { _1.is_a?(Lesson) ? lesson_item(_1, detail: _1.location_name) : class_item(_1) }
     end
 
-    # [start, item] pairs, so lessons and classes sort together.
-    def lesson_rows
-      lessons.where(status: "confirmed").where("ends_at > ? AND starts_at < ?", @now, horizon).map do |lesson|
-        [ lesson.starts_at, lesson_item(lesson, detail: lesson.location_name) ]
-      end
+    def class_item(place)
+      group_class = place.group_class
+      Item.new(title: "#{group_class.shown_title} with #{coach_first_name(group_class.coach_profile)}#{for_line(place.learner)}",
+               when_line: Copy.day_time(group_class.starts_at), detail: group_class.location_name,
+               path: class_path(group_class, every_week.include?([ group_class.group_class_series_id, place.learner_id ])))
     end
 
-    def class_rows
-      places = Family.places(@user).confirmed.joins(:group_class)
-                     .where(group_classes: { status: "open" })
-                     .where("group_classes.ends_at > ? AND group_classes.starts_at < ?", @now, horizon)
-                     .includes(:learner, group_class: [ :sport, :group_class_series, { coach_profile: :user } ])
-      every_week = Family.members(@user).confirmed.pluck(:group_class_series_id, :learner_id)
-      places.map do |place|
-        group_class = place.group_class
-        title = "#{group_class.shown_title} with #{coach_first_name(group_class.coach_profile)}#{for_line(place.learner)}"
-        [ group_class.starts_at,
-          Item.new(title: title, when_line: Copy.day_time(group_class.starts_at), detail: group_class.location_name,
-                   path: class_path(group_class, every_week.include?([ group_class.group_class_series_id, place.learner_id ]))) ]
-      end
-    end
+    # The weekly classes they come to every week: [class series, learner].
+    def every_week = @every_week ||= Family.members(@user).confirmed.pluck(:group_class_series_id, :learner_id)
 
     # A week of a weekly class someone has without coming every week has a page of its own.
     def class_path(group_class, every_week)
@@ -136,22 +110,8 @@ module Student
       ", for #{learner.name}"
     end
 
-    # Links still open that this login may confirm: sent to them, or claimed by them.
-    def open_links
-      mine = LessonLink.left_joins(:lesson, :recurring_series)
-                       .where("lesson_links.claimed_by_id = :id OR lessons.payer_id = :id OR recurring_series.payer_id = :id",
-                              id: @user.id)
-                       .includes(:coach_profile, :recurring_series, :lesson)
-      mine.select do |link|
-        lesson = link.first_lesson
-        LessonLinks::Page.open?(link, lesson, @now) && LessonLinks::Page.for_user?(link, lesson, @user)
-      end.sort_by { _1.first_lesson.starts_at }
-    end
-
-    # Lessons the coach disagrees about, while the family can still send their side.
     def disagreement_items
-      ids = Disagreement.undecided.where(side: "coach", replied_at: nil).select(:lesson_id)
-      lessons.where(id: ids).order(:starts_at).map do |lesson|
+      @agenda.disagreements.map do |lesson|
         lesson_item(lesson, detail: "#{coach_first_name(lesson.coach_profile)} disagrees about this lesson. Send your side.")
       end
     end
@@ -171,17 +131,13 @@ module Student
       "#{Copy.weekday_plural(local.to_date.cwday)} at #{Copy.time(local)}, from #{Copy.day(local)}"
     end
 
-    # A weekly request is one line, not one for each of its weeks.
-    def request_items
-      waiting = lessons.where(status: "waiting_for_coach").where("starts_at > ?", @now).order(:starts_at)
-                       .includes(:recurring_series, :booking_times)
-      one_off, weekly = waiting.partition { _1.recurring_series&.status != "waiting_for_coach" }
-      firsts = weekly.group_by(&:recurring_series_id).values.map(&:first)
-      rows = (one_off + firsts).map do |lesson|
-        series = lesson.recurring_series if weekly.include?(lesson)
-        [ lesson.starts_at, lesson_item(lesson, when_line: request_when(lesson, series), detail: request_detail(lesson)) ]
-      end
-      (rows + weekly_request_rows(except: weekly.map(&:recurring_series_id))).sort_by(&:first).map(&:last)
+    # A weekly request with no lesson yet opens its own page (WeeklyRequestPage).
+    def request_item(request)
+      record = request.record
+      return lesson_item(record, when_line: request_when(record, request.series), detail: request_detail(record)) if record.is_a?(Lesson)
+
+      Item.new(title: lesson_title(record), when_line: series_or_day(record, request.starts_at),
+               detail: "#{coach_first_name(record.coach_profile)} hasn't confirmed yet.", path: "/home/requests/#{record.id}")
     end
 
     # "Mon 28 Dec, 9:00 am or 2 other times" for a request offering several.
@@ -196,28 +152,6 @@ module Student
     def request_detail(lesson)
       waiting = "#{coach_first_name(lesson.coach_profile)} hasn't confirmed yet."
       lesson.make_up? ? "Instead of #{Copy.day(lesson.make_up_usual_starts_at)}. #{waiting}" : waiting
-    end
-
-    # A weekly request made on the coach's booking page has no lesson until the coach accepts, so
-    # its line opens the request's own page (WeeklyRequestPage).
-    def weekly_request_rows(except:)
-      Family.series(@user).where(status: "waiting_for_coach").where.not(id: except)
-            .includes(:sport, :learner, coach_profile: :user).map do |series|
-        first = series.first_starts_at
-        [ first, Item.new(title: lesson_title(series), when_line: series_or_day(series, first),
-                          detail: "#{coach_first_name(series.coach_profile)} hasn't confirmed yet.",
-                          path: "/home/requests/#{series.id}") ]
-      end
-    end
-
-    # from_coach: the coach's requests, for the family to answer; else the family's own, which the
-    # coach hasn't answered (the login's, or the other parent's).
-    def reschedule_items(from_coach:)
-      booked = lessons.where(status: "confirmed").where("starts_at > ?", @now)
-      requests = RescheduleRequest.where(status: "waiting", lesson_id: booked.select(:id))
-                                  .includes(:requested_by, :reschedule_request_times, lesson: [ :sport, :learner, { coach_profile: :user } ])
-      requests.select { (_1.requested_by_id == _1.lesson.coach_profile.user_id) == from_coach }
-              .sort_by { _1.lesson.starts_at }.map { reschedule_item(_1, from_coach: from_coach) }
     end
 
     def reschedule_item(request, from_coach:)
@@ -243,22 +177,7 @@ module Student
 
     # The login's credit with a coach: a line for each sport they have some in.
     def credit_lines(coach)
-      sports = Sport.where(id: CreditBatch.where(payer_id: @user.id, coach_profile_id: coach.id).select(:sport_id)).order(:name)
-      sports.filter_map do |sport|
-        balance = Credits.balance(payer_id: @user.id, coach_profile_id: coach.id, sport_id: sport.id, now: @now)
-        Credits.line(balance, sport_name: sport.name, now: @now)
-      end
-    end
-
-    # Every coach the login has a lesson, a weekly request, a lesson link or a class place with, by name.
-    def coach_profiles
-      ids = CoachStudent.where(payer_id: @user.id).pluck(:coach_profile_id) +
-            Family.series(@user).where(status: "waiting_for_coach").pluck(:coach_profile_id) +
-            Family.lessons(@user).where(status: Lesson::OPEN_STATUSES + [ "completed" ]).distinct.pluck(:coach_profile_id) +
-            Family.places(@user).confirmed.joins(:group_class).distinct.pluck("group_classes.coach_profile_id") +
-            CreditBatch.where(payer_id: @user.id).distinct.pluck(:coach_profile_id) +
-            open_links.map(&:coach_profile_id)
-      CoachProfile.where(id: ids.uniq).includes(:user).sort_by { _1.user.name }
+      @agenda.credit(coach).map { |sport_name, balance| Credits.line(balance, sport_name: sport_name, now: @now) }
     end
   end
 end

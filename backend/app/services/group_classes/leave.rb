@@ -11,7 +11,8 @@ module GroupClasses
   # A one-off class is always this_class. Leaving is free until the class's cancellation window closes,
   # and ClassPaymentsJob then lets the card's hold go; after that the place is still paid for
   # (LateCancel). The coach is told (class_left, with what a late one pays). A one-off class with
-  # nobody left in it holds no time again. The student can join again while the class is open.
+  # nobody left in it holds no time again. The student who started a class cancels it for everyone
+  # (GiveUp), and with every_week the whole weekly class. The student can join again while the class is open.
   # Refused: class_started (started, or not open), class_scope, class_no_place.
   class Leave
     SCOPES = %w[this_class every_week].freeze
@@ -40,7 +41,7 @@ module GroupClasses
         refuse("class_no_place") if places.empty? && member.nil?
         next stop(member) if member&.pays_monthly
 
-        places.each { LateCancel.give_up(_1, now: @now) }
+        GiveUp.call(places, now: @now, whole: (@series if @scope == "every_week" && @learner_id == @series.started_by_id))
         member&.update!(status: "cancelled", cancelled_at: @now)
         tell_coach(places.first || member, places.filter_map(&:late_charge_cents).sum)
         places

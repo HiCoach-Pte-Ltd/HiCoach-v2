@@ -11,7 +11,8 @@ module Api
         # One of the coach's lessons, as the lesson details screen shows it. Another coach's lesson,
         # or an id that is no lesson, is not found.
         def show
-          lesson = Lesson.find_by(id: params[:id], coach_profile: coach_profile)
+          # A booking that became a group class has the class's screen, not a lesson's.
+          lesson = Lesson.where.not(status: "class_made").find_by(id: params[:id], coach_profile: coach_profile)
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless lesson
 
           # The coach opening a lesson the student cancelled is when they saw it (LessonEvent).

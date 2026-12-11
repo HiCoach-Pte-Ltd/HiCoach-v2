@@ -1,7 +1,8 @@
 # Every 5 minutes while payments are on: the cards of students in group classes (spec, "Paying per
 # class, the hold", Joshua, 11 Dec 2026). What CardChargesJob and CardHoldsJob do for lessons.
 #
-# - A class that has ended is charged for (GroupClasses::Settle).
+# - A class that has ended is charged for (GroupClasses::Settle), and so is one that the student who
+#   started it cancelled late, as soon as it is cancelled.
 # - A place still owed for whose late payment got as far as the hold has the money taken.
 # - A place in a class starting within 6 days, with no hold yet, gets its hold (Payments::ClassHold).
 #   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost). A
@@ -32,7 +33,9 @@ class ClassPaymentsJob < ApplicationJob
   private
 
   def charge(now)
-    GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).find_each do |group_class|
+    ended = GroupClass.where(status: "open", ends_at: ..now)
+    by_starter = GroupClass.where(status: "cancelled", cancelled_reason: "starter")
+    ended.or(by_starter).where(settled_at: nil).find_each do |group_class|
       trying("class #{group_class.id} not charged for yet") { GroupClasses::Settle.new(group_class, now: now).call }
     end
   end
@@ -87,7 +90,8 @@ class ClassPaymentsJob < ApplicationJob
   def release(now)
     given_up = CardPayment.open.joins(group_class_place: :group_class)
                           .where("(group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL) " \
-                                 "OR group_class_places.monthly OR group_classes.status <> 'open'")
+                                 "OR group_class_places.monthly OR (group_classes.status <> 'open' AND " \
+                                 "(group_classes.cancelled_reason IS DISTINCT FROM 'starter' OR group_class_places.late_charge_cents IS NULL))")
     given_up.find_each do |payment|
       trying("hold #{payment.id} not released") { Payments::ReleaseHold.new(payment, now: now).call }
     end

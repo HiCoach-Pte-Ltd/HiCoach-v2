@@ -138,7 +138,8 @@ P=$(gcloud secrets versions access latest --secret=staging-database-password --p
    the backend, prepares the database, loads the sample week and publishes the coach app.
 
 Then open coach.hicoach.app (or hicoach-coach.web.app until the certificate is ready) and sign in with
-email as daniel@example.sg and the password you chose.
+email as daniel@example.sg and the password you chose. For the student side, sign in as
+lisa.moh@example.sg with the same password.
 
 ### 4. Sign-in on the student pages (when you want to test lesson links as a new student)
 
@@ -419,60 +420,136 @@ To try it: in the sandbox's webhook page, send a test event to the subscription.
 test event with a different key, so the test backend answers it with 400; that still shows the
 address is reached. A real hold on a lesson, made through a lesson link, is the full test.
 
-### 10. Email (for the reminder emails students get)
+### 10. Email (for the reminder and price emails students get)
 
-Until this is done, the test site sends no email at all. HiCoach emails a student only when a lesson
-needs them (their bank wants to approve a payment, a payment couldn't be held, a lesson isn't paid
+Until this is done, the test site sends no email at all. HiCoach emails a student only when a lesson or
+class needs them (their bank wants to approve a payment, a payment couldn't be held, it isn't paid
 for) or their coach's price goes up, and each email ends with "I no longer want to receive reminders".
 
-The mail is sent by Amazon SES, Amazon's service for sending email. Set it up once:
+The mail is sent by Amazon SES, Amazon's service for sending email. Checked against Amazon's guides on
+11 Dec 2026, but not tried yet, so a button may be worded a little differently.
 
-1. Sign in to the AWS console and open **Amazon SES**. Choose the region **Asia Pacific
-   (Singapore)** at the top right.
-2. **Verified identities → Create identity → Domain**, and type `hicoach.app`. SES shows three
-   records (it calls them CNAME records). Add them where the domain's records are kept, the same
-   place as the record for coach.hicoach.app. SES marks the domain "Verified" when it sees them,
-   usually within an hour.
-3. **Account dashboard → Request production access.** Until Amazon agrees (about a day), SES only
-   sends to addresses you have verified yourself, which is enough to try it with your own address.
-   Say the mail is "transactional": reminders about a customer's own booking, each with a link to
-   stop them.
-4. **SMTP settings → Create SMTP credentials.** It shows a user name and a password once. Don't
-   paste either into a chat, an email or the repository.
+**A. Tell Amazon the domain is yours (10 minutes, then a wait)**
 
-Store them in Google Cloud. Open Cloud Shell as in step 1, paste this block and press Enter. It asks
-for the two values, which don't show while you paste them:
+1. Sign in at console.aws.amazon.com (a new AWS account needs a payment card). At the top right, choose the
+   region **Asia Pacific (Singapore)**. Everything below belongs to one region, so check it says
+   Singapore each time you come back.
+2. Open **Amazon SES**. If it shows a "Get started" guide, leave it and use the menu on the left:
+   **Configuration → Identities → Create identity**.
+3. Choose **Domain** and type `hicoach.app`, without www. Leave everything else as it is, with "Use a custom
+   MAIL FROM domain" not ticked, and choose **Create identity**.
+4. On the page that opens, under **Authentication**, open **Publish DNS records**. Add the three **CNAME**
+   records where hicoach.app's records are kept, the same place as the record for coach.hicoach.app:
+   - Copy each name and value exactly, with its `_domainkey`.
+   - Many places add `.hicoach.app` to the name by themselves. There, leave it off the end of the name, or
+     it becomes `….hicoach.app.hicoach.app` and Amazon never finds it.
+   - At Cloudflare, set each to "DNS only" (the grey cloud).
+   - Only add. Don't change or delete the records already there: HiCoach's own @hicoach.app mail uses them.
+5. Look for a record named `_dmarc`. If there is none, add one: type **TXT**, name `_dmarc`, value
+   `v=DMARC1; p=none;`. It helps Gmail and others trust the mail. If there is one, leave it.
+6. Wait until SES shows `hicoach.app` as **Verified**: often minutes, at most 72 hours.
+
+**B. Let Amazon send to you, and ask to send to everyone**
+
+1. **Identities → Create identity → Email address**: type your own address, then click the link Amazon
+   emails you (it works for 24 hours). Until Amazon agrees to step 2, mail only reaches addresses verified
+   this way, at most 200 a day. Anyone else testing needs theirs added too.
+2. **Account dashboard → View Get set up page → Request production access**. Choose **Transactional**, website
+   `https://hicoach.app`, and tick the acknowledgement. Amazon first answers within 96 hours. You can go on
+   without waiting; the answer is only needed before real students get email.
+
+**C. Get the mail login**
+
+1. **SMTP settings → Create SMTP credentials**. If Amazon offers a choice, don't take **Mail Manager**, even
+   though it says recommended: its login is for another mail server. Take the other one, which makes an
+   **IAM user**.
+2. Keep the suggested user name, choose **Create user**, then **Show** under the password. Keep this page open
+   until part D is done: Amazon shows the password only once. The user name to use is the **SMTP user name**,
+   20 capital letters and numbers, not the IAM user name.
+3. Don't paste either into a chat, an email or the repository. If you download the file, delete it afterwards.
+
+**D. Test it and store it**
+
+Open Cloud Shell as in step 1, paste this whole block and press Enter. It asks for the two values (they
+don't show while you paste them) and your own address from part B. It sends you a test email first, and
+stores the values only if Amazon takes it. It is safe to run again, for example with a new password.
 
 ```sh
+(
+set -eo pipefail
 PROJECT=hicoach-app
 RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
-gcloud config set project $PROJECT
-unset SMTP_USER SMTP_PASS
+SMTP_HOST=email-smtp.ap-southeast-1.amazonaws.com
+
 read -r -s -p "Paste the SMTP user name and press Enter: " SMTP_USER; echo
 read -r -s -p "Paste the SMTP password and press Enter: " SMTP_PASS; echo
+read -r -p "Your own email address, verified at Amazon: " SEND_TO
+SMTP_USER=${SMTP_USER//[[:space:]]/}; SMTP_PASS=${SMTP_PASS//[[:space:]]/}; SEND_TO=${SEND_TO//[[:space:]]/}
+if ! [[ $SMTP_USER =~ ^[A-Z0-9]{20}$ ]]; then
+  echo "STOPPED, nothing stored: the SMTP user name is 20 capital letters and numbers. See part C."; exit 1
+fi
 
-# the mail server's address and login, kept in Secret Manager
-printf %s "email-smtp.ap-southeast-1.amazonaws.com" | gcloud secrets create staging-smtp-address --data-file=- --replication-policy=automatic
-printf %s "$SMTP_USER" | gcloud secrets create staging-smtp-username --data-file=- --replication-policy=automatic
-printf %s "$SMTP_PASS" | gcloud secrets create staging-smtp-password --data-file=- --replication-policy=automatic
-unset SMTP_USER SMTP_PASS
+export SMTP_HOST SMTP_USER SMTP_PASS SEND_TO
+python3 - <<'PY'
+import os, smtplib, ssl, sys
+from email.message import EmailMessage
+mail = EmailMessage()
+mail["From"], mail["To"] = "HiCoach <no-reply@hicoach.app>", os.environ["SEND_TO"]
+mail["Subject"] = "HiCoach test email"
+mail.set_content("Amazon SES works. HiCoach can send email.")
+try:
+    with smtplib.SMTP(os.environ["SMTP_HOST"], 587, timeout=30) as server:
+        server.starttls(context=ssl.create_default_context())
+        server.login(os.environ["SMTP_USER"], os.environ["SMTP_PASS"])
+        server.send_message(mail)
+except smtplib.SMTPAuthenticationError:
+    sys.exit("STOPPED, nothing stored: Amazon refused the login. Check both values, and that they were made in Singapore.")
+except Exception as error:
+    sys.exit(f"STOPPED, nothing stored. Amazon said: {error}")
+print("Amazon took the test email.")
+PY
 
-# the test backend may read them
-for s in staging-smtp-address staging-smtp-username staging-smtp-password; do
-  gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
-done
-
-echo "Done."
+# kept in Secret Manager; run again, it adds a newer version. The test backend may read it.
+keep() {
+  gcloud secrets describe "$1" --project=$PROJECT > /dev/null 2>&1 ||
+    gcloud secrets create "$1" --project=$PROJECT --replication-policy=automatic
+  printf %s "$2" | gcloud secrets versions add "$1" --project=$PROJECT --data-file=-
+  gcloud secrets add-iam-policy-binding "$1" --project=$PROJECT --member="serviceAccount:$RUN_SA" \
+    --role=roles/secretmanager.secretAccessor > /dev/null
+}
+keep staging-smtp-address "$SMTP_HOST"
+keep staging-smtp-username "$SMTP_USER"
+keep staging-smtp-password "$SMTP_PASS"
+echo "ALL STORED. Check your inbox, then do part E."
+)
 ```
 
-Then tell GitHub the values are there: in the HiCoach-v2 repository, **Settings → Secrets and variables →
-Actions → Variables → New repository variable**, name `STAGING_EMAIL`, value `1`. Run the "Staging"
-workflow again (or merge anything) and the test backend starts sending.
+Go on only when it ends with "ALL STORED" and the test email is in your inbox (look in spam too). If it stops:
 
-Add the variable only after the block has run. With the variable set and nothing stored, the test
-backend can't start.
+| It says | What to do |
+| --- | --- |
+| the SMTP user name is 20 capital letters… | The wrong name was pasted, or the login is a Mail Manager one. Part C again |
+| Amazon refused the login | A value was cut short, or it was made in another region. Part C again, in Singapore |
+| Email address is not verified | The message names the address. `no-reply@hicoach.app`: part A isn't finished. Yours: part B, step 1 |
+| timed out | Try again. If it keeps happening, show Claude the message |
 
-Mail is sent from `HiCoach <no-reply@hicoach.app>`. This has not been tried against Amazon SES yet.
+**E. Switch it on**
+
+1. In the HiCoach-v2 repository: **Settings → Secrets and variables → Actions → Variables → New repository
+   variable**, name `STAGING_EMAIL`, value `1`. Use the **Variables** tab, not Secrets. Add it only after "ALL
+   STORED": with the variable set and nothing stored, the test backend can't be released.
+2. **Actions → Staging → Run workflow**, and wait for it to turn green. If "Deploy the test backend" fails,
+   delete the variable and run it again: the test site goes on as before, without email.
+3. After running part D again later, run the Staging workflow again too. It reads the values only then.
+
+What to expect on the test site:
+
+- The sample students (addresses ending `@example.sg`) are never emailed. Those addresses are made up, and
+  Amazon can stop an account that sends to too many addresses that don't exist.
+- To get a real reminder yourself, sign in as a student with your own address, which needs step 4 first.
+- Links in the emails open the test site, not hicoach.app, until v2 is live.
+
+Production needs its own copies of the three values at cutover, and Amazon's yes from part B.
 
 ### 11. Google Calendar (so a coach can connect theirs)
 

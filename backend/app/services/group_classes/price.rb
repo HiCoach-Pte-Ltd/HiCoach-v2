@@ -1,10 +1,37 @@
 module GroupClasses
-  # What a place in a class costs one student, in cents (spec, "Paying per class, the hold").
+  # What a place in a class costs one student, in cents (spec, "Paying per class, the hold"). For a
+  # GroupClass, or a request that asks for one (AsksForClass).
+  #
+  # A class a student started can have the coach's distance charge for its place (surcharge_cents). It is
+  # split among the students (Joshua, 11 Dec 2026), so it is part of the price for each class size.
   module Price
     # With this many students, for the whole class. Fewer than the class needs pay the price for the
-    # fewest it runs with, so nobody pays more than was held.
-    def self.cents(group_class, students)
-      Fees.charge_cents(Lesson.price_cents_for(group_class.rate_card.for(size(group_class, students)), group_class.duration_minutes))
+    # fewest it runs with, so nobody pays more than was held. trip: false leaves the distance out, for a
+    # class that isn't happening.
+    def self.cents(group_class, students, trip: true)
+      students = size(group_class, students)
+      class_cents = Lesson.price_cents_for(group_class.rate_card.for(students), group_class.duration_minutes)
+      Fees.charge_cents(class_cents + (trip ? share(group_class.surcharge_cents, students) : 0))
+    end
+
+    # One student's part of the distance charge, rounded up to the cent.
+    def self.share(surcharge_cents, students) = surcharge_cents.ceildiv(students)
+
+    # What each student pays by class size, for the sizes the class can run at (Rates#rows).
+    def self.rows(group_class)
+      group_class.rate_card.rows(from: group_class.min_students, up_to: group_class.capacity,
+                                 minutes: group_class.duration_minutes, surcharge_cents: group_class.surcharge_cents)
+    end
+
+    # Those rows in one sentence: "Each student pays S$90 with 2 in the class, S$75 with 3 or S$82.50
+    # with 4.", or with many sizes "Each student pays S$40 to S$90, by how many are in the class."
+    def self.line(rows)
+      low, high = rows.map { _1[:price_cents] }.minmax
+      return "Each student pays #{Copy.money(low)}." if low == high
+      return "Each student pays #{Copy.money(low)} to #{Copy.money(high)}, by how many are in the class." if rows.size > 4
+
+      sizes = rows.each_with_index.map { |row, i| "#{row[:price]} with #{row[:students]}#{' in the class' if i.zero?}" }
+      "Each student pays #{sizes.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')}."
     end
 
     # The class size whose rate this many students pay.

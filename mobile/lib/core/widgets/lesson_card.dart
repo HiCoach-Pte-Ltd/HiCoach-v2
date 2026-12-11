@@ -83,9 +83,14 @@ class HcLessonCard extends StatelessWidget {
     final place = lesson.locationName;
     final rain = lesson.rain;
     final ask = onAskAboutRain == null ? null : rain?.check?.ask;
+    // A lesson weather stopped is still confirmed until its end time, but play
+    // is over: it shows its "Stopped by weather" chip and a grey time block.
     final confirmed =
-        lesson.status == LessonStatus.confirmed && lesson.reschedule == null;
+        lesson.status == LessonStatus.confirmed &&
+        lesson.reschedule == null &&
+        !lesson.weatherStopped;
     final over =
+        lesson.weatherStopped ||
         lesson.status == LessonStatus.completed ||
         lesson.status == LessonStatus.cancelled ||
         lesson.status == LessonStatus.declined;
