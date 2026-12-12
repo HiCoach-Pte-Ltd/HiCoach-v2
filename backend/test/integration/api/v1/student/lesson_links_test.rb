@@ -24,13 +24,14 @@ class StudentLessonLinksApiTest < ActionDispatch::IntegrationTest
 
   def path(action = nil) = [ "/api/v1/student/lesson_links/#{@link.display_code}", action ].compact.join("/")
 
-  test "Lisa reads the lesson Daniel sent, with Accept, Decline and the question Decline asks" do
+  test "Lisa reads the lesson Daniel sent, with its question, Accept, Decline and the question Decline asks" do
     get path, headers: auth(:lisa)
     assert_response :ok
     body = response.parsed_body
     assert_matches_example "student_lesson_link.json", body
     assert_equal [ @link.display_code, "waiting", false, "Chloe's serve with Daniel Reyes", "Wed 16 Dec, 8:00 am" ],
                  body.values_at("code", "state", "weekly", "title", "when")
+    assert_equal "Accept this lesson?", body["question"]
     assert_equal [ "Others can still book this time until you accept." ], body["lines"]
     assert_equal [ [ "When", "Wed 16 Dec, 8:00 am" ], [ "Length", "1 h" ], [ "Place", "Condo court, East Coast" ], [ "Court", "You book the court" ],
                    [ "For", "Chloe" ], [ "Price", "S$80" ] ], body["rows"].map { _1.values_at("label", "value") }
@@ -39,6 +40,7 @@ class StudentLessonLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "question" => "Decline this lesson?", "line" => "You can't undo this. Nothing is charged, and Daniel is told.",
                    "button" => "Decline", "keep" => "Keep it" }, body["decline"])
     assert_equal @link.url, body["web_url"]
+    assert_equal "https://hicoach.app/chat/daniel-reyes", body["chat_url"]
   end
 
   test "the code reads in lower case without the hyphen; an unknown one is not found; signed out is refused" do
@@ -59,13 +61,29 @@ class StudentLessonLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "declined", "You declined this lesson" ], screen.values_at("state", "title")
     assert_equal({ "accept" => nil, "decline" => nil, "message" => "Message Daniel" }, screen["buttons"])
     assert_nil screen["decline"]
+    assert_nil screen["question"]
     assert_equal "cancelled", @link.lesson.reload.status
     assert Notification.exists?(user: users(:daniel), kind: "link_declined")
+  end
 
+  test "Lisa's decline sent twice (a double tap, or an answer lost) answers as the first did, and Daniel is told once" do
+    2.times do
+      post path("decline"), headers: auth(:lisa)
+      assert_response :ok
+      assert_equal [ "You declined this lesson. Nothing is charged.", "declined" ],
+                   [ response.parsed_body["notice"], response.parsed_body.dig("lesson_link", "state") ]
+    end
+    assert_equal 1, Notification.where(kind: "link_declined").count
+  end
+
+  test "a link Daniel took back is refused as closed, and changes nothing" do
+    LessonLinks::Withdraw.call(@link.lesson, now: Time.current)
     post path("decline"), headers: auth(:lisa)
     assert_response :conflict
     assert_equal "link_closed", response.parsed_body.dig("error", "code")
-    assert_equal 1, Notification.where(kind: "link_declined").count
+    assert_equal 0, Notification.where(kind: "link_declined").count
+    get path, headers: auth(:lisa)
+    assert_equal [ "cancelled", nil, nil ], response.parsed_body.values_at("state", "question", "decline")
   end
 
   test "someone the link isn't for sees it as another account's and can't decline it" do

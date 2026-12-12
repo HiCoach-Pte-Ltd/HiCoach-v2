@@ -7,15 +7,17 @@ module Api
       # a name, a place picked from search, a card or the bank's approval, which the app's next piece builds.
       class LessonLinksController < StudentController
         before_action :find_link
-        rescue_from ::Requests::Refused, with: :refused
 
         # GET /api/v1/student/lesson_links/:code
         def show = render(json: screen)
 
-        # POST /api/v1/student/lesson_links/:code/decline
+        # POST /api/v1/student/lesson_links/:code/decline. Sent again by the one who declined it (a double tap, or
+        # an answer lost on a bad connection), it answers as the first time did; the coach isn't told again.
         def decline
           ::LessonLinks::Decline.new(@link, current_user, now: Time.current).call
-          render json: { notice: page.declined_notice, lesson_link: screen }
+          declined
+        rescue ::Requests::Refused => e
+          page.state == :declined && page.declined_by_viewer? ? declined : refused(e)
         end
 
         private
@@ -27,6 +29,7 @@ module Api
 
         def page = @page ||= ::LessonLinks::Page.new(@link.reload, current_user, now: Time.current)
         def screen = ::Student::App::LinkScreen.new(page).call
+        def declined = render(json: { notice: page.declined_notice, lesson_link: screen })
 
         def refused(error) = render_error(error.http_status, error.code, error.message)
       end

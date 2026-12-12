@@ -229,6 +229,9 @@ module LessonLinks
     # A lesson the coach sent doesn't hold its time (Decided, 5 Dec 2026).
     def hold_line = "Others can still book this time until you accept."
 
+    # Above Accept and Decline in the app (spec: the page is "Accept this lesson?").
+    def accept_question = "Accept this #{noun}?"
+
     DECLINE_BUTTON = "Decline".freeze
     KEEP_BUTTON = "Keep it".freeze
 
