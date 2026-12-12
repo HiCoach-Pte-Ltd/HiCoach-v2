@@ -59,7 +59,10 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   could be left holding must be closed in `SwitchedOff::Close`, under its coach's lock, read
   again there and only if `off?` still says so, and counted in `SwitchedOff::Booked`. The student and the coach read
   `SwitchedOff::LINE` ("HiCoach cancelled this lesson. Nothing is charged."), never whose account;
-  only the admin panel says "account switched off".
+  only the admin panel says "account switched off". Staff who approve payouts can have HiCoach pay the
+  coach for what `SwitchedOff.not_charged` lists (`SwitchedOff.cover`): it is then owed as an
+  `UnpaidCharge` with the reason `account_switched_off` (`UnpaidCharge#why` says it to the payer), and
+  `Payments::Unpaid` tells nobody whose account is off.
 
 ## Stack
 

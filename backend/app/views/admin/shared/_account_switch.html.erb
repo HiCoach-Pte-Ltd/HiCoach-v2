@@ -19,21 +19,41 @@
     <% end %>
     <% not_charged = SwitchedOff.not_charged(user, now: Time.current) %>
     <% if not_charged.any? %>
+      <%# Staff named to approve payouts can have HiCoach pay the coach for one now (SwitchedOff.cover). %>
+      <% approver = StaffMember.approves_payouts?(current_staff) %>
       <h3 class="admin-table-title" id="not-charged-title">Taught, or cancelled late, and not charged</h3>
-      <table class="admin-table" id="not-charged" aria-labelledby="not-charged-title">
-        <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Amount</th></tr></thead>
-        <tbody>
-          <% not_charged.each do |row| %>
-            <tr>
-              <td><%= link_to_if row[:lesson], sg_time(row[:starts_at]), row[:lesson] && admin_lesson_path(row[:lesson]) %></td>
-              <td><%= row[:what] %></td>
-              <td><%= Copy.money(row[:cents]) %></td>
-            </tr>
-          <% end %>
-        </tbody>
-      </table>
+      <div class="admin-table-scroll">
+        <table class="admin-table" id="not-charged" aria-labelledby="not-charged-title">
+          <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Amount</th><% if approver %><th scope="col">Coach</th><% end %></tr></thead>
+          <tbody>
+            <% not_charged.each do |row| %>
+              <tr>
+                <td><%= link_to_if row[:lesson], sg_time(row[:starts_at]), row[:lesson] && admin_lesson_path(row[:lesson]) %></td>
+                <td><%= row[:what] %></td>
+                <td><%= Copy.money(row[:cents]) %></td>
+                <% if approver %>
+                  <% coach = (row[:lesson] || row[:subject].group_class).coach_profile.user.name %>
+                  <% pays = "Pay #{coach} #{Copy.money(Fees.coach_receives_cents(row[:cents]))} from HiCoach for this #{row[:lesson] ? 'lesson' : 'class'}? " \
+                            "#{user.name} still owes the full #{Copy.money(row[:cents])}." %>
+                  <td class="admin-actions">
+                    <% if row[:lesson]&.no_show_report&.waiting? %>
+                      Waiting on a report that the coach didn't show up
+                    <% else %>
+                      <%= button_to "HiCoach pays #{Copy.first_name(coach)}", cover_admin_account_switch_path(user),
+                                    params: row[:lesson] ? { lesson_id: row[:lesson].id } : { place_id: row[:subject].id },
+                                    class: "admin-button admin-button-secondary", form_class: "admin-row-form",
+                                    form: { onsubmit: "return confirm('#{j pays}')" } %>
+                    <% end %>
+                  </td>
+                <% end %>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
       <p class="admin-hint">These aren't charged while the account is off. Once it is switched on again, HiCoach charges them
-        by itself within a few minutes.</p>
+        by itself within a few minutes.<% if approver %> HiCoach can pay the coach now instead: <%= user.name %> still owes
+        the full amount, and what they pay later is HiCoach's.<% end %></p>
     <% end %>
     <p class="admin-hint">Switching on again brings nothing back: cancelled lessons stay cancelled, weekly lessons stay ended
       and packages don't go back to renewing by themselves.</p>

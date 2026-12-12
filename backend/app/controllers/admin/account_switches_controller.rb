@@ -19,6 +19,17 @@ module Admin
       act { AccountSwitches.on(user, by: current_staff, now: Time.current) && { notice: "#{user.name}'s account is switched on again." } }
     end
 
+    # POST /admin/accounts/:account_id/switch/cover {lesson_id | place_id}: HiCoach pays the coach for a
+    # lesson, or a place in a class, the account isn't charged for while it is off (SwitchedOff.cover).
+    def cover
+      subject = params[:place_id] ? GroupClassPlace.where(payer: user).find(params[:place_id]) : Lesson.where(payer: user).find(params[:lesson_id])
+      act do
+        charge = SwitchedOff.cover(subject, by: current_staff, now: Time.current)
+        { notice: "HiCoach has paid #{charge.occasion.coach_profile.user.name} #{Copy.money(Fees.coach_receives_cents(charge.amount_cents))} " \
+                  "for the #{charge.noun}. #{user.name} still owes #{Copy.money(charge.amount_cents)}." }
+      end
+    end
+
     private
 
     # Only someone who has a page in the panel: a coach, or a student (Admin::Students).

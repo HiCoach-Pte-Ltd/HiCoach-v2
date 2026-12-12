@@ -121,6 +121,36 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a lesson HiCoach paid the coach for while Lisa's account was off: once it is on again she sees it, and Pay now pays it" do
+    give_card(lisa)
+    StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
+    with_payments do |fake|
+      travel_to t("2026-12-10 08:00")
+      lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+      CardHoldsJob.perform_now
+      travel_to t("2026-12-10 11:05")
+      Admin::AccountSwitches.off(lisa, reason: "Card fraud reported by her bank", by: users(:nina), now: Time.current)
+      SwitchedOff.cover(lesson, by: users(:nina), now: Time.current)
+      # The hold is gone by the time the account is switched on again.
+      Payments::ReleaseHold.new(lesson.card_payments.sole, now: Time.current).call
+      Admin::AccountSwitches.on(lisa, by: users(:nina), now: Time.current)
+
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card"
+        assert_includes response.body, "S$80 for your lesson on"
+        assert_includes response.body, "Thu 10 Dec, 10:00 am isn't paid: it wasn&#39;t charged at the time."
+        assert_includes response.body, "You can't book another lesson until this is paid."
+
+        post "/account/card/pay"
+        follow_redirect!
+        assert_includes response.body, "Paid. Thank you."
+      end
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal [ 7612 ], CoachEarning.where(lesson: lesson).pluck(:amount_cents), "Daniel was paid once, by HiCoach"
+    end
+  end
+
   test "adding a card pays what is owed at once" do
     owed = owed_lesson
     with_payments do |fake|

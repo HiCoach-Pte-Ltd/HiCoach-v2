@@ -27,7 +27,8 @@
 #
 # A lesson that has started or ended isn't touched: Identity::Access.check_payer! keeps its card from
 # being charged while the account is off (not_charged lists those for staff), and the charging job
-# takes it up again once the account is switched on.
+# takes it up again once the account is switched on. Staff can have HiCoach pay its coach meanwhile
+# (cover).
 module SwitchedOff
   REASON = "account_switched_off".freeze
   NOTICE = "lesson_cancelled_account_off".freeze
@@ -372,8 +373,9 @@ module SwitchedOff
   end
 
   # What a switched-off account pays for that went ahead, or was cancelled late, and isn't charged
-  # while it is off, for staff: [{ starts_at, what, cents, lesson }], soonest first. Once the account is
-  # switched on again the jobs charge these as they charge any other (CardChargesJob, ClassPaymentsJob).
+  # while it is off, for staff: [{ starts_at, what, cents, lesson, subject }], soonest first (subject:
+  # the lesson, or the place in a class). Once the account is switched on again the jobs charge these as
+  # they charge any other (CardChargesJob, ClassPaymentsJob). One HiCoach covered (cover) is owed instead.
   def self.not_charged(user, now:)
     return [] unless Payments.on?
 
@@ -384,9 +386,57 @@ module SwitchedOff
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
     rows = lessons.map do |lesson|
       { starts_at: lesson.starts_at, what: lesson.status == "cancelled" ? "Lesson cancelled late" : "Lesson taught",
-        cents: Lessons::Payment.new(lesson, now: now).card_cents, lesson: lesson }
+        cents: Lessons::Payment.new(lesson, now: now).card_cents, lesson: lesson, subject: lesson }
     end
-    rows += places.map { { starts_at: _1.group_class.starts_at, what: "Group class", cents: GroupClasses::Price.place_cents(_1) } }
+    rows += places.map { { starts_at: _1.group_class.starts_at, what: "Group class", cents: GroupClasses::Price.place_cents(_1), subject: _1 } }
     rows.select { _1[:cents].positive? }.sort_by { _1[:starts_at] }
+  end
+
+  # Staff named to approve payouts have HiCoach pay the coach now for something not_charged lists: a
+  # lesson taught, a late cancellation or a place in a group class (Recommended: Claude's choice,
+  # 12 Dec 2026). It is settled as the charging jobs settle it, except that the card isn't tried: a
+  # lesson taught uses its credit and becomes completed, and the card part is recorded as owed
+  # (UnpaidCharge, reason REASON). HiCoach then covers it (Payments::Unpaid.cover): the coach earns
+  # what a charge would have given them, once. The payer still owes the whole card part and is told
+  # nothing while the account is off. Once it is on again they can't book until it is paid: a hold
+  # still there is taken by the 5-minute jobs, or they pay on "Your card". That money is HiCoach's.
+  # Returns the UnpaidCharge. Raises Admin::Refused.
+  #
+  # One transaction under the coach's lock, as the account's other closing is. The payer's row is
+  # read under a share lock, so the account can't be switched on until this is done and the
+  # charging job can't take the hold meanwhile. No call to Airwallex is made.
+  def self.cover(subject, by:, now:)
+    Payments::Unpaid.approver!(by)
+    place = subject.is_a?(GroupClassPlace)
+    what = place ? "class place" : "lesson"
+    CoachLock.with(place ? subject.group_class.coach_profile : subject.coach_profile) do
+      subject.lock!
+      raise Admin::Refused, "HiCoach has paid the coach for that #{what} already." if subject.unpaid_charge&.covered?
+
+      payer = User.uncached { User.lock("FOR SHARE").find(subject.payer_id) }
+      raise Admin::Refused, "#{payer.name}'s account is switched on, so HiCoach charges the card as usual." unless Identity::Access.refused?(payer)
+      unless not_charged(payer, now: now).any? { _1[:subject] == subject }
+        raise Admin::Refused, "That #{what} isn't waiting to be charged any more."
+      end
+
+      # The charging job waits for it too: if the coach didn't show up, nobody is paid for the lesson.
+      if !place && subject.no_show_report&.waiting?
+        raise Admin::Refused, "A report that the coach didn't show up is waiting for an answer on that lesson. HiCoach can pay the coach once it is settled."
+      end
+
+      charge = if place
+        Payments::Unpaid.record_class(subject, nil, now: now, reason: REASON)
+      else
+        # As CardChargesJob#finish_lessons: credit bought since booking is used first.
+        if subject.status == "confirmed"
+          Credits::Settle.new(subject, now: now).call
+          subject.update!(status: "completed")
+        end
+        Payments::Unpaid.record(subject, nil, now: now, reason: REASON)
+      end
+      raise Admin::Refused, "Credit pays for all of that lesson now, so there is nothing for HiCoach to pay." unless charge
+
+      Payments::Unpaid.cover(charge, by: by, now: now)
+    end
   end
 end

@@ -195,4 +195,50 @@ class SwitchedOffLocksTest < ActiveSupport::TestCase
     assert_equal 1, Notification.where(lesson_id: lesson.id, kind: SwitchedOff::NOTICE).count
     assert_equal 1, Notification.where(recurring_series_id: weekly.id, kind: SwitchedOff::NOTICE).count
   end
+
+  # Staff have HiCoach pay Mei for a lesson the account isn't charged for (SwitchedOff.cover). If the
+  # account could be switched on in the middle, the charging job could take the hold and pay Mei too,
+  # before the cover is saved.
+  test "an account can't be switched on while HiCoach is paying the coach for one of its lessons" do
+    staff = StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true)
+    lesson = Lesson.create!(coach_profile: mei, sport: sports(:tennis), learner: @learner, payer: @user, starts_at: now - 2.hours,
+                            ends_at: now - 1.hour, status: "confirmed", created_via: "student_booking", rate_cents: 8000,
+                            cancellation_window_hours: 24)
+    User.where(id: @user.id).update_all(switched_off_at: now)
+    inside = Queue.new
+    go = gate
+    with_payments do
+      # The cover stops once it has read that the account is off, before it records anything.
+      record = Payments::Unpaid.method(:record)
+      paused = lambda do |*args, **options|
+        inside << true
+        go.pop
+        record.call(*args, **options)
+      end
+      Payments::Unpaid.stub(:record, paused) do
+        covering = on_its_own_connection { SwitchedOff.cover(Lesson.find(lesson.id), by: users(:nina), now: now) }
+        assert inside.pop(timeout: 5), "the cover never got that far"
+        switching_on = on_its_own_connection { Admin::AccountSwitches.on(User.find(@user.id), by: users(:nina), now: now) }
+        wait_until("switching on waits for the cover") do
+          ActiveRecord::Base.connection.select_value("SELECT count(*) FROM pg_locks WHERE NOT granted AND locktype IN ('transactionid', 'tuple')").positive?
+        end
+        assert Identity::Access.refused_now?(@user)
+        go << true
+        assert [ covering, switching_on ].all? { _1.join(15) }, "something is still waiting for a lock"
+        assert_equal [ :done, :done ], [ covering.value, switching_on.value ]
+      end
+    end
+    assert_not Identity::Access.refused_now?(@user)
+    assert_equal "completed", lesson.reload.status
+    assert UnpaidCharge.find_by!(lesson_id: lesson.id).covered?
+  ensure
+    # Whatever failed, the cover finishes before what it wrote is deleted.
+    @gates.each(&:close)
+    @threads.each { _1.join(15) }
+    if lesson
+      CoachEarning.where(lesson_id: lesson.id).delete_all
+      UnpaidCharge.where(lesson_id: lesson.id).delete_all
+    end
+    staff&.delete
+  end
 end
