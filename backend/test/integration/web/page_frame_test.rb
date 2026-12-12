@@ -52,6 +52,30 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     ENV["GOOGLE_WEB_CLIENT_ID"] = before
   end
 
+  test "a wrong password comes back with the reason first and the email filled in; Sign in is the main button" do
+    get "/home"
+    assert_select "header.web-head.web-welcome h1", "Your lessons"
+    assert_select "form[action='/auth/password'] button.web-button:not(.web-button-secondary)", "Sign in"
+    assert_select "form[action='/auth/password'] input[name=email][value=?]", ""
+
+    post "/auth/password", params: { email: users(:lisa).email, password: "not-her-password", return_to: "/home" }
+    assert_redirected_to "/home"
+    follow_redirect!
+    assert_select ".web-sign-in > h2 + p#sign-in-error[role=alert]:not([hidden])", "Email or password is not right."
+    assert_select "details.web-email[open] form[action='/auth/password'] input[name=email][value=?]", users(:lisa).email
+    assert_select "form[action='/auth/password'] input[name=password]:not([value])"
+    assert_select "form[action='/auth/password'] input[name=return_to][value='/home']"
+  end
+
+  test "pages with nothing else to show carry their name in the band, not in a loose card" do
+    paths = %w[/home /lessons /messages /account /auth/forgot /l/NOT-A-LINK]
+    paths.each do |path|
+      get path
+      assert_select "header.web-head h1", { count: 1 }, path
+      assert_select ".web-card", { count: 0 }, path
+    end
+  end
+
   test "the sign-in hint names only the buttons the page shows, and is gone with none" do
     before = ENV.values_at("GOOGLE_WEB_CLIENT_ID", "APPLE_WEB_CLIENT_ID")
     ENV["APPLE_WEB_CLIENT_ID"] = nil

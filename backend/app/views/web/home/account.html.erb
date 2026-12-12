@@ -1,11 +1,9 @@
 <% content_for :title, "Account · HiCoach" %>
 
 <% if @account.nil? %>
-  <section class="web-card">
-    <h1 class="web-title">Account</h1>
-    <p class="web-intro">Sign in to see your account.</p>
-    <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/account" %>
-  </section>
+  <% content_for :main_class, "web-main-detail" %>
+  <%= render "web/shared/head", title: "Account", sheet: false, line: "Sign in to see your account." %>
+  <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/account" %>
 <% else %>
   <% content_for :main_class, "web-main-tab" %>
   <h1 class="web-page-title">Account</h1>

@@ -1,12 +1,15 @@
-<%# Sign in on a student page: Google, Apple, or an existing email and password (spec, "Sign-in"). %>
+<%# Sign in on a student page: Google, Apple, or an existing email and password (spec, "Sign-in"), in a Paper
+    box. The three ways are drawn as the choices in design/student (Welcome): one under the other, the same
+    width; the email form opens under its row, with Sign in as the box's one primary button. A refusal is
+    said first, and a wrong password keeps the email that was typed. %>
 <div class="web-sign-in">
-  <h2 class="web-subtitle"><%= heading %></h2>
+  <h2 class="web-box-title"><%= heading %></h2>
+  <p class="web-error" role="alert" id="sign-in-error" <%= "hidden" unless flash[:sign_in_error] %>><%= flash[:sign_in_error] %></p>
   <%# Names only the buttons this site shows; none while neither id is set (issue #262). %>
   <% providers = [ ("Google" if google_client_id), ("Apple" if apple_client_id) ].compact %>
   <% if providers.any? %>
     <p class="web-hint">New to HiCoach? Continue with <%= providers.join(" or ") %> to make your account.</p>
   <% end %>
-  <p class="web-error" role="alert" id="sign-in-error" <%= "hidden" unless flash[:sign_in_error] %>><%= flash[:sign_in_error] %></p>
 
   <% if google_client_id %>
     <div id="g_id_onload" data-client_id="<%= google_client_id %>" data-callback="hicoachGoogle"
@@ -34,18 +37,18 @@
   <% end %>
 
   <details class="web-email" <%= "open" if flash[:sign_in_error] || (!google_client_id && !apple_client_id) %>>
-    <summary>Sign in with email and password</summary>
+    <summary><span>Sign in with email and password</span><%= icon(:expand) %></summary>
     <%= form_with url: "/auth/password", method: :post, class: "web-form" do %>
       <%= hidden_field_tag :return_to, return_to %>
       <label class="web-field">
         <span class="web-label">Email</span>
-        <input type="email" name="email" required autocomplete="email">
+        <input type="email" name="email" required autocomplete="email" value="<%= flash[:sign_in_email] if flash[:sign_in_error] %>">
       </label>
       <label class="web-field">
         <span class="web-label">Password</span>
         <input type="password" name="password" required autocomplete="current-password">
       </label>
-      <button type="submit" class="web-button web-button-secondary">Sign in</button>
+      <button type="submit" class="web-button">Sign in</button>
       <a class="web-forgot" href="<%= forgot_password_page_path(return_to: return_to) %>">Forgot password?</a>
     <% end %>
   </details>

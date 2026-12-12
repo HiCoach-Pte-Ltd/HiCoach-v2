@@ -41,6 +41,8 @@ module Web
     # Back to the page the form was on, with the reason.
     def refuse(message)
       flash[:reset_error] = message
+      # The form shows the email again (only `create` has one to show).
+      flash[:reset_typed] = text(:email).first(254) if action_name == "create"
       page = action_name == "create" ? forgot_password_page_path(return_to: return_path) : reset_password_page_path(return_to: return_path)
       redirect_to page, status: :see_other
     end

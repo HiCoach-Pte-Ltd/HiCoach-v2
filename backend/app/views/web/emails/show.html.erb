@@ -1,23 +1,36 @@
 <% content_for :title, "Reminder emails · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<section class="web-card">
-  <% if @user.reminder_emails_stopped_at %>
-    <h1 class="web-title">Reminder emails are off</h1>
-    <p class="web-intro" role="status">You won't get reminder emails from HiCoach any more. We still email you if
-      you change your password.</p>
-    <p class="web-error web-notice-error">You may miss important news: a lesson can be cancelled, or your coach's price can go up,
-      without you hearing about it by email. Check your lessons on HiCoach now and then.</p>
-    <%= form_with url: "/emails/stop/#{params[:token]}/undo", method: :post, class: "web-form" do %>
-      <button type="submit" class="web-button web-button-secondary">Turn reminders back on</button>
+<%# The question, or that reminders are off, in the band; what the emails are for, the warning in a box, then the
+    page's one button. Opened from an email, so there is nowhere to go back to. %>
+<% if @user.reminder_emails_stopped_at %>
+  <%= render "web/shared/head", title: "Reminder emails are off", sheet: false %>
+  <div class="web-detail">
+    <div class="web-lines">
+      <p role="status">You won't get reminder emails from HiCoach any more. We still email you if
+        you change your password.</p>
+    </div>
+    <div class="web-alert">
+      <p>You may miss important news: a lesson can be cancelled, or your coach's price can go up,
+        without you hearing about it by email. Check your lessons on HiCoach now and then.</p>
+    </div>
+    <%= form_with url: "/emails/stop/#{params[:token]}/undo", method: :post do %>
+      <button type="submit" class="web-button">Turn reminders back on</button>
     <% end %>
-  <% else %>
-    <h1 class="web-title">Stop reminder emails?</h1>
-    <p class="web-intro">HiCoach only emails you when a lesson or class needs you: your bank wants to approve a
-      payment, a payment couldn't be held, or it isn't paid for. It also emails you when your coach's price goes up.</p>
-    <p class="web-error web-notice-error">If you stop these emails, you may miss important news: a lesson can be cancelled, or your
-      coach's price can go up, without you hearing about it by email.</p>
-    <%= form_with url: "/emails/stop/#{params[:token]}", method: :post, class: "web-form" do %>
+  </div>
+<% else %>
+  <%= render "web/shared/head", title: "Stop reminder emails?", sheet: false %>
+  <div class="web-detail">
+    <div class="web-lines">
+      <p>HiCoach only emails you when a lesson or class needs you: your bank wants to approve a
+        payment, a payment couldn't be held, or it isn't paid for. It also emails you when your coach's price goes up.</p>
+    </div>
+    <div class="web-alert">
+      <p>If you stop these emails, you may miss important news: a lesson can be cancelled, or your
+        coach's price can go up, without you hearing about it by email.</p>
+    </div>
+    <%= form_with url: "/emails/stop/#{params[:token]}", method: :post do %>
       <button type="submit" class="web-button">I no longer want to receive reminders</button>
     <% end %>
-  <% end %>
-</section>
+  </div>
+<% end %>

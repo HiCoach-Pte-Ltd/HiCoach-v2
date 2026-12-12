@@ -1,18 +1,26 @@
-<%# Forgotten password, step 2 (Web::PasswordResetsController): the emailed code and the new password. %>
+<%# Forgotten password, step 2 (Web::PasswordResetsController): the emailed code and the new password. The band's
+    way back is "Use another email"; a refusal (a wrong or run-out code, a short password, too many tries) is said
+    first, then where the code went, the form in a Paper box and "Send a new code" as the quiet way on. %>
 <% content_for :title, "Set a new password · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 <% reset = Identity::PasswordReset %>
 
-<section class="web-card">
-  <p class="web-back"><a href="<%= forgot_password_page_path(return_to: return_path) %>">Use another email</a></p>
-  <h1 class="web-title">Set a new password</h1>
-  <p class="web-intro" role="status">If <strong><%= session[:reset_email] %></strong> has a HiCoach password, a code is on its way
-    to it. The code lasts <%= EmailCodes::LASTS.in_minutes.to_i %> minutes.</p>
-  <p class="web-hint web-reset-hint">Signed up with Google or Apple? There is no password to set. Go back and continue with Google or Apple.</p>
-  <%= form_with url: reset_password_page_path, method: :post, class: "web-form" do %>
+<%= render "web/shared/head", back_path: forgot_password_page_path(return_to: return_path), back_label: "Use another email",
+      title: "Set a new password", sheet: false %>
+
+<div class="web-detail">
+  <% if flash[:reset_error] %>
+    <p class="web-error" role="alert"><%= flash[:reset_error] %></p>
+  <% end %>
+  <div class="web-lines">
+    <p role="status">If <strong><%= session[:reset_email] %></strong> has a HiCoach password, a code is on its way
+      to it. The code lasts <%= EmailCodes::LASTS.in_minutes.to_i %> minutes.</p>
+  </div>
+  <div class="web-lines web-lines-quiet">
+    <p>Signed up with Google or Apple? There is no password to set. Go back and continue with Google or Apple.</p>
+  </div>
+  <%= form_with url: reset_password_page_path, method: :post, class: "web-form web-box" do %>
     <%= hidden_field_tag :return_to, return_path %>
-    <% if flash[:reset_error] %>
-      <p class="web-error" role="alert"><%= flash[:reset_error] %></p>
-    <% end %>
     <label class="web-field">
       <span class="web-label">Code from the email</span>
       <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code"
@@ -27,9 +35,9 @@
     </label>
     <button type="submit" class="web-button">Set password and sign in</button>
   <% end %>
-  <%= form_with url: forgot_password_page_path, method: :post, class: "web-center" do %>
+  <%= form_with url: forgot_password_page_path, method: :post, class: "web-keep-form" do %>
     <%= hidden_field_tag :return_to, return_path %>
     <%= hidden_field_tag :email, session[:reset_email] %>
-    <button type="submit" class="web-link-button">Send a new code</button>
+    <button type="submit" class="web-keep">Send a new code</button>
   <% end %>
-</section>
+</div>

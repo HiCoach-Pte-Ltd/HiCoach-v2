@@ -1,19 +1,22 @@
-<%# Forgotten password, step 1 (Web::PasswordResetsController): the email the code goes to. %>
+<%# Forgotten password, step 1 (Web::PasswordResetsController): the email the code goes to. The band has the way
+    back to the page that asked for the sign-in; a refusal is said first and keeps the email typed before. %>
 <% content_for :title, "Forgot your password · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<section class="web-card">
-  <p class="web-back"><a href="<%= return_path %>">Back</a></p>
-  <h1 class="web-title">Forgot your password?</h1>
-  <p class="web-intro">Enter the email you sign in with. HiCoach emails you a code to set a new password.</p>
-  <%= form_with url: forgot_password_page_path, method: :post, class: "web-form" do %>
+<%= render "web/shared/head", back_path: return_path, back_label: "Back", title: "Forgot your password?", sheet: false,
+      line: "Enter the email you sign in with. HiCoach emails you a code to set a new password." %>
+
+<div class="web-detail">
+  <% if flash[:reset_error] %>
+    <p class="web-error" role="alert"><%= flash[:reset_error] %></p>
+  <% end %>
+  <%= form_with url: forgot_password_page_path, method: :post, class: "web-form web-box" do %>
     <%= hidden_field_tag :return_to, return_path %>
-    <% if flash[:reset_error] %>
-      <p class="web-error" role="alert"><%= flash[:reset_error] %></p>
-    <% end %>
     <label class="web-field">
       <span class="web-label">Email</span>
-      <input type="email" name="email" required autocomplete="email" maxlength="254">
+      <input type="email" name="email" required autocomplete="email" maxlength="254"
+             value="<%= flash[:reset_typed] %>">
     </label>
     <button type="submit" class="web-button">Email me a code</button>
   <% end %>
-</section>
+</div>

@@ -89,6 +89,24 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/auth/reset?return_to=%2Fhome"
   end
 
+  test "an ask that is refused says why first, and keeps the email that was typed" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      EmailCodeLimits::ASKS_AN_EMAIL_A_DAY.times { ask(LISA) }
+      post "/auth/forgot", params: { email: LISA, return_to: "/home" }
+    end
+    assert_redirected_to "/auth/forgot?return_to=%2Fhome"
+    follow_redirect!
+    assert_select "header.web-head h1", "Forgot your password?"
+    assert_select "header.web-head a[href='/home']", "Back"
+    assert_select ".web-detail > p.web-error[role=alert]:first-child", "That is the most codes for one email in a day. Try again tomorrow."
+    assert_select "form[action='/auth/forgot'] input[name=email][value=?]", LISA
+    assert_select "form[action='/auth/forgot'] button.web-button:not(.web-button-secondary)", "Email me a code"
+
+    get "/auth/forgot", params: { return_to: "/home" }
+    assert_select "form[action='/auth/forgot'] input[name=email][value=?]", ""
+  end
+
   test "a list where the email, the code or the password should be is refused" do
     post "/auth/forgot", params: { email: [ LISA ] }
     assert_response :bad_request
