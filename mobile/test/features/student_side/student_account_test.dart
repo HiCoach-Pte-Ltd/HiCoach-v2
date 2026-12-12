@@ -293,9 +293,12 @@ void main() {
       expect(sharing.opened, isEmpty);
       expect(app.requestsTo('GET', '/api/v1/student/calendar'), hasLength(1));
       expect(find.text('Disconnect'), findsOneWidget);
-      // Back returns to Account.
+      final reads = app.requestsTo('GET', _accountPath).length;
+      // Back returns to Account, whose line is read again (connected or
+      // disconnected there).
       await _tap(t, find.byTooltip('Back'));
       expect(_at(app), Routes.studentAccount);
+      expect(app.requestsTo('GET', _accountPath), hasLength(reads + 1));
     });
 
     testPhone('Holidays opens the app\'s own screen, not hicoach.app', (

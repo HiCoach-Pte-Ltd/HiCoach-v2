@@ -281,22 +281,32 @@ void main() {
   ) async {
     const said = "Google Calendar can't be connected here yet.";
     final opened = <Uri>[];
+    var screen = _notConnected;
     await _onCalendar(
       t,
       _app(
-        screen: () => _notConnected,
+        screen: () => screen,
         opened: opened,
-        reply: (o) => o.method == 'POST'
-            ? jsonReply(503, {
-                'error': {'code': 'calendar_off', 'message': said},
-              })
-            : null,
+        reply: (o) {
+          if (o.method != 'POST') return null;
+          screen = _off;
+          return jsonReply(503, {
+            'error': {'code': 'calendar_off', 'message': said},
+          });
+        },
       ),
     );
     await _tap(t, _connect);
-    expect(find.text(said), findsOneWidget);
     expect(opened, isEmpty);
-    expect(_connect, findsOneWidget);
+    // Read again: the "off" part says it in its words, with its way to the
+    // lessons, in place of the button and its refusal.
+    expect(_connect, findsNothing);
+    expect(find.text(said), findsNothing);
+    expect(
+      find.text("Connecting Google Calendar isn't available yet."),
+      findsOneWidget,
+    );
+    expect(find.text('See your lessons'), findsOneWidget);
   });
 
   testPhone('the phone app opened again by Google\'s return shows the '

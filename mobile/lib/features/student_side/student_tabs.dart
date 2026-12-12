@@ -190,7 +190,12 @@ class StudentAccountScreen extends ConsumerWidget {
                           icon: Symbols.event_available_rounded,
                           name: calendar.label,
                           value: calendar.line,
-                          onTap: () => context.push(Routes.studentCalendar),
+                          // Connected or disconnected there: the line is
+                          // read again on the way back.
+                          onTap: () async {
+                            await context.push(Routes.studentCalendar);
+                            ref.invalidate(studentAccountProvider);
+                          },
                         ),
                       _Row(
                         key: const ValueKey('account-whatsapp'),

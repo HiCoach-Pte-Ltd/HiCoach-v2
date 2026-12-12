@@ -76,6 +76,9 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
       // A 401 is a sign-out the session is already acting on.
       if (!mounted || (e is ApiError && e.status == 401)) return;
       setState(() => _refusal = refusalMessage(e));
+      // Switched off meanwhile: read again, so the screen shows the "off"
+      // part with its way to the lessons.
+      if (e is ApiError && e.code == 'calendar_off') ref.invalidate(_provider);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
