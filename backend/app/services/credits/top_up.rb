@@ -11,14 +11,15 @@ module Credits
   # - A lesson whose end has passed is left to its charge (CardChargesJob), which uses the credit then
   #   and settles under the same lock: the two never work on the same lesson. The time is read here,
   #   inside the lock, because a caller's own may be seconds old.
-  # - Nothing for a payer whose account is switched off: their bookings are being cancelled.
+  # - Nothing while the payer's account, or the coach's, is switched off: those bookings are being
+  #   cancelled (SwitchedOff), and credit one of them gives back isn't handed to the next.
   # - The card follows by itself: a hold with nothing left to charge is let go by CardHoldsJob, and a
   #   lesson not held yet is held for the card's part only.
   module TopUp
     # whose: anything that says whose credit it is with payer, coach_profile and sport_id (a batch of
     # credit, a package purchase, a lesson).
     def self.call(whose)
-      return if Identity::Access.refused_now?(whose.payer)
+      return if [ whose.payer, whose.coach_profile.user ].any? { Identity::Access.refused_now?(_1) }
 
       CoachLock.with(whose.coach_profile) do
         now = Time.current

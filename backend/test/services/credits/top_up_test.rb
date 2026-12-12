@@ -115,6 +115,23 @@ module Credits
       end
     end
 
+    test "cancelling a lesson whose hold is for more than the card now pays names the hold's own amount" do
+      with_payments do
+        lessons = four_held
+        credit_arrives(150)
+        third, fourth = lessons[2].reload, lessons[3].reload
+        payment = ->(lesson) { Lessons::Payment.new(lesson, now: Time.current) }
+
+        assert_equal "Lisa isn't charged. The S$80 hold on the card is released. 30 min of credit goes back to Lisa's credits.",
+                     Coach::CancellationPreview.new(daniel, third, reason: "other", scope: "this_lesson", now: Time.current).call[:outcome].first
+        assert_equal "Lisa isn't charged. The S$80 hold on the card is released. 30 min of credit goes back to Lisa's package.",
+                     Coach::HolidayLines.money(payment.(third), within_24_hours: false)
+        both = [ third, fourth ].map { [ _1, Cancellations::Rules.decide(lesson: _1, kind: "coach_other", now: Time.current), payment.(_1) ] }
+        assert_equal "2 lessons are cancelled. Lisa isn't charged; the S$160 hold on the card is released and 30 min of credit goes back to Lisa's credits.",
+                     Cancellations::SeriesOutcomeLines.for(both, coach_connected: false, student_connected: false).first
+      end
+    end
+
     test "the distance charge stays on the card when credit pays the lesson" do
       with_payments do |fake|
         give_card(lisa)
@@ -275,13 +292,17 @@ module Credits
       end
     end
 
-    test "nothing is reserved for a payer whose account is switched off" do
+    test "nothing is reserved while the payer's account, or the coach's, is switched off" do
       lesson = book("2026-12-14 16:00")
-      lisa.update_columns(switched_off_at: Time.current)
+      [ lisa, daniel.user ].each do |account|
+        account.update_columns(switched_off_at: Time.current)
+        credit_arrives(60)
+        assert_equal [ 0 ], reserved([ lesson ]), "#{account.name}'s account is off"
+        account.update_columns(switched_off_at: nil)
+      end
 
-      credit_arrives(60)
-
-      assert_equal [ [ 0 ], 60 ], [ reserved([ lesson ]), left ]
+      TopUp.call(lesson)
+      assert_equal [ [ 60 ], 60 ], [ reserved([ lesson ]), left ]
     end
   end
 end

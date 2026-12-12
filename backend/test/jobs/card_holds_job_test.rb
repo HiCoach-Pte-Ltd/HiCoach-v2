@@ -248,6 +248,44 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  # Spec, "Charging and credits", 6 (Joshua, 12 Dec 2026): credit Sarah gets after the hold is
+  # reserved for the lesson at once (Credits::TopUp).
+  test "a hold is released once credit that came after it pays for all of the lesson, and kept when it pays for part" do
+    give_card(sarah)
+    part = lesson
+    whole = lesson(starts_at: t("2026-12-14 10:00"))
+    with_payments do |fake|
+      run_job
+      assert_equal %w[held held], [ part, whole ].map { _1.card_payments.reload.sole.status }
+      travel_to(now) { Credits::TopUp.call(give_credit(sarah, 90)) }
+      assert_equal [ 30, 60 ], [ part, whole ].map { _1.reload.reserved_credit_minutes }
+
+      travel_to(now + 5.minutes) { CardHoldsJob.perform_now }
+      kept = part.card_payments.reload.sole
+      assert_equal [ "held", 8000 ], [ kept.status, kept.amount_cents ]
+      assert_equal "released", whole.card_payments.reload.sole.status
+      assert_equal [ whole.card_payments.sole.intent_id ], fake.released
+      # Neither is held again: one needs no card, the other keeps the hold it has.
+      assert_equal 2, CardPayment.count
+      assert_equal %w[confirmed confirmed], [ part, whole ].map { _1.reload.status }
+    end
+  end
+
+  test "a hold the bank still wants approved is let go once credit pays for all of the lesson, and the lesson stays" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      run_job
+      assert_equal "needs_action", booked.card_payments.sole.status
+      travel_to(now) { Credits::TopUp.call(give_credit(sarah, 60)) }
+
+      travel_to(day_before) { CardHoldsJob.perform_now }
+      assert_equal "released", booked.card_payments.reload.sole.status
+      assert_equal "confirmed", booked.reload.status
+    end
+  end
+
   test "a booking waiting for the coach keeps the hold placed when it was asked for, until it is answered" do
     card = give_card(sarah)
     waiting = lesson(status: "waiting_for_coach")

@@ -102,6 +102,23 @@ module LessonLinks
       assert reserved.drop(2).all?(&:zero?)
     end
 
+    # Spec, "Charging and credits", 6 (Joshua, 12 Dec 2026): credit that arrives goes to lessons that
+    # are booked. A lesson link still waiting for the student isn't booked yet.
+    test "credit that arrives goes to a booked lesson first; a link still waiting reserves what is left when it is confirmed" do
+      give_card(lisa)
+      link = make_link
+      booked = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-18 16:00"), ends_at: t("2026-12-18 17:00"))
+      travel_to(now) { Credits::TopUp.call(credit(90)) }
+
+      assert_equal [ 60, 0 ], [ booked, link.lesson ].map { _1.reload.reserved_credit_minutes }
+      with_payments do
+        assert_equal "This lesson uses 30 min of your credit with Daniel. S$40 is held on your card when you accept. " \
+                     "It is charged when the lesson ends. This test site only takes test cards.", page(link).payment_line
+        assert_equal :confirmed, confirm(link).status
+      end
+      assert_equal 30, link.lesson.reload.reserved_credit_minutes
+    end
+
     test "with payments off, the page says the credit is used" do
       credit(60)
       link = make_link

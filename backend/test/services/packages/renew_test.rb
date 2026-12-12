@@ -244,6 +244,79 @@ module Packages
       end
     end
 
+    # Spec, "Charging and credits", 6 (Joshua, 12 Dec 2026): credit that arrives is reserved for the
+    # lessons already booked, and counts for auto-renew as if they had been booked after it.
+    # Lisa has Chloe's weekly lesson, Mondays 4:00 pm, on her card: four weeks are booked. She buys
+    # 5 hours for S$375 with "Renew automatically" checked.
+    test "a package bought for four weekly lessons already booked: told it renews soon, and renewed when the fifth week is booked" do
+      lisa = users(:lisa)
+      give_card(lisa)
+      weekly = RecurringSeries.create!(coach_profile: daniel, sport: sports(:tennis), learner: learners(:chloe), payer: lisa, weekday: 1,
+                                       start_minute: 960, duration_minutes: 60, starts_on: Date.new(2026, 12, 14), rate_cents: 8000,
+                                       status: "active")
+      booked = Series::Extend.new(weekly, now: now).call
+      assert_equal [ "Mon 14 Dec", "Mon 21 Dec", "Mon 28 Dec", "Mon 4 Jan" ], booked.map { Copy.day(_1.starts_at) }
+      five_hours = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 5, price_cents: 37_500)
+      lisas = -> { CreditBatch.where(payer: lisa, source: "package").order(:added_at, :id) }
+      told = ->(kind) { Notification.where(user: lisa, kind: kind).map { _1.data["price_cents"] } }
+
+      with_payments do |fake|
+        first = perform_enqueued_jobs(only: RenewPackageJob) do
+          Buy.new(PackageLink.create!(coach_profile: daniel, package: five_hours), lisa, now: now, auto_renew: true).call
+        end
+
+        # S$375 once. The four lessons take 4 hours, 1 hour is left, and she is told it will renew.
+        assert_equal [ 37_500 ], fake.captured.map(&:last)
+        assert_equal [ 60, 60, 60, 60 ], booked.map { _1.reload.reserved_credit_minutes }
+        assert_equal [ 60 ], lisas.call.map(&:left_minutes)
+        assert_equal [ [ 37_500 ], [] ], [ told.("package_renews_soon"), told.("package_renewed") ]
+        Renew.sweep(now: Time.current)
+        assert_nil first.reload.renewal
+
+        # A week on, the fifth Monday is booked (weekly lessons are made 4 weeks ahead). It takes the
+        # last hour, so the package is bought again: S$375 more, S$750 in all, and 5 hours are left.
+        travel_to t("2026-12-19 08:45")
+        fifth = perform_enqueued_jobs(only: RenewPackageJob) { Series::Extend.new(weekly, now: Time.current).call }
+        assert_equal [ [ "Mon 11 Jan" ], [ 60 ] ], [ fifth.map { Copy.day(_1.starts_at) }, fifth.map { _1.reload.reserved_credit_minutes } ]
+        assert_equal [ 37_500, 37_500 ], fake.captured.map(&:last)
+        assert_equal [ "paid", 37_500 ], [ first.reload.renewal.status, first.renewal.charged_cents ]
+        assert_equal [ 0, 300 ], lisas.call.map(&:left_minutes)
+        assert_equal [ [ 37_500 ], [ 37_500 ] ], [ told.("package_renews_soon"), told.("package_renewed") ]
+        assert_equal 300, Notification.find_by!(user: lisa, kind: "package_renewed").data["minutes_left"]
+
+        Renew.sweep(now: Time.current)
+        assert_equal 2, fake.captured.size
+      end
+    end
+
+    # Sarah's package is 2 hours for S$150. She owes for a lesson that ended, and has a 4-hour lesson
+    # booked that her 2 hours pay half of.
+    test "a renewal pays what she owes first, then her booked lessons, and renews again only while a package is all taken" do
+      @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 2, price_cents: 15_000)
+      with_payments do |fake|
+        first = buy(fake)
+        owed = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-08 09:00"), ends_at: t("2026-12-08 10:00"), status: "completed")
+        Payments::Unpaid.record(owed, nil, now: owed.ends_at)
+
+        book(4)
+        long = Lesson.find_by!(payer: sarah, starts_at: t("2026-12-14 09:00"))
+        second = first.reload.renewal
+        third = second.renewal
+
+        # The second package: the hour she owed first, then an hour of the booked lesson.
+        assert_equal [ [ owed.id, 60, "used" ], [ long.id, 60, "reserved" ] ],
+                     second.credit_batch.credit_uses.order(:created_at).pluck(:lesson_id, :minutes, :status)
+        assert_equal UnpaidCharge::CREDIT, owed.reload.unpaid_charge.paid_to
+        # It is all taken, so it renews in turn; the third gives the lesson its last hour and keeps one.
+        assert_equal [ 240, 0 ], [ long.reload.reserved_credit_minutes, Lessons::Payment.new(long, now: Time.current).card_cents ]
+        assert_equal [ 0, 0, 60 ], [ first, second, third ].map { _1.credit_batch.reload.left_minutes }
+        assert_nil third.renewal
+        # 5 hours were needed and 6 bought: S$150 twice after the first.
+        assert_equal [ 15_000, 15_000 ], fake.captured.map(&:last)
+        assert_equal 0, told("package_renewed").find { _1.data["purchase_id"] == second.id }.data["minutes_left"]
+      end
+    end
+
     test "a lesson HiCoach has already paid Daniel for isn't paid again from the new credit" do
       with_payments do |fake|
         first = buy(fake)
