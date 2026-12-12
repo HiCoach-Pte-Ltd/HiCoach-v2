@@ -16,7 +16,8 @@ module Web
 
     # POST /home/weeks/:id {times: [ISO 8601], note}
     def create
-      result = ::SkippedWeeks::Ask.new(current_user, @week, times: times_param, note: params[:note], now: Time.current).call
+      times = ::Student::SkippedWeekPage.times_sent(params[:times])
+      result = ::SkippedWeeks::Ask.new(current_user, @week, times: times, note: params[:note], now: Time.current).call
       lesson_path = "/home/lessons/#{result.lesson.id}"
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.
       return redirect_to(payment_page_path(result.lesson.id, return_to: lesson_path)) if result.approve
@@ -35,16 +36,6 @@ module Web
 
       @week = ::SkippedWeeks.find(current_user, params[:id], now: Time.current)
       not_found unless @week
-    end
-
-    # The times ticked: a Time for each, nil for one that can't be read. A time ticked both among
-    # the suggestions and on its day is one time.
-    def times_param
-      Array(params[:times]).first(50).map do |value|
-        Time.zone.iso8601(value) if value.is_a?(String)
-      rescue ArgumentError
-        nil
-      end.uniq
     end
 
     def week_path = "/home/weeks/#{params[:id]}"

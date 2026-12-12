@@ -68,7 +68,8 @@
       "who": "Chloe",
       "place": null,
       "line": "Pick another time by Sat 23 Jan.",
-      "status": null
+      "status": null,
+      "api_path": "/api/v1/student/skipped_weeks/00000000-0000-4000-8000-000000000005"
     },
     {
       "kind": "lesson",

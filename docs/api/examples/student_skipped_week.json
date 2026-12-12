@@ -1,0 +1,50 @@
+{
+  "id": "00000000-0000-4000-8000-000000000007",
+  "title": "Pick another time for Sat 2 Jan",
+  "when": "Sat 2 Jan, 11:00 am",
+  "who": "Chloe, 1 h",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "intro_lines": [
+    "Chloe's weekly lesson with Daniel has no lesson on Sat 2 Jan at 11:00 am: Daniel skipped this week.",
+    "Pick one or more times that suit you. Daniel accepts one of them, or declines.",
+    "The lesson costs S$80, as the weekly lesson does. You can pick until Sat 30 Jan."
+  ],
+  "one_time": false,
+  "max_times": 12,
+  "suggested": {
+    "label": "Suggested",
+    "slots": [
+      { "label": "Sat 2 Jan, 10:00 am", "value": "2027-01-02T10:00:00+08:00", "note": null },
+      { "label": "Sat 2 Jan, 9:00 am", "value": "2027-01-02T09:00:00+08:00", "note": null },
+      { "label": "Sat 2 Jan, 8:00 am", "value": "2027-01-02T08:00:00+08:00", "note": null }
+    ]
+  },
+  "days": [
+    {
+      "label": "Sun 13 Dec",
+      "slots": [
+        { "label": "7:00 am", "value": "2026-12-13T07:00:00+08:00", "note": null },
+        { "label": "9:00 am", "value": "2026-12-13T09:00:00+08:00", "note": null }
+      ]
+    },
+    {
+      "label": "Mon 14 Dec",
+      "slots": [
+        { "label": "7:00 am", "value": "2026-12-14T07:00:00+08:00", "note": null },
+        { "label": "7:30 am", "value": "2026-12-14T07:30:00+08:00", "note": null }
+      ]
+    }
+  ],
+  "none_line": null,
+  "message_label": null,
+  "note_label": "Note for Daniel (optional)",
+  "note_max": 300,
+  "button": "Ask Daniel",
+  "back_label": "Back to your lessons"
+}

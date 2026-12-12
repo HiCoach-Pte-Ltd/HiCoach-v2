@@ -53,11 +53,13 @@ module Student
              path: "/home/requests/#{record.id}")
       end
 
-      # A week with no lesson that another time can be picked for (SkippedWeeks::Week).
+      # A week with no lesson that another time can be picked for (SkippedWeeks::Week). In the app, api_path is
+      # the screen that picks it (GET /api/v1/student/skipped_weeks/:id).
       def skipped_week(week)
         card(kind: "skipped_week", id: week.id, state: "skipped", starts_at: week.starts_at, length: "No lesson",
              title: Words.lesson(week.series), learner: week.series.learner, coach: Words.coach(week.series),
              place: nil, line: "Pick another time by #{Copy.day(week.pick_by)}.", path: SkippedWeekPage.path(week))
+          .merge(@web ? {} : { api_path: "/api/v1/student/skipped_weeks/#{week.id}" })
       end
 
       # A place in line for a full class (Agenda::Wait).

@@ -327,3 +327,19 @@ goes back to Joshua, with the website's page as the way out.
   `HolidayReviewLines`; the coach's date grid no longer clips at 200% text. Widget tests only; not tried on
   the test site yet. Choices are in the spec under "The app's Holidays screens". Next: A9, 4, another time
   for a skipped week.
+- 12 Dec 2026: A9, 3 holidays: the screens tried on the test site 12 Dec in the published app as Lisa at 390
+  wide: the Account row opening the app's own screen, the empty state, the date grid, "Who is away?", the
+  review sheet, setting a holiday for Lisa and Chloe and removing Lisa's (see the roadmap's Slice 7 row). Not
+  tried there: changing dates, a holiday over booked lessons, a refusal, large text and a screen reader.
+- 12 Dec 2026: A9, 4 another time for a skipped week: the server done; next: its screen.
+  `/api/v1/student/skipped_weeks/:id` is hicoach.app's page for the week (`Student::App::SkippedWeekScreen`,
+  on `Student::SkippedWeekPage` and `SkippedWeeks::Ask`, unchanged, same words): the title, the week's time,
+  whose lesson and its length, the coach, the intro lines, how many times can be ticked, the suggestions as a
+  day of their own, then the coach's free times by day in the move sheet's shape, the note and the button, or
+  the none line and "Message Daniel". Asking answers with hicoach.app's notice, the booking's page and, when
+  the bank wants to approve the hold, booking's `approve` (now shared as `Student::App::Booking.approve`).
+  Reading the times sent moved from the web controller into `Student::SkippedWeekPage.times_sent`. A week of
+  the family's that can't be picked for any more is `409 week_not_open`, another family's is `404`. Sent
+  twice, the second is `week_not_open` and nothing is held, reserved or told twice (tested with a card hold
+  and with a package's credit). The skipped-week card adds `api_path`. Not tried on the test site yet.
+  Choices are in the spec under "Another time for a skipped week in the app's API".

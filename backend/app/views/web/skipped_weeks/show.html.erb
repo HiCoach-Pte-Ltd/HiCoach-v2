@@ -16,7 +16,7 @@
     <% end %>
   </div>
   <% if @page.days.empty? %>
-    <a class="web-button" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a>
+    <a class="web-button" href="<%= @page.chat_path %>"><%= @page.message_label %></a>
   <% else %>
     <% type = @page.one_time? ? "radio" : "checkbox" %>
     <%= form_with url: @page.path, method: :post, class: "web-sheet" do %>
