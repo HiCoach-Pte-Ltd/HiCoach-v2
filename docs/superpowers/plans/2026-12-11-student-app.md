@@ -205,3 +205,9 @@ goes back to Joshua, with the website's page as the way out.
   page (same words) shaped like a lesson's page, and `POST .../take_back` takes the whole request back, as
   hicoach.app does. Only the person who asked or a parent of the child can read it. Not yet: the screen in
   the app (the Home card of kind `weekly_request` already carries the id).
+- 12 Dec 2026: the weekly request's page in the app, at `/my/requests/:id`, shown with the lesson page's
+  screen: the status, when, what and who, the first line, the rows, the note and "Take back request". Its
+  card on Home and Lessons opens it, and a booking that made only weekly requests opens the first one.
+  Taking it back sends once, shows the server's sentence, and Home and Lessons are read again; "not
+  waiting" shows the server's sentence and reads the page again. Choices are in the spec under "The phone
+  app's weekly request page". Next: A5 when Joshua's test build exists, then A7.
