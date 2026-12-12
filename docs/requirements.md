@@ -1770,7 +1770,7 @@ How it was built where the points above are silent (Recommended: Claude's choice
 
 ### A custom time, 11 Dec 2026
 
-Joshua's answer to "what if they want to ask for a custom time?". It replaces "Need a different time? Message Daniel", which was drawn the same day. Built on the server, on hicoach.app's booking page and as the coach app's switch 12 Dec 2026; the phone app's booking screens come with piece A6 of the student app plan.
+Joshua's answer to "what if they want to ask for a custom time?". It replaces "Need a different time? Message Daniel", which was drawn the same day. Built on the server, on hicoach.app's booking page and as the coach app's switch 12 Dec 2026, and in the phone app's booking screens the same day (piece A6 of the student app plan; see "The phone app's custom time" under "Simpler booking screens").
 
 - Custom time (Decided, Joshua, 11 Dec 2026: "it can be like a custom lesson, where they can select their own timing as long as it doesnt clash with already booked lessons and also as long as it doesnt clash with the coach's schedule in the calendar"): a "Custom time" button under the start times opens a screen with the day, the start and the end. It says at once whether the coach is free, and a time that clashes can't be sent.
 - Outside the coach's weekly hours is allowed (Decided, Joshua, 11 Dec 2026). A coach can turn custom times off with a switch in their settings (Decided, Joshua, 11 Dec 2026).
@@ -1836,10 +1836,9 @@ The phone app's booking (the server's part built 12 Dec 2026; Recommended: Claud
 - The details step's heading: one lesson is "Wed 16 Dec, 7:30 pm" with "1 h of tennis with Daniel, S$80", as drawn; several are "3 lessons" with "1 h of tennis with Daniel, S$80 each"; a group class says "a group class of up to 4" in place of the price.
 - The weekly question for several times: "Make these weekly lessons?", one line for each time ("Every Wednesday, 7:30 to 8:30 pm, with Daniel, at S$80 a lesson."), the cancelling line once, and "Just these lessons". A group class's lines leave out the price. A custom time isn't asked, as it is never weekly.
 
-The phone app's booking screens (built 12 Dec 2026, without the custom time; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
+The phone app's booking screens (built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 
 - "Book" is a button on each coach's card on Home. The screen's header is the coach's photo, "Book Daniel Reyes" and the price lines.
-- The custom time isn't on the screens yet, and there is no button for it. It comes in the next pull request.
 - Two steps, as drawn: the times, then the details. Who it's for, "Repeat every week", the sport and the class size are on the details step, where the drawing puts "Who is it for?" and the repeat switch. Back on the details step returns to the times with the starts still picked.
 - The days are the next 4 weeks in rows of seven, as on hicoach.app, rather than one week with arrows. A day with no free start is greyed and can't be tapped.
 - Three starts to a row (the drawing has four), so "Busy for you" and "Chosen" fit under a start on a small phone and with large text. A start that overlaps one already picked, or any start once `max_times` are picked, is greyed, not crossed out; only a start the coach isn't free for is crossed out.
@@ -1850,6 +1849,15 @@ The phone app's booking screens (built 12 Dec 2026, without the custom time; Rec
 - Closing the weekly question without an answer sends nothing.
 - After sending: the server's sentence shows at the bottom of the screen, and the app opens Lessons, then the lesson's page when the answer names one lesson.
 - A refusal that needs a card, or a lesson paid, and a bank that wants to approve the hold, open hicoach.app straight away. When the screen says a card is needed, it is read again when the student comes back to the app, and pulling down reads it again.
+
+The phone app's custom time (built 12 Dec 2026; Recommended: Claude's choice (12 Dec 2026), for Joshua to change):
+
+- "Custom time" is an outlined button under the starts, as on hicoach.app, shown while the coach takes custom times. It opens on the day shown and the length picked, as hicoach.app's page does.
+- Day, Starts and Ends are three rows in one box, as drawn. Tapped, a row opens its list from the bottom of the screen, scrolled to the one picked, because 96 starts would be too long to open in place as the details' rows do.
+- While a change is being asked about, the row shows the new pick and "Next" waits. If the change couldn't be checked, the line says "Couldn't check this time." with "Try again", and "Next" waits. (hicoach.app lets "Next" be pressed then and checks the time on the next page; the app keeps to "Next" only while the coach is free.)
+- Back from the details returns to the custom time with the time still set; Back from the custom time returns to the times with the starts picked before still picked.
+- When sending, a custom time that was taken meanwhile, or can't be read, goes back to the custom time with the server's sentence, and the time is asked about again, as hicoach.app goes back to its custom time page. Custom times switched off meanwhile, on any of the three steps, say so on the times, which are read again without the button.
+- "Repeat every week" left on for the starts isn't sent with a custom time.
 
 ### Simpler student screens, 11 Dec 2026
 

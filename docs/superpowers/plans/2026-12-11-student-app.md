@@ -194,3 +194,10 @@ goes back to Joshua, with the website's page as the way out.
   request changes), the weekly question, sending and each refusal where it belongs. A card, a lesson
   unpaid or a bank approval opens hicoach.app until A5. Choices are in the spec under "Simpler booking
   screens". Next: the custom time in the app.
+- 12 Dec 2026: the custom time in the app: "Custom time" under the starts while the API gives
+  `custom_label`, then Day, Starts and Ends as three rows that each open their list, the API asked again
+  as the time changes (a late answer dropped), its answer and price, and "Next" only while the coach is
+  free. The details step is the same, without "Repeat every week", and sends `day`, `starts` and
+  `minutes`. Custom times switched off meanwhile goes back to the times, read again; a time gone or
+  unreadable when sending goes back to the custom time. Choices are in the spec under "Simpler booking
+  screens". Next: the weekly request's own page, then A5.
