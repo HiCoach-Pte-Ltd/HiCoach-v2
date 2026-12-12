@@ -300,6 +300,27 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a hold the bank dropped and no card left to try: the price is owed, and the other student is still charged" do
+    group_class = make_class
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      lost = place_of(group_class, :marcus).card_payments.sole
+      fake.intent_becomes(lost.intent_id, "CANCELLED")
+      Payments::Sync.new(lost, now: t("2026-12-16 08:30")).call
+      users(:marcus).payment_cards.update_all(status: "removed")
+      run_job(t("2026-12-16 09:00"))
+
+      owed = place_of(group_class, :marcus).unpaid_charge
+      assert_equal [ 6000, nil ], [ owed.amount_cents, owed.paid_at ]
+      assert_equal [ place_of(group_class, :priya) ], earned(group_class).map(&:group_class_place)
+
+      # Pay now with still no card takes nothing and leaves it owed.
+      travel_to(t("2026-12-16 10:05")) { Payments::Unpaid.pay(users(:marcus), now: Time.current) }
+      assert_not owed.reload.paid?
+    end
+  end
+
   test "a student's dispute of a class payment comes off the coach's wallet" do
     group_class = make_class
     give_card(users(:marcus))
