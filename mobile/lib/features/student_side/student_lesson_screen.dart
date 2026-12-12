@@ -25,15 +25,24 @@ enum _At { coachRequest, ownRequest, takeBack }
 /// One lesson, for whoever pays for it or is a parent of the child it is for
 /// (design/student, Lesson and Lesson-request). It offers the changes the API
 /// says are open now, in the API's words: the coach's request to move it,
-/// the family's own request, Move, Cancel and taking a booking back.
+/// the family's own request, Move, Cancel and taking a booking back. A weekly
+/// request's page is shown the same way.
 class StudentLessonScreen extends ConsumerStatefulWidget {
   const StudentLessonScreen({
     super.key,
     required this.id,
     this.fromWaiting = false,
-  });
+  }) : weeklyRequest = false;
+
+  /// A weekly request's page (piece A6): it has no lesson until the coach
+  /// accepts, so it offers only "Take back request" while the coach hasn't
+  /// answered.
+  const StudentLessonScreen.weeklyRequest({super.key, required this.id})
+    : fromWaiting = false,
+      weeklyRequest = true;
 
   final String id;
+  final bool weeklyRequest;
 
   /// Opened from "Waiting for you". What waits there and isn't the coach's
   /// request to move it (a disagreement, piece A10) is answered on hicoach.app
@@ -56,7 +65,9 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
   ({String message, _At at})? _refusal;
 
   AsyncNotifierProvider<StudentLessonController, StudentLesson> get _provider =>
-      studentLessonProvider(widget.id);
+      widget.weeklyRequest
+      ? studentWeeklyRequestProvider(widget.id)
+      : studentLessonProvider(widget.id);
 
   Future<void> _send(String path, _At at, {Map<String, dynamic>? body}) async {
     if (_sending) return;
@@ -117,7 +128,9 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
           ? [
               StudentNotLoaded(
                 state: state,
-                failed: "Couldn't load this lesson.",
+                failed: widget.weeklyRequest
+                    ? "Couldn't load this request."
+                    : "Couldn't load this lesson.",
                 onRetry: () => ref.invalidate(_provider),
               ),
             ]

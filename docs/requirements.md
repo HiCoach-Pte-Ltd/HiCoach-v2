@@ -1878,6 +1878,8 @@ The phone app's weekly request page (the server's part built 12 Dec 2026; Recomm
 - The app is given a weekly request's page by the API, with the same words as hicoach.app's page (where that page says "Your lessons", the app says "the Lessons tab"), and taking the request back works the same. Only the person who asked, or a parent of the child it is for, can open it.
 - The page is laid out like a lesson's page, so the app can show it the same way: the day and length are at the top and not said again below. One that is answered or taken back still opens, saying "Booked" or "Not booked", with no button.
 - A request that became a group class is not found in the app, as a lesson that did.
+- The screen is built (12 Dec 2026). It shows, in the server's words, the status, when, what and who, the first line, the rows, the note and "Take back request" while the coach hasn't answered. Its card under "Waiting for your coach" on Home and on Lessons opens it. Taking it back shows the server's sentence, the page then says "Not booked" with no button, and Home and Lessons are read again. If it no longer waits, the server's sentence shows and the page is read again.
+- Recommended: Claude's choice, 12 Dec 2026: it is the lesson page's screen, at `/my/requests/:id`. Taking it back is one tap with no "Are you sure?", as taking back a lesson request is. When it can't load, or isn't this person's, it says "Couldn't load this request." with "Try again", as a lesson's page does. After sending a booking that made only weekly requests, the app opens Lessons and then the first request's page; with lessons in it too, Lessons only, as before.
 
 The phone app's custom time (built 12 Dec 2026; Recommended: Claude's choice (12 Dec 2026), for Joshua to change):
 

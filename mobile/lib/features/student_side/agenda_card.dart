@@ -43,13 +43,18 @@ class AgendaCardView extends StatelessWidget {
     };
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
     return HcPressable(
-      onTap: card.opensLesson
-          ? () => context.push(Routes.studentLesson(card.id), extra: card.state)
+      onTap: card.opensPage
+          ? () => context.push(
+              card.isWeeklyRequest
+                  ? Routes.studentWeeklyRequest(card.id)
+                  : Routes.studentLesson(card.id),
+              extra: card.state,
+            )
           : null,
       radius: radius,
       builder: (context, pressed) => Semantics(
         container: true,
-        button: card.opensLesson,
+        button: card.opensPage,
         child: Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
@@ -201,7 +206,7 @@ class WaitingForYou extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AgendaSection(
     'Waiting for you',
-    note: cards.every((c) => c.opensLesson) ? null : answerOnTheWebsite,
+    note: cards.every((c) => c.opensPage) ? null : answerOnTheWebsite,
     cards: [for (final card in cards) AgendaCardView(card)],
   );
 }

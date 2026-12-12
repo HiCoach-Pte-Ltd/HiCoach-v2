@@ -29,7 +29,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
 | Slice 5: packages and credits | Mostly built | PayNow; auto-renew (on a branch); buying from the booking page; a coach who leaves |
 | Slice 6: coach set-up | Built | The six coach tags, with slice 11 |
-| Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, with the custom time (merged and tried on the test site 12 Dec) | The weekly request's page in the app (its API is built), the student app's pieces A5 and A7 to A10, then links that open the app |
+| Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, with the custom time (merged and tried on the test site 12 Dec). The weekly request's page in the app built 12 Dec | The student app's pieces A5 and A7 to A10, then links that open the app |
 | Slice 8: notifications | Part built | Built: the pop-up inside the app, urgent reminders by email, price rises by email. Left: everything that reaches a closed phone |
 | Slice 9: calendars | Google built | Apple Calendar through the phone |
 | Slice 10: chat | Built for coaches and on hicoach.app | The student's chat in the app (A8) |
@@ -136,6 +136,11 @@ Smaller, found while building:
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
+- The weekly request's page in the app, 12 Dec 2026: it is the lesson page's screen, with only "Take back request". Each choice is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "The phone app's weekly request page".
+  - Its address in the app is `/my/requests/:id`, beside a lesson's `/my/lessons/:id`.
+  - Taking it back is one tap with no "Are you sure?", as taking back a lesson request is today.
+  - When it can't load, or isn't this person's, the page says "Couldn't load this request." with "Try again", as a lesson's page says "Couldn't load this lesson."
+  - After sending a booking that made only weekly requests, the app opens Lessons and then the first request's page. With lessons in it too, it opens Lessons only, as before.
 - The weekly request's page for the app, 12 Dec 2026: where the spec is silent (the page is laid out like a lesson's page and says the same words as hicoach.app; a request that became a group class is "not found" in the app, as a lesson that did), Claude chose; each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "The phone app's booking screens".
 - The app's booking screens, 12 Dec 2026: where the spec and the drawings are silent (who it's for and the repeat switch on the details step, the 4 weeks of days in rows of seven, three starts to a row, greyed starts for overlaps and the most allowed, the rows opening in place, "A new child" as a word, the first sport picked to start with, the price that can't load holding the send button, after sending opening Lessons then the lesson, a card or a bank approval opening hicoach.app at once; for the custom time, the Day, Starts and Ends rows opening a list from the bottom, a change that can't be checked holding "Next" with "Try again", a time gone when sending going back to the custom time, Back from the custom time keeping the starts picked), Claude chose; each is marked "Recommended: Claude's choice" in the spec under "Simpler booking screens".
 - The app's booking API, 12 Dec 2026: where the spec is silent (the same request sent twice is answered as the first, a card is added on hicoach.app until the app's card screens, the heading of several lessons, and the weekly question for several times), Claude chose; each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "Simpler booking screens".

@@ -471,6 +471,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     if (sent.approve case final approve?) _open(approve.webUrl);
     router.go(Routes.studentLessons);
     if (sent.lessonId case final id?) router.push(Routes.studentLesson(id));
+    if (sent.weeklyRequestId case final id?) {
+      router.push(Routes.studentWeeklyRequest(id));
+    }
   }
 
   void _open(String url) {
