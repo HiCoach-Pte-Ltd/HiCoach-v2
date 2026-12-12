@@ -1942,9 +1942,9 @@ Details (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 On hicoach.app (built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 
 - The page is one page, as before: "Length" as four buttons, then the days, then the day's starts, then the form. Changing the length opens the page again at that length, which clears the starts picked.
-- The days are the next 4 weeks, seven to a row starting today; a day with no free start can't be tapped. The page opens on the first day with a free start. Without JavaScript every day with a free start is listed.
+- The days are the next 4 weeks. Since 12 Dec 2026 (the student pages' look, piece 4) the days with a free start are listed one under another, each with its name over its starts, as on the move page: the first three show and the rest open in place under "Show 19 more days". A day with no free start isn't listed. This replaces the row of seven days to tap.
 - The starts are under "Morning" (before 12 pm), "Afternoon" (12 to 5 pm) and "Evening" (from 5 pm), the parts "Lost to weather, by time of day" uses. The drawing has only Morning and Evening because Daniel's sample hours have no afternoon.
-- The starts picked are listed under the starts ("Wed 16 Dec, 7:30 to 8:30 pm").
+- The starts picked are listed in a "Picked" box just above the money line ("Wed 16 Dec, 7:30 to 8:30 pm"); until 12 Dec 2026 they were under the starts.
 - The cancellation rule moved from above the times to just above "Ask Daniel". The sentence about picking several times is gone.
 - The details step (built 12 Dec 2026): "Place", "Court booking" and "Note" are three rows in one box, each showing what is set (the place or note typed, who books the court) and opening when tapped, with the keyboard too and without JavaScript. Their fields are the ones the form always had. The one money line sits above "Ask Daniel" and changes as starts are picked; the server works it out from what the booking itself would hold. The green box with the cancellation rule, the sentences about the hold and "Your lesson is booked once Daniel accepts" are gone from the form, as in the drawing. The new child's name and birth year show only once "A new child" is picked.
 

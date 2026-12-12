@@ -1,0 +1,32 @@
+<%# One day on the booking page (Student::BookingPage::Day): its name, then its starts under Morning,
+    Afternoon and Evening, as tiles like the move page's. A tick box is hidden but still takes the keyboard;
+    the tick and the Emerald edge show it is picked, so colour is never the only sign. A taken start is
+    crossed out, and tapping it says when the coach isn't free. Signed out, the starts are words on quiet
+    tiles: they can't be picked yet. Locals: day, pick, kept (the starts ticked before a refusal). %>
+<fieldset class="web-day web-book-day" id="<%= day.id %>" data-book-day>
+  <legend class="web-book-day-name"><%= day.label %></legend>
+  <% day.parts.each do |part| %>
+    <p class="web-book-part"><%= part.name %></p>
+    <div class="web-times">
+      <% part.starts.each do |start| %>
+        <% if !start.free %>
+          <button type="button" class="web-time web-time-taken" data-taken="<%= start.taken_line %>"
+                  aria-label="<%= start.label %>, not free"><s><%= start.label %></s></button>
+        <% elsif pick %>
+          <label class="web-time<%= " web-time-busy" if start.busy %>">
+            <input type="checkbox" name="times[]" value="<%= start.value %>" data-from="<%= start.from %>" data-to="<%= start.to %>"
+                   data-span="<%= start.span %>"<%= " checked" if kept.include?(start.value) %>>
+            <%= icon(:check) %>
+            <span class="web-time-words">
+              <span><%= start.label %></span>
+              <% if start.busy %><span class="web-time-note"><%= Student::BookingPage::BUSY_WORDS %></span><% end %>
+            </span>
+          </label>
+        <% else %>
+          <span class="web-time web-time-shown"><%= start.label %></span>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+  <p class="web-hint web-book-said" role="status" data-book-said></p>
+</fieldset>
