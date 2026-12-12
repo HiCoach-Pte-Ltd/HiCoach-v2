@@ -6,9 +6,9 @@ module Import
     #
     # It runs only as the last step of the import, inside the import's own transaction
     # (Import::V1::Run): the rehearsal v2 never holds a real address, not even for a moment, and a
-    # dry run counts what a real run would change. It refuses to run alone: Run must have checked it
-    # while the database held no import, and the import's transaction must be open. The live v2
-    # refuses a second import once it holds one, so no command can scrub it after cutover.
+    # dry run counts what a real run would change. It refuses to run alone, or twice: Run must have
+    # checked it while the database held no import. The live v2 refuses a second import once it holds
+    # one, and is not named as the rehearsal, so the scrub cannot run there after cutover.
     #
     # It refuses, and changes nothing, unless all of these hold:
     #   - HICOACH_REHEARSAL_DATABASE is set and names the very database this is connected to. Only the
@@ -126,7 +126,15 @@ module Import
         "What happened to a lesson, or what a notice says: times, reasons, counts and names. v2 puts no address or number in it." =>
           %w[lesson_events.data notifications.data lesson_changes.was lesson_changes.became],
         "The weather service's forecast." => %w[weather_feeds.payload],
-        "A time, not an address." => %w[calendar_connections.token_expires_at notifications.emailed_at users.reminder_emails_stopped_at]
+        "A time, not an address." => %w[calendar_connections.token_expires_at notifications.emailed_at users.reminder_emails_stopped_at],
+        # The job queue's, the cache's and the live connection's own tables (db/queue_schema.rb,
+        # cache_schema.rb, cable_schema.rb). A queued job's arguments can name a mail's recipient.
+        "Rails' own job queue, cache and live connection. The import writes none of them and queues no job, " \
+        "and the rehearsal site starts them empty." =>
+          %w[solid_queue_failed_executions.error solid_queue_jobs.arguments solid_queue_processes.metadata
+             solid_queue_recurring_tasks.arguments solid_queue_recurring_tasks.description solid_queue_batches.on_finish
+             solid_queue_batches.on_success solid_queue_batches.on_failure solid_queue_batches.metadata
+             solid_cache_entries.key solid_cache_entries.value solid_cable_messages.channel solid_cable_messages.payload]
       }.freeze
 
       # How many addresses on the keep list are a login's.
@@ -148,9 +156,10 @@ module Import
 
       def self.rehearsal?(database) = database == DATABASE
 
-      # An import with no scrub must never write into a rehearsal.
+      # An import with no scrub must never write into a rehearsal, nor into anything named like one,
+      # such as a second rehearsal database.
       def self.check_plain_import!(database = ApplicationRecord.connection.current_database)
-        return unless rehearsal?(database)
+        return unless database.include?("rehearsal")
 
         raise Refused, "This database is named as a rehearsal, and an import into a rehearsal must replace every " \
                        "contact. #{SITE} is not set, so the import did not start."
@@ -168,11 +177,14 @@ module Import
         @before_import = !V1Import.exists?
       end
 
+      # Once only, after check_site!. This stops a scrub being run again by mistake, or on its own on a
+      # database that already held an import. It does not stop someone set on it in a console: on the
+      # live v2 what stops that is check_env!, the exact database name and the setting only the
+      # rehearsal site has.
       def call
         check_env!
-        unless @before_import && connection.transaction_open?
-          refuse "The contact scrub only runs as the last step of an import into an empty v2, inside it."
-        end
+        before_import, @before_import = @before_import, false
+        refuse "The contact scrub only runs once, as the last step of an import into an empty v2." unless before_import
 
         Quiet.during do
           Run.without_sql_log do

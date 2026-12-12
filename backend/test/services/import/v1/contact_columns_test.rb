@@ -19,12 +19,6 @@ class Import::V1::ContactColumnsTest < ActiveSupport::TestCase
   SCHEMA = Rails.root.join("db/schema.rb").read
   OTHER_SCHEMAS = %w[queue cache cable].to_h { [ _1, Rails.root.join("db/#{_1}_schema.rb").read ] }
 
-  # A text column a model keeps JSON in (serialize or store) could hold a contact like a JSON one.
-  SERIALIZED = Rails.root.glob("app/models/**/*.rb").flat_map do |file|
-    model = file.basename(".rb").to_s
-    file.read.scan(/^\s*(?:serialize|store)\s+:(\w+)/).map { "#{model.pluralize}.#{_1.first}" }
-  end
-
   # "table.column" => the column's type, for every column a schema file defines.
   def columns(schema)
     table = nil
@@ -41,9 +35,12 @@ class Import::V1::ContactColumnsTest < ActiveSupport::TestCase
     column.match?(SUSPECT) || column.split("_").intersect?(SUSPECT_PARTS)
   end
 
-  # The columns nobody has decided about.
-  def undecided(schema)
-    columns(schema).select { |name, type| type.start_with?("json") || suspect_name?(name) || SERIALIZED.include?(name) }.keys - decided
+  # The columns nobody has decided about. In Rails' own tables any text is suspect too: a queued
+  # job's arguments, for one, can name a mail's recipient.
+  def undecided(schema, text_too: false)
+    columns(schema).select do |name, type|
+      type.start_with?("json") || suspect_name?(name) || (text_too && type.in?(%w[text binary]))
+    end.keys - decided
   end
 
   test "every column that could hold a contact is replaced by the scrub or listed as left, with the reason" do
@@ -57,8 +54,18 @@ class Import::V1::ContactColumnsTest < ActiveSupport::TestCase
 
   test "the job queue, the cache and the live connection's tables hold no column nobody decided about" do
     OTHER_SCHEMAS.each do |name, schema|
-      assert_empty undecided(schema), "db/#{name}_schema.rb: decide in ContactScrub::LEFT, with the reason"
+      assert_empty undecided(schema, text_too: true), "db/#{name}_schema.rb: decide in ContactScrub::LEFT, with the reason"
     end
+  end
+
+  # A text column a model keeps JSON in could hold a contact as a JSON column can, and the guard
+  # above sees only its type, text. No model does this yet.
+  test "no model keeps JSON in a text column, which the guard could not see" do
+    found = Rails.root.glob("app/models/**/*.rb").select { _1.read.match?(/^\s*(?:serialize|store)\s+:/) }
+    assert_empty found.map { _1.relative_path_from(Rails.root).to_s }, <<~WHAT
+      A model keeps JSON in a text column (serialize or store). Decide what the rehearsal's contact scrub
+      does with that column, in RULES or LEFT, then let this test list the model as decided.
+    WHAT
   end
 
   test "a new column that could hold a contact fails the guard until someone decides" do

@@ -120,8 +120,20 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
     checked_first = scrub.tap(&:check_site!)
     again = assert_raises(Scrub::Refused) { checked_first.call }
 
-    assert_match "only runs as the last step of an import", error.message
-    assert_match "only runs as the last step of an import", again.message
+    assert_match "only runs once, as the last step of an import", error.message
+    assert_match "only runs once, as the last step of an import", again.message
+    assert_equal after_import, contacts
+  end
+
+  test "the scrub an import used can't be run a second time" do
+    used = scrub
+    Run.call(write: true, scrub: used)
+    users(:daniel).update_columns(email: "daniel.new@example.sg")
+    after_import = contacts
+
+    error = assert_raises(Scrub::Refused) { used.call }
+
+    assert_match "only runs once", error.message
     assert_equal after_import, contacts
   end
 
@@ -341,10 +353,12 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
   test "an import with no scrub into a database named as a rehearsal is refused, dry run or not" do
     before = contacts
 
-    ApplicationRecord.connection.stub(:current_database, "v2_rehearsal") do
-      [ true, false ].each do |write|
-        error = assert_raises(Scrub::Refused) { Run.call(write: write) }
-        assert_match "named as a rehearsal", error.message
+    %w[v2_rehearsal v2_rehearsal_new hicoach_rehearsal].each do |name|
+      ApplicationRecord.connection.stub(:current_database, name) do
+        [ true, false ].each do |write|
+          error = assert_raises(Scrub::Refused) { Run.call(write: write) }
+          assert_match "named as a rehearsal", error.message
+        end
       end
     end
 

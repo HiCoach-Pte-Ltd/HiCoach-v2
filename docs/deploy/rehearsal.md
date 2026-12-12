@@ -213,14 +213,15 @@ number is smaller, an address was mistyped or that account was not moved.
 | The database holds no import | There is nothing to replace. This is checked after the import's rows are written, inside the same transaction. |
 | `V1_KEEP_EMAILS` is set and `HICOACH_REHEARSAL_DATABASE` is not | Someone expects contacts to be replaced where they would not be. |
 | The keep list has more than 5 entries, or an entry that is not one whole address | A long list, or an entry such as "@gmail.com", would keep many real people. The line says which entry, not what it was. |
-| The database is named `v2_rehearsal` and `HICOACH_REHEARSAL_DATABASE` is not set | A rehearsal is never written with its contacts left in. |
-| After the replacing, an address that is not on the keep list still does not end `.invalid` | The import checks its own work before it keeps anything. |
+| The database has "rehearsal" in its name and `HICOACH_REHEARSAL_DATABASE` is not set | A rehearsal is never written with its contacts left in. |
+| After the replacing, an address that is not on the keep list still does not end `.invalid`, or any column a rule replaces still holds what it held | The import checks its own work before it keeps anything. |
+| The scrub is started on its own, or a second time, rather than as the last step of an import into an empty v2 | It is part of the import, never a command of its own. |
 
 Where `HICOACH_REHEARSAL_DATABASE` is not set, the import replaces nothing. That is the live v2, the
 test site and a developer's machine, and it is the plain import of cutover night. Once the live v2 holds
-its import, a second import is refused, and the scrub refuses to run on its own: it runs only as the
-last step of an import into an empty v2, inside that import. So nothing can replace the live site's
-contacts after cutover.
+its import, a second import is refused, and the scrub refuses to run on its own or twice: it runs once,
+as the last step of an import into an empty v2. The live v2 is also not named `v2_rehearsal`. So nothing
+can replace the live site's contacts after cutover.
 
 **What becomes of each column.** Every column of v2's database that can hold an email address, a phone
 number, or a reference that reaches a person or their account outside v2:
