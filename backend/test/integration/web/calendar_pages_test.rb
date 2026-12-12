@@ -28,10 +28,10 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to PATH
   end
 
-  test "the home links to it; connecting goes to Google and comes back to the page" do
+  test "the Account tab links to it; connecting goes to Google and comes back to the page" do
     with_google_calendar do
       sign_in_as(tom)
-      get "/home"
+      get "/account"
       assert_includes response.body, %(href="#{PATH}")
 
       get PATH

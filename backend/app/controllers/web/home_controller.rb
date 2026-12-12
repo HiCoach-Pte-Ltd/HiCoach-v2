@@ -1,6 +1,7 @@
 module Web
   # The student's home, hicoach.app/home, and a lesson's own page under it, with cancelling (spec,
-  # "Student side, 8 Dec 2026"). Signed out, the home shows the sign-in buttons; a lesson that is
+  # "Student side, 8 Dec 2026"), and the pages of the other three tabs the app has: Lessons, Messages
+  # and Account (Joshua, 12 Dec 2026). Signed out, each tab shows the sign-in buttons; a lesson that is
   # neither the login's nor their child's (Family) is "not found", the same as one that doesn't exist.
   class HomeController < BaseController
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
@@ -10,6 +11,21 @@ module Web
     # GET /home
     def show
       @home = ::Student::Home.new(current_user, now: Time.current) if current_user
+    end
+
+    # GET /lessons: everything still to come, as the app's Lessons tab lists it.
+    def lessons
+      @lessons = ::Student::App::ComingUp.new(current_user, now: Time.current, web: true).call[:lessons] if current_user
+    end
+
+    # GET /messages: the person's chats, as the app's Messages tab lists them.
+    def messages
+      @chats = ::Student::App::ChatList.new(current_user, now: Time.current).call[:chats] if current_user
+    end
+
+    # GET /account: their name, the rows the app's Account tab has, and signing out.
+    def account
+      @account = ::Student::App::AccountScreen.new(current_user, now: Time.current).call if current_user
     end
 
     # GET /home/history {page}: past lessons and classes.
@@ -95,6 +111,12 @@ module Web
     end
 
     private
+
+    TABS = { "show" => :home, "messages" => :messages, "account" => :account }.freeze
+    private_constant :TABS
+
+    # Home and the three tabs are their own; a lesson, the history and cancelling are under Lessons.
+    def current_tab = TABS.fetch(action_name, :lessons)
 
     # The lesson, if the signed-in login pays for it; else the home (signed out) or "not found".
     def find_lesson

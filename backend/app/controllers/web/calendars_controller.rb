@@ -3,6 +3,7 @@ module Web
   # connecting it (Google's "allow HiCoach" page, then back here through
   # Web::GoogleCalendarsController) and disconnecting. Signed out, the page shows the sign-in buttons.
   class CalendarsController < BaseController
+    self.tab = :account
     PATH = ::Student::CalendarPage::PATH
 
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[connect disconnect]

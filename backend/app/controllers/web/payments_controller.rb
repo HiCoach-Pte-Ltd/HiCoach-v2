@@ -7,6 +7,7 @@ module Web
   # student's place in a group class (Payments::ClassApproval), and account/pay/month/MONTH for a month
   # of a weekly class (Payments::MonthApproval).
   class PaymentsController < BaseController
+    self.tab = :lessons
     # Each start opens a payment with Airwallex, so they are limited more tightly than pages.
     STARTS_A_MINUTE = 10
 

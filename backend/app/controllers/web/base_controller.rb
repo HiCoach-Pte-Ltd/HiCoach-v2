@@ -10,8 +10,13 @@ module Web
     # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one address.
     REQUESTS_A_MINUTE = 30
 
+    # The tab a signed-in page sits under, of the app's four: :home, :lessons, :messages or :account
+    # (layouts/web). A page reached from a tab keeps that tab marked.
+    class_attribute :tab, default: :home
+
     before_action :keep_private
-    helper_method :current_user, :google_client_id, :apple_client_id, :apple_return_url, :approval_path
+    helper_method :current_user, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
+                  :unread_messages
 
     # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs:
     # back to the page they came from, which says so beside its sign-in buttons.
@@ -26,6 +31,11 @@ module Web
       response.headers["X-Robots-Tag"] = "noindex, nofollow"
       response.headers["Referrer-Policy"] = "strict-origin"
     end
+
+    def current_tab = tab
+
+    # The chat messages the signed-in person hasn't read, for the number on Messages, as the app shows it.
+    def unread_messages = @unread_messages ||= ::Chat::Unread.total_for_person(current_user)
 
     def current_user
       return @current_user if defined?(@current_user)

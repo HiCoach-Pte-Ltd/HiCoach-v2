@@ -1,27 +1,91 @@
 /* =============================================================================
-   The student pages (lesson links, sign-in, the simple booking page). Tokens come
-   from brand.css; reference them, never hex. Phone first: one column, 20px margins.
+   The student pages (lesson links, sign-in, the booking page, and the four tabs of
+   someone signed in). Tokens come from brand.css; reference them, never hex. Phone
+   first: one column, 20px margins. They look like the student side of the app
+   (docs/brand.md, "Design rules", 12 Dec 2026): Paper 2 page, Paper cards with a
+   Line edge, one Ink band on Home, the app's four tabs.
+   Spacing steps: 4, 8, 12, 16, 20, 24, 32, 40 (brand.css). Type: title1 26/32,
+   title2 20/26, body 16/24, label 14/20, caption 12/16.
    ============================================================================= */
 
 * { box-sizing: border-box; }
 body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); }
+/* Every control shows it can be pressed; a switched-off one shows it can't. */
+.web a[href], .web button, .web summary, .web select, .web label:has(input[type=checkbox]), .web label:has(input[type=radio]) { cursor: pointer; }
+.web button:disabled { cursor: not-allowed; }
+.web-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.web-icon { display: block; flex: none; width: 24px; height: 24px; }
+/* The first stop for the keyboard: straight to the page's own content, past the tabs. */
+.web-skip {
+  position: absolute; z-index: 20; left: var(--space-2); top: var(--space-2); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md); background: var(--ink); color: var(--paper); font-weight: 600; transform: translateY(-200%);
+}
+.web-skip:focus { transform: none; }
 
 .web-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  padding: var(--space-3) var(--gutter); background: var(--paper); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; gap: var(--space-6); min-height: 56px;
+  padding: var(--space-2) var(--gutter); background: var(--paper); border-bottom: 1px solid var(--line);
 }
 .web-logo { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--emerald-500); }
 .web-logo svg { width: 28px; height: 28px; }
 .web-wordmark { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.03em; font-size: 20px; color: var(--ink); }
-.web-signout { display: flex; align-items: center; gap: var(--space-2); font-size: 14px; color: var(--grey); }
+/* Signing out sits beside the tabs on a wide screen; on a phone it is on Account. */
+.web-signout { display: none; align-items: center; gap: var(--space-2); margin-left: auto; font-size: 14px; color: var(--grey); }
 .web-signed-in { display: none; }
-@media (min-width: 560px) { .web-signed-in { display: inline; } }
 .web-link-button {
   background: none; border: 0; padding: var(--space-2); min-height: 44px; font: 600 14px var(--font-body);
   color: var(--emerald-700); cursor: pointer;
 }
+.web-link-button:hover { color: var(--emerald-800); text-decoration: underline; }
 
-.web-main { flex: 1; width: 100%; max-width: 520px; margin: 0 auto; padding: var(--space-6) var(--gutter) var(--space-10); }
+/* The four tabs. On a phone: the app's bar, fixed at the bottom, each tab 52px tall, the current one in
+   Emerald 700 with a bar above it (so colour is never the only sign). */
+.web-tabs {
+  position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: flex;
+  padding: var(--space-2) var(--space-1) calc(var(--space-2) + env(safe-area-inset-bottom));
+  background: var(--paper); border-top: 1px solid var(--line);
+}
+.web-tab {
+  position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-width: 0; min-height: 52px; padding: var(--space-1) 2px; border-radius: var(--radius-sm);
+  color: var(--grey); font: 500 12px/16px var(--font-body); text-decoration: none;
+}
+.web-tab:hover { color: var(--ink); }
+.web-tab:active { background: var(--emerald-50); }
+.web-tab:focus-visible { outline-offset: -2px; }
+.web-tab[aria-current] { color: var(--emerald-700); font-weight: 600; }
+.web-tab[aria-current]::before {
+  content: ""; position: absolute; top: calc(-1 * var(--space-2) - 1px); left: 50%; width: 28px; height: 3px;
+  transform: translateX(-50%); border-radius: 0 0 3px 3px; background: var(--emerald-700);
+}
+.web-tab-badge {
+  position: absolute; top: 0; left: calc(50% + 5px); min-width: 20px; height: 20px; padding: 0 5px;
+  border: 2px solid var(--paper); border-radius: var(--radius-pill); background: var(--emerald-500); color: var(--ink);
+  font: 700 12px/16px var(--font-display); text-align: center;
+}
+/* The page ends above the bar, and above the phone's home indicator. */
+.web-tabbed { padding-bottom: calc(69px + env(safe-area-inset-bottom)); }
+
+/* From 720px the tabs fit beside the logo: the bar at the bottom goes, and the current tab gets an
+   Emerald 50 fill and a bar along the header's lower edge. */
+@media (min-width: 720px) {
+  .web-bar { min-height: 64px; }
+  .web-tabs { position: static; gap: var(--space-1); padding: 0; background: none; border: 0; }
+  .web-tab { flex: none; flex-direction: row; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-3); border-radius: var(--radius-md); font-size: 15px; line-height: 20px; }
+  .web-tab .web-icon { width: 20px; height: 20px; }
+  .web-tab:hover { background: var(--paper-2); }
+  .web-tab[aria-current] { background: var(--emerald-50); color: var(--emerald-800); }
+  .web-tab[aria-current]::before { top: auto; bottom: -11px; left: var(--space-3); right: var(--space-3); width: auto; transform: none; border-radius: 3px 3px 0 0; }
+  .web-tab-badge { position: static; border: 0; }
+  .web-signout { display: flex; }
+  .web-tabbed { padding-bottom: 0; }
+}
+@media (min-width: 960px) { .web-signed-in { display: inline; } }
+
+.web-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: var(--space-6) var(--gutter) var(--space-10); }
+/* The four tabs' pages: wide enough on a computer that the column doesn't look lost. */
+.web-main-tab { max-width: 760px; }
+.web-main-home { max-width: 1080px; padding-top: 0; }
 .web-foot { padding: var(--space-6) var(--gutter); text-align: center; font-size: 12px; color: var(--grey); }
 .web-foot p { margin: 0; }
 .web-foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-2); margin-bottom: var(--space-1); }
@@ -426,6 +490,7 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 
 /* "Your children": each child with their own small form. */
 .web-child { padding: var(--space-4) 0; border-top: 1px solid var(--line); }
+.web-intro + .web-child, .web-notice + .web-child { margin-top: var(--space-4); }
 .web-child-name { margin: 0 0 var(--space-2); font-weight: 600; }
 .web-holiday-change summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
 .web-holiday-change .web-form { margin: var(--space-2) 0 var(--space-3); }
@@ -467,3 +532,179 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-classes .web-more { margin-top: 0; }
 .web-more { margin-top: var(--space-5); }
 .web-more summary { cursor: pointer; padding: var(--space-3) 0; font-weight: 600; color: var(--emerald-700); }
+
+/* =============================================================================
+   Shared parts every student page uses (Joshua, 12 Dec 2026: "everything looks messy"): one button
+   height, a field's label above it and its hint below with room between, headings with room above
+   them, hints that don't touch the text before them.
+   ============================================================================= */
+.web-button { min-height: 48px; margin-top: var(--space-6); }
+.web-button:hover { background: var(--emerald-600); }
+.web-button-secondary:hover, .web-button-danger:hover { background: var(--paper-2); border-color: var(--grey); }
+.web-button:disabled:hover { background: var(--paper-2); border-color: var(--line); }
+.web-msg-card .web-button { min-height: 48px; }
+.web-field { gap: var(--space-2); }
+.web-label { font-weight: 600; }
+.web-field .web-hint, .web-form > .web-hint { margin-top: calc(var(--space-1) * -1); }
+.web-field select { min-height: 48px; }
+.web-hint { line-height: 18px; }
+.web-intro + .web-hint, .web-intro + .web-label-strong, .web-hint + .web-hint { margin-top: var(--space-2); }
+* + .web-subtitle { margin-top: var(--space-6); }
+.web-title + .web-intro { margin-top: var(--space-2); }
+.web-card .web-form + .web-hint, .web-card .web-hint + .web-form { margin-top: var(--space-3); }
+.web-back { margin-bottom: var(--space-4); }
+
+/* =============================================================================
+   The four tabs' pages (design/student, Home, Lessons, Messages, Account).
+   ============================================================================= */
+.web-page-title { margin: var(--space-2) 0 0; font: 700 26px/32px var(--font-display); letter-spacing: -0.02em; }
+.web-page-sub { margin: var(--space-1) 0 0; color: var(--grey); }
+/* A part of a page: its name in labelStrong Grey, then its cards 8 apart. */
+.web-section { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-6); }
+.web-section-label { margin: 0; font: 600 14px/20px var(--font-body); letter-spacing: 0; color: var(--grey); }
+.web-stack > .web-section:first-child { margin-top: 0; }
+
+/* Home's dark band: the greeting and the next lesson, the one dark area of the page. Full width on a
+   phone, as in the app; a panel in the column on a wider screen. */
+.web-band {
+  display: flex; flex-direction: column; gap: var(--space-4); margin: 0 calc(-1 * var(--gutter)) var(--space-6);
+  padding: var(--space-5) var(--gutter); background: var(--ink); color: var(--paper);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.web-band-hi { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-4); }
+.web-band-title { margin: 0; font: 700 26px/32px var(--font-display); letter-spacing: -0.02em; }
+.web-band-soft { margin: 0; color: var(--grey-on-dark); font-size: 14px; line-height: 20px; font-weight: 500; }
+.web-band-next { display: flex; flex-direction: column; gap: var(--space-2); }
+.web-band-label { margin: 0; font: 600 14px/20px var(--font-body); letter-spacing: 0; color: var(--grey-on-dark); }
+.web-band a:focus-visible { outline-color: var(--emerald-400); }
+.web-home-columns { display: flex; flex-direction: column; gap: var(--space-6); }
+.web-home-columns > .web-section { margin-top: 0; }
+.web-stack:empty { display: none; }
+@media (min-width: 720px) {
+  .web-band { margin: var(--space-6) 0; padding: var(--space-6); border-radius: var(--radius-lg); }
+}
+/* A computer: the greeting beside the next lesson in the band, the coach beside the lessons below. */
+@media (min-width: 960px) {
+  .web-band { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start; gap: var(--space-8); padding: var(--space-8); }
+  .web-band-hi { flex-direction: column; align-items: flex-start; }
+  .web-band-title { font-size: 34px; line-height: 40px; letter-spacing: -0.03em; }
+  .web-home-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); align-items: start; gap: var(--space-8); }
+}
+
+/* A lesson: its time block, then what it is. Emerald 500 is the next lesson and only that; amber waits
+   for their answer; Emerald 50 is booked; Paper 2 waits on someone else or has no lesson. The block
+   grows with the text, so a larger text size keeps the day and time on their lines. */
+.web-agenda {
+  display: flex; min-height: 84px; overflow: hidden; background: var(--paper); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); color: var(--ink); text-decoration: none;
+}
+a.web-agenda:hover { border-color: var(--grey); }
+a.web-agenda:active { background: var(--emerald-50); border-color: var(--emerald-600); }
+.web-agenda-time {
+  display: flex; flex-direction: column; flex: none; gap: 2px; width: max(108px, 6.75em);
+  padding: var(--space-4) var(--space-3); background: var(--paper-2);
+}
+.web-agenda-day { font: 600 14px/20px var(--font-body); }
+.web-agenda-clock { font: 700 16px/24px var(--font-display); letter-spacing: -0.01em; }
+.web-agenda-length { font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; color: var(--grey); }
+.web-agenda-next .web-agenda-time { background: var(--emerald-500); }
+.web-agenda-next .web-agenda-length { color: var(--ink); }
+.web-agenda-booked .web-agenda-time { background: var(--emerald-50); color: var(--emerald-800); }
+.web-agenda-booked .web-agenda-length { color: var(--emerald-800); }
+.web-agenda-ask { border-color: var(--amber); }
+.web-agenda-ask .web-agenda-time { background: var(--amber-soft); color: var(--amber-deep); }
+.web-agenda-ask .web-agenda-length { color: var(--amber-deep); }
+.web-agenda-body { display: flex; flex-direction: column; align-items: flex-start; flex: 1; gap: var(--space-1); min-width: 0; padding: var(--space-4) var(--space-3); }
+.web-agenda-title { font-weight: 600; overflow-wrap: anywhere; }
+.web-agenda-line { display: flex; align-items: flex-start; gap: 6px; color: var(--grey); font: 500 14px/20px var(--font-body); overflow-wrap: anywhere; }
+.web-agenda-line .web-icon { width: 16px; height: 16px; margin-top: 2px; }
+.web-agenda-ask .web-agenda-line { color: var(--ink); }
+.web-band .web-agenda { border-color: var(--paper); }
+
+/* A status chip: "Waiting for Daniel", dashed because nothing is settled yet. */
+.web-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 26px; margin-top: var(--space-1); padding: 3px 10px 3px 8px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-2); color: var(--ink);
+  font: 600 13px/18px var(--font-body);
+}
+.web-chip .web-icon { width: 15px; height: 15px; }
+.web-chip-waiting { background: var(--paper); border-color: var(--grey-2); border-style: dashed; color: var(--grey); }
+
+/* An empty page: what to do next, never just "nothing here" (docs/brand.md, "No dead ends"). */
+.web-empty {
+  display: flex; flex-direction: column; gap: var(--space-1); margin-top: var(--space-6); padding: var(--space-5);
+  background: var(--emerald-50); border: 1px solid var(--emerald-100); border-radius: var(--radius-lg);
+}
+.web-empty-title { margin: 0; font: 600 20px/26px var(--font-display); letter-spacing: -0.01em; color: var(--ink); }
+.web-empty-text { margin: 0; color: var(--emerald-800); font-size: 14px; line-height: 20px; }
+.web-band + .web-empty { margin-top: 0; }
+
+/* A coach on Home: photo, name and credit, then Book and Message side by side. */
+.web-coach-card {
+  display: flex; flex-direction: column; gap: var(--space-4); margin-top: 0; padding: var(--space-4);
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.web-person { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.web-person .web-avatar { width: 56px; height: 56px; font-size: 20px; }
+.web-person-words { display: flex; flex-direction: column; min-width: 0; }
+.web-person-line { margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-coach-card .web-renewal { margin: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); }
+.web-coach-card .web-renewal .web-link-button, .web-coach-card .web-renewal .web-change-link { padding: 0; }
+.web-pair { display: flex; gap: var(--space-2); }
+.web-pair .web-button { flex: 1; margin-top: 0; text-align: center; }
+
+/* The Lessons tab's two views, as the app's switch: two links in a Paper 2 track. */
+.web-switch {
+  display: flex; gap: var(--space-1); margin-top: var(--space-4); padding: var(--space-1);
+  background: var(--paper-2); border: 1px solid var(--grey); border-radius: var(--radius-md);
+}
+.web-switch-item {
+  display: flex; flex: 1 1 0; align-items: center; justify-content: center; min-height: 44px; padding: var(--space-2);
+  border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--grey); font: 600 14px/20px var(--font-body); text-decoration: none;
+}
+.web-switch-item:hover { color: var(--ink); background: var(--paper); }
+.web-switch-item[aria-current] { background: var(--paper); border-color: var(--grey); color: var(--ink); }
+
+/* Rows in one bordered group: past lessons, chats, the Account rows. */
+.web-rows-list { margin: 0; padding: 0; list-style: none; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
+.web-rows-list > li + li { border-top: 1px solid var(--line); }
+.web-page-title + .web-rows-list, .web-page-sub + .web-rows-list { margin-top: var(--space-6); }
+.web-past { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-4); color: var(--ink); text-decoration: none; }
+a.web-past:hover, a.web-chat-row:hover, a.web-row-link:hover { background: var(--paper-2); }
+a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: var(--emerald-50); }
+.web-past:focus-visible, .web-chat-row:focus-visible, .web-row-link:focus-visible { outline-offset: -2px; }
+.web-past-when { font: 600 16px/24px var(--font-display); letter-spacing: -0.01em; }
+.web-past-title { font-size: 14px; line-height: 20px; }
+.web-past-state { font: 600 14px/20px var(--font-body); }
+.web-past-line { color: var(--grey); font-size: 14px; line-height: 20px; }
+.web-history-pages { margin-top: var(--space-4); }
+
+/* A chat: the coach's photo, name and last line, then when and how many are unread. */
+.web-chat-row { display: flex; align-items: center; gap: var(--space-3); min-height: 72px; padding: var(--space-3) var(--space-4); color: var(--ink); text-decoration: none; }
+.web-chat-row .web-avatar { width: 44px; height: 44px; }
+.web-chat-row-words { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.web-chat-row-name { font-weight: 600; }
+.web-chat-row-preview {
+  color: var(--grey); font: 500 14px/20px var(--font-body); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.web-chat-row-unread .web-chat-row-preview { color: var(--ink); }
+.web-chat-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); flex: none; }
+.web-chat-row-when { color: var(--grey); font: 500 12px/16px var(--font-body); }
+.web-chat-row-unread .web-chat-row-when { color: var(--emerald-700); font-weight: 600; }
+.web-unread {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--radius-pill);
+  background: var(--emerald-700); color: var(--paper); font: 700 12px/16px var(--font-display);
+}
+
+/* Account's rows: an icon, the name, what is set now, and a chevron where the row opens a page. */
+.web-row-link { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); color: var(--ink); text-decoration: none; }
+.web-row-link > .web-icon { width: 22px; height: 22px; color: var(--grey); }
+.web-row-name { flex: 1 0 auto; font-weight: 600; }
+.web-row-value { min-width: 0; color: var(--grey); font: 500 14px/20px var(--font-body); text-align: right; overflow-wrap: anywhere; }
+.web-row-chevron { display: grid; place-items: center; color: var(--grey); }
+.web-row-chevron .web-icon { width: 20px; height: 20px; }
+div.web-row-link { padding-right: var(--space-4); }
+.web-account-signout .web-button { gap: var(--space-2); background: var(--paper); }
+.web-account-signout .web-button:hover { background: var(--paper-2); }
+.web-account-signout .web-button .web-icon { width: 20px; height: 20px; }

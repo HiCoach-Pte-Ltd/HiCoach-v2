@@ -4,6 +4,7 @@ module Web
   # page. Anyone signed in can write to the coach there, so they can ask a question before booking;
   # the chat itself is made by their first message, and a coach's list holds no empty chats.
   class ChatsController < BaseController
+    self.tab = :messages
     # The open page asks for its messages again whenever something changes, so that gets more room
     # than the pages people type an address or a message into.
     LIVE_REQUESTS_A_MINUTE = 120

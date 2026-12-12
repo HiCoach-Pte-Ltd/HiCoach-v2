@@ -5,6 +5,7 @@ module Web
   # parent who joined through it can be removed again. Signed out, the page shows the sign-in buttons; someone
   # else's child is "not found".
   class ChildrenController < BaseController
+    self.tab = :account
     PATH = ::Student::ChildrenPage::PATH
 
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }

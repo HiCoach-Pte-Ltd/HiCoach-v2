@@ -3,8 +3,20 @@ module Student
   # lesson, what waits for them, what waits for their coach, the lessons and group classes of the
   # next 4 weeks, and their coaches (Agenda). Every sentence is written here; the view shows it as given.
   class Home
-    # One line of a list: what it is, when, a line under it (or nil) and the page it opens (or nil).
-    Item = Data.define(:title, :when_line, :detail, :path)
+    # A lesson or class as a card: what it is, its time block, a line under it (or nil) and the page it
+    # opens (or nil). when_line: what the time block can't say ("Wednesdays at 7:00 pm, from Wed 16 Dec",
+    # "Mon 28 Dec, 9:00 am or 2 other times"), or nil.
+    Item = Data.define(:title, :block, :when_line, :detail, :path)
+    # The block at the card's left, as the app draws it: "Today" or "Sat 19 Dec", "11:00 am", "1 h".
+    Block = Data.define(:day, :time, :length)
+    # Someone with nothing booked, nothing waiting and no coach yet; and a home with nothing booked soon.
+    NEW_TITLE = "No lessons yet".freeze
+    NEW_LINE = "Open the link your coach sent you, or ask them for their HiCoach booking page.".freeze
+
+    # A weekly class's week opens a page of its own for someone who doesn't come every week.
+    def self.class_path(group_class, every_week)
+      group_class.weekly? && !every_week ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
+    end
     # One of the student's coaches: where to book and to message them, and the credit the student
     # has with them, a line for each sport ("3 h of tennis credit, expires 1 Oct").
     # closed_line: said in place of "Book" and "Message" for a coach who can't be booked now.
@@ -20,6 +32,11 @@ module Student
     end
 
     def first_name = Copy.first_name(@user.name)
+
+    # "Sat 12 Dec", beside the greeting.
+    def today = Copy.day(@now)
+
+    def nothing_soon_line = "Nothing booked in the next #{Agenda::WEEKS_AHEAD} weeks."
 
     # The next confirmed lesson or class that hasn't ended, or nil.
     def next_lesson = upcoming.first
@@ -44,7 +61,7 @@ module Student
       @skipped_weeks ||= @agenda.skipped_weeks.map do |week|
         series = week.series
         Item.new(title: "Weekly lesson with #{coach_first_name(series.coach_profile)}#{for_line(series.learner)}",
-                 when_line: Copy.day_time(week.starts_at),
+                 block: block(week.starts_at, series.duration_minutes), when_line: nil,
                  detail: "No lesson: #{SkippedWeekPage.reason(week, @user).upcase_first} Pick another time by #{Copy.day(week.pick_by)}.",
                  path: SkippedWeekPage.path(week))
       end
@@ -78,27 +95,28 @@ module Student
     def class_item(place)
       group_class = place.group_class
       Item.new(title: "#{group_class.shown_title} with #{coach_first_name(group_class.coach_profile)}#{for_line(place.learner)}",
-               when_line: Copy.day_time(group_class.starts_at), detail: group_class.location_name,
-               path: class_path(group_class, every_week.include?([ group_class.group_class_series_id, place.learner_id ])))
+               block: block(group_class.starts_at, group_class.duration_minutes), when_line: nil, detail: group_class.location_name,
+               path: self.class.class_path(group_class, every_week.include?([ group_class.group_class_series_id, place.learner_id ])))
     end
 
     # The weekly classes they come to every week: [class series, learner].
     def every_week = @every_week ||= Family.members(@user).confirmed.pluck(:group_class_series_id, :learner_id)
 
-    # A week of a weekly class someone has without coming every week has a page of its own.
-    def class_path(group_class, every_week)
-      group_class.weekly? && !every_week ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
-    end
-
     def wait_item(wait, group_class)
       series = wait.group_class_series
       Item.new(title: "#{group_class.shown_title} with #{coach_first_name(group_class.coach_profile)}#{for_line(wait.learner)}",
-               when_line: series ? "Every #{series.weekday_name}, #{Copy.time(group_class.starts_at)}" : Copy.day_time(group_class.starts_at),
+               block: block(group_class.starts_at, group_class.duration_minutes),
+               when_line: ("Every #{series.weekday_name}, #{Copy.time(group_class.starts_at)}" if series),
                detail: "Full. You get a place when one opens and you're next.", path: "/g/#{group_class.shared_code}")
     end
 
-    def lesson_item(lesson, detail:, when_line: Copy.day_time(lesson.starts_at))
-      Item.new(title: lesson_title(lesson), when_line: when_line, detail: detail, path: "/home/lessons/#{lesson.id}")
+    def lesson_item(lesson, detail:, when_line: nil)
+      Item.new(title: lesson_title(lesson), block: block(lesson.starts_at, lesson.duration_minutes), when_line: when_line,
+               detail: detail, path: "/home/lessons/#{lesson.id}")
+    end
+
+    def block(starts_at, minutes)
+      Block.new(day: App::Words.day(starts_at, @now), time: Copy.time(starts_at), length: Copy.duration(minutes))
     end
 
     # "Chloe's backhand with Daniel, for Chloe"; a lesson of the student's own names nobody. A
@@ -123,14 +141,15 @@ module Student
 
     def link_item(link)
       lesson = link.first_lesson
-      Item.new(title: lesson_title(lesson), when_line: series_or_day(link.recurring_series, lesson.starts_at),
+      Item.new(title: lesson_title(lesson), block: block(lesson.starts_at, lesson.duration_minutes),
+               when_line: series_line(link.recurring_series, lesson.starts_at),
                detail: "#{coach_first_name(link.coach_profile)} sent you this lesson. Confirm it to book it.",
                path: "/l/#{link.display_code}")
     end
 
-    # "Wednesdays at 7:00 pm, from Wed 16 Dec" for a weekly lesson, else "Wed 16 Dec, 7:00 pm".
-    def series_or_day(series, starts_at)
-      return Copy.day_time(starts_at) unless series
+    # "Wednesdays at 7:00 pm, from Wed 16 Dec" for a weekly lesson, else nil (the time block says it).
+    def series_line(series, starts_at)
+      return unless series
 
       local = starts_at.in_time_zone
       "#{Copy.weekday_plural(local.to_date.cwday)} at #{Copy.time(local)}, from #{Copy.day(local)}"
@@ -141,14 +160,15 @@ module Student
       record = request.record
       return lesson_item(record, when_line: request_when(record, request.series), detail: request_detail(record)) if record.is_a?(Lesson)
 
-      Item.new(title: lesson_title(record), when_line: series_or_day(record, request.starts_at),
+      Item.new(title: lesson_title(record), block: block(request.starts_at, record.duration_minutes),
+               when_line: series_line(record, request.starts_at),
                detail: "#{coach_first_name(record.coach_profile)} hasn't confirmed yet.", path: "/home/requests/#{record.id}")
     end
 
     # "Mon 28 Dec, 9:00 am or 2 other times" for a request offering several.
     def request_when(lesson, series)
       others = lesson.times.size - 1
-      return series_or_day(series, lesson.starts_at) unless others.positive?
+      return series_line(series, lesson.starts_at) unless others.positive?
 
       "#{Copy.day_time(lesson.starts_at)} or #{others} other #{'time'.pluralize(others)}"
     end

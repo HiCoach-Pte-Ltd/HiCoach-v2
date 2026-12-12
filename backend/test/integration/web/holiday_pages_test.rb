@@ -27,11 +27,11 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to PATH
   end
 
-  test "the home links to Holidays, and the page has the form" do
+  test "the Account tab links to Holidays, and the page has the form" do
     at_sample_time do
       sign_in_as_lisa
-      get "/home"
-      assert_includes response.body, %(href="/account/holidays">Holidays)
+      get "/account"
+      assert_includes response.body, %(href="/account/holidays")
       get PATH
     end
     assert_response :ok

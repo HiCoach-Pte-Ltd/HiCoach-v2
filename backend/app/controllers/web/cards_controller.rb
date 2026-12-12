@@ -7,6 +7,7 @@ module Web
   # A lesson that is still unpaid is paid here (spec, "A lesson that is still unpaid"): by Pay now
   # with the saved card, or by adding another card, which pays it at once.
   class CardsController < BaseController
+    self.tab = :account
     # Each card set-up opens a payment with Airwallex, so they are limited more tightly than pages.
     SETUPS_A_MINUTE = 10
 

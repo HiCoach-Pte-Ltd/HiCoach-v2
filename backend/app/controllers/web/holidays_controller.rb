@@ -3,6 +3,7 @@ module Web
   # sets the dates they, or their children, are away. A review page says what the holiday changes
   # before it is set. Signed out, the page shows the sign-in buttons.
   class HolidaysController < BaseController
+    self.tab = :account
     PATH = ::Student::HolidaysPage::PATH
 
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }

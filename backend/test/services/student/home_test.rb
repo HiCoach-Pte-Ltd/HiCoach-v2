@@ -11,16 +11,17 @@ module Student
     test "Lisa's next lesson is Chloe's, named as hers, and opens its own page" do
       item = home(:lisa).next_lesson
       assert_equal "Chloe's backhand with Daniel, for Chloe", item.title
-      assert_equal "Sat 12 Dec, 11:00 am", item.when_line
+      assert_equal Home::Block.new(day: "Today", time: "11:00 am", length: "1 h"), item.block
+      assert_nil item.when_line
       assert_equal "Condo court, East Coast", item.detail
       assert_equal "/home/lessons/#{lessons(:chloe_today).id}", item.path
     end
 
     test "the lessons after it reach 4 weeks ahead, soonest first" do
-      whens = home(:lisa).later_lessons.map(&:when_line)
-      assert_includes whens, "Sat 19 Dec, 11:00 am"
-      assert_includes whens, "Sat 2 Jan, 11:00 am"
-      assert_operator whens.index("Sat 19 Dec, 11:00 am"), :<, whens.index("Sat 2 Jan, 11:00 am")
+      days = home(:lisa).later_lessons.map { _1.block.day }
+      assert_includes days, "Sat 19 Dec"
+      assert_includes days, "Sat 2 Jan"
+      assert_operator days.index("Sat 19 Dec"), :<, days.index("Sat 2 Jan")
       assert_not_includes home(:lisa).later_lessons.map(&:path), "/home/lessons/#{lessons(:chloe_today).id}"
     end
 
@@ -44,7 +45,7 @@ module Student
 
       item = home(:lisa).waiting_for_you.first
       assert_equal "Chloe's serve with Daniel, for Chloe", item.title
-      assert_equal "Wed 16 Dec, 8:00 am", item.when_line
+      assert_equal [ "Wed 16 Dec", "8:00 am" ], [ item.block.day, item.block.time ]
       assert_equal "/l/#{link.display_code}", item.path
       assert_empty home(:lisa).later_lessons.select { _1.title.include?("serve") }
     end
@@ -69,7 +70,7 @@ module Student
       marcus = home(:marcus)
       item = marcus.waiting_for_coach.find { _1.path == "/home/lessons/#{request.id}" }
       assert_equal "Daniel hasn't confirmed yet.", item.detail
-      assert_equal "Tue 15 Dec, 9:00 am", item.when_line
+      assert_equal [ "Tue 15 Dec", "9:00 am" ], [ item.block.day, item.block.time ]
       assert_not_includes marcus.later_lessons.map(&:path), item.path
     end
 

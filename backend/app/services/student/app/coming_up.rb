@@ -4,9 +4,14 @@ module Student
     # next 4 weeks, what waits for an answer, the weeks that were skipped, and the waiting lists. A booked
     # lesson somebody asked to move is there once, with what was asked.
     class ComingUp
-      def initialize(user, now:)
+      # What hicoach.app's Lessons tab says when nothing is to come (the app says the same).
+      NONE_TITLE = "Nothing coming up".freeze
+      NONE_LINE = "To book a lesson, open your coach's link.".freeze
+
+      # web: each card carries the hicoach.app page it opens (Cards).
+      def initialize(user, now:, web: false)
         @agenda = Agenda.new(user, now: now)
-        @cards = Cards.new(user, now: now)
+        @cards = Cards.new(user, now: now, web: web)
       end
 
       def call = { lessons: Cards.by_date(cards) }

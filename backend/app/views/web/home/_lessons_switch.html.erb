@@ -1,0 +1,7 @@
+<%# The Lessons tab's two views, as in the app (design/student, Lessons and Lessons-history): two links
+    that look like the app's switch, the one shown marked. %>
+<h1 class="web-page-title">Lessons</h1>
+<nav class="web-switch" aria-label="Lessons">
+  <a class="web-switch-item" href="/lessons"<% if current == :coming_up %> aria-current="page"<% end %>>Coming up</a>
+  <a class="web-switch-item" href="<%= Student::History::PATH %>"<% if current == :history %> aria-current="page"<% end %>>History</a>
+</nav>
