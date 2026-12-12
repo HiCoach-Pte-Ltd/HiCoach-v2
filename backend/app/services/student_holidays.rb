@@ -9,6 +9,15 @@ module StudentHolidays
     [ Learner.find_by(user_id: user.id), *Children.of(user) ].compact
   end
 
+  # Who is away, from the ids ticked: with one person to choose from, that person. Ids that aren't
+  # the login's people are left out.
+  def self.away(user, ids)
+    list = people(user)
+    return list if list.size == 1
+
+    list.select { ids.include?(_1.id) }
+  end
+
   # The holidays of the login's people that haven't ended, soonest first.
   def self.upcoming(user, now:)
     StudentHoliday.where(learner_id: people(user).map(&:id)).where("ends_on >= ?", now.in_time_zone.to_date)

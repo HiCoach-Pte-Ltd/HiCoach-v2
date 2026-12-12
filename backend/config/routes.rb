@@ -82,6 +82,11 @@ Rails.application.routes.draw do
             delete "parents/:parent_id", action: :remove_parent
           end
         end
+        # "Holidays" as on hicoach.app/account/holidays (Api::V1::Student::HolidaysController).
+        resources :holidays, only: %i[index create update destroy], format: false do
+          get :preview, on: :collection
+          get :change_preview, on: :member
+        end
         # Booking a coach by their address, as on hicoach.app/daniel-reyes (Api::V1::Student::BookingsController).
         resources :coaches, only: [], param: :slug, format: false do
           resource :booking, only: %i[show create], format: false do

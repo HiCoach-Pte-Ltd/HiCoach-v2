@@ -1,0 +1,29 @@
+{
+  "title": "Holidays",
+  "intro": "Tell your coaches when you're away. Lessons in those dates are cancelled, no weekly lessons are made in them, and your weekly lessons carry on afterwards.",
+  "holidays": [
+    {
+      "id": "00000000-0000-4000-8000-000000000501",
+      "dates": "Sat 19 Dec – Sat 9 Jan",
+      "who": "Chloe",
+      "set_by_line": null,
+      "starts_on": "2026-12-19",
+      "ends_on": "2027-01-09",
+      "first_day_stays": false,
+      "may_change": true
+    }
+  ],
+  "none_line": null,
+  "none_hint": null,
+  "nobody_line": null,
+  "add": {
+    "title": "Add a holiday",
+    "who_label": "Who is away?",
+    "ask_who": false,
+    "people": [{ "id": "00000000-0000-4000-8000-000000000104", "name": "Chloe", "ticked": true }],
+    "button": "See what it changes"
+  },
+  "earliest_day": "2026-12-12",
+  "words": { "first_day": "First day away", "last_day": "Last day away", "change": "Change dates", "remove": "Remove holiday" },
+  "web_url": "https://hicoach.app/account/holidays"
+}

@@ -85,13 +85,7 @@ module Web
       redirect_to PATH
     end
 
-    # Who is away: the people ticked; with one person to choose from, that person.
-    def learners
-      people = ::StudentHolidays.people(current_user)
-      return people if people.size == 1
-
-      people.select { ticked.include?(_1.id) }
-    end
+    def learners = ::StudentHolidays.away(current_user, ticked)
 
     def ticked = Array(params[:learner_ids]).map(&:to_s)
 

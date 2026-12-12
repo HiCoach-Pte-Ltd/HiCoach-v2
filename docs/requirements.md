@@ -1757,6 +1757,18 @@ Details of removing or changing a student holiday (Confirmed by Joshua, 11 Dec 2
 - A holiday that has started keeps its first day, and removing it ends it yesterday: the days already past stay as holiday. A holiday that has ended can't be changed.
 - Each coach something changes with is told once, with the dates back on and anything newly cancelled. When one parent changes a holiday, the parent who pays is told the same way.
 
+Student holidays in the app's API, built 12 Dec 2026 (piece A9, 3, the server part; Recommended: Claude's choice, 12 Dec 2026, where the rules above are silent):
+
+- The app's Holidays screen is hicoach.app's page and its review pages, through the same services and in the same words. Each change answers with hicoach.app's notice and the whole screen again.
+- One preview serves both removing and changing the dates, as in the coach's API: without dates it is removing.
+- Sent twice by a phone with a bad connection: setting the same holiday again is refused with "Chloe already has a holiday in those dates.", and nothing is cancelled, charged or told twice. Changing to the same dates again answers as a change and changes nothing; for a holiday a coach set, that coach is told again. Removing again finds no holiday ("That holiday isn't in your schedule."), or, for one that had started, says it is over.
+- A person in "Who is away?" who isn't the login or one of its children is "not found" ("That child isn't on your list."). hicoach.app's form leaves such an id out.
+- A first or last day that is missing or empty gets the dates sentence ("Pick a first and last day that are today or later…"), as on hicoach.app, not the API's general "A required parameter is missing."
+- There is no "too long" refusal: a holiday has no maximum (Decided). More than a month shows the long-holiday warning.
+- Every holiday listed can be changed and removed (Joshua, 9 Dec 2026); the API says so on each one, so a later rule needs no change in the app.
+- A place in a one-off class that stays given up links to the class on hicoach.app ("Open the class"), where joining a class happens until the app can.
+- The Account tab's Holidays row says which address the app's screen reads. It keeps hicoach.app's address until the app's holiday screens ship, then that goes.
+
 Picking another time for a skipped week (Joshua's answers of 9 Dec 2026, before piece 5c was built):
 
 - Which weeks (Decided): every skipped week of a weekly lesson that is still running, whatever skipped it: the coach's holiday, the coach skipping the week, the time being taken, or the student's own holiday.

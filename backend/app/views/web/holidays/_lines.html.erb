@@ -24,7 +24,7 @@
       <p><%= line %></p>
     <% end %>
     <% rejoins.each do |rejoin| %>
-      <p><%= rejoin.line %> <a class="web-change-link" href="<%= rejoin.path %>">Open the class</a></p>
+      <p><%= rejoin.line %> <a class="web-change-link" href="<%= rejoin.path %>"><%= review.rejoin_label %></a></p>
     <% end %>
     <% if review.told_line %>
       <p class="web-hint"><%= review.told_line %></p>

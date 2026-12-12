@@ -5,8 +5,9 @@ module Student
   # cancelled (StudentHolidays::Change). Every sentence is written here; the view shows it as given.
   class HolidayChangeReview
     Line = HolidayReview::Line
-    # A place in a one-off class the holiday gave up, with the class's page to join again.
-    Rejoin = Data.define(:line, :path)
+    # A place in a one-off class the holiday gave up, with the class's page to join again: its path
+    # on hicoach.app, and its whole address for the app.
+    Rejoin = Data.define(:line, :path, :url)
 
     WHY = {
       "one_off" => "only weekly lessons come back. You can book it again.",
@@ -58,9 +59,12 @@ module Student
         group_class = place.group_class
         Rejoin.new(line: "#{whose(place.learner)} place in #{group_class.shown_title} on #{Copy.day_time(group_class.starts_at)} " \
                          "stays given up. You can join the class again while there's a place.",
-                   path: URI(group_class.url).path)
+                   path: URI(group_class.url).path, url: group_class.url)
       end
     end
+
+    # The link beside each rejoin line.
+    def rejoin_label = "Open the class"
 
     # "Chloe's weekly lesson with Daniel starts again on Sat 16 Jan.", when the holiday now ends later.
     def resume_lines

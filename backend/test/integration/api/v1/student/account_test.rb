@@ -26,7 +26,8 @@ class StudentAccountApiTest < ActionDispatch::IntegrationTest
     assert_equal "Lisa Moh", body["name"]
     assert_equal({ "label" => "Your children", "line" => "Chloe", "count" => 1,
                    "children" => [ { "id" => learners(:chloe).id, "name" => "Chloe", "age_line" => "9 this year" } ] }, body["children"])
-    assert_equal({ "label" => "Holidays", "line" => "No holidays set.", "web_url" => "https://hicoach.app/account/holidays" }, body["holidays"])
+    assert_equal({ "label" => "Holidays", "line" => "No holidays set.", "api_path" => "/api/v1/student/holidays",
+                   "web_url" => "https://hicoach.app/account/holidays" }, body["holidays"])
     assert_equal({ "label" => "Google Calendar", "state" => "connected", "line" => "Connected to lisa.moh@gmail.example",
                    "web_url" => "https://hicoach.app/account/calendar" }, body["google_calendar"])
     assert_equal({ "label" => "WhatsApp", "line" => "+65 9123 0006" }, body["whatsapp"])

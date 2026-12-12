@@ -1,0 +1,25 @@
+{
+  "id": "00000000-0000-4000-8000-000000000501",
+  "title": "Change Chloe's holiday?",
+  "intro_lines": ["From Sat 19 Dec – Sat 9 Jan to Sat 19 – Sat 26 Dec."],
+  "warning": null,
+  "lines": [
+    { "title": "Sat 2 Jan, 11:00 am with Daniel, for Chloe", "detail": "Back on.", "charged": false },
+    { "title": "Sat 9 Jan, 11:00 am with Daniel, for Chloe", "detail": "Back on.", "charged": false }
+  ],
+  "nothing_line": null,
+  "rejoins": [
+    {
+      "line": "Chloe's place in Juniors on Wed 23 Dec, 4:00 pm stays given up. You can join the class again while there's a place.",
+      "label": "Open the class",
+      "web_url": "https://hicoach.app/g/AB12CD"
+    }
+  ],
+  "resume_lines": [],
+  "told_line": "Daniel is told.",
+  "button": "Change dates",
+  "removing": false,
+  "keep_label": "Keep the holiday as it is",
+  "starts_on": "2026-12-19",
+  "ends_on": "2026-12-26"
+}
