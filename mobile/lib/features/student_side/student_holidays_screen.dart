@@ -119,6 +119,13 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
       _notice(messenger, notice);
     } on Object catch (e) {
       if (!mounted || _signedOut(e)) return;
+      // Gone already (removed on another phone): say so and read the list
+      // again, so its card does not stay.
+      if (e is ApiError && e.status == 404) {
+        _notice(messenger, refusalMessage(e));
+        ref.invalidate(myHolidaysProvider);
+        return;
+      }
       setState(
         () => _refusal = (at: at ?? _field(e), message: refusalMessage(e)),
       );
@@ -345,14 +352,23 @@ class _HolidayCard extends StatelessWidget {
               runSpacing: HiCoachShape.space8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                // A screen reader hears which holiday each button is for.
                 OutlinedButton(
                   onPressed: on ? onChange : null,
-                  child: Text(words.change),
+                  child: Text(
+                    words.change,
+                    semanticsLabel:
+                        '${words.change}, ${holiday.dates}, ${holiday.who}',
+                  ),
                 ),
                 TextButton(
                   onPressed: on ? onRemove : null,
                   style: TextButton.styleFrom(foregroundColor: c.danger),
-                  child: Text(words.remove),
+                  child: Text(
+                    words.remove,
+                    semanticsLabel:
+                        '${words.remove}, ${holiday.dates}, ${holiday.who}',
+                  ),
                 ),
               ],
             ),
@@ -553,6 +569,8 @@ class HolidayReviewSheet extends ConsumerWidget {
       if (uri != null) await ref.read(sharingProvider).open(uri);
     }
 
+    void close(bool yes) => Navigator.of(context).pop(yes);
+
     return SafeArea(
       // Large text can make it taller than the phone.
       child: SingleChildScrollView(
@@ -606,18 +624,18 @@ class HolidayReviewSheet extends ConsumerWidget {
             // Removing is the Danger button, as cancelling a lesson is.
             if (review.removing)
               OutlinedButton(
-                onPressed: () => Navigator.of(context).pop(true),
+                onPressed: () => close(true),
                 style: dangerButtonStyle(c, ready: true),
                 child: Text(review.button),
               )
             else
               FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
+                onPressed: () => close(true),
                 child: Text(review.button),
               ),
             const SizedBox(height: HiCoachShape.space8),
             TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: () => close(false),
               style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(review.keepLabel),
             ),

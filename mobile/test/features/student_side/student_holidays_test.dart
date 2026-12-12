@@ -692,6 +692,54 @@ void main() {
     expect(_card(_id), findsOneWidget);
   });
 
+  testPhone('a holiday removed on another phone says so and leaves the list', (
+    t,
+  ) async {
+    const gone = "That holiday isn't in your schedule.";
+    var removed = false;
+    await _onHolidays(
+      t,
+      _app(
+        reply: (o) {
+          if (o.method != 'DELETE') return null;
+          removed = true;
+          return _refused(404, 'not_found', gone);
+        },
+        screen: () => removed ? _none : _screen,
+      ),
+    );
+    await _tap(t, _inCard(find.text('Remove holiday')));
+    await _tap(t, _inSheet(find.text('Remove holiday')));
+    expect(find.text(gone), findsOneWidget);
+    expect(_card(_id), findsNothing);
+    expect(find.text('No holidays set.'), findsOneWidget);
+  });
+
+  testPhone('a screen reader hears which holiday each button is for', (
+    t,
+  ) async {
+    await _onHolidays(t, _app());
+    final which = '${_holiday['dates']}, ${_holiday['who']}';
+    expect(find.bySemanticsLabel('Change dates, $which'), findsOneWidget);
+    expect(find.bySemanticsLabel('Remove holiday, $which'), findsOneWidget);
+  });
+
+  testPhone('with reduce motion, a double tap in the review closes only it', (
+    t,
+  ) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final app = await _onHolidays(t, _app());
+    await _tap(t, _inCard(find.text('Remove holiday')));
+    final keep = _inSheet(find.text('Keep the holiday as it is'));
+    await t.tap(keep);
+    await t.tap(keep, warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.studentHolidays);
+    expect(app.requestsTo('DELETE', '$_path/$_id'), isEmpty);
+  });
+
   testPhone('a second tap while a review is on its way asks once', (t) async {
     final answer = Completer<void>();
     final app = await _onHolidays(t, _app());
