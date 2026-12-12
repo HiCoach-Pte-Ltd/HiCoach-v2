@@ -29,7 +29,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
 | Slice 5: packages and credits | Mostly built | PayNow; auto-renew (on a branch); buying from the booking page; a coach who leaves |
 | Slice 6: coach set-up | Built | The six coach tags, with slice 11 |
-| Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, with the custom time (merged and tried on the test site 12 Dec). The weekly request's page in the app built 12 Dec | The student app's pieces A5 and A7 to A10, then links that open the app |
+| Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, with the custom time (merged and tried on the test site 12 Dec). The weekly request's page in the app built 12 Dec. Declining a lesson the coach sent built 12 Dec on the server and hicoach.app (the app's screens next) | The student app's pieces A5 and A7 to A10, then links that open the app |
 | Slice 8: notifications | Part built | Built: the pop-up inside the app, urgent reminders by email, price rises by email. Left: everything that reaches a closed phone |
 | Slice 9: calendars | Google built | Apple Calendar through the phone |
 | Slice 10: chat | Built for coaches and on hicoach.app | The student's chat in the app (A8) |
@@ -136,6 +136,15 @@ Smaller, found while building:
 ### Decisions made for Joshua
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
+
+- Declining a lesson the coach sent, 12 Dec 2026: each choice is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "A lesson the coach sends, 11 Dec 2026".
+  - Whoever may accept the link may decline it, including anyone signed in for a new student's link nobody has claimed.
+  - The question "Decline this lesson?" is a page of its own on hicoach.app, as cancelling a lesson is, with "Decline" and "Keep it".
+  - After declining, the page says "You declined this lesson" with "Message Daniel"; the coach sees "Lisa declined this lesson", anyone else "This link has closed".
+  - The coach's notice: "Lisa declined the lesson on Wed 16 Dec, 5:00 pm." The chat's lesson card says "Declined".
+  - A declined link counts as answered in the admin panel's response times, and not as a lesson the coach lost.
+  - Other "confirm" words on the link page now say "accept".
+  - Accepting through the app's API waits for the app's screens; until then the app opens the link on hicoach.app.
 
 - The weekly request's page in the app, 12 Dec 2026: it is the lesson page's screen, with only "Take back request". Each choice is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "The phone app's weekly request page".
   - Its address in the app is `/my/requests/:id`, beside a lesson's `/my/lessons/:id`.
