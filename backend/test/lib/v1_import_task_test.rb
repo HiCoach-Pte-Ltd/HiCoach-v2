@@ -32,7 +32,7 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     output = run_task(V1_DATABASE_URL: V1Database.url)
 
     assert_match "dry run. Nothing was written", output
-    assert_match "users: 17 in v1, 7 would be written to v2, 1 joined to a row v2 already has, 9 left out", output
+    assert_match "users: 20 in v1, 9 would be written to v2, 1 joined to a row v2 already has, 10 left out", output
     assert_match "left out, closed_in_v1: 1", output
     assert_equal users, User.count
     assert_not V1Import.exists?
@@ -41,7 +41,7 @@ class V1ImportTaskTest < ActiveSupport::TestCase
   test "with WRITE=1 it writes, leaves out the made-up accounts it is told of, and refuses a second run" do
     output = run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1", V1_TEST_ACCOUNTS: " Tom@OldApp.example ,")
 
-    assert_match "users: 17 in v1, 6 written to v2, 1 joined to a row v2 already has, 10 left out", output
+    assert_match "users: 20 in v1, 8 written to v2, 1 joined to a row v2 already has, 11 left out", output
     assert_match "left out, test_account: 2", output
     assert moved(:lisa)
 
