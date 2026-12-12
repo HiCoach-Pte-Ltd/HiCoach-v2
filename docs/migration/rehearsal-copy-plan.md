@@ -1,7 +1,8 @@
 # The rehearsal copy of v1: the agreed plan
 
 Written 12 Dec 2026 and agreed by Joshua the same day. Nothing has been copied yet, and nothing has been
-made on AWS or Google Cloud. The written steps and the set-up script exist and have not been run:
+made on AWS. On Google Cloud, Joshua ran the set-up on 12 Dec 2026 and it finished: the copy's home exists
+and holds no data. The AWS steps and the loading step have not been run:
 `docs/migration/rehearsal-aws-steps.md` and `docs/deploy/rehearsal.md`.
 
 ## The decision

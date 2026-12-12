@@ -2,9 +2,10 @@
 # =============================================================================
 # The rehearsal copy of v1 on Google Cloud: set-up, loading a copy, and clean-up
 # =============================================================================
-# NOT RUN. Written 12 Dec 2026 without access to the Google Cloud project. It passes "bash -n"
-# and the shellcheck tool, and its key pair, decrypt, convert and count steps were tried on a made-up
-# database on a developer machine. No gcloud command in it has been run for real.
+# Written 12 Dec 2026 without access to the Google Cloud project. "setup" was run for real by Joshua
+# that day and finished. "load", "link", "site", "stop", "start" and "destroy" have NOT been run for
+# real: they pass "bash -n" and the shellcheck tool, and the key pair, decrypt, convert and count
+# steps were tried on a made-up database on a developer machine.
 #
 # For Joshua, in Google Cloud Shell (steps in docs/deploy/rehearsal.md):
 #   bash rehearsal.sh setup     make everything, once (about 25 minutes; it is billed)
@@ -112,6 +113,36 @@ need_tools() {
   for tool in "$@"; do
     have command -v "$tool" || halt "This Cloud Shell has no '$tool'. Tell Claude, with the output of: bash rehearsal.sh status"
   done
+}
+
+# pg_restore must be at least as new as the pg_dump that made the backup, and that pg_dump is as new
+# as v1's PostgreSQL (17, read 12 Dec 2026). Cloud Shell comes with an older one (16 that day) and
+# forgets installed packages when its session ends. So each run that needs pg_restore looks for
+# version $POSTGRES, installs it when it isn't there, and puts it first for the rest of the run.
+pg_restore_major() { pg_restore --version 2> /dev/null | grep -oE '[0-9]+' | head -1; }
+
+install_restore() {
+  local package=postgresql-client-$POSTGRES
+  export DEBIAN_FRONTEND=noninteractive
+  have sudo -n apt-get install -y "$package" && return 0
+  have sudo -n apt-get update
+  have sudo -n apt-get install -y "$package" && return 0
+  # PostgreSQL's own package list, added by the script its common package brings.
+  have sudo -n /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+  have sudo -n apt-get install -y "$package"
+}
+
+need_restore() {
+  local folder=/usr/lib/postgresql/$POSTGRES/bin major
+  major=$(pg_restore_major || true)
+  if [ ! -x "$folder/pg_restore" ] && [ "${major:-0}" -lt "$POSTGRES" ]; then
+    step "Getting pg_restore $POSTGRES (this Cloud Shell has version ${major:-none}; about a minute)"
+    install_restore || true
+  fi
+  [ -x "$folder/pg_restore" ] && PATH=$folder:$PATH
+  major=$(pg_restore_major || true)
+  [ "${major:-0}" -ge "$POSTGRES" ] ||
+    halt "Couldn't get pg_restore $POSTGRES in this Cloud Shell (it has version ${major:-none}). Nothing was loaded or changed. Tell Claude, with the last lines of: sudo apt-get install -y postgresql-client-$POSTGRES"
 }
 
 # gcloud commands typed before this script (the test site's set-up, for one) were logged with their
@@ -567,7 +598,8 @@ load_exit() {
 }
 
 load_copy() {
-  need_tools gpg pg_restore curl gzip awk sha256sum python3
+  need_tools gpg curl gzip awk sha256sum python3
+  need_restore
   need_running
   secret_exists rehearsal-copy-private-key || halt "There is no key pair yet. Run: bash rehearsal.sh setup"
   local plain="gs://$BUCKET/decrypted/v1.sql.gz" by_hand="gs://$BUCKET/incoming/v1.dump.gpg"
@@ -679,11 +711,12 @@ SQL
 
 # by hand only: a link that lets AWS CloudShell put one file into the bucket, once, within 3 hours.
 upload_link() {
-  need_tools gpg base64 pg_restore
+  need_tools gpg base64
+  need_restore
   secret_exists rehearsal-copy-public-key || halt "There is no key pair yet. Run: bash rehearsal.sh setup"
   local encrypted="gs://$BUCKET/incoming/v1.dump.gpg" url restore_major
   # The AWS side must not use a pg_dump newer than the pg_restore here, so it is told the version.
-  restore_major=$(pg_restore --version | grep -oE '[0-9]+' | head -1)
+  restore_major=$(pg_restore_major)
   # The link only works while no file is there. An upload that already arrived is only removed
   # when asked.
   local there typed
@@ -754,6 +787,7 @@ show_status() {
   fi
   step "Numbers for Claude"
   say "pg_restore here: $(pg_restore --version 2> /dev/null || echo none)"
+  say "pg_restore $POSTGRES: $([ -x "/usr/lib/postgresql/$POSTGRES/bin/pg_restore" ] && echo here || echo "not here yet; load and link get it by themselves")"
   say "gpg here: $(gpg --version 2> /dev/null | head -1 || echo none)"
   say "Cloud SQL's PostgreSQL: $POSTGRES"
   old_logs_warning
