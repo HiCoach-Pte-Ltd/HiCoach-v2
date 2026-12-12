@@ -1344,9 +1344,22 @@ Not answerable from the database at all:
 
 ---
 
-## 9. Open questions for Joshua
+## 9. Questions for Joshua, and the answers so far
 
-Each has a recommendation. None is decided here.
+Each has a recommendation, written from v1's code before anyone answered. Since 12 Dec 2026 each also
+has an answer line under it:
+
+- "Decided (Joshua, 12 Dec 2026)" is Joshua's own answer, in his words.
+- "Recommended: Claude's choice, 12 Dec 2026" means Claude took the recommendation so the import can be
+  built. It stands until Joshua changes it.
+- "Left for Joshua" marks 9.16 to 9.19. They are about real money and real people at the move, and they
+  need counts from the rehearsal copy first. They are asked together, as one message, once the counts
+  are in.
+
+Joshua also said on 12 Dec 2026: "V1 shouldn't be touched. I don't care about V1. All edits and
+improvements will be done on v2". So no answer below asks for a change to v1's code or its live system.
+Where a recommendation says to do something in v1 or in Stripe before cutover (9.16 to 9.19), that is
+his to decide.
 
 **9.1 Reviews, favourites, promo codes and payment history have no table in v2 yet.** The spec says all
 four are kept.
@@ -1355,32 +1368,54 @@ and users would notice them missing. Promo codes have no screen in v1 that creat
 many are live (8.47) before building anything. Payment history could stay in the read-only v1 copy and
 the Stripe reports instead of being imported, which avoids forcing Stripe-shaped rows into
 Airwallex-shaped tables.
+Decided (Joshua, 12 Dec 2026): "For question one regarding the reviews, favorites, and promo codes and
+payment history, I want you to build them for version two. But I don't think there's a need for payment
+history because we already have the lesson history which shows all the payment records." So:
+
+- Reviews, favourites and promo codes are built in v2 (slice 11; the spec already keeps them). v1's are
+  imported once v2 has their tables.
+- v1's payment history is not imported. Stripe's own records stay readable in Stripe (spec, Data
+  migration).
+- Each moved lesson carries its price and whether it was paid, so the lesson history reads right. That
+  is a requirement on the import's pieces for lessons (pieces 7 and 8 of the plan).
 
 **9.2 Weekly students with credit will have up to 4 weeks reserved on day one.** In v1 only the coming
 week was taken.
 Recommendation: accept it, since it is how v2 works for everyone, and tell these students in the
 cutover message so "credit left" does not look like a loss.
+Decided (Joshua, 12 Dec 2026): "For question two, this is correct, but if the student books the weekly
+lesson with no credit and using credit card, then it will show that they are using credit card to pay
+for all those four lessons. However, if they later purchase a package, those lessons should reflect that
+they are using credits for the purchase." So up to 4 weeks are reserved, as v2 does. His second sentence
+is a new rule for v2, decided and not built yet: credit bought after booking is reserved at once for the
+lessons already booked (`docs/requirements.md`, "Charging and credits", point 6).
 
 **9.3 Past package purchases: import as records, or keep as history only?**
 Recommendation: history only. The credit that is left moves as a balance (section 3). v2's purchase
 records are tied to Airwallex payments and to renewing and coach earnings, none of which apply to a v1
 purchase.
+Recommended: Claude's choice, 12 Dec 2026: history only, as recommended.
 
 **9.4 What "where it came from" value should imported credit carry?** v2 allows package, weather,
 waiver, refund or decision. v1 cannot tell bought credit from credit given back.
 Recommendation: `package`, with no purchase attached. Adding a new value such as "moved from the old
 app" is cleaner for support and costs a small change to v2.
+Recommended: Claude's choice, 12 Dec 2026: the new value, "moved from the old app". It is a small change
+to v2 and is listed as a piece of its own in `docs/roadmap.md`. The import's credit piece waits for it.
 
 **9.5 Students who pay by card but also hold credit with that coach.** v1 let them keep paying by card.
 v2 always uses credit first.
 Recommendation: accept v2's rule and say so in the cutover message. Count how many are affected first
 (8.59).
+Recommended: Claude's choice, 12 Dec 2026: v2's rule, credit first, as recommended.
 
 **9.6 How should past weather cancellations be recorded?** In v2 the reason `weather` means "charged,
 and the lesson's length given back as credit", and v2 gives that credit whenever such a record is
 saved. v1's weather credit is already inside the wallet balance.
 Recommendation: record them under who cancelled (`coach` or `student`) with "weather" in the note, so
 no second credit can ever be given for them.
+Recommended: Claude's choice, 12 Dec 2026: as recommended. Recorded under who cancelled, with "weather"
+in the note.
 
 **9.7 Should card failures from v1 count towards ending a weekly lesson in v2?** v2 ends a weekly
 lesson after 3 lessons cancelled for a failed hold, counted over its whole life. v1's strikes meant
@@ -1388,21 +1423,26 @@ something else (a week not booked for lack of a card) and never reset.
 Recommendation: start every imported weekly lesson at zero. In practice: do not record a v1 card
 failure on a weekly occurrence with the reason `failed_hold`; use the note instead. Also correct the
 spec's line about the current app (section 10).
+Recommended: Claude's choice, 12 Dec 2026: every imported weekly lesson starts at zero, as recommended.
 
 **9.8 Weekly lessons the coach never accepted.** When a coach declines or ignores the first booking, v1
 keeps the weekly lesson running and books later weeks anyway.
 Recommendation: where later weeks were booked and taught, treat it as running and import it. Where no
 later week was ever booked, do not import it as a weekly lesson. The count comes from 8.15.
+Recommended: Claude's choice, 12 Dec 2026: as recommended. Moved if later weeks were taught, otherwise
+not.
 
 **9.9 Which start time is "the" time of a weekly lesson?** v1 stores the full slot (10:00 to 11:00). A
 coach's buffer can make a given week start later (10:10 to 11:00) and cost less.
 Recommendation: the full slot for the weekly lesson, the real times for weeks already booked. v2 has
 its own travel-time rule.
+Recommended: Claude's choice, 12 Dec 2026: the full slot, as recommended.
 
 **9.10 Weeks v1 tried and could not book.** Up to one per weekly lesson at cutover: no booking exists,
 and the lesson would be under two days away.
 Recommendation: skip that week in v2 instead of booking it at short notice. The import's author picks
 the recorded reason from v2's list; "the coach's choice" is the nearest.
+Recommended: Claude's choice, 12 Dec 2026: skipped, as recommended.
 
 **9.11 Lessons in the first 24 hours after cutover, and the 2-week grace.** v2 cancels a card-paid
 lesson that has no hold 24 hours before it starts. A lesson imported inside that window arrives without
@@ -1411,23 +1451,33 @@ was found in v2 on `main`. Today v2 leaves a lesson alone when its payer has no 
 all, and cancels it when the payer has one but the hold fails.
 Recommendation: build the grace rule before the rehearsal, and include "imported lessons inside 24
 hours" in it. Test both cases in the rehearsal.
+Recommended: Claude's choice, 12 Dec 2026: as recommended. The grace rule is built before the first
+rehearsal, as a piece of its own in `docs/roadmap.md`.
 
 **9.12 Apple and Google sign-in identities.** v2 must check each Apple or Google sign-in itself.
 Recommendation: import the stored IDs, and on a person's first Apple or Google sign-in in v2 accept the
 match only when the email in the verified sign-in equals the account's email. Otherwise confirm with an
 email code once. The reasons are in the private notes.
+Recommended: Claude's choice, 12 Dec 2026: as recommended, and built the same day (the import plan's
+piece 2, part 1).
 
 **9.13 Students with several saved cards.** v2 keeps one active card.
 Recommendation: the v1 default card that is still switched on. The others are not carried.
+Recommended: Claude's choice, 12 Dec 2026: as recommended.
 
 **9.14 Accounts with no name.** v2 requires one.
 Recommendation: use the part of the email before the "@" and ask for a name at first sign-in. Count
 first (8.2).
+Recommended: Claude's choice, 12 Dec 2026: as recommended. The name from the email is built (piece 1).
+Asking for a name at first sign-in is a piece of its own in `docs/roadmap.md`.
 
 **9.15 Accounts an admin switched off, and self-deleted accounts.**
 Recommendation: self-deleted accounts follow "Closed accounts" in `docs/data-retention.md` (kept only
 as anonymised records). Switched-off accounts are imported but cannot book or sign in; that needs a
 place in v2, which today has none for a whole account.
+Recommended: Claude's choice, 12 Dec 2026: as recommended, and as the switched-off piece builds it (the
+import plan's piece 2, part 2). Joshua added one rule for a switched-off account on 12 Dec 2026:
+"Charges should no longer be possible". So it gets no holds, no charges and no renewals.
 
 **9.16 Students charged for a cancelled lesson and not refunded; credit that was never paid for.** Both
 come from v1 code faults (section 5).
@@ -1435,23 +1485,28 @@ Recommendation: count them now (8.21, 8.56, and the two queries in the private n
 charged case in Stripe and refund
 before cutover. For the free credit, let it stand: taking credit back from students at the move would
 cost more goodwill than it saves.
+Left for Joshua, with the counts from the rehearsal copy.
 
 **9.17 Coaches owed money who never connected a Stripe account.** Their transfers stay pending and
 will not be paid by the last payout run.
 Recommendation: list them from 8.33 and 8.39 and pay them by bank transfer before the Stripe account is
 wound down.
+Left for Joshua, with the counts from the rehearsal copy.
 
 **9.18 Weekly lessons on the "check by hand" list** (section 4, step 2).
 Recommendation: once the counts are in, a person looks at each with the coach. If the list is long,
 the simplest fair rule is to cancel the stuck ones in v1 before cutover and tell both sides to book
 again in v2.
+Left for Joshua, with the counts from the rehearsal copy.
 
 **9.19 Hot-slot bookings and weather cancellations still open at cutover.**
 Recommendation: have none. Stop new hot slots three days before cutover and settle open weather
 requests by hand.
+Left for Joshua, with the counts from the rehearsal copy.
 
 **9.20 Coaches with two videos.** v2 has one.
 Recommendation: carry the intro video.
+Recommended: Claude's choice, 12 Dec 2026: the intro video, as recommended.
 
 ---
 
