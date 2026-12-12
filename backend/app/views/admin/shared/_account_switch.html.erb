@@ -1,0 +1,39 @@
+<%# Switching a whole account off and on again (Admin::AccountSwitches), on a coach's and on a
+    student's page. user: the login the page is about. %>
+<% switches = user.account_switches.includes(:staff).order(created_at: :desc) %>
+<section class="admin-card" id="account">
+  <h2 class="admin-subtitle">Account</h2>
+  <% if user.switched_off_at %>
+    <p>Switched off since <%= Copy.day_year(user.switched_off_at.in_time_zone("Asia/Singapore").to_date) %>.
+      <%= user.name %> can't sign in, is signed out everywhere, and can't book or be booked.</p>
+    <p class="admin-hint">Lessons already booked, weekly ones included, carry on and are charged as usual. Credit and
+      payouts aren't changed. Change or cancel those lessons yourself if they shouldn't happen.</p>
+    <% if switches.empty? %>
+      <p class="admin-hint">No staff member switched it off here: it came from the old app switched off.</p>
+    <% end %>
+    <%= button_to "Switch on again", admin_account_switch_path(user), method: :delete, class: "admin-button admin-button-secondary",
+                  form: { onsubmit: "return confirm('#{j "Switch #{user.name}'s account on again? They can sign in again. Nobody is told: tell them in WhatsApp."}')" } %>
+  <% elsif user == current_staff %>
+    <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
+  <% else %>
+    <p class="admin-hint">Switching the account off signs <%= user.name %> out everywhere and stops them signing in. Nobody can
+      book them, and a coach can't send them a new lesson or package. Lessons already booked, weekly ones included, carry on
+      and are charged as usual; credit and payouts aren't changed. Nobody is told: tell them in WhatsApp.</p>
+    <%= form_with url: admin_account_switch_path(user), method: :post, class: "admin-inline-form",
+                  html: { onsubmit: "return confirm('#{j "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in."}')" } do %>
+      <label class="admin-field">
+        <span class="admin-label">Why switch it off?</span>
+        <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">
+      </label>
+      <button type="submit" class="admin-button admin-button-secondary">Switch off the account</button>
+    <% end %>
+  <% end %>
+  <% if switches.any? %>
+    <ul class="admin-list">
+      <% switches.each do |switch| %>
+        <li><%= switch.action == "switched_off" ? "Switched off" : "Switched on again" %> by <%= switch.staff.name %>,
+          <%= sg_time(switch.created_at) %><% if switch.note.present? %>: <span class="admin-text"><%= switch.note %></span><% end %></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

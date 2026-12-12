@@ -2,11 +2,14 @@
 <% content_for :title, user.name %>
 <p class="admin-back"><%= link_to "← Students", admin_students_path %></p>
 <h1 class="admin-title"><%= user.name %>
+  <% if user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
   <% if @page.stop %><span class="admin-pill admin-pill-danger">Booking stopped</span><% end %>
 </h1>
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
   Signs in with <%= @page.sign_in_ways.to_sentence.presence || "nothing yet" %> · Joined <%= sg_time(user.created_at) %> ·
   <%= user.last_seen_at ? "Last seen #{sg_time(user.last_seen_at)}" : "Not seen since this was recorded" %></p>
+
+<%= render "admin/shared/account_switch", user: user %>
 
 <section class="admin-card" id="booking">
   <h2 class="admin-subtitle">Booking</h2>

@@ -1,0 +1,147 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# Switching a whole account off and on again from a person's page in the admin panel (spec,
+# "Accounts that are switched off"), and a staff member whose own account is switched off.
+class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+  include ActionCable::TestHelper
+
+  SENTENCE = "This account has been switched off. Write to HiCoach if you think this is a mistake.".freeze
+
+  def lisa = users(:lisa)
+  def daniel = users(:daniel)
+  def page = CGI.unescapeHTML(response.body)
+  def off?(user) = Identity::Access.refused?(user.reload)
+
+  test "signed out, switching off asks to sign in and changes nothing" do
+    post admin_account_switch_path(lisa), params: { reason: "Asked to be shut out" }
+    assert_redirected_to admin_sign_in_path
+    assert_not off?(lisa)
+  end
+
+  test "staff switch Lisa's account off with a reason, her page says since when, and switching on lets her in again" do
+    sam = sign_in_staff
+    get admin_student_path(lisa)
+    assert_select "section#account form[action='#{admin_account_switch_path(lisa)}'][onsubmit*=confirm] input[name=reason][required]", count: 1
+    assert_select "section#account button[type=submit]", "Switch off the account"
+
+    travel_to(t("2026-12-12 10:00")) { post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" } }
+    assert_redirected_to admin_student_path(lisa, anchor: "account")
+    assert_equal "Lisa Moh's account is switched off.", flash[:notice]
+    assert off?(lisa)
+    assert_empty Notification.where(user: lisa)
+    post "/api/v1/sessions", params: { email: lisa.email, password: "correct-horse" }, as: :json
+    assert_equal [ 403, "account_switched_off" ], [ response.status, response.parsed_body.dig("error", "code") ]
+
+    get admin_student_path(lisa)
+    assert_select "h1 .admin-pill-danger", "Switched off"
+    assert_includes page, "Switched off since 12 Dec 2026."
+    assert_select "section#account li", /Switched off by Sam Staff,\s+Sat 12 Dec 2026, 10:00 am: Card fraud reported by her bank/
+    assert_select "section#account form[action='#{admin_account_switch_path(lisa)}'][onsubmit*=confirm] input[name=_method][value=delete]", count: 1
+    assert_select "section#account button[type=submit]", "Switch on again"
+
+    post admin_account_switch_path(lisa), params: { reason: "Again" }
+    assert_equal "Lisa Moh's account is already switched off.", flash[:alert]
+
+    travel_to(t("2026-12-13 09:00")) { delete admin_account_switch_path(lisa) }
+    assert_equal "Lisa Moh's account is switched on again.", flash[:notice]
+    assert_not off?(lisa)
+    post "/api/v1/sessions", params: { email: lisa.email, password: "correct-horse" }, as: :json
+    assert_response :created
+    assert_equal [ [ "switched_off", sam, "Card fraud reported by her bank", t("2026-12-12 10:00") ], [ "switched_on", sam, nil, t("2026-12-13 09:00") ] ],
+                 AccountSwitch.where(user: lisa).order(:created_at).map { [ _1.action, _1.staff, _1.note, _1.created_at ] }
+
+    get admin_student_path(lisa)
+    assert_select "h1 .admin-pill-danger", count: 0
+    assert_select "section#account li", /Switched on again by Sam Staff,\s+Sun 13 Dec 2026, 9:00 am/
+    assert_includes page, "Why switch it off?"
+
+    delete admin_account_switch_path(lisa)
+    assert_equal "Lisa Moh's account isn't switched off.", flash[:alert]
+  end
+
+  test "a coach is switched off from their coach page, and their booking page is then not found" do
+    sign_in_staff
+    get admin_coach_path(coach_profiles(:daniel))
+    assert_select "section#account form[action='#{admin_account_switch_path(daniel)}']", count: 1
+
+    post admin_account_switch_path(daniel), params: { reason: "Left HiCoach" }
+    assert_redirected_to admin_coach_path(coach_profiles(:daniel), anchor: "account")
+    assert off?(daniel)
+    get admin_coach_path(coach_profiles(:daniel))
+    assert_select "h1 .admin-pill-danger", "Switched off"
+    get "/daniel-reyes"
+    assert_response :not_found
+  end
+
+  test "switching off needs a reason of a sensible length" do
+    sign_in_staff
+    post admin_account_switch_path(lisa), params: { reason: "  " }
+    assert_equal "Write why Lisa Moh's account is switched off.", flash[:alert]
+    post admin_account_switch_path(lisa), params: { reason: "x" * 501 }
+    assert_equal "Keep the reason under 500 characters.", flash[:alert]
+    assert_not off?(lisa)
+    assert_not AccountSwitch.exists?
+  end
+
+  test "staff can't switch off their own account, and their own page offers no button" do
+    sam = sign_in_staff
+    CoachProfile.create!(user: sam, slug: "sam-staff")
+
+    get admin_coach_path(sam.coach_profile)
+    assert_select "section#account form", count: 0
+    assert_includes page, "This is your own account."
+
+    post admin_account_switch_path(sam), params: { reason: "Testing" }
+    assert_equal "You can't switch off your own account.", flash[:alert]
+    assert_not off?(sam)
+  end
+
+  test "only someone with a page in the panel can be switched off" do
+    sign_in_staff
+    other = User.create!(email: "kim@hicoach.app", name: "Kim Staff", roles: [ "admin" ])
+    StaffMember.create!(email: other.email, user: other)
+
+    post admin_account_switch_path(other), params: { reason: "No page" }
+    assert_response :not_found
+    assert_not off?(other)
+  end
+
+  test "an account that came from the old app switched off says so, and can be switched on" do
+    sign_in_staff
+    lisa.update_columns(switched_off_at: t("2026-02-01 09:00"))
+
+    get admin_student_path(lisa)
+    assert_includes page, "Switched off since 1 Feb 2026."
+    assert_includes page, "it came from the old app switched off"
+
+    delete admin_account_switch_path(lisa)
+    assert_not off?(lisa)
+  end
+
+  test "switching off closes the live connections the person has open" do
+    sign_in_staff
+    assert_broadcast_on("action_cable/#{lisa.to_gid_param}", type: "disconnect", reconnect: false) do
+      post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
+    end
+  end
+
+  test "a staff member whose own account is switched off is out at their next click and can't sign in again" do
+    sam = sign_in_staff
+    get admin_students_path
+    assert_response :ok
+
+    sam.update_columns(switched_off_at: Time.current)
+    get admin_students_path
+    assert_redirected_to admin_sign_in_path
+    post admin_account_switch_path(lisa), params: { reason: "From a switched-off staff login" }
+    assert_redirected_to admin_sign_in_path
+    assert_not off?(lisa)
+
+    google_sign_in(staff_claims("sam@hicoach.app"))
+    assert_equal [ 422, { "error" => SENTENCE } ], [ response.status, response.parsed_body ]
+    get admin_students_path
+    assert_redirected_to admin_sign_in_path
+  end
+end
