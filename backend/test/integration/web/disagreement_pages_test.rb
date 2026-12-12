@@ -31,7 +31,7 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
   test "Lisa says why, and the lesson's page then shows it" do
     as_lisa("2026-12-12 12:30") do
       get lesson_path
-      assert_includes response.body, "#{link}Disagree"
+      assert_includes response.body, "#{link}Report"
       get "#{lesson_path}/disagree"
       assert_response :ok
       assert_includes page_text, "Daniel sees what you write and can answer. HiCoach then decides, and you're both told."
