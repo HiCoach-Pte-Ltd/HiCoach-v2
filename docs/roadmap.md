@@ -76,6 +76,12 @@ Smaller, found while building:
 - A switched-off student's lesson that is already booked can still be held and charged, and their package can
   still renew. Joshua decided on 12 Dec 2026 that charges must no longer be possible. Open until the piece "No
   holds, charges or renewals for a switched-off account" is built ("Next, in order").
+- A student can still ask to move or skip a lesson with a switched-off coach, and a coach can still propose a
+  new time to a switched-off student. The other side can't sign in to answer. To settle in that same piece,
+  which decides what happens to lessons already booked. Found in review, 12 Dec.
+- A chat connection ticket (good for 1 minute) or a Google Calendar connect note (good for 15 minutes) made
+  before an account is switched off works again if staff switch the account on inside that time. Small:
+  compare the note's time with when the sign-ins were ended. Found in review, 12 Dec.
 - Fixed 12 Dec: some tests failed once the real date passed the sample time of 12 Dec 2026, 8:45 am, which turned GitHub's Tests check red on main. They now set their own time, and the whole suite was run with the clock moved back and forward.
 
 ### To build: changes already decided
