@@ -303,10 +303,12 @@ def choices(items):
 
 signin = '\n'.join([
     head('Sign in to HiCoach', 'Coaches and students sign in at different places.'),
-    block('Who are you?', choices([
-        ('Coach', 'Your lessons, students and wallet.', COACH_APP, 'Sign in'),
-        ('Student or parent', 'Your lessons, card and chats.', STUDENT_SIGN_IN, 'Sign in'),
-    ]), 'A coach without an account yet? <a class="link" href="/get">Get the app</a>'),
+    block('Are you a…', choices([
+        ('Coach', 'Manage your lessons, get paid and get found by new students.', COACH_APP, 'Sign in'),
+        ('Student or parent', 'Find the right coach, manage your child’s lessons and earn card points when you pay.',
+         STUDENT_SIGN_IN, 'Sign in'),
+    ]) + '''
+          <p class="page-cta">A coach without an account yet? <a class="link" href="/get">Get the app</a></p>'''),
 ])
 page('sign-in.html', 'Sign in to HiCoach: coaches, students and parents',
      'Sign in to HiCoach as a coach, or as a student or parent.', signin)
