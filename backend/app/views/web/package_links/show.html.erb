@@ -1,54 +1,51 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
 
-<section class="web-card">
-  <div class="web-coach">
-    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name %>
-    <span class="web-coach-name"><%= @page.coach_name %></span>
-  </div>
+<%# The same frame as a lesson link (there is no drawing of this page): the coach in the Ink band with the way
+    back to Home for someone signed in, "Bought" once it is, then what the package gives as the app's rows,
+    what it is for and what paying does, and one button. %>
+<%= render "web/shared/head", title: @page.band_title, sheet: false, line: @page.intro, page: @page,
+      **(current_user ? { back_path: "/home", back_label: "Home" } : {}),
+      **(state == :bought ? { tone: :booked, word: "Bought" } : {}) %>
 
-  <% if state == :bought %>
-    <p class="web-label-strong web-label-done">Bought</p>
+<div class="web-detail">
+  <%# A refused Buy says why at the top, where the page opens again (a card the bank turned down, a link closed
+      meanwhile); a stopped or owing account has its own line lower down instead. %>
+  <% if flash[:buy_error] && !(current_user && state == :open && (@page.stopped? || @page.owes?)) %>
+    <p class="web-error" role="alert"><%= flash[:buy_error] %></p>
   <% end %>
-  <h1 class="web-title"><%= @page.title %></h1>
-  <% if @page.intro %>
-    <p class="web-intro"><%= @page.intro %></p>
-  <% end %>
-
   <% if @page.rows? %>
-    <dl class="web-rows">
-      <% @page.rows.each do |label, value| %>
-        <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
-      <% end %>
-    </dl>
+    <%= render "web/home/facts", rows: @page.rows, notes: [], maps_url: nil %>
   <% end %>
   <% if %i[open yours].include?(state) %>
-    <p class="web-hint"><%= @page.terms %></p>
+    <div class="web-lines web-lines-quiet"><p><%= @page.terms %></p></div>
   <% end %>
 
   <% if state == :open %>
     <% if current_user.nil? %>
-      <%= render "web/shared/sign_in", heading: "Sign in to buy", return_to: request.path %>
-    <% elsif @page.stopped? %>
-      <div class="web-form">
-        <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
+      <div class="web-sign-in-box">
+        <%= render "web/shared/sign_in", heading: "Sign in to buy", return_to: request.path %>
       </div>
+    <% elsif @page.stopped? %>
+      <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
     <% elsif @page.owes? %>
-      <div class="web-form">
+      <div class="web-box">
         <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you buy a package.</p>
         <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>
       </div>
     <% elsif @approve %>
-      <div class="web-form">
-        <p class="web-intro"><%= @page.approve_line %></p>
+      <%# The bank's approval step: Airwallex's own form draws here and runs it (the script below is unchanged). %>
+      <section class="web-box" aria-label="Approve with your bank">
+        <p class="web-box-lead"><%= @page.approve_line %></p>
         <p class="web-error" id="pay-error" role="alert" hidden></p>
         <div id="pay-form" class="web-card-form" hidden></div>
         <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>">Approve with your bank</button>
-        <p class="web-hint web-center">Your card details go straight to Airwallex, the payment company HiCoach uses.
+        <p class="web-hint">Your card details go straight to Airwallex, the payment company HiCoach uses.
           HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
           cards.<% end %></p>
-        <p class="web-center web-card-back"><a href="<%= @page.path %>">Not now</a></p>
-      </div>
+        <a class="web-keep" href="<%= @page.path %>">Not now</a>
+      </section>
 
       <script>
         (function () {
@@ -133,31 +130,30 @@
         })();
       </script>
     <% elsif @page.card_missing? %>
-      <div class="web-form">
+      <div class="web-box">
+        <p class="web-money">Packages are paid by card. Nothing is taken when you add it.</p>
         <a class="web-button" href="<%= @page.card_page %>">Add a card to buy</a>
-        <p class="web-hint web-center">Packages are paid by card. Nothing is taken when you add it.</p>
       </div>
     <% else %>
-      <%= form_with url: "#{@page.path}/buy", method: :post, class: "web-form" do %>
-        <% if flash[:buy_error] %>
-          <p class="web-error" role="alert"><%= flash[:buy_error] %></p>
-        <% end %>
-        <label class="web-check">
+      <%# "Renew automatically" as the app's switch, a tick box underneath, so it works without JavaScript. %>
+      <%= form_with url: "#{@page.path}/buy", method: :post, class: "web-box" do %>
+        <label class="web-toggle">
+          <span>Renew automatically</span>
           <%= hidden_field_tag :auto_renew, "0", id: nil %>
-          <input type="checkbox" name="auto_renew" value="1" checked aria-describedby="auto-renew-hint"> <span>Renew automatically</span>
+          <input type="checkbox" name="auto_renew" value="1" checked aria-describedby="auto-renew-hint">
         </label>
-        <p class="web-hint" id="auto-renew-hint"><%= @page.auto_renew_hint %></p>
+        <p class="web-money" id="auto-renew-hint"><%= @page.auto_renew_hint %></p>
+        <p class="web-money"><%= @page.payment_line %></p>
         <% if @page.pays? %>
           <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
         <button type="submit" class="web-button"><%= @page.buy_button %></button>
-        <p class="web-hint web-center"><%= @page.payment_line %></p>
       <% end %>
     <% end %>
   <% end %>
 
   <% if state == :other_account %>
-    <%= form_with url: "/auth", method: :delete, class: "web-form" do %>
+    <%= form_with url: "/auth", method: :delete do %>
       <%= hidden_field_tag :return_to, request.path %>
       <button type="submit" class="web-button web-button-secondary">Sign out</button>
     <% end %>
@@ -165,14 +161,18 @@
 
   <% if state == :bought %>
     <a class="web-button" href="<%= @page.booking_path %>">Book a lesson with <%= @page.coach_first_name %></a>
-    <p class="web-center web-card-back"><a href="/home">Your lessons</a></p>
+    <a class="web-keep" href="/home">Your lessons</a>
   <% end %>
 
   <% if state == :bought_other && current_user.nil? %>
-    <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
+    <div class="web-sign-in-box">
+      <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
+    </div>
   <% end %>
 
   <% unless current_user && current_user.id == @link.coach_profile.user_id %>
-    <p class="web-center web-message-coach"><a class="web-chat-page" href="/chat/<%= @link.coach_profile.slug %>">Message <%= @page.coach_first_name %></a></p>
+    <div class="web-actions" role="group" aria-label="Ask about this package">
+      <a class="web-action" href="/chat/<%= @link.coach_profile.slug %>">Message <%= @page.coach_first_name %><%= icon(:messages) %></a>
+    </div>
   <% end %>
-</section>
+</div>

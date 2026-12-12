@@ -71,6 +71,17 @@ module LessonLinks
       }.fetch(state)
     end
 
+    # The band's heading: the time while the link waits for an answer (design/student, Lesson-offer, as the app's
+    # screen has it), else the title.
+    def band_title = state == :waiting ? when_line : title
+
+    # Under the heading, beside the coach's photo: the coach, and which lesson while its details show.
+    def about = coach_name
+    def who_line = (Coach::LessonDetailLines.title(@lesson) if details?)
+
+    # The lesson's details show while it is open, or booked for this login.
+    def details? = %i[waiting yours other_account confirmed].include?(state)
+
     # The sentence under the title, or nil.
     def intro
       {
@@ -148,6 +159,7 @@ module LessonLinks
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence
+    def note_label = "From #{coach_first_name}"
 
     # Shown under the confirm button: the credit the signed-in person has with the coach pays first
     # (spec, "Charging and credits", 2 and 3), then the card. While payments are on, the part paid by

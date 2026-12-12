@@ -1563,6 +1563,7 @@ Saving a card, the first piece built (Recommended details, 8 Dec 2026):
   - Packages in Settings lists the links sent: who each is for, when it was sent and whether it has been bought. The coach can share a link again or cancel it. A cancelled link closes for good. A paused package's links are closed until it is back on offer; a deleted package's links are closed for good.
   - A new student who buys a package joins the coach's Students when they book or confirm their first lesson, because that is when HiCoach learns who the lessons are for. Until then the coach sees them on the link ("Bought Sun 13 Dec for S$750"). The student's own home page lists the coach, with the credit they have, from the moment they buy.
   - A coach can't buy their own package: opening their own link shows them what the student sees.
+  - How the page looks (the student pages' look, piece 6a). Recommended: Claude's choice, 12 Dec 2026. The Ink band has the package as its heading ("10 hours of tennis") with the coach's photo and name under it, and the way back to Home for someone signed in. The rows Package, Price and "Use it by" come first, then what the credit pays for. Buying happens in one box: "Renew automatically" as a switch with what it means, "S$750 is taken from your card now.", the card line and one "Pay S$750" button. A refused card is said at the top of the page. Once bought, the band says "Your package is bought" with a "Bought" chip, and the page offers "Book a lesson with Daniel". "Message Daniel" is a tile at the foot of the page.
   - If the student closes the page after their bank approved, Airwallex's message to HiCoach finishes the purchase, and a check every hour does the same if that message is lost. A payment nobody finishes is given up after 2 days, with nothing taken.
   - On a test site with payments off, the student gets the credit without paying, as lessons there are confirmed without paying, and the coach receives nothing for it.
   - Not covered yet: PayNow (the next piece, once it can be tried with the test keys); Apple Pay and Google Pay on the package page (they wait for the same domain registration as for lessons); a student disputing a package payment with their bank (disputes are handled for lesson charges only); buying from the coach's booking page (student side).
@@ -2061,6 +2062,15 @@ Where the rules above are silent (Recommended: Claude's choice, 12 Dec 2026):
 - A declined lesson counts as an answer in the admin panel's response times for lesson links, and it is not counted as a lesson the coach lost.
 - Words that said "confirm" on the link page now say "accept": "Sign in to accept", "Add a card to accept", "S$80 is held on your card when you accept.", "You'll see the price before you accept.", and "This link has closed: it can't be accepted or declined any more."
 - Accepting in the app waits for the app's screens: it can need a name, a place picked from search, a card or the bank's approval. Until then the app's endpoint gives the link's hicoach.app address.
+
+How the link page looks on hicoach.app, built 12 Dec 2026 (the student pages' look, piece 6a; Recommended: Claude's choice, 12 Dec 2026, where the drawing and the app differ or are silent):
+
+- The Ink band has the lesson's time as its heading while the link waits ("Tue 22 Dec, 6:00 pm"), as the drawing and the app have it, and the page's state once answered ("Your lesson is booked", with the "Booked" chip). The coach's photo and name sit under it with what the lesson is. The drawing's "Waiting for you" chip is left out, as in the app.
+- The rows (When, Length, Place, Court, For, Price) and the coach's note come first, then the amber "Accept this lesson?" box with how it is paid, the card line, and Accept and Decline side by side. The drawing puts the amber box first; the app and this page put what is accepted before the buttons.
+- Signed out, there is no way back; "Sign in to accept" in the amber box jumps to the sign-in box under it. Signed in, the way back goes to Lessons.
+- A refused card, or another refusal after Accept, is said at the top of the page.
+- The decline question keeps the page of its own described above, in the frame of the cancel page: a red outline "Decline" button and "Keep it" (the drawing's sheet says "Go back").
+- "Message Daniel" is a tile at the foot of the page, as on a lesson's page; after declining it is the page's one button instead.
 
 ## Data migration
 

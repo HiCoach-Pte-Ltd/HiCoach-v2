@@ -471,4 +471,71 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_equal Copy.refusal("link_closed"), flash[:confirm_error]
     assert_equal 1, Notification.where(kind: "link_declined").count
   end
+
+  # The look of the app's link screen (piece 6a): the Ink band, the facts, the answer box.
+  test "while it waits, the band shows the time with Daniel and the lesson, and signed out there is no way back" do
+    at_sample_time { get path }
+    assert_select ".web-head h1", text: "Wed 16 Dec, 8:00 am"
+    assert_select ".web-head-about", text: "Daniel ReyesChloe's serve"
+    assert_select ".web-head-back", count: 0
+    assert_select ".web-chip", count: 0
+    assert_select ".web-facts", text: /Condo court, East Coast/
+    assert_select ".web-ask h2", text: "Accept this lesson?"
+    assert_select ".web-ask a.web-button[href='#sign-in']", text: "Sign in to accept"
+    assert_select "#sign-in h2", text: "Sign in to accept"
+    assert_select ".web-actions a.web-action[href=?]", "/chat/daniel-reyes", text: "Message Daniel"
+
+    at_sample_time do
+      sign_in_lisa
+      get path
+    end
+    assert_select ".web-head-back[href='/lessons']", text: "Lessons"
+    assert_select "#sign-in", count: 0
+  end
+
+  test "a declined card is said at the top of the page, where it opens again" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      at_sample_time do
+        sign_in_lisa
+        post "#{path}/confirm"
+        get path
+      end
+    end
+    assert_select ".web-detail > p.web-error[role=alert]:first-child", text: /Your card was declined/
+  end
+
+  test "once booked, the band says so with the Booked chip" do
+    at_sample_time do
+      sign_in_lisa
+      post "#{path}/confirm"
+      get path
+    end
+    assert_select ".web-head h1", text: "Your lesson is booked"
+    assert_select ".web-head .web-chip-booked", text: "Booked"
+    assert_select ".web-actions a.web-action", text: "Message Daniel"
+  end
+
+  test "once declined, Message Daniel is the page's one button and there is no tile as well" do
+    at_sample_time do
+      sign_in_lisa
+      post "#{path}/decline"
+      get path
+    end
+    assert_select "a.web-button", text: "Message Daniel", count: 1
+    assert_select ".web-actions", count: 0
+  end
+
+  test "the decline question has its way back only for someone signed in" do
+    at_sample_time { get "#{path}/decline" }
+    assert_select ".web-head-back", count: 0
+    assert_select "a.web-keep[href=?]", path, text: "Keep it"
+
+    at_sample_time do
+      sign_in_lisa
+      get "#{path}/decline"
+    end
+    assert_select ".web-head-back[href=?]", path, text: "Back to the lesson"
+  end
 end

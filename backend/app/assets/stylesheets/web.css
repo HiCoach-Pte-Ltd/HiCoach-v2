@@ -1049,3 +1049,23 @@ div.web-row-link { padding-right: var(--space-4); }
 .web-detail .web-keep-form { margin-top: calc(-1 * var(--space-2)); }
 button.web-keep { width: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--emerald-700); font: 600 14px var(--font-body); }
 button.web-keep:hover { text-decoration: underline; }
+
+/* =============================================================================
+   A lesson link and a package link (design/student, Lesson-offer, Lesson-offer-weekly, Lesson-offer-decline;
+   the app's link screen): the coach in the Ink band, what is offered as the fact rows, the money lines, then
+   the answer in the amber box ("Accept this lesson?", it wants theirs) or the Paper box to buy, and Message.
+   ============================================================================= */
+/* The money lines, as the drawing's grey label under the rows; Amber Deep inside the amber box. */
+.web-money, .web-lines-quiet p { margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-ask .web-money, .web-ask .web-hint { color: var(--amber-deep); }
+.web-box-lead { font-weight: 600; }
+/* The coach's name alone beside the photo sits level with it. */
+.web-head-person:has(.web-head-about > :only-child) { align-items: center; }
+/* The answer's buttons side by side while both fit on one line each, as the app has them; one under the other
+   when not ("Sign in to accept" on a phone, or large text). */
+.web-box-buttons > .web-button { flex: 1 1 auto; width: auto; }
+.web-ask .web-form, .web-ask .web-place { margin-top: 0; }
+.web-ask .web-form { gap: var(--space-3); }
+.web-ask .web-field input, .web-ask .web-field select { color: var(--ink); }
+/* "Renew automatically" is a row of the buy box, not a box of its own inside it. */
+.web-box .web-toggle { min-height: 48px; padding: 0; border: 0; }

@@ -44,7 +44,9 @@ module IconsHelper
   FACT_ICONS = {
     "Repeats" => :repeat, "Place" => :place, "Court" => :court, "Paid by" => :person,
     "Price" => :payments, "Distance charge" => :payments, "Payment" => :receipt,
-    "Times offered" => :lessons, "First lesson" => :lessons, "First class" => :lessons, "Class" => :group
+    "Times offered" => :lessons, "First lesson" => :lessons, "First class" => :lessons, "Class" => :group,
+    # A lesson link's and a package link's rows (LessonLinks::Page#rows, PackageLinks::Page#rows).
+    "When" => :event, "Length" => :waiting, "For" => :person, "Use it by" => :date_range
   }.freeze
 
   def icon(name)
