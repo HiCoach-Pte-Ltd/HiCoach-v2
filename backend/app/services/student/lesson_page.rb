@@ -232,8 +232,22 @@ module Student
     def price_rows
       return GroupClasses::AskedFor.student_rows(@lesson, coach_first_name) if @lesson.for_class?
 
-      [ [ "Price", Copy.money(@lesson.price_cents) ],
+      [ [ "Price", price_line || Copy.money(@lesson.price_cents) ],
         ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?) ]
+    end
+
+    # How a lesson still to be paid is paid: "1 h of credit", "S$80", or "30 min of credit, S$40". It
+    # follows the credit reserved for the lesson, also credit the payer got after booking it
+    # (Credits::TopUp). A past lesson has what was really paid instead (payment_line), and one that
+    # isn't happening has neither.
+    def price_line
+      return if payment_line || %w[cancelled declined].include?(@lesson.status)
+
+      payment = Lessons::Payment.new(@lesson, now: @now, confirming: @user)
+      credit = payment.credit_minutes
+      return Copy.money(@lesson.price_cents) if credit.zero?
+
+      [ Copy.credits(credit), (Copy.money(payment.lesson_part_cents) if payment.lesson_part_cents.positive?) ].compact.join(", ")
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence
@@ -330,13 +344,19 @@ module Student
       "This lesson was cancelled for #{whose} holiday#{dates}. #{charge}"
     end
 
-    # "S$80 is held on your card, not taken." while a booking's hold waits with it; else nil.
+    # "S$80 is held on your card, not taken." while a booking's hold waits with it; else nil. A hold
+    # for more than the card now pays (credit came after it) says what is taken from it, and one with
+    # nothing left to pay isn't said: it is being let go (CardHoldsJob).
     def held_line
       payment = @lesson.card_payments.find(&:held?)
-      return unless payment
+      to_pay = Lessons::Payment.new(@lesson, now: @now).card_cents
+      return unless payment && to_pay.positive?
 
       whose = other_payer ? "#{Copy.first_name(other_payer.name)}'s" : "your"
-      "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the lesson isn't booked."
+      line = "#{Copy.money(payment.amount_cents)} is held on #{whose} card, not taken. It is let go if the lesson isn't booked."
+      return line unless payment.amount_cents > to_pay
+
+      "#{line} If it is, #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose} card."
     end
 
     # "You", or the other parent's first name.

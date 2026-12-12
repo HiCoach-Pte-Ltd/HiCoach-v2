@@ -38,7 +38,12 @@ module Requests
         lessons.each do |lesson|
           lesson.reload
           next unless lesson.status == "waiting_for_coach"
-          next lesson.destroy! if lesson.card_payments.open.none?
+          if lesson.card_payments.open.none?
+            lesson.destroy!
+            # Credit it had reserved is free again: the payer's other booked lessons take it.
+            Credits::TopUp.soon(lesson) if lesson.reserved_credit_minutes.positive?
+            next
+          end
 
           Cancellation.create!(lesson: lesson, reason: "failed_hold", inside_window: now > lesson.cancellation_window_closes_at,
                                cancelled_at: now)

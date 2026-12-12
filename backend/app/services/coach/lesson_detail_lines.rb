@@ -20,6 +20,8 @@ module Coach
     # While payments are on, the card's part says what has really happened (LessonCardMoney), with
     # three more states, and card_cents is the amount really held, charged or owed:
     # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
+    #                (the hold's own amount: more than the card's part when credit came after it,
+    #                and the note then says what is taken: payment_note, :held_more)
     # - charging:    the same after the lesson: "1 h of credit used, S$40 held on Ravi's card"
     # - unpaid:      "S$80 not paid yet", "1 h of credit used, S$40 not paid yet"
     # and two for an unpaid lesson staff marked as paid outside the app:
@@ -74,6 +76,7 @@ module Coach
       case kind
       when nil then nil
       when :hold_later then "The card is held from #{Copy.day(at)}, 6 days before the lesson."
+      when :held_more then "#{Copy.money(cents)} of it is charged when the lesson ends. The rest goes back to #{payer}'s card."
       when :not_held_yet
         "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
       when :needs_approval

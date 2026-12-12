@@ -1,4 +1,5 @@
 require "test_helper"
+require "support/own_connections"
 
 # Switching an account off while its bookings are going through (spec, "Accounts that are switched
 # off"). The switch and each booking have their own database connection, as they do for real, so this
@@ -8,22 +9,20 @@ require "test_helper"
 # has booked is closed after, one record at a time under that coach's lock, and the job that runs
 # every minute closes what was booked in that very moment.
 class SwitchedOffLocksTest < ActiveSupport::TestCase
+  include OwnConnections
+
   self.use_transactional_tests = false
 
   def now = t("2026-12-12 08:45")
   def mei = coach_profiles(:mei)
 
   setup do
-    @threads = []
-    @gates = []
     @user = User.create!(email: "wei.ling@example.sg", name: "Wei Ling", password: "correct-horse", roles: [ "student" ])
     @learner = Learner.create!(name: "Wei Ling", user: @user)
   end
 
-  # Whatever happened, no thread is left holding a coach's lock for the tests that follow.
   teardown do
-    @gates.each(&:close)
-    @threads.each { _1.join(15) || _1.kill }
+    finish_threads
     lessons = Lesson.where(payer_id: @user.id)
     weekly = RecurringSeries.where(payer_id: @user.id)
     [ Notification, LessonEvent, Cancellation ].each { _1.where(lesson_id: lessons.select(:id)).delete_all }
@@ -34,20 +33,6 @@ class SwitchedOffLocksTest < ActiveSupport::TestCase
     @learner.delete
     @user.delete
   end
-
-  def on_its_own_connection(&work)
-    thread = Thread.new do
-      Rails.application.executor.wrap(&work)
-      :done
-    rescue ActiveRecord::ActiveRecordError => e
-      e.class.name
-    end
-    @threads << thread
-    thread
-  end
-
-  # What a thread waits at until the test lets it go on.
-  def gate = Queue.new.tap { @gates << _1 }
 
   def lesson_with(coach, starts_at)
     Lesson.create!(coach_profile: coach, sport: sports(:tennis), learner: @learner, payer: @user, starts_at: starts_at,
@@ -66,38 +51,7 @@ class SwitchedOffLocksTest < ActiveSupport::TestCase
     end
   end
 
-  # Holds a coach's lock, as a booking of theirs that is still going through does, until `go`.
-  def hold_lock_of(coach, go)
-    held = Queue.new
-    thread = on_its_own_connection do
-      CoachLock.with(coach) do
-        held << true
-        go.pop
-      end
-    end
-    assert held.pop(timeout: 5), "the lock was never taken"
-    thread
-  end
-
   def switch_off = on_its_own_connection { Admin::AccountSwitches.off(User.find(@user.id), reason: "Asked to be shut out", by: users(:nina), now: now) }
-
-  # Asked afresh each time: the same question twice is otherwise answered from the query cache.
-  def wait_until(what)
-    100.times do
-      return if ActiveRecord::Base.uncached { yield }
-
-      sleep 0.05
-    end
-    flunk "never happened: #{what}"
-  end
-
-  # How many connections to this database are waiting for a coach's lock.
-  def waiting_for_a_coach
-    ActiveRecord::Base.connection.select_value(
-      "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted " \
-      "AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
-    )
-  end
 
   def open_lessons = Lesson.where(payer_id: @user.id, status: Lesson::OPEN_STATUSES)
 
@@ -233,8 +187,7 @@ class SwitchedOffLocksTest < ActiveSupport::TestCase
     assert UnpaidCharge.find_by!(lesson_id: lesson.id).covered?
   ensure
     # Whatever failed, the cover finishes before what it wrote is deleted.
-    @gates.each(&:close)
-    @threads.each { _1.join(15) }
+    finish_threads
     if lesson
       CoachEarning.where(lesson_id: lesson.id).delete_all
       UnpaidCharge.where(lesson_id: lesson.id).delete_all

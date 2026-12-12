@@ -101,6 +101,36 @@ module Student
       end
     end
 
+    # Credit is reserved as soon as Sarah has it (Credits::TopUp), so a lesson that has just ended
+    # says it before the charge, with what the card still pays.
+    test "a lesson that ended a moment ago says the credit reserved for it and what the card still pays" do
+      with_payments do
+        give_card(sarah)
+        give_credit(sarah, 30)
+        book
+        Payments::PlaceHold.new(lesson, now: Time.current).call
+        travel_to t("2026-12-15 11:00")
+        assert_equal "30 min of credit reserved, S$40 not charged yet", payment
+        assert_equal "30 min of credit, S$40 not charged yet", cost
+
+        CardChargesJob.perform_now
+        assert_equal "30 min of credit used, S$40 charged to your card", payment
+        assert_equal "30 min of credit, S$40", cost(lesson.reload)
+      end
+    end
+
+    test "a lesson that ended a moment ago and that credit pays for says so, to the other parent with whose credit" do
+      tom = User.create!(email: "tom@example.sg", name: "Tom Moh", password: "correct-horse", roles: [ "student" ])
+      [ users(:lisa), tom ].each { GuardianLink.create!(parent: _1, learner: learners(:chloe)) }
+      with_payments do
+        give_credit(users(:lisa), 60)
+        chloes = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+        travel_to t("2026-12-15 11:00")
+        assert_equal [ "1 h of credit reserved", "1 h of Lisa's credit reserved" ], [ users(:lisa), tom ].map { item(chloes, _1).payment }
+        assert_equal "1 h of credit", cost(chloes, users(:lisa))
+      end
+    end
+
     test "money HiCoach gave back says whether it has gone" do
       with_payments do
         teach

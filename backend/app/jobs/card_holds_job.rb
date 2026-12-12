@@ -24,6 +24,9 @@
 #   through, or a payment still waiting on a lesson that has ended. A booking waiting for the coach
 #   keeps the hold placed when it was asked for (Requests::Book), until it is answered, lapses or
 #   is taken back.
+# - A hold on a booked lesson that credit now pays for in full is released: the payer got the credit
+#   after the hold was placed (Credits::TopUp). When the credit pays for part of the lesson the hold
+#   stays as it is, and only the card's part is taken from it at the end (Payments::Charge).
 #
 # Places in group classes have their own job (ClassPaymentsJob).
 #
@@ -63,6 +66,9 @@ class CardHoldsJob < ApplicationJob
     end
   end
 
+  # shortcut: a hold for more than the card's part (credit came after it) is kept, not swapped for a
+  # smaller one, because a fresh hold can be declined and the lesson had a good one. The rest goes
+  # back to the card when the lesson is charged. Swap it if banks or students mind the larger hold.
   def outdated?(payment, now)
     lesson = payment.lesson
     payment.held_at < lesson.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days ||
@@ -153,6 +159,8 @@ class CardHoldsJob < ApplicationJob
   def left_over?(payment, now)
     lesson = payment.lesson
     case lesson.status
+    # Booked, and credit the payer got since pays for all of it: nothing is left for the card.
+    when *Credits::Settle::BOOKED then Lessons::Payment.new(lesson, now: now).card_cents.zero?
     when "cancelled" then !lesson.cancellation&.charged? || Lessons::Payment.new(lesson, now: now).card_cents.zero?
     # A lesson that ended with its payment still waiting (CardChargesJob charges what is held).
     when "declined" then true

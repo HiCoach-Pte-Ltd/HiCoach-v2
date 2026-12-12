@@ -69,7 +69,8 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Condo court, East Coast"
     assert_includes response.body, "You book the court"
     assert_includes response.body, "Every Saturday"
-    assert_includes response.body, "S$80"
+    # Lisa's credit pays for it, and the page says so.
+    assert_includes response.body, "<dt>Price</dt><dd>1 h of credit</dd>"
     assert_includes response.body, "Two-handed backhand today. Bring water."
     assert_includes response.body, "Chloe has school team trials in January."
     assert_not_includes response.body, "tell the guard"

@@ -93,6 +93,27 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  # Spec, "Charging and credits", 6 (Joshua, 12 Dec 2026): credit that arrives is reserved at once
+  # (Credits::TopUp), so by the end of the lesson there is nothing left for this job to work out.
+  test "credit reserved for a booked lesson when it arrived is used once at the end, and only the rest is charged" do
+    give_card(sarah)
+    part = lesson
+    whole = lesson(starts_at: t("2026-12-15 14:00"))
+    with_payments do |fake|
+      [ part, whole ].each { Payments::PlaceHold.new(_1, now: booked_at).call }
+      batch = travel_to(t("2026-12-13 10:00")) { give_credit(sarah, 90).tap { Credits::TopUp.call(_1) } }
+      assert_equal [ 60, 30 ], [ part, whole ].map { _1.reload.reserved_credit_minutes }
+
+      run_at("2026-12-15 11:00")
+      run_at("2026-12-15 15:00")
+      assert_equal [ "completed", "completed" ], [ part, whole ].map { _1.reload.status }
+      assert_equal({ part.id => [ 60, "used" ], whole.id => [ 30, "used" ] }, batch.credit_uses.to_h { [ _1.lesson_id, [ _1.minutes, _1.status ] ] })
+      assert_equal [ [ whole.card_payments.sole.intent_id, 4000 ] ], fake.captured
+      assert_equal [ "charged", 4000 ], [ whole.card_payments.sole.status, whole.card_payments.sole.charged_cents ]
+      assert_equal [ 3756 ], CoachEarning.where(lesson: [ part, whole ]).pluck(:amount_cents)
+    end
+  end
+
   test "a lesson paid with credits, or by someone with no saved card, just becomes completed" do
     credits = lesson(reserved_credit_minutes: 60)
     no_card = lesson(starts_at: t("2026-12-14 10:00"))

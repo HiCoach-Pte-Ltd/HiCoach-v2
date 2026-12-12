@@ -22,7 +22,7 @@ module Coach
       return credit_only(payment, within_24_hours) if credit && !card
 
       lines = [ "#{payer} isn't charged." ]
-      lines << (payment.hold_placed? ? "The #{Copy.money(payment.card_cents)} hold on the card is released." : "Nothing is taken from the card.") if card
+      lines << (payment.hold_placed? ? "The #{Copy.money(payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.") if card
       lines << "#{Copy.credits(payment.credit_minutes)} goes back to #{payer}'s package." if credit
       Copy.sentences(lines.join(" "))
     end

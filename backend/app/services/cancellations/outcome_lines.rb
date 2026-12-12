@@ -75,7 +75,7 @@ module Cancellations
     def not_charged_line
       parts = [ "#{@payer} isn't charged." ]
       if @payment.card_cents.positive?
-        parts << (@payment.hold_placed? ? "The #{Copy.money(@payment.card_cents)} hold on the card is released." : "Nothing is taken from the card.")
+        parts << (@payment.hold_placed? ? "The #{Copy.money(@payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.")
       end
       if @payment.credit_minutes.positive?
         parts << "#{Copy.credits(@payment.credit_minutes)} goes back to #{@payer}'s credits."

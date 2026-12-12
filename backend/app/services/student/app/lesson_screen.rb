@@ -56,19 +56,8 @@ module Student
       def price_rows
         return GroupClasses::AskedFor.student_rows(@lesson, @page.coach_first_name) if @lesson.for_class? && @lesson.status == "waiting_for_coach"
 
+        price = @page.price_line
         [ ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if price && @lesson.surcharge_cents.positive?), ([ "Price", price ] if price) ]
-      end
-
-      # How a lesson still to be paid is paid: "1 h of credit", "S$80", or "30 min of credit, S$40". A past
-      # lesson has what was really paid instead (payment_line), and one that isn't happening has neither.
-      def price
-        return if @page.payment_line || %w[cancelled declined].include?(@lesson.status)
-
-        payment = Lessons::Payment.new(@lesson, now: @now, confirming: @user)
-        credit = payment.credit_minutes
-        return Copy.money(@lesson.price_cents) if credit.zero?
-
-        [ Copy.credits(credit), (Copy.money(payment.lesson_part_cents) if payment.lesson_part_cents.positive?) ].compact.join(", ")
       end
 
       def notes

@@ -174,6 +174,22 @@ module Disagreements
       end
     end
 
+    # Spec, "Charging and credits", 6 (Joshua, 12 Dec 2026): credit from a decision is reserved at
+    # once for a lesson Sarah has booked on her card.
+    test "credit that comes back by a decision goes to the lesson Sarah has booked next" do
+      with_payments do
+        teach(credit: 60)
+        booked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:00"))
+        assert_equal [ 0, 0 ], [ booked.reload.reserved_credit_minutes, credit_left ]
+        disagree
+        decide("refunded-60")
+
+        assert_equal 60, CreditBatch.find_by!(lesson: lesson, source: "decision").minutes
+        assert_equal [ 60, 0 ], [ booked.reload.reserved_credit_minutes, credit_left ]
+        assert_equal 0, Lessons::Payment.new(booked, now: Time.current).card_cents
+      end
+    end
+
     test "credit Daniel gave back that Sarah has used comes off the refund instead" do
       with_payments do
         teach

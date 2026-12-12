@@ -34,6 +34,7 @@ module Admin
         @batch.update!(expires_on: @to)
         @batch.credit_extensions.create!(staff: @by, previous_expires_on: was, expires_on: @to, reason: @reason)
       end
+      Credits::TopUp.soon(@batch)
       Notify.record(user: @batch.payer, kind: "credit_extended",
                     data: { coach_name: @batch.coach_profile.user.name, sport_name: @batch.sport.name,
                             minutes_left: @batch.left_minutes, expires_on: @to.iso8601,

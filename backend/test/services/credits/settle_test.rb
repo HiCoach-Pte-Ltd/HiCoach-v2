@@ -186,6 +186,43 @@ module Credits
       assert_equal 2000, card_cents(lesson)
     end
 
+    # Spec, "Charging and credits", 6 (Joshua, 12 Dec 2026): credit that comes free goes at once to
+    # a lesson already booked on the card (Credits::TopUp).
+    test "credit a free cancellation puts back goes to her next lesson booked on the card" do
+      batch = credit(60)
+      first = book
+      second = book("2026-12-17 10:00")
+      assert_equal [ 60, 0 ], [ first, second ].map { _1.reload.reserved_credit_minutes }
+
+      Lessons::CancelByCoach.new(daniel, first, reason: "other", scope: "this_lesson", now: now, note: "Court closed").call
+
+      assert_equal [ [ batch, 60, "returned" ] ], uses(first)
+      assert_equal [ [ batch, 60, "reserved" ] ], uses(second)
+      assert_equal [ 60, 0, 0 ], [ second.reload.reserved_credit_minutes, card_cents(second), left ]
+    end
+
+    test "a lesson made shorter gives the rest to her next lesson booked on the card" do
+      credit(60)
+      long = book
+      short_of_credit = book("2026-12-17 10:00")
+
+      long.move_to!(t("2026-12-16 10:00"), t("2026-12-16 10:30"))
+
+      assert_equal [ 30, 30 ], [ long, short_of_credit ].map { _1.reload.reserved_credit_minutes }
+      assert_equal [ 0, 4000, 0 ], [ card_cents(long), card_cents(short_of_credit), left ]
+    end
+
+    test "a waiver made larger gives the new minutes to her next lesson booked on the card" do
+      cancelled = book("2026-12-12 20:00")   # inside the 24-hour window
+      booked = book("2026-12-17 10:00")
+      Lessons::CancelByCoach.new(daniel, cancelled, reason: "student_asked", scope: "this_lesson", now: now).call
+
+      Waivers::Set.new(daniel, cancelled, minutes: 15, now: now).call
+      assert_equal 15, booked.reload.reserved_credit_minutes
+      Waivers::Set.new(daniel, cancelled, minutes: 45, now: now).call
+      assert_equal [ 45, 2000, 0 ], [ booked.reload.reserved_credit_minutes, card_cents(booked), left ]
+    end
+
     test "a free lesson reserves nothing" do
       credit(60)
       lesson = book(rate_cents: 0)
