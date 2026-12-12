@@ -12,9 +12,10 @@ module Student
     PER_PAGE = 20
     LAST_PAGE = 1000
 
+    # title and who: the app's words ("Tennis with Daniel", "Chloe"; App::Words), as on Home and Lessons.
     # path: the lesson's own page; nil for a class, whose link shows the class still to come.
     # state: "Cancelled", or nil for one that went ahead. payment: PaymentLine, or nil.
-    Item = Data.define(:when_line, :title, :place, :state, :payment, :path)
+    Item = Data.define(:when_line, :title, :who, :state, :payment, :path)
     Month = Data.define(:name, :items)
 
     # Whether a lesson's own page leads back here: it has ended, or it was cancelled with a charge.
@@ -106,15 +107,12 @@ module Student
     def item(record)
       lesson = record.is_a?(Lesson)
       event = lesson ? record : record.group_class
-      name = lesson ? Coach::LessonDetailLines.title(record) : event.shown_title
       Item.new(when_line: Copy.day_time(event.starts_at),
-               title: "#{name} with #{Copy.first_name(event.coach_profile.user.name)}#{for_line(record.learner)}",
-               place: event.location_name,
+               title: lesson ? App::Words.lesson(record) : App::Words.group_class(event),
+               who: App::Words.who(record.learner, @user),
                state: ("Cancelled" if record.status == "cancelled" || event.status == "cancelled"),
                payment: PaymentLine.new(record, @user).call,
                path: ("/home/lessons/#{record.id}" if lesson))
     end
-
-    def for_line(learner) = learner.user_id == @user.id ? "" : ", for #{learner.name}"
   end
 end

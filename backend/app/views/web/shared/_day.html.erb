@@ -1,0 +1,18 @@
+<%# One day of free times (web/shared/_days). The box is hidden but still takes the keyboard; the tick and
+    the Emerald edge show it is picked, so colour is never the only sign. Times with a line on what they
+    leave out go one to a row. wide: times that say their day too ("Sat 26 Dec, 10:00 am"), two to a row. %>
+<fieldset class="web-day">
+  <legend class="web-section-label"><%= day.label %></legend>
+  <div class="web-times<%= " web-times-noted" if day.slots.any?(&:note) %><%= " web-times-wide" if local_assigns[:wide] %>">
+    <% day.slots.each do |slot| %>
+      <label class="web-time">
+        <input type="<%= type %>" name="times[]" value="<%= slot.value %>">
+        <%= icon(:check) %>
+        <span class="web-time-words">
+          <span><%= slot.label %></span>
+          <% if slot.note %><span class="web-time-note"><%= slot.note %></span><% end %>
+        </span>
+      </label>
+    <% end %>
+  </div>
+</fieldset>

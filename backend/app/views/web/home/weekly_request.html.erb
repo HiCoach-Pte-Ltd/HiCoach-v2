@@ -1,35 +1,23 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<p class="web-back"><a href="/lessons">Lessons</a></p>
-<section class="web-card">
-  <div class="web-coach">
-    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name %>
-    <span class="web-coach-name"><%= @page.coach_name %></span>
-  </div>
+<%= render "web/shared/head", back_path: "/lessons", back_label: "Lessons", title: @page.heading,
+      tone: @page.status_tone, word: @page.status_word, page: @page %>
 
-  <p class="web-label-strong"><%= @page.status_word %></p>
-  <h1 class="web-title"><%= @page.title %></h1>
+<div class="web-detail">
   <% if flash[:error] %>
-    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+    <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>
-  <p class="web-intro"><%= @page.intro %></p>
+  <div class="web-lines"><p><%= @page.intro(lessons: "the Lessons tab") %></p></div>
 
-  <dl class="web-rows">
-    <% @page.rows.each do |label, value| %>
-      <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
-    <% end %>
-  </dl>
-  <% if @page.note_for_coach %>
-    <div class="web-note">
-      <p class="web-note-label">Your note for <%= @page.coach_first_name %></p>
-      <p><%= @page.note_for_coach %></p>
-    </div>
-  <% end %>
-
-  <p class="web-center web-message-coach"><a class="web-chat-page" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a></p>
+  <div class="web-actions" role="group" aria-label="<%= Student::LessonPage::ACTIONS_LABEL %>">
+    <a class="web-action" href="<%= @page.chat_path %>"><span><%= Student::LessonPage::MESSAGE_LABEL %><span class="web-sr"> <%= @page.coach_first_name %></span></span><%= icon(:messages) %></a>
+  </div>
   <% if @page.take_back_path %>
-    <%= form_with url: @page.take_back_path, method: :post, class: "web-form" do %>
-      <button type="submit" class="web-button web-button-secondary">Take back request</button>
+    <%= form_with url: @page.take_back_path, method: :post do %>
+      <button type="submit" class="web-button web-button-secondary"><%= Student::LessonPage::TAKE_BACK_LABEL %></button>
     <% end %>
   <% end %>
-</section>
+
+  <%= render "web/home/facts", rows: @page.fact_rows, notes: @page.notes, maps_url: nil %>
+</div>

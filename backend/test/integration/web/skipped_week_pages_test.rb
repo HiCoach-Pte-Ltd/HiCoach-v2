@@ -22,7 +22,10 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Skipped weeks"
       assert_includes response.body, "Sat 26 Dec"
       assert_includes response.body, "11:00 am"
-      assert_includes response.body, "No lesson: Daniel is away. Pick another time by Sat 23 Jan."
+      # The card's time block says "No lesson"; the sentence beside it doesn't say it again.
+      assert_includes response.body, %(<span class="web-agenda-length">No lesson</span>)
+      assert_includes response.body, "<span>Daniel is away. Pick another time by Sat 23 Jan.</span>"
+      assert_not_includes response.body, "No lesson:"
       assert_includes response.body, %(href="#{page_path}")
 
       get page_path
@@ -36,6 +39,24 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Suggested"
     assert_includes response.body, %(type="checkbox" name="times[]")
     assert_includes response.body, "Ask Daniel"
+  end
+
+  test "the times are grouped by day: the first three days open, the rest one tap away, every time in the form" do
+    page_path = path
+    days = Student::SkippedWeekPage.new(week, lisa, now: t("2026-12-12 08:45")).days
+    at_sample_time do
+      sign_in(lisa)
+      get page_path
+    end
+    assert_operator days.size, :>, 3
+    # Each day's name labels its times, as a section of the form.
+    assert_select "fieldset.web-day legend", days.size
+    assert_equal days.first(3).map(&:label), css_select("form > .web-days > fieldset.web-day legend").map { _1.text.strip }
+    assert_select "details.web-more-days summary", /Show #{days.size - 3} more days/
+    assert_select "details.web-more-days:not([open]) fieldset.web-day", days.size - 3
+    # Every time is still a box in the same form, sent as times[].
+    values = css_select("form[action='#{page_path}'] input[name='times[]']").map { _1["value"] }
+    assert_equal days.flat_map(&:slots).map(&:value), values
   end
 
   test "asking sends the times to Daniel, and the lesson's page lists them" do

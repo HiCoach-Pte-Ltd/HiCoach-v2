@@ -1,0 +1,22 @@
+<%# The top of a lesson's page and the pages under it, as the app's screens have it: an Ink band with the way
+    back (an arrow and where it goes), the status chip at the right where there is one, then the heading.
+    Locals: back_path, back_label and title; tone and word for the chip (Student::LessonPage#status_tone and
+    #status_word); page for the coach's photo with what the lesson is and whose it is, under the heading.
+    A page without a chip is a sheet under the lesson (cancel, move): its heading is a question or a
+    task, in title2 as the app's sheets have it. %>
+<% chip_icons = { booked: :check, done: :check, waiting: :waiting, ask: :waiting, cancelled: :close } %>
+<header class="web-head">
+  <div class="web-head-top">
+    <a class="web-head-back" href="<%= back_path %>"><%= icon(:back) %><span><%= back_label %></span></a>
+    <% if local_assigns[:word] %>
+      <span class="web-chip web-chip-<%= tone %>"><%= icon(chip_icons.fetch(tone)) %><%= word %></span>
+    <% end %>
+  </div>
+  <h1 class="web-head-title<%= " web-head-title-sheet" unless local_assigns[:word] %>"><%= title %></h1>
+  <% if (page = local_assigns[:page]) %>
+    <div class="web-person web-head-person">
+      <%= render "web/shared/avatar", photo: page.coach_photo_url, name: page.coach_name %>
+      <p class="web-head-about"><span class="web-head-what"><%= page.about %></span><span><%= page.who_line %></span></p>
+    </div>
+  <% end %>
+</header>

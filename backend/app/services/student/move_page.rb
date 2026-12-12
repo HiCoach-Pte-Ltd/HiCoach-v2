@@ -14,6 +14,14 @@ module Student
     Day = Data.define(:label, :slots)
     # value: what the form sends (ISO 8601). note: the weeks a weekly change at this time leaves out.
     Slot = Data.define(:label, :value, :note)
+    # A long list of days shows its first few, and the rest behind one button that opens them in place
+    # (this page and SkippedWeekPage). Every time stays in the form.
+    FIRST_DAYS = 3
+
+    # "Show 1 more day", "Show 18 more days".
+    def self.more_days_label(count) = "Show #{count} more #{'day'.pluralize(count)}"
+    # The same button once they are open.
+    FEWER_DAYS_LABEL = "Show fewer days".freeze
 
     attr_reader :lesson, :scope, :until_on
 

@@ -1,45 +1,30 @@
 <% content_for :title, "Pick another time · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<p class="web-back"><a href="/home"><%= @page.back_label %></a></p>
-<section class="web-card">
-  <h1 class="web-title"><%= @page.title %></h1>
+<%= render "web/shared/head", back_path: "/home", back_label: @page.back_label, title: @page.title %>
+
+<div class="web-detail">
   <% if flash[:error] %>
-    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+    <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>
-  <% @page.intro_lines.each do |line| %>
-    <p class="web-intro"><%= line %></p>
-  <% end %>
+  <div class="web-lines">
+    <% @page.intro_lines.each do |line| %>
+      <p><%= line %></p>
+    <% end %>
+    <% if @page.days.empty? %>
+      <p><%= @page.none_line %></p>
+    <% end %>
+  </div>
   <% if @page.days.empty? %>
-    <p class="web-intro"><%= @page.none_line %></p>
     <a class="web-button" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a>
   <% else %>
-    <%= form_with url: @page.path, method: :post, class: "web-form" do %>
+    <% type = @page.one_time? ? "radio" : "checkbox" %>
+    <%= form_with url: @page.path, method: :post, class: "web-sheet" do %>
       <% if @page.suggestions.any? %>
-        <fieldset class="web-day">
-          <legend><%= @page.suggestions_label %></legend>
-          <div class="web-slots">
-            <% @page.suggestions.each do |slot| %>
-              <label class="web-slot">
-                <input type="<%= @page.one_time? ? "radio" : "checkbox" %>" name="times[]" value="<%= slot.value %>">
-                <span><%= slot.label %></span>
-              </label>
-            <% end %>
-          </div>
-        </fieldset>
+        <%= render "web/shared/day", day: Student::SkippedWeekPage::Day.new(label: @page.suggestions_label, slots: @page.suggestions),
+              type: type, wide: true %>
       <% end %>
-      <% @page.days.each do |day| %>
-        <fieldset class="web-day">
-          <legend><%= day.label %></legend>
-          <div class="web-slots">
-            <% day.slots.each do |slot| %>
-              <label class="web-slot">
-                <input type="<%= @page.one_time? ? "radio" : "checkbox" %>" name="times[]" value="<%= slot.value %>">
-                <span><%= slot.label %></span>
-              </label>
-            <% end %>
-          </div>
-        </fieldset>
-      <% end %>
+      <%= render "web/shared/days", days: @page.days, type: type %>
       <label class="web-field">
         <span class="web-label"><%= @page.note_label %></span>
         <textarea name="note" rows="2" maxlength="<%= @page.note_max %>"></textarea>
@@ -47,4 +32,4 @@
       <button type="submit" class="web-button"><%= @page.button %></button>
     <% end %>
   <% end %>
-</section>
+</div>

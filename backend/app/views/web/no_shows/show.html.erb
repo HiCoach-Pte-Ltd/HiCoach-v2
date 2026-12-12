@@ -1,13 +1,16 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<p class="web-back"><a href="<%= @page.lesson_path %>"><%= @page.keep_label %></a></p>
-<section class="web-card">
-  <h1 class="web-title"><%= @page.title %></h1>
-  <% @page.intro_lines.each do |line| %>
-    <p class="web-intro"><%= line %></p>
-  <% end %>
-  <%= form_with url: @page.path, method: :post, class: "web-form" do %>
+<%= render "web/shared/head", back_path: @page.lesson_path, back_label: @page.keep_label, title: @page.title %>
+
+<div class="web-detail">
+  <div class="web-lines">
+    <% @page.intro_lines.each do |line| %>
+      <p><%= line %></p>
+    <% end %>
+  </div>
+  <%= form_with url: @page.path, method: :post, class: "web-sheet" do %>
     <button type="submit" class="web-button"><%= @page.button %></button>
   <% end %>
   <a class="web-keep" href="<%= @page.lesson_path %>"><%= @page.keep_label %></a>
-</section>
+</div>

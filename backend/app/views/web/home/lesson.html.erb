@@ -1,148 +1,128 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<p class="web-back"><a href="<%= @page.past? ? Student::History::PATH : "/lessons" %>"><%= @page.past? ? "Lesson history" : "Lessons" %></a></p>
-<section class="web-card">
-  <div class="web-coach">
-    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name %>
-    <span class="web-coach-name"><%= @page.coach_name %></span>
-  </div>
+<%= render "web/shared/head", back_path: @page.past? ? Student::History::PATH : "/lessons",
+      back_label: @page.past? ? "Lesson history" : "Lessons", title: @page.heading,
+      tone: @page.status_tone, word: @page.status_word, page: @page %>
 
-  <p class="web-label-strong <%= "web-label-done" if @page.booked? %>"><%= @page.status_word %></p>
-  <h1 class="web-title"><%= @page.title %></h1>
+<div class="web-detail">
   <% if flash[:notice] %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>
   <% if flash[:error] %>
-    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+    <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>
-  <% if @page.intro %>
-    <p class="web-intro"><%= @page.intro %></p>
+
+  <% lines = [ @page.intro, @page.weather_line, @page.no_show_line ].compact %>
+  <% if lines.any? || @page.no_show_take_back_path %>
+    <div class="web-lines">
+      <% lines.each do |line| %>
+        <p><%= line %></p>
+      <% end %>
+      <% if @page.no_show_take_back_path %>
+        <%= form_with url: @page.no_show_take_back_path, method: :post do %>
+          <button type="submit" class="web-button web-button-secondary"><%= @page.no_show_take_back_label %></button>
+        <% end %>
+      <% end %>
+    </div>
   <% end %>
-  <% if @page.weather_line %>
-    <p class="web-intro"><%= @page.weather_line %></p>
+
+  <% [ [ @page.approve_line, "Approve the payment" ], [ @page.lost_hold_line, "Fix the payment" ],
+       [ @page.approve_booking_line, "Approve the payment" ] ].each do |line, label| %>
+    <% next unless line %>
+    <div class="web-alert">
+      <p role="alert"><%= line %></p>
+      <a class="web-button" href="<%= @approve_path %>"><%= label %></a>
+    </div>
   <% end %>
-  <% if @page.no_show_line %>
-    <p class="web-intro"><%= @page.no_show_line %></p>
+
+  <% if (card = @page.request_card) %>
+    <section class="web-ask" aria-labelledby="coach-request">
+      <h2 class="web-box-title" id="coach-request"><%= card.title %></h2>
+      <% card.lines.each do |line| %>
+        <p><%= line %></p>
+      <% end %>
+      <% card.choices.reject(&:free).each do |choice| %>
+        <p class="web-ask-gone"><%= card.gone_line(choice) %></p>
+      <% end %>
+      <div class="web-box-buttons">
+        <% card.choices.select(&:free).each do |choice| %>
+          <%= form_with url: card.accept_path, method: :post do %>
+            <%= hidden_field_tag :starts_at, choice.starts_at, id: nil %>
+            <button type="submit" class="web-button"><%= card.accept_label(choice) %></button>
+          <% end %>
+        <% end %>
+        <%= form_with url: card.decline_path, method: :post do %>
+          <button type="submit" class="web-button web-button-secondary"><%= card.decline_label %></button>
+        <% end %>
+      </div>
+    </section>
   <% end %>
-  <% if @page.no_show_take_back_path %>
-    <%= form_with url: @page.no_show_take_back_path, method: :post, class: "web-form" do %>
-      <button type="submit" class="web-button web-button-secondary"><%= @page.no_show_take_back_label %></button>
-    <% end %>
+
+  <% if (own = @page.own_request_card) %>
+    <section class="web-box" aria-labelledby="own-request">
+      <h2 class="web-box-title" id="own-request"><%= own.title %></h2>
+      <% own.lines.each do |line| %>
+        <p><%= line %></p>
+      <% end %>
+      <%= form_with url: own.take_back_path, method: :post do %>
+        <button type="submit" class="web-button web-button-secondary"><%= own.take_back_label %></button>
+      <% end %>
+    </section>
   <% end %>
+
   <% if @page.disagreement.any? %>
-    <div class="web-request">
-      <p class="web-request-title"><%= Disagreements::Page::TITLE %></p>
+    <section class="web-box" aria-labelledby="disagreement">
+      <h2 class="web-box-title" id="disagreement"><%= Disagreements::Page::TITLE %></h2>
       <p><%= @page.disagreement.line %></p>
       <% @page.disagreement.messages.each do |message| %>
-        <p class="web-said-by"><%= message.label %></p>
-        <p class="web-said"><%= message.text %></p>
-        <%= render "web/disagreements/sent_files", files: message.files, lesson_id: @page.lesson.id %>
+        <div>
+          <p class="web-said-by"><%= message.label %></p>
+          <p class="web-said"><%= message.text %></p>
+          <%= render "web/disagreements/sent_files", files: message.files, lesson_id: @page.lesson.id %>
+        </div>
       <% end %>
       <% if @page.disagree_path %>
         <a class="web-button" href="<%= @page.disagree_path %>"><%= @page.disagreement.open_label %></a>
       <% elsif @page.add_files_path %>
         <a class="web-change-link" href="<%= @page.add_files_path %>"><%= Disagreements::Page::FILES_LABEL %></a>
       <% end %>
-    </div>
+    </section>
   <% end %>
   <% if @page.make_up_line %>
     <p class="web-hint"><%= @page.make_up_line %></p>
   <% end %>
 
-  <% if (line = @page.approve_line) %>
-    <p class="web-error" role="alert"><%= line %></p>
-    <a class="web-button" href="<%= @approve_path %>">Approve the payment</a>
-  <% end %>
-
-  <% if @page.lost_hold_line %>
-    <p class="web-error" role="alert"><%= @page.lost_hold_line %></p>
-    <a class="web-button" href="<%= @approve_path %>">Fix the payment</a>
-  <% end %>
-
-  <% if @page.approve_booking_line %>
-    <p class="web-error" role="alert"><%= @page.approve_booking_line %></p>
-    <a class="web-button" href="<%= @approve_path %>">Approve the payment</a>
-  <% end %>
-
-  <% if (card = @page.request_card) %>
-    <div class="web-request">
-      <p class="web-request-title"><%= card.title %></p>
-      <% card.lines.each do |line| %>
-        <p><%= line %></p>
-      <% end %>
-      <% card.choices.each do |choice| %>
-        <% if choice.free %>
-          <%= form_with url: card.accept_path, method: :post, class: "web-form" do %>
-            <%= hidden_field_tag :starts_at, choice.starts_at, id: nil %>
-            <button type="submit" class="web-button"><%= card.accept_label(choice) %></button>
-          <% end %>
-        <% else %>
-          <p class="web-request-gone"><%= card.gone_line(choice) %></p>
-        <% end %>
-      <% end %>
-      <%= form_with url: card.decline_path, method: :post, class: "web-form" do %>
-        <button type="submit" class="web-button web-button-secondary"><%= card.decline_label %></button>
-      <% end %>
-    </div>
-  <% end %>
-  <% if (own = @page.own_request_card) %>
-    <div class="web-request web-request-own">
-      <p class="web-request-title"><%= own.title %></p>
-      <% own.lines.each do |line| %>
-        <p><%= line %></p>
-      <% end %>
-      <%= form_with url: own.take_back_path, method: :post, class: "web-form" do %>
-        <button type="submit" class="web-button web-button-secondary"><%= own.take_back_label %></button>
-      <% end %>
-    </div>
-  <% end %>
-
-  <dl class="web-rows">
-    <% @page.rows.each do |label, value| %>
-      <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
+  <%# The lesson's buttons in the app's order: Message first, the destructive one last. Each says its words
+      first, so a screen reader hears "Move lesson"; the icon is drawn above them. %>
+  <div class="web-actions" role="group" aria-label="<%= Student::LessonPage::ACTIONS_LABEL %>">
+    <a class="web-action" href="<%= @page.chat_path %>"><span><%= Student::LessonPage::MESSAGE_LABEL %><span class="web-sr"> <%= @page.coach_first_name %></span></span><%= icon(:messages) %></a>
+    <% if @page.move_path %>
+      <a class="web-action" href="<%= @page.move_path %>"><%= Student::LessonPage::MOVE_LABEL %><%= icon(:move) %></a>
     <% end %>
-  </dl>
-  <% if @page.note_for_student %>
-    <div class="web-note">
-      <p class="web-note-label">Note from <%= @page.coach_first_name %></p>
-      <p><%= @page.note_for_student %></p>
-    </div>
-  <% end %>
-  <% if @page.note_for_coach %>
-    <div class="web-note">
-      <p class="web-note-label"><%= @page.note_for_coach_label %></p>
-      <p><%= @page.note_for_coach %></p>
-    </div>
-  <% end %>
-
-  <p class="web-center web-message-coach"><a class="web-chat-page" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a></p>
-  <% if @page.move_path || @page.cancel_path || @page.weather_path || @page.no_show_path || @page.disagree_path %>
-    <p class="web-lesson-changes">
-      <% if @page.weather_path %>
-        <a class="web-change-link" href="<%= @page.weather_path %>">Report weather</a>
-      <% end %>
-      <% if @page.no_show_path %>
-        <a class="web-change-link" href="<%= @page.no_show_path %>">My coach didn't show up</a>
-      <% end %>
-      <% if @page.disagree_path && !@page.disagreement.any? %>
-        <a class="web-change-link" href="<%= @page.disagree_path %>"><%= @page.disagreement.open_label %></a>
-      <% end %>
-      <% if @page.move_path %>
-        <a class="web-change-link" href="<%= @page.move_path %>"><%= Student::LessonPage::MOVE_LABEL %></a>
-      <% end %>
-      <% if @page.cancel_path %>
-        <a class="web-danger-link" href="<%= @page.cancel_path %>"><%= Student::LessonPage::CANCEL_LABEL %></a>
-      <% end %>
-    </p>
-  <% end %>
+    <% if @page.weather_path %>
+      <a class="web-action" href="<%= @page.weather_path %>">Report weather<%= icon(:rainy) %></a>
+    <% end %>
+    <% if @page.no_show_path %>
+      <a class="web-action" href="<%= @page.no_show_path %>">My coach didn't show up<%= icon(:person_off) %></a>
+    <% end %>
+    <% if @page.disagree_path && !@page.disagreement.any? %>
+      <a class="web-action" href="<%= @page.disagree_path %>"><%= @page.disagreement.open_label %><%= icon(:flag) %></a>
+    <% end %>
+    <% if @page.cancel_path %>
+      <a class="web-action web-action-danger" href="<%= @page.cancel_path %>"><%= Student::LessonPage::CANCEL_LABEL %><%= icon(:close) %></a>
+    <% end %>
+  </div>
   <% if @page.take_back_path %>
-    <%= form_with url: @page.take_back_path, method: :post, class: "web-form" do %>
+    <%= form_with url: @page.take_back_path, method: :post do %>
       <button type="submit" class="web-button web-button-secondary"><%= Student::LessonPage::TAKE_BACK_LABEL %></button>
     <% end %>
   <% end %>
   <% if @page.no_moves_line %>
     <p class="web-hint"><%= @page.no_moves_line %></p>
   <% end %>
-</section>
 
-<% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
+  <%= render "web/home/facts", rows: @page.fact_rows, notes: @page.notes, maps_url: @page.maps_url %>
+
+  <% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
+</div>

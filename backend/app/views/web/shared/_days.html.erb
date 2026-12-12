@@ -1,0 +1,16 @@
+<%# A coach's free times to pick from, day by day (Student::MovePage::Day), as the app's move screen has
+    them: each day's name as a section label over its times. The first few days are open; the rest open in
+    place under one native <details> ("Show 18 more days"), so every time stays in the form and reachable
+    with the keyboard, without JavaScript. Locals: days, and type ("radio" or "checkbox"). %>
+<% shown = Student::MovePage::FIRST_DAYS %>
+<div class="web-days">
+  <%= render partial: "web/shared/day", collection: days.first(shown), locals: { type: type } %>
+  <% if days.size > shown %>
+    <details class="web-more-days">
+      <summary><span class="web-more-shut"><%= Student::MovePage.more_days_label(days.size - shown) %></span><span class="web-more-open"><%= Student::MovePage::FEWER_DAYS_LABEL %></span><%= icon(:expand) %></summary>
+      <div class="web-days">
+        <%= render partial: "web/shared/day", collection: days.drop(shown), locals: { type: type } %>
+      </div>
+    </details>
+  <% end %>
+</div>

@@ -32,7 +32,7 @@ module Student
       lesson.reload
     end
 
-    test "a lesson is listed once it has ended, with where it was and how it was paid" do
+    test "a lesson is listed once it has ended, in the app's words, with how it was paid" do
       with_payments do
         give_card(sarah)
         book
@@ -47,8 +47,8 @@ module Student
         CardChargesJob.perform_now
         assert_equal "S$80", cost
         shown = item(lesson)
-        assert_equal [ "Tue 15 Dec, 10:00 am", "Tennis lesson with Daniel", "Kallang Tennis Centre", nil, "S$80 charged to your card" ],
-                     [ shown.when_line, shown.title, shown.place, shown.state, shown.payment ]
+        assert_equal [ "Tue 15 Dec, 10:00 am", "Tennis with Daniel", "Sarah", nil, "S$80 charged to your card" ],
+                     [ shown.when_line, shown.title, shown.who, shown.state, shown.payment ]
         page = LessonPage.new(lesson.reload, sarah, now: Time.current)
         assert page.past?
         assert_includes page.rows, [ "Payment", "S$80 charged to your card" ]
@@ -81,7 +81,7 @@ module Student
         CardChargesJob.perform_now
         assert_equal "S$80 charged to your card", item(lessons(:chloe_today), users(:lisa)).payment
         toms = item(lessons(:chloe_today), tom)
-        assert_equal [ "Chloe's backhand with Daniel, for Chloe", "S$80 charged to Lisa's card" ], [ toms.title.sub(/Chloe \S+\z/, "Chloe"), toms.payment ]
+        assert_equal [ "Chloe's backhand with Daniel", "Chloe", "S$80 charged to Lisa's card" ], [ toms.title, toms.who.sub(/\AChloe \S+\z/, "Chloe"), toms.payment ]
       end
     end
 

@@ -7,6 +7,10 @@ module Student
     MOVE_LABEL = "Move lesson".freeze
     CANCEL_LABEL = "Cancel lesson".freeze
     TAKE_BACK_LABEL = "Take back request".freeze
+    # The first of the lesson's buttons, as the app's lesson screen has it; the coach's first name follows
+    # for screen readers. The buttons together are "Change this lesson".
+    MESSAGE_LABEL = "Message".freeze
+    ACTIONS_LABEL = "Change this lesson".freeze
     # What the home says once a booking or weekly request is taken back.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
 
@@ -30,6 +34,45 @@ module Student
     def chat_path = "/chat/#{coach.slug}"
 
     def title = "#{Coach::LessonDetailLines.title(@lesson)} with #{coach_name}"
+
+    # The rows the top of the page already says (heading and who_line), so fact_rows leaves them out.
+    BAND_ROWS = %w[When Length For].freeze
+
+    # The top of the page, as the app's lesson screen has it (App::LessonScreen): the day and time as the
+    # heading ("Today, 11:00 am", "Sat 19 Dec, 11:00 am", or "3 times offered"), what it is ("Tennis with
+    # Daniel") and whose it is with its length ("Chloe, 1 h").
+    def heading
+      return "#{@lesson.times.size} times offered" if offers_several?
+
+      "#{App::Words.day(@lesson.starts_at, @now)}, #{Copy.time(@lesson.starts_at)}"
+    end
+
+    def about = App::Words.lesson(@lesson)
+    def who_line = [ App::Words.who(@lesson.learner, @user), Copy.duration(@lesson.duration_minutes) ].compact.join(", ")
+
+    # A booking offering several times, which the coach hasn't picked from yet.
+    def offers_several? = @lesson.status == "waiting_for_coach" && @lesson.several_times?
+
+    # The rows under the top of the page: the ones it doesn't already say.
+    def fact_rows = rows.reject { BAND_ROWS.include?(_1.first) }
+
+    # Where the place opens on Google Maps, or nil for a place HiCoach can't find. The link is the place's
+    # name; screen readers hear MAPS_LABEL after it.
+    def maps_url = Places.maps_url(@lesson)
+    MAPS_LABEL = "on Google Maps".freeze
+
+    # How status_word is shown, as the app's status chip: booked (a tick on Emerald 100), ask (amber: it
+    # waits for their answer), waiting (dashed: it waits for the coach), cancelled, or done.
+    def status_tone
+      case @lesson.status
+      when "confirmed" then booked? ? :booked : :done
+      when "class_made" then :booked
+      when "waiting_for_coach" then :waiting
+      when "waiting_for_student" then :ask
+      when "cancelled", "declined" then :cancelled
+      else :done
+      end
+    end
 
     # The word above the title, and whether it reads as good news.
     def status_word
@@ -254,15 +297,17 @@ module Student
 
     # A booking offering several times lists them until the coach picks one.
     def when_row
-      return [ "When", Copy.day_time(@lesson.starts_at) ] unless @lesson.status == "waiting_for_coach" && @lesson.several_times?
+      return [ "When", Copy.day_time(@lesson.starts_at) ] unless offers_several?
 
       [ "Times offered", @lesson.times.map { Copy.day_time(_1.starts_at) }.join("; ") ]
     end
     def note_for_coach = @lesson.student_note_for_coach.presence
 
-    # "Your note for Daniel"; the other parent's when they booked the lesson: "Lisa's note for Daniel".
-    def note_for_coach_label
-      "#{other_payer ? "#{Copy.first_name(other_payer.name)}'s" : 'Your'} note for #{coach_first_name}"
+    # The notes, as the app's lesson screen labels them: [["From Daniel", text], ["From you", text]], the
+    # second "From Lisa" when the other parent booked the lesson. Only the ones written.
+    def notes
+      [ [ "From #{coach_first_name}", note_for_student ],
+        [ "From #{other_payer ? Copy.first_name(other_payer.name) : 'you'}", note_for_coach ] ].select(&:last)
     end
 
     # How a past lesson was paid (PaymentLine); nil for one still to come.
