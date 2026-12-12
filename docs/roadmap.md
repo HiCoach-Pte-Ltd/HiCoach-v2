@@ -37,7 +37,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 12: coach insights | Built | One question for Joshua (student no-shows) |
 | Slice 13: admin panel | Mostly built | Promo codes, banners and settings (with slice 11); removing a coach |
 | Slice 14: group classes | Built | Two changes decided on 11 Dec (see To build) |
-| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. No holds or charges for a switched-off account is built too (12 Dec): switching off cancels what the account has booked, free, and its card is never held or charged while it is off. Tried on a made-up v1 and made-up people only. The rehearsal copy of v1 is agreed (Joshua, 12 Dec): `docs/migration/rehearsal-copy-plan.md`. Its written steps and its set-up script exist and have not been run (`docs/migration/rehearsal-aws-steps.md`, `docs/deploy/rehearsal.md`) | The live counts (the findings' section 8; they come from the rehearsal copy), Joshua's answers to 9.16 to 9.19 of its section 9 once the counts are in, the rest of piece 2 (asking for a real name), closed accounts (with closing an account) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night. For the rehearsal copy: the limited AWS login (confirmed by Joshua on 12 Dec; he still has to make it and store its two values), his set-up run on Google Cloud, the first copy, and three pieces not built (the GitHub button "Run the rehearsal import", replacing every email address and phone number after an import, new code on the rehearsal site from GitHub) |
+| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. No holds or charges for a switched-off account is built too (12 Dec): switching off cancels what the account has booked, free, and its card is never held or charged while it is off. Staff who approve payouts can have HiCoach pay the coach meanwhile for what was taught and not charged (12 Dec). Tried on a made-up v1 and made-up people only. The rehearsal copy of v1 is agreed (Joshua, 12 Dec): `docs/migration/rehearsal-copy-plan.md`. Its written steps and its set-up script exist and have not been run (`docs/migration/rehearsal-aws-steps.md`, `docs/deploy/rehearsal.md`) | The live counts (the findings' section 8; they come from the rehearsal copy), Joshua's answers to 9.16 to 9.19 of its section 9 once the counts are in, the rest of piece 2 (asking for a real name), closed accounts (with closing an account) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night. For the rehearsal copy: the limited AWS login (confirmed by Joshua on 12 Dec; he still has to make it and store its two values), his set-up run on Google Cloud, the first copy, and three pieces not built (the GitHub button "Run the rehearsal import", replacing every email address and phone number after an import, new code on the rehearsal site from GitHub) |
 
 ### To fix
 
@@ -258,7 +258,8 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - The cancellation has its own reason, `account_switched_off`. The student and the coach read one line in every case: "HiCoach cancelled this lesson. Nothing is charged." It never says whose account was switched off. Staff read "Account switched off" in the admin panel. This replaces the first words, which named the account to the coach and said "the account" to the student, who could take it as their own.
   - The other side gets one notice in the app for each lesson and one for each weekly lesson. No email, WhatsApp or push.
   - A lesson already taught and not yet charged is not charged while the account is off. Staff see it on the "Account" section with its amount and have no "charge now" button. Switched on again, it is charged within 5 minutes by the usual rules.
-  - The coach of such a lesson is paid when the student is charged, so the coach waits while the account stays off. Staff can't pay the coach for it yet: that is the first thing under "Next, in order".
+  - The coach of such a lesson is paid when the student is charged, or sooner by HiCoach (next line).
+  - Staff named to approve payouts can have HiCoach pay the coach for a lesson taught, a late cancellation or a class place that isn't charged while the account is off, from the "Account" section's list ("HiCoach pays Daniel"). It is the "HiCoach pays the coach" rule of the Unpaid page: the coach gets the usual earning now, the lesson is owed with the reason "account switched off", the student is told nothing while the account is off and owes it once it is on again, and what they pay is HiCoach's. The other choice was to make the coach wait for as long as the account stays off.
   - A hold that ran out while the account was off: when the money can't be taken from a hold, HiCoach asks Airwallex whether it is still there. If it is gone, the saved card is tried afresh, and a card that says no, or no card, leaves the lesson recorded as unpaid. The other choice was to ask only when an account is switched on again; asking at every failed charge also covers a lesson that waited on a no-show report.
   - A request to move a lesson that was waiting is closed as taken back, so it doesn't count as missed by the coach in staff's response times.
   - Someone on a class's waiting list whose account is switched off is taken off the list when their turn comes, told nothing, and the next in line gets the place.
@@ -333,7 +334,8 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   screen with the sentence was only run in its tests, not on a phone or as a browser build.
 - No holds or charges for a switched-off account has only met made-up people, with a stand-in for Airwallex.
   The "Account" section's counts, its confirm step and its list of lessons taught and not charged were
-  clicked through in headless Chrome on the developer's machine. The 5-minute jobs were only run in tests.
+  clicked through in headless Chrome on the developer's machine, and so was "HiCoach pays Daniel" on that
+  list (by mouse and keyboard, at 1280 and 390 px wide, pressed again from a page left open). The 5-minute jobs were only run in tests.
   The line for bookings that couldn't be cancelled, on the page and on the "Account" section, was seen in
   headless Chrome with one made-up broken lesson. The every-minute check was run by hand there and in
   tests, never by the timer.
@@ -356,19 +358,16 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 ## Next, in order
 
-1. Staff can pay the coach for a lesson listed as taught and not charged on a switched-off account, with
-   the "HiCoach covers the coach" action the admin panel already has for an unpaid lesson. Until then a
-   coach who taught waits for as long as the student's account stays off.
-2. The student app, A5 to A10, one piece at a time, each on Joshua's go-ahead.
-3. Before A5 (the card): a Codemagic test build on Joshua's phone, so the card can be tried on a real phone.
-4. The order decided on 7 Dec 2026 for the slices that are left: 8 (notifications), 9 (Apple Calendar), then
+1. The student app, A5 to A10, one piece at a time, each on Joshua's go-ahead.
+2. Before A5 (the card): a Codemagic test build on Joshua's phone, so the card can be tried on a real phone.
+3. The order decided on 7 Dec 2026 for the slices that are left: 8 (notifications), 9 (Apple Calendar), then
    11 (find a coach) and 15 (the move from v1). The fixes and the two group class changes above don't depend
    on any of these and can be done at any time.
 
 Pieces added on 12 Dec 2026, and where each goes in that order. They are kept apart from the numbered
 list so it stays as it is.
 
-- Right after item 1: lessons already booked on a card show and use credit from a package bought
+- Before item 1: lessons already booked on a card show and use credit from a package bought
   later. Decided by Joshua on 12 Dec 2026 (spec, "Charging and credits", point 6); how it is done
   (reserved at once, the soonest lesson first) is Claude's choice. It changes credit and card holds,
   so it is its own piece, with a check of what else it could break first. A lesson the new credit
