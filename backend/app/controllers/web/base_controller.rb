@@ -13,6 +13,13 @@ module Web
     before_action :keep_private
     helper_method :current_user, :google_client_id, :apple_client_id, :apple_return_url, :approval_path
 
+    # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs:
+    # back to the page they came from, which says so beside its sign-in buttons.
+    rescue_from ::Identity::Access::Refused do |e|
+      flash[:sign_in_error] = e.message
+      redirect_to safe_return_path(params[:return_to]) || "/", status: :see_other
+    end
+
     private
 
     def keep_private
@@ -26,11 +33,18 @@ module Web
       @current_user = session[:user_id] && User.find_by(id: session[:user_id])
       # Signed in before the password was changed (a forgotten-password reset): signed out now.
       @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
+      # Signed in before the account was switched off: signed out now, and told why by the sign-in buttons.
+      if @current_user && ::Identity::Access.refused?(@current_user)
+        sign_out
+        flash.now[:sign_in_error] = ::Identity::Access::SWITCHED_OFF
+      end
       @current_user&.seen!
       @current_user
     end
 
+    # Nobody is signed in to an account that can't be used, whichever way in led here.
     def sign_in(user)
+      ::Identity::Access.check!(user)
       reset_session
       session[:user_id] = user.id
       session[:password_stamp] = user.authenticatable_salt

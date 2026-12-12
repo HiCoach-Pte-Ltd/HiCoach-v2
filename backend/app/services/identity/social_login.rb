@@ -12,6 +12,9 @@ module Identity
   #
   # A uid kept from v1 (users.v1_google_uid, v1_apple_uid) is never proof of anything. It only says
   # which account a login that v2 has verified may belong to.
+  #
+  # A switched-off account raises Access::Refused, at the point where it would otherwise have been
+  # opened, linked or sent on to the emailed code. Nothing on it is changed and no account is made.
   module SocialLogin
     GMAIL_DOMAINS = %w[gmail.com googlemail.com].freeze
     # The last sentence is the way on for someone new whose Google or Apple account v1 held for others.
@@ -63,7 +66,7 @@ module Identity
       uid_column = :"#{provider}_uid"
       kept_column = :"v1_#{provider}_uid"
       user = User.find_by(uid_column => uid)
-      return user if user
+      return Access.check!(user) if user
 
       user = User.find_by(email: email.strip.downcase) if email.present?
       if user
@@ -72,6 +75,7 @@ module Identity
 
         # v1 kept this uid for this account and the email is the account's: nothing more is asked.
         yield user if block_given? && user[kept_column] != uid
+        Access.check!(user)
         user.update!(uid_column => uid)
         return user
       end
@@ -90,6 +94,8 @@ module Identity
       # whose the sign-in is, and it is refused.
       raise SignInAnotherWay, NO_ONE_ACCOUNT unless kept.one? && kept.first[uid_column].nil?
 
+      # No code is sent to a switched-off account: the person is told now.
+      Access.check!(kept.first)
       raise SignInCode::Needed, SignInCode.seal(provider, uid, kept.first)
     rescue ActiveRecord::RecordNotUnique
       # Two sign-ins took the same uid or email in the same moment and the database let one through.

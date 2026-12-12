@@ -4,7 +4,8 @@ module Identity
   #
   # Only an account that already has a password is sent a code. One made with Google or Apple gets
   # nothing, so a reset can't add a second way in to it. Asking, and trying a code, look the same
-  # for every email, with an account or without.
+  # for every email, with an account or without. A switched-off account (Access) is sent nothing
+  # either, and can't set a password.
   module PasswordReset
     PURPOSE = "password_reset".freeze
     WRONG_CODE = "That code is not right or has run out. Ask for a new one.".freeze
@@ -31,7 +32,7 @@ module Identity
     # The job's work. The test server's sample people have made-up addresses (Emails.sample?).
     def self.send_code(email)
       user = User.find_by(email: EmailCodes.normal(email))
-      if user&.encrypted_password.present? && !Emails.sample?(user)
+      if user&.encrypted_password.present? && !Access.refused?(user) && !Emails.sample?(user)
         EmailCodes.send_to(user.email, purpose: PURPOSE, name: Copy.first_name(user.name))
       else
         EmailCodes.decoy(email, purpose: PURPOSE)
@@ -40,7 +41,8 @@ module Identity
 
     # Sets the password and returns the user, or raises Refused. Every token the person had stops
     # working; the student pages' cookie stops with the password (Web::BaseController). The account's
-    # address is then told the password changed.
+    # address is then told the password changed. An account switched off after its code was sent
+    # raises Access::Refused: the code is spent and the password stays as it was.
     def self.finish(email:, code:, password:)
       raise Refused.new("invalid_password", "Use a password of #{PASSWORD_MIN} characters or more.") if password.length < PASSWORD_MIN
       raise Refused.new("invalid_password", "That password is too long. Use a shorter one.") if password.bytesize > PASSWORD_MAX_BYTES
@@ -49,6 +51,8 @@ module Identity
         next unless EmailCodes.redeem(email, code.strip, purpose: PURPOSE)
 
         user = User.find_by(email: EmailCodes.normal(email)) or next
+        next user if Access.refused?(user)
+
         # Only the password is checked (above). A moved account that breaks some other rule can still reset.
         user.password = password
         user.save!(validate: false)
@@ -57,6 +61,7 @@ module Identity
       end
       raise Refused.new("invalid_code", WRONG_CODE) unless user
 
+      Access.check!(user)
       tell(user)
       user
     end

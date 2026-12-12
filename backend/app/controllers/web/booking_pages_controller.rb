@@ -129,8 +129,10 @@ module Web
       @coach.booking_page_views.create!(visitor: visitor, viewed_at: Time.current)
     end
 
+    # A coach whose account is switched off is not found, like one who doesn't exist (Identity::Access).
     def find_coach
       @coach = CoachProfile.find_by(slug: params[:slug])
+      return not_found if @coach && !::Identity::Access.bookable?(@coach)
       return if @coach
 
       old = CoachProfileOldSlug.find_by(slug: params[:slug])

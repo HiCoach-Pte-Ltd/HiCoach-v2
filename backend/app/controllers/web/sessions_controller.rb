@@ -57,7 +57,7 @@ module Web
       render json: { code_needed: true }
     rescue Identity::SocialLogin::PasswordNeeded
       refused "This email already has a HiCoach account. Sign in with its email and password below."
-    rescue Identity::SocialLogin::SignInAnotherWay => e
+    rescue Identity::SocialLogin::SignInAnotherWay, Identity::Access::Refused => e
       refused e.message
     rescue Identity::InvalidToken, Identity::ProviderUnavailable
       refused "That sign-in didn't work. Try again."

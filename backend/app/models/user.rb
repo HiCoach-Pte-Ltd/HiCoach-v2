@@ -15,6 +15,7 @@ class User < ApplicationRecord
   has_many :calendar_busy_blocks, dependent: :destroy
   has_many :notifications, dependent: :delete_all
   has_many :payment_cards, dependent: :destroy
+  has_many :account_switches, dependent: :delete_all
 
   validates :email, presence: true, uniqueness: { case_sensitive: false }
   validates :name, presence: true
