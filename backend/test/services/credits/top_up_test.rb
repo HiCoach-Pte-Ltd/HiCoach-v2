@@ -225,6 +225,7 @@ module Credits
       late = book("2026-12-12 16:00")
       free = book("2026-12-21 16:00")
       batch = credit_arrives(120)
+      assert_equal [ [ 60, 60 ], 0 ], [ reserved([ late, free ]), left ]
 
       Lessons::CancelByStudent.new(lisa, late, scope: "this_lesson", now: Time.current).call
       assert late.reload.cancellation.charged?
@@ -240,6 +241,7 @@ module Credits
     test "a lesson moved after the credit came keeps it" do
       lesson = book("2026-12-14 16:00")
       credit_arrives(60)
+      assert_equal [ "reserved" ], lesson.credit_uses.pluck(:status)
 
       lesson.reload.update!(starts_at: t("2026-12-18 16:00"), ends_at: t("2026-12-18 17:00"))
 
