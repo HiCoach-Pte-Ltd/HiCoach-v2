@@ -104,8 +104,13 @@ Smaller, found while building:
 - The "Not cancelled yet" line on the "Account" section doesn't count months of a class not paid yet,
   weekly-class memberships, waiting-list places or packages that still renew by themselves when one of
   those is all that is left. Found 12 Dec.
-- A late cancellation that credit paid in full, or whose payer has no card left, stays in the list the
-  charging job looks at every 5 minutes, and each run finds nothing to take for it. Found 12 Dec.
+- A late cancellation that credit paid in full stays in the list the charging job looks at every
+  5 minutes, and each run finds nothing to take for it. Found 12 Dec.
+- A lesson that was taught, whose hold Airwallex dropped and said so (a lesson waiting more than about
+  7 days on a no-show report, or on an account that was switched off), and whose payer has no card left by
+  then, is marked completed without being recorded as unpaid, so the coach is not paid and nobody is
+  told. A late cancellation in the same spot is recorded as unpaid (fixed 12 Dec). Found 12 Dec 2026, on
+  main too.
 - When a month of a class is dropped and letting its payment go at Airwallex fails, nothing tries again:
   the hold stays until the bank drops it. Found 12 Dec.
 - The database has no limit on how long a request or job waits for a coach's lock (`lock_timeout`), so a

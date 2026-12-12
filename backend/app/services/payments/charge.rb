@@ -39,9 +39,8 @@ module Payments
     # card is never tried again by itself (Payments::Unpaid). One whose hold was let go before it was
     # cancelled, with no new hold yet (a hold being renewed, say), is left out too: nothing charges it
     # (docs/roadmap.md, "To fix").
-    # shortcut: one whose hold was let go because credit paid it in full, or whose payer has no card
-    # left, stays in this list, and each run finds nothing to take for it (two small queries). Mark
-    # them settled if they become many.
+    # shortcut: one whose hold was let go because credit paid it in full stays in this list, and each
+    # run finds nothing to take for it (two small queries). Mark them settled if they become many.
     def self.cancellations_owed
       payments = CardPayment.for_lessons
       let_go_since = payments.where(status: "released").joins(lesson: :cancellation).where("card_payments.settled_at >= cancellations.cancelled_at")
@@ -71,14 +70,16 @@ module Payments
     # that was switched off). So when the money can't be taken from it, Airwallex is asked what the
     # hold is now (Sync). If it is gone, it is recorded as let go and the saved card is tried afresh,
     # as for a lesson that reached its charge with no hold. With no card left to try, the hold that
-    # was lost is what is returned, so the caller records the lesson as unpaid.
+    # was lost is what is returned, so the caller records the lesson as unpaid. So it is for a
+    # cancelled lesson whose hold Airwallex's own message had already recorded as let go (dropped):
+    # the outcome is the same whoever noticed first.
     def call
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
       lost = @lesson.card_payments.find_by(status: "held")
       return lost if lost && take(lost)
 
-      payment = hold_now || lost
+      payment = hold_now || lost || dropped
       take(payment) if payment&.held?
       payment
     end
@@ -87,6 +88,13 @@ module Payments
 
     def amount = @amount ||= Lessons::Payment.new(@lesson, now: @now).card_cents
     def hold_now = PlaceHold.new(@lesson, now: @now).call
+
+    # The hold of a cancelled lesson that was let go at or after its cancellation (as cancellations_owed
+    # reads it). Nil for a lesson that went ahead: its holds are let go for other reasons too.
+    def dropped
+      at = @lesson.cancellation&.cancelled_at
+      at && @lesson.card_payments.where(status: "released", settled_at: at..).order(:settled_at).last
+    end
 
     # False when Airwallex no longer has the hold: nothing was taken and it is recorded as let go.
     def take(payment)

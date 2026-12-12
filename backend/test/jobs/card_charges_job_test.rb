@@ -237,6 +237,22 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "a late cancellation whose hold Airwallex dropped, and said so, is recorded as unpaid when no card is left to try" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = late_cancellation_whose_hold_is_gone(fake)
+      # Airwallex's message arrives before the charge, and Sarah's card has been removed since.
+      Payments::Sync.new(late.card_payments.sole, now: t("2026-12-14 12:02")).call
+      sarah.payment_cards.update_all(status: "removed")
+
+      run_at("2026-12-14 12:05")
+      assert_equal %w[released], late.card_payments.pluck(:status)
+      assert_equal [ 8000 ], UnpaidCharge.where(lesson: late).pluck(:amount_cents)
+      assert_empty Payments::Charge.cancellations_owed, "once it is recorded as unpaid it isn't looked at again"
+      assert_empty fake.captured
+    end
+  end
+
   # A gap that is left open (docs/roadmap.md, "To fix"): nothing charges this one. It must not be
   # charged by this job months later, when nobody expects it.
   test "a late cancellation whose hold had been let go just before it was cancelled is not charged by a later run" do
