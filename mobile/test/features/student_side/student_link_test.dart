@@ -171,7 +171,7 @@ void main() {
     expect(find.text(line), findsOneWidget);
   });
 
-  testPhone('Accept opens the link on hicoach.app, Message the chat', (
+  testPhone('Accept opens the link on hicoach.app, Message the app\'s chat', (
     t,
   ) async {
     final sharing = FakeSharing();
@@ -179,15 +179,13 @@ void main() {
     await t.tap(_accept);
     await t.pumpAndSettle();
     expect(sharing.opened, [Uri.parse(_webUrl)]);
+    expect(_at(app), Routes.studentLink(_code));
     await t.tap(find.text('Message Daniel'));
     await t.pumpAndSettle();
-    expect(
-      sharing.opened.last,
-      Uri.parse('https://hicoach.app/chat/daniel-reyes'),
-    );
+    expect(sharing.opened, hasLength(1));
+    expect(_at(app), Routes.studentChat('daniel-reyes'));
     // Nothing was sent from the app.
     expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
-    expect(_at(app), Routes.studentLink(_code));
   });
 
   testPhone('Decline asks first, and "Keep it" changes nothing', (t) async {

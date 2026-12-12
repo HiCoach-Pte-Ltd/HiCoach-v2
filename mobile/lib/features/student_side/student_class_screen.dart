@@ -21,8 +21,8 @@ import 'student_providers.dart';
 /// A group class the family is in (spec, "The app's class page"), in every
 /// state the API gives, in hicoach.app's words and order: how it stands, a
 /// payment the bank wants approved, each place in line with its button, the
-/// class's details, joining (on hicoach.app for now), Message and each place
-/// that can be cancelled, which asks first.
+/// class's details, joining (on hicoach.app for now), Message (the app's chat
+/// with the coach) and each place that can be cancelled, which asks first.
 class StudentClassScreen extends ConsumerStatefulWidget {
   const StudentClassScreen({super.key, required this.id});
 
@@ -151,7 +151,8 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                   HcLessonAction(
                     icon: Symbols.chat_bubble_rounded,
                     label: page.messageLabel,
-                    onTap: () => _open(page.chatUrl),
+                    onTap: () =>
+                        context.push(Routes.studentChat(page.coachSlug)),
                   ),
                   for (final learner in page.learners)
                     HcLessonAction(

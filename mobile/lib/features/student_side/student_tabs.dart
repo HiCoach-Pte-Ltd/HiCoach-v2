@@ -12,11 +12,13 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../chat/chat_parts.dart' show ChatRow;
+import 'student_chat_controller.dart';
+import 'student_page.dart';
 
 // Messages and Account, the last two tabs of a student or parent
-// (docs/requirements.md, "Student screens in the phone app"). Their content
-// comes with pieces A8 and A9 of the student app plan; until then Messages
-// says where to find it.
+// (docs/requirements.md, "Student screens in the phone app"). Account's
+// content comes with piece A9 of the student app plan.
 
 /// A student screen with its tab lit.
 class _StudentTab extends StatelessWidget {
@@ -30,10 +32,7 @@ class _StudentTab extends StatelessWidget {
     backgroundColor: context.colors.paper2,
     // Each screen's top part covers the status bar itself.
     body: ListView(padding: EdgeInsets.zero, children: children),
-    bottomNavigationBar: HcStudentTabBar(
-      currentIndex: index,
-      onSelected: (i) => context.go(Routes.forStudentTab(i)),
-    ),
+    bottomNavigationBar: StudentTabBar(index),
   );
 }
 
@@ -76,33 +75,73 @@ class _Title extends StatelessWidget {
   }
 }
 
-class _NotHereYet extends StatelessWidget {
-  const _NotHereYet(this.title, this.text);
-
-  final String title;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(HiCoachShape.space20),
-    child: HcEmptyStateCard(title: title, text: text),
-  );
-}
-
-class StudentMessagesScreen extends StatelessWidget {
+/// The Messages tab (design/student, Messages; spec, "The student's chat in
+/// the app"): the person's chats, the latest first, each with the coach's
+/// photo, the last line, when and the unread count. Pulled down, it reads
+/// again.
+class StudentMessagesScreen extends ConsumerWidget {
   const StudentMessagesScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const _StudentTab(
-    index: 2,
-    children: [
-      _Title('Messages'),
-      _NotHereYet(
-        "Messages aren't in the app yet",
-        'Read and answer yours on hicoach.app.',
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final state = ref.watch(studentChatListProvider);
+    final list = state.value;
+    const padding = EdgeInsets.fromLTRB(
+      HiCoachShape.space20,
+      HiCoachShape.space16,
+      HiCoachShape.space20,
+      HiCoachShape.space32,
+    );
+    return Scaffold(
+      backgroundColor: c.paper2,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Title('Messages'),
+          Expanded(
+            child: StudentList(
+              onRefresh: () => ref.refresh(studentChatListProvider.future),
+              padding: padding,
+              children: [
+                if (list == null)
+                  StudentNotLoaded(
+                    state: state,
+                    failed: "Couldn't load your messages.",
+                    onRetry: () => ref.invalidate(studentChatListProvider),
+                  )
+                else if (list.chats.isEmpty)
+                  const HcEmptyStateCard(
+                    title: 'No messages yet',
+                    text:
+                        'To write to a coach, tap Message on one of your '
+                        'lessons or on their card on Home.',
+                  )
+                else
+                  HcList(
+                    children: [
+                      for (final chat in list.chats)
+                        ChatRow(
+                          key: ValueKey('chat-${chat.coach.slug}'),
+                          name: chat.coach.name,
+                          photoUrl: chat.coach.photoUrl,
+                          line: null,
+                          preview: chat.preview,
+                          when: chat.when,
+                          unread: chat.unread,
+                          onTap: () =>
+                              context.push(Routes.studentChat(chat.coach.slug)),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
-    ],
-  );
+      bottomNavigationBar: const StudentTabBar(HcStudentTabBar.messagesIndex),
+    );
+  }
 }
 
 /// Changing over to the coach side, and signing out.

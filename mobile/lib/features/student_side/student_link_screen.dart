@@ -124,7 +124,8 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
                   HcLessonAction(
                     icon: Symbols.chat_bubble_rounded,
                     label: link.messageLabel,
-                    onTap: () => _open(link.chatUrl),
+                    onTap: () =>
+                        context.push(Routes.studentChat(link.coachSlug)),
                   ),
                 ],
               ),

@@ -1425,6 +1425,17 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
   - A coach who opens their own chat address in the student side of the app gets "not found", as on their own booking page there. (hicoach.app tells them to answer in the coach app.)
   - The open chat screen asks for the chat again on each live signal, so it is counted on its own 120 requests a minute, as hicoach.app's open page is, apart from the 30 of everything else.
   - "unread" can't be a booking page address, since `/api/v1/student/chats/unread` is the unread number.
+- The student's chat screens in the app, built 12 Dec 2026 (piece A8; Recommended: Claude's choice, 12 Dec 2026, where the rules and the drawings are silent):
+  - "Message" opens the app's chat, not hicoach.app's: on the coach's card on Home, beside Book, as drawn; first in the row of actions on a lesson's page and a weekly request's page, as drawn; and "Message Daniel" on the page of a lesson the coach sent and on a class's page. A coach who can't be booked has no Message on Home, since their chat isn't found.
+  - With no chats, the Messages tab says "No messages yet" and "To write to a coach, tap Message on one of your lessons or on their card on Home."
+  - "Report or block" is a button at the top of the chat, as drawn, not under the messages as on hicoach.app. It shows once there is a chat.
+  - "Send a photo or video on WhatsApp" is a line under the box to write in, in place of the drawing's "+" button, so it says what it does.
+  - Without a WhatsApp number, the API's line shows in place of the box, with "Add your number on hicoach.app", which opens the chat page there.
+  - The app tells the server a chat is read when it opens and when a message from the coach or HiCoach arrives while it is open. The tab's number is the one the server gives back.
+  - While the live connection can't be made, the open chat asks for the chat every 20 seconds, as hicoach.app's page does. The coach app's chat is unchanged.
+  - A message refused because the chat changed meanwhile (blocked, no number, the coach switched off) shows the server's sentence, keeps what was typed, and reads the chat again.
+  - A lesson card's "Confirm" and "See the lesson" open the app's screen for the lesson link while the card has its code, else the link on hicoach.app. "Open booking page" opens the app's booking screen.
+  - A chat that can't be opened shows the server's sentence ("That chat isn't one of yours.") with "Try again".
 
 ### Payments: HiCoach as the coaches' business tool, 8 Dec 2026
 

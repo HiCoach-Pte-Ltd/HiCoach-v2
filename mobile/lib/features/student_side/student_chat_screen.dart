@@ -1,0 +1,360 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/sharing/sharing.dart';
+import '../chat/chat_models.dart';
+import '../chat/chat_parts.dart';
+import '../lesson/series_scope_sheet.dart' show showLessonSheet;
+import 'student_chat_controller.dart';
+import 'student_chat_models.dart';
+import 'student_page.dart' show refusalMessage;
+
+/// The chat with a coach (design/student, Chat; spec, "The student's chat in
+/// the app"), opened by the coach's address so it works before there is a
+/// chat. The coach's name, photo and reply time; the messages by day with
+/// "Seen", HiCoach's by name, and the cards; the box to write in, with the
+/// coach's WhatsApp chat for photos and videos under it; and "Report or
+/// block". Every sentence the API gives is shown as given. It updates by
+/// itself while open. The parts are the coach's chat's (chat_parts.dart).
+class StudentChatScreen extends ConsumerStatefulWidget {
+  const StudentChatScreen({super.key, required this.slug});
+
+  /// The coach's address.
+  final String slug;
+
+  @override
+  ConsumerState<StudentChatScreen> createState() => _StudentChatScreenState();
+}
+
+class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
+  final _text = TextEditingController();
+
+  /// A message is on its way: a second tap does nothing until it lands.
+  bool _sending = false;
+  bool _loadingEarlier = false;
+
+  /// A refusal, said above the box to write in.
+  String? _error;
+
+  StudentChatController get _chat =>
+      ref.read(studentChatProvider(widget.slug).notifier);
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _text.text.trim();
+    if (text.isEmpty || _sending) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await _chat.send(text);
+      if (mounted) _text.clear();
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      setState(() => _error = refusalMessage(e));
+      // Blocked, no number or the coach switched off meanwhile: show the chat
+      // as it now stands. What was typed stays.
+      if (e is ApiError && e.status == 409) await _chat.reload();
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _earlier() async {
+    setState(() => _loadingEarlier = true);
+    try {
+      await _chat.loadEarlier();
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      // The next try may read; nothing to show.
+    } finally {
+      if (mounted) setState(() => _loadingEarlier = false);
+    }
+  }
+
+  void _back() =>
+      context.canPop() ? context.pop() : context.go(Routes.studentMessages);
+
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _open(String? url, {String? failed}) async {
+    final uri = url == null ? null : Uri.tryParse(url);
+    if (uri == null) return;
+    final opened = await ref.read(sharingProvider).open(uri);
+    if (!opened && failed != null) _say(failed);
+  }
+
+  /// Runs something the API may refuse, showing its sentence above the box.
+  Future<void> _try(Future<void> Function() action) async {
+    setState(() => _error = null);
+    try {
+      await action();
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      setState(() => _error = refusalMessage(e));
+    }
+  }
+
+  Future<void> _menu(StudentChat chat) async {
+    final picked = await showLessonSheet<ChatMenu>(
+      context,
+      (_) => ChatMenuSheet(
+        firstName: chat.coach.firstName,
+        blockedByMe: chat.blocked == ChatBlock.byYou,
+      ),
+    );
+    if (!mounted) return;
+    switch (picked) {
+      case ChatMenu.report:
+        final notice = await showLessonSheet<String>(
+          context,
+          (_) => ChatReportSheet(onSend: _chat.report),
+        );
+        if (notice != null) _say(notice);
+      case ChatMenu.block:
+        final sure = await showLessonSheet<bool>(
+          context,
+          (_) => ChatBlockSheet(name: chat.coach.firstName),
+        );
+        if (sure ?? false) await _try(() => _chat.setBlocked(true));
+      case ChatMenu.unblock:
+        await _try(() => _chat.setBlocked(false));
+      case null:
+    }
+  }
+
+  /// A lesson card opens the app's own screen for its link while it has a
+  /// code, else the link on hicoach.app.
+  void _openLesson(ChatCard card) {
+    final code = card.code;
+    if (code != null) {
+      context.push(Routes.studentLink(code));
+    } else {
+      _open(card.webUrl ?? card.url);
+    }
+  }
+
+  /// What a card offers, as hicoach.app's chat page does: "Confirm" while a
+  /// lesson is open, "See the lesson" once it is confirmed, its status line
+  /// otherwise, and "Open booking page", which opens the app's booking screen.
+  Widget? _cardAction(StudentChat chat, ChatCard card) {
+    if (!card.lesson) {
+      return OutlinedButton(
+        onPressed: () => context.push(Routes.studentBook(chat.coach.slug)),
+        style: OutlinedButton.styleFrom(backgroundColor: context.colors.paper),
+        child: const Text('Open booking page'),
+      );
+    }
+    if (card.url == null) return null;
+    return switch (card.status) {
+      'open' => FilledButton(
+        onPressed: () => _openLesson(card),
+        child: const Text('Confirm'),
+      ),
+      'confirmed' => Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: () => _openLesson(card),
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HiCoachShape.space8,
+            ),
+          ),
+          child: const Text('See the lesson'),
+        ),
+      ),
+      _ => null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final provider = studentChatProvider(widget.slug);
+    final state = ref.watch(provider);
+    final chat = state.value;
+    final error = state.error;
+    final signedOut = error is ApiError && error.status == 401;
+
+    final Widget body;
+    if (chat != null) {
+      body = ChatMessageList(
+        messages: chat.messages,
+        hasEarlier: chat.earlier != null,
+        loadingEarlier: _loadingEarlier,
+        onEarlier: _earlier,
+        emptyLine: chat.emptyLine ?? '',
+        card: (card) =>
+            ChatCardView(card: card, action: _cardAction(chat, card)),
+      );
+    } else if (state.hasError && !signedOut) {
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(HiCoachShape.margin),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                // "That chat isn't one of yours." is the API's own.
+                error is ApiError && error.status >= 400
+                    ? error.message
+                    : "Couldn't load this chat.",
+                textAlign: TextAlign.center,
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+              const SizedBox(height: HiCoachShape.space16),
+              OutlinedButton(
+                onPressed: () => ref.invalidate(provider),
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      body = Center(
+        child: CircularProgressIndicator(
+          color: c.emerald700,
+          semanticsLabel: 'Loading',
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: c.paper2,
+      body: SafeArea(
+        child: Column(
+          children: [
+            ChatHeader(
+              name: chat?.coach.name,
+              photoUrl: chat?.coach.photoUrl,
+              line: chat?.replyLine,
+              onBack: _back,
+              // Nothing to report or block until there is a chat.
+              onMenu: chat?.conversationId == null ? null : () => _menu(chat!),
+            ),
+            Divider(color: c.line),
+            Expanded(child: body),
+            if (chat != null) _bottom(chat),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// In place of the box to write in: the blocked line, or why this login
+  /// can't write here with the way to fix it on hicoach.app.
+  Widget _bottom(StudentChat chat) {
+    final c = context.colors;
+    if (chat.blocked != null) {
+      return ChatBlockedNotice(
+        line: chat.blockedLine ?? '',
+        canUnblock: chat.blocked == ChatBlock.byYou,
+        error: _error,
+        onUnblock: () => _try(() => _chat.setBlocked(false)),
+      );
+    }
+    if (!chat.canWrite) {
+      return switch (chat.writeLine) {
+        null => const SizedBox.shrink(),
+        final line => _CantWrite(
+          line: line,
+          error: _error,
+          onOpen: () => _open(chat.webUrl),
+        ),
+      };
+    }
+    return ChatComposer(
+      side: ChatSide.student,
+      controller: _text,
+      sending: _sending,
+      error: _error,
+      onSend: _send,
+      onChanged: () => setState(() {}),
+      below: switch (chat.whatsappUrl) {
+        null => null,
+        final url => Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const ValueKey('chat-whatsapp'),
+            onPressed: () => _open(url, failed: "WhatsApp couldn't be opened."),
+            style: TextButton.styleFrom(foregroundColor: c.emerald700),
+            icon: const Icon(Symbols.photo_library_rounded, size: 20),
+            label: const Text('Send a photo or video on WhatsApp'),
+          ),
+        ),
+      },
+    );
+  }
+}
+
+/// The person can read the chat but not write in it here: the API's [line]
+/// ("Add your WhatsApp number on hicoach.app to send messages.") and a button
+/// to hicoach.app, which asks for the number and then opens the chat.
+class _CantWrite extends StatelessWidget {
+  const _CantWrite({
+    required this.line,
+    required this.error,
+    required this.onOpen,
+  });
+
+  final String line;
+  final String? error;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space16,
+        HiCoachShape.space12,
+        HiCoachShape.space16,
+        HiCoachShape.space12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          if (error case final error?)
+            Text(
+              error,
+              style: HiCoachText.caption.copyWith(
+                color: c.danger,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+          FilledButton(
+            key: const ValueKey('chat-open-web'),
+            onPressed: onOpen,
+            child: const Text('Add your number on hicoach.app'),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -127,8 +127,9 @@ class _Band extends StatelessWidget {
   }
 }
 
-/// A coach, with the credit the student has left with them, and Book. Message
-/// comes with piece A8 of the student app plan.
+/// A coach, with the credit the student has left with them, Book and Message.
+/// A coach who can't be booked has their line instead: their chat is closed
+/// too.
 class _Coach extends StatelessWidget {
   const _Coach(this.coach);
 
@@ -175,9 +176,38 @@ class _Coach extends StatelessWidget {
           if (coach.closedLine case final closed?)
             Text(closed, style: HiCoachText.label.copyWith(color: c.grey))
           else
-            FilledButton(
-              onPressed: () => context.push(Routes.studentBook(coach.slug)),
-              child: Text('Book', semanticsLabel: 'Book ${coach.name}'),
+            LayoutBuilder(
+              builder: (context, box) {
+                final book = FilledButton(
+                  onPressed: () => context.push(Routes.studentBook(coach.slug)),
+                  child: Text('Book', semanticsLabel: 'Book ${coach.name}'),
+                );
+                final message = OutlinedButton(
+                  onPressed: () => context.push(Routes.studentChat(coach.slug)),
+                  child: Text(
+                    'Message',
+                    semanticsLabel: 'Message ${coach.name}',
+                  ),
+                );
+                // Side by side, as drawn, while "Message" fits on one line
+                // in half the card; one above the other with larger text.
+                const gap = HiCoachShape.space8;
+                final least = MediaQuery.textScalerOf(context).scale(110);
+                if ((box.maxWidth - gap) / 2 < least) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: gap,
+                    children: [book, message],
+                  );
+                }
+                return Row(
+                  spacing: gap,
+                  children: [
+                    Expanded(child: book),
+                    Expanded(child: message),
+                  ],
+                );
+              },
             ),
         ],
       ),

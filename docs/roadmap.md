@@ -29,10 +29,10 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
 | Slice 5: packages and credits | Mostly built. Credit that arrives after booking is reserved at once for the lessons already booked (built 12 Dec) | PayNow; buying from the booking page; a coach who leaves; turning auto-renew on and off in the app (it is on hicoach.app) |
 | Slice 6: coach set-up | Built | The six coach tags, with slice 11 |
-| Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, with the custom time (merged and tried on the test site 12 Dec). The weekly request's page in the app built 12 Dec. Declining a lesson the coach sent built 12 Dec on the server and hicoach.app, and its screen in the app 12 Dec (Accept still opens hicoach.app; declining tried on the test site in the published app 12 Dec). A group class's page for the app, with cancelling a place and leaving the waiting list, built on the server 12 Dec (joining still opens hicoach.app), and its screen in the app 12 Dec. The student's chat for the app (A8) built on the server 12 Dec; the screens are next | The student app's pieces A5 and A7 to A10 (A7 still has buying a package, joining a class in the app and accepting in the app; A8 has its screens), then links that open the app |
+| Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, with the custom time (merged and tried on the test site 12 Dec). The weekly request's page in the app built 12 Dec. Declining a lesson the coach sent built 12 Dec on the server and hicoach.app, and its screen in the app 12 Dec (Accept still opens hicoach.app; declining tried on the test site in the published app 12 Dec). A group class's page for the app, with cancelling a place and leaving the waiting list, built on the server 12 Dec (joining still opens hicoach.app), and its screen in the app 12 Dec. The student's chat for the app (A8) built on the server 12 Dec and tried on the test site 12 Dec through the API as Lisa and Daniel: the list, the unread number, sending, Daniel's answer, Seen, report and block refusals, block and unblock. Its screens in the app (the Messages tab and the chat) built 12 Dec, not tried on the test site yet | The student app's pieces A5, A7, A9 and A10 (A7 still has buying a package, joining a class in the app and accepting in the app), then links that open the app |
 | Slice 8: notifications | Part built | Built: the pop-up inside the app, urgent reminders by email, price rises by email. Left: everything that reaches a closed phone |
 | Slice 9: calendars | Google built | Apple Calendar through the phone |
-| Slice 10: chat | Built for coaches and on hicoach.app. The student's chat for the app (A8): the server is built (12 Dec); the screens are next | The student's chat screens in the app (A8) |
+| Slice 10: chat | Built for coaches and on hicoach.app. The student's chat for the app (A8): the server built and tried on the test site 12 Dec through the API as Lisa and Daniel (the list, the unread number, sending, Daniel's answer, Seen, report and block refusals, block and unblock); the screens built 12 Dec, not tried on the test site yet | Trying the student's chat screens on the test site |
 | Slice 11: find a coach | Not started | All of it |
 | Slice 12: coach insights | Built | One question for Joshua (student no-shows) |
 | Slice 13: admin panel | Mostly built | Promo codes, banners and settings (with slice 11); removing a coach |
@@ -173,7 +173,7 @@ Smaller, found while building:
 - **Slice 7, the student app** (`docs/superpowers/plans/2026-12-11-student-app.md`), in order: A5 the
   card; A6 booking; A7 what the coach sends (a group class's page and its screen in the app are built, 12 Dec;
   left are buying a package, joining a class in the app and accepting in the app); A8 messages (the server is
-  built, 12 Dec; the screens are next); A9 Account;
+  built and tried on the test site, 12 Dec; the screens are built, 12 Dec, not tried on the test site yet); A9 Account;
   A10 when something goes wrong. Then links that open the app, and Android's install referrer.
 - **Slice 8:** push notifications, the alarm when the app is closed (on silent it shows with no sound), the
   reminder schedule, the coach's daily briefing, the student's lesson reminder, and the settings screen.
@@ -377,6 +377,17 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - A coach opening their own chat address in the student side gets "not found", as on their own booking page there.
   - The open chat screen gets 120 requests a minute of its own, as hicoach.app's open chat page has.
   - "unread" is no longer allowed as a booking page address.
+- 12 Dec 2026: the student's chat screens in the app (spec, "Chat, 8 Dec 2026", "The student's chat screens in the app"; each is Recommended: Claude's choice).
+  - "Message" opens the app's chat from Home's coach card (beside Book, as drawn), a lesson's page and a weekly request's page (first in the row of actions, as drawn), and "Message Daniel" from a lesson the coach sent and a class's page. A coach who can't be booked has no Message on Home, as their chat isn't found.
+  - With no chats, Messages says "No messages yet" and "To write to a coach, tap Message on one of your lessons or on their card on Home."
+  - "Report or block" is at the top of the chat, as drawn, not under the messages as on hicoach.app, once there is a chat.
+  - "Send a photo or video on WhatsApp" is a line under the box to write in, not the drawing's "+" button.
+  - Without a WhatsApp number the API's line shows in place of the box, with "Add your number on hicoach.app".
+  - The chat is marked read when it opens and when the coach's or HiCoach's message arrives while it is open; the tab shows the server's number.
+  - While the live connection can't be made, the open chat asks every 20 seconds, as hicoach.app does. The coach app is unchanged.
+  - A message refused because the chat changed meanwhile keeps what was typed, says the server's sentence and reads the chat again.
+  - "Confirm" and "See the lesson" open the app's screen for the lesson link when the card has its code, else hicoach.app; "Open booking page" opens the app's booking screen.
+  - A chat that can't be opened says the server's sentence with "Try again".
 
 ### Not tried for real yet
 

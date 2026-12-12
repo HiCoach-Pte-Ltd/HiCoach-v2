@@ -123,10 +123,11 @@ class RequestsAlarmClosed extends Notifier<Set<String>?> {
   void open() => state = null;
 }
 
-/// How many chat messages the coach hasn't read, as the API last said (Home
-/// and the Messages tab carry it; reading a chat answers with the new number).
-/// Lives for the whole session so the Messages tab's badge is the same on
-/// every tab; the app never counts it.
+/// How many chat messages the signed-in person hasn't read, as the API last
+/// said (Home and the Messages tab carry it, on the coach's side and the
+/// student's; reading a chat answers with the new number). Lives for the
+/// whole session so the Messages tab's badge is the same on every tab; the
+/// app never counts it.
 final unreadMessagesProvider = NotifierProvider<UnreadMessages, int>(
   UnreadMessages.new,
 );
@@ -141,13 +142,19 @@ class UnreadMessages extends Notifier<int> {
 
   void set(int count) => state = count;
 
-  /// Asks the API again: the app has come back to the front. A failure keeps
-  /// the last number.
+  /// Asks the API again, for the side in use: the app has come back to the
+  /// front. A failure keeps the last number.
   Future<void> refresh() async {
+    final session = ref.read(sessionControllerProvider);
+    final student = session is SignedIn && session.side == Side.student;
     try {
       final answer = await ref
           .read(apiClientProvider)
-          .get('/api/v1/coach/conversations/unread');
+          .get(
+            student
+                ? '/api/v1/student/chats/unread'
+                : '/api/v1/coach/conversations/unread',
+          );
       final count = answer['unread'];
       if (ref.mounted && count is int && count >= 0) state = count;
     } on ApiError {

@@ -11,7 +11,6 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/segmented_control.dart';
-import '../../core/widgets/tab_bar.dart';
 import 'agenda_card.dart';
 import 'student_models.dart';
 import 'student_page.dart';
@@ -78,10 +77,7 @@ class _StudentLessonsScreenState extends State<StudentLessonsScreen> {
         ],
       ),
     ),
-    bottomNavigationBar: HcStudentTabBar(
-      currentIndex: 1,
-      onSelected: (i) => context.go(Routes.forStudentTab(i)),
-    ),
+    bottomNavigationBar: const StudentTabBar(1),
   );
 }
 

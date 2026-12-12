@@ -94,6 +94,8 @@ class ChatCard {
     required this.statusLine,
     required this.lessonId,
     required this.url,
+    this.code,
+    this.webUrl,
   });
 
   /// A lesson card; false for the booking page card.
@@ -117,6 +119,15 @@ class ChatCard {
   final String? lessonId;
   final String? url;
 
+  /// The student's chat only: a lesson card's link code, which the app's own
+  /// screen for the link opens; null on a booking page card and once the
+  /// lesson is gone.
+  final String? code;
+
+  /// The student's chat only: the lesson link or the booking page on
+  /// hicoach.app.
+  final String? webUrl;
+
   factory ChatCard.fromJson(Map<String, dynamic> j) {
     final kind = jsonString(j, 'kind');
     if (kind != 'lesson' && kind != 'booking_page') {
@@ -134,8 +145,24 @@ class ChatCard {
       statusLine: jsonOptString(j, 'status_line'),
       lessonId: jsonOptString(j, 'lesson_id'),
       url: jsonOptString(j, 'url'),
+      // The coach's chat has neither.
+      code: j.containsKey('code') ? jsonOptString(j, 'code') : null,
+      webUrl: j.containsKey('web_url') ? jsonOptString(j, 'web_url') : null,
     );
   }
+}
+
+/// The latest page of a chat ([fresh]) with the earlier messages already
+/// shown before it kept in front, or null when the latest page stands alone
+/// (it starts where [shown] does, or after a gap).
+List<ChatMessage>? keepEarlier(
+  List<ChatMessage> shown,
+  List<ChatMessage> fresh,
+) {
+  if (fresh.isEmpty) return null;
+  final at = shown.indexWhere((m) => m.id == fresh.first.id);
+  if (at <= 0) return null;
+  return [...shown.take(at), ...fresh];
 }
 
 /// One message on the chat screen.
@@ -242,16 +269,11 @@ class ChatThread {
 
   /// As the API now has it ([fresh], the latest page), with the earlier
   /// messages already loaded kept in front.
-  ChatThread refreshedWith(ChatThread fresh) {
-    if (fresh.messages.isEmpty) return fresh;
-    final at = messages.indexWhere((m) => m.id == fresh.messages.first.id);
-    // The latest page starts where these do, or after a gap: it stands alone.
-    if (at <= 0) return fresh;
-    return fresh._with(
-      messages: [...messages.take(at), ...fresh.messages],
-      earlier: earlier,
-    );
-  }
+  ChatThread refreshedWith(ChatThread fresh) =>
+      switch (keepEarlier(messages, fresh.messages)) {
+        null => fresh,
+        final all => fresh._with(messages: all, earlier: earlier),
+      };
 
   /// With an [older] page put in front.
   ChatThread withEarlier(ChatThread older) =>
