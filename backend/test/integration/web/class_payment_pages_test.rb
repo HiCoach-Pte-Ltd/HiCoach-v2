@@ -75,7 +75,9 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_match %r{\A/account/pay/class/}, page.path
         follow_redirect!
         assert_response :ok
-        assert_includes shown, "Beginners' clinic with Daniel Reyes"
+        # The Ink band: the page's name, then the coach and the class under it.
+        assert_select "header.web-head h1", "Approve your payment"
+        assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
         assert_includes shown, "S$60 is held on your card, not taken. It is the most this place can cost."
 
         first = approve_on(fake, page.path)

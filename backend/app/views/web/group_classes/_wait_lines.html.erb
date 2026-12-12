@@ -1,7 +1,9 @@
 <%# What joining the waiting list means. %>
-<div class="web-note">
-  <p class="web-note-label">How the waiting list works</p>
-  <% @page.wait_lines.each do |line| %>
-    <p><%= line %></p>
-  <% end %>
+<div class="web-notes">
+  <div class="web-notes-item web-class-note">
+    <p class="web-notes-label">How the waiting list works</p>
+    <% @page.wait_lines.each do |line| %>
+      <p><%= line %></p>
+    <% end %>
+  </div>
 </div>

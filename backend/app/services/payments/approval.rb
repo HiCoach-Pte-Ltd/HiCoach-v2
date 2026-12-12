@@ -15,6 +15,8 @@ module Payments
   # - :unpaid  a lesson that went ahead, or a late cancellation, that is still unpaid, which the
   #            approval pays.
   class Approval
+    include PageBand
+
     attr_reader :lesson
 
     def initialize(lesson, user, now:)
@@ -47,6 +49,35 @@ module Payments
 
     # The lesson's hold was lost close to it, and paying here holds the money again (LostHold).
     def hold_lost? = reason == :hold && @lesson.lost_hold.present?
+
+    # The page's words, so the view works none out.
+    def title = hold_lost? ? "Fix your payment" : "Approve your payment"
+    def when_line = Copy.day_time(occasion.starts_at)
+    def button_label = hold_lost? ? "Enter card details" : "Approve with your bank"
+
+    def money_line
+      money = Copy.money(amount_cents)
+      if reason == :unpaid
+        "This #{noun} isn't paid for yet. Pay for it here, and your bank can approve the payment with you. #{money} is taken from your card."
+      elsif hold_lost?
+        "We can't hold the payment for this lesson any more. Use a different card here, or try yours again. " \
+          "#{money} is held, not taken. It is charged when the lesson ends."
+      else
+        rest = if noun == "class"
+          "It is the most this place can cost. When the class ends you pay the price for the number of students in it, " \
+            "and the rest goes back to your card."
+        else
+          "It is charged when the lesson ends."
+        end
+        "Your bank wants to approve this payment with you. #{money} is held on your card, not taken. #{rest}"
+      end
+    end
+
+    def deadline_line
+      return unless approve_by
+
+      "Approve it by #{Copy.day_time(approve_by)}, or the #{noun == "class" ? "place is given up" : "lesson is cancelled"}."
+    end
 
     # What Airwallex's form in the browser needs. An earlier payment for the lesson that is still
     # waiting is let go first, so the price is never asked for twice. Raises Requests::Refused

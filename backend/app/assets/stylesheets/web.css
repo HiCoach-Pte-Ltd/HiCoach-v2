@@ -1069,3 +1069,40 @@ button.web-keep:hover { text-decoration: underline; }
 .web-ask .web-field input, .web-ask .web-field select { color: var(--ink); }
 /* "Renew automatically" is a row of the buy box, not a box of its own inside it. */
 .web-box .web-toggle { min-height: 48px; padding: 0; border: 0; }
+
+/* =============================================================================
+   A group class's page, the payment page and Your card (design/student, Card, Card-none, Card-owed; the app's
+   class screen): the frame of a lesson link, with the parts below where nothing above fits.
+   ============================================================================= */
+/* A note's sentences (the prices, the waiting list, paying monthly) 8 apart under its grey name. */
+.web-class-note { gap: var(--space-2); }
+.web-class-note p:not(.web-notes-label) { overflow-wrap: anywhere; }
+/* "Add a child" and "Add someone else to the waiting list": a row that opens the fields under it, its arrow
+   turning as it opens. */
+.web-who-children > summary, .web-class-more > summary {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 48px;
+  color: var(--emerald-700); font: 600 14px/20px var(--font-body); list-style: none; cursor: pointer;
+}
+.web-who-children > summary::-webkit-details-marker, .web-class-more > summary::-webkit-details-marker { display: none; }
+.web-who-children[open] > summary .web-icon, .web-class-more[open] > summary .web-icon { transform: rotate(180deg); }
+.web-who-children { border-top: 1px solid var(--line); }
+.web-who-fields { display: flex; flex-direction: column; gap: var(--space-4); padding-bottom: var(--space-2); }
+.web-class-more > summary {
+  justify-content: center; padding: 0 var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md);
+}
+.web-class-more > summary:hover { border-color: var(--grey); }
+.web-class-more-body { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
+/* Cancelling a place is a tile that opens a pop-up, so it is a button drawn as the tiles are. The pop-ups sit
+   in the page's column but open in the middle of the screen. */
+button.web-action { cursor: pointer; }
+.web-detail > [popover] { margin: auto; }
+/* The approve link in the amber box reads in Amber Deep, underlined so it shows as a link. */
+.web-ask a:not(.web-button) { color: var(--amber-deep); font-weight: 600; text-decoration: underline; }
+/* The card as the drawing's one fact row: its name in Ink beside the card icon, when it expires at the right. */
+.web-card-fact dt { color: var(--ink); }
+/* At large text a fact's value goes under its name rather than breaking inside a word ("Kallan g Tenni s"). */
+.web-fact { flex-wrap: wrap; }
+.web-fact dd { margin-left: auto; overflow-wrap: break-word; }
+.web-card-page .web-card-form, .web-box .web-card-form { margin: 0; }
+/* Once Airwallex's form is drawn the page's script hides the button that opened it. */
+.web-detail .web-button[hidden] { display: none; }

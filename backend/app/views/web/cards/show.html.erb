@@ -1,19 +1,26 @@
 <% content_for :title, "Your card · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<section class="web-card">
-  <h1 class="web-title">Your card</h1>
+<%# design/student, Card, Card-none and Card-owed: the Ink band with the way back (to the booking that sent the
+    person here, else Account), then what is owed in the amber box with Pay now, the card as a fact row, and
+    the button that opens Airwallex's card form (the script below is unchanged). %>
+<%= render "web/shared/head", title: "Your card", sheet: false,
+      **(current_user ? { back_path: @return_to || "/account", back_label: @return_to ? "Back to your booking" : "Account" } : {}) %>
 
+<div class="web-detail web-card-page">
   <% if current_user.nil? %>
-    <p class="web-intro">Lessons are paid by card. Sign in to add yours.</p>
-    <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/account/card" %>
+    <p>Lessons are paid by card. Sign in to add yours.</p>
+    <div class="web-sign-in-box">
+      <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/account/card" %>
+    </div>
   <% else %>
-    <% if flash[:card_paid] %><p class="web-intro" role="status"><%= flash[:card_paid] %></p><% end %>
     <% if flash[:card_error] %><p class="web-error" role="alert"><%= flash[:card_error] %></p><% end %>
+    <% if flash[:card_paid] %><p class="web-notice" role="status"><%= flash[:card_paid] %></p><% end %>
     <% if @owed.any? %>
-      <div class="web-form">
+      <section class="web-ask" aria-labelledby="card-owed">
+        <h2 class="web-box-title" id="card-owed"><%= @page.owed_title %></h2>
         <% @owed.each do |charge| %>
-          <p class="web-error" role="alert"><%= Copy.money(charge.amount_cents) %> for your <%= charge.noun %> on
-            <%= Copy.day_time(charge.occasion.starts_at) %> isn't paid: <%= charge.why %>.
+          <p><%= @page.line(charge) %>
             <% if charge.reason == "needs_approval" %>
               <a href="<%= approval_path(charge.subject, return_to: "/account/card") %>">Approve it with your bank</a>
             <% end %></p>
@@ -23,36 +30,34 @@
             different card: it is taken from the card you add.</p>
           <%= form_with url: "/account/card/pay", method: :post do %>
             <% if @return_to %><input type="hidden" name="return_to" value="<%= @return_to %>"><% end %>
-            <button type="submit" class="web-button">Pay <%= Copy.money(@owed.sum(&:amount_cents)) %> now</button>
+            <button type="submit" class="web-button"><%= @page.pay_button %></button>
           <% end %>
         <% else %>
           <p class="web-hint">You can't book another lesson until this is paid. It is taken from the card you add.</p>
         <% end %>
-      </div>
+      </section>
     <% end %>
 
     <% if @card %>
-      <dl class="web-rows">
-        <div class="web-row"><dt>Card</dt><dd><%= @card.label %></dd></div>
-        <div class="web-row"><dt>Expires</dt><dd><%= @card.expiry_label %></dd></div>
+      <dl class="web-facts">
+        <div class="web-fact web-card-fact">
+          <dt><%= icon(:card) %><%= @card.label %></dt>
+          <dd>Expires <%= @card.expiry_label %></dd>
+        </div>
       </dl>
       <% if @expired %>
         <p class="web-error" role="alert">This card has expired. Add a new one to keep booking lessons.</p>
       <% end %>
     <% else %>
-      <p class="web-intro">Lessons are paid by card. Add yours once and it is used for every lesson you book.</p>
+      <p>Lessons are paid by card. Add yours once and it is used for every lesson you book.</p>
     <% end %>
 
     <p class="web-error" id="card-error" role="alert" hidden></p>
     <div id="card-form" class="web-card-form" hidden></div>
     <button type="button" class="web-button<%= " web-button-secondary" if @card && !@expired %>" id="card-start"
             data-busy="Opening the card form" data-return="<%= @return_to %>"><%= @card ? "Use a different card" : "Add a card" %></button>
-    <p class="web-hint web-center"><% if @owed.empty? %>Nothing is taken when you add a card. <% end %>Your card details go straight to Airwallex, the
+    <p class="web-hint"><% if @owed.empty? %>Nothing is taken when you add a card. <% end %>Your card details go straight to Airwallex, the
       payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken.</p>
-
-    <% if @return_to %>
-      <p class="web-center web-card-back"><a href="<%= @return_to %>">Back to your booking</a></p>
-    <% end %>
 
     <script>
       (function () {
@@ -136,4 +141,4 @@
       })();
     </script>
   <% end %>
-</section>
+</div>

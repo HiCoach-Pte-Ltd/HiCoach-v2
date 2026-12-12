@@ -1,63 +1,84 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
 
-<section class="web-card">
-  <div class="web-coach">
-    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name %>
-    <span class="web-coach-name"><%= @page.coach_name %></span>
-  </div>
+<%# The frame of a lesson link (there is no drawing of this page; the app's class screen has the same parts): the
+    class's name in the Ink band while it can be joined, else what happened to it, with the way back to Lessons
+    for someone signed in and "Booked" or "Cancelled" in a chip, the coach's photo and name under it. Then a
+    refusal first, the page's lines, payments that need the person in amber, the facts as rows, the prices, and
+    the join or waiting list form in a Paper box; Message and cancelling a place as the app's tiles. %>
+<%= render "web/shared/head", title: @page.band_title, sheet: false, page: @page,
+      **(current_user ? { back_path: "/lessons", back_label: "Lessons" } : {}),
+      **({ joined: { tone: :booked, word: "Booked" }, cancelled: { tone: :cancelled, word: "Cancelled" } }[state] || {}) %>
 
-  <% if state == :joined %>
-    <p class="web-label-strong web-label-done">Booked</p>
+<div class="web-detail">
+  <% [ flash[:leave_error], flash[:join_error] ].compact.each do |refusal| %>
+    <p class="web-error" role="alert"><%= refusal %></p>
   <% end %>
-  <h1 class="web-title"><%= @page.title %></h1>
-  <% if flash[:left_notice] %>
-    <p class="web-notice" role="status"><%= flash[:left_notice] %></p>
-  <% end %>
-  <% if flash[:wait_notice] %>
-    <p class="web-notice" role="status"><%= flash[:wait_notice] %></p>
-  <% end %>
-  <% if flash[:leave_error] %>
-    <p class="web-error web-notice-error" role="alert"><%= flash[:leave_error] %></p>
-  <% end %>
-  <% if @page.intro %>
-    <p class="web-intro"><%= @page.intro %></p>
+  <% [ flash[:left_notice], flash[:wait_notice] ].compact.each do |notice| %>
+    <p class="web-notice" role="status"><%= notice %></p>
   <% end %>
 
-  <% @page.my_wait_rows.each do |row| %>
-    <div class="web-notice web-wait">
-      <p><%= row.line %></p>
-      <%= form_with url: "/g/#{@group_class.shared_code}/stop_waiting", method: :post do %>
-        <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
-        <button type="submit" class="web-link-button"><%= row.button %></button>
+  <% lines = [ @page.intro, @page.weather_line, *@page.month_lines, *@page.given_lines, *@page.late_lines ].compact %>
+  <% if lines.any? || @page.other_weeks.any? %>
+    <div class="web-lines">
+      <% lines.each do |line| %>
+        <p><%= line %></p>
+      <% end %>
+      <% @page.other_weeks.each do |line, week_path| %>
+        <p><%= line %> <a href="<%= week_path %>">See that class</a></p>
       <% end %>
     </div>
   <% end %>
-  <% @page.other_weeks.each do |line, week_path| %>
-    <p class="web-notice"><%= line %> <a href="<%= week_path %>">See that class</a></p>
-  <% end %>
 
-  <% [ @page.weather_line, *@page.month_lines, *@page.given_lines, *@page.late_lines ].compact.each do |line| %>
-    <p class="web-notice"><%= line %></p>
+  <% @page.my_wait_rows.each do |row| %>
+    <div class="web-box">
+      <p class="web-box-lead"><%= row.line %></p>
+      <%= form_with url: "/g/#{@group_class.shared_code}/stop_waiting", method: :post do %>
+        <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
+        <button type="submit" class="web-button web-button-secondary"><%= row.button %></button>
+      <% end %>
+    </div>
   <% end %>
 
   <% @page.waiting_for_bank.each do |waiting| %>
-    <div class="web-form">
-      <p class="web-error" role="alert"><%= waiting.line %></p>
+    <div class="web-ask">
+      <p class="web-box-lead"><%= waiting.line %></p>
       <a class="web-button" href="<%= "#{waiting.path}?#{{ return_to: request.path }.to_query}" %>"><%= waiting.button %></a>
+    </div>
+  <% end %>
+
+  <% if @page.details? %>
+    <% if @page.description %>
+      <p><%= @page.description %></p>
+    <% end %>
+    <%= render "web/home/facts", rows: @page.rows, notes: [], maps_url: Places.maps_url(@group_class) %>
+    <div class="web-notes">
+      <div class="web-notes-item web-class-note">
+        <p class="web-notes-label">What each student pays</p>
+        <% [ *@page.price_lines, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact.each do |line| %>
+          <p><%= line %></p>
+        <% end %>
+      </div>
+      <% if @page.prerequisite %>
+        <div class="web-notes-item web-class-note">
+          <p class="web-notes-label">Before you join</p>
+          <p><%= @page.prerequisite %></p>
+        </div>
+      <% end %>
     </div>
   <% end %>
 
   <% if (invite = @page.invite) %>
     <%# Invite a friend: the button opens a pop-up with the class and the ways to send its link. Copy
         and the phone's own share sheet need script, so they show only where the browser has them. %>
-    <div class="web-note web-invite" id="class-invite">
-      <p class="web-note-label">Bring a friend</p>
+    <section class="web-box web-invite" id="class-invite" aria-labelledby="class-invite-title">
+      <h2 class="web-box-title" id="class-invite-title">Bring a friend</h2>
       <p><%= invite.line %></p>
       <button type="button" class="web-button web-button-secondary" popovertarget="invite-friend">Invite a friend</button>
-    </div>
-    <div id="invite-friend" popover class="web-popover" aria-label="Invite a friend">
-      <p class="web-popover-title">Invite a friend</p>
+    </section>
+    <div id="invite-friend" popover class="web-popover" aria-labelledby="invite-friend-title">
+      <h2 class="web-popover-title" id="invite-friend-title">Invite a friend</h2>
       <p class="web-invite-class"><%= invite.heading %></p>
       <p class="web-hint"><%= invite.summary %></p>
       <p class="web-invite-message"><%= invite.message %></p>
@@ -94,129 +115,65 @@
     </script>
   <% end %>
 
-  <% if @page.details? %>
-    <% if @page.description %>
-      <p class="web-intro"><%= @page.description %></p>
-    <% end %>
-    <dl class="web-rows">
-      <% @page.rows.each do |label, value| %>
-        <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
-      <% end %>
-    </dl>
-    <div class="web-note">
-      <p class="web-note-label">What each student pays</p>
-      <% @page.price_lines.each do |line| %>
-        <p><%= line %></p>
-      <% end %>
-      <% if @page.distance_line %>
-        <p><%= @page.distance_line %></p>
-      <% end %>
-      <p><%= @page.price_note %></p>
-      <% if @page.minimum_line %>
-        <p><%= @page.minimum_line %></p>
-      <% end %>
-      <% if @page.cancel_line %>
-        <p><%= @page.cancel_line %></p>
-      <% end %>
-    </div>
-    <% if @page.prerequisite %>
-      <div class="web-note">
-        <p class="web-note-label">Before you join</p>
-        <p><%= @page.prerequisite %></p>
-      </div>
-    <% end %>
-  <% end %>
-
   <% if @page.can_join? %>
-    <% if current_user && @page.owes? %>
-      <div class="web-form">
+    <% if current_user.nil? %>
+      <div class="web-sign-in-box">
+        <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.path %>
+      </div>
+    <% elsif @page.owes? %>
+      <div class="web-box">
         <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you join.</p>
         <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>
       </div>
-    <% elsif current_user && @page.card_missing? %>
-      <div class="web-form">
-        <% if flash[:join_error] %>
-          <p class="web-error" role="alert"><%= flash[:join_error] %></p>
-        <% end %>
+    <% elsif @page.card_missing? %>
+      <div class="web-box">
+        <p class="web-money">Classes are paid by card. Nothing is taken when you add it.</p>
         <a class="web-button" href="<%= @page.card_page %>">Add a card to join</a>
-        <p class="web-hint web-center">Classes are paid by card. Nothing is taken when you add it.</p>
       </div>
-    <% elsif current_user %>
-      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-form" do %>
-        <% if flash[:join_error] %>
-          <p class="web-error" role="alert"><%= flash[:join_error] %></p>
-        <% end %>
+    <% else %>
+      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form" do %>
         <%= render "who", label: "Who is joining?", myself: @page.myself_ticked? %>
+        <%= render "pay_choice" if @page.pay_choice? %>
+        <% if @page.weekly_line %>
+          <p class="web-money"><%= @page.weekly_line %></p>
+        <% end %>
+        <% unless @page.pay_choice? %>
+          <p class="web-money"><%= @page.payment_line %></p>
+        <% end %>
         <% if @page.card && Payments.on? %>
           <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
-        <%= render "pay_choice" if @page.pay_choice? %>
         <button type="submit" class="web-button"><%= @page.join_button %></button>
-        <% if @page.weekly_line %>
-          <p class="web-hint web-center"><%= @page.weekly_line %></p>
-        <% end %>
-        <% unless @page.pay_choice? %>
-          <p class="web-hint web-center"><%= @page.payment_line %></p>
-        <% end %>
       <% end %>
-    <% else %>
-      <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.path %>
     <% end %>
   <% elsif @page.can_wait? %>
     <% if current_user.nil? %>
       <%= render "wait_lines" %>
-      <%= render "web/shared/sign_in", heading: "Sign in to join the waiting list", return_to: request.path %>
+      <div class="web-sign-in-box">
+        <%= render "web/shared/sign_in", heading: "Sign in to join the waiting list", return_to: request.path %>
+      </div>
     <% elsif state == :full %>
       <%= render "wait" %>
     <% else %>
-      <details class="web-more" <%= "open" if flash[:join_error] %>>
-        <summary><%= GroupClasses::Page::WAIT_OTHERS_BUTTON %></summary>
-        <%= render "wait" %>
+      <details class="web-class-more" <%= "open" if flash[:join_error] %>>
+        <summary><span><%= GroupClasses::Page::WAIT_OTHERS_BUTTON %></span><%= icon(:expand) %></summary>
+        <div class="web-class-more-body"><%= render "wait" %></div>
       </details>
     <% end %>
   <% end %>
 
   <% @page.switches.each do |switch| %>
     <%# Changing from paying for each class to paying monthly: the pop-up says what is paid now. %>
-    <div class="web-leave">
-      <button type="button" class="web-link-button" popovertarget="monthly-<%= switch.id %>"><%= switch.button %></button>
-      <div id="monthly-<%= switch.id %>" popover class="web-popover" aria-label="<%= switch.button %>">
-        <p class="web-popover-title"><%= switch.title %></p>
-        <p class="web-intro"><%= switch.line %></p>
-        <%= render "month_notes" %>
-        <%= form_with url: "/g/#{@group_class.shared_code}/pay_monthly", method: :post, class: "web-form" do %>
-          <%= hidden_field_tag :learner_id, switch.id, id: nil %>
-          <button type="submit" class="web-button">Pay monthly</button>
-        <% end %>
-        <button type="button" class="web-link-button web-popover-close" popovertarget="monthly-<%= switch.id %>" popovertargetaction="hide">Keep paying for each class</button>
-      </div>
-    </div>
-  <% end %>
-
-  <% if state == :joined && @page.my_learners.any? %>
-    <%# Cancelling a place: the button opens a pop-up that asks first (HTML popover, no script). %>
-    <div class="web-leave">
-      <% @page.my_learners.each do |learner| %>
-        <button type="button" class="web-link-button" popovertarget="leave-<%= learner.id %>"><%= learner.button %></button>
-        <div id="leave-<%= learner.id %>" popover class="web-popover" aria-label="<%= learner.button %>">
-          <p class="web-popover-title"><%= learner.question %></p>
-          <% if learner.note %>
-            <p class="web-intro"><%= learner.note %></p>
-          <% end %>
-          <% if learner.cost %>
-            <p class="web-error"><%= learner.cost %></p>
-          <% end %>
-          <%= form_with url: "/g/#{@group_class.shared_code}/leave", method: :post, class: "web-form" do %>
-            <%= hidden_field_tag :learner_id, learner.id, id: nil %>
-            <% if @week %><%= hidden_field_tag :week, params[:week], id: nil %><% end %>
-            <% learner.choices.each_with_index do |(scope, label), i| %>
-              <button type="submit" name="scope" value="<%= scope %>" class="web-button <%= "web-button-secondary" unless i.zero? %>"><%= label %></button>
-            <% end %>
-          <% end %>
-          <button type="button" class="web-link-button web-popover-close" popovertarget="leave-<%= learner.id %>" popovertargetaction="hide"><%= @page.keep_button(learner) %></button>
-          <p class="web-hint web-center"><%= @page.leave_line(learner) %></p>
-        </div>
+    <button type="button" class="web-button web-button-secondary" popovertarget="monthly-<%= switch.id %>"><%= switch.button %></button>
+    <div id="monthly-<%= switch.id %>" popover class="web-popover" aria-labelledby="monthly-<%= switch.id %>-title">
+      <h2 class="web-popover-title" id="monthly-<%= switch.id %>-title"><%= switch.title %></h2>
+      <p class="web-intro"><%= switch.line %></p>
+      <%= render "month_notes" %>
+      <%= form_with url: "/g/#{@group_class.shared_code}/pay_monthly", method: :post, class: "web-form" do %>
+        <%= hidden_field_tag :learner_id, switch.id, id: nil %>
+        <button type="submit" class="web-button">Pay monthly</button>
       <% end %>
+      <button type="button" class="web-link-button web-popover-close" popovertarget="monthly-<%= switch.id %>" popovertargetaction="hide">Keep paying for each class</button>
     </div>
   <% end %>
 
@@ -224,4 +181,39 @@
     <a class="web-button" href="<%= @page.booking_page_url %>" rel="noreferrer">Go to <%= @page.coach_first_name %>'s booking page</a>
     <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
   <% end %>
-</section>
+
+  <%# Message and, with a place, cancelling it, as the app's action tiles (the coach's own page has neither
+      Message nor a place). Each Cancel opens a pop-up that asks first (HTML popover, no script). %>
+  <% leavers = state == :joined ? @page.my_learners : [] %>
+  <% coach_viewing = current_user && current_user.id == @page.coach.user_id %>
+  <% if !coach_viewing || leavers.any? %>
+    <div class="web-actions" role="group" aria-label="About this class">
+      <% unless coach_viewing %>
+        <a class="web-action" href="<%= @page.chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
+      <% end %>
+      <% leavers.each do |learner| %>
+        <button type="button" class="web-action web-action-danger" popovertarget="leave-<%= learner.id %>"><%= learner.button %><%= icon(:close) %></button>
+      <% end %>
+    </div>
+  <% end %>
+  <% leavers.each do |learner| %>
+    <div id="leave-<%= learner.id %>" popover class="web-popover" aria-labelledby="leave-<%= learner.id %>-title">
+      <h2 class="web-popover-title" id="leave-<%= learner.id %>-title"><%= learner.question %></h2>
+      <% if learner.note %>
+        <p class="web-intro"><%= learner.note %></p>
+      <% end %>
+      <% if learner.cost %>
+        <p class="web-error"><%= learner.cost %></p>
+      <% end %>
+      <%= form_with url: "/g/#{@group_class.shared_code}/leave", method: :post, class: "web-form" do %>
+        <%= hidden_field_tag :learner_id, learner.id, id: nil %>
+        <% if @week %><%= hidden_field_tag :week, params[:week], id: nil %><% end %>
+        <% learner.choices.each do |scope, label| %>
+          <button type="submit" name="scope" value="<%= scope %>" class="web-button web-button-danger"><%= label %></button>
+        <% end %>
+      <% end %>
+      <button type="button" class="web-link-button web-popover-close" popovertarget="leave-<%= learner.id %>" popovertargetaction="hide"><%= @page.keep_button(learner) %></button>
+      <p class="web-hint web-center"><%= @page.leave_line(learner) %></p>
+    </div>
+  <% end %>
+</div>
