@@ -136,7 +136,7 @@ module Web
       # A coach whose account is switched off is not found, by any address and before any forwarding.
       return not_found unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
       return if @coach
-      return redirect_to("/#{old.slug}", status: :moved_permanently) if request.get?
+      return redirect_to("/#{old.slug}", status: :moved_permanently) if request.get? || request.head?
 
       not_found
     end

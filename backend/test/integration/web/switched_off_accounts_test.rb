@@ -205,9 +205,9 @@ class WebSwitchedOffAccountsTest < ActionDispatch::IntegrationTest
   end
 
   test "a student's credit with a switched-off coach stays on their home, with words in place of Book and Message" do
-    CreditBatch.create!(payer: lisa, coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 180,
-                        added_at: now, expires_on: Date.new(2027, 10, 1))
     travel_to(now) do
+      CreditBatch.create!(payer: lisa, coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 180,
+                          added_at: now, expires_on: Date.new(2027, 10, 1))
       password_sign_in
       get "/home"
       assert_select ".web-coach-card", text: /3 h of tennis credit, expires 1 Oct 2027/
@@ -221,12 +221,12 @@ class WebSwitchedOffAccountsTest < ActionDispatch::IntegrationTest
   end
 
   test "a parent link from someone whose account is now switched off reads as ended, and nobody joins through it" do
-    invite = ParentLinks.create(lisa, learners(:chloe), now: now)
-    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse", whatsapp_number: "+6591239999")
-    page = "/parent/#{invite.display_code}"
-    switch_off(lisa)
-
     travel_to(now) do
+      invite = ParentLinks.create(lisa, learners(:chloe), now: now)
+      tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse", whatsapp_number: "+6591239999")
+      page = "/parent/#{invite.display_code}"
+      switch_off(lisa)
+
       get page
       assert_response :ok
       assert_select "h1", "This link can't be used"
