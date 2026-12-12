@@ -7,7 +7,7 @@ module Api
       # other id is "not found".
       class SkippedWeeksController < StudentController
         before_action :find_week
-        rescue_from(::Requests::Refused) { |e| render_error e.http_status, e.code, e.message }
+        rescue_from(::Requests::Refused) { |e| refused(e) }
 
         # GET /api/v1/student/skipped_weeks/:id
         def show
@@ -24,6 +24,14 @@ module Api
         end
 
         private
+
+        # A refusal for the card carries hicoach.app's card page, which comes back to this week, as booking's does.
+        def refused(error)
+          web_url = (card_url if %w[card_needed payment_owed].include?(error.code))
+          render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status
+        end
+
+        def card_url = WebAddress.url("account/card?return_to=#{::Student::SkippedWeekPage.path(@week)}")
 
         def find_week
           @week = ::SkippedWeeks.find(current_user, params[:id], now: Time.current)

@@ -164,7 +164,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
             ),
           ),
           if (sheet != null)
-            _Footer(
+            MoveFooter(
               keepLabel: sheet.keepLabel,
               button: sheet.button,
               onKeep: _sending ? null : _leave,
@@ -230,7 +230,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       if (sheet.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
       for (final day in sheet.days)
-        _Day(
+        MoveTimesDay(
           day: day,
           picked: _picked,
           onPick: _sending ? null : (value) => _pick(sheet, value),
@@ -295,13 +295,24 @@ class _Band extends StatelessWidget {
 
 /// "Sun 13 Dec" and its free times, three to a row (fewer with larger text).
 /// A time's note (the weeks a change to the weekly lesson leaves out) shows
-/// under the day once that time is picked, before anything is sent.
-class _Day extends StatelessWidget {
-  const _Day({required this.day, required this.picked, required this.onPick});
+/// under the day once that time is picked, before anything is sent. Also the
+/// times of a skipped week.
+class MoveTimesDay extends StatelessWidget {
+  const MoveTimesDay({
+    super.key,
+    required this.day,
+    required this.picked,
+    required this.onPick,
+    this.full = false,
+  });
 
   final MoveDay day;
   final List<String> picked;
   final ValueChanged<String>? onPick;
+
+  /// As many times are picked as the API takes: the others are off until one
+  /// is dropped.
+  final bool full;
 
   @override
   Widget build(BuildContext context) {
@@ -335,6 +346,8 @@ class _Day extends StatelessWidget {
                       time: slot.label,
                       state: picked.contains(slot.value)
                           ? SlotChipState.chosen
+                          : full
+                          ? SlotChipState.off
                           : SlotChipState.free,
                       semanticLabel: picked.contains(slot.value)
                           ? '${day.label}, ${slot.label}, chosen'
@@ -353,19 +366,23 @@ class _Day extends StatelessWidget {
   }
 }
 
-/// The API's button, and the way out without asking.
-class _Footer extends StatelessWidget {
-  const _Footer({
+/// The API's button, and the way out without asking. Also a skipped week's,
+/// with a [refusal] that belongs to no field above the button.
+class MoveFooter extends StatelessWidget {
+  const MoveFooter({
+    super.key,
     required this.keepLabel,
     required this.button,
     required this.onKeep,
     required this.onSend,
+    this.refusal,
   });
 
   final String keepLabel;
   final String? button;
   final VoidCallback? onKeep;
   final VoidCallback? onSend;
+  final String? refusal;
 
   @override
   Widget build(BuildContext context) {
@@ -388,6 +405,11 @@ class _Footer extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: HiCoachShape.space4,
             children: [
+              if (refusal case final refusal?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: HiCoachShape.space4),
+                  child: StudentRefusal(refusal),
+                ),
               if (button case final button?)
                 FilledButton(onPressed: onSend, child: Text(button)),
               TextButton(
