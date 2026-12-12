@@ -157,6 +157,11 @@ Smaller, found while building:
   another time for her skipped week, and the bank wants Lisa to approve the card hold, the app's answer
   sends Tom to the approval page for Lisa's card, with no line saying whose card it is
   (`LessonPage#approve_booking_line` is empty for someone who isn't the payer). Not tested yet. Found 12 Dec.
+- A note with a NUL character gives a server error, and a note sent as a list or an object is saved as
+  that text, on the pages and endpoints that pass the note straight on: booking a lesson, moving a
+  lesson, cancelling, and the coach's cancelling and group class forms (search the controllers for
+  `params[:note]`). Fixed for another time for a skipped week only (`Student::SkippedWeekPage.note_sent`,
+  12 Dec), where it was found. Found 12 Dec.
 - Fixed 12 Dec: one app test failed now and then when the whole suite ran
   (`mobile/test/features/lesson/disagreement_files_test.dart`, "a photo goes as a JPEG"). It stopped waiting
   once the photo's upload was asked for, but the photo's row appears only after the upload finishes, and it

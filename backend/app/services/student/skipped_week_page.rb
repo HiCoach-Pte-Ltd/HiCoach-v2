@@ -36,6 +36,12 @@ module Student
       end.uniq
     end
 
+    # The note as the form sends it: text only, without NUL characters (Postgres can't store them);
+    # anything that isn't text is no note.
+    def self.note_sent(value)
+      value.delete("\u0000") if value.is_a?(String)
+    end
+
     # What the lesson's page says once the request is sent.
     def self.sent_notice(lesson)
       coach = Copy.first_name(lesson.coach_profile.user.name)
