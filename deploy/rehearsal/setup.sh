@@ -18,10 +18,11 @@
 #   bash rehearsal.sh destroy   delete everything, after cutover (asks for a typed word)
 #
 # What it makes, all in Singapore (asia-southeast1), all named "rehearsal":
-#   - a private bucket for the encrypted backup file, emptied after 3 days whatever happens
+#   - a private bucket for the encrypted backup file. Google deletes anything left in it after
+#     about 3 days (it can be a day late)
 #   - an encryption key pair: the private half only in Secret Manager, the public half printed
 #   - a private network, and the Cloud SQL machine hicoach-rehearsal with no public address
-#   - the database v1_copy, the read-only login v1_reader and the login v2_rehearsal
+#   - the database v1_copy, the login v1_reader that can only read it, and the login v2_rehearsal
 #   - the Cloud Run site hicoach-backend-rehearsal: sign-in with Google Cloud needed, no keys for
 #     email, payments, calendars, maps or weather, no timed jobs, and no way out to the internet
 #
@@ -32,6 +33,12 @@
 # replaces every email and phone number after an import, and deploying this site from GitHub.
 # =============================================================================
 set -euo pipefail
+
+# gcloud keeps a log of every command it runs, with its arguments, in a folder on Cloud Shell's
+# disk. Some arguments here are passwords and the signed upload link, so the log is off for
+# everything this script runs. (While a command runs, its arguments can also be seen in the list of
+# running programs, by the same Cloud Shell user only.)
+export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1
 
 PROJECT=${PROJECT:-hicoach-app}
 REGION=asia-southeast1
@@ -65,6 +72,8 @@ SITE_SECRETS=(rehearsal-v2-database-password rehearsal-secret-key-base rehearsal
 BUCKET=""
 WORK=""
 PARTS=()
+# 1 while Cloud SQL is reading the decrypted file: it must not be deleted under it.
+IMPORTING=0
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
@@ -105,6 +114,21 @@ need_tools() {
   done
 }
 
+# gcloud commands typed before this script (the test site's set-up, for one) were logged with their
+# arguments. This says so if a password or a signed link is in those logs. It shows none of it.
+old_logs_warning() {
+  local folder count
+  folder=$(gcloud info --format='value(config.paths.logs_dir)' 2> /dev/null || true)
+  [ -n "$folder" ] || folder=${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/logs
+  [ -d "$folder" ] || return 0
+  count=$(grep -rlisE -e '--password|x-goog-signature=' "$folder" | wc -l)
+  [ "$count" -gt 0 ] || return 0
+  say ""
+  say "NOTE: $count of gcloud's older log files on this Cloud Shell hold a password or a signed link"
+  say "from a command typed earlier. This script did not write them and adds nothing to them."
+  say "To delete all of gcloud's old logs, which nothing needs: rm -r \"$folder\""
+}
+
 # ---- secrets ----------------------------------------------------------------
 
 secret_exists() { have gcloud secrets describe "$1" --project "$PROJECT"; }
@@ -140,7 +164,8 @@ make_bucket() {
     gcloud storage buckets create "gs://$BUCKET" --project "$PROJECT" --location="$REGION" \
       --uniform-bucket-level-access --public-access-prevention --soft-delete-duration=0
   fi
-  # A backstop: anything still in the bucket after 3 days is deleted by Google.
+  # A backstop: anything still in the bucket after 3 days is deleted by Google. Google runs that
+  # clean-up once a day, so it can take a day longer.
   work_folder
   printf '%s\n' '{"rule": [{"action": {"type": "Delete"}, "condition": {"age": 3}}]}' > "$WORK/lifecycle.json"
   gcloud storage buckets update "gs://$BUCKET" --lifecycle-file="$WORK/lifecycle.json" > /dev/null
@@ -162,7 +187,8 @@ make_bucket() {
 # public half, which can only lock. Only the private half can open it, and that never leaves
 # Secret Manager except into this script's memory while a copy is loaded.
 # gpg is used because Amazon Linux 2023 and Cloud Shell both come with it. The preference list
-# keeps the file in the older, widely read format, so a gpg from 2017 on can open it.
+# keeps the file in the older, widely read format, so a gpg from 2017 on can open it. Tried with
+# gpg 2.4.4 only.
 make_key_pair() {
   step "The encryption key pair"
   if secret_exists rehearsal-copy-private-key && secret_exists rehearsal-copy-public-key; then
@@ -173,9 +199,19 @@ make_key_pair() {
     halt "The private half exists without its public half. Tell Claude; don't delete anything."
   work_folder
   mkdir -m 700 "$WORK/gpg"
+  # An ed25519 key that signs, with a cv25519 key under it that encrypts. Both are named here, so
+  # the key is the same kind whatever gpg version Cloud Shell has.
+  local print
   gpg --homedir "$WORK/gpg" --batch --quiet --pinentry-mode loopback --passphrase '' \
     --default-preference-list "AES256 SHA512 Uncompressed" \
-    --quick-generate-key "$KEY_NAME" future-default default never 2> /dev/null
+    --quick-generate-key "$KEY_NAME" ed25519 cert,sign never 2> /dev/null
+  print=$(gpg --homedir "$WORK/gpg" --batch --with-colons --list-keys 2> /dev/null |
+    awk -F: '$1 == "fpr" { print $10; exit }')
+  [ -n "$print" ] || halt "Couldn't make the encryption key. Tell Claude, with the output of: bash rehearsal.sh status"
+  gpg --homedir "$WORK/gpg" --batch --quiet --pinentry-mode loopback --passphrase '' \
+    --quick-add-key "$print" cv25519 encr never 2> /dev/null
+  gpg --homedir "$WORK/gpg" --batch --with-colons --list-keys 2> /dev/null | grep -q '^sub:' ||
+    halt "Couldn't make the encrypting half of the key. Tell Claude, with the output of: bash rehearsal.sh status"
   gpg --homedir "$WORK/gpg" --batch --armor --pinentry-mode loopback --passphrase '' \
     --export-secret-keys | keep_new_secret rehearsal-copy-private-key
   gpg --homedir "$WORK/gpg" --batch --armor --export | keep_new_secret rehearsal-copy-public-key
@@ -228,12 +264,18 @@ instance_field() { gcloud sql instances describe "$INSTANCE" --project "$PROJECT
 
 # The machine's address inside the private network. It has no other.
 private_address() {
-  gcloud sql instances describe "$INSTANCE" --project "$PROJECT" --format=json | python3 -c '
+  local found
+  found=$(gcloud sql instances describe "$INSTANCE" --project "$PROJECT" --format=json 2> /dev/null | python3 -c '
 import json, sys
-addresses = json.load(sys.stdin).get("ipAddresses", [])
-if any(a.get("type") != "PRIVATE" for a in addresses):
-    sys.exit("The database machine has an address that is not private.")
-print(next(a["ipAddress"] for a in addresses))'
+try:
+    addresses = json.load(sys.stdin).get("ipAddresses") or []
+except ValueError:
+    sys.exit(1)
+if not addresses or any(a.get("type") != "PRIVATE" or not a.get("ipAddress") for a in addresses):
+    sys.exit(1)
+print(addresses[0]["ipAddress"])' 2> /dev/null) ||
+    halt "The database machine has no address yet, or has one that is not private. If it was only just made, wait 10 minutes and run setup again. Otherwise tell Claude."
+  printf '%s' "$found"
 }
 
 need_running() {
@@ -250,13 +292,14 @@ make_database_machine() {
   else
     # The smallest machine, as the test site's. No public address, connections encrypted, no
     # backups (a rehearsal copy is made again from v1, never restored from here), and it can't be
-    # deleted by mistake.
+    # deleted by mistake. --no-final-backup and --no-retain-backups-on-delete: when it is deleted
+    # after cutover, Google keeps no backup of the real data behind.
     gcloud sql instances create "$INSTANCE" --project "$PROJECT" \
       --database-version="POSTGRES_$POSTGRES" --edition=ENTERPRISE --tier=db-f1-micro \
       --region="$REGION" --storage-size=10 --storage-auto-increase \
       --network="projects/$PROJECT/global/networks/$NETWORK" --no-assign-ip \
-      --ssl-mode=ENCRYPTED_ONLY --no-backup --deletion-protection \
-      --database-flags=max_connections=100
+      --ssl-mode=ENCRYPTED_ONLY --no-backup --no-final-backup --no-retain-backups-on-delete \
+      --deletion-protection --database-flags=max_connections=100
   fi
   private_address > /dev/null
 
@@ -283,8 +326,9 @@ make_databases_and_logins() {
   have gcloud sql databases describe "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT" ||
     gcloud sql databases create "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT"
 
-  # The import's login. It is made by SQL, so it is an ordinary login with no rights of its own,
-  # and every session it opens is read-only. `load` gives it the right to read the copy's tables.
+  # The import's login. It is made by SQL, so it is an ordinary login with no rights of its own.
+  # `load` gives it the right to read the copy's tables and no right to change them: that is what
+  # makes it read-only. Its sessions also start read-only, which is a habit and not a lock.
   run_sql postgres role <<SQL
 DO \$\$
 BEGIN
@@ -394,9 +438,12 @@ deploy_site() {
 # ---- loading a copy ---------------------------------------------------------
 
 # Reads the SQL on its way to the bucket and counts each table's rows. It writes only table names
-# and numbers to the counts file, never a row.
+# and numbers to the counts file, never a row. It also leaves out the two lines pg_restore 16.15
+# and later writes for the psql tool ("\restrict" and "\unrestrict"), which Cloud SQL's import
+# may not know. Inside a table's rows nothing is left out: a row can begin with the same letters.
 write_counter() {
   cat > "$WORK/count.awk" <<'AWK'
+!copying && /^\\(un)?restrict / { next }
 !copying && /^COPY .* FROM stdin;$/ { copying = 1; table = $2; rows[table] = 0; order[++tables] = table; print; next }
 copying && $0 == "\\." { copying = 0; print; next }
 copying { rows[table]++ }
@@ -470,15 +517,60 @@ stream_parts() {
   for part in "${PARTS[@]}"; do gcloud storage cat "$part"; done
 }
 
+# The name of a load Cloud SQL has not finished, if there is one.
+running_import() {
+  gcloud sql operations list --instance="$INSTANCE" --project "$PROJECT" --limit=20 \
+    --format='value(name,operationType,status)' 2> /dev/null |
+    awk '$2 == "IMPORT" && $3 != "DONE" { print $1; exit }'
+}
+
+# Why a load failed, in a form that is safe to show and to send: Cloud SQL's kind of error and the
+# first line of its message with every quoted or bracketed part, address and long number taken
+# out. PostgreSQL puts the row it stopped at on the lines after the first (DETAIL, CONTEXT), and
+# those are never shown. Nothing is written to disk. Prints nothing when the load went well.
+load_problem() {
+  gcloud sql operations describe "$1" --project "$PROJECT" --format=json 2> /dev/null | python3 -c '
+import json, re, sys
+try:
+    operation = json.load(sys.stdin)
+except ValueError:
+    print("its result could not be read")
+    sys.exit()
+errors = (operation.get("error") or {}).get("errors") or []
+if not errors:
+    sys.exit()
+kind = re.sub(r"[^A-Za-z0-9_ ]", "", str(errors[0].get("code") or ""))[:40] or "unknown"
+line = (str(errors[0].get("message") or "").splitlines() or [""])[0]
+line = re.split(r"\b(DETAIL|CONTEXT|HINT|QUERY|STATEMENT|WHERE)\b", line)[0]
+line = re.sub(r"\"[^\"]*\"|\x27[^\x27]*\x27|\([^)]*\)|\S+@\S+|\d{5,}", "...", line)
+line = re.sub(r"[^ -~]", "", line).strip()[:120]
+print("kind %s: %s" % (kind, line) if line else "kind %s" % kind)'
+}
+
+# Runs when load ends, however it ends. The decrypted file is deleted, unless Cloud SQL may still
+# be reading it: then it stays, and the next load deletes it once Cloud SQL has finished.
+load_exit() {
+  if [ "$IMPORTING" = 1 ]; then
+    printf '\nThe opened file was left in the private bucket because Cloud SQL may still be reading it.\nRun load again in 10 minutes: it deletes that file once Cloud SQL has finished.\n' >&2
+  else
+    gcloud storage rm "gs://$BUCKET/decrypted/v1.sql.gz" --quiet > /dev/null 2>&1 || true
+  fi
+  tidy
+}
+
 load_copy() {
-  need_tools gpg pg_restore curl gzip awk sha256sum
+  need_tools gpg pg_restore curl gzip awk sha256sum python3
   need_running
   secret_exists rehearsal-copy-private-key || halt "There is no key pair yet. Run: bash rehearsal.sh setup"
   local plain="gs://$BUCKET/decrypted/v1.sql.gz" by_hand="gs://$BUCKET/incoming/v1.dump.gpg"
-  local line part size=0 started=$SECONDS
+  local line part size=0 started=$SECONDS operation ended problem
   local -a addresses=()
   PARTS=()
   work_folder
+  [ -z "$(running_import)" ] ||
+    halt "Cloud SQL is still loading the file from an earlier load. Nothing was started or deleted. Wait 10 minutes and run load again."
+  # A decrypted file left by a load that was cut off. Cloud SQL is not reading it any more.
+  gcloud storage rm "$plain" --quiet > /dev/null 2>&1 || true
 
   step "The encrypted backup file"
   say "If Claude gave you download addresses: paste all the lines at once (they don't show),"
@@ -505,7 +597,7 @@ load_copy() {
   read_secret rehearsal-copy-private-key | gpg --homedir "$WORK/gpg" --batch --quiet --import 2> /dev/null
   write_counter
   # If anything from here on fails, the decrypted copy is deleted before the script ends.
-  trap 'gcloud storage rm "gs://'"$BUCKET"'/decrypted/v1.sql.gz" --quiet > /dev/null 2>&1 || true; tidy' EXIT
+  trap load_exit EXIT
   # Decrypted in memory and sent on as it is read: it is never written to Cloud Shell's disk.
   # pg_restore only rewrites the backup as SQL here. Cloud SQL loads it in the next step, because
   # nothing in Cloud Shell can reach a database machine that has no public address.
@@ -525,9 +617,26 @@ load_copy() {
     gcloud sql databases delete "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT" --quiet
   fi
   gcloud sql databases create "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT"
-  gcloud sql import sql "$INSTANCE" "$plain" --project "$PROJECT" --database="$V1_DATABASE" \
-    --user=postgres --quiet ||
-    halt "Cloud SQL couldn't load the file. $V1_DATABASE may be half filled: don't use it. Send Claude the message above (it names no person). The encrypted file is still in the bucket."
+  # gcloud gives up waiting for a load after 10 minutes, though Cloud SQL carries on. So the load
+  # is started without waiting, and then waited for with no time limit. Nothing Cloud SQL says
+  # about the load is shown as it is: its error can quote a row (see load_problem).
+  IMPORTING=1
+  operation=$(gcloud sql import sql "$INSTANCE" "$plain" --project "$PROJECT" --database="$V1_DATABASE" \
+    --user=postgres --async --quiet --format='value(name)' 2> /dev/null) || operation=""
+  [ -n "$operation" ] || operation=$(running_import)
+  if [ -z "$operation" ]; then
+    IMPORTING=0
+    halt "Cloud SQL didn't take the file, so nothing was loaded. $V1_DATABASE is empty. The encrypted file is still in the bucket. Tell Claude."
+  fi
+  say "Cloud SQL is loading it. A big copy can take an hour. Leave this window open and press Enter now and then."
+  gcloud sql operations wait "$operation" --project "$PROJECT" --timeout=unlimited > /dev/null 2>&1 || true
+  ended=$(gcloud sql operations describe "$operation" --project "$PROJECT" --format='value(status)' 2> /dev/null || true)
+  [ "$ended" = "DONE" ] ||
+    halt "Lost touch with Cloud SQL while it was loading. The load may still be going on. $V1_DATABASE is not ready: don't use it."
+  IMPORTING=0
+  problem=$(load_problem "$operation")
+  [ -z "$problem" ] ||
+    halt "Cloud SQL couldn't load the file ($problem). $V1_DATABASE may be half filled: don't use it. The encrypted file is still in the bucket. Send Claude this STOPPED line and nothing else."
 
   # The import's login may read every table of the copy, and nothing else.
   run_sql "$V1_DATABASE" grants <<SQL
@@ -567,8 +676,17 @@ upload_link() {
   local encrypted="gs://$BUCKET/incoming/v1.dump.gpg" url restore_major
   # The AWS side must not use a pg_dump newer than the pg_restore here, so it is told the version.
   restore_major=$(pg_restore --version | grep -oE '[0-9]+' | head -1)
-  # The link only works while no file is there, so an earlier upload is removed first.
-  gcloud storage rm "$encrypted" --quiet > /dev/null 2>&1 || true
+  # The link only works while no file is there. An upload that already arrived is only removed
+  # when asked.
+  local there typed
+  there=$(object_size "$encrypted" || true)
+  if [ -n "$there" ]; then
+    say "An encrypted file from an earlier upload is already in the bucket ($there bytes)."
+    say "To load it, stop here and run: bash rehearsal.sh load"
+    read -r -p "Type replace to delete it and make a new link, or anything else to keep it: " typed
+    [ "$typed" = "replace" ] || halt "The file was kept and no link was made."
+    gcloud storage rm "$encrypted" --quiet > /dev/null 2>&1 || true
+  fi
   work_folder
   url=$(gcloud storage sign-url "$encrypted" --http-verb=PUT --duration=3h --region="$REGION" \
     --headers=content-type=application/octet-stream,x-goog-if-generation-match=0 \
@@ -608,10 +726,14 @@ show_status() {
     if secret_exists "$secret"; then count=$((count + 1)); fi
   done
   say "Secrets: $count of ${#SECRETS[@]} stored"
+  if instance_exists && [ -n "$(running_import)" ]; then
+    say "Cloud SQL is loading a file right now. Wait for it before running load again."
+  fi
   step "Numbers for Claude"
   say "pg_restore here: $(pg_restore --version 2> /dev/null || echo none)"
   say "gpg here: $(gpg --version 2> /dev/null | head -1 || echo none)"
   say "Cloud SQL's PostgreSQL: $POSTGRES"
+  old_logs_warning
 }
 
 switch_machine() {
@@ -635,7 +757,10 @@ destroy_everything() {
 
   gcloud run services delete "$SERVICE" --project "$PROJECT" --region "$REGION" --quiet || true
   if instance_exists; then
-    gcloud sql instances patch "$INSTANCE" --project "$PROJECT" --no-deletion-protection --quiet
+    # Said again here for a machine made before these two were part of setup: no backup of the
+    # real data is kept once the machine is deleted.
+    gcloud sql instances patch "$INSTANCE" --project "$PROJECT" --no-deletion-protection \
+      --no-final-backup --no-retain-backups-on-delete --quiet
     gcloud sql instances delete "$INSTANCE" --project "$PROJECT" --quiet
   fi
   gcloud storage rm -r "gs://$BUCKET" --quiet || true

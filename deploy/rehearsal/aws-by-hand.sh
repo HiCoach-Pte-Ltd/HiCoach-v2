@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # =============================================================================
-# The rehearsal copy of v1, the AWS side BY HAND: a fallback for Joshua in AWS CloudShell
+# The rehearsal copy of v1, the AWS side BY HAND: for Joshua in AWS CloudShell
 # =============================================================================
 # NOT RUN. Written 12 Dec 2026 without access to the AWS account. It passes "bash -n" and
 # the shellcheck tool, and was tried against a stand-in for AWS and a made-up database on a
 # developer machine. No command in it has been run on AWS.
 #
-# The usual way is that Claude does these steps with a limited login
-# (docs/migration/rehearsal-aws-steps.md, part 1). This script is part 2 of that page: the same
-# result by hand, when the limited login can't be used.
+# These are the AWS steps Joshua said on 12 Dec 2026 he would do himself from written steps
+# (docs/migration/rehearsal-aws-steps.md, part 2). Part 1 of that page is the other way, where
+# Claude does them with a limited login. That way waits for his confirmation.
 #
 #   bash aws-by-hand.sh look      read only: what is there, and whether this way can work
 #   bash aws-by-hand.sh restore   make the temporary copy from the newest snapshot
@@ -22,8 +22,10 @@
 # over an existing one.
 #
 # Different from Claude's way in one thing: the temporary copy gets a public address for about an
-# hour, so that CloudShell can reach it. Its firewall lets in this CloudShell's address only, the
-# connection is encrypted and checked, and the password is a new random one.
+# hour, so that CloudShell can reach it. Its firewall lets in the one internet address this
+# CloudShell uses, and only while the backup file is made. Other CloudShell users may share that
+# address, so the firewall is not the lock. The locks are the new random password, which is never
+# shown, and the encrypted connection, which checks that the other end is Amazon's database.
 # =============================================================================
 # The backticks inside the --query texts belong to the AWS query language, not to the shell.
 # shellcheck disable=SC2016
@@ -98,6 +100,12 @@ firewall_group() {
     --query 'SecurityGroups[0].GroupId' --output text
 }
 
+# The rules of the temporary firewall group that let traffic in.
+way_in_rules() {
+  aws ec2 describe-security-group-rules --filters "Name=group-id,Values=$1" \
+    --query 'SecurityGroupRules[?!IsEgress].SecurityGroupRuleId' --output text
+}
+
 # ---- look: reads only -------------------------------------------------------
 
 look() {
@@ -110,7 +118,8 @@ look() {
     --output text)
   count=$(wc -w <<< "$names")
   if [ -n "${LIVE:-}" ]; then
-    grep -qw -- "$LIVE" <<< "$names" || halt "There is no PostgreSQL database named as you typed in Singapore."
+    # The whole name must match: "hicoach" is not "hicoach-prod".
+    tr -s '[:space:]' '\n' <<< "$names" | grep -qxF -- "$LIVE" || halt "There is no PostgreSQL database named as you typed in Singapore."
     live=$LIVE
   elif [ "$count" -eq 1 ]; then
     live=$names
@@ -169,6 +178,7 @@ restore() {
   local -a subnet_list=()
   live=$(live_name)
   temp_exists && halt "A temporary copy named $TEMP is there already. Go on with dump, or run cleanup first."
+  rm -f "$FOLDER/cleanup-finished"
   step "Making the temporary copy $TEMP from the newest snapshot"
   snapshot=$(aws rds describe-db-snapshots --db-instance-identifier "$live" \
     --query 'reverse(sort_by(DBSnapshots[?Status==`available`], &SnapshotCreateTime))[0].DBSnapshotIdentifier' \
@@ -237,18 +247,46 @@ read_ticket() {
 }
 
 # pg_dump must be at least as new as v1's PostgreSQL and no newer than pg_restore on the Google side.
+# A newer pg_dump reads an older database, so the one installed is the Google side's version (17 at
+# most). Amazon Linux may not offer the tools of an old version such as 13 or 14 at all.
 right_pg_dump() {
-  local server_major=$1 have_major
+  local server_major=$1 have_major want=$RESTORE_MAJOR
+  [ "$want" -le "$NEWEST_POSTGRES" ] || want=$NEWEST_POSTGRES
+  [ "$want" -ge "$server_major" ] ||
+    halt "v1 runs PostgreSQL $server_major and pg_restore in Google Cloud Shell is version $RESTORE_MAJOR, which is too old to read its backup. Tell Claude those two numbers."
   have_major=$(pg_dump --version 2> /dev/null | grep -oE '[0-9]+' | head -1 || true)
   if [ -z "$have_major" ] || [ "$have_major" -lt "$server_major" ] || [ "$have_major" -gt "$RESTORE_MAJOR" ]; then
-    say "Installing the PostgreSQL $server_major tools in CloudShell (this asks nothing)..."
-    sudo dnf install -y --allowerasing "postgresql$server_major" > /dev/null ||
-      halt "Couldn't install the PostgreSQL $server_major tools. Tell Claude, with the pg_dump version from look."
+    say "Installing the PostgreSQL $want tools in CloudShell (this asks nothing)..."
+    sudo dnf install -y --allowerasing "postgresql$want" > /dev/null ||
+      halt "Couldn't install the PostgreSQL $want tools. Tell Claude, with the pg_dump version from look."
     have_major=$(pg_dump --version | grep -oE '[0-9]+' | head -1)
   fi
   if [ "$have_major" -lt "$server_major" ] || [ "$have_major" -gt "$RESTORE_MAJOR" ]; then
     halt "pg_dump here is version $have_major; it must be from $server_major to $RESTORE_MAJOR. Tell Claude those three numbers."
   fi
+}
+
+# Runs when dump ends, however it ends: the way in on port 5432 is taken back, and the files made
+# here are removed. The temporary copy is still there and still costs, so cleanup is always next.
+close_way_in() {
+  local group rule left="?"
+  group=$(firewall_group 2> /dev/null || true)
+  if [[ $group == sg-* ]]; then
+    for rule in $(way_in_rules "$group" 2> /dev/null || true); do
+      aws ec2 revoke-security-group-ingress --group-id "$group" --security-group-rule-ids "$rule" > /dev/null 2>&1 || true
+    done
+    # Counted again afterwards, so the line below says what is true and not what was tried.
+    left=$(aws ec2 describe-security-group-rules --filters "Name=group-id,Values=$group" \
+      --query 'length(SecurityGroupRules[?!IsEgress])' --output text 2> /dev/null || echo "?")
+  fi
+  rm -f "$FOLDER/v1.dump.gpg" "$FOLDER/public-key.asc" "$FOLDER/ticket"
+  say ""
+  if [ "$left" = "0" ]; then
+    say "The way in to the temporary copy is closed again."
+  else
+    say "Couldn't check that the way in to the temporary copy is closed. Cleanup deletes it: run it now."
+  fi
+  say "Next: bash aws-by-hand.sh cleanup"
 }
 
 dump() {
@@ -260,6 +298,7 @@ dump() {
   local version address group host port user database size_mb file started pending tries rule
   version=$(rds_text "$TEMP" 'DBInstances[0].EngineVersion')
   read_ticket
+  trap close_way_in EXIT
   right_pg_dump "${version%%.*}"
 
   step "Giving the temporary copy a new password of its own"
@@ -275,16 +314,17 @@ dump() {
     pending=$(rds_text "$TEMP" 'DBInstances[0].PendingModifiedValues.MasterUserPassword')
     if [ "$pending" = "None" ] && [ "$(rds_text "$TEMP" 'DBInstances[0].DBInstanceStatus')" = "available" ]; then break; fi
     tries=$((tries + 1))
-    [ "$tries" -lt 60 ] || halt "The new password didn't take in 20 minutes. Run dump again."
+    [ "$tries" -lt 60 ] || halt "The new password didn't take in 20 minutes. Nothing was copied. Run cleanup and tell Claude."
   done
 
-  step "Letting this CloudShell, and nothing else, reach the temporary copy"
+  # The firewall lets in the one address this CloudShell uses. Others may share that address, so
+  # the password and the checked, encrypted connection below are what keep the copy shut.
+  step "Opening the way in for the address this CloudShell uses"
   group=$(firewall_group)
   [[ $group == sg-* ]] || halt "The temporary firewall group is missing. Run cleanup, then restore."
   address=$(curl --fail --silent --show-error https://checkip.amazonaws.com | tr -d '[:space:]')
   [[ $address =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || halt "Couldn't read this CloudShell's address."
-  for rule in $(aws ec2 describe-security-group-rules --filters "Name=group-id,Values=$group" \
-    --query 'SecurityGroupRules[?!IsEgress].SecurityGroupRuleId' --output text); do
+  for rule in $(way_in_rules "$group"); do
     aws ec2 revoke-security-group-ingress --group-id "$group" --security-group-rule-ids "$rule" > /dev/null
   done
   aws ec2 authorize-security-group-ingress --group-id "$group" --protocol tcp --port 5432 \
@@ -300,12 +340,12 @@ dump() {
   tries=0
   until have psql -d postgres -Atc 'select 1'; do
     tries=$((tries + 1))
-    [ "$tries" -lt 20 ] || halt "Can't reach the temporary copy. Run dump again. If it fails twice, run cleanup and tell Claude."
+    [ "$tries" -lt 20 ] || halt "Can't reach the temporary copy after 5 minutes of trying. Nothing was copied. Run cleanup and tell Claude."
     sleep 15
   done
   database=$(psql -d postgres -Atc "select datname from pg_database where not datistemplate and datname not in ('postgres', 'rdsadmin')")
   [ "$(wc -w <<< "$database")" -eq 1 ] ||
-    halt "Expected one database in the copy and found $(wc -w <<< "$database"). Tell Claude the number."
+    halt "Expected one database in the copy and found $(wc -w <<< "$database"). Nothing was copied. Run cleanup and tell Claude the number."
   size_mb=$(psql -d "$database" -Atc 'select pg_database_size(current_database()) / 1048576')
   [ "$size_mb" -le "$BIGGEST_DATABASE_MB" ] ||
     halt "The database is $size_mb MB, too big to do by hand in CloudShell. Run cleanup and tell Claude the number."
@@ -317,14 +357,15 @@ dump() {
   started=$SECONDS
   pg_dump --format=custom --no-owner --no-acl --dbname="$database" |
     gpg --homedir "$FOLDER/gpg" --batch --yes --trust-model always --compress-algo none \
-      --recipient-file "$FOLDER/public-key.asc" --encrypt --output "$file"
+      --recipient-file "$FOLDER/public-key.asc" --encrypt --output "$file" ||
+    halt "Making the backup file failed, so nothing was sent. Run cleanup and tell Claude."
   local seconds=$((SECONDS - started))
   unset PGPASSWORD
 
   step "Sending the encrypted file straight to the private bucket on Google Cloud"
   curl --fail --silent --show-error --proto '=https' --tlsv1.2 --upload-file "$file" \
     -H "content-type: application/octet-stream" -H "x-goog-if-generation-match: 0" "$UPLOAD_LINK" > /dev/null ||
-    halt "The upload failed. Make a new line in Google Cloud Shell (bash rehearsal.sh link) and run dump again."
+    halt "The upload failed. No file from this run was saved on Google Cloud. Run cleanup and tell Claude. To try again afterwards, start from restore."
 
   step "Sent. Numbers for Claude (no names, no addresses)"
   say "PostgreSQL version of v1: $version"
@@ -332,9 +373,6 @@ dump() {
   say "Database size: $size_mb MB"
   say "Encrypted file: $(stat -c %s "$file") bytes"
   say "pg_dump took: $((seconds / 60)) min $((seconds % 60)) s"
-  rm -f "$file" "$FOLDER/public-key.asc"
-  say ""
-  say "Next, right away: bash aws-by-hand.sh cleanup"
 }
 
 # ---- cleanup and confirm ----------------------------------------------------
@@ -367,12 +405,20 @@ cleanup() {
 
   step "Checking nothing temporary is left"
   temp_exists && halt "The temporary copy is still there. Run cleanup again."
-  [ "$(aws rds describe-db-instance-automated-backups --db-instance-identifier "$TEMP" \
-    --query 'length(DBInstanceAutomatedBackups)' --output text)" = "0" ] ||
-    halt "A backup of the temporary copy is left. Tell Claude."
-  [ "$(aws rds describe-db-snapshots --db-instance-identifier "$TEMP" --query 'length(DBSnapshots)' --output text)" = "0" ] ||
-    halt "A snapshot of the temporary copy is left. Tell Claude."
+  # Every backup and snapshot in Singapore is listed and the copy's are picked out by name. Asking
+  # AWS for the deleted copy's by name can answer "not found", which would read as one being left.
+  local left
+  left=$(aws rds describe-db-instance-automated-backups \
+    --query "length(DBInstanceAutomatedBackups[?DBInstanceIdentifier==\`$TEMP\`])" --output text) ||
+    halt "Couldn't list the backups to check none is left. Run cleanup again."
+  [ "$left" = "0" ] || halt "A backup of the temporary copy is left ($left). Tell Claude."
+  left=$(aws rds describe-db-snapshots \
+    --query "length(DBSnapshots[?DBInstanceIdentifier==\`$TEMP\`])" --output text) ||
+    halt "Couldn't list the snapshots to check none is left. Run cleanup again."
+  [ "$left" = "0" ] || halt "A snapshot of the temporary copy is left ($left). Tell Claude."
   [[ $(firewall_group) != sg-* ]] || halt "The firewall group is still there. Run cleanup again."
+  # Confirm refuses to run without this, so it can't say "nothing is left" after a cleanup that stopped.
+  : > "$FOLDER/cleanup-finished"
   say "Gone: the temporary copy, its backups, its subnet group, its firewall group, and the files here."
   say "Next: bash aws-by-hand.sh confirm"
 }
@@ -382,6 +428,7 @@ confirm() {
   local live status
   live=$(live_name)
   [ -s "$FOLDER/live-before" ] || halt "Run look first."
+  [ -e "$FOLDER/cleanup-finished" ] || halt "Cleanup hasn't finished. Run: bash aws-by-hand.sh cleanup"
   step "Checking the live database is as it was"
   status=$(rds_text "$live" 'DBInstances[0].DBInstanceStatus')
   say "Status now: $status"
