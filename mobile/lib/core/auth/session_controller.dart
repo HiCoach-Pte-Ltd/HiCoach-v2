@@ -112,7 +112,11 @@ class RestoreFailed extends SessionState {
 }
 
 class SignedOut extends SessionState {
-  const SignedOut();
+  const SignedOut({this.notice});
+
+  /// Why the session ended, in the API's words, when the person should be
+  /// told: their account has been switched off. Shown on the sign-in screen.
+  final String? notice;
 }
 
 class SignedIn extends SessionState {
@@ -380,13 +384,17 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// The API answered 401 to a request sent with [sentToken].
-  void onUnauthorized(String? sentToken) => _expiry = expire(sentToken);
+  /// The API answered 401 to a request sent with [sentToken]. An account that
+  /// has been switched off is told so on the sign-in screen.
+  void onUnauthorized(String? sentToken, ApiError error) => _expiry = expire(
+    sentToken,
+    notice: error.code == 'account_switched_off' ? error.message : null,
+  );
 
   /// Forgets the saved token and goes to Sign in, with no error screen, but
   /// only if it is still the token that was refused: a late 401 for an old
   /// token must not sign out a newer sign-in.
-  Future<void> expire(String? sentToken) async {
+  Future<void> expire(String? sentToken, {String? notice}) async {
     final tokens = ref.read(tokenStoreProvider);
     try {
       if (await tokens.read() != sentToken) return;
@@ -394,6 +402,6 @@ class SessionController extends Notifier<SessionState> {
     } on Object {
       // Storage trouble: still leave the session; the token is refused anyway.
     }
-    state = const SignedOut();
+    state = SignedOut(notice: notice);
   }
 }

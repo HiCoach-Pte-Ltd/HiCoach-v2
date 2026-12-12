@@ -73,7 +73,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         // The second and third come from asking for an emailed code.
         'sign_in_another_way' ||
         'too_many_tries' ||
-        'sign_in_again' => e.message,
+        'sign_in_again' ||
+        'account_switched_off' => e.message,
         'provider_unavailable' =>
           "$name sign-in isn't available right now. Try again in a minute.",
         'invalid_token' => "$name sign-in didn't work. Try again.",
@@ -116,6 +117,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     // In the browser, Google and Apple sign-in are not set up yet: existing
     // coaches sign in with email until they are.
     final web = ref.watch(isWebProvider);
+    // Why the last session ended, when the API said so (the account has been
+    // switched off), until something newer is said here.
+    final session = ref.watch(sessionControllerProvider);
+    final message = _message ?? (session is SignedOut ? session.notice : null);
     // All Ink: the welcome is one dark area, ready for the looping coach
     // video behind the top half.
     return Scaffold(
@@ -141,7 +146,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: web
-                    ? _webOptions(context)
+                    ? _webOptions(context, message)
                     : [
                         Text(
                           'Sign in or create an account',
@@ -182,29 +187,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                             child: const Text('Continue with Apple'),
                           ),
                         ],
-                        if (_message != null) ...[
+                        if (message != null) ...[
                           const SizedBox(height: HiCoachShape.space12),
-                          // On Paper: Danger text is too dark to read on Ink.
-                          Container(
-                            padding: const EdgeInsets.all(HiCoachShape.space12),
-                            decoration: BoxDecoration(
-                              color: c.paper,
-                              borderRadius: BorderRadius.circular(
-                                HiCoachShape.radiusMd,
-                              ),
-                            ),
-                            child: Semantics(
-                              liveRegion: true,
-                              child: Text(
-                                _message!,
-                                textAlign: TextAlign.center,
-                                style: HiCoachText.label.copyWith(
-                                  color: c.danger,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
+                          _Message(message),
                         ],
                         const SizedBox(height: HiCoachShape.space16),
                         Text(
@@ -234,7 +219,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     );
   }
 
-  List<Widget> _webOptions(BuildContext context) {
+  List<Widget> _webOptions(BuildContext context, String? message) {
     final c = context.colors;
     return [
       Text('Sign in', style: HiCoachText.title2.copyWith(color: c.paper)),
@@ -249,9 +234,44 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         onPressed: () => context.push(Routes.signInEmail),
         child: const Text('Sign in with email'),
       ),
+      if (message != null) ...[
+        const SizedBox(height: HiCoachShape.space12),
+        _Message(message),
+      ],
       const SizedBox(height: HiCoachShape.space8),
       const _Terms(),
     ];
+  }
+}
+
+/// What went wrong, or why the last session ended. On Paper: Danger text is
+/// too dark to read on Ink.
+class _Message extends StatelessWidget {
+  const _Message(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(HiCoachShape.space12),
+      decoration: BoxDecoration(
+        color: c.paper,
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Semantics(
+        liveRegion: true,
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: HiCoachText.label.copyWith(
+            color: c.danger,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
   }
 }
 

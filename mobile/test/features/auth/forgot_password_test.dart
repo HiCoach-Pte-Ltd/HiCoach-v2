@@ -154,12 +154,16 @@ void main() {
     expect(app.requestsTo('POST', _finish).single.data['code'], '12345678');
   });
 
-  for (final code in ['invalid_code', 'invalid_password', 'too_many_tries']) {
+  for (final (code, status) in [
+    ('invalid_code', 422),
+    ('invalid_password', 422),
+    ('too_many_tries', 429),
+    ('account_switched_off', 403),
+  ]) {
     testWidgets('$code shows what the API says and keeps the form', (t) async {
       final app = TestApp(
-        reply: (o) => o.path == _ask
-            ? jsonReply(202, _rules)
-            : errorReply(code == 'too_many_tries' ? 429 : 422, code),
+        reply: (o) =>
+            o.path == _ask ? jsonReply(202, _rules) : errorReply(status, code),
       );
       await app.pump(t);
       await _open(t, email: 'mei@example.com');

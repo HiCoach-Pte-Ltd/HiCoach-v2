@@ -50,7 +50,7 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
     } on ApiError catch (e) {
       error = switch (e.code) {
         'invalid_login' => "That email and password don't match.",
-        'network_error' => e.message,
+        'account_switched_off' || 'network_error' => e.message,
         _ => 'Something went wrong. Try again.',
       };
     } on Object {

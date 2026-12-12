@@ -61,6 +61,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         'invalid_code' ||
         'invalid_password' ||
         'too_many_tries' ||
+        'account_switched_off' ||
         'network_error' => e.message,
         _ => 'Something went wrong. Try again.',
       };
