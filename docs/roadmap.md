@@ -133,6 +133,14 @@ Smaller, found while building:
   can't be sent doesn't lose the message"). It now makes its chat before the live server is swapped out.
 - Fixed 12 Dec: the import's test that no email is sent failed now and then, when a package renewal test
   had run before it in the same process and left its email behind. It now starts with no emails kept.
+- The student app's tab bar cuts its labels with very large text ("Messag", "Accoun" at 200%). Found 12 Dec.
+- A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
+  "Couldn't load this class." instead, so nobody reads it today. Found 12 Dec.
+- One app test fails now and then when the whole suite runs
+  (`mobile/test/features/lesson/disagreement_files_test.dart`, "a photo goes as a JPEG"). It passes alone.
+  Found 12 Dec.
+- Fixed 12 Dec: a package renewal test failed about one run in five, because it ordered two records by a
+  time that was the same for both.
 - Fixed 12 Dec: some tests failed once the real date passed the sample time of 12 Dec 2026, 8:45 am, which turned GitHub's Tests check red on main. They now set their own time, and the whole suite was run with the clock moved back and forward.
 
 ### To build: changes already decided
@@ -140,6 +148,7 @@ Smaller, found while building:
 | What | Where it is decided | State |
 | --- | --- | --- |
 | Take monthly payments out of group classes: paid per class only | Spec, Group classes, "Paying" | Not started. The code is still there, so a student can still choose it on hicoach.app (the app never offers it). Two sentences on the class page still speak of it when a class has a monthly price: "If you pay for each class" before the cancelling rule, and a monthly refund on a cancelled class |
+| The rain forecast on lesson cards comes from NEA, not OpenWeather (Joshua, 12 Dec 2026: "The OpenWeather forecast is very inaccurate, so I think for the forecast, let's just use NEA's forecast") | Spec, "Weather on the lesson card" (to be rewritten with the change) | Not started. Next after the class's screen. NEA gives words, not a percentage: the card will say NEA's words when it forecasts rain and "No rain forecast" when it doesn't (Claude's choice, told to Joshua 12 Dec). OpenWeather, its key, its credit and its logo come out |
 | The group class waiting list offers "Join automatically" or "Tell me when there's a place" | Spec, Group classes, "The waiting list: two choices" | Not started. The single list is what runs |
 | A student books by length (30 min to 2 h), and can ask for a custom time | Spec, "The length of a booked lesson" and "A custom time" | Booking by length built 12 Dec on the server and hicoach.app's booking page: starts on the hour and the half hour, a lesson beside another keeps its length after the travel time (the shortened "45 min" times and their lower price are gone), the simpler layout. Moving a lesson and another time for a skipped week start on the half hour too. The custom time built 12 Dec on the server and hicoach.app (its own page, at once saying whether the coach is free, one lesson, outside the weekly hours allowed), with "Outside your weekly hours" on the coach's request and the coach app's "Custom times" switch. The booking page's details step built 12 Dec: "Place", "Court booking" and "Note" as three rows that open, and one line about the money that the server works out from what the booking would hold. The booking API for the app built 12 Dec (`/api/v1/student/coaches/:slug/booking`: the screen, the custom time, the details step with the weekly question, the place's charge, and sending, where the same request sent twice books and holds once). The app's booking screens built 12 Dec, the custom time's among them, and the weekly request's own page in the app |
 | A student declines a lesson the coach sends | Spec, "A lesson the coach sends" | Built 12 Dec on the server and hicoach.app, then in the app: a "Waiting for you" card opens the lesson's screen, with "Accept this lesson?", Accept (on hicoach.app until accepting moves into the app) and Decline, which asks first. Still to build: accepting in the app, after A5 the card |
