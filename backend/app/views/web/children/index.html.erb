@@ -23,23 +23,23 @@
         <% end %>
         <%= form_with url: child.path, method: :post, class: "web-form" do %>
           <label class="web-field">
-            <span class="web-label">Name</span>
+            <span class="web-label"><%= @page.name_label %></span>
             <input type="text" name="name" maxlength="<%= @page.name_max %>" required autocomplete="off" value="<%= child.name %>">
           </label>
           <label class="web-field">
-            <span class="web-label">Birth year</span>
+            <span class="web-label"><%= @page.year_label %></span>
             <select name="birth_year" required>
-              <option value="">Choose a year</option>
+              <option value=""><%= @page.year_prompt %></option>
               <% child.years.each do |year| %>
                 <option value="<%= year %>" <%= "selected" if year == child.birth_year %>><%= year %></option>
               <% end %>
             </select>
           </label>
-          <button type="submit" class="web-button web-button-secondary">Save</button>
+          <button type="submit" class="web-button web-button-secondary"><%= @page.save_label %></button>
         <% end %>
         <% if child.removable %>
           <%= form_with url: "#{child.path}/remove", method: :post, class: "web-form" do %>
-            <button type="submit" class="web-link-button web-danger-link">Remove <%= child.name %></button>
+            <button type="submit" class="web-link-button web-danger-link"><%= @page.remove_label(child) %></button>
           <% end %>
         <% else %>
           <p class="web-hint"><%= @page.kept_line(child) %></p>
@@ -56,7 +56,7 @@
         <% if child.invite %>
           <p class="web-hint"><%= child.invite.line %></p>
           <p class="web-child-link"><a href="<%= child.invite.url %>"><%= child.invite.shown %></a></p>
-          <a class="web-button web-button-secondary" href="<%= child.invite.whatsapp_url %>" target="_blank" rel="noopener">Send on WhatsApp</a>
+          <a class="web-button web-button-secondary" href="<%= child.invite.whatsapp_url %>" target="_blank" rel="noopener"><%= @page.send_label %></a>
         <% elsif child.invite_path %>
           <%= form_with url: child.invite_path, method: :post, class: "web-form" do %>
             <button type="submit" class="web-button web-button-secondary"><%= @page.add_parent_label %></button>
@@ -68,25 +68,25 @@
       </div>
     <% end %>
 
-    <h2 class="web-subtitle">Add a child</h2>
+    <h2 class="web-subtitle"><%= @page.add_title %></h2>
     <% if flash[:add_error] %>
       <p class="web-error" role="alert"><%= flash[:add_error] %></p>
     <% end %>
     <%= form_with url: Student::ChildrenPage::PATH, method: :post, class: "web-form" do %>
       <label class="web-field">
-        <span class="web-label">Child's name</span>
+        <span class="web-label"><%= @page.new_name_label %></span>
         <input type="text" name="name" maxlength="<%= @page.name_max %>" required autocomplete="off" value="<%= flash[:add_name] %>">
       </label>
       <label class="web-field">
-        <span class="web-label">Birth year</span>
+        <span class="web-label"><%= @page.year_label %></span>
         <select name="birth_year" required>
-          <option value="">Choose a year</option>
+          <option value=""><%= @page.year_prompt %></option>
           <% @page.years.each do |year| %>
             <option value="<%= year %>" <%= "selected" if year.to_s == flash[:add_year] %>><%= year %></option>
           <% end %>
         </select>
       </label>
-      <button type="submit" class="web-button">Add child</button>
+      <button type="submit" class="web-button"><%= @page.add_label %></button>
     <% end %>
   <% end %>
 </section>

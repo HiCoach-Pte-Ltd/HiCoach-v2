@@ -49,6 +49,13 @@ module Student
         "shows the times you're busy. HiCoach sees only when you're busy, never what your events are."
     end
 
+    # The short line beside "Google Calendar" on the app's Account tab, with its state.
+    def state = (connected? && "connected") || (access_lost? && "access_lost") || "not_connected"
+
+    def status_line
+      { "connected" => "Connected to #{account}", "access_lost" => "Access lost. Connect again" }.fetch(state, "Not connected")
+    end
+
     def off_line = "Connecting Google Calendar isn't available yet."
     def connected_line = "Connected to #{account}."
     def lost_line = "Google stopped HiCoach's access to your calendar. Connect again to keep your lessons in it."

@@ -266,5 +266,22 @@ goes back to Joshua, with the website's page as the way out.
   card the app's booking screen. Blocked and no-number chats show the server's lines. While open it listens
   live, reads the chat again on each signal, marks it read when a message arrives, and asks every 20 seconds
   while the connection is down. "Message" on Home, a lesson's page, a lesson the coach sent and a class's
-  page opens it. The parts are shared with the coach's chat (`chat_parts.dart`). Not tried on the test site
-  yet. Choices are in the spec under "The student's chat screens in the app".
+  page opens it. The parts are shared with the coach's chat (`chat_parts.dart`). Tried on the test site 12 Dec in
+  the published app as Lisa, with Daniel answering through the coach API: the unread number on the tab and on
+  Daniel's row, opening the chat, sending, Daniel's answer arriving without a reload with "Seen", "Report or
+  block" opening, blocking and unblocking, the number gone after reading, and "Message" on Home's coach card
+  (not tried there: sending a report, a lesson card's buttons, "Earlier messages", the state with no WhatsApp
+  number, the 20-second fallback, tapping the WhatsApp line, and moving through the screen with a keyboard).
+  Choices are in the spec under "The student's chat screens in the app".
+- 12 Dec 2026: A9 is cut into five pieces: (1) Account and children, the server; (2) their screens, with
+  changing the WhatsApp number; (3) holidays; (4) another time for a skipped week; (5) Google Calendar. A9, 1
+  done: `GET /api/v1/student/account` gives the Account tab's rows in the drawing's order
+  (`Student::App::AccountScreen`): the name, the children on one line, the next holiday's dates or "No holidays set.", Google
+  Calendar's state (left out while it is switched off) and the WhatsApp number as shown; holidays and Google
+  Calendar open hicoach.app until pieces 3 and 5. `/api/v1/student/children` is hicoach.app's "Your children"
+  (`Student::App::ChildrenScreen`, on `Student::ChildrenPage`, `Children` and `ParentLinks`, same words):
+  adding, changing and removing a child, "Add another parent" with the link still open, and removing a parent
+  who joined through the login's link, each answering with hicoach.app's notice and the whole screen. The
+  page's labels moved from the view into `Student::ChildrenPage`. Only the login's own children are found;
+  Tom has what hicoach.app gives a second parent. Choices are in the spec under "Parents and children", "The
+  app's Account tab and Your children". Next: A9, 2, the screens.

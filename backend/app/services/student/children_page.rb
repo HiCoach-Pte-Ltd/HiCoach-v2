@@ -7,19 +7,24 @@ module Student
     PATH = "/account/children".freeze
 
     # years: the birth years to choose from, with the child's own. removable: Children.removable?.
-    # parents_line: who else is a parent, or nil. others: the parents the login can remove. invite:
-    # the login's link that is still open, or nil. invite_path: where "Add another parent" posts,
-    # or nil once the child has 4 parents.
-    Child = Data.define(:id, :name, :birth_year, :age_line, :years, :removable, :path, :parents_line, :others, :invite,
-                        :invite_path, :full_line)
+    # parents: the child's other parents. parents_line: who else is a parent, or nil. others: the
+    # parents the login can remove. invite: the login's link that is still open, or nil.
+    # invite_path: where "Add another parent" posts, or nil once the child has 4 parents.
+    Child = Data.define(:id, :name, :birth_year, :age_line, :years, :removable, :path, :parents, :parents_line, :others,
+                        :invite, :invite_path, :full_line)
+    # One of the child's other parents.
+    Parent = Data.define(:id, :name)
     # A parent the login can remove.
-    Other = Data.define(:name, :label, :remove_path)
-    # A link to send: its address, as shown and in full, the sentence above it, and WhatsApp with
-    # the message ready.
-    Invite = Data.define(:line, :shown, :url, :whatsapp_url)
+    Other = Data.define(:id, :name, :label, :remove_path)
+    # A link to send: its address, as shown and in full, the sentence above it, when it stops
+    # working, and WhatsApp with the message ready.
+    Invite = Data.define(:line, :shown, :url, :expires_at, :whatsapp_url)
 
     # The login's child with that id, or nil.
     def self.find(user, id) = Children.of(user).find { _1.id == id.to_s }
+
+    # What the list says beside the child's name: "9 this year".
+    def self.age_line(child, now) = child.birth_year ? Copy.age_this_year(child.birth_year, now) : "Birth year not given yet"
 
     def initialize(user, now:)
       @user = user
@@ -35,10 +40,10 @@ module Student
       @children ||= Children.of(@user).map do |child|
         path = "#{PATH}/#{child.id}"
         full = ParentLinks.full?(child)
-        Child.new(id: child.id, name: child.name, birth_year: child.birth_year,
-                  age_line: child.birth_year ? Copy.age_this_year(child.birth_year, @now) : "Birth year not given yet",
+        parents = ParentLinks.parents(child).reject { _1.id == @user.id }.map { Parent.new(id: _1.id, name: _1.name) }
+        Child.new(id: child.id, name: child.name, birth_year: child.birth_year, age_line: self.class.age_line(child, @now),
                   years: (years | [ child.birth_year ].compact).sort.reverse, removable: Children.removable?(@user, child),
-                  path: path, parents_line: parents_line(child), others: others(child, path), invite: invite(child),
+                  path: path, parents: parents, parents_line: parents_line(parents), others: others(child, path), invite: invite(child),
                   invite_path: ("#{path}/parent_link" unless full), full_line: (Copy.parent_limit(child.name) if full))
       end
     end
@@ -46,6 +51,17 @@ module Student
     def kept_line(child) = "#{child.name} has had a lesson or class booked, so #{child.name} stays on your list."
 
     def add_parent_label = "Add another parent"
+
+    # The page's labels and buttons.
+    def name_label = "Name"
+    def year_label = "Birth year"
+    def year_prompt = "Choose a year"
+    def save_label = "Save"
+    def remove_label(child) = "Remove #{child.name}"
+    def send_label = "Send on WhatsApp"
+    def add_title = "Add a child"
+    def new_name_label = "Child's name"
+    def add_label = "Add child"
 
     # Under "Add another parent".
     def add_parent_hint(child)
@@ -61,14 +77,13 @@ module Student
     private
 
     # "Parents: you and Tom Lee." when someone else is a parent too.
-    def parents_line(child)
-      names = ParentLinks.parents(child).reject { _1.id == @user.id }.map(&:name)
-      "Parents: #{[ 'you', *names ].to_sentence}." if names.any?
+    def parents_line(parents)
+      "Parents: #{[ 'you', *parents.map(&:name) ].to_sentence}." if parents.any?
     end
 
     def others(child, path)
       ParentLinks.removable_by(@user, child).map do |parent|
-        Other.new(name: parent.name, label: "Remove #{parent.name} as a parent", remove_path: "#{path}/parents/#{parent.id}/remove")
+        Other.new(id: parent.id, name: parent.name, label: "Remove #{parent.name} as a parent", remove_path: "#{path}/parents/#{parent.id}/remove")
       end
     end
 
@@ -79,7 +94,7 @@ module Student
       shown = WebAddress.shown(link.url)
       message = "Join me as #{child.name}'s parent on HiCoach, so you can book and change #{child.name}'s lessons too: #{shown}"
       Invite.new(line: "Send this link to the other parent. It works once, until #{Copy.day(link.expires_at)}.",
-                 shown: shown, url: link.url, whatsapp_url: "https://wa.me/?text=#{ERB::Util.url_encode(message)}")
+                 shown: shown, url: link.url, expires_at: link.expires_at, whatsapp_url: "https://wa.me/?text=#{ERB::Util.url_encode(message)}")
     end
   end
 end

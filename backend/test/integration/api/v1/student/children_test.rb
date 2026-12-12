@@ -1,0 +1,206 @@
+require "test_helper"
+
+# "Your children" in the app (piece A9, server part): hicoach.app/account/children as JSON, through the same
+# services (Children, ParentLinks) and sentences. Sat 12 Dec 2026, 8:45 am. Lisa Moh pays for her daughter Chloe,
+# born in 2017, who has lessons with Daniel. Tom Lee is Chloe's father; Marcus Tan is from another family.
+class StudentChildrenApiTest < ActionDispatch::IntegrationTest
+  CHILDREN = "/api/v1/student/children".freeze
+
+  def lisa = users(:lisa)
+  def chloe = learners(:chloe)
+  def body = response.parsed_body
+  def error = body["error"].values_at("code", "message")
+  def screen_child(name, screen = body) = screen["children"].find { _1["name"] == name }
+
+  setup { travel_to t("2026-12-12 08:45") }
+
+  def auth(name)
+    users(name).update!(password: "correct-horse") if users(name).encrypted_password.blank?
+    super
+  end
+
+  def tom
+    @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse", whatsapp_number: "+6591239876")
+  end
+
+  def tom_headers
+    post "/api/v1/sessions", params: { email: tom.email, password: "correct-horse" }, as: :json
+    bearer(response.parsed_body.fetch("token"))
+  end
+
+  # Tom joins as Chloe's parent through Lisa's link.
+  def tom_joins = ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), tom, now: Time.current)
+
+  test "Lisa reads the screen with hicoach.app's words: Chloe, her age this year, why she stays, and Add another parent" do
+    get CHILDREN, headers: auth(:lisa)
+    assert_response :ok
+    assert_equal [ "Your children", "Add each child you book lessons for. A coach sees the child's name and the age they reach this year.", nil ],
+                 body.values_at("title", "intro", "none_line")
+    assert_equal [ 2026, 2009 ], [ body["years"].first, body["years"].last ]
+    assert_equal [ 80, "https://hicoach.app/account/children" ], body.values_at("name_max", "web_url")
+    assert_equal({ "name" => "Name", "birth_year" => "Birth year", "year_prompt" => "Choose a year", "save" => "Save",
+                   "add_title" => "Add a child", "new_name" => "Child's name", "add" => "Add child" }, body["words"])
+    assert_equal({ "id" => chloe.id, "name" => "Chloe", "birth_year" => 2017, "age_line" => "9 this year", "years" => (2009..2026).to_a.reverse,
+                   "removable" => false, "remove_label" => nil,
+                   "kept_line" => "Chloe has had a lesson or class booked, so Chloe stays on your list.", "parents_line" => nil, "parents" => [],
+                   "add_parent" => { "label" => "Add another parent",
+                                     "hint" => "Makes a link to send to the other parent. They sign in, and can then book for Chloe and see and " \
+                                               "change Chloe's lessons." },
+                   "full_line" => nil, "invite" => nil }, screen_child("Chloe"))
+  end
+
+  test "the example: Tom joined as Chloe's parent, and Ethan has a link open" do
+    tom_joins
+    ethan = Children.add(lisa, name: "Ethan", birth_year: 2019, now: Time.current)
+    ParentLinks.create(lisa, ethan, now: Time.current)
+    get CHILDREN, headers: auth(:lisa)
+    assert_matches_example "student_children.json", body
+    assert_equal [ [ "Chloe", "Parents: you and Tom Lee.", nil ], [ "Ethan", nil, "Send this link to the other parent. It works once, until Sat 19 Dec." ] ],
+                 body["children"].map { [ _1["name"], _1["parents_line"], _1.dig("invite", "line") ] }
+  end
+
+  test "with no child, the screen says so" do
+    get CHILDREN, headers: auth(:marcus)
+    assert_equal [ [], "You haven't added a child yet." ], body.values_at("children", "none_line")
+  end
+
+  test "Lisa adds, changes and removes a child; each answer has hicoach.app's notice and the screen again" do
+    post CHILDREN, params: { name: "Ethan", birth_year: 2019 }, headers: auth(:lisa), as: :json
+    assert_response :created
+    ethan = Learner.find_by!(name: "Ethan")
+    assert GuardianLink.exists?(parent: lisa, learner: ethan)
+    assert_equal "Ethan is added.", body["notice"]
+    assert_equal %w[Chloe Ethan], body.dig("screen", "children").pluck("name")
+    assert_equal [ "7 this year", true, "Remove Ethan", nil ], screen_child("Ethan", body["screen"]).values_at("age_line", "removable", "remove_label", "kept_line")
+
+    patch "#{CHILDREN}/#{ethan.id}", params: { name: "Ethan Moh", birth_year: "2018" }, headers: auth(:lisa), as: :json
+    assert_response :ok
+    assert_equal "Ethan Moh is saved.", body["notice"]
+    assert_equal [ "Ethan Moh", 2018 ], [ ethan.reload.name, ethan.birth_year ]
+
+    delete "#{CHILDREN}/#{ethan.id}", headers: auth(:lisa)
+    assert_response :ok
+    assert_equal "Ethan Moh is removed.", body["notice"]
+    assert_equal %w[Chloe], body.dig("screen", "children").pluck("name")
+    assert_not Learner.exists?(ethan.id)
+  end
+
+  test "refusals answer with the code and hicoach.app's sentence, and change nothing" do
+    headers = auth(:lisa)
+    [ [ { name: "", birth_year: 2019 }, 422, "child_name", "Type your child's name, up to 80 characters." ],
+      [ { name: "Ethan" }, 422, "child_birth_year", "Choose Ethan's birth year." ],
+      [ { name: "Ethan", birth_year: 2008 }, 422, "child_birth_year", "Choose Ethan's birth year." ],
+      [ { name: "chloe", birth_year: 2018 }, 422, "child_twice", "You already have a child called Chloe." ] ].each do |params, status, *refusal|
+      assert_no_difference("Learner.count") { post CHILDREN, params: params, headers: headers, as: :json }
+      assert_response status
+      assert_equal refusal, error
+    end
+
+    patch "#{CHILDREN}/#{chloe.id}", params: { name: "", birth_year: 2017 }, headers: headers, as: :json
+    assert_equal [ 422, "child_name" ], [ response.status, body.dig("error", "code") ]
+    delete "#{CHILDREN}/#{chloe.id}", headers: headers
+    assert_response :conflict
+    assert_equal [ "child_in_use", "Chloe has had a lesson or class booked, so Chloe can't be removed." ], error
+    assert_equal "Chloe", chloe.reload.name
+  end
+
+  test "another family's child is not found, signed out is 401, and a coach with no student side has no children" do
+    tom_joins
+    paths = [ [ :patch, "#{CHILDREN}/#{chloe.id}" ], [ :delete, "#{CHILDREN}/#{chloe.id}" ], [ :post, "#{CHILDREN}/#{chloe.id}/parent_link" ],
+              [ :delete, "#{CHILDREN}/#{chloe.id}/parents/#{tom.id}" ] ]
+    [ [ :get, CHILDREN ], [ :post, CHILDREN ], *paths ].each do |verb, path|
+      send(verb, path, params: { name: "Mine", birth_year: 2017 }, as: :json)
+      assert_response :unauthorized, path
+    end
+
+    %i[marcus daniel].each do |who|
+      headers = auth(who)
+      get CHILDREN, headers: headers
+      assert_equal [], body["children"], who
+      paths.each do |verb, path|
+        send(verb, path, params: { name: "Mine", birth_year: 2017 }, headers: headers, as: :json)
+        assert_response :not_found, "#{who} #{path}"
+        assert_equal [ "not_found", Copy.refusal("not_found") ], error
+      end
+    end
+    patch "#{CHILDREN}/nonsense", params: { name: "Mine", birth_year: 2017 }, headers: auth(:lisa), as: :json
+    assert_response :not_found
+    assert_equal [ "Chloe", 2, 1 ], [ chloe.reload.name, chloe.guardian_links.count, ParentInvite.count ]
+  end
+
+  test "a switched-off account's token opens nothing" do
+    headers = auth(:lisa)
+    lisa.update_columns(switched_off_at: Time.current)
+    get CHILDREN, headers: headers
+    assert_response :unauthorized
+    assert_equal "account_switched_off", body.dig("error", "code")
+    assert_no_difference("Learner.count") { post CHILDREN, params: { name: "Ethan", birth_year: 2019 }, headers: headers, as: :json }
+    assert_response :unauthorized
+  end
+
+  test "Add another parent makes the link to send, and gives the same one while it is open" do
+    post "#{CHILDREN}/#{chloe.id}/parent_link", headers: auth(:lisa)
+    assert_response :ok
+    invite = ParentInvite.sole
+    link = { "line" => "Send this link to the other parent. It works once, until Sat 19 Dec.", "url" => invite.url,
+             "shown" => WebAddress.shown(invite.url), "expires_at" => "2026-12-19T08:45:00+08:00", "whatsapp_url" => screen_child("Chloe", body["screen"])
+             .dig("invite", "whatsapp_url"), "send_label" => "Send on WhatsApp" }
+    assert_equal link, body["link"]
+    assert_match %r{\Ahttps://hicoach\.app/parent/}, invite.url
+    assert_match %r{\Ahttps://wa\.me/\?text=Join%20me%20as%20Chloe}, link["whatsapp_url"]
+    assert_equal [ link, nil ], screen_child("Chloe", body["screen"]).values_at("invite", "add_parent")
+
+    post "#{CHILDREN}/#{chloe.id}/parent_link", headers: auth(:lisa)
+    assert_equal [ link, 1 ], [ body["link"], ParentInvite.count ]
+  end
+
+  test "Tom, the second parent, has what hicoach.app gives him: he changes Chloe and takes her off his list, but can't remove Lisa" do
+    tom_joins
+    get CHILDREN, headers: tom_headers
+    chloe_row = screen_child("Chloe")
+    assert_equal [ "Parents: you and Lisa Moh.", [ { "id" => lisa.id, "name" => "Lisa Moh", "removable" => false, "remove_label" => nil } ] ],
+                 chloe_row.values_at("parents_line", "parents")
+    assert_equal [ true, "Remove Chloe" ], chloe_row.values_at("removable", "remove_label")
+
+    delete "#{CHILDREN}/#{chloe.id}/parents/#{lisa.id}", headers: tom_headers
+    assert_response :conflict
+    assert_equal [ "parent_remove", "You can only remove a parent you added." ], error
+
+    patch "#{CHILDREN}/#{chloe.id}", params: { name: "Chloe Lee", birth_year: 2017 }, headers: tom_headers, as: :json
+    assert_equal "Chloe Lee is saved.", body["notice"]
+
+    delete "#{CHILDREN}/#{chloe.id}", headers: tom_headers
+    assert_equal [ "Chloe Lee is removed.", [] ], [ body["notice"], body.dig("screen", "children") ]
+    assert_equal [ lisa ], ParentLinks.parents(chloe.reload)
+  end
+
+  test "Lisa removes Tom, who joined through her link; then Chloe is not found for him" do
+    tom_joins
+    get CHILDREN, headers: auth(:lisa)
+    assert_equal [ { "id" => tom.id, "name" => "Tom Lee", "removable" => true, "remove_label" => "Remove Tom Lee as a parent" } ],
+                 screen_child("Chloe")["parents"]
+
+    delete "#{CHILDREN}/#{chloe.id}/parents/#{tom.id}", headers: auth(:lisa)
+    assert_response :ok
+    assert_equal [ "Tom Lee is no longer a parent of Chloe.", [] ], [ body["notice"], screen_child("Chloe", body["screen"])["parents"] ]
+    assert Notification.exists?(user: tom, kind: "parent_removed")
+
+    patch "#{CHILDREN}/#{chloe.id}", params: { name: "Chloe Lee", birth_year: 2017 }, headers: tom_headers, as: :json
+    assert_response :not_found
+  end
+
+  test "a child with 4 parents: no Add another parent, and asking for a link is refused with the limit" do
+    3.times do |i|
+      parent = User.create!(email: "parent#{i}@example.sg", name: "Parent #{i}", roles: [], password: "correct-horse")
+      GuardianLink.create!(parent: parent, learner: chloe)
+    end
+    GuardianLink.create!(parent: lisa, learner: chloe)
+    get CHILDREN, headers: auth(:lisa)
+    assert_equal [ nil, "Chloe already has 4 parents, the most a child can have." ], screen_child("Chloe").values_at("add_parent", "full_line")
+
+    post "#{CHILDREN}/#{chloe.id}/parent_link", headers: auth(:lisa)
+    assert_response :conflict
+    assert_equal [ "parent_limit", "Chloe already has 4 parents, the most a child can have." ], error
+    assert_equal 0, ParentInvite.count
+  end
+end

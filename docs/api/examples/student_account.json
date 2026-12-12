@@ -1,0 +1,19 @@
+{
+  "name": "Lisa Moh",
+  "children": {
+    "label": "Your children",
+    "line": "Chloe",
+    "count": 1,
+    "children": [
+      { "id": "00000000-0000-4000-8000-000000000104", "name": "Chloe", "age_line": "9 this year" }
+    ]
+  },
+  "holidays": { "label": "Holidays", "line": "No holidays set.", "web_url": "https://hicoach.app/account/holidays" },
+  "google_calendar": {
+    "label": "Google Calendar",
+    "state": "connected",
+    "line": "Connected to lisa.moh@gmail.example",
+    "web_url": "https://hicoach.app/account/calendar"
+  },
+  "whatsapp": { "label": "WhatsApp", "line": "+65 9123 4567" }
+}
