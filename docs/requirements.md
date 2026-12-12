@@ -1780,6 +1780,18 @@ Another time for a skipped week in the app's API, built 12 Dec 2026 (piece A9, 4
 - When the bank wants to approve the hold, the answer names the lesson and hicoach.app's approval page, as booking in the app does, until the app has its own card screens. Recommended: Claude's choice, 12 Dec 2026.
 - The skipped-week card on Home and Lessons says which address the app's screen reads. Recommended: Claude's choice, 12 Dec 2026.
 
+The app's screen for it, built 12 Dec 2026 (piece A9, 4; Recommended: Claude's choice, 12 Dec 2026, where the rules above and the move screen are silent; there is no drawing):
+
+- The skipped-week card on Lessons opens the app's own screen. Home lists no skipped weeks, so only Lessons has the card.
+- The screen looks like the screen for moving a lesson and picks times with its buttons: the dark band with the title, the week's time, the coach's photo and name and whose lesson it is with its length; then the intro lines, "Suggested", the coach's free times by day, the note, and the server's button with the back label under it.
+- When the coach takes one time only, picking another time replaces the one picked, as on the move screen, instead of round buttons.
+- Once as many times are ticked as the coach takes, the other times are greyed until one is unticked. The app adds no words of its own.
+- A time in "Suggested" and on its own day shows as picked in both places and is sent once.
+- A refusal about the times ("Pick at least one time…", too many times, a time no longer free) shows under the times; a note that is too long under the note; the rest (the coach not taking bookings, the card's refusals) above the button. The screen scrolls to it, at once when the phone asks for less motion. What was ticked and typed stays. After a time no longer free, the times are read again and only the ones gone are unticked.
+- "Another time can't be picked for that week any more.", on opening or on asking (also a second ask after one that worked), and "not found" show the server's sentence at the bottom of the screen and go back to Lessons, read again, as a lesson that is gone does.
+- After asking, the server's notice shows at the bottom of the screen and the request's lesson page opens over Lessons; Home and Lessons are read again. When the bank wants to approve the hold, its page on hicoach.app opens, as after booking.
+- With no free time, "Message Daniel" is the main button and opens the app's chat with the coach.
+
 The app's Holidays screens, built 12 Dec 2026 (piece A9, 3; Recommended: Claude's choice, 12 Dec 2026, where the rules and drawings are silent):
 
 - The review (the preview, the change preview and the removal preview) opens in a sheet over the screen, like cancelling a lesson, so a refusal lands back on the form with what was picked.

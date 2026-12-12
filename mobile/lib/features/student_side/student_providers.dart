@@ -212,6 +212,17 @@ final moveSheetProvider = FutureProvider.autoDispose
       ),
     );
 
+/// Another time for skipped week [id]: read, and asked for with a POST.
+String skippedWeekPath(String id) => '/api/v1/student/skipped_weeks/$id';
+
+final skippedWeekProvider = FutureProvider.autoDispose
+    .family<SkippedWeekScreen, String>(
+      retry: (_, _) => null,
+      (ref, id) async => SkippedWeekScreen.fromJson(
+        await ref.watch(apiClientProvider).get(skippedWeekPath(id)),
+      ),
+    );
+
 /// Where booking coach [slug] is asked.
 String bookingPath(String slug) => '/api/v1/student/coaches/$slug/booking';
 

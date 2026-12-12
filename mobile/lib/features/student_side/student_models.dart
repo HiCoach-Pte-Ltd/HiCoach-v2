@@ -59,12 +59,20 @@ class AgendaCard {
   /// "Waiting for Daniel".
   final String? status;
 
-  /// A lesson's, a weekly request's, a lesson link's and a group class's own
-  /// pages are the ones the app has so far.
+  /// A lesson's, a weekly request's, a lesson link's, a group class's and a
+  /// skipped week's own pages are the ones the app has so far.
   bool get opensPage =>
-      isWeeklyRequest || isLink || isGroupClass || kind == 'lesson';
+      isWeeklyRequest ||
+      isLink ||
+      isGroupClass ||
+      isSkippedWeek ||
+      kind == 'lesson';
 
   bool get isWeeklyRequest => kind == 'weekly_request';
+
+  /// A week of a weekly lesson with no lesson, for which another time can be
+  /// picked.
+  bool get isSkippedWeek => kind == 'skipped_week';
 
   /// A lesson the coach sent: [id] is the link's code.
   bool get isLink => kind == 'lesson_link';
@@ -590,22 +598,7 @@ class MoveSheet {
       ),
       introLines = jsonStrings(j, 'intro_lines'),
       oneTime = jsonBool(j, 'one_time'),
-      days = jsonList(
-        j,
-        'days',
-        (d) => (
-          label: jsonString(d, 'label'),
-          slots: jsonList(
-            d,
-            'slots',
-            (s) => (
-              label: jsonString(s, 'label'),
-              value: jsonString(s, 'value'),
-              note: jsonOptString(s, 'note'),
-            ),
-          ),
-        ),
-      ),
+      days = jsonList(j, 'days', moveDay),
       noneLine = jsonOptString(j, 'none_line'),
       noteLabel = jsonOptString(j, 'note_label'),
       noteMax = jsonInt(j, 'note_max'),
@@ -642,3 +635,97 @@ typedef MoveDay = ({
   String label,
   List<({String label, String value, String? note})> slots,
 });
+
+MoveDay moveDay(Map<String, dynamic> d) => (
+  label: jsonString(d, 'label'),
+  slots: jsonList(
+    d,
+    'slots',
+    (s) => (
+      label: jsonString(s, 'label'),
+      value: jsonString(s, 'value'),
+      note: jsonOptString(s, 'note'),
+    ),
+  ),
+);
+
+/// GET /api/v1/student/skipped_weeks/:id: another time for a week of a
+/// weekly lesson that has no lesson. The times have the move sheet's shape.
+class SkippedWeekScreen {
+  SkippedWeekScreen.fromJson(Map<String, dynamic> j)
+    : title = jsonString(j, 'title'),
+      when = jsonString(j, 'when'),
+      who = jsonString(j, 'who'),
+      coachSlug = jsonString(jsonMap(j, 'coach'), 'slug'),
+      coachName = jsonString(jsonMap(j, 'coach'), 'name'),
+      coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
+      introLines = jsonStrings(j, 'intro_lines'),
+      oneTime = jsonBool(j, 'one_time'),
+      maxTimes = jsonInt(j, 'max_times'),
+      suggested = switch (jsonOptMap(j, 'suggested')) {
+        final day? => moveDay(day),
+        null => null,
+      },
+      days = jsonList(j, 'days', moveDay),
+      noneLine = jsonOptString(j, 'none_line'),
+      messageLabel = jsonOptString(j, 'message_label'),
+      noteLabel = jsonOptString(j, 'note_label'),
+      noteMax = jsonInt(j, 'note_max'),
+      button = jsonOptString(j, 'button'),
+      backLabel = jsonString(j, 'back_label');
+
+  /// "Pick another time for Sat 2 Jan".
+  final String title;
+
+  /// The week's own time, "Sat 2 Jan, 11:00 am".
+  final String when;
+
+  /// "Chloe, 1 h".
+  final String who;
+  final String coachSlug;
+  final String coachName;
+  final String? coachPhotoUrl;
+  final List<String> introLines;
+
+  /// Only one time can be picked; else up to [maxTimes].
+  final bool oneTime;
+  final int maxTimes;
+
+  /// "Suggested": shown first. Its times may be on their own day as well.
+  final MoveDay? suggested;
+  final List<MoveDay> days;
+
+  /// No free time: said instead of the days, with [messageLabel] to open the
+  /// chat with the coach.
+  final String? noneLine;
+  final String? messageLabel;
+  final String? noteLabel;
+  final int noteMax;
+  final String? button;
+  final String backLabel;
+
+  /// Every time offered, once.
+  Set<String> get offered => {
+    for (final day in [?suggested, ...days])
+      for (final slot in day.slots) slot.value,
+  };
+}
+
+/// What asking for another time answers: the API's notice, the request's
+/// lesson page to open, and the bank's approval page when it wants one.
+class SkippedWeekSent {
+  SkippedWeekSent.fromJson(Map<String, dynamic> j)
+    : notice = jsonString(j, 'notice'),
+      lessonId = jsonString(jsonMap(j, 'lesson'), 'id'),
+      approve = switch (jsonOptMap(j, 'approve')) {
+        final a? => (
+          line: jsonString(a, 'line'),
+          webUrl: jsonString(a, 'web_url'),
+        ),
+        null => null,
+      };
+
+  final String notice;
+  final String lessonId;
+  final ({String line, String webUrl})? approve;
+}

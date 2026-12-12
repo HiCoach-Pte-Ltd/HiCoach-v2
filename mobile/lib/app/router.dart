@@ -16,6 +16,7 @@ import '../features/student_side/student_link_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_models.dart' show CardState;
 import '../features/student_side/student_move_screen.dart';
+import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
@@ -107,6 +108,10 @@ abstract final class Routes {
 
   /// Asking the coach to move a lesson, from its page.
   static String studentMove(String id) => '/my/lessons/$id/move';
+
+  /// Another time for a skipped week, from its card on Lessons. Opened with
+  /// `push`, as a lesson's.
+  static String studentSkippedWeek(String id) => '/my/weeks/$id';
 
   /// Booking a coach, by their address, from their card on Home.
   static String studentBook(String slug) => '/my/coaches/$slug/book';
@@ -456,6 +461,11 @@ GoRouter buildRouter({
         path: '/my/lessons/:id/move',
         builder: (_, state) =>
             StudentMoveScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/my/weeks/:id',
+        builder: (_, state) =>
+            StudentSkippedWeekScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/my/coaches/:slug/book',

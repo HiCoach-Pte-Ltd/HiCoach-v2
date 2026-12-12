@@ -343,3 +343,18 @@ goes back to Joshua, with the website's page as the way out.
   twice, the second is `week_not_open` and nothing is held, reserved or told twice (tested with a card hold
   and with a package's credit). The skipped-week card adds `api_path`. Not tried on the test site yet.
   Choices are in the spec under "Another time for a skipped week in the app's API".
+- 12 Dec 2026: A9, 4 another time for a skipped week: the server tried on the test site 12 Dec through the API
+  as Daniel and Lisa (see the roadmap's Slice 7 row).
+- 12 Dec 2026: A9, 4 another time for a skipped week: the screen done. The skipped-week card on Lessons opens
+  the app's own screen (`/my/weeks/:id`, `StudentSkippedWeekScreen`); before, it opened nothing. The screen
+  shows the server's title, the week's time, the coach and whose lesson it is, the intro lines, "Suggested"
+  first, then the coach's free times by day, picked with the move screen's buttons (now shared as
+  `MoveTimesDay`, and its footer as `MoveFooter`, with the move screen unchanged), up to `max_times` or one
+  time only; the note and "Ask Daniel", or the none line and "Message Daniel", which opens the app's chat.
+  Asking shows the server's notice, opens the request's lesson page over Lessons and reads Home and Lessons
+  again; `approve` opens hicoach.app's page as booking does. A refusal shows by the times, by the note or
+  above the button, keeping what was ticked and typed; "No longer free" reads the times again;
+  `week_not_open` and "not found" say the server's sentence and go back to Lessons. Loading, a failed state
+  with "Try again", one request for a double tap, and 200% text at phone size. Widget tests only; not tried
+  on the test site yet. Choices are in the spec under "The app's screen for it". Next: A9, 5, Google
+  Calendar.

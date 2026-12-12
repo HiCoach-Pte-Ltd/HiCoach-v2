@@ -1,0 +1,377 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/providers.dart';
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/sharing/sharing.dart';
+import '../../core/widgets/avatar.dart';
+import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/ink_band.dart';
+import 'student_models.dart';
+import 'student_move_screen.dart' show MoveFooter, MoveTimesDay;
+import 'student_page.dart';
+import 'student_providers.dart';
+
+/// Where a refusal is said: by the times, by the note, or above the button.
+enum _At { times, note, send }
+
+const _timesRefusals = {'book_times', 'slot_not_offered', 'too_many_times'};
+
+/// Another time for skipped week [id] (spec, "Picking another time for a
+/// skipped week"), from its card on Lessons: why the week has no lesson, the
+/// suggested times first, then the coach's free times by day, a note and the
+/// API's button. It looks like the screen for moving a lesson and picks the
+/// times with its widgets. Every word and every time is the API's.
+class StudentSkippedWeekScreen extends ConsumerStatefulWidget {
+  const StudentSkippedWeekScreen({super.key, required this.id});
+
+  final String id;
+
+  @override
+  ConsumerState<StudentSkippedWeekScreen> createState() =>
+      _StudentSkippedWeekScreenState();
+}
+
+class _StudentSkippedWeekScreenState
+    extends ConsumerState<StudentSkippedWeekScreen> {
+  /// The `value` of each time picked, in the order picked.
+  List<String> _picked = const [];
+  final _note = TextEditingController();
+
+  /// The request is on its way: every button is off until it lands.
+  bool _sending = false;
+  ({String message, _At at})? _refusal;
+
+  /// The refusal said in the list, scrolled into view when it shows.
+  final _refusalKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _leave() =>
+      context.canPop() ? context.pop() : context.go(Routes.studentLessons);
+
+  /// The times picked that the screen still offers: after it is read again,
+  /// one that went is no longer picked.
+  List<String> _live(SkippedWeekScreen screen) {
+    final offered = screen.offered;
+    return [
+      for (final value in _picked)
+        if (offered.contains(value)) value,
+    ];
+  }
+
+  void _pick(SkippedWeekScreen screen, String value) => setState(() {
+    if (_refusal?.at != _At.note) _refusal = null;
+    final live = _live(screen);
+    if (screen.oneTime) {
+      _picked = [value];
+    } else if (live.contains(value)) {
+      _picked = [...live]..remove(value);
+    } else if (live.length < screen.maxTimes) {
+      _picked = [...live, value];
+    }
+  });
+
+  /// The week can't have another time any more (also a second ask after one
+  /// that worked), or isn't the family's: said, and back to Lessons, which no
+  /// longer lists it.
+  void _closed(String message) {
+    ref
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider);
+    leaveGoneLesson(context, message);
+  }
+
+  /// Sends the times and the note. The body is made from the form alone, so
+  /// a second tap or a retry sends the very same request, which the server
+  /// refuses as `week_not_open`.
+  Future<void> _send(SkippedWeekScreen screen) async {
+    final times = _live(screen);
+    if (_sending || times.isEmpty) return;
+    setState(() {
+      _sending = true;
+      _refusal = null;
+    });
+    final note = _note.text.trim();
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .post(
+            skippedWeekPath(widget.id),
+            body: {'times': times, if (note.isNotEmpty) 'note': note},
+          );
+      final sent = SkippedWeekSent.fromJson(json);
+      if (mounted) _sent(sent);
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      final code = e is ApiError ? e.code : '';
+      if (e is ApiError && (e.status == 404 || code == 'week_not_open')) {
+        return _closed(e.message);
+      }
+      final at = _timesRefusals.contains(code)
+          ? _At.times
+          : code == 'text_too_long'
+          ? _At.note
+          : _At.send;
+      setState(() {
+        _sending = false;
+        _refusal = (message: refusalMessage(e), at: at);
+      });
+      // A time that went meanwhile: the times are read again.
+      if (code == 'slot_not_offered') {
+        ref.invalidate(skippedWeekProvider(widget.id));
+      }
+      if (at != _At.send) _showRefusal();
+    }
+  }
+
+  /// Brings the refusal said in the list into view, at once with reduced
+  /// motion.
+  void _showRefusal() {
+    final still = MediaQuery.disableAnimationsOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _refusalKey.currentContext;
+      if (target == null || !target.mounted) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.3,
+        duration: still ? Duration.zero : const Duration(milliseconds: 250),
+      );
+    });
+  }
+
+  void _sent(SkippedWeekSent sent) {
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    ref
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text([sent.notice, ?sent.approve?.line].join('\n'))),
+      );
+    // hicoach.app's page for the bank's approval, as booking opens it.
+    if (sent.approve case final approve?) {
+      if (Uri.tryParse(approve.webUrl) case final uri?) {
+        ref.read(sharingProvider).open(uri);
+      }
+    }
+    router
+      ..go(Routes.studentLessons)
+      ..push(Routes.studentLesson(sent.lessonId));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    ref.listen(skippedWeekProvider(widget.id), (_, next) {
+      if (next.error case final ApiError e
+          when e.status == 404 || e.code == 'week_not_open') {
+        _closed(e.message);
+      }
+    });
+    final state = ref.watch(skippedWeekProvider(widget.id));
+    final screen = state.isLoading ? null : state.value;
+    final live = screen == null ? const <String>[] : _live(screen);
+    return Scaffold(
+      backgroundColor: c.paper2,
+      body: Column(
+        children: [
+          AnnotatedRegion<SystemUiOverlayStyle>(
+            value: lightStatusBar,
+            child: Container(
+              height: MediaQuery.paddingOf(context).top,
+              color: c.ink,
+            ),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              // The band scrolls away with the rest, so large text keeps
+              // room for the times.
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  _Band(screen: screen, onBack: _leave),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      HiCoachShape.space20,
+                      HiCoachShape.space16,
+                      HiCoachShape.space20,
+                      HiCoachShape.space32,
+                    ),
+                    child: screen == null
+                        ? StudentNotLoaded(
+                            state: state,
+                            failed: refusalMessage(state.error ?? ''),
+                            onRetry: () =>
+                                ref.invalidate(skippedWeekProvider(widget.id)),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: HiCoachShape.space20,
+                            children: _body(context, screen, live),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (screen != null)
+            MoveFooter(
+              keepLabel: screen.backLabel,
+              button: screen.button ?? screen.messageLabel,
+              onKeep: _sending ? null : _leave,
+              onSend: _sending
+                  ? null
+                  : screen.button != null
+                  ? (live.isEmpty ? null : () => _send(screen))
+                  : () => context.push(Routes.studentChat(screen.coachSlug)),
+              refusal: _refusal?.at == _At.send ? _refusal!.message : null,
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _body(
+    BuildContext context,
+    SkippedWeekScreen screen,
+    List<String> live,
+  ) {
+    final c = context.colors;
+    final full = !screen.oneTime && live.length >= screen.maxTimes;
+    final refusal = _refusal;
+    return [
+      for (final line in screen.introLines)
+        Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+      if (screen.noneLine case final none?)
+        Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+      for (final day in [?screen.suggested, ...screen.days])
+        MoveTimesDay(
+          day: day,
+          picked: live,
+          full: full,
+          onPick: _sending ? null : (value) => _pick(screen, value),
+        ),
+      if (refusal case (:final message, at: _At.times))
+        KeyedSubtree(key: _refusalKey, child: StudentRefusal(message)),
+      if (screen.noteLabel case final label?)
+        KeyedSubtree(
+          key: refusal?.at == _At.note ? _refusalKey : null,
+          child: HcTextField(
+            label: label,
+            controller: _note,
+            enabled: !_sending,
+            maxLength: screen.noteMax,
+            maxLines: 4,
+            keyboardType: TextInputType.multiline,
+            textCapitalization: TextCapitalization.sentences,
+            errorText: refusal?.at == _At.note ? refusal!.message : null,
+          ),
+        ),
+    ];
+  }
+}
+
+/// The dark top: Back, what is being asked and for which week, then the
+/// coach and whose lesson it is. Before the screen has loaded only Back.
+class _Band extends StatelessWidget {
+  const _Band({required this.screen, required this.onBack});
+
+  final SkippedWeekScreen? screen;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final screen = this.screen;
+    return HcInkBand(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        HiCoachShape.space12,
+        HiCoachShape.space20,
+        HiCoachShape.space20,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [
+          Transform.translate(
+            offset: const Offset(-HiCoachShape.space12, 0),
+            child: IconButton(
+              tooltip: 'Back',
+              onPressed: onBack,
+              icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+            ),
+          ),
+          if (screen != null) ...[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    screen.title,
+                    style: HiCoachText.title2.copyWith(color: c.paper),
+                  ),
+                ),
+                Text(
+                  screen.when,
+                  style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: HiCoachShape.space4),
+              child: Row(
+                spacing: HiCoachShape.space12,
+                children: [
+                  HcAvatar(
+                    name: screen.coachName,
+                    photoUrl: screen.coachPhotoUrl,
+                    onDark: true,
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Text(
+                          screen.coachName,
+                          style: HiCoachText.bodyStrong.copyWith(
+                            color: c.paper,
+                          ),
+                        ),
+                        Text(
+                          screen.who,
+                          style: HiCoachText.label.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
