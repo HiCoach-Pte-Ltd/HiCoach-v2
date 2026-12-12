@@ -8,7 +8,8 @@
 #              (data: status, created_via); a class made
 #   accepted   a lesson waiting for the coach or the student became confirmed (data: from; user: who
 #              answered)
-#   declined   the coach declined a booking (user: the coach)
+#   declined   the coach declined a booking (user: the coach), or the student declined a lesson link
+#              (data: reason link_declined; user: the student)
 #   back_on    a cancelled lesson came back (a holiday removed or changed)
 #   moved      its time changed (data: from, to)
 #   cancelled  cancelled (data: reason, detail; user: who, or none when HiCoach did)
@@ -27,7 +28,8 @@ class LessonEvent < ApplicationRecord
   ENDING_KINDS = %w[declined cancelled expired taken withdrawn].freeze
   # Cancellation reasons that aren't anyone cancelling: the step they make.
   CANCELLATION_KINDS = { "no_answer_from_coach" => "expired", "no_answer_from_student" => "expired",
-                         "another_booking_accepted" => "taken", "request_withdrawn" => "withdrawn" }.freeze
+                         "another_booking_accepted" => "taken", "request_withdrawn" => "withdrawn",
+                         "link_declined" => "declined" }.freeze
 
   belongs_to :lesson, optional: true
   belongs_to :group_class, optional: true

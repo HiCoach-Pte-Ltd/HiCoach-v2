@@ -132,7 +132,7 @@ module Copy
     "invite_mobile" => "Type a mobile number with 8 to 15 digits.",
     "invite_not_found" => "That student isn't on your invite list.",
     # The student's link page
-    "link_closed" => "This link can't be confirmed any more.",
+    "link_closed" => "This link has closed: it can't be accepted or declined any more.",
     "link_other_account" => "This link is for another HiCoach account.",
     "link_name" => "Type the name of the student the lesson is for.",
     "link_place_needed" => "Type where you'd like the lesson.",

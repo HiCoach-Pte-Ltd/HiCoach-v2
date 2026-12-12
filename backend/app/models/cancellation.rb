@@ -2,7 +2,7 @@ class Cancellation < ApplicationRecord
   REASONS = %w[
     student coach weather coach_no_show no_answer_from_coach no_answer_from_student
     failed_hold series_cancelled student_holiday coach_holiday another_booking_accepted week_skipped
-    request_withdrawn
+    request_withdrawn link_declined
   ].freeze
   # Why, when the coach cancels because the student asked or because they can't make it themselves
   # (Lessons::CancelByCoach): optional, one of these (Copy.cancel_detail words them).

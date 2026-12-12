@@ -20,6 +20,8 @@ module Cancellations
       "student_holiday" => "student_holiday",
       # A lesson link the student has not accepted, taken back: nothing was agreed, so nothing follows.
       "link_withdrawn" => "coach",
+      # The student declined a lesson link (LessonLinks::Decline): nothing was agreed, so nothing follows.
+      "link_declined" => "link_declined",
       "coach_holiday" => "coach_holiday",
       # The student reported that the coach didn't show up, and the coach agreed or didn't answer
       # (NoShows::Answer): never charged, and no penalty point.

@@ -173,7 +173,7 @@ module LessonLinks
       assert_equal "Chloe's serve with Daniel Reyes", page.title
       assert_equal [ [ "When", "Wed 16 Dec, 8:00 am" ], [ "Length", "1 h" ], [ "Place", "Condo court, East Coast" ],
                      [ "Court", "You book the court" ], [ "For", "Chloe" ], [ "Price", "S$80" ] ], page.rows
-      assert_equal "Confirm lesson", page.confirm_button
+      assert_equal "Accept", page.confirm_button
       assert_not page.needs_name?
     end
   end

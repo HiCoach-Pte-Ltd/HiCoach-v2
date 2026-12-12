@@ -23,7 +23,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_includes response.body, "Chloe&#39;s serve with Daniel Reyes"
     assert_includes response.body, "S$80"
-    assert_includes response.body, "Sign in to confirm"
+    assert_includes response.body, "Sign in to accept"
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
     assert_equal "strict-origin", response.headers["Referrer-Policy"]
   end
@@ -55,7 +55,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
       assert_redirected_to path
       get path
-      assert_includes response.body, "Confirm lesson"
+      assert_includes response.body, ">Accept</button>"
       assert_includes response.body, "Payment comes in a later update"
 
       post "#{path}/confirm"
@@ -74,7 +74,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Your lesson link"
       assert_includes response.body, "This is what your student sees."
       assert_includes response.body, "S$80"
-      assert_not_includes response.body, "Confirm lesson"
+      assert_not_includes response.body, ">Accept</button>"
 
       post "#{path}/confirm"
       assert_redirected_to path
@@ -88,9 +88,9 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
         get path
-        assert_includes response.body, "Add a card to confirm"
+        assert_includes response.body, "Add a card to accept"
         assert_includes response.body, %(href="/account/card?return_to=#{path}")
-        assert_not_includes response.body, "Confirm lesson"
+        assert_not_includes response.body, ">Accept</button>"
 
         post "#{path}/confirm"
         assert_redirected_to path
@@ -108,9 +108,9 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
         get path
         assert_includes response.body, "Paying with Visa ending 4242"
-        assert_includes response.body, "S$80 is held on your card when you confirm."
+        assert_includes response.body, "S$80 is held on your card when you accept."
         assert_includes response.body, "It is charged when the lesson ends. This test site only takes test cards."
-        assert_not_includes response.body, "Add a card to confirm"
+        assert_not_includes response.body, "Add a card to accept"
 
         post "#{path}/confirm"
         get path
@@ -242,7 +242,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
         get path
-        assert_includes response.body, "Add a card to confirm"
+        assert_includes response.body, "Add a card to accept"
         post "#{path}/confirm"
       end
       assert_equal "waiting_for_student", @link.lesson.reload.status
@@ -406,5 +406,69 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
     assert_equal Copy.refusal("account_stopped"), flash[:confirm_error]
     assert_equal "waiting_for_student", @link.lesson.reload.status
+  end
+
+  test "the open link says others can still book the time, with Accept and a quieter Decline" do
+    at_sample_time do
+      sign_in_lisa
+      get path
+    end
+    assert_includes response.body, "Others can still book this time until you accept."
+    assert_select "#link-confirm button.web-button:not(.web-button-secondary)", text: "Accept"
+    assert_select "a.web-button.web-button-secondary[href=?]", "#{path}/decline", text: "Decline"
+  end
+
+  test "Decline asks once, then the page reads as declined with Message Daniel, and Daniel is told" do
+    at_sample_time do
+      sign_in_lisa
+      get "#{path}/decline"
+      assert_response :ok
+      assert_select "h1", text: "Decline this lesson?"
+      assert_includes response.body, "Chloe&#39;s serve with Daniel Reyes, Wed 16 Dec, 8:00 am."
+      assert_includes response.body, "You can&#39;t undo this. Nothing is charged, and Daniel is told."
+      assert_select "form[action=?] button.web-button-danger", "#{path}/decline", text: "Decline"
+      assert_select "a.web-keep[href=?]", path, text: "Keep it"
+      assert_equal "waiting_for_student", @link.lesson.reload.status, "asking changes nothing"
+
+      post "#{path}/decline"
+      assert_redirected_to path
+      get path
+    end
+    assert_select "h1", text: "You declined this lesson"
+    assert_includes response.body, "Nothing is charged."
+    assert_select "a.web-button[href=?]", "/chat/daniel-reyes", text: "Message Daniel"
+    assert_select "a[href=?]", "#{path}/decline", count: 0
+    assert_equal "cancelled", @link.lesson.reload.status
+    assert Notification.exists?(user: users(:daniel), kind: "link_declined")
+  end
+
+  test "signed out, Decline asks them to sign in first, then comes back to the question" do
+    at_sample_time do
+      get path
+      assert_select "a[href=?]", "#{path}/decline", text: "Decline"
+      get "#{path}/decline"
+      assert_response :ok
+      assert_select "h1", text: "Decline this lesson?"
+      assert_includes response.body, "Sign in to decline"
+      assert_select "form[action=?]", "#{path}/decline", count: 0
+
+      post "#{path}/decline"
+      assert_redirected_to path
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "#{path}/decline" }
+      assert_redirected_to "#{path}/decline"
+    end
+    assert_equal "waiting_for_student", @link.lesson.reload.status
+  end
+
+  test "a link that isn't open any more doesn't ask: its page says why" do
+    at_sample_time do
+      sign_in_lisa
+      post "#{path}/decline"
+      get "#{path}/decline"
+      assert_redirected_to path
+      post "#{path}/decline"
+    end
+    assert_equal Copy.refusal("link_closed"), flash[:confirm_error]
+    assert_equal 1, Notification.where(kind: "link_declined").count
   end
 end

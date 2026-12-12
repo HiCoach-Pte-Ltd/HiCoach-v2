@@ -211,3 +211,11 @@ goes back to Joshua, with the website's page as the way out.
   Taking it back sends once, shows the server's sentence, and Home and Lessons are read again; "not
   waiting" shows the server's sentence and reads the page again. Choices are in the spec under "The phone
   app's weekly request page". Next: A5 when Joshua's test build exists, then A7.
+- 12 Dec 2026: A7, declining: the server and hicoach.app. `LessonLinks::Decline` closes the link (a weekly
+  one whole), charges nothing, gives no penalty point and tells the coach in the app (`link_declined`).
+  hicoach.app's link page says "Accept", "Others can still book this time until you accept", and has a
+  quieter "Decline" that asks once on its own page; afterwards it says "You declined this lesson" with
+  "Message Daniel". The chat card says "Declined". For the app: `GET /api/v1/student/lesson_links/:code`
+  (the link's page) and `POST .../decline`; accepting stays on hicoach.app until the app's screens. Choices
+  are in the spec under "A lesson the coach sends, 11 Dec 2026". Next: the app's screens for a lesson the
+  coach sent.

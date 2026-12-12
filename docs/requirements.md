@@ -1955,6 +1955,18 @@ Details (Joshua agreed the drawings and these rules the same day: "Yes, looks go
 - A lesson nobody answers still closes at its end time, as now.
 - The server and hicoach.app's link page get Decline first, then the app (piece A7 of the plan). The website's button then says "Accept" too, so both use the same words.
 
+Built 12 Dec 2026 (the server and hicoach.app; the app's screens come next): Decline on the link page, its question, the declined page, telling the coach in the app, and the app's endpoints to read a lesson the coach sent and to decline it. The website's button says "Accept".
+
+Where the rules above are silent (Recommended: Claude's choice, 12 Dec 2026):
+
+- Who may decline: whoever may accept the link. For a new student's link nobody has claimed yet, that is anyone signed in who opens it, as for accepting.
+- The question is a page of its own on hicoach.app, as cancelling a lesson is: "Decline this lesson?" (or "Decline this weekly lesson?"), which lesson it is, "You can't undo this. Nothing is charged, and Daniel is told.", then "Decline" and "Keep it". Signed out, it asks to sign in first and then comes back to the question.
+- After declining, the page says "You declined this lesson" and "Nothing is charged. If another time suits you better, message Daniel.", with "Message Daniel" as its one button. The coach opening the link sees "Lisa declined this lesson" and "You can send a new lesson for another time."; anyone else sees "This link has closed".
+- The coach's notice reads "Lisa declined the lesson on Wed 16 Dec, 5:00 pm." or "Lisa declined the weekly lesson, Thursdays at 9:00 am.", named after the person who declined. In the coach's chat the lesson card says "Declined".
+- A declined lesson counts as an answer in the admin panel's response times for lesson links, and it is not counted as a lesson the coach lost.
+- Words that said "confirm" on the link page now say "accept": "Sign in to accept", "Add a card to accept", "S$80 is held on your card when you accept.", "You'll see the price before you accept.", and "This link has closed: it can't be accepted or declined any more."
+- Accepting in the app waits for the app's screens: it can need a name, a place picked from search, a card or the bank's approval. Until then the app's endpoint gives the link's hicoach.app address.
+
 ## Data migration
 
 The live data must move from AWS to Google Cloud without losing it, including students' recurring lessons (Decided). v2 stores data in a new structure (see the data model), so v1's database is not copied across as it is. A one-time import script reads v1's data and writes it into v2's records; it can be rehearsed on a copy of the live database as often as needed before cutover (Decided, 5 Dec 2026). The payment records are handled separately, as below.
