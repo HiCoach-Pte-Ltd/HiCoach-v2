@@ -14,8 +14,8 @@
     var path = box.getAttribute("data-path");
     var left = Number(box.getAttribute("data-left"));
     var max = Number(box.getAttribute("data-max"));
-    var wrongType = "<%= j Copy.refusal("file_type") %>";
-    var tooBig = "<%= j Copy.refusal("file_size") %>";
+    var wrongType = "<%= script_text Copy.refusal("file_type") %>";
+    var tooBig = "<%= script_text Copy.refusal("file_size") %>";
     var tooMany = "You can add up to " + left + (left === 1 ? " more file." : " files.");
     var MOST_PIXELS = 4200000;
     var sending = 0;

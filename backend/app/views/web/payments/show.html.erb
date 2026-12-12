@@ -64,7 +64,7 @@
           var token = document.querySelector('meta[name="csrf-token"]');
           var path = button.getAttribute("data-path");
           var back = button.getAttribute("data-return") || "/home";
-          var sorry = "<%= j Copy.refusal("card_hold_unavailable") %>";
+          var sorry = "<%= script_text Copy.refusal("card_hold_unavailable") %>";
           var setup = null, finished = false;
 
           function say(text) { error.textContent = text || ""; error.hidden = !text; }

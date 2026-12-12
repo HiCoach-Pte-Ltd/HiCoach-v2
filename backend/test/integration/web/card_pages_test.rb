@@ -31,6 +31,17 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the message the card form's script shows keeps its apostrophe" do
+    with_payments do
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card"
+        assert_includes response.body, %(var sorry = "Cards can\\'t be added right now. Try again in a minute.";)
+        assert_not_includes response.body, "&#39;"
+      end
+    end
+  end
+
   test "Lisa adds a card: the form starts, Airwallex checks the card, and the page shows it" do
     with_payments do |fake|
       at_sample_time do

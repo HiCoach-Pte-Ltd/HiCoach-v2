@@ -55,7 +55,7 @@
           if (!button || !window.fetch || !window.Promise) return;
           var token = document.querySelector('meta[name="csrf-token"]');
           var path = button.getAttribute("data-path");
-          var sorry = "<%= j Copy.refusal("card_hold_unavailable") %>";
+          var sorry = "<%= script_text Copy.refusal("card_hold_unavailable") %>";
           var setup = null, finished = false;
 
           function say(text) { error.textContent = text || ""; error.hidden = !text; }
@@ -102,7 +102,7 @@
 
           function failed(event) {
             var detail = event && event.detail;
-            say((detail && detail.error && detail.error.message) || "<%= j Copy.refusal("payment_not_approved") %>");
+            say((detail && detail.error && detail.error.message) || "<%= script_text Copy.refusal("payment_not_approved") %>");
           }
 
           button.addEventListener("click", function () {
