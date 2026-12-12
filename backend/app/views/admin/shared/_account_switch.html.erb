@@ -12,7 +12,7 @@
       <p class="admin-hint">No staff member switched it off here: it came from the old app switched off.</p>
     <% end %>
     <%= button_to "Switch on again", admin_account_switch_path(user), method: :delete, class: "admin-button admin-button-secondary",
-                  form: { onsubmit: "return confirm('#{j "Switch #{user.name}'s account on again? They can sign in again. Nobody is told: tell them in WhatsApp."}')" } %>
+                  form_class: "admin-inline-form", form: { onsubmit: "return confirm('#{j "Switch #{user.name}'s account on again? They can sign in again. Nobody is told: tell them in WhatsApp."}')" } %>
   <% elsif user == current_staff %>
     <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
   <% else %>
