@@ -1,0 +1,234 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LookAtSettingsNeverAtData",
+      "Effect": "Allow",
+      "Action": [
+        "rds:DescribeDBInstances",
+        "rds:DescribeDBSnapshots",
+        "rds:DescribeDBClusters",
+        "rds:DescribeDBClusterSnapshots",
+        "rds:DescribeDBSubnetGroups",
+        "rds:DescribeDBParameterGroups",
+        "rds:DescribeOptionGroups",
+        "rds:DescribeDBInstanceAutomatedBackups",
+        "rds:DescribeDBEngineVersions",
+        "rds:DescribeOrderableDBInstanceOptions",
+        "rds:ListTagsForResource",
+        "ec2:DescribeVpcs",
+        "ec2:DescribeSubnets",
+        "ec2:DescribeRouteTables",
+        "ec2:DescribeInternetGateways",
+        "ec2:DescribeNatGateways",
+        "ec2:DescribeVpcEndpoints",
+        "ec2:DescribeSecurityGroups",
+        "ec2:DescribeSecurityGroupRules",
+        "ec2:DescribeNetworkInterfaces",
+        "ec2:DescribeInstances",
+        "ec2:DescribeInstanceStatus",
+        "ec2:DescribeImages",
+        "ec2:DescribeAvailabilityZones",
+        "ec2:DescribeInstanceTypeOfferings",
+        "kms:DescribeKey",
+        "kms:ListAliases",
+        "sts:DecodeAuthorizationMessage"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "FindTheAmazonLinuxImage",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters"
+      ],
+      "Resource": "arn:aws:ssm:ap-southeast-1:*:parameter/aws/service/ami-amazon-linux-latest/*"
+    },
+    {
+      "Sid": "RestoreASnapshotIntoATemporaryCopy",
+      "Effect": "Allow",
+      "Action": "rds:RestoreDBInstanceFromDBSnapshot",
+      "Resource": [
+        "arn:aws:rds:ap-southeast-1:*:db:hicoach-rehearsal-*",
+        "arn:aws:rds:ap-southeast-1:*:snapshot:*",
+        "arn:aws:rds:ap-southeast-1:*:subgrp:*",
+        "arn:aws:rds:ap-southeast-1:*:og:*",
+        "arn:aws:rds:ap-southeast-1:*:pg:*"
+      ]
+    },
+    {
+      "Sid": "TagAndDeleteOnlyTheTemporaryCopy",
+      "Effect": "Allow",
+      "Action": [
+        "rds:AddTagsToResource",
+        "rds:DeleteDBInstance"
+      ],
+      "Resource": "arn:aws:rds:ap-southeast-1:*:db:hicoach-rehearsal-*"
+    },
+    {
+      "Sid": "ChangeOnlyTheTemporaryCopy",
+      "Effect": "Allow",
+      "Action": "rds:ModifyDBInstance",
+      "Resource": [
+        "arn:aws:rds:ap-southeast-1:*:db:hicoach-rehearsal-*",
+        "arn:aws:rds:ap-southeast-1:*:og:*",
+        "arn:aws:rds:ap-southeast-1:*:pg:*"
+      ]
+    },
+    {
+      "Sid": "LetRdsAndEc2UseTheSnapshotsEncryptionKey",
+      "Effect": "Allow",
+      "Action": [
+        "kms:Decrypt",
+        "kms:GenerateDataKey",
+        "kms:GenerateDataKeyWithoutPlaintext",
+        "kms:ReEncryptFrom",
+        "kms:ReEncryptTo",
+        "kms:CreateGrant"
+      ],
+      "Resource": "arn:aws:kms:ap-southeast-1:*:key/*",
+      "Condition": {
+        "StringEquals": {
+          "kms:ViaService": [
+            "rds.ap-southeast-1.amazonaws.com",
+            "ec2.ap-southeast-1.amazonaws.com"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "StartOneSmallHelperMachine",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:ap-southeast-1:*:instance/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestTag/Project": "hicoach-rehearsal",
+          "ec2:InstanceType": [
+            "t3.micro",
+            "t3.small",
+            "t3.medium"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "OnlyAmazonOwnedImages",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:ap-southeast-1::image/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:Owner": [
+            "amazon",
+            "137112412989"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "OnlyTheRehearsalFirewallGroup",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": "arn:aws:ec2:ap-southeast-1:*:security-group/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "hicoach-rehearsal"
+        }
+      }
+    },
+    {
+      "Sid": "WhereTheHelperMachineRuns",
+      "Effect": "Allow",
+      "Action": "ec2:RunInstances",
+      "Resource": [
+        "arn:aws:ec2:ap-southeast-1:*:subnet/*",
+        "arn:aws:ec2:ap-southeast-1:*:network-interface/*",
+        "arn:aws:ec2:ap-southeast-1:*:volume/*"
+      ]
+    },
+    {
+      "Sid": "MakeANewEmptyFirewallGroup",
+      "Effect": "Allow",
+      "Action": "ec2:CreateSecurityGroup",
+      "Resource": [
+        "arn:aws:ec2:ap-southeast-1:*:security-group/*",
+        "arn:aws:ec2:ap-southeast-1:*:vpc/*"
+      ]
+    },
+    {
+      "Sid": "LabelThingsOnlyWhileCreatingThem",
+      "Effect": "Allow",
+      "Action": "ec2:CreateTags",
+      "Resource": "arn:aws:ec2:ap-southeast-1:*:*/*",
+      "Condition": {
+        "StringEquals": {
+          "ec2:CreateAction": [
+            "RunInstances",
+            "CreateSecurityGroup"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ManageOnlyWhatCarriesTheRehearsalLabel",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:TerminateInstances",
+        "ec2:GetConsoleOutput",
+        "ec2:DeleteSecurityGroup",
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupIngress"
+      ],
+      "Resource": "arn:aws:ec2:ap-southeast-1:*:*/*",
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/Project": "hicoach-rehearsal"
+        }
+      }
+    },
+    {
+      "Sid": "FirewallRulesInsideThatGroup",
+      "Effect": "Allow",
+      "Action": [
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:RevokeSecurityGroupIngress"
+      ],
+      "Resource": "arn:aws:ec2:ap-southeast-1:*:security-group-rule/*"
+    },
+    {
+      "Sid": "OneTemporaryBucketForTheEncryptedFile",
+      "Effect": "Allow",
+      "Action": [
+        "s3:CreateBucket",
+        "s3:DeleteBucket",
+        "s3:ListBucket",
+        "s3:GetBucketLocation",
+        "s3:GetBucketPublicAccessBlock",
+        "s3:PutEncryptionConfiguration",
+        "s3:PutLifecycleConfiguration",
+        "s3:GetLifecycleConfiguration",
+        "s3:PutObject",
+        "s3:GetObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload"
+      ],
+      "Resource": [
+        "arn:aws:s3:::hicoach-rehearsal-*",
+        "arn:aws:s3:::hicoach-rehearsal-*/*"
+      ]
+    },
+    {
+      "Sid": "WholeLoginStopsWorkingAfterThisDate",
+      "Effect": "Deny",
+      "Action": "*",
+      "Resource": "*",
+      "Condition": {
+        "DateGreaterThan": {
+          "aws:CurrentTime": "2027-01-15T00:00:00Z"
+        }
+      }
+    }
+  ]
+}
