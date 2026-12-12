@@ -37,7 +37,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 12: coach insights | Built | One question for Joshua (student no-shows) |
 | Slice 13: admin panel | Mostly built | Promo codes, banners and settings (with slice 11); removing a coach |
 | Slice 14: group classes | Built | Two changes decided on 11 Dec (see To build) |
-| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. Tried on a made-up v1 and made-up people only | The live counts (the findings' section 8 needs read-only access to v1's database), Joshua's answers to its section 9, the rest of piece 2 (asking for a real name), what a switched-off account's lessons and money should do (the plan's open point 13), closed accounts (with closing an account) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night |
+| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. Tried on a made-up v1 and made-up people only. The rehearsal copy of v1 is agreed (Joshua, 12 Dec): `docs/migration/rehearsal-copy-plan.md`. Its written steps and its set-up script exist and have not been run (`docs/migration/rehearsal-aws-steps.md`, `docs/deploy/rehearsal.md`) | The live counts (the findings' section 8; they come from the rehearsal copy), Joshua's answers to 9.16 to 9.19 of its section 9 once the counts are in, the rest of piece 2 (asking for a real name), what a switched-off account's lessons and money should do (the plan's open point 13), closed accounts (with closing an account) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night. For the rehearsal copy: Joshua's confirmation of the limited AWS login, his set-up run on Google Cloud, the first copy, and three pieces not built (the GitHub button "Run the rehearsal import", replacing every email address and phone number after an import, new code on the rehearsal site from GitHub) |
 
 ### To fix
 
@@ -116,20 +116,27 @@ Smaller, found while building:
 - **Slice 11:** hicoach.app/explore and "Find a coach"; reviews and ratings; favourites; coach tags; the
   verified badge shown to students; coaches at 5 penalty points left out of search; promo codes, HiCoach's
   and coaches' own; banners.
+  Decided by Joshua on 12 Dec 2026: reviews, favourites and promo codes are built in v2, and v1's are
+  imported once their tables exist (the findings, 9.1).
 - **Slice 15:** the import from v1, the rest of piece 2 and pieces 3 to 13 of
   `docs/superpowers/plans/2026-12-12-v1-import.md` (piece 1, the frame and logins, and piece 2's Google and
   Apple sign-in and switched-off accounts are built), and its rehearsals; moving saved cards from Stripe; cards that
   don't move; closing an account; the clean-up jobs and the 2-year
   archive in `docs/data-retention.md`; the terms and privacy policy, with the line that HiCoach keeps the
   interest; the cutover night.
+  Added 12 Dec 2026 from the findings' section 9: the credit value "moved from the old app" (9.4); the 2
+  weeks of grace for cards that did not move, with imported lessons inside 24 hours (9.11); asking a
+  moved person with no name for one at first sign-in (9.14). For the rehearsal copy: the GitHub button
+  "Run the rehearsal import"; the step that replaces every email address and phone number after an
+  import; new code on the rehearsal site from GitHub, with a way to sign in to it.
 - **The app itself:** the last loaded Home and Schedule kept for when there is no signal; crash reports
   (Sentry) and Firebase Analytics; the "Update required" screen.
 
 ### Questions for Joshua
 
-- The move from v1: `docs/migration/v1-findings.md`, section 9, has 20 questions, each with a recommendation. The import is built on the recommendations until he changes one. Piece 1 rests on 9.12 and 9.14, and on 9.15 for accounts the person deleted. Since 12 Dec it follows 9.15 for accounts an admin switched off too: they are moved, switched off (see "Decisions made for Joshua").
-- The rehearsal copy of v1 on Google Cloud: `docs/migration/rehearsal-copy-plan.md` asks for a yes or no, and who does the AWS steps. Nothing is copied until he answers.
-- v1's security weaknesses (reported privately 12 Dec; details in the private HiCoach-v1 repository, `docs/security-notes.md`): who patches the live app, and when?
+- The move from v1: four of the findings' section 9 questions are left for him, 9.16 to 9.19 (students charged and not refunded, and credit never paid for; coaches owed money who never connected Stripe; weekly lessons to check by hand; hot slots and weather requests still open at cutover). They are asked as one message once the rehearsal copy gives the counts. The other 16 are decided or chosen (see "Decisions made for Joshua").
+- The rehearsal copy of v1: may Claude do the AWS steps with the limited login? He agreed to the plan on 12 Dec ("Yes, I'll do the AWS steps with written steps") and then asked "How do we set up the limited login for you?". The steps for both ways are written (`docs/migration/rehearsal-aws-steps.md`). Claude does nothing on AWS until he confirms.
+- Credit bought after booking (decided 12 Dec, not built): what does a lesson show and hold when the new credit covers only part of it? To answer before that piece is built (spec, "Charging and credits", point 6).
 - Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
   decision 34).
 - Should there be a "Student didn't show up" button? Without one, no-shows can't be counted (spec, Coach
@@ -145,6 +152,20 @@ Smaller, found while building:
 ### Decisions made for Joshua
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
+
+- The move from v1, 12 Dec 2026: Joshua's own answers, then what Claude chose. Each question has its line in `docs/migration/v1-findings.md`, section 9.
+  - Joshua: "V1 shouldn't be touched. I don't care about V1. All edits and improvements will be done on v2". Nothing is fixed, changed or improved on v1's live system or in its code. That answers who patches the live app for what was reported privately on 12 Dec: nobody does, and it stays as it is until cutover. The rehearsal copy is made from a snapshot and changes nothing on v1.
+  - Joshua: "The name of the git hub secret is SAMPLE_COACH_PASSWORD". That is the GitHub secret that holds the test site's sample password.
+  - 9.1, Joshua: "For question one regarding the reviews, favorites, and promo codes and payment history, I want you to build them for version two. But I don't think there's a need for payment history because we already have the lesson history which shows all the payment records." Decided: reviews, favourites and promo codes are built in v2 (slice 11) and v1's are imported once their tables exist. v1's payment history is not imported. Each moved lesson carries its price and whether it was paid, so the lesson history reads right.
+  - 9.2, Joshua: "For question two, this is correct, but if the student books the weekly lesson with no credit and using credit card, then it will show that they are using credit card to pay for all those four lessons. However, if they later purchase a package, those lessons should reflect that they are using credits for the purchase." Decided: up to 4 weeks are reserved, as v2 does. And a new rule for v2, not built yet: when a payer buys a package, their lessons already booked with that coach that are set to be paid by card take the new credit at once, the soonest first, and show it. The card hold for a lesson the credit now covers is let go, or never placed. Today the credit is only used at the lesson's end (spec, "Charging and credits", point 6).
+  - For that new rule, what Joshua did not say (Recommended: Claude's choice, 12 Dec 2026): it applies to any credit that arrives (weather, a waiver, a refund, a staff decision); requests still waiting take it too; a late cancellation then uses that credit like any reserved credit.
+  - Recommended: Claude's choice, 12 Dec 2026, each as its recommendation says: 9.3 past package purchases are kept as history only. 9.4 imported credit carries a new "where it came from" value, "moved from the old app", the cleaner of the two the recommendation names. 9.5 v2's rule, credit first. 9.6 a past weather cancellation is recorded under who cancelled, with "weather" in the note. 9.7 every imported weekly lesson starts at zero failed holds. 9.8 a weekly lesson the coach never accepted is moved if later weeks were taught, otherwise not. 9.9 a weekly lesson's time is the full slot. 9.10 a week v1 could not book is skipped. 9.11 the grace rule is built before the rehearsal. 9.13 the default card that is still switched on. 9.14 a moved person with no name is asked for one at first sign-in. 9.15 as the switched-off piece built it, with Joshua's "Charges should no longer be possible". 9.20 the intro video. 9.12 is built.
+  - Left for Joshua, as one message with the counts from the rehearsal copy: 9.16, 9.17, 9.18 and 9.19. They are about real money and real people at the move, not improvements to v1.
+- The rehearsal copy's set-up, 12 Dec 2026 (each is Recommended: Claude's choice, for Joshua to change; the reasons are in `docs/deploy/rehearsal.md`):
+  - The rehearsal site has no way out to the internet, on top of having no keys.
+  - The backup file is locked on AWS with a key whose private half never leaves Google Secret Manager. It is opened only in the memory of Joshua's Cloud Shell while it is loaded.
+  - The database machine runs PostgreSQL 17. The AWS steps stop if v1's is newer.
+  - No import is run on a real copy before the step that replaces every email address and phone number is built.
 
 - Declining a lesson the coach sent, 12 Dec 2026: each choice is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "A lesson the coach sends, 11 Dec 2026".
   - Whoever may accept the link may decline it, including anyone signed in for a new student's link nobody has claimed.
@@ -226,6 +247,8 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 - The import from v1 has only run on a made-up v1 database. No copy of the real one has been read, and no
   real v1 password has been tried in v2.
+- The rehearsal copy's AWS steps and its two scripts have not been run on AWS or Google Cloud. They were
+  tried against stand-ins for both and a made-up database on a developer machine.
 - Anything on a real phone: no try of a Codemagic build of v2 is recorded.
 - Forgotten password has sent its email only to a mail server on the developer's machine that delivers
   nowhere. No real email has gone out through Amazon SES.
@@ -259,6 +282,23 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 4. The order decided on 7 Dec 2026 for the slices that are left: 8 (notifications), 9 (Apple Calendar), then
    11 (find a coach) and 15 (the move from v1). The fixes and the two group class changes above don't depend
    on any of these and can be done at any time.
+
+Pieces added on 12 Dec 2026, and where each goes in that order. They are kept apart from the numbered
+list so it stays as it is.
+
+- Right after the switched-off no-charge piece (item 1): credit bought after booking is reserved for the
+  lessons already booked. Decided by Joshua on 12 Dec 2026 (spec, "Charging and credits", point 6). It
+  changes credit and card holds, so it is its own piece, with a check of what else it could break first.
+  One point is asked before it is built: a lesson the new credit covers only in part.
+- Before the import's credit piece (the plan's piece 5): the "where it came from" value "moved from the
+  old app" for credit (the findings, 9.4). A small change to v2.
+- Before the first rehearsal on a real copy: the 2 weeks of grace for cards that did not move, with
+  imported lessons inside 24 hours in it (9.11).
+- With the rest of the import's piece 2: asking a moved person with no name for one at first sign-in
+  (9.14).
+- For the rehearsal copy, after Joshua's set-up run: the GitHub button "Run the rehearsal import"; the
+  step that replaces every email address and phone number after an import; new code on the rehearsal
+  site from GitHub, with a way to sign in to it.
 
 Small things to do along the way:
 
@@ -411,6 +451,10 @@ taken out). Built 8 to 11 Dec 2026: `docs/superpowers/plans/2026-12-08-group-cla
 The plan for the import is `docs/superpowers/plans/2026-12-12-v1-import.md`; its piece 1 and the first
 part of piece 2 (Google and Apple sign-in for moved accounts) are built.
 
+The rehearsal copy of v1 is agreed (Joshua, 12 Dec 2026): `docs/migration/rehearsal-copy-plan.md`. Its
+AWS steps (`docs/migration/rehearsal-aws-steps.md`) and its Google Cloud script
+(`docs/deploy/rehearsal.md`) are written and have not been run.
+
 The import script and its rehearsals on a copy of the live data; the Stripe card export to Airwallex;
 cards that don't transfer; coaches setting up payout accounts; account closing and the data retention
 jobs; the privacy policy and terms; new passwords and keys; the cutover night and its go or no-go
@@ -434,3 +478,7 @@ check (spec, Cutover plan).
 | Register hicoach.app with Airwallex and Apple | Apple Pay and Google Pay (slice 4) |
 | Submit HiCoach for Google's approval of the Calendar permission (`docs/deploy/staging.md`, step 11) | Before launch: until then at most 100 Google accounts can connect |
 | Ask Airwallex to turn on a name per payment ("dynamic descriptor") on the live account, or check that the account's registered business name already reads as HiCoach. Without it card statements show the registered name, not the "HICOACH" the backend sends (seen on the sandbox, 9 Dec 2026) | Before any real payment is taken |
+| The rehearsal copy, Google Cloud: run the set-up script in Cloud Shell, `docs/deploy/rehearsal.md`, "Set-up" (about 30 minutes; it is billed, about US$15 to US$25 a month while it exists) | The first rehearsal on a copy of v1 (slice 15) |
+| The rehearsal copy, AWS: make the limited login and put its two values in the Claude environment "HiCoach Testing", `docs/migration/rehearsal-aws-steps.md`, part 1, steps 1 and 2 (about 15 minutes). Or do the AWS steps by hand, part 2 (about 2 hours) | The first rehearsal on a copy of v1 |
+| The rehearsal copy, each time: run `bash rehearsal.sh load` within an hour of Claude handing over the download addresses, then make the AWS key inactive (`docs/migration/rehearsal-aws-steps.md`, steps 8 and 10) | Every rehearsal |
+| After cutover: delete the limited AWS login and run `bash rehearsal.sh destroy` | Once cutover is checked |

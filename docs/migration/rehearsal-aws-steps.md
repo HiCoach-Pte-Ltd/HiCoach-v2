@@ -202,17 +202,17 @@ Claude's steps, for the record:
 3. **A new firewall group**, `hicoach-rehearsal-tmp`, in v1's network, labelled `Project=hicoach-rehearsal`. One rule: the database port, 5432, from members of the group itself. Nothing from the internet. v1's own firewall groups are not touched.
 4. **The temporary copy**, `hicoach-rehearsal-tmp`, restored from the newest snapshot:
    - machine size `db.t3.small`, storage type `gp3`, one zone, no public address, no deletion lock, labelled;
-   - the new firewall group only;
+   - v1's own group of subnets, which is read and not changed, and the new firewall group only;
    - no parameter group named, so the copy gets PostgreSQL's plain settings and none of v1's own. A timed job set up inside v1's database settings can't start in the copy.
 5. **A new password for the copy only.** Made at random in Claude's shell, never printed, set with one change to the copy. The same change switches off the copy's own backups. v1's password is not known to Claude and not needed.
 6. **A temporary bucket**, `hicoach-rehearsal-` and a random ending, in Singapore, private, with AWS's default encryption and a rule that deletes anything in it after 1 day. Claude reads the bucket's "block public access" setting to see that it is on, which is AWS's default for a new bucket. The login can't change that setting.
-7. **Upload addresses.** About 20 addresses for parts of the file and one for `status.txt`, each good for 12 hours, each for one file name. They are made with Amazon's Python library on the regional address `s3.ap-southeast-1.amazonaws.com`, because a new bucket's general address can misdirect for its first hours.
+7. **Upload addresses.** About 20 addresses for parts of the file and one for `status.txt`, each good for 12 hours, each for one file name. They are made with Amazon's Python library, boto3, on the regional address `s3.ap-southeast-1.amazonaws.com`, because a new bucket's general address can misdirect for its first hours.
 8. **The helper machine.** One `t3.small` running the standard Amazon Linux 2023 image, with a 30 GB disk, in a part of v1's network that has a public address or a confirmed route to S3. It gets the rehearsal firewall group only, no key pair, no role, and the label on both the machine and its disk. It is set to delete itself when it shuts down. Its start-up script:
-   - stops at the first error and never echoes its commands, so no password reaches a log;
-   - shuts the machine down when it ends, however it ends, and sets a hard limit of 4 hours;
+   - stops at the first error (`set -euo pipefail`) and never echoes its commands (no `set -x`), so no password reaches a log;
+   - shuts the machine down when it ends, however it ends (a `trap`), and sets a hard limit of 4 hours at its start (`shutdown -h +240`);
    - installs a `pg_dump` that is at least as new as v1's PostgreSQL and no newer than the `pg_restore` in Google Cloud Shell;
    - gives the password to `pg_dump` through `PGPASSWORD`, not on the command line;
-   - runs `pg_dump --format=custom --no-owner --no-acl`, locks the output with the public key (`gpg --batch --yes --trust-model always --compress-algo none --recipient-file`), and cuts it into parts of 4 GB;
+   - runs `pg_dump --format=custom --no-owner --no-acl`, locks the output with the public key (`gpg --batch --yes --trust-model always --compress-algo none --recipient-file`), and cuts it into parts of 4 GB (`split -b 4G --filter`);
    - writes each part to a temporary file, notes its size and fingerprint, uploads it with `curl -sS --fail -T`, and deletes it. S3 refuses an upload sent straight from a pipe with no length, and one upload can be 5 GB at most;
    - uploads `status.txt` last. It lists how each command ended and each part's size and fingerprint.
    The start-up script holds the copy's temporary password and the upload addresses. Both stop working when the copy and the bucket are gone. A start-up script can be 16 KB at most, and about 21 addresses take more than half of that, so it is kept short or sent compressed.
@@ -377,7 +377,7 @@ What you should see: "AWS is building it. This takes 10 to 30 minutes." and, at 
 bash rehearsal.sh link
 ```
 
-What you should see: one very long line that starts `HICOACH1.` and a line "Key check:" followed by 40 letters and digits.
+What you should see: one long line of about 2,000 characters that starts `HICOACH1.`, and a line "Key check:" followed by 40 letters and digits.
 
 **9.** Copy the whole `HICOACH1.` line. Leave the Google tab open so you can still read the Key check.
 
@@ -492,7 +492,7 @@ opened from there either.
 3. Where a Claude cloud environment's variables are edited, and that a new session is needed to see them.
 4. GitHub's "Copy raw file" button.
 5. The CloudShell icon, how long CloudShell waits before closing an idle window, and whether it warns before pasting a long line.
-6. Whether CloudShell has `gpg`, which `pg_dump` it has, and whether it can install a newer one. `look` prints the first two.
+6. Whether CloudShell has `gpg`, which `pg_dump` it has, and whether it can install a newer one. `look` prints the first two. The same for the helper machine's Amazon Linux 2023 image: that its `gpg` takes `--recipient-file`, and which PostgreSQL versions it can install.
 7. Whether CloudShell's address on the internet stays the same for a whole session. If it changes between the firewall step and the dump, `dump` stops with "Can't reach the temporary copy".
 8. Every AWS price on this page.
 9. The names of the console pages in "Look with your own eyes".
