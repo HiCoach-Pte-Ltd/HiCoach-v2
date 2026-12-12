@@ -21,19 +21,19 @@ The plan this page carries out is `docs/migration/rehearsal-copy-plan.md`. The G
 | Quiet time | None is needed for v1, at any hour, because the live database is not read. Pick a time when you can stay near the computer. |
 | What never goes in a chat | A password, the secret half of an access key, a secret, a name, an email address, a database address, an AWS account number. You send only numbers: sizes, counts, times and versions. One thing in the chat does hold the access key's ID (its public half, not its secret half): the download addresses Claude gives you in part 1. They stop working after one hour and open only encrypted files. You still never paste either half of the key yourself. |
 
-There are two ways to do the AWS side, and neither is the default yet.
+There are two ways to do the AWS side. Part 1 is the one in use since Joshua confirmed it on 12 Dec 2026; part 2 stays as the way to do it without Claude.
 
 - **Part 2, by hand.** This is what Joshua agreed on 12 Dec 2026: "Yes, I'll do the AWS steps with written steps".
-- **Part 1, Claude does them with a limited login.** This is what he then asked about: "How do we set up the limited login for you?". It waits for his confirmation.
+- **Part 1, Claude does them with a limited login.** He then asked: "How do we set up the limited login for you?". Confirmed by Joshua on 12 Dec 2026. Claude asked: "Do you agree that, with the limited login, I may create and later delete a temporary copy of the v1 database, one small helper machine with its firewall group, and one temporary storage bucket on your AWS account, all named or labelled "hicoach-rehearsal", at a cost of well under US$1 per copy, while v1's own database, snapshots, settings and files stay untouched?" He answered: "yes".
 
-Until he says which, this page describes both and prefers neither.
+His yes covers exactly what that question names: a temporary copy, one helper machine with its firewall group and one bucket, all named or labelled `hicoach-rehearsal`, created and deleted again. Anything else on AWS is still not Claude's to change.
 
 ---
 
 ## Part 1. If Claude does the AWS steps
 
-Waiting for Joshua's confirmation. He asked on 12 Dec 2026 "How do we set up the limited login for you?".
-Until he confirms, Claude does nothing on AWS.
+Confirmed by Joshua on 12 Dec 2026 (his "yes" to the question quoted above). Claude can do nothing on AWS
+until the login exists and its two values are in the Claude environment (steps 1 and 2).
 
 ### Who does what, in order
 
@@ -41,7 +41,7 @@ Until he confirms, Claude does nothing on AWS.
 2. Joshua puts the login's two values into the Claude cloud environment "HiCoach Testing". Never into a chat or the repository.
 3. Joshua runs the Google Cloud script and pastes the public half of the encryption key to Claude (`docs/deploy/rehearsal.md`).
 4. Claude looks at AWS, changes nothing, and tells Joshua what it found in numbers.
-5. Joshua says "go".
+5. Claude goes on if what it found fits what Joshua agreed: only things named or labelled `hicoach-rehearsal` are made, and a copy costs well under US$1. If the database is bigger than expected, or anything else doesn't fit, Claude stops and asks first.
 6. Claude makes the copy, the locked backup file and the download addresses, and deletes the copy.
 7. Claude gives Joshua the download addresses. They work for one hour.
 8. Joshua runs `bash rehearsal.sh load` in Google Cloud Shell and pastes the addresses into it.
