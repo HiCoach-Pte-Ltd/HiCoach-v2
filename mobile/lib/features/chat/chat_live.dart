@@ -27,6 +27,20 @@ final chatLiveProvider = Provider<ChatLive>(
   ),
 );
 
+/// The student's side (piece A8): its own "read" signals are nothing new to
+/// it, and while the connection can't be made the chat is asked for every 20
+/// seconds instead, as hicoach.app's open chat page does (docs/requirements.md,
+/// "The student's chat page").
+final studentChatLiveProvider = Provider<ChatLive>(
+  (ref) => CableChatLive(
+    api: ref.watch(apiClientProvider),
+    open: ref.watch(liveSocketOpenerProvider),
+    baseUrl: apiBaseUrl,
+    me: 'student',
+    fallback: const Duration(seconds: 20),
+  ),
+);
+
 /// The live connection to the HiCoach server (docs/api/README.md, "Live
 /// updates for an open chat"): a ticket from the API opens a web socket, the
 /// chat is subscribed to, and each signal is passed on. A connection that
@@ -43,6 +57,7 @@ class CableChatLive implements ChatLive {
       Duration(seconds: 15),
       Duration(seconds: 30),
     ],
+    this.fallback,
   });
 
   final ApiClient api;
@@ -56,6 +71,10 @@ class CableChatLive implements ChatLive {
 
   /// How long to wait before each try after a failure; the last one repeats.
   final List<Duration> waits;
+
+  /// While set, a connection that fails makes the chat be asked for this
+  /// often until it is up again. The coach's app has none.
+  final Duration? fallback;
 
   Uri _address(String ticket) {
     final api = Uri.parse(baseUrl);
@@ -77,6 +96,7 @@ class CableChatLive implements ChatLive {
     var failures = 0;
     LiveSocket? socket;
     Timer? retry;
+    Timer? asking;
 
     late final Future<void> Function() connect;
 
@@ -85,11 +105,16 @@ class CableChatLive implements ChatLive {
       final wait = waits[failures < waits.length ? failures : waits.length - 1];
       failures++;
       retry = Timer(wait, connect);
+      final every = fallback;
+      if (every != null && asking == null) {
+        asking = Timer.periodic(every, (_) => out.add(null));
+      }
     }
 
     void stop() {
       stopped = true;
       retry?.cancel();
+      asking?.cancel();
       socket?.close();
       socket = null;
     }
@@ -109,6 +134,8 @@ class CableChatLive implements ChatLive {
           );
         case 'confirm_subscription':
           failures = 0;
+          asking?.cancel();
+          asking = null;
           out.add(null);
         case 'reject_subscription':
           // Not this login's chat: there is nothing to wait for.

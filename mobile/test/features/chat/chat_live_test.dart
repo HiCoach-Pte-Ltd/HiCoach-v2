@@ -58,7 +58,10 @@ void main() {
   late int changes;
 
   /// Listens to chat c1; every ticket request gets a new ticket.
-  StreamSubscription<void> listen() {
+  StreamSubscription<void> listen({
+    List<Duration> waits = const [Duration.zero],
+    Duration? fallback,
+  }) {
     final live = CableChatLive(
       api: ApiClient(
         baseUrl: 'https://api.test',
@@ -71,7 +74,8 @@ void main() {
         return socket;
       },
       baseUrl: 'https://api.test',
-      waits: const [Duration.zero],
+      waits: waits,
+      fallback: fallback,
     );
     final listening = live.changes('c1').listen((_) => changes++);
     addTearDown(listening.cancel);
@@ -159,6 +163,35 @@ void main() {
     await _settle();
     // Back: the chat is asked for again, in case something was missed.
     expect(changes, 2);
+  });
+
+  test('with a fallback, the chat is asked for on a timer while the '
+      'connection is down, and no longer once it is back', () async {
+    listen(
+      waits: const [Duration(milliseconds: 150)],
+      fallback: const Duration(milliseconds: 10),
+    );
+    await _settle();
+    sockets.single
+      ..receive({'type': 'welcome'})
+      ..receive({'identifier': _identifier, 'type': 'confirm_subscription'})
+      ..drop();
+    await _settle();
+    expect(changes, 1);
+
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    expect(changes, greaterThan(3));
+
+    // Opened again: one more change for being back, then the timer is off.
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    expect(sockets, hasLength(2));
+    sockets.last
+      ..receive({'type': 'welcome'})
+      ..receive({'identifier': _identifier, 'type': 'confirm_subscription'});
+    await _settle();
+    final back = changes;
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(changes, back);
   });
 
   test('with no ticket to be had it keeps trying', () async {

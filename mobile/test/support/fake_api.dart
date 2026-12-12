@@ -183,6 +183,7 @@ class TestApp {
       isWebProvider.overrideWithValue(web),
       welcomeMotionProvider.overrideWithValue(welcomeMotion),
       chatLiveProvider.overrideWithValue(live),
+      studentChatLiveProvider.overrideWithValue(live),
       requestsAlarmProvider.overrideWithValue(alarm),
       ...overrides,
     ],

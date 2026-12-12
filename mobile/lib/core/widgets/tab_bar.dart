@@ -72,7 +72,10 @@ class HcStudentTabBar extends StatelessWidget {
     super.key,
     required this.currentIndex,
     required this.onSelected,
+    this.unreadMessages = 0,
   });
+
+  static const messagesIndex = 2;
 
   static const _tabs = [
     ('Home', Symbols.home_rounded),
@@ -84,6 +87,9 @@ class HcStudentTabBar extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onSelected;
 
+  /// Unread count, badge on Messages; hidden at zero.
+  final int unreadMessages;
+
   @override
   Widget build(BuildContext context) => _Bar(
     children: [
@@ -92,8 +98,8 @@ class HcStudentTabBar extends StatelessWidget {
           label: label,
           icon: icon,
           selected: i == currentIndex,
-          badge: 0,
-          badgeNoun: '',
+          badge: i == messagesIndex ? unreadMessages : 0,
+          badgeNoun: 'unread',
           onTap: () => onSelected(i),
         ),
     ],

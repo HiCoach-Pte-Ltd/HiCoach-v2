@@ -25,8 +25,9 @@ enum _At { coachRequest, ownRequest, takeBack }
 /// One lesson, for whoever pays for it or is a parent of the child it is for
 /// (design/student, Lesson and Lesson-request). It offers the changes the API
 /// says are open now, in the API's words: the coach's request to move it,
-/// the family's own request, Move, Cancel and taking a booking back. A weekly
-/// request's page is shown the same way.
+/// the family's own request, Move, Cancel and taking a booking back, beside
+/// Message, which opens the chat with the coach. A weekly request's page is
+/// shown the same way.
 class StudentLessonScreen extends ConsumerStatefulWidget {
   const StudentLessonScreen({
     super.key,
@@ -170,6 +171,12 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
               if (buttons != null)
                 HcLessonActionBar(
                   actions: [
+                    HcLessonAction(
+                      icon: Symbols.chat_bubble_rounded,
+                      label: 'Message',
+                      onTap: () =>
+                          context.push(Routes.studentChat(lesson.coachSlug)),
+                    ),
                     if (buttons.move case final label?)
                       HcLessonAction(
                         icon: Symbols.edit_calendar_rounded,

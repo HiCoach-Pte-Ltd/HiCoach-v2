@@ -6,6 +6,7 @@ import '../core/auth/session_controller.dart';
 import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
 import '../features/student_side/student_booking_screen.dart';
+import '../features/student_side/student_chat_screen.dart';
 import '../features/student_side/student_home_screen.dart';
 import '../features/student_side/student_lesson_screen.dart';
 import '../features/student_side/student_class_screen.dart';
@@ -108,6 +109,11 @@ abstract final class Routes {
   /// Booking a coach, by their address, from their card on Home.
   static String studentBook(String slug) => '/my/coaches/$slug/book';
   static const studentMessages = '/my/messages';
+
+  /// The chat with a coach, by the coach's address, so it opens before there
+  /// is a chat ("Message Daniel"). Opened with `push`, so Back returns to
+  /// where the person was.
+  static String studentChat(String slug) => '/my/chat/$slug';
   static const studentAccount = '/my/account';
 
   /// "Your WhatsApp number": asked right after sign-in from a login that has
@@ -446,6 +452,11 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.studentMessages,
         builder: (_, _) => const StudentMessagesScreen(),
+      ),
+      GoRoute(
+        path: '/my/chat/:slug',
+        builder: (_, state) =>
+            StudentChatScreen(slug: state.pathParameters['slug']!),
       ),
       GoRoute(
         path: Routes.studentAccount,

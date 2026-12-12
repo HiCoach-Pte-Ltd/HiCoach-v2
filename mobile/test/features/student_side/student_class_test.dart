@@ -377,7 +377,9 @@ void main() {
     expect(_at(app), Routes.studentHome);
   });
 
-  testPhone('joining, the bank and Message open hicoach.app', (t) async {
+  testPhone('joining and the bank open hicoach.app, Message the app\'s chat', (
+    t,
+  ) async {
     final sharing = FakeSharing();
     final app = await _open(t, _app(sharing: sharing));
     await _tap(t, find.text('Approve the payment'));
@@ -390,9 +392,10 @@ void main() {
     await _tap(t, find.text('Add to the class'));
     expect(sharing.opened.last, Uri.parse(_webUrl));
     await _tap(t, find.text('Message Daniel'));
+    expect(sharing.opened, hasLength(2));
     expect(
-      sharing.opened.last,
-      Uri.parse('https://hicoach.app/chat/daniel-reyes'),
+      app.container.read(routerProvider).state.uri.path,
+      Routes.studentChat('daniel-reyes'),
     );
     expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
   });

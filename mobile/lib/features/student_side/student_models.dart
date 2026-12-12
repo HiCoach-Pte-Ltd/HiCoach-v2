@@ -82,7 +82,8 @@ class StudentHome {
       },
       waitingForYou = jsonList(j, 'waiting_for_you', AgendaCard.fromJson),
       waitingForCoach = jsonList(j, 'waiting_for_coach', AgendaCard.fromJson),
-      coaches = jsonList(j, 'coaches', StudentCoach.fromJson);
+      coaches = jsonList(j, 'coaches', StudentCoach.fromJson),
+      unreadMessages = jsonInt(j, 'unread_messages');
 
   /// "Sat 12 Dec".
   final String today;
@@ -90,6 +91,9 @@ class StudentHome {
   final List<AgendaCard> waitingForYou;
   final List<AgendaCard> waitingForCoach;
   final List<StudentCoach> coaches;
+
+  /// The number on the Messages tab.
+  final int unreadMessages;
 
   /// Nothing booked or asked for, and no coach.
   bool get isNew =>
@@ -195,6 +199,7 @@ class StudentLesson {
       when = jsonString(j, 'when'),
       title = jsonString(j, 'title'),
       who = jsonString(j, 'who'),
+      coachSlug = jsonString(jsonMap(j, 'coach'), 'slug'),
       alerts = jsonStrings(j, 'alerts'),
       lines = jsonStrings(j, 'lines'),
       rows = jsonList(j, 'rows', LessonFact.fromJson),
@@ -251,6 +256,9 @@ class StudentLesson {
   /// "Chloe, 1 h".
   final String who;
 
+  /// The coach's address, which opens the chat with them.
+  final String coachSlug;
+
   /// A payment that needs the person now.
   final List<String> alerts;
   final List<String> lines;
@@ -291,7 +299,7 @@ class LessonLinkPage {
         null => null,
       },
       webUrl = jsonString(j, 'web_url'),
-      chatUrl = jsonString(j, 'chat_url');
+      coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
 
   /// "Wed 16 Dec, 8:00 am", or "Wednesdays at 8:00 am, from Wed 16 Dec".
   final String when;
@@ -317,8 +325,8 @@ class LessonLinkPage {
   /// Where it is accepted, on hicoach.app, until the app does it itself.
   final String webUrl;
 
-  /// The chat with the coach on hicoach.app, until the app has its own (A8).
-  final String chatUrl;
+  /// The coach's address, which opens the chat with them ("Message Daniel").
+  final String coachSlug;
 }
 
 /// A group class the family is in (`GET /api/v1/student/group_classes/:id`),
@@ -361,7 +369,7 @@ class GroupClassPage {
       waitLabel = jsonOptString(jsonMap(j, 'buttons'), 'wait'),
       messageLabel = jsonString(jsonMap(j, 'buttons'), 'message'),
       webUrl = jsonString(j, 'web_url'),
-      chatUrl = jsonString(j, 'chat_url');
+      coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
 
   /// "Wed 16 Dec, 8:00 am": the week the card opened, for a weekly class.
   final String when;
@@ -393,8 +401,8 @@ class GroupClassPage {
   /// The class on hicoach.app.
   final String webUrl;
 
-  /// The chat with the coach on hicoach.app, until the app has its own (A8).
-  final String chatUrl;
+  /// The coach's address, which opens the chat with them ("Message Daniel").
+  final String coachSlug;
 }
 
 /// One of the family's learners whose place in a class can be cancelled now,

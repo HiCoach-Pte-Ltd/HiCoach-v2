@@ -255,4 +255,16 @@ goes back to Joshua, with the website's page as the way out.
   person to hicoach.app to write (`number_needed`, with `web_url`). The live connection already served the
   person (`POST /api/v1/live_ticket`, `ChatChannel`); it is now documented and tested for them. Choices are in
   the spec under "Chat, 8 Dec 2026", "The student's chat in the app". Next: the Messages list and the chat
-  screen in the app.
+  screen in the app. Tried on the test site 12 Dec through the API as Lisa and Daniel: the list, the unread
+  number, sending, Daniel's answer, Seen, report and block refusals, block and unblock.
+- 12 Dec 2026: A8, the chat: the screens. The Messages tab lists each chat with the coach's photo, the last
+  line, when and the unread count, with pull to refresh, and says how a chat starts when there is none. The
+  tab shows the unread number from Home and the list, and it goes down when a chat is read. The chat, at
+  `/my/chat/:slug`, has the coach's name, photo and reply time, the messages by day with "Seen", HiCoach's
+  by name, "Earlier messages", the box to write in (2,000 characters), the WhatsApp line, and "Report or
+  block". The lesson card's "Confirm" and "See the lesson" open the app's link screen, and the booking page
+  card the app's booking screen. Blocked and no-number chats show the server's lines. While open it listens
+  live, reads the chat again on each signal, marks it read when a message arrives, and asks every 20 seconds
+  while the connection is down. "Message" on Home, a lesson's page, a lesson the coach sent and a class's
+  page opens it. The parts are shared with the coach's chat (`chat_parts.dart`). Not tried on the test site
+  yet. Choices are in the spec under "The student's chat screens in the app".

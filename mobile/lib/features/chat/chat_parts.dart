@@ -1,0 +1,928 @@
+import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/widgets/avatar.dart';
+import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/list_row.dart';
+import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/pressable.dart';
+import '../lesson/series_scope_sheet.dart' show SheetGrabber;
+import 'chat_models.dart';
+
+// The parts of a chat the coach's app and the student's side share
+// (docs/requirements.md, "Chat, 8 Dec 2026"): the top, the messages by day
+// with "Seen", a card, the box to write in, the blocked notice, the sheets
+// and a row of the Messages list. Each screen keeps its own rules and words.
+
+/// The longest message the API takes.
+const chatMessageMaxLength = 2000;
+
+/// Whose app the chat is in, where the two look different.
+enum ChatSide { coach, student }
+
+/// What the chat's menu offers.
+enum ChatMenu { report, block, unblock }
+
+/// The top of a chat: Back, the other person's photo and name, a line under
+/// it, and the menu once the chat has loaded.
+class ChatHeader extends StatelessWidget {
+  const ChatHeader({
+    super.key,
+    required this.name,
+    required this.photoUrl,
+    required this.line,
+    required this.onBack,
+    required this.onMenu,
+  });
+
+  final String? name;
+  final String? photoUrl;
+
+  /// "Parent of Chloe", or "Usually replies within 1 hour".
+  final String? line;
+  final VoidCallback onBack;
+
+  /// Null while there is no menu to open.
+  final VoidCallback? onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final name = this.name;
+    return Container(
+      color: c.paper,
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space8,
+        HiCoachShape.space4,
+        HiCoachShape.space16,
+        HiCoachShape.space8,
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Back',
+            onPressed: onBack,
+            icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
+          ),
+          if (name != null) ...[
+            HcAvatar(name: name, photoUrl: photoUrl),
+            const SizedBox(width: HiCoachShape.space12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                  ),
+                  if (line case final line?)
+                    Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    ),
+                ],
+              ),
+            ),
+            if (onMenu != null)
+              IconButton(
+                key: const ValueKey('chat-menu'),
+                tooltip: 'Report or block',
+                onPressed: onMenu,
+                icon: Icon(Symbols.more_horiz_rounded, color: c.ink),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The messages, the oldest at the top, drawn from the bottom so the chat
+/// opens at the latest; the day above the first message of each day, "Seen"
+/// under the person's own last one once it is read, and "Earlier messages"
+/// at the top while there are more.
+class ChatMessageList extends StatelessWidget {
+  const ChatMessageList({
+    super.key,
+    required this.messages,
+    required this.hasEarlier,
+    required this.loadingEarlier,
+    required this.onEarlier,
+    required this.emptyLine,
+    required this.card,
+  });
+
+  final List<ChatMessage> messages;
+  final bool hasEarlier;
+  final bool loadingEarlier;
+  final VoidCallback onEarlier;
+
+  /// What shows while there are no messages.
+  final String emptyLine;
+
+  /// How a card is drawn on this side.
+  final Widget Function(ChatCard card) card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    if (messages.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(HiCoachShape.margin),
+          child: Text(
+            emptyLine,
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyText.copyWith(color: c.grey),
+          ),
+        ),
+      );
+    }
+    String? lastMine;
+    for (final m in messages) {
+      if (m.mine) lastMine = m.id;
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        final items = <Widget>[
+          if (hasEarlier)
+            Center(
+              child: TextButton(
+                onPressed: loadingEarlier ? null : onEarlier,
+                child: const Text('Earlier messages'),
+              ),
+            ),
+        ];
+        String? day;
+        for (final m in messages) {
+          if (m.day != day) {
+            day = m.day;
+            items.add(_DayLabel(day: m.day));
+          }
+          items.add(
+            _Bubble(
+              message: m,
+              seen: m.seen && m.id == lastMine,
+              maxWidth: box.maxWidth * 0.78,
+              card: card,
+            ),
+          );
+        }
+        return ListView(
+          reverse: true,
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
+          ),
+          children: items.reversed.toList(),
+        );
+      },
+    );
+  }
+}
+
+class _DayLabel extends StatelessWidget {
+  const _DayLabel({required this.day});
+
+  final String day;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space12),
+    child: Center(
+      child: Text(
+        day,
+        style: HiCoachText.caption.copyWith(color: context.colors.grey),
+      ),
+    ),
+  );
+}
+
+/// One message: the person's own on the right on Emerald 100, the other
+/// person's on the left on Paper, HiCoach's on the left with its name. The
+/// time sits under it, with "Seen" when [seen].
+class _Bubble extends StatelessWidget {
+  const _Bubble({
+    required this.message,
+    required this.seen,
+    required this.maxWidth,
+    required this.card,
+  });
+
+  final ChatMessage message;
+  final bool seen;
+  final double maxWidth;
+  final Widget Function(ChatCard card) card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final mine = message.mine;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
+      child: Align(
+        alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: Column(
+            crossAxisAlignment: mine
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            children: [
+              if (message.card case final cardJson?)
+                card(cardJson)
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: HiCoachShape.space12,
+                    vertical: HiCoachShape.space8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: mine ? c.emerald100 : c.paper,
+                    border: mine ? null : Border.all(color: c.line),
+                    borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (message.from case final from?)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 2),
+                          child: Text(
+                            from,
+                            style: HiCoachText.caption.copyWith(
+                              color: c.emerald800,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      Text(
+                        message.text,
+                        style: HiCoachText.bodyText.copyWith(color: c.ink),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 2),
+              Text(
+                seen ? '${message.time} · Seen' : message.time,
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A card in the chat: a lesson or the coach's booking page, with its title,
+/// lines and status line. The coach's opens its lesson when [onTap] is given;
+/// the student's has its [action] under the lines.
+class ChatCardView extends StatelessWidget {
+  const ChatCardView({super.key, required this.card, this.onTap, this.action});
+
+  final ChatCard card;
+  final VoidCallback? onTap;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final statusColor = switch (card.status) {
+      'confirmed' => c.emerald800,
+      'closed' => c.grey,
+      _ => c.ink,
+    };
+    Widget box(bool pressed) => Container(
+      padding: const EdgeInsets.all(HiCoachShape.space12),
+      decoration: BoxDecoration(
+        color: pressed ? c.emerald50 : c.paper,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            card.lesson ? Symbols.calendar_today_rounded : Symbols.link_rounded,
+            size: 20,
+            color: c.emerald700,
+          ),
+          const SizedBox(width: HiCoachShape.space8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  card.title,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+                for (final line in card.lines)
+                  Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+                if (card.statusLine case final status?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HiCoachShape.space4),
+                    child: Text(
+                      status,
+                      style: HiCoachText.caption.copyWith(
+                        color: statusColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                if (action case final action?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: HiCoachShape.space8),
+                    child: action,
+                  ),
+              ],
+            ),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: HiCoachShape.space8),
+            Icon(Symbols.chevron_right_rounded, size: 20, color: c.grey),
+          ],
+        ],
+      ),
+    );
+    final tap = onTap;
+    if (tap == null) return box(false);
+    return HcPressable(
+      onTap: tap,
+      builder: (context, pressed) =>
+          Semantics(button: true, container: true, child: box(pressed)),
+    );
+  }
+}
+
+/// The box to write in, with Send. The coach's has the "+" beside it
+/// ([onAdd]); the student's Send is the brand's primary look, Ink on Emerald
+/// 500, as drawn (design/student, Chat). [below] sits under the box.
+class ChatComposer extends StatelessWidget {
+  const ChatComposer({
+    super.key,
+    required this.side,
+    required this.controller,
+    required this.sending,
+    required this.error,
+    required this.onSend,
+    required this.onChanged,
+    this.onAdd,
+    this.below,
+  });
+
+  final ChatSide side;
+  final TextEditingController controller;
+  final bool sending;
+
+  /// A refusal, said above the box; what was typed stays.
+  final String? error;
+  final VoidCallback onSend;
+  final VoidCallback onChanged;
+  final VoidCallback? onAdd;
+  final Widget? below;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final canSend = !sending && controller.text.trim().isNotEmpty;
+    final student = side == ChatSide.student;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        student ? HiCoachShape.space12 : HiCoachShape.space8,
+        HiCoachShape.space8,
+        HiCoachShape.space12,
+        HiCoachShape.space8,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (error case final error?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HiCoachShape.space8,
+                0,
+                0,
+                HiCoachShape.space8,
+              ),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  error,
+                  style: HiCoachText.caption.copyWith(
+                    color: c.danger,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (onAdd case final add?)
+                IconButton(
+                  key: const ValueKey('chat-add'),
+                  tooltip:
+                      'Send a lesson, your booking page, a photo or a video',
+                  onPressed: add,
+                  icon: Icon(Symbols.add_circle_rounded, color: c.ink),
+                ),
+              Expanded(
+                child: TextField(
+                  key: const ValueKey('chat-text'),
+                  controller: controller,
+                  minLines: 1,
+                  maxLines: 5,
+                  textCapitalization: TextCapitalization.sentences,
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(chatMessageMaxLength),
+                  ],
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  cursorColor: c.emerald700,
+                  onChanged: (_) => onChanged(),
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    hintText: 'Message',
+                  ),
+                ),
+              ),
+              const SizedBox(width: HiCoachShape.space8),
+              IconButton(
+                key: const ValueKey('chat-send'),
+                tooltip: 'Send',
+                onPressed: canSend ? onSend : null,
+                style: IconButton.styleFrom(
+                  backgroundColor: student ? c.emerald500 : c.emerald700,
+                  foregroundColor: student ? c.ink : c.paper,
+                  disabledBackgroundColor: c.line,
+                  disabledForegroundColor: c.grey,
+                ),
+                icon: const Icon(Symbols.arrow_upward_rounded),
+              ),
+            ],
+          ),
+          ?below,
+        ],
+      ),
+    );
+  }
+}
+
+/// In a blocked chat, in place of the box to write in: [line], and Unblock
+/// for the one who blocked.
+class ChatBlockedNotice extends StatelessWidget {
+  const ChatBlockedNotice({
+    super.key,
+    required this.line,
+    required this.canUnblock,
+    required this.error,
+    required this.onUnblock,
+  });
+
+  final String line;
+  final bool canUnblock;
+  final String? error;
+  final VoidCallback onUnblock;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border(top: BorderSide(color: c.line)),
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space16,
+        vertical: HiCoachShape.space12,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (error case final error?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
+              child: Text(
+                error,
+                style: HiCoachText.caption.copyWith(
+                  color: c.danger,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  line,
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+              ),
+              if (canUnblock)
+                TextButton(
+                  key: const ValueKey('chat-unblock'),
+                  onPressed: onUnblock,
+                  child: const Text('Unblock'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A sheet's frame: the grabber, a heading, then [children].
+class ChatSheet extends StatelessWidget {
+  const ChatSheet({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        HiCoachShape.space8,
+        HiCoachShape.space20,
+        HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space16,
+        children: [
+          const SheetGrabber(),
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: HiCoachText.title2.copyWith(color: context.colors.ink),
+            ),
+          ),
+          ...children,
+        ],
+      ),
+    ),
+  );
+}
+
+/// The chat's menu: report the chat, or block the other person (unblock
+/// once [blockedByMe]). Pops the [ChatMenu] picked.
+class ChatMenuSheet extends StatelessWidget {
+  const ChatMenuSheet({
+    super.key,
+    required this.firstName,
+    required this.blockedByMe,
+  });
+
+  final String firstName;
+  final bool blockedByMe;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = firstName;
+    return ChatSheet(
+      title: 'Chat with $first',
+      children: [
+        HcList(
+          children: [
+            HcListRow(
+              key: const ValueKey('menu-report'),
+              icon: Symbols.flag_rounded,
+              title: 'Report this chat',
+              sub: 'Send it to HiCoach to look at',
+              onTap: () => Navigator.of(context).pop(ChatMenu.report),
+            ),
+            if (blockedByMe)
+              HcListRow(
+                key: const ValueKey('menu-unblock'),
+                icon: Symbols.block_rounded,
+                title: 'Unblock $first',
+                sub: 'You can both send messages again',
+                onTap: () => Navigator.of(context).pop(ChatMenu.unblock),
+              )
+            else
+              HcListRow(
+                key: const ValueKey('menu-block'),
+                icon: Symbols.block_rounded,
+                title: 'Block $first',
+                sub: 'Stop messages in this chat',
+                onTap: () => Navigator.of(context).pop(ChatMenu.block),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// "Block Lisa?": what it does, and a second tap to do it. Pops true to
+/// block.
+class ChatBlockSheet extends StatelessWidget {
+  const ChatBlockSheet({super.key, required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ChatSheet(
+      title: 'Block $name?',
+      children: [
+        Text(
+          'Neither of you will be able to send messages in this chat until '
+          'you unblock. Lessons already booked stay as they are.',
+          style: HiCoachText.bodyText.copyWith(color: c.grey),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: c.danger),
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text('Block $name'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(
+            'Go back',
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Report this chat": what happened, sent to HiCoach with the chat. [onSend]
+/// gives the notice to show once it is sent, and the sheet pops with it.
+class ChatReportSheet extends StatefulWidget {
+  const ChatReportSheet({super.key, required this.onSend});
+
+  final Future<String> Function(String reason) onSend;
+
+  @override
+  State<ChatReportSheet> createState() => _ChatReportSheetState();
+}
+
+class _ChatReportSheetState extends State<ChatReportSheet> {
+  final _reason = TextEditingController();
+  bool _sending = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final reason = _reason.text.trim();
+    if (reason.isEmpty) {
+      setState(() => _error = 'Say what happened.');
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      final notice = await widget.onSend(reason);
+      if (mounted) Navigator.of(context).pop(notice);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      if (mounted) {
+        setState(
+          () =>
+              _error = 'The server sent something the app does not understand.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ChatSheet(
+      title: 'Report this chat',
+      children: [
+        Text(
+          "HiCoach reads the chat and what you write here. The other person "
+          "isn't told.",
+          style: HiCoachText.bodyText.copyWith(color: c.grey),
+        ),
+        HcTextField(
+          label: 'What happened?',
+          controller: _reason,
+          maxLength: 500,
+          maxLines: 4,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+        if (_error case final error?)
+          Text(error, style: HiCoachText.label.copyWith(color: c.danger)),
+        FilledButton(
+          onPressed: _sending ? null : _send,
+          child: Text(_sending ? 'Sending…' : 'Send to HiCoach'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            'Go back',
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One chat in a Messages list: who, a line under the name when there is
+/// one, the last message on one line, when, and the unread count.
+class ChatRow extends StatelessWidget {
+  const ChatRow({
+    super.key,
+    required this.name,
+    required this.photoUrl,
+    required this.line,
+    required this.preview,
+    required this.when,
+    required this.unread,
+    required this.onTap,
+  });
+
+  final String name;
+  final String? photoUrl;
+
+  /// "Parent of Chloe", or null.
+  final String? line;
+  final String preview;
+
+  /// "8:30 am", "Yesterday", "Wed" or "5 Dec".
+  final String when;
+  final int unread;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final hasUnread = unread > 0;
+    return HcPressable(
+      onTap: onTap,
+      builder: (context, pressed) => Semantics(
+        container: true,
+        button: true,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space16,
+            vertical: HiCoachShape.space12,
+          ),
+          color: pressed ? c.emerald50 : c.paper,
+          child: Row(
+            children: [
+              HcAvatar(name: name, photoUrl: photoUrl),
+              const SizedBox(width: HiCoachShape.space12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: HiCoachText.bodyStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: HiCoachShape.space8),
+                        Text(
+                          when,
+                          style: HiCoachText.caption.copyWith(
+                            color: hasUnread ? c.emerald800 : c.grey,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (line case final line?)
+                      Text(
+                        line,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: HiCoachText.caption.copyWith(color: c.grey),
+                      ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            preview,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: HiCoachText.label.copyWith(
+                              color: hasUnread ? c.ink : c.grey,
+                              fontWeight: hasUnread ? FontWeight.w600 : null,
+                            ),
+                          ),
+                        ),
+                        if (hasUnread) ...[
+                          const SizedBox(width: HiCoachShape.space8),
+                          _UnreadCount(count: unread),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UnreadCount extends StatelessWidget {
+  const _UnreadCount({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      label: '$count unread',
+      child: ExcludeSemantics(
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 22),
+          height: 22,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: c.emerald700,
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
+          ),
+          child: Text(
+            count > 99 ? '99+' : '$count',
+            style: HiCoachText.badge.copyWith(color: c.paper),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A Messages list that couldn't be read: what failed, with Try again. It
+/// scrolls, so pulling down tries again too.
+class ChatListFailed extends StatelessWidget {
+  const ChatListFailed({super.key, required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(HiCoachShape.margin),
+      children: [
+        const SizedBox(height: HiCoachShape.space40),
+        Text(
+          "Couldn't load your messages.",
+          textAlign: TextAlign.center,
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
+        const SizedBox(height: HiCoachShape.space16),
+        Center(
+          child: OutlinedButton(
+            onPressed: onRetry,
+            child: const Text('Try again'),
+          ),
+        ),
+      ],
+    );
+  }
+}

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -129,12 +130,24 @@ class StudentBandPage extends StatelessWidget {
       ],
     ),
     bottomNavigationBar: switch (tab) {
-      final index? => HcStudentTabBar(
-        currentIndex: index,
-        onSelected: (i) => context.go(Routes.forStudentTab(i)),
-      ),
+      final index? => StudentTabBar(index),
       null => null,
     },
+  );
+}
+
+/// The student side's tabs with [index] lit, and the unread number on
+/// Messages as the API last said it.
+class StudentTabBar extends ConsumerWidget {
+  const StudentTabBar(this.index, {super.key});
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => HcStudentTabBar(
+    currentIndex: index,
+    unreadMessages: ref.watch(unreadMessagesProvider),
+    onSelected: (i) => context.go(Routes.forStudentTab(i)),
   );
 }
 

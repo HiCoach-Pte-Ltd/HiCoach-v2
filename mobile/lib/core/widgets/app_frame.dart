@@ -42,13 +42,13 @@ class _AppFrameState extends ConsumerState<AppFrame>
     WidgetsBinding.instance.addObserver(this);
   }
 
-  /// Back at the front: a signed-in coach's unread count is asked for again
-  /// (docs/requirements.md, "Chat, 8 Dec 2026").
+  /// Back at the front: a signed-in coach's or student's unread count is
+  /// asked for again (docs/requirements.md, "Chat, 8 Dec 2026").
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     final session = ref.read(sessionControllerProvider);
-    if (session is SignedIn && session.side == Side.coach) {
+    if (session is SignedIn && session.side != null) {
       ref.read(unreadMessagesProvider.notifier).refresh();
     }
   }

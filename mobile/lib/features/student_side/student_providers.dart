@@ -12,9 +12,14 @@ const _lessons = '/api/v1/student/lessons';
 
 final studentHomeProvider = FutureProvider.autoDispose<StudentHome>(
   retry: (_, _) => null,
-  (ref) async => StudentHome.fromJson(
-    await ref.watch(apiClientProvider).get('/api/v1/student/home'),
-  ),
+  (ref) async {
+    final home = StudentHome.fromJson(
+      await ref.watch(apiClientProvider).get('/api/v1/student/home'),
+    );
+    // Home carries the Messages tab's number too.
+    ref.read(unreadMessagesProvider.notifier).set(home.unreadMessages);
+    return home;
+  },
 );
 
 /// Everything still to come, earliest first.
