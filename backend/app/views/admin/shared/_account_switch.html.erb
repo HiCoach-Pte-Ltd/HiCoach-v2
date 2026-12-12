@@ -9,6 +9,11 @@
     <p class="admin-hint">The account's upcoming lessons are cancelled, its weekly lessons have ended and its packages don't renew by
       themselves. Nothing was charged for them, and no card of this account is held or charged while it is off. Credit
       and payouts aren't changed.</p>
+    <%# Something it had booked couldn't be cancelled yet, or was booked as it was switched off. %>
+    <% left = SwitchedOff::Booked.new(user, now: Time.current).left_line %>
+    <% if left %>
+      <p class="admin-note" id="not-cancelled-yet"><%= left %></p>
+    <% end %>
     <% if switches.empty? %>
       <p class="admin-hint">No staff member switched it off here: it came from the old app switched off.</p>
     <% end %>

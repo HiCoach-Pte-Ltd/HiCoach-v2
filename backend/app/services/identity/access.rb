@@ -26,10 +26,15 @@ module Identity
 
     def self.refused?(user) = SHUT_BY.any? { user[_1].present? }
 
+    # Every account that is shut now.
+    def self.shut = SHUT_BY.map { User.where.not(_1 => nil) }.reduce(:or)
+
     # The same, read from the database now: one small query, for where money is about to move or a
     # job is about to act for the account. The user in hand may have been loaded before the account
     # was switched off: a job loads its batch first, and a request has the user it signed in with.
-    def self.refused_now?(user) = SHUT_BY.map { User.where.not(_1 => nil) }.reduce(:or).exists?(id: user.id)
+    # Uncached: a job, and a request, answer a query they have made before from memory until their
+    # own connection writes, and the switch is thrown on another.
+    def self.refused_now?(user) = User.uncached { shut.exists?(id: user.id) }
 
     # The user, or Refused. Call it only once the person has shown the account is theirs.
     def self.check!(user)

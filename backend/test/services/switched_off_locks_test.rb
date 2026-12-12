@@ -1,12 +1,12 @@
 require "test_helper"
 
-# Switching an account off while the person is booking a coach they have never booked (spec,
-# "Accounts that are switched off"). The switch and each booking have their own database connection,
-# as they do for real, so this test runs outside a transaction and clears up after itself.
+# Switching an account off while its bookings are going through (spec, "Accounts that are switched
+# off"). The switch and each booking have their own database connection, as they do for real, so this
+# test runs outside a transaction and clears up after itself.
 #
-# The order that used to deadlock: the first booking with Mei is still open when the switch starts,
-# so Mei isn't among the coaches it locks. A second booking then holds Mei's lock and needs the
-# login's row (its new lesson points at it), while the switch holds that row and wants Mei's lock.
+# The switch itself takes no coach's lock, so no booking can hold it up or deadlock with it. What it
+# has booked is closed after, one record at a time under that coach's lock, and the job that runs
+# every minute closes what was booked in that very moment.
 class SwitchedOffLocksTest < ActiveSupport::TestCase
   self.use_transactional_tests = false
 
@@ -25,8 +25,11 @@ class SwitchedOffLocksTest < ActiveSupport::TestCase
     @gates.each(&:close)
     @threads.each { _1.join(15) || _1.kill }
     lessons = Lesson.where(payer_id: @user.id)
+    weekly = RecurringSeries.where(payer_id: @user.id)
     [ Notification, LessonEvent, Cancellation ].each { _1.where(lesson_id: lessons.select(:id)).delete_all }
+    Notification.where(recurring_series_id: weekly.select(:id)).delete_all
     lessons.delete_all
+    weekly.delete_all
     AccountSwitch.where(user_id: @user.id).delete_all
     @learner.delete
     @user.delete
@@ -98,58 +101,98 @@ class SwitchedOffLocksTest < ActiveSupport::TestCase
 
   def open_lessons = Lesson.where(payer_id: @user.id, status: Lesson::OPEN_STATUSES)
 
-  test "switching off while two bookings with a new coach go through stops nobody, and what got past is closed after" do
+  # The every-minute job, at the sample time. It runs here outside a transaction, so what it does to
+  # anyone else's rows would stay: it must change nothing but this account's.
+  def run_the_job
+    others = -> { [ Cancellation, LessonEvent, Notification ].map { _1.where.not(lesson_id: Lesson.where(payer_id: @user.id).select(:id)).count } }
+    before = others.call
+    travel_to(now) { LapseRequestsJob.perform_now }
+    assert_equal before, others.call, "the job changed something that isn't this account's"
+  end
+
+  # A job, and a request, answer a question they have asked before from memory until their own
+  # connection writes. The switch is thrown on another connection.
+  test "where money moves the switch is read from the database, not from what a job read a moment ago" do
+    ActiveRecord::Base.cache do
+      assert_not Identity::Access.refused_now?(@user)
+      assert on_its_own_connection { User.where(id: @user.id).update_all(switched_off_at: now) }.join(5)
+
+      assert Identity::Access.refused_now?(@user)
+      assert_raises(Payments::AccountOff) { Identity::Access.check_payer!(@user) }
+    end
+  end
+
+  # The first booking with Mei is still going through when the switch is thrown, and a second one
+  # follows it: neither is seen by the switch.
+  test "switching off while two bookings go through waits for neither, and the job closes what got past" do
     made = Queue.new
     go = gate
     first = book(t("2026-12-20 10:00"), made: made, go: go)
     assert made.pop(timeout: 5), "the first booking never got Mei's lock"
 
     switch = switch_off
-    sleep 0.3
+    assert switch.join(5), "the switch waited for a booking that was still going through"
+    assert Identity::Access.refused?(@user.reload)
     second = book(t("2026-12-21 10:00"))
-    # The first booking's new lesson points at the login's row, and that doesn't hold the switch up.
-    switched_at_once = !switch.join(2).nil?
     go << true
 
     threads = [ first, switch, second ]
     assert threads.all? { _1.join(15) }, "something is still waiting for a lock"
     assert_equal [ :done, :done, :done ], threads.map(&:value)
-    assert switched_at_once, "the switch waited for a booking that was still going through"
-    assert Identity::Access.refused?(@user.reload)
+    assert_equal 2, open_lessons.count, "both bookings went through after the account was read as on"
 
-    # A booking let through after the account was read as on is closed by the jobs' safety net.
-    lessons = Lesson.where(payer_id: @user.id)
-    assert_equal 2, lessons.count
-    assert SwitchedOff.sweep(@user, now: now)
-    assert_empty lessons.where(status: Lesson::OPEN_STATUSES)
-    assert_equal [ "account_switched_off" ] * 2, Cancellation.where(lesson_id: lessons.select(:id)).pluck(:reason)
+    run_the_job
+    assert_empty open_lessons
+    assert_equal [ "account_switched_off" ] * 2, Cancellation.where(lesson_id: Lesson.where(payer_id: @user.id).select(:id)).pluck(:reason)
   end
 
-  # The switch has read which coaches to lock (Daniel) and is waiting for his lock when a booking with
-  # Mei goes through. Mei's lock is then busy too.
-  test "a coach booked while the switch waits isn't touched without their lock, and is closed before the switch is done" do
+  # Daniel's lock is busy when the switch is thrown: one of his bookings is going through.
+  test "the account is off at once though a coach's lock is busy, and that coach's lesson is closed only under their lock" do
     with_daniel = lesson_with(coach_profiles(:daniel), t("2026-12-15 10:00"))
     daniel_go = gate
     daniel_busy = hold_lock_of(coach_profiles(:daniel), daniel_go)
     switch = switch_off
-    wait_until("the switch waits for Daniel's lock") { waiting_for_a_coach == 1 }
 
-    with_mei = lesson_with(mei, t("2026-12-20 10:00"))
-    mei_go = gate
-    mei_busy = hold_lock_of(mei, mei_go)
-    daniel_go << true
-
-    # Off, with Daniel's lesson cancelled, without waiting for Mei's lock while it held the login's row.
     wait_until("the account is off") { Identity::Access.refused_now?(@user) }
-    assert_equal "cancelled", with_daniel.reload.status
-    assert_equal "waiting_for_coach", with_mei.reload.status, "nothing of Mei's is changed while her lock is someone else's"
-    assert switch.alive?, "the switch waits for Mei's lock before it reports done"
+    wait_until("the switch waits for Daniel's lock") { waiting_for_a_coach == 1 }
+    assert_equal "waiting_for_coach", with_daniel.reload.status, "nothing of Daniel's is changed while his lock is someone else's"
+    assert switch.alive?, "the switch waits for Daniel's lock before it reports done"
+    assert_equal [ "switched_off" ], AccountSwitch.where(user_id: @user.id).pluck(:action)
 
-    mei_go << true
-    threads = [ switch, daniel_busy, mei_busy ]
+    # A booking with Mei goes through meanwhile: the switch has already read what there is to close.
+    with_mei = lesson_with(mei, t("2026-12-20 10:00"))
+    daniel_go << true
+    threads = [ switch, daniel_busy ]
     assert threads.all? { _1.join(15) }, "something is still waiting for a lock"
-    assert_equal [ :done, :done, :done ], threads.map(&:value)
+    assert_equal [ :done, :done ], threads.map(&:value)
+    assert_equal "account_switched_off", with_daniel.reload.cancellation.reason
+    assert_equal "waiting_for_coach", with_mei.reload.status
+
+    run_the_job
     assert_empty open_lessons
     assert_equal "account_switched_off", with_mei.reload.cancellation.reason
+  end
+
+  # The switch closes a lesson and a weekly request while the job that runs every minute closes the
+  # same two. Each closing reads them before it gets Daniel's lock.
+  test "two closings at once close a lesson and a weekly lesson once, and tell the coach once for each" do
+    daniel = coach_profiles(:daniel)
+    lesson = lesson_with(daniel, t("2026-12-15 10:00"))
+    weekly = RecurringSeries.create!(coach_profile: daniel, sport: sports(:tennis), learner: @learner, payer: @user, weekday: 4,
+                                     start_minute: 600, duration_minutes: 60, starts_on: Date.new(2026, 12, 17), rate_cents: 8000)
+    User.where(id: @user.id).update_all(switched_off_at: now)
+    go = gate
+    busy = hold_lock_of(daniel, go)
+    closed = Queue.new
+    closings = 2.times.map { on_its_own_connection { closed << SwitchedOff.close(User.find(@user.id), now: now) } }
+    wait_until("both wait for Daniel's lock") { waiting_for_a_coach == 2 }
+    go << true
+
+    assert [ busy, *closings ].all? { _1.join(15) }, "something is still waiting for a lock"
+    assert_equal [ true, true ], [ closed.pop, closed.pop ], "the one that came second found them closed, and that is no failure"
+    assert_equal [ "cancelled", "cancelled" ], [ lesson.reload.status, weekly.reload.status ]
+    assert_equal 1, Cancellation.where(lesson_id: lesson.id).count
+    assert_equal 1, Notification.where(lesson_id: lesson.id, kind: SwitchedOff::NOTICE).count
+    assert_equal 1, Notification.where(recurring_series_id: weekly.id, kind: SwitchedOff::NOTICE).count
   end
 end

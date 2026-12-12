@@ -65,11 +65,12 @@ module GroupClasses
     end
 
     # Nothing is taken and nobody waits for it any more: what came off it can come off another month.
-    def self.fail!(month, code)
+    # let_go: false for a caller that lets the payment go itself (release), once the coach's lock is free.
+    def self.fail!(month, code, let_go: true)
       month.taken_off.update_all(taken_off_id: nil)
       month.shares.destroy_all
       month.update!(status: "failed", failure_code: code)
-      release(month.intent_id)
+      release(month.intent_id) if let_go
     end
 
     # The shares waiting to go back to this student, oldest first, as long as they fit in the price.

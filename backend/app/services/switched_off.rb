@@ -19,6 +19,12 @@
 # (lesson_cancelled_account_off), and by the class notices there are (class_left, class_cancelled).
 # Switching on again brings nothing back.
 #
+# The account is switched off first, on its own, and this closing follows (Recommended: Claude's
+# choice, 12 Dec 2026). If part of it can't be done, the account stays off, the rest is closed, the
+# failure is reported and LapseRequestsJob tries again every minute (sweep). Staff read what is still
+# open on the Account card (Booked#left_line). No card is held or charged meanwhile: check_payer!
+# guards every path to a card, whatever is still open.
+#
 # A lesson that has started or ended isn't touched: Identity::Access.check_payer! keeps its card from
 # being charged while the account is off (not_charged lists those for staff), and the charging job
 # takes it up again once the account is switched on.
@@ -35,46 +41,42 @@ module SwitchedOff
   # In a list of lessons, where each has a few words.
   SHORT = "Cancelled by HiCoach".freeze
 
-  # What the account has now that switching it off closes. coaches: only what it has with these
-  # coaches (ids), for Close, which changes nothing of a coach whose lock it doesn't hold.
+  # What an account has now that switching it off closes. users: one login, or several (their ids),
+  # for the job that closes what the switched-off accounts still have.
   class Booked
     WAITING = %w[waiting_for_coach waiting_for_student].freeze
+    OPEN_SERIES = [ "active", *WAITING ].freeze
+    OPEN_PLACES = %w[confirmed paying giving].freeze
 
-    def initialize(user, now:, coaches: nil)
-      @user = user
+    def initialize(users, now:)
+      @users = users
       @now = now
-      @coaches = coaches
-      @learner_ids = Learner.where(user_id: user.id).ids
-      @coach_id = user.coach_profile&.id
+      @learner_ids = Learner.where(user_id: users).ids
+      @coach_ids = CoachProfile.where(user_id: users).ids
     end
 
-    def lessons = with(of_coaches(Lesson.where(status: Lesson::OPEN_STATUSES).where("starts_at > ?", @now)))
-    def series = with(of_coaches(RecurringSeries.where(status: [ "active", *WAITING ])))
+    def lessons = with(Lesson.where(status: Lesson::OPEN_STATUSES).where("starts_at > ?", @now))
+    def series = with(RecurringSeries.where(status: OPEN_SERIES))
 
     # Its places in group classes still to come, one being paid for or given from a waiting list too.
     def places
-      theirs(GroupClassPlace.where(status: %w[confirmed paying giving]))
-        .where(group_class_id: of_coaches(GroupClass.where(status: "open").where("starts_at > ?", @now)).select(:id))
+      theirs(GroupClassPlace.where(status: OPEN_PLACES))
+        .where(group_class_id: GroupClass.where(status: "open").where("starts_at > ?", @now).select(:id))
     end
 
-    def members = in_weekly(theirs(GroupClassMember.confirmed))
-    def waits
-      waits = theirs(GroupClassWait.waiting)
-      return waits unless @coaches
-
-      waits.where(group_class_id: of_coaches(GroupClass.all).select(:id)).or(in_weekly(waits))
-    end
+    def members = theirs(GroupClassMember.confirmed)
+    def waits = theirs(GroupClassWait.waiting)
     # A month of a weekly class it hasn't paid yet.
-    def months = in_weekly(theirs(ClassMonth.open))
+    def months = theirs(ClassMonth.open)
 
     # Group classes still to come that it teaches, or that its learner started (GroupClasses::GiveUp:
     # a class goes with the student who started it).
-    def classes = started(of_coaches(GroupClass.where(status: "open").where("starts_at > ?", @now)))
-    def class_series = started(of_coaches(GroupClassSeries.where(status: "active")))
+    def classes = started(GroupClass.where(status: "open").where("starts_at > ?", @now))
+    def class_series = started(GroupClassSeries.where(status: "active"))
 
     def renewing
       packages = PackagePurchase.where(auto_renew: true)
-      packages.where(payer_id: @user.id).or(packages.where(coach_profile_id: @coach_id))
+      packages.where(payer_id: @users).or(packages.where(coach_profile_id: @coach_ids))
     end
 
     # How many of each switching off closes. waiting: bookings and weekly requests the coach hasn't
@@ -88,111 +90,176 @@ module SwitchedOff
     # For staff, before they confirm: "This cancels 3 upcoming lessons and ends 1 weekly lesson.
     # Nothing is charged."
     def line
-      n = counts
-      parts = [ ("cancels #{some(n[:lessons], 'upcoming lesson')}" if n[:lessons].positive?),
-                ("ends #{some(n[:weekly], 'weekly lesson')}" if n[:weekly].positive?),
-                ("closes #{n[:waiting]} #{n[:waiting] == 1 ? 'request or lesson link' : 'requests or lesson links'} still waiting for an answer" if n[:waiting].positive?),
-                ("gives up #{some(n[:places], 'class place')}" if n[:places].positive?),
-                ("cancels #{some(n[:classes], 'group class')}" if n[:classes].positive?) ].compact
       return "Nothing is booked, so nothing is cancelled." if parts.empty?
 
-      "This #{parts.to_sentence}. Nothing is charged."
+      "This #{parts.map { _1.join(' ') }.to_sentence}. Nothing is charged."
+    end
+
+    # For staff, once the account is off, while something it had is still open: "Not cancelled yet:
+    # 1 upcoming lesson and 1 class place. HiCoach keeps trying; look again in a few minutes." Nil
+    # when nothing is left.
+    def left_line
+      "Not cancelled yet: #{parts.map(&:last).to_sentence}. HiCoach keeps trying; look again in a few minutes." if parts.any?
     end
 
     private
 
+    # What switching off does to each kind there is some of, and how many: [ "cancels", "3 upcoming lessons" ].
+    def parts
+      @parts ||= counts.then do |n|
+        waiting = "#{n[:waiting]} #{n[:waiting] == 1 ? 'request or lesson link' : 'requests or lesson links'} still waiting for an answer"
+        [ [ "cancels", some(n[:lessons], "upcoming lesson"), n[:lessons] ], [ "ends", some(n[:weekly], "weekly lesson"), n[:weekly] ],
+          [ "closes", waiting, n[:waiting] ], [ "gives up", some(n[:places], "class place"), n[:places] ],
+          [ "cancels", some(n[:classes], "group class"), n[:classes] ] ].select { _1.last.positive? }.map { _1.first(2) }
+      end
+    end
+
     def some(count, word) = "#{count} #{word.pluralize(count)}"
 
-    def of_coaches(records) = @coaches ? records.where(coach_profile_id: @coaches) : records
-    def in_weekly(records) = @coaches ? records.where(group_class_series_id: of_coaches(GroupClassSeries.all).select(:id)) : records
-    def theirs(records) = records.where(payer_id: @user.id).or(records.where(learner_id: @learner_ids))
-    def with(records) = theirs(records).or(records.where(coach_profile_id: @coach_id))
-    def started(records) = records.where(coach_profile_id: @coach_id).or(records.where(started_by_id: @learner_ids))
+    def theirs(records) = records.where(payer_id: @users).or(records.where(learner_id: @learner_ids))
+    def with(records) = theirs(records).or(records.where(coach_profile_id: @coach_ids))
+    def started(records) = records.where(coach_profile_id: @coach_ids).or(records.where(started_by_id: @learner_ids))
   end
 
-  # Closes what a switched-off account still has, for the jobs that find a lesson, a class place or a
-  # month that got past the switching off (CardHoldsJob, ClassPaymentsJob, GroupClasses::Subscriptions),
-  # and once more after the switching off itself (Admin::AccountSwitches). True when the account is
-  # off, as the database has it now, so the caller leaves it alone. An account that can't be closed
-  # (a record that breaks a rule) is reported and doesn't stop the caller's run for the others.
-  def self.sweep(user, now:)
-    return false unless Identity::Access.refused_now?(user)
+  # Closes what the switched-off accounts still have: LapseRequestsJob runs it every minute. Something
+  # can be left after the switching off itself: a booking that was going through at that moment, or a
+  # record that couldn't be closed then. One small query when no account is switched off, and about
+  # ten for all of them together when some are.
+  # shortcut: the id of every switched-off account goes into each of those queries; when they are
+  # thousands, mark the accounts that have nothing left to close and leave them out.
+  def self.sweep(now:)
+    off = Identity::Access.shut.ids
+    close(off, now: now) if off.any?
+  end
 
-    Close.new(user, now: now).call
-    true
+  # Closes what these accounts have (Close). True when all of it is closed. It never raises: what
+  # couldn't be closed is reported, the accounts stay off, and the next sweep tries again.
+  def self.close(users, now:)
+    Close.new(users, now: now).call
   rescue StandardError => e
-    Rails.error.report(e, handled: true, context: { switched_off_user_id: user.id })
-    true
+    Rails.error.report(e, handled: true, context: { switched_off_not_closed: "all of it" })
+    false
   end
 
-  # Closes it all. Admin::AccountSwitches runs it as the account is switched off, and sweep runs it
-  # for what got past that. Safe to run again: what is closed stays closed, and nobody is told twice.
-  #
-  # Locks: every coach it touches is locked first, in one order, and it changes only what the account
-  # has with those coaches. Admin::AccountSwitches takes these locks (lock_coaches) before it locks
-  # the login's row, and no coach's lock is taken after that: a coach who is booked in the moment
-  # between is left for the next run (sweep).
+  # Closes it all, one record at a time: each lesson, weekly lesson, class place and class in a
+  # transaction of its own, under its coach's lock. So one record that can't be closed never keeps
+  # the others open, and no two locks are ever held together. Admin::AccountSwitches runs it once the
+  # account is off, and sweep runs it for what is left. Safe to run again, and by two at once: under
+  # the lock each record is read again, what is closed stays closed, and nobody is told twice.
   #
   # Its own writes skip validations (write), as switching off does for the login's row: a record that
   # breaks some newer rule, one moved from v1 say, is closed all the same. What follows a change of
   # status still runs (credit goes back, the step is recorded).
+  #
+  # What still can't be closed is reported once for each run, with every record it was, and tried
+  # again by the next sweep. A lesson is not left to go ahead meanwhile (force).
   class Close
-    def initialize(user, now:)
-      @user = user
+    def initialize(users, now:)
       @now = now
-      @booked = Booked.new(user, now: now)
+      @booked = Booked.new(users, now: now)
+      @failed = []
     end
 
+    # True when everything was closed.
     def call
-      ActiveRecord::Base.transaction do
-        lock_coaches unless @locked
-        close_lessons
-        leave_classes
-        close_classes
-        @booked.renewing.update_all(auto_renew: false, updated_at: @now)
-      end
-    end
-
-    # Inside a transaction, a coach's lock is held until that transaction ends.
-    def lock_coaches
-      @locked = coach_ids.uniq
-      CoachProfile.where(id: @locked).order(:id).each { |coach| CoachLock.with(coach) { } }
-      @booked = Booked.new(@user, now: @now, coaches: @locked)
+      close_weekly
+      close_lessons
+      leave_classes
+      close_classes
+      one("packages") { @booked.renewing.update_all(auto_renew: false, updated_at: @now) }
+      report
+      @failed.empty?
     end
 
     private
+
+    # One piece of the closing, all or nothing: in a transaction of its own under the coach's lock
+    # when it changes what a coach has. What it returns, or nil when it couldn't be done: that is kept
+    # for the report.
+    def one(record, coach = nil)
+      coach ? CoachLock.with(coach) { yield } : yield
+    rescue StandardError => e
+      @failed << [ record, e ]
+      nil
+    end
+
+    def report
+      return if @failed.empty?
+
+      records = @failed.map { |record, _| record.respond_to?(:id) ? "#{record.class.name} #{record.id}" : record }.uniq
+      Rails.error.report(@failed.first.last, handled: true, context: { switched_off_not_closed: records })
+    end
 
     def write(record, **attributes)
       record.assign_attributes(attributes)
       record.save!(validate: false)
     end
 
-    # The coach of everything the account has: a place on a waiting list and a month not paid yet too.
-    def coach_ids
-      direct = [ @booked.lessons, @booked.series, @booked.classes, @booked.class_series ].flat_map { _1.distinct.pluck(:coach_profile_id) }
-      classes = [ @booked.places, @booked.waits ].flat_map { _1.distinct.pluck(:group_class_id) }
-      weekly = [ @booked.members, @booked.waits, @booked.months ].flat_map { _1.distinct.pluck(:group_class_series_id) }
-      direct + GroupClass.where(id: classes).pluck(:coach_profile_id) + GroupClassSeries.where(id: weekly).pluck(:coach_profile_id)
+    # A weekly lesson with its weeks still to come, and the other side is told once for all of them.
+    def close_weekly
+      @booked.series.each do |series|
+        one(series, series.coach_profile) do
+          next unless Booked::OPEN_SERIES.include?(series.reload.status)
+
+          weeks = @booked.lessons.where(recurring_series_id: series.id).order(:starts_at).to_a
+          weeks.each { cancel(_1) }
+          write(series, status: "cancelled")
+          # One on a week that has started goes too: nothing is left to move.
+          withdraw_moves(Lesson.where(recurring_series_id: series.id))
+          tell(weeks, series)
+        end
+      end
     end
 
+    # Every other lesson, and a week of a weekly lesson that couldn't be closed with it.
     def close_lessons
-      people = [ :learner, :payer, { coach_profile: :user } ]
-      lessons = @booked.lessons.includes(*people).order(:starts_at).to_a
-      series = @booked.series.includes(*people).to_a
-      lessons.each do |lesson|
-        Cancellation.create!(lesson: lesson, reason: REASON, inside_window: @now > lesson.cancellation_window_closes_at, cancelled_at: @now)
-        write(lesson, status: "cancelled")
+      @booked.lessons.order(:starts_at).each do |lesson|
+        closed = one(lesson, lesson.coach_profile) do
+          if open?(lesson)
+            cancel(lesson)
+            withdraw_moves(Lesson.where(id: lesson.id))
+            tell([ lesson ], nil)
+          end
+          true
+        end
+        force(lesson) if !closed && @now >= Payments::PlaceHold.deadline(lesson)
       end
-      series.each { write(_1, status: "cancelled") }
-      # Nothing is left to move: one on a week that has started goes too. "withdrawn", not "lapsed":
-      # nobody failed to answer, and staff's response times count a lapsed one as missed by the coach.
-      RescheduleRequest.where(status: "waiting")
-                       .where(lesson_id: Lesson.where(id: lessons).or(Lesson.where(recurring_series_id: series)).select(:id))
-                       .update_all(status: "withdrawn", updated_at: @now)
+    end
 
-      weeks = lessons.group_by(&:recurring_series_id)
-      series.each { tell(weeks.delete(_1.id) || [], _1) }
-      weeks.values.flatten.each { tell([ _1 ], nil) }
+    # Read again under the coach's lock: still open and still to come.
+    def open?(lesson) = Lesson::OPEN_STATUSES.include?(lesson.reload.status) && lesson.starts_at > @now
+
+    def cancel(lesson)
+      Cancellation.create!(lesson: lesson, reason: REASON, inside_window: @now > lesson.cancellation_window_closes_at, cancelled_at: @now)
+      write(lesson, status: "cancelled")
+    end
+
+    # "withdrawn", not "lapsed": nobody failed to answer, and staff's response times count a lapsed
+    # one as missed by the coach.
+    def withdraw_moves(lessons)
+      RescheduleRequest.where(status: "waiting", lesson_id: lessons.select(:id)).update_all(status: "withdrawn", updated_at: @now)
+    end
+
+    # The last resort for a lesson that can't be closed as the others are (a record that breaks a
+    # rule), from the time it would need its money held (Payments::PlaceHold.deadline, normally 24
+    # hours before it starts): no lesson of an account that is off goes ahead. Its status and its
+    # cancellation are written straight to the database, so nothing that follows a cancellation can
+    # stop it. Then what follows is done, each part if it can be: the reserved credit goes back, the
+    # step is recorded, the other side is told. The report names the lesson and what couldn't be done.
+    def force(lesson)
+      coach = lesson.coach_profile
+      forced = one(lesson, coach) do
+        next unless open?(lesson)
+
+        Cancellation.upsert({ lesson_id: lesson.id, reason: REASON, inside_window: @now > lesson.cancellation_window_closes_at,
+                              cancelled_at: @now }, unique_by: :lesson_id)
+        lesson.update_columns(status: "cancelled", updated_at: @now)
+      end
+      return unless forced
+
+      one(lesson, coach) { Credits::Settle.new(lesson.reload, now: @now).call }
+      one(lesson, coach) { LessonEvent.record!(lesson, "cancelled", at: @now, user: nil, data: { reason: REASON }) }
+      one(lesson, coach) { tell([ lesson ], nil) }
     end
 
     # The coach and the one who pays, whichever of them still has an account to read it in.
@@ -208,13 +275,37 @@ module SwitchedOff
     end
 
     def leave_classes
-      places = @booked.places.includes(:learner, :payer, group_class: { coach_profile: :user }).to_a
-      places.each { GroupClasses::LateCancel.give_up(_1, now: @now, free: true) }
-      @booked.months.find_each { GroupClasses::PayMonth.fail!(_1, "stopped") }
-      @booked.members.each { write(_1, status: "cancelled", cancelled_at: @now) }
-      @booked.waits.finish!("left", now: @now)
       # The coach is told once for each class, or weekly class, each learner leaves.
-      places.group_by { [ _1.group_class.group_class_series_id || _1.group_class_id, _1.learner_id ] }.each_value { tell_left(_1.first) }
+      places = @booked.places.includes(:learner, :payer, group_class: { coach_profile: :user }).to_a
+      places.group_by { [ _1.group_class.group_class_series_id || _1.group_class_id, _1.learner_id ] }.each_value do |mine|
+        one(mine.first, mine.first.group_class.coach_profile) do
+          mine = mine.select { Booked::OPEN_PLACES.include?(_1.reload.status) }
+          mine.each { GroupClasses::LateCancel.give_up(_1, now: @now, free: true) }
+          tell_left(mine.first) if mine.any?
+        end
+      end
+      @booked.months.each { stop(_1) }
+      @booked.members.includes(:group_class_series).each do |member|
+        one(member, member.group_class_series.coach_profile) do
+          write(member, status: "cancelled", cancelled_at: @now) if member.reload.status == "confirmed"
+        end
+      end
+      @booked.waits.includes(:group_class, :group_class_series).each do |wait|
+        coach = (wait.group_class || wait.group_class_series).coach_profile
+        one(wait, coach) { GroupClassWait.where(id: wait.id).finish!("left", now: @now) }
+      end
+    end
+
+    # A month not paid for yet is dropped. Its payment is let go at Airwallex after the coach's lock
+    # is free again, not while it is held.
+    def stop(month)
+      stopped = one(month, month.coach_profile) do
+        next unless month.reload.open?
+
+        GroupClasses::PayMonth.fail!(month, "stopped", let_go: false)
+        true
+      end
+      GroupClasses::PayMonth.release(month.intent_id) if stopped
     end
 
     def tell_left(place)
@@ -228,12 +319,14 @@ module SwitchedOff
                             joined: group_class.joined, capacity: group_class.capacity, account_switched_off: true })
     end
 
-    # GroupClasses::Close tells each student with a place once for a class, or for a weekly class.
+    # GroupClasses::Close tells each student with a place once for a class, or for a weekly class, and
+    # leaves alone a class that is no longer open.
     def close_classes
-      classes = @booked.classes.to_a
-      @booked.class_series.each { write(_1, status: "cancelled") }
-      classes.group_by { _1.group_class_series_id || _1.id }.each_value do |weeks|
-        GroupClasses::Close.call(weeks, reason: REASON, now: @now, every_week: weeks.first.weekly?)
+      @booked.class_series.each { |weekly| one(weekly, weekly.coach_profile) { write(weekly, status: "cancelled") } }
+      @booked.classes.to_a.group_by { _1.group_class_series_id || _1.id }.each_value do |weeks|
+        one(weeks.first, weeks.first.coach_profile) do
+          GroupClasses::Close.call(weeks.each(&:reload), reason: REASON, now: @now, every_week: weeks.first.weekly?)
+        end
       end
     end
   end
@@ -244,9 +337,8 @@ module SwitchedOff
   def self.not_charged(user, now:)
     return [] unless Payments.on?
 
-    held = CardPayment.where(status: "held").for_lessons.select(:lesson_id)
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
-              Lesson.where(payer: user, status: "cancelled", id: held).includes(:cancellation).select { _1.cancellation&.charged? }
+              Payments::Charge.cancellations_owed.where(payer: user).includes(:cancellation).select { _1.cancellation.charged? }
     places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }

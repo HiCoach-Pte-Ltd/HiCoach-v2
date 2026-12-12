@@ -82,12 +82,23 @@ Smaller, found while building:
 - Fixed 12 Dec: a chat connection ticket or a Google Calendar connect note made before an account was
   switched off worked again if staff switched the account on inside its 1 or 15 minutes. Each now carries
   the sign-in it was made in, which switching off ends.
-- A lesson or a class place that the switching off missed is cancelled by the 5-minute jobs only when a
-  card hold falls due for it. One whose card is already held, or that is paid with credit, stays booked. Its
-  card is never charged while the account is off. A booking request that got past is not accepted by anyone
-  and lapses as usual. Switching off closes everything in one step, and once more just after, so this needs
-  a booking that goes through at the very moment of switching off, or a lesson made for a switched-off
-  account by some other route. Found 12 Dec.
+- Fixed 12 Dec: a lesson, request or class place that the switching off missed (a booking going through
+  at that very moment) stayed booked unless a card hold fell due for it, and a request lapsed as one the
+  coach missed. A check that runs every minute now closes whatever a switched-off account still has, with
+  payments on or off, before a request can lapse.
+- Fixed 12 Dec: a late cancellation could be dropped for good, never charged and never recorded as unpaid.
+  It happened when its hold was gone at Airwallex and Airwallex stopped answering while the card was held
+  afresh, or when Airwallex's message about the dropped hold arrived before the charge. It is now taken up
+  every 5 minutes until it is charged or recorded as unpaid.
+- Fixed 12 Dec: the check "is this account switched off?" before a card is held or charged could answer
+  from what the same job had read a moment earlier. It now asks the database every time.
+- A weekly lesson, class place or group class of a switched-off account that can't be closed (a record that
+  breaks a rule) stays open until a developer mends it. It is in the error log once a minute and on the
+  "Account" section, and no card is held or charged for it. A lesson in that state is cancelled all the
+  same a day before it starts; these three are not. Found 12 Dec.
+- A month of a weekly class that is dropped has its payment let go at Airwallex while the coach's lock is
+  held (`GroupClasses::PayMonth.fail!`), so that coach's other bookings wait for Airwallex's answer.
+  Switching an account off lets it go after the lock is free; the other five callers don't yet. Found 12 Dec.
 - Fixed 12 Dec: a lesson whose hold had run out at Airwallex, with Airwallex's message never arriving, could
   never be charged. Every run failed, the lesson stayed confirmed and the coach was never paid. This could
   happen to a lesson that waited on a no-show report, or on an account that was switched off. When the money
@@ -234,8 +245,12 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - A hold that ran out while the account was off: when the money can't be taken from a hold, HiCoach asks Airwallex whether it is still there. If it is gone, the saved card is tried afresh, and a card that says no, or no card, leaves the lesson recorded as unpaid. The other choice was to ask only when an account is switched on again; asking at every failed charge also covers a lesson that waited on a no-show report.
   - A request to move a lesson that was waiting is closed as taken back, so it doesn't count as missed by the coach in staff's response times.
   - Someone on a class's waiting list whose account is switched off is taken off the list when their turn comes, told nothing, and the next in line gets the place.
-  - Switching off is all or nothing, and closes a lesson that breaks a newer rule (one moved from v1) all the same. When the database stops it for a booking changed at the same moment, staff are asked to try again.
-  - The code that holds, charges, renews a package or takes a month of a class refuses a switched-off account by itself. A lesson that got past the switching off is cancelled the same way when its hold falls due, not as a failed hold.
+  - The account is switched off first, on its own, and what it has booked is closed straight after, one lesson, weekly lesson, class place or class at a time. If something can't be closed, the account stays off, the rest is closed, the error log has it, HiCoach tries again every minute, and staff read "Some of its bookings couldn't be cancelled just now. HiCoach keeps trying; look again in a few minutes." with what is left on the "Account" section. No card is held or charged meanwhile. This replaces the all-or-nothing choice made earlier the same day and its "Try again" message. The other choice was to keep all or nothing; then one broken booking stops staff from switching off an account in a fraud case until a developer mends it.
+  - No lesson of a switched-off account goes ahead: one that still can't be closed 24 hours before it starts is cancelled all the same, by writing its status and reason directly, then giving the reserved credit back and telling the other side. The other choice was to leave it booked and only report it; then the coach could teach a lesson that is never charged.
+  - A lesson that breaks a newer rule (one moved from v1) is closed like any other.
+  - What the switching off missed is closed by a check that runs every minute, inside the job that lapses requests, so it runs with payments off too and before a request can lapse as the coach's. The other choice was a job of its own every 5 minutes; the timer has no free minute for one (at most 3 jobs start together).
+  - The code that holds, charges, renews a package or takes a month of a class refuses a switched-off account by itself, and reads the switch from the database each time. The jobs that hold and charge leave such a lesson alone; the every-minute check cancels it, not as a failed hold.
+  - A late cancellation that is to be charged is taken up every 5 minutes until it is charged or recorded as unpaid, whatever became of its hold. One side effect: a late cancellation whose hold was let go before it was cancelled (a moved lesson, in the minutes before its new hold) is now charged on the saved card, as the rules say, where it used to be missed.
   - Before staff confirm, the "Account" section says in counts what switching off cancels.
   - Switching on again brings nothing back.
   - Payouts are not changed. A student is still charged for a lesson a coach taught before being switched off.
@@ -300,6 +315,9 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - No holds or charges for a switched-off account has only met made-up people, with a stand-in for Airwallex.
   The "Account" section's counts, its confirm step and its list of lessons taught and not charged were
   clicked through in headless Chrome on the developer's machine. The 5-minute jobs were only run in tests.
+  The line for bookings that couldn't be cancelled, on the page and on the "Account" section, was seen in
+  headless Chrome with one made-up broken lesson. The every-minute check was run by hand there and in
+  tests, never by the timer.
   Nothing has been tried in Airwallex's test environment: a hold let go, and a kept hold taken after the
   account is switched on again. A hold kept for more than about 7 days may have been dropped by the bank.
   HiCoach then asks Airwallex and tries the saved card afresh. That rests on two things not yet seen in

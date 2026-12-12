@@ -28,6 +28,23 @@ module Payments
       CoachEarning.create!(**what, earned_at: now, amount_cents: Fees.coach_receives_cents(cents))
     end
 
+    # The cancelled lessons whose cancellation is charged and may still have money to take
+    # (CardChargesJob charges them; SwitchedOff lists them for staff). Nothing is charged or recorded
+    # as unpaid for them yet, and they have a hold or payment that is open, or a hold that was let go
+    # (one lost close to the lesson's time is such a hold: LostHold). So a charge that was cut short
+    # is always taken up again: the hold turned out to be gone, and the fresh one was never finished
+    # or never begun. One recorded as unpaid is left out: its card is never tried again by itself
+    # (Payments::Unpaid).
+    # shortcut: one whose hold was let go because credit paid it in full stays in this list, and each
+    # run finds nothing to take for it (two small queries). Mark them settled if they become many.
+    def self.cancellations_owed
+      payments = CardPayment.for_lessons
+      Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
+            .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
+            .where(id: payments.where(status: [ *CardPayment::OPEN_STATUSES, "released" ]).select(:lesson_id))
+            .where.not(id: payments.where(status: "charged").select(:lesson_id))
+    end
+
     def initialize(lesson, now:)
       @lesson = lesson
       @now = now

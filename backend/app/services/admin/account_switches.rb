@@ -3,7 +3,8 @@ module Admin
   # is off, Identity::Access refuses it at every door, and every sign-in it had is ended for good:
   # switched on again, the person signs in afresh. Switching off also cancels what the account has
   # booked, free, and nothing is charged while it is off (SwitchedOff); the people on the other side
-  # of those lessons are told in the app. Credit and money it already has stay. Switching on again
+  # of those lessons are told in the app. The account is off even when part of that can't be done
+  # at once: SwitchedOff keeps trying. Credit and money it already has stay. Switching on again
   # brings none of it back. Switching off needs a typed reason; switching on doesn't. Each is
   # recorded (AccountSwitch). The person whose account it is gets no notification.
   module AccountSwitches
@@ -13,15 +14,12 @@ module Admin
       raise Refused, "Write why #{user.name}'s account is switched off." if reason.empty?
       raise Refused, "Keep the reason under #{AccountSwitch::NOTE_MAX} characters." if reason.length > AccountSwitch::NOTE_MAX
 
-      User.transaction do
-        # The coaches' locks before the login's row, the order a booking takes them in, and no coach's
-        # lock after it: the other way round, a booking holding a coach's lock and waiting for this row
-        # would deadlock with this. The row is locked FOR NO KEY UPDATE, which is all a change to its
-        # columns needs: a booking's new lesson points at this row (a foreign key's share lock), and it
-        # isn't made to wait for this.
-        close = SwitchedOff::Close.new(user, now: now)
-        close.lock_coaches
-        user.lock!("FOR NO KEY UPDATE")
+      # The switch on its own, committed before anything the account has is closed: staff who must
+      # stop an account now are never held up by one booking that can't be cancelled. The row is
+      # locked FOR NO KEY UPDATE, which is all a change to its columns needs: a booking's new lesson
+      # points at this row (a foreign key's share lock) and isn't made to wait. No coach's lock is
+      # held here, so this can't deadlock with a booking.
+      user.with_lock("FOR NO KEY UPDATE") do
         raise Refused, "#{user.name}'s account is already switched off." if Identity::Access.refused?(user)
 
         # Not `update!`: an account moved from v1 that breaks some newer rule can still be switched off.
@@ -31,14 +29,12 @@ module Admin
         # again revives none of them.
         user.allowlisted_jwts.delete_all
         AccountSwitch.create!(user: user, staff: by, action: "switched_off", note: reason, created_at: now)
-        # In the same transaction: the account is never off with its lessons still to be charged.
-        close.call
       end
-      # A coach the account was first booked with in the moment between the locks above wasn't locked,
-      # so that booking is closed now, with that coach's lock taken first and this row's let go.
-      SwitchedOff.sweep(user, now: now)
       # An app that has a chat open is cut off now; everything else is refused at its next request.
       Chat::Live.cut(user)
+      # What it has booked is closed now, each record on its own. What can't be closed, or is booked
+      # in this very moment, is closed by the sweep that runs every minute (SwitchedOff.sweep).
+      SwitchedOff.close(user, now: now)
       user
     end
 

@@ -53,8 +53,8 @@ class ClassPaymentsJob < ApplicationJob
                          .where(group_classes: { status: "open", starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days) })
     due.includes(:learner, :payer, group_class: { coach_profile: :user }).find_each do |place|
       next unless place.payer.airwallex_customer_id && Payments::ClassHold.due?(place.group_class, now)
-      # Got past the switching off: given up free now, not lost as a card that couldn't be held.
-      next if SwitchedOff.sweep(place.payer, now: now)
+      # Got past the switching off: SwitchedOff.sweep gives it up free, not lost as a card that couldn't be held.
+      next if Identity::Access.refused_now?(place.payer)
 
       payment = trying("place #{place.id} not held yet") { Payments::ClassHold.new(place, now: now).call }
       next if payment&.held?

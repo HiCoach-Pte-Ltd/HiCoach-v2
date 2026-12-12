@@ -12,9 +12,10 @@
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
 #   told once (lesson_needs_approval). The one lesson left alone is one whose payer was
 #   never set up to pay by card: it was booked before payments were turned on.
-# - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!). It
-#   should have been cancelled when the account was switched off; one that wasn't is cancelled here the
-#   same way (SwitchedOff::Close), with none of what follows a failed hold.
+# - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and
+#   is left alone here, with none of what follows a failed hold: it was cancelled when the account
+#   was switched off, and one that wasn't is cancelled the same way within a minute
+#   (SwitchedOff.sweep, in LapseRequestsJob).
 # - A lesson that had its hold and lost it after that deadline isn't cancelled (Joshua, 11 Dec 2026):
 #   a new hold is tried, and if it can't be placed the coach chooses whether to teach it
 #   (Payments::AskCoach, LostHold). A card that was declined isn't tried again every run, only a new one.
@@ -74,8 +75,9 @@ class CardHoldsJob < ApplicationJob
                 .where.not(id: CardPayment.where(status: "held").for_lessons.select(:lesson_id))
     due.includes(:payer).find_each do |lesson|
       next unless Payments::PlaceHold.due?(lesson, now) && lesson.payer.airwallex_customer_id
-      # Got past the switching off: cancelled now as every lesson of that account was, not as a failed hold.
-      next if SwitchedOff.sweep(lesson.payer, now: now)
+      # Got past the switching off: SwitchedOff.sweep cancels it as every lesson of that account was,
+      # not as a failed hold.
+      next if Identity::Access.refused_now?(lesson.payer)
 
       lost = LostHold.payment_for(lesson)
       payment = try_hold(lesson, now, lost)

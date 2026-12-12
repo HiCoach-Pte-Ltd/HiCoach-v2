@@ -29,6 +29,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     travel_to(t("2026-12-12 10:00")) { post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" } }
     assert_redirected_to admin_student_path(lisa, anchor: "account")
     assert_equal "Lisa Moh's account is switched off.", flash[:notice]
+    assert_nil flash[:alert]
     assert off?(lisa)
     assert_empty Notification.where(user: lisa)
     post "/api/v1/sessions", params: { email: lisa.email, password: "correct-horse" }, as: :json
@@ -37,6 +38,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     get admin_student_path(lisa)
     assert_select "h1 .admin-pill-danger", "Switched off"
     assert_includes page, "Switched off since 12 Dec 2026."
+    assert_select "p#not-cancelled-yet", count: 0
     assert_select "section#account li", /Switched off by Sam Staff,\s+Sat 12 Dec 2026, 10:00 am: Card fraud reported by her bank/
     assert_select "section#account form[action='#{admin_account_switch_path(lisa)}'][onsubmit*=confirm] input[name=_method][value=delete]", count: 1
     assert_select "section#account button[type=submit]", "Switch on again"
@@ -85,16 +87,30 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_not AccountSwitch.exists?
   end
 
-  test "a switch the database stopped for another change asks staff to try again, and changes nothing" do
+  test "when a booking can't be cancelled the account is off all the same, and staff read what is left until it is closed" do
     sign_in_staff
-    [ ActiveRecord::Deadlocked, ActiveRecord::LockWaitTimeout ].each do |stopped|
-      Admin::AccountSwitches.stub(:off, ->(*, **) { raise stopped, "stopped" }) do
-        post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
-      end
-      assert_redirected_to admin_student_path(lisa, anchor: "account")
-      assert_equal "A booking on this account was being changed at the same moment, so nothing has changed. Try again.", flash[:alert]
-      assert_not off?(lisa)
-    end
+    travel_to t("2026-12-12 10:00")
+    # One of Lisa's lessons already has a cancellation though it is confirmed, so it can't be cancelled as the others are.
+    stuck = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-15 16:00"), ends_at: t("2026-12-15 17:00"))
+    Cancellation.create!(lesson: stuck, reason: "coach", inside_window: false, cancelled_at: Time.current)
+
+    post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
+    assert_redirected_to admin_student_path(lisa, anchor: "account")
+    assert_equal "Lisa Moh's account is switched off. Some of its bookings couldn't be cancelled just now. " \
+                 "HiCoach keeps trying; look again in a few minutes.", flash[:alert]
+    assert_nil flash[:notice]
+    assert off?(lisa)
+    follow_redirect!
+    assert_select "section#account p#not-cancelled-yet",
+                  "Not cancelled yet: 1 upcoming lesson. HiCoach keeps trying; look again in a few minutes."
+    assert_select "section#account button[type=submit]", "Switch on again"
+
+    # A day before the lesson it is cancelled all the same, and the line goes.
+    travel_to t("2026-12-14 16:00")
+    LapseRequestsJob.perform_now
+    assert_equal "account_switched_off", stuck.reload.cancellation.reason
+    get admin_student_path(lisa)
+    assert_select "p#not-cancelled-yet", count: 0
   end
 
   test "staff can't switch off their own account, and their own page offers no button" do
