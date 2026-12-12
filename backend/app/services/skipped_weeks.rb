@@ -30,6 +30,12 @@ module SkippedWeeks
     for_user(user, now: now).find { _1.id == id.to_s }
   end
 
+  # Whether the id is a week of one of the login's family's weekly lessons, also one that can't have
+  # another time picked any more (the app's API refuses that one as week_not_open, not as not found).
+  def self.family_week?(user, id)
+    SeriesWeek.where(id: id.to_s, recurring_series_id: Family.series(user).select(:id)).exists?
+  end
+
   # Whether another time for this week waits for the coach or is booked.
   def self.made_up?(series, usual_starts_at)
     open_make_ups.where(make_up_series_id: series.id, make_up_usual_starts_at: usual_starts_at).exists?

@@ -1770,6 +1770,16 @@ Student holidays in the app's API, built 12 Dec 2026 (piece A9, 3, the server pa
 - The Account tab's Holidays row says which address the app's screen reads. It keeps hicoach.app's address until the app's holiday screens ship, then that goes.
 - The app no longer uses the Holidays row's hicoach.app address: the row opens the app's own Holidays screen (built 12 Dec 2026). The server still sends the address for app builds from before then (Recommended: Claude's choice, 12 Dec 2026).
 
+Another time for a skipped week in the app's API, built 12 Dec 2026 (piece A9, 4, the server part; the rules are in "Picking another time for a skipped week" and its details):
+
+- The app's screen is hicoach.app's page for the week, through the same service (`SkippedWeeks::Ask`) and in the same words: why the week has no lesson, how many times to pick, what it costs and until when, the suggestions, the coach's free times by day for the next 4 weeks, the note and "Ask Daniel". Asking answers with hicoach.app's notice and the booking's own page.
+- The times have the shape of the move screen's, so the app picks them with the same widgets. The suggestions come first as a day of their own, "Suggested". Recommended: Claude's choice, 12 Dec 2026.
+- The screen says how many times can be ticked (the coach's limit for a request to move a lesson, else 12), so the app stops there instead of being refused. Recommended: Claude's choice, 12 Dec 2026.
+- A week of the family's that can't have another time picked any more (another time waits or is booked, the weekly lesson ended, or 4 weeks have passed) is refused with "Another time can't be picked for that week any more.", for the screen and for asking. Only a week of another family is "not found". hicoach.app says "not found" for both. Recommended: Claude's choice, 12 Dec 2026.
+- Sent twice by a phone with a bad connection: the second is refused in the same words, and nothing is booked, held on the card, taken from credit or told twice. Recommended: Claude's choice, 12 Dec 2026.
+- When the bank wants to approve the hold, the answer names the lesson and hicoach.app's approval page, as booking in the app does, until the app has its own card screens. Recommended: Claude's choice, 12 Dec 2026.
+- The skipped-week card on Home and Lessons says which address the app's screen reads. Recommended: Claude's choice, 12 Dec 2026.
+
 The app's Holidays screens, built 12 Dec 2026 (piece A9, 3; Recommended: Claude's choice, 12 Dec 2026, where the rules and drawings are silent):
 
 - The review (the preview, the change preview and the removal preview) opens in a sheet over the screen, like cancelling a lesson, so a refusal lands back on the form with what was picked.

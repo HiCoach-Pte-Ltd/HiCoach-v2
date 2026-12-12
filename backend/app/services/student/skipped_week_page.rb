@@ -25,6 +25,23 @@ module Student
       end
     end
 
+    # The times ticked, as the form sends them (ISO 8601): a Time for each, nil for one that can't be
+    # read (SkippedWeeks::Ask refuses it). A time ticked both among the suggestions and on its day is
+    # one time.
+    def self.times_sent(values)
+      Array(values).first(50).map do |value|
+        Time.zone.iso8601(value) if value.is_a?(String)
+      rescue ArgumentError
+        nil
+      end.uniq
+    end
+
+    # The note as the form sends it: text only, without NUL characters (Postgres can't store them);
+    # anything that isn't text is no note.
+    def self.note_sent(value)
+      value.delete("\u0000") if value.is_a?(String)
+    end
+
     # What the lesson's page says once the request is sent.
     def self.sent_notice(lesson)
       coach = Copy.first_name(lesson.coach_profile.user.name)
@@ -84,14 +101,17 @@ module Student
     end
 
     def chat_path = "/chat/#{@coach.slug}"
+    def message_label = "Message #{coach_first_name}"
     def note_label = "Note for #{coach_first_name} (optional)"
     def note_max = SkippedWeeks::Ask::NOTE_MAX
     def button = "Ask #{coach_first_name}"
     def back_label = "Back to your lessons"
 
+    # The most times one request can offer.
+    def limit = SkippedWeeks::Ask.limit(@coach)
+
     private
 
-    def limit = SkippedWeeks::Ask.limit(@coach)
     def earliest = SkippedWeeks::Ask.earliest(@coach, @now)
     def dates = @now.in_time_zone.to_date..SkippedWeeks::Ask.last_date(@now)
     def diary = @diary ||= Coach::FreeSlots::Diary.new(@coach, from: dates.first, to: dates.last)

@@ -1,0 +1,38 @@
+module Api
+  module V1
+    module Student
+      # Another time for a skipped week in the app (piece A9, 4; spec, "Picking another time for a skipped
+      # week"): the service and sentences of hicoach.app/home/weeks/<id> (Web::SkippedWeeksController). A week
+      # of the login's family that can't have another time picked any more is refused (week_not_open); any
+      # other id is "not found".
+      class SkippedWeeksController < StudentController
+        before_action :find_week
+        rescue_from(::Requests::Refused) { |e| render_error e.http_status, e.code, e.message }
+
+        # GET /api/v1/student/skipped_weeks/:id
+        def show
+          page = ::Student::SkippedWeekPage.new(@week, current_user, now: Time.current)
+          render json: ::Student::App::SkippedWeekScreen.new(page, current_user).call
+        end
+
+        # POST /api/v1/student/skipped_weeks/:id {times: [ISO 8601], note}
+        def create
+          times = ::Student::SkippedWeekPage.times_sent(params[:times])
+          note = ::Student::SkippedWeekPage.note_sent(params[:note])
+          result = ::SkippedWeeks::Ask.new(current_user, @week, times: times, note: note, now: Time.current).call
+          render json: ::Student::App::SkippedWeekScreen.sent(result, current_user, now: Time.current)
+        end
+
+        private
+
+        def find_week
+          @week = ::SkippedWeeks.find(current_user, params[:id], now: Time.current)
+          return if @week
+          return not_found unless ::SkippedWeeks.family_week?(current_user, params[:id])
+
+          render_error(:conflict, "week_not_open", Copy.refusal("week_not_open"))
+        end
+      end
+    end
+  end
+end

@@ -69,13 +69,16 @@ module Student
       def self.sent(result, coach_profile, user, now:)
         made = result.lessons + result.series
         lesson = (LessonPage.new(result.lessons.first, user, now: now) if result.lessons.one?)
-        approve = result.approve&.then do |held|
-          { lesson_id: held.id, line: LessonPage.new(held, user, now: now).approve_booking_line,
-            web_url: WebAddress.url("account/pay/#{held.id}?#{{ return_to: "/home/lessons/#{held.id}" }.to_query}") }
-        end
         { notice: BookingPage.sent_notice(coach_profile, made, weekly: result.series.any?),
           lesson_ids: result.lessons.map(&:id), weekly_request_ids: result.series.map(&:id),
-          lesson: lesson && LessonScreen.new(lesson, user, now: now).call, approve: approve }
+          lesson: lesson && LessonScreen.new(lesson, user, now: now).call, approve: result.approve&.then { approve(_1, user, now: now) } }
+      end
+
+      # The lesson whose hold the bank wants to approve with the person: its line, and hicoach.app's page for
+      # it, which comes back to the lesson's page (until A5). Another time for a skipped week answers the same.
+      def self.approve(held, user, now:)
+        { lesson_id: held.id, line: LessonPage.new(held, user, now: now).approve_booking_line,
+          web_url: WebAddress.url("account/pay/#{held.id}?#{{ return_to: "/home/lessons/#{held.id}" }.to_query}") }
       end
 
       # hicoach.app's "Your card", which comes back to the coach's booking page.

@@ -87,6 +87,9 @@ Rails.application.routes.draw do
           get :preview, on: :collection
           get :change_preview, on: :member
         end
+        # Another time for a skipped week, as on hicoach.app/home/weeks/:id (Api::V1::Student::SkippedWeeksController).
+        get "skipped_weeks/:id", to: "skipped_weeks#show", format: false
+        post "skipped_weeks/:id", to: "skipped_weeks#create", format: false
         # Booking a coach by their address, as on hicoach.app/daniel-reyes (Api::V1::Student::BookingsController).
         resources :coaches, only: [], param: :slug, format: false do
           resource :booking, only: %i[show create], format: false do
