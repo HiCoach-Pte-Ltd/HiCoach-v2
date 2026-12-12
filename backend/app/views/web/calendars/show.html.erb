@@ -1,11 +1,14 @@
 <% content_for :title, "Google Calendar · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<p class="web-back"><a href="/account">Account</a></p>
-<section class="web-card">
-  <h1 class="web-title">Google Calendar</h1>
+<%= render "web/shared/head", back_path: "/account", back_label: "Account", title: @page&.title || "Google Calendar", sheet: false,
+      line: @page ? @page.intro : "Sign in to add your lessons to your Google Calendar." %>
+
+<div class="web-detail">
   <% if @page.nil? %>
-    <p class="web-intro">Sign in to add your lessons to your Google Calendar.</p>
-    <%= render "web/shared/sign_in", heading: "Sign in", return_to: Student::CalendarPage::PATH %>
+    <div class="web-sign-in-box">
+      <%= render "web/shared/sign_in", heading: "Sign in", return_to: Student::CalendarPage::PATH %>
+    </div>
   <% else %>
     <% if @result %>
       <p class="web-notice" role="status"><%= @result %></p>
@@ -13,25 +16,32 @@
     <% if flash[:notice] %>
       <p class="web-notice" role="status"><%= flash[:notice] %></p>
     <% end %>
-    <p class="web-intro"><%= @page.intro %></p>
 
     <% if @page.connected? %>
-      <p class="web-label-strong"><%= @page.connected_line %></p>
-      <p class="web-hint"><%= @page.keep_line %></p>
-      <p class="web-hint"><%= @page.apple_line %> <a class="web-change-link" href="<%= Student::CalendarPage::APPLE_SYNC %>" rel="noopener">Google's page</a></p>
-      <%= form_with url: Student::CalendarPage::DISCONNECT_PATH, method: :post, class: "web-form" do %>
-        <p class="web-hint"><%= @page.disconnect_line %></p>
-        <button type="submit" class="web-button web-button-secondary">Disconnect</button>
+      <section class="web-box" aria-labelledby="calendar-state">
+        <h2 class="web-box-title web-calendar-state" id="calendar-state"><%= icon(:check) %><span><%= @page.connected_line %></span></h2>
+        <p><%= @page.keep_line %></p>
+        <p class="web-hint"><%= @page.apple_line %> <a class="web-change-link" href="<%= Student::CalendarPage::APPLE_SYNC %>" rel="noopener"><%= @page.apple_link_label %></a></p>
+      </section>
+      <%= form_with url: Student::CalendarPage::DISCONNECT_PATH, method: :post, class: "web-box" do %>
+        <p><%= @page.disconnect_line %></p>
+        <button type="submit" class="web-button web-button-secondary"><%= @page.disconnect_label %></button>
       <% end %>
     <% elsif !@page.on? %>
-      <p class="web-hint"><%= @page.off_line %></p>
+      <%# Switched off on this site (the test site has no Google keys): said plainly, with the way on. %>
+      <div class="web-empty web-calendar-off">
+        <p class="web-empty-title"><%= @page.off_line %></p>
+        <p class="web-empty-text"><%= @page.off_next_line %></p>
+        <a class="web-button web-button-secondary" href="<%= @page.off_next_path %>"><%= @page.off_next_label %></a>
+      </div>
     <% else %>
       <% if @page.access_lost? %>
-        <p class="web-error" role="alert"><%= @page.lost_line %></p>
+        <div class="web-alert"><p role="alert"><%= @page.lost_line %></p></div>
       <% end %>
-      <%= form_with url: Student::CalendarPage::CONNECT_PATH, method: :post, class: "web-form" do %>
-        <button type="submit" class="web-button">Connect Google Calendar</button>
+      <%= form_with url: Student::CalendarPage::CONNECT_PATH, method: :post, class: "web-box" do %>
+        <h2 class="web-box-title"><%= @page.status_line %></h2>
+        <button type="submit" class="web-button"><%= @page.connect_label %></button>
       <% end %>
     <% end %>
   <% end %>
-</section>
+</div>

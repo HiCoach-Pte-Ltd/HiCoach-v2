@@ -1,29 +1,39 @@
 <% content_for :title, "#{@page.coach_name} · HiCoach" %>
 <% state = @page.state %>
+<%# What was picked before a refused request (BookingPagesController#keep_picks), so it is there again. %>
+<% kept = flash[:book_kept].to_h %>
+<% content_for :main_class, "web-main-detail" if current_user %>
 
-<section class="web-card">
+<%# The coach at the top (design/student, Book-times): in the Ink band with the way back to Home for someone
+    signed in; signed out, in a Paper box with what signing in does, as there are no tabs to go back to. %>
+<% if current_user %>
+  <header class="web-head web-book-head">
+    <div class="web-head-top">
+      <a class="web-head-back" href="<%= @page.back_path %>"><%= icon(:back) %><span><%= @page.back_label %></span></a>
+    </div>
+    <%= render "coach", page: @page %>
+  </header>
+<% else %>
+  <section class="web-box web-book-welcome">
+    <%= render "coach", page: @page %>
+    <% if state == :signed_out %>
+      <p class="web-book-welcome-line"><%= @page.welcome_line %></p>
+      <a class="web-button" href="#sign-in"><%= @page.sign_in_label %></a>
+    <% end %>
+  </section>
+<% end %>
+
+<div class="web-detail web-book">
   <% if flash[:class_gone] %>
     <p class="web-notice" role="status"><%= flash[:class_gone] %></p>
   <% end %>
-  <div class="web-center">
-    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name, large: true %>
-    <h1 class="web-title"><%= @page.coach_name %></h1>
-    <% @page.price_lines.each do |line| %>
-      <p class="web-intro"><%= line %></p>
-    <% end %>
-    <a class="web-chat-page" href="<%= @page.chat_path %>">Message <%= @page.coach_first_name %></a>
-    <% if (reply_time = @page.reply_time_line) %>
-      <p class="web-hint web-reply-time"><%= reply_time %></p>
-    <% end %>
-  </div>
-
   <% if flash[:book_error] %>
-    <p class="web-error web-notice-error" role="alert"><%= flash[:book_error] %></p>
+    <p class="web-error" role="alert"><%= flash[:book_error] %></p>
   <% end %>
 
   <% if @page.classes.any? %>
-    <section class="web-classes">
-      <h2 class="web-subtitle">Group classes</h2>
+    <section class="web-section web-classes" aria-labelledby="book-classes">
+      <h2 class="web-section-label" id="book-classes">Group classes</h2>
       <%= render "classes", classes: @page.classes.first(Student::BookingPage::CLASSES_SHOWN) %>
       <% if (more = @page.classes.drop(Student::BookingPage::CLASSES_SHOWN)).any? %>
         <details class="web-more">
@@ -35,32 +45,36 @@
   <% end %>
 
   <% if state == :own %>
-    <p class="web-notice"><%= @page.own_line %></p>
+    <div class="web-box"><p><%= @page.own_line %></p></div>
   <% elsif state == :closed %>
-    <p class="web-notice"><%= @page.closed_line %></p>
+    <div class="web-box"><p><%= @page.closed_line %></p></div>
   <% elsif state == :stopped %>
     <p class="web-error" role="alert"><%= @page.stopped_line %></p>
   <% elsif state == :owes %>
     <p class="web-error" role="alert"><%= @page.owes_line %></p>
     <a class="web-button" href="<%= @page.card_page %>">Your card</a>
   <% elsif state == :card %>
-    <a class="web-button" href="<%= @page.card_page %>">Add a card to book</a>
-    <p class="web-hint web-center"><%= @page.card_line %></p>
+    <div class="web-box">
+      <p><%= @page.card_line %></p>
+      <a class="web-button" href="<%= @page.card_page %>">Add a card to book</a>
+    </div>
   <% else %>
-    <h2 class="web-subtitle web-book-heading" id="book"><%= state == :signed_out ? "Free times" : "Book a lesson" %></h2>
+    <h2 class="web-section-label web-book-heading" id="book"><%= state == :signed_out ? "Free times" : "Book a lesson" %></h2>
     <%= render "length", page: @page unless @custom %>
 
     <% if !@custom && !@page.any_free? %>
-      <p class="web-intro"><%= @page.none_line %></p>
-      <%= render "custom_button", page: @page %>
+      <%# No dead end: what to do instead, and the custom time where the coach takes one. Message is at the top. %>
+      <div class="web-empty web-book-none">
+        <p class="web-empty-text"><%= @page.none_line %></p>
+        <%= render "custom_button", page: @page %>
+      </div>
     <% elsif state == :signed_out %>
       <%= render "starts", page: @page, pick: false %>
-      <%= render "web/shared/sign_in", heading: "Sign in to book", return_to: @page.path %>
     <% else %>
       <% if !@custom && @page.days.any? { |day| day.parts.any? { |part| part.starts.any?(&:busy) } } %>
         <p class="web-hint"><%= @page.busy_line %></p>
       <% end %>
-      <%= form_with url: @page.book_path, method: :post, class: "web-form",
+      <%= form_with url: @page.book_path, method: :post, class: "web-sheet web-book-form",
                     data: { book_form: true, max: @page.max_times, money: @page.money_path, money_general: @page.money_line } do %>
         <% if @custom %>
           <%= render "custom_picked", custom: @custom %>
@@ -71,29 +85,20 @@
           <fieldset class="web-day">
             <legend>Sport</legend>
             <% @page.sports.each_with_index do |(id, label), i| %>
-              <label class="web-check"><input type="radio" name="sport_id" value="<%= id %>" <%= "checked" if i.zero? %>> <span><%= label %></span></label>
+              <label class="web-check"><input type="radio" name="sport_id" value="<%= id %>" <%= "checked" if kept.key?("sport_id") ? kept["sport_id"].to_s == id.to_s : i.zero? %>> <span><%= label %></span></label>
             <% end %>
           </fieldset>
         <% end %>
         <% unless @custom %>
-          <%= render "starts", page: @page, pick: true %>
-          <div class="web-book-picked" data-book-picked hidden>
-            <p class="web-label"><%= @page.picked_label %></p>
-            <ul data-book-picked-list></ul>
-          </div>
+          <%= render "starts", page: @page, pick: true, kept: Array(kept["times"]) %>
           <%= render "custom_button", page: @page %>
-          <fieldset class="web-day">
-            <legend>How often?</legend>
-            <label class="web-check"><input type="radio" name="repeat" value="" checked> <span>Just once</span></label>
-            <label class="web-check"><input type="radio" name="repeat" value="1"> <span>Every week</span></label>
-          </fieldset>
         <% end %>
         <% if (choices = @page.class_choices).any? %>
           <div class="web-field">
             <label class="web-label" for="book-class-size"><%= @page.class_label %></label>
             <select id="book-class-size" name="class_size" aria-describedby="book-class-lines">
               <% choices.each do |value, label| %>
-                <option value="<%= value %>"><%= label %></option>
+                <option value="<%= value %>"<%= " selected" if kept["class_size"].to_s == value %>><%= label %></option>
               <% end %>
             </select>
             <div id="book-class-lines">
@@ -104,17 +109,21 @@
             </div>
           </div>
         <% end %>
-        <fieldset class="web-day">
-          <legend><%= @page.who_label %></legend>
-          <% @page.people.each_with_index do |(id, name), i| %>
-            <label class="web-check"><input type="radio" name="learner_id" value="<%= id %>" <%= "checked" if i.zero? %>> <span><%= name %></span></label>
-          <% end %>
+        <%# Who it is for as the app's switch: one choice each, the picked one with an edge, as the Lessons
+            tab's switch. The radio is hidden but still takes the keyboard. %>
+        <fieldset class="web-who">
+          <legend class="web-label"><%= @page.who_label %></legend>
+          <div class="web-switch web-who-choices">
+            <% @page.people.each_with_index do |(id, name), i| %>
+              <label class="web-switch-item"><input type="radio" name="learner_id" value="<%= id %>" <%= "checked" if kept.key?("learner_id") ? kept["learner_id"].to_s == id.to_s : i.zero? %>> <span><%= name %></span></label>
+            <% end %>
+          </div>
         </fieldset>
         <%# Shown only once "A new child" is picked; without JavaScript always, with its hint. %>
         <div class="web-book-child" data-book-child>
           <label class="web-field">
             <span class="web-label"><%= @page.child_name_label %></span>
-            <input type="text" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off">
+            <input type="text" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off" value="<%= kept["child_name"] %>">
             <span class="web-hint">Only if you chose "A new child".</span>
           </label>
           <label class="web-field">
@@ -122,11 +131,18 @@
             <select name="child_birth_year">
               <option value="">Choose a year</option>
               <% @page.birth_years.each do |year| %>
-                <option value="<%= year %>"><%= year %></option>
+                <option value="<%= year %>"<%= " selected" if kept["child_birth_year"].to_s == year.to_s %>><%= year %></option>
               <% end %>
             </select>
           </label>
         </div>
+        <% unless @custom %>
+          <%# "Repeat every week" as the app's switch: a tick box drawn as a switch, so it works without JavaScript. %>
+          <label class="web-toggle">
+            <span><%= @page.repeat_label %></span>
+            <input type="checkbox" name="repeat" value="1" role="switch"<%= " checked" if kept["repeat"].present? %>>
+          </label>
+        <% end %>
         <%# The details as three rows that show what is set and open when tapped (spec, "Simpler booking
             screens", 11 Dec 2026). Without JavaScript a row keeps its opening words. %>
         <div class="web-picks">
@@ -138,7 +154,7 @@
             </summary>
             <div class="web-field web-place-field web-pick-body">
               <label class="web-label" for="book-place"><%= @page.place_label %></label>
-              <input type="text" id="book-place" name="location_name" maxlength="<%= @page.place_max %>"
+              <input type="text" id="book-place" name="location_name" maxlength="<%= @page.place_max %>" value="<%= kept["location_name"] %>"
                      placeholder="<%= @page.place_placeholder %>" <%= 'autocomplete="off" aria-describedby="book-place-status"'.html_safe if @page.place_search? %>>
               <% if @page.place_search? %>
                 <ul class="web-place-list" id="book-place-list" aria-label="Places found" hidden></ul>
@@ -150,9 +166,9 @@
                     <p class="web-place-charge" id="book-place-charge"></p>
                   </div>
                 </div>
-                <input type="hidden" name="place_ticket" id="book-place-ticket">
-                <input type="hidden" name="place_charge_cents" id="book-place-cents">
-                <input type="hidden" name="place_session" id="book-place-session">
+                <input type="hidden" name="place_ticket" id="book-place-ticket" value="<%= kept["place_ticket"] %>">
+                <input type="hidden" name="place_charge_cents" id="book-place-cents" value="<%= kept["place_charge_cents"] %>">
+                <input type="hidden" name="place_session" id="book-place-session" value="<%= kept["place_session"] %>">
               <% end %>
               <span class="web-hint"><%= @page.place_hint %></span>
               <% if @page.place_search? && @page.place_charge_hint %>
@@ -160,7 +176,7 @@
               <% end %>
               <label class="web-field">
                 <span class="web-label"><%= @page.detail_label %></span>
-                <input type="text" name="location_detail" maxlength="<%= @page.detail_max %>" autocomplete="off"
+                <input type="text" name="location_detail" maxlength="<%= @page.detail_max %>" autocomplete="off" value="<%= kept["location_detail"] %>"
                        placeholder="<%= @page.detail_placeholder %>">
               </label>
             </div>
@@ -174,7 +190,7 @@
             <fieldset class="web-day web-pick-body">
               <legend><%= @page.court_question %></legend>
               <% @page.court_choices.each_with_index do |(value, label), i| %>
-                <label class="web-check"><input type="radio" name="court_booker" value="<%= value %>" <%= "checked" if i.zero? %>> <span><%= label %></span></label>
+                <label class="web-check"><input type="radio" name="court_booker" value="<%= value %>" <%= "checked" if kept.key?("court_booker") ? kept["court_booker"].to_s == value : i.zero? %>> <span><%= label %></span></label>
               <% end %>
             </fieldset>
           </details>
@@ -186,12 +202,21 @@
             </summary>
             <div class="web-field web-pick-body">
               <label class="web-label" for="book-note"><%= @page.note_label %></label>
-              <textarea id="book-note" name="note" rows="3" maxlength="<%= @page.note_max %>"></textarea>
+              <textarea id="book-note" name="note" rows="3" maxlength="<%= @page.note_max %>"><%= kept["note"] %></textarea>
             </div>
           </details>
         </div>
-        <%= render "money", line: @page.money_line %>
-        <button type="submit" class="web-button"><%= @page.button %></button>
+        <% unless @custom %>
+          <%# The starts picked, just above what asking costs, as the drawing's foot shows the time picked. %>
+          <div class="web-box web-book-picked" data-book-picked hidden>
+            <p class="web-label"><%= @page.picked_label %></p>
+            <ul data-book-picked-list></ul>
+          </div>
+        <% end %>
+        <div class="web-book-ask">
+          <%= render "money", line: @page.money_line %>
+          <button type="submit" class="web-button"><%= @page.button %></button>
+        </div>
       <% end %>
       <%= render "details_script" %>
       <% if @page.class_choices.any? %>
@@ -282,8 +307,13 @@
     <% if state == :signed_out || (!@custom && !@page.any_free?) %>
       <%= render "policy", page: @page %>
     <% end %>
+    <% if state == :signed_out %>
+      <div id="sign-in" class="web-book-sign-in">
+        <%= render "web/shared/sign_in", heading: @page.sign_in_label, return_to: @page.path %>
+      </div>
+    <% end %>
     <% if !@custom && @page.any_free? %>
       <%= render "starts_script" %>
     <% end %>
   <% end %>
-</section>
+</div>

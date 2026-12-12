@@ -108,6 +108,37 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
     assert_not GuardianLink.exists?(parent: tom, learner: chloe)
   end
 
+  test "removing a shared child or a parent asks first and says what happens" do
+    at_sample_time do
+      page = lisa_makes_the_link
+      sign_out
+      sign_in(tom, page)
+      post "#{page}/join"
+      get CHILDREN
+      assert_select "div[popover] h2", "Remove Chloe?"
+      assert_select "div[popover] p", "Chloe comes off your list and stays on Lisa Moh's."
+
+      sign_out
+      sign_in(lisa, CHILDREN)
+      get CHILDREN
+    end
+    assert_select "div[popover] h2", "Remove Tom Lee as a parent?"
+    assert_select "div[popover] p", "Tom Lee can no longer book for Chloe or see Chloe's lessons."
+    assert_select "div[popover] p", "Lessons Tom booked stay on Tom's card. Tom is told."
+  end
+
+  test "the link's page has no way back when signed out, and goes back Home when signed in" do
+    at_sample_time do
+      page = lisa_makes_the_link
+      sign_out
+      get page
+      assert_select ".web-head-back", 0
+      sign_in(tom, page)
+      get page
+    end
+    assert_select ".web-head-back[href='/home']", text: /Home/
+  end
+
   test "a used link, an ended link and the sender's own link say why they can't be used" do
     users(:marcus).update!(password: "correct-horse")
     at_sample_time do

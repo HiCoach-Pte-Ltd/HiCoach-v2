@@ -1,13 +1,15 @@
-<ul class="web-items">
+<%# The coach's classes anyone can join, as rows in one box (the Lessons tab's rows): when, what, where,
+    the places left and the price. Each opens the class's page. %>
+<ul class="web-rows-list">
   <% classes.each do |item| %>
     <li>
-      <a class="web-item" href="<%= item.path %>">
-        <span class="web-item-when"><%= item.when_line %></span>
-        <span class="web-item-title"><%= item.title %></span>
-        <span class="web-item-detail"><%= item.location_name %></span>
-        <span class="web-item-state"><%= item.places_line %></span>
-        <span class="web-item-detail"><%= item.price_line %></span>
-        <% if item.first_line %><span class="web-item-detail"><%= item.first_line %></span><% end %>
+      <a class="web-past web-book-class" href="<%= item.path %>">
+        <span class="web-past-when"><%= item.when_line %></span>
+        <span class="web-past-title"><%= item.title %></span>
+        <span class="web-past-line"><%= item.location_name %></span>
+        <span class="web-past-state"><%= item.places_line %></span>
+        <span class="web-past-line"><%= item.price_line %></span>
+        <% if item.first_line %><span class="web-past-line"><%= item.first_line %></span><% end %>
       </a>
     </li>
   <% end %>

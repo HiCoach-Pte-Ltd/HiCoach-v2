@@ -149,6 +149,9 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to PATH
       follow_redirect!
       assert_includes response.body, "Pick a first and last day that are today or later, with the last day not before the first."
+      # The holiday's row opens with the dates typed, and the reason under them.
+      assert_select "details.web-kid[open] #holiday-#{holiday.id}-ends[value='2026-12-18'][aria-describedby=holiday-#{holiday.id}-error]"
+      assert_select "#holiday-#{holiday.id}-error", /Pick a first and last day/
       post "#{PATH}/#{holiday.id}/change", params: { starts_on: "soon", ends_on: "" }
       assert_redirected_to PATH
       assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 9) ], [ holiday.reload.starts_on, holiday.ends_on ]

@@ -1,33 +1,12 @@
-<%# The row of days shows one day's starts at a time; a taken start says when the coach isn't free;
-    once a start is ticked, the starts whose lessons would overlap it can't be ticked, nor more than
-    the most one request takes. The server checks all of it again. %>
+<%# A taken start says when the coach isn't free; once a start is ticked, the starts whose lessons would
+    overlap it can't be ticked, nor more than the most one request takes, and the ones picked are listed.
+    The server checks all of it again. %>
 <script>
   (function () {
-    var strip = document.querySelector("[data-book-days]");
-    var panels = Array.prototype.slice.call(document.querySelectorAll("[data-book-panel]"));
-    var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-day]"));
-    var custom = document.querySelector("[data-book-custom]");
-
-    function show(id) {
-      panels.forEach(function (panel) { panel.hidden = panel.id !== id; });
-      buttons.forEach(function (button) { button.setAttribute("aria-pressed", String(button.getAttribute("data-day") === id)); });
-      // "Custom time" opens on the day shown.
-      if (custom) custom.href = custom.getAttribute("data-book-custom") + "&day=" + id.replace("day-", "");
-    }
-
-    if (strip && panels.length) {
-      strip.hidden = false;
-      strip.addEventListener("click", function (event) {
-        var button = event.target.closest("[data-day]");
-        if (button && !button.disabled) show(button.getAttribute("data-day"));
-      });
-      show(strip.getAttribute("data-open"));
-    }
-
     document.addEventListener("click", function (event) {
       var taken = event.target.closest("[data-taken]");
       if (!taken) return;
-      var said = taken.closest("[data-book-panel]").querySelector("[data-book-said]");
+      var said = taken.closest("[data-book-day]").querySelector("[data-book-said]");
       said.textContent = taken.getAttribute("data-taken");
     });
 

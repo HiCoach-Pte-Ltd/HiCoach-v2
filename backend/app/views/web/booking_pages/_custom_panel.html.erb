@@ -28,14 +28,19 @@
     </select>
   </div>
 </div>
-<p class="web-custom-said<%= " web-custom-said-clash" unless custom.free? %>" role="status" data-part="said"><%= custom.said_line %></p>
-<div class="web-custom-sum" data-part="sum">
-  <p class="web-book-price"><%= custom.span %></p>
-  <% custom.price_lines.each do |line| %>
-    <p class="web-hint web-custom-price"><%= line %></p>
-  <% end %>
+<%# The answer with the drawing's icon: a tick when the coach is free, a warning when not. The words say
+    which, so the colour and the icon are never the only sign. %>
+<p class="web-custom-said<%= " web-custom-said-clash" unless custom.free? %>" role="status" data-part="said"><%= icon(custom.free? ? :check : :error) %><span><%= custom.said_line %></span></p>
+<%# The time and its price beside "Next", as the drawing's foot. %>
+<div class="web-custom-foot">
+  <div class="web-custom-sum" data-part="sum">
+    <p class="web-book-price"><%= custom.span %></p>
+    <% custom.price_lines.each do |line| %>
+      <p class="web-hint web-custom-price"><%= line %></p>
+    <% end %>
+  </div>
+  <button type="submit" class="web-button" data-part="next" <%= "disabled" unless custom.free? %>><%= custom.next_label %></button>
 </div>
-<button type="submit" class="web-button" data-part="next" <%= "disabled" unless custom.free? %>><%= custom.next_label %></button>
 <noscript>
   <button type="submit" class="web-button web-button-secondary" formaction="<%= custom.path %>"><%= custom.check_label %></button>
 </noscript>

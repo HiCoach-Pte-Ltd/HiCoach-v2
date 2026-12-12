@@ -103,12 +103,34 @@ module Web
       redirect_to(result.lessons.one? ? "/home/lessons/#{result.lessons.first.id}" : "/home")
     rescue Requests::Refused => e
       flash[:book_error] = e.message
-      # Back to the custom time, or to the length they picked.
-      next_page = custom_param ? custom_page.time_path : booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)))
-      redirect_to next_page
+      # Back to the custom time (which keeps the time), or to the length they picked with what they picked.
+      return redirect_to(custom_page.time_path) if custom_param
+
+      flash[:book_kept] = keep_picks
+      redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)))
     end
 
     private
+
+    # What the form sent that the page puts back after a refusal: the starts ticked, who it is for, the
+    # switch, the place, the court and the note.
+    KEPT = %w[sport_id repeat learner_id child_name child_birth_year class_size court_booker location_name location_detail
+              place_ticket place_charge_cents place_session note].freeze
+    # The typed words, left out when keeping them would make the session cookie too big.
+    KEPT_TYPED = %w[child_name location_name location_detail place_ticket place_charge_cents place_session note].freeze
+    KEPT_BYTES = 1500
+
+    # shortcut: kept in the session cookie, so long typed words (over KEPT_BYTES) are dropped rather than
+    # risk the cookie's 4 KB; move this to the server's cache if people lose long notes.
+    def keep_picks
+      # A choice is a short value; typed words are at most a note's length (the service refuses longer).
+      kept = KEPT.filter_map do |name|
+        [ name, params[name].first(KEPT_TYPED.include?(name) ? ::Requests::Book::NOTE_MAX : 40) ] if params[name].is_a?(String)
+      end.to_h
+      times = Array(params[:times]).grep(String).first(::Requests::Book::MAX_TIMES).map { _1.first(40) }
+      kept["times"] = times if times.any?
+      kept.to_json.bytesize > KEPT_BYTES ? kept.except(*KEPT_TYPED) : kept
+    end
 
     def custom_page
       ::Student::CustomTimePage.new(@coach, current_user, now: Time.current, day: params[:day], starts: params[:starts], minutes: params[:minutes])

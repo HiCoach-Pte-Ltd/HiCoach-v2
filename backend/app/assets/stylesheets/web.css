@@ -65,6 +65,10 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 }
 /* The page ends above the bar, and above the phone's home indicator. */
 .web-tabbed { padding-bottom: calc(69px + env(safe-area-inset-bottom)); }
+/* A control the keyboard moves to is scrolled clear of the bar, never left half under it. */
+@media (max-width: 719px) {
+  html:has(.web-tabbed) { scroll-padding-bottom: calc(69px + var(--space-4) + env(safe-area-inset-bottom)); }
+}
 
 /* From 720px the tabs fit beside the logo: the bar at the bottom goes, and the current tab gets an
    Emerald 50 fill and a bar along the header's lower edge. */
@@ -185,58 +189,13 @@ p.web-label { margin: 0; }
 /* A long email address breaks where it must, so a narrow phone doesn't scroll sideways. */
 .web-intro strong { overflow-wrap: anywhere; }
 
-/* The student's chat with a coach (web/chats). The coach's messages sit left, the reader's right. */
-.web-chat-head { padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
-.web-chat-who { min-width: 0; }
-.web-chat-who .web-coach-name { margin: 0; font: 600 16px/22px var(--font-body); }
+/* A notice (the chat's "Sent to HiCoach"); the class pages' rule further down sets its box. */
 .web-notice {
   margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
   background: var(--emerald-50); color: var(--emerald-800); font-size: 14px;
 }
-.web-chat-messages { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
-.web-chat-empty { margin: var(--space-6) 0; text-align: center; color: var(--grey); }
-.web-chat-day {
-  margin: var(--space-3) 0 var(--space-1); text-align: center; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--grey);
-}
+/* "Message Daniel" on a lesson link and the booking page. The chat itself is at the end of this file. */
 .web-chat-page { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; }
-.web-msg { align-self: flex-start; max-width: 85%; display: flex; flex-direction: column; align-items: flex-start; }
-.web-msg-mine { align-self: flex-end; align-items: flex-end; }
-.web-msg p { margin: 0; }
-.web-msg-from { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--emerald-700); margin-bottom: 2px !important; }
-.web-msg-text {
-  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--paper-2);
-  white-space: pre-wrap; overflow-wrap: anywhere;
-}
-.web-msg-mine .web-msg-text { background: var(--emerald-100); }
-.web-msg-time { margin-top: 2px !important; font-size: 12px; line-height: 16px; color: var(--grey); }
-.web-msg-card {
-  width: 260px; max-width: 100%; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md);
-  background: var(--paper); display: flex; flex-direction: column; gap: var(--space-1);
-}
-.web-msg-card-title { font-weight: 600; }
-.web-msg-card-line { font-size: 14px; color: var(--grey); }
-.web-msg-card .web-button { margin-top: var(--space-3); min-height: 44px; text-align: center; }
-.web-msg-card-status { margin-top: var(--space-2) !important; font-size: 14px; font-weight: 700; color: var(--grey); }
-.web-msg-card-done { color: var(--emerald-800); }
-
-.web-chat-box { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
-.web-chat-write { display: flex; flex-direction: column; gap: var(--space-1); }
-.web-chat textarea {
-  width: 100%; min-height: 72px; padding: var(--space-3) var(--space-4); border: 1px solid var(--grey);
-  border-radius: var(--radius-md); background: var(--paper); font: 400 16px/24px var(--font-body); color: var(--ink); resize: vertical;
-}
-.web-chat textarea:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
-.web-chat-box .web-button { margin-top: 0; }
-.web-chat .web-error { margin-bottom: var(--space-3); }
-.web-chat-whatsapp { margin-top: var(--space-3); }
-.web-chat-blocked {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  padding-top: var(--space-4); border-top: 1px solid var(--line); color: var(--grey); font-size: 14px;
-}
-.web-chat-blocked p { margin: 0; }
-.web-chat-more { margin-top: var(--space-5); padding-top: var(--space-2); border-top: 1px solid var(--line); }
-.web-chat-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--grey); }
-.web-chat-more .web-form { margin-top: var(--space-3); }
 .web-button-danger { background: var(--paper); border: 1px solid var(--danger); color: var(--danger); }
 
 /* Cancelling a place in a class: a pop-up that asks first (the HTML popover attribute). */
@@ -375,52 +334,9 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-slot-shown { min-height: 0; padding: 0; border: 0; background: none; font-weight: 500; cursor: default; }
 .web-slots:has(.web-slot-shown) { gap: var(--space-1) var(--space-4); }
 
-/* The booking page by length (spec, "Simpler booking screens", 11 Dec 2026): "Length" as four
-   buttons in one bar, the picked one Emerald 500 as the picked day is; then the days, a week to a
-   row; then each day's starts under Morning, Afternoon and Evening. */
-.web-book-heading { margin-top: var(--space-6); scroll-margin-top: var(--space-4); }
-.web-lengths {
-  display: grid; grid-template-columns: repeat(4, auto); gap: var(--space-1);
-  margin-top: var(--space-2); padding: var(--space-1); border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper);
-}
-.web-length {
-  display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-1);
-  border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; line-height: 18px; text-align: center; white-space: nowrap; color: var(--ink); text-decoration: none;
-}
-.web-length:hover { background: var(--paper-2); }
-.web-length[aria-current="true"] { background: var(--emerald-500); color: var(--ink); }
+/* The booking page's price line under "Length", and the new child's two fields. The rest of the page is
+   at the end of this file. */
 .web-book-price { margin: var(--space-2) 0 0; font: 600 16px/22px var(--font-display); }
-.web-book-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); margin-top: var(--space-4); }
-.web-book-days[hidden] { display: none; }
-.web-book-day {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; padding: var(--space-1) 0;
-  border: 1px solid var(--grey); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer;
-}
-.web-book-day-name { font-size: 12px; line-height: 16px; color: var(--grey); }
-.web-book-day-number { font: 600 16px/20px var(--font-display); }
-.web-book-day[aria-pressed="true"] { border-color: var(--emerald-500); background: var(--emerald-500); }
-.web-book-day[aria-pressed="true"] .web-book-day-name { color: var(--ink); }
-.web-book-day:disabled { border-color: var(--line); background: var(--paper-2); color: var(--grey); cursor: not-allowed; }
-.web-book-day:disabled .web-book-day-number { font-weight: 500; }
-.web-book-panel { margin-top: var(--space-4); }
-.web-book-panel[hidden] { display: none; }
-.web-book-part { margin: var(--space-3) 0 var(--space-2); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--grey); }
-.web-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-2); }
-.web-start {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-1); min-height: 44px; padding: var(--space-1); white-space: nowrap;
-  border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer;
-}
-.web-start input { accent-color: var(--emerald-700); margin: 0; }
-.web-start:has(input:checked) { border-color: var(--emerald-700); background: var(--emerald-50); font-weight: 600; }
-/* A start that would overlap one already picked, or one past the most a request takes. */
-.web-start:has(input:disabled) { border-color: var(--line); background: var(--paper-2); color: var(--grey); cursor: not-allowed; }
-.web-start-busy { border-style: dashed; }
-/* Taken inside the coach's hours: crossed out, and tapping it says when the coach isn't free. */
-.web-start-taken { border-color: var(--line); background: var(--paper-2); color: var(--grey); }
-.web-start-shown { border-color: var(--line); cursor: default; }
-.web-book-said { margin-top: var(--space-2); min-height: 16px; }
-.web-book-picked ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
-.web-book-picked[hidden] { display: none; }
 .web-book-child { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-book-child[hidden] { display: none; }
 
@@ -470,14 +386,9 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 
 .web-field .web-hint { margin: 0; }
 
-/* "Your children": each child with their own small form. */
-.web-child { padding: var(--space-4) 0; border-top: 1px solid var(--line); }
-.web-intro + .web-child, .web-notice + .web-child { margin-top: var(--space-4); }
-.web-child-name { margin: 0 0 var(--space-2); font-weight: 600; }
-.web-holiday-change summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
-.web-holiday-change .web-form { margin: var(--space-2) 0 var(--space-3); }
+/* "Your children": a child's age beside the name, and the link for another parent. The rows are at the end
+   of this file. */
 .web-child-age { margin-left: var(--space-2); font-weight: 400; font-size: 14px; color: var(--grey); }
-.web-child-parents { margin: var(--space-3) 0 0; font-size: 14px; }
 .web-child-link { margin: var(--space-1) 0 var(--space-2); font-weight: 600; overflow-wrap: anywhere; }
 
 /* The place a student chooses on a lesson link: the place picked, the search box and Google's suggestions. */
@@ -847,3 +758,294 @@ div.web-row-link { padding-right: var(--space-4); }
 .web-more-days[open] > summary { margin-bottom: var(--space-5); }
 .web-more-days[open] > summary .web-icon { transform: rotate(180deg); }
 .web-more-days:not([open]) .web-more-open, .web-more-days[open] .web-more-shut { display: none; }
+
+/* =============================================================================
+   The chat with a coach (design/student, Chat; the app's chat_parts.dart): the coach on a Paper bar at the
+   top with the way back and the menu, the messages on Paper 2 by day, and the box to write in on a Paper bar
+   that stays at the foot of the screen, above the tabs on a phone. On a wider screen the three are one
+   panel in the column.
+   ============================================================================= */
+.web-main-chat { max-width: 760px; padding-top: 0; padding-bottom: 0; }
+/* At least the screen's height under the logo bar and above the tabs, so the box to write in starts at the
+   foot even when there are few messages, and the messages sit just above it, as in the drawing. */
+.web-chat { display: flex; flex-direction: column; min-height: calc(100dvh - 57px - 69px - env(safe-area-inset-bottom)); }
+.web-chat-head {
+  display: flex; align-items: center; gap: var(--space-2); margin: 0 calc(-1 * var(--gutter));
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); background: var(--paper); border-bottom: 1px solid var(--line);
+}
+.web-chat-back, .web-chat-menu {
+  display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: none; color: var(--ink); text-decoration: none;
+}
+.web-chat-back:hover, .web-chat-menu:hover { background: var(--paper-2); }
+.web-chat-back:active, .web-chat-menu:active { background: var(--emerald-50); }
+.web-chat-back:focus-visible, .web-chat-menu:focus-visible { outline-offset: 0; }
+.web-chat-head .web-avatar { width: 44px; height: 44px; }
+.web-chat-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.web-chat-name { margin: 0; font: 600 16px/24px var(--font-body); overflow-wrap: anywhere; }
+.web-chat-reply { margin: 0; color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
+
+.web-chat-messages { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; padding: var(--space-3) 0; }
+.web-chat-empty { margin: auto 0; padding: var(--space-6) var(--space-4); color: var(--grey); text-align: center; }
+.web-chat-day { align-self: center; margin: var(--space-3) 0 var(--space-2); color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
+.web-chat-turn { align-self: center; margin: 0; }
+/* One message: at most about four fifths of the width, the time under it. */
+.web-msg { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; align-self: flex-start; max-width: min(78%, 480px); margin-bottom: var(--space-2); }
+.web-msg-mine { align-self: flex-end; align-items: flex-end; }
+.web-msg-bubble {
+  margin: 0; padding: var(--space-2) var(--space-3); background: var(--paper); border: 1px solid var(--line);
+  border-radius: var(--radius-md); max-width: 100%;
+}
+.web-msg-mine .web-msg-bubble { background: var(--emerald-100); border-color: var(--emerald-100); }
+.web-msg-from { display: block; margin-bottom: 2px; color: var(--emerald-800); font: 700 12px/16px var(--font-body); }
+/* Typed lines stay as typed, and a long unbroken word breaks rather than widening the page. */
+.web-msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.web-msg-time { margin: 0; color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
+/* A card: a lesson (calendar) or the coach's booking page (link), its lines, its state and what it offers. */
+.web-msg-card {
+  display: flex; align-items: flex-start; gap: var(--space-2); width: 300px; max-width: 100%; padding: var(--space-3);
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md);
+}
+.web-msg-card > .web-icon { width: 20px; height: 20px; margin-top: 2px; color: var(--emerald-700); }
+.web-msg-card-words { display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-width: 0; }
+.web-msg-card-words p { margin: 0; overflow-wrap: anywhere; }
+.web-msg-card-title { font-weight: 600; }
+.web-msg-card-line { color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-msg-card-status { margin-top: var(--space-1) !important; font: 700 12px/16px var(--font-body); }
+.web-msg-card-confirmed { color: var(--emerald-800); }
+.web-msg-card-closed { color: var(--grey); }
+.web-msg-card .web-button { margin-top: var(--space-2); padding: var(--space-2) var(--space-4); line-height: 20px; text-align: center; }
+.web-msg-card .web-button-secondary { background: var(--paper); }
+.web-msg-card .web-change-link { margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2); }
+
+/* The box to write in. It stays at the foot of the screen while the messages scroll, above the tabs on a
+   phone; on a short screen (a phone turned sideways, or zoomed in) it stays in its place under the messages
+   instead, so it never covers most of the page. */
+.web-chat-foot {
+  display: flex; flex-direction: column; gap: var(--space-2); margin: 0 calc(-1 * var(--gutter));
+  padding: var(--space-2) var(--space-3) var(--space-3); background: var(--paper); border-top: 1px solid var(--line);
+}
+@media (min-height: 480px) {
+  .web-chat-foot { position: sticky; z-index: 5; bottom: calc(69px + env(safe-area-inset-bottom)); }
+}
+.web-chat-foot .web-error, .web-chat-foot .web-notice { margin: 0; }
+.web-chat-write { display: flex; flex-direction: column; gap: var(--space-1); }
+.web-chat-label { padding-left: var(--space-1); color: var(--grey); font: 600 12px/16px var(--font-body); }
+.web-chat-compose { display: flex; align-items: flex-end; gap: var(--space-2); }
+/* It grows with what is typed, up to five lines, then scrolls (field-sizing; the page's script does the same
+   where a browser lacks it). */
+.web-chat-text {
+  flex: 1; min-width: 0; min-height: 48px; max-height: 146px; padding: 11px var(--space-4); border: 1px solid var(--grey);
+  border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: 400 16px/24px var(--font-body);
+  resize: none; field-sizing: content;
+}
+.web-chat-text:focus-visible { border-color: var(--emerald-700); outline-offset: 1px; }
+.web-chat-send {
+  display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: var(--emerald-500); color: var(--ink);
+}
+.web-chat-send:hover, .web-chat-send:active { background: var(--emerald-600); }
+.web-chat-send:disabled { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); }
+.web-chat-whatsapp {
+  display: inline-flex; align-items: center; align-self: flex-start; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-2);
+  border-radius: var(--radius-md); color: var(--emerald-700); font: 600 14px/20px var(--font-body); text-decoration: none;
+}
+.web-chat-whatsapp:hover { background: var(--paper-2); color: var(--emerald-800); }
+.web-chat-whatsapp .web-icon { width: 20px; height: 20px; }
+.web-chat-blocked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); padding-left: var(--space-1); color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-chat-blocked p { margin: 0; }
+/* Report or block: a pop-up from the menu at the top, as the app's sheet. */
+.web-chat-sheet:popover-open { display: flex; flex-direction: column; gap: var(--space-5); max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
+.web-chat-sheet .web-popover-title, .web-chat-sheet .web-form { margin: 0; }
+.web-chat-sheet .web-button { margin-top: 0; }
+.web-chat-sheet .web-popover-close { margin-top: calc(-1 * var(--space-3)); }
+
+@media (min-width: 720px) {
+  .web-main-chat { padding-bottom: var(--space-6); }
+  .web-chat { min-height: calc(100dvh - 65px - 2 * var(--space-6)); }
+  .web-chat-head { margin: var(--space-6) 0 0; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .web-chat-messages { padding: var(--space-4) var(--space-5); border: solid var(--line); border-width: 0 1px; }
+  .web-chat-foot { margin: 0; padding: var(--space-3) var(--space-4) var(--space-4); border: 1px solid var(--line); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+}
+@media (min-width: 720px) and (min-height: 480px) {
+  .web-chat-foot { bottom: 0; }
+}
+
+/* =============================================================================
+   A coach's booking page (design/student, Book-times, Book-details, Book-custom; the app's booking
+   screen): the coach in the Ink band (in a Paper box for someone signed out), "Length" as the app's
+   switch, the free times by day as on the move page, then who it is for, "Repeat every week", the three
+   rows, what asking costs and "Ask Daniel". Parts 20 apart.
+   ============================================================================= */
+.web-book { gap: var(--space-5); }
+.web-book-head { gap: var(--space-4); }
+.web-book-coach { align-items: flex-start; }
+.web-book-coach .web-person-words { gap: 2px; }
+.web-book-title { margin: 0; font: 600 20px/26px var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.web-book-coach-line { margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-head .web-book-coach-line { color: var(--grey-on-dark); }
+.web-book-message { gap: var(--space-2); margin-top: 0; color: var(--ink); text-decoration: none; }
+.web-book-message .web-icon { width: 20px; height: 20px; }
+/* On the Ink band Message is a Paper button, so the band's one Emerald stays for what is picked. */
+.web-head .web-book-message { background: var(--paper); border-color: var(--paper); }
+.web-head .web-book-message:hover { background: var(--paper-2); }
+.web-head .web-book-message:focus-visible { outline-color: var(--emerald-400); }
+.web-book-welcome { margin-bottom: var(--space-6); }
+.web-book-welcome .web-button { margin-top: 0; }
+.web-book-welcome-line { color: var(--ink); }
+@media (min-width: 720px) {
+  .web-book-message, .web-book-welcome .web-button { align-self: flex-start; width: auto; }
+}
+
+.web-book .web-classes { margin: 0; }
+.web-book .web-more { margin: var(--space-2) 0 0; }
+.web-book .web-more > summary {
+  display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0; list-style: none;
+  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper); font-size: 14px;
+}
+.web-book .web-more > summary::-webkit-details-marker { display: none; }
+.web-book .web-more > summary:hover { border-color: var(--grey); }
+.web-book .web-more[open] > summary { margin-bottom: var(--space-2); }
+.web-book-class { gap: 2px; }
+.web-book-heading { margin: 0 0 calc(-1 * var(--space-1)); scroll-margin-top: var(--space-4); }
+.web-book .web-box, .web-book .web-error { margin: 0; }
+.web-book .web-box .web-button { margin-top: 0; }
+
+/* Length: the app's switch, four to a row; a long length wraps inside its part rather than widening it. */
+.web-lengths { margin-top: 0; }
+.web-lengths .web-switch-item { min-width: 0; padding: var(--space-1); text-align: center; }
+.web-lengths .web-switch-item[aria-current] { color: var(--ink); }
+
+.web-book-form { gap: var(--space-5); }
+/* A day: its name, then its starts under Morning, Afternoon and Evening. */
+.web-day legend.web-book-day-name { margin-bottom: var(--space-1); padding: 0; font: 600 16px/24px var(--font-display); letter-spacing: -0.01em; color: var(--ink); }
+.web-book-part { margin: var(--space-2) 0; color: var(--grey); font: 600 14px/20px var(--font-body); }
+.web-book-day .web-times + .web-book-part { margin-top: var(--space-4); }
+/* A start inside the coach's hours that is taken: crossed out, and tapping it says when the coach isn't
+   free. A start that would overlap one picked, or past the most a request takes, is greyed, not crossed. */
+.web-time-taken { background: var(--paper-2); border-color: var(--line); color: var(--grey); font-weight: 500; }
+.web-time-taken:hover { background: var(--paper-2); border-color: var(--grey); }
+.web-time:has(input:disabled) { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
+.web-time input:disabled { cursor: not-allowed; }
+/* A start that clashes with the student's own Google Calendar: still bookable, marked in words too. */
+.web-time-busy { border-style: dashed; }
+.web-time-busy .web-time-words { align-items: center; }
+/* Signed out, a start is a word on a quiet tile: it can't be picked yet, so it has no control's edge. */
+.web-time-shown { border-color: var(--line); font-weight: 500; cursor: default; }
+.web-time-shown:hover { background: var(--paper); }
+.web-book-said { margin-top: var(--space-2); }
+.web-book-said:empty { margin: 0; }
+.web-book-form .web-book-custom { margin-top: calc(-1 * var(--space-1)); background: var(--paper); border-color: var(--grey); }
+.web-book-form .web-book-custom:hover { background: var(--paper-2); }
+
+/* Who it is for: the switch's parts, each a hidden radio that still takes the keyboard; the picked one has
+   the edge, and the ring goes round it on focus. Names wrap to a second row rather than squeeze. */
+.web-who { margin: 0; padding: 0; border: 0; min-width: 0; }
+.web-who > legend { padding: 0; margin-bottom: var(--space-2); }
+.web-who-choices { flex-wrap: wrap; margin-top: 0; }
+.web-who-choices .web-switch-item { position: relative; flex: 1 0 auto; }
+.web-who-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.web-who-choices .web-switch-item:has(input:checked) { background: var(--paper); border-color: var(--grey); color: var(--ink); }
+.web-who-choices .web-switch-item:has(input:focus-visible) { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+
+/* "Repeat every week": a tick box drawn as the app's switch, on Emerald 700 with the thumb at the right
+   when on. The thumb's place says it as well as the colour. */
+.web-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px;
+  padding: var(--space-2) 14px var(--space-2) var(--space-4); background: var(--paper); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); font-weight: 600;
+}
+.web-toggle:hover { border-color: var(--grey); }
+.web-toggle input {
+  appearance: none; position: relative; flex: none; width: 52px; height: 32px; margin: 0; border: 1px solid var(--grey);
+  border-radius: var(--radius-pill); background: var(--paper-2); cursor: pointer;
+}
+.web-toggle input::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border: 1px solid var(--grey);
+  border-radius: 50%; background: var(--paper);
+}
+.web-toggle input:checked { background: var(--emerald-700); border-color: var(--emerald-700); }
+.web-toggle input:checked::before { left: 22px; border-color: var(--paper); }
+.web-toggle input:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .web-toggle input::before { transition: left 0.15s ease; }
+}
+
+.web-book-picked { gap: var(--space-1); }
+.web-book-picked[hidden] { display: none; }
+.web-book-picked ul { margin: 0; padding-left: var(--space-5); font: 600 16px/24px var(--font-display); }
+.web-book-ask { display: flex; flex-direction: column; gap: var(--space-3); }
+.web-book-ask .web-button { margin-top: 0; }
+.web-book-none { margin-top: 0; gap: var(--space-3); }
+.web-book-none .web-empty-text { font-size: 16px; line-height: 24px; }
+.web-book-none .web-button { margin-top: 0; background: var(--paper); }
+.web-book-policy { padding: var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 14px; line-height: 20px; }
+.web-book-sign-in .web-sign-in, .web-sign-in-box .web-sign-in { margin-top: 0; padding: var(--space-5) var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.web-book-custom-picked .web-book-price { margin: 0; }
+.web-book-custom-picked .web-book-custom-change { align-self: flex-start; color: var(--emerald-700); }
+
+/* The custom time's page: Day, Starts and Ends in one Paper box, the answer with its icon, then the time
+   and its price beside "Next", as the drawing's foot. */
+.web-head-line { margin: calc(-1 * var(--space-3)) 0 0; color: var(--grey-on-dark); font: 500 16px/24px var(--font-body); }
+.web-custom-picks { padding: var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.web-custom-said { display: flex; align-items: flex-start; gap: var(--space-2); }
+.web-custom-said .web-icon { width: 20px; height: 20px; }
+.web-custom-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4);
+  padding: var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.web-custom-foot .web-custom-sum { flex: 1 1 180px; min-width: 0; }
+.web-custom-foot .web-button { flex: 0 0 auto; width: auto; min-width: 120px; margin-top: 0; }
+.web-custom .web-button-secondary { margin-top: 0; }
+
+/* =============================================================================
+   The pages Account opens (Your children, Holidays, Google Calendar), the page a second parent's link
+   opens and the WhatsApp number (the app's Account tab and children screen): the Ink band with the way
+   back and the page's name, the list as the app's rows in one Paper group, each opening in place, and the
+   form to add in a Paper box under it.
+   ============================================================================= */
+/* A band with no way back (the WhatsApp number, a link opened from a message) starts with its heading. */
+.web-head > .web-head-title:first-child { margin-top: var(--space-4); }
+
+/* A row that opens in place: the name in Ink, the line under it in Grey, the chevron turning down. */
+.web-kid summary { align-items: center; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-radius: 0; }
+.web-kid summary:active { background: var(--emerald-50); }
+.web-kid summary:focus-visible { outline-offset: -2px; }
+.web-kid-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.web-kid-name { font-weight: 600; overflow-wrap: anywhere; }
+.web-kid-name .web-child-age { margin-left: var(--space-1); white-space: nowrap; }
+/* A holiday's dates lead its row, in Sora as the app's times are (brand, "Numbers lead"). */
+.web-holiday-dates { font: 600 16px/24px var(--font-display); letter-spacing: -0.01em; }
+.web-kid-line { color: var(--grey); font: 500 14px/20px var(--font-body); overflow-wrap: anywhere; }
+.web-kid-body { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4); padding-top: var(--space-3); }
+.web-kid-body > :not([popover]) { margin: 0; }
+.web-kid-form { display: flex; flex-direction: column; gap: var(--space-4); }
+.web-kid-body .web-danger-link { align-self: flex-start; padding-left: 0; }
+.web-link-button.web-danger-link:hover { color: var(--danger); }
+/* The other parents part sits a step further down, so it reads as its own part of the row. */
+.web-kid-parent { display: flex; flex-direction: column; gap: var(--space-2); }
+.web-kid-body > .web-kid-parent { margin-top: var(--space-2); }
+.web-kid-parent p { margin: 0; }
+.web-kid-parent .web-child-link { display: flex; align-items: center; align-self: flex-start; min-height: 44px; margin: 0; }
+.web-kid-send { gap: var(--space-2); }
+.web-kid-send .web-icon { width: 20px; height: 20px; }
+
+/* A refusal under the field it is about: the icon and the words say it, not the red alone. */
+.web-field-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--danger); font: 600 14px/20px var(--font-body); }
+.web-field-error .web-icon { width: 18px; height: 18px; margin-top: 1px; }
+.web-field input[aria-invalid="true"], .web-field select[aria-invalid="true"] { border-color: var(--danger); }
+.web-box .web-who > legend { margin-bottom: 0; }
+
+/* "Remove Ethan?": what it does, the Danger button, then "Keep it". */
+.web-sure p { margin: 0 0 var(--space-2); }
+
+/* Google Calendar: connected says so with a tick; switched off, the empty card leads on to Lessons. */
+.web-calendar-state { display: flex; align-items: flex-start; gap: var(--space-2); overflow-wrap: anywhere; }
+.web-calendar-state .web-icon { margin-top: 1px; color: var(--emerald-700); }
+.web-calendar-off { gap: var(--space-2); }
+.web-calendar-off .web-button { margin-top: var(--space-2); background: var(--paper); }
+
+/* Signing out under the WhatsApp number's form looks like the quiet way back on other pages. */
+.web-detail .web-keep-form { margin-top: calc(-1 * var(--space-2)); }
+button.web-keep { width: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--emerald-700); font: 600 14px var(--font-body); }
+button.web-keep:hover { text-decoration: underline; }

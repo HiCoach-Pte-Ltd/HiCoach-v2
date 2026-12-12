@@ -13,7 +13,7 @@ module Student
     # be removed or changed, also one a coach set (Joshua, 9 Dec 2026): remove_path, and change_path
     # with the first and last day as the form shows them; first_day_stays for a holiday that has
     # started.
-    Row = Data.define(:dates, :who, :set_by_line, :remove_path, :change_path, :starts_on, :ends_on, :first_day_stays)
+    Row = Data.define(:id, :dates, :who, :set_by_line, :remove_path, :change_path, :starts_on, :ends_on, :first_day_stays)
 
     # ticked: the ids ticked on a form that was refused; nil ticks everyone.
     def initialize(user, now:, ticked: nil)
@@ -42,7 +42,7 @@ module Student
 
     def rows
       @rows ||= StudentHolidays.upcoming(@user, now: @now).map do |holiday|
-        Row.new(dates: self.class.dates(holiday.starts_on, holiday.ends_on), who: who(holiday.learner), set_by_line: set_by_line(holiday),
+        Row.new(id: holiday.id, dates: self.class.dates(holiday.starts_on, holiday.ends_on), who: who(holiday.learner), set_by_line: set_by_line(holiday),
                 remove_path: "#{PATH}/#{holiday.id}/remove", change_path: "#{PATH}/#{holiday.id}/change",
                 starts_on: holiday.starts_on.iso8601, ends_on: holiday.ends_on.iso8601,
                 first_day_stays: holiday.starts_on < @now.in_time_zone.to_date)
@@ -53,6 +53,18 @@ module Student
     def remove_label = "Remove holiday"
 
     def none_line = "No holidays set."
+    def none_hint = "Away soon? Add the first and last day below, and you see what it changes before anything is set."
+
+    # The page's labels.
+    def title = "Holidays"
+    def add_title = "Add a holiday"
+    def first_day_label = "First day away"
+    def last_day_label = "Last day away"
+    def who_label = "Who is away?"
+    def see_label = "See what it changes"
+
+    # Which part of the form a refusal is about, so the page says it there: who is away, or the dates.
+    def self.field(code) = code == "holiday_nobody" ? "who" : "dates"
 
     # The earliest day a holiday can start: today, Singapore time.
     def today = @now.in_time_zone.to_date.iso8601

@@ -1,18 +1,29 @@
 <%# The top of a lesson's page and the pages under it, as the app's screens have it: an Ink band with the way
     back (an arrow and where it goes), the status chip at the right where there is one, then the heading.
     Locals: back_path, back_label and title; tone and word for the chip (Student::LessonPage#status_tone and
-    #status_word); page for the coach's photo with what the lesson is and whose it is, under the heading.
+    #status_word); page for the coach's photo with what the lesson is and whose it is, under the heading;
+    line for one sentence under the heading (the custom time's "Tennis with Daniel, S$80 an hour").
     A page without a chip is a sheet under the lesson (cancel, move): its heading is a question or a
-    task, in title2 as the app's sheets have it. %>
+    task, in title2 as the app's sheets have it. sheet: false gives a page of its own (Your children,
+    Holidays) the title1 heading without a chip. A page with nowhere to go back to (the WhatsApp number,
+    a link opened from a message) leaves out back_path. %>
 <% chip_icons = { booked: :check, done: :check, waiting: :waiting, ask: :waiting, cancelled: :close } %>
+<% sheet = local_assigns.fetch(:sheet, !local_assigns[:word]) %>
 <header class="web-head">
-  <div class="web-head-top">
-    <a class="web-head-back" href="<%= back_path %>"><%= icon(:back) %><span><%= back_label %></span></a>
-    <% if local_assigns[:word] %>
-      <span class="web-chip web-chip-<%= tone %>"><%= icon(chip_icons.fetch(tone)) %><%= word %></span>
-    <% end %>
-  </div>
-  <h1 class="web-head-title<%= " web-head-title-sheet" unless local_assigns[:word] %>"><%= title %></h1>
+  <% if local_assigns[:back_path] || local_assigns[:word] %>
+    <div class="web-head-top">
+      <% if local_assigns[:back_path] %>
+        <a class="web-head-back" href="<%= back_path %>"><%= icon(:back) %><span><%= back_label %></span></a>
+      <% end %>
+      <% if local_assigns[:word] %>
+        <span class="web-chip web-chip-<%= tone %>"><%= icon(chip_icons.fetch(tone)) %><%= word %></span>
+      <% end %>
+    </div>
+  <% end %>
+  <h1 class="web-head-title<%= " web-head-title-sheet" if sheet %>"><%= title %></h1>
+  <% if local_assigns[:line] %>
+    <p class="web-head-line"><%= line %></p>
+  <% end %>
   <% if (page = local_assigns[:page]) %>
     <div class="web-person web-head-person">
       <%= render "web/shared/avatar", photo: page.coach_photo_url, name: page.coach_name %>

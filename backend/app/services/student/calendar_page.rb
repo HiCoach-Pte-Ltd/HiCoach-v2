@@ -57,6 +57,16 @@ module Student
     end
 
     def off_line = "Connecting Google Calendar isn't available yet."
+    # Switched off, the page still leads somewhere: the lessons, where each one's day and time are.
+    def off_next_line = "Until then, your lessons and their times are under Lessons."
+    def off_next_label = "See your lessons"
+    def off_next_path = "/lessons"
+
+    # The page's labels.
+    def title = "Google Calendar"
+    def connect_label = "Connect Google Calendar"
+    def disconnect_label = "Disconnect"
+    def apple_link_label = "Google's page"
     def connected_line = "Connected to #{account}."
     def lost_line = "Google stopped HiCoach's access to your calendar. Connect again to keep your lessons in it."
     def keep_line = "Deleting a lesson in Google Calendar doesn't cancel it, and HiCoach won't put it back. Move or cancel lessons here in HiCoach."

@@ -1,7 +1,10 @@
-<%# A page of the chat's messages, oldest first. The open page swaps this in whenever something changes. %>
+<%# A page of the chat's messages, oldest first, as the app draws them (design/student, Chat; chat_parts.dart):
+    the day over its messages, the person's own on the right on Emerald 100, the coach's on the left on
+    Paper, HiCoach's on the left with its name, the time under each, and the cards. Who wrote each one is
+    also said in words to a screen reader. The open page swaps this in whenever something changes. %>
 <div id="chat-messages" class="web-chat-messages" data-blocked="<%= chat.blocked %>" data-last="<%= chat.messages.last&.id %>">
   <% if chat.earlier %>
-    <p class="web-center"><a class="web-chat-page" href="<%= page_path %>?before=<%= chat.earlier %>">Earlier messages</a></p>
+    <p class="web-chat-turn"><a class="web-change-link" href="<%= page_path %>?before=<%= chat.earlier %>">Earlier messages</a></p>
   <% end %>
   <% if chat.messages.empty? %>
     <p class="web-chat-empty"><%= chat.empty_line %></p>
@@ -10,38 +13,41 @@
   <% chat.messages.each do |message| %>
     <% if message.day != day %>
       <% day = message.day %>
-      <p class="web-chat-day"><%= day %></p>
+      <h2 class="web-chat-day"><%= day %></h2>
     <% end %>
-    <div class="web-msg <%= "web-msg-mine" if message.mine %>">
-      <% if message.from %>
-        <p class="web-msg-from"><%= message.from %></p>
-      <% end %>
+    <div class="web-msg<%= " web-msg-mine" if message.mine %>">
       <% card = message.card %>
       <% if card.nil? %>
-        <p class="web-msg-text"><%= message.text %></p>
+        <p class="web-msg-bubble">
+          <% if message.from %><span class="web-msg-from"><%= message.from %></span><% else %><span class="web-sr"><%= chat.said_by(message) %>: </span><% end %>
+          <span class="web-msg-text"><%= message.text %></span>
+        </p>
       <% else %>
         <div class="web-msg-card">
-          <p class="web-msg-card-title"><%= card[:title] %></p>
-          <% card[:lines].each do |line| %>
-            <p class="web-msg-card-line"><%= line %></p>
-          <% end %>
-          <% if card[:kind] == "lesson" && card[:status] == "open" && card[:url] %>
-            <a class="web-button" href="<%= card[:url] %>">Confirm</a>
-          <% elsif card[:kind] == "lesson" %>
-            <p class="web-msg-card-status <%= "web-msg-card-done" if card[:status] == "confirmed" %>"><%= card[:status_line] %></p>
-            <% if card[:status] == "confirmed" && card[:url] %>
-              <a class="web-chat-page" href="<%= card[:url] %>">See the lesson</a>
+          <%= icon(card[:kind] == "lesson" ? :calendar : :link) %>
+          <div class="web-msg-card-words">
+            <p class="web-msg-card-title"><span class="web-sr"><%= chat.said_by(message) %>: </span><%= card[:title] %></p>
+            <% card[:lines].each do |line| %>
+              <p class="web-msg-card-line"><%= line %></p>
             <% end %>
-          <% else %>
-            <a class="web-button web-button-secondary" href="<%= card[:url] %>">Open booking page</a>
-          <% end %>
+            <% if card[:status_line] %>
+              <p class="web-msg-card-status web-msg-card-<%= card[:status] %>"><%= card[:status_line] %></p>
+            <% end %>
+            <% if card[:kind] == "lesson" && card[:status] == "open" && card[:url] %>
+              <a class="web-button" href="<%= card[:url] %>">Confirm</a>
+            <% elsif card[:kind] == "lesson" && card[:status] == "confirmed" && card[:url] %>
+              <a class="web-change-link" href="<%= card[:url] %>">See the lesson</a>
+            <% elsif card[:kind] == "booking_page" %>
+              <a class="web-button web-button-secondary" href="<%= card[:url] %>">Open booking page</a>
+            <% end %>
+          </div>
         </div>
       <% end %>
       <p class="web-msg-time"><%= message.time %><%= " · Seen" if message.seen %></p>
     </div>
   <% end %>
   <% if chat.earlier_page? %>
-    <p class="web-center"><a class="web-chat-page" href="<%= page_path %>">Latest messages</a></p>
+    <p class="web-chat-turn"><a class="web-change-link" href="<%= page_path %>">Latest messages</a></p>
   <% end %>
   <span id="chat-end"></span>
 </div>

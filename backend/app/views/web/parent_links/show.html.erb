@@ -1,18 +1,26 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<section class="web-card">
-  <h1 class="web-title"><%= @page.title %></h1>
-  <% @page.lines.each do |line| %>
-    <p class="web-intro"><%= line %></p>
-  <% end %>
+<%# Opened from a message, so signed out there is nowhere to go back to; signed in, the way back is Home. %>
+<%= render "web/shared/head", title: @page.title, sheet: false,
+      **(@page.signed_in? ? { back_path: "/home", back_label: "Home" } : {}) %>
+
+<div class="web-detail">
+  <div class="web-lines web-lines-lead">
+    <% @page.lines.each do |line| %>
+      <p><%= line %></p>
+    <% end %>
+  </div>
 
   <% if @page.state == :already %>
     <a class="web-button" href="<%= @page.children_path %>">Your children</a>
   <% elsif @page.open? && @page.signed_in? %>
-    <%= form_with url: @page.join_path, method: :post, class: "web-form" do %>
+    <%= form_with url: @page.join_path, method: :post, class: "web-sheet" do %>
       <button type="submit" class="web-button"><%= @page.join_label %></button>
     <% end %>
   <% elsif @page.open? %>
-    <%= render "web/shared/sign_in", heading: @page.sign_in_heading, return_to: @page.page_path %>
+    <div class="web-sign-in-box">
+      <%= render "web/shared/sign_in", heading: @page.sign_in_heading, return_to: @page.page_path %>
+    </div>
   <% end %>
-</section>
+</div>

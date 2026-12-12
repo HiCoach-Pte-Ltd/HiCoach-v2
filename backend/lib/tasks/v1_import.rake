@@ -5,14 +5,22 @@ namespace :v1 do
   #   V1_DATABASE_URL=postgres://... WRITE=1 bin/rails v1:import    writes to v2
   # V1_TEST_ACCOUNTS adds made-up accounts to leave out, beside every @hicoach.com address:
   # "someone@example.com,@example.org".
+  #
+  # On the rehearsal site, and only there, the same run also replaces every email address and blanks
+  # every phone number before anything is kept (Import::V1::ContactScrub). The site says it is the
+  # rehearsal by naming its own database in HICOACH_REHEARSAL_DATABASE; nothing on the command line
+  # turns the scrub on or off. V1_KEEP_EMAILS lists the few addresses to leave as they are, comma
+  # separated. Give it from a secret, not typed where a shell keeps its history.
   desc "Import v1's data from the copy at V1_DATABASE_URL: a dry run unless WRITE=1"
   task import: :environment do
     url = ENV["V1_DATABASE_URL"].presence || abort("Give the restored copy of v1's database: V1_DATABASE_URL=postgres://...")
     extra = ENV["V1_TEST_ACCOUNTS"].to_s.split(",").map { _1.strip.downcase }.compact_blank
+    scrub = Import::V1::ContactScrub.from(ENV)
 
     Import::V1::Source.connect!(url: url)
-    puts Import::V1::Run.call(write: ENV["WRITE"] == "1", test_accounts: Import::V1::People::TEST_ACCOUNTS + extra)
-  rescue Import::V1::Source::NotReadOnly, Import::V1::Run::AlreadyImported, Import::V1::Run::Stopped, Import::V1::Quiet::Reached => error
+    puts Import::V1::Run.call(write: ENV["WRITE"] == "1", test_accounts: Import::V1::People::TEST_ACCOUNTS + extra, scrub: scrub)
+  rescue Import::V1::Source::NotReadOnly, Import::V1::Run::AlreadyImported, Import::V1::Run::Stopped, Import::V1::Quiet::Reached,
+         Import::V1::ContactScrub::Refused => error
     abort error.message
   end
 end

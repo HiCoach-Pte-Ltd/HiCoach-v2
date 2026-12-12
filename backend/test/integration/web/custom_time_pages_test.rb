@@ -18,25 +18,25 @@ class WebCustomTimePagesTest < ActionDispatch::IntegrationTest
 
   def said = css_select("[data-part=said]").sole.text
 
-  test "\"Custom time\" sits under the starts for someone who can book, and opens on the day shown and the length picked" do
+  test "\"Custom time\" sits under the starts for someone who can book, and opens on the first free day and the length picked" do
     at_sample_time { get PAGE }
-    assert_empty css_select("[data-book-custom]"), "signed out, the starts can't be picked yet"
+    assert_empty css_select("a.web-book-custom"), "signed out, the starts can't be picked yet"
 
     sign_in_as_lisa
     at_sample_time { get "#{PAGE}?length=90" }
-    link = css_select("a[data-book-custom]").sole
-    assert_equal [ "Custom time", "/daniel-reyes/custom?minutes=90&day=2026-12-12" ], [ link.text, link["href"] ]
+    link = css_select("a.web-book-custom").sole
+    assert_equal [ "Custom time", "/daniel-reyes/custom?minutes=90&day=2026-12-12" ], [ link.text.strip, link["href"] ]
 
     coach.update!(custom_times: false)
     at_sample_time { get PAGE }
-    assert_empty css_select("[data-book-custom]"), "the coach turned custom times off"
+    assert_empty css_select("a.web-book-custom"), "the coach turned custom times off"
   end
 
   test "the day, the start and the end, and at once whether the coach is free, with the price" do
     sign_in_as_lisa
     at_sample_time { get CUSTOM, params: { day: "2026-12-18", starts: "06:00", minutes: "75" } }
     assert_response :ok
-    assert_equal "Tennis with Daniel, S$80 an hour", css_select(".web-intro").sole.text
+    assert_equal "Tennis with Daniel, S$80 an hour", css_select(".web-head-line").sole.text
     assert_equal "Daniel has nothing on then.", said
     assert_equal "Fri 18 Dec, 6:00 to 7:15 am", css_select("[data-part=sum] .web-book-price").sole.text
     assert_equal "1 h 15 min, S$100", css_select("[data-part=sum] .web-hint").sole.text
@@ -53,6 +53,7 @@ class WebCustomTimePagesTest < ActionDispatch::IntegrationTest
     at_sample_time { get CUSTOM, params: { day: "2026-12-13", starts: "07:45", minutes: "60" } }
     assert_equal "Daniel isn't free 7:45 to 8:45 am.", said
     assert_includes css_select("[data-part=said]").sole["class"], "web-custom-said-clash"
+    assert_equal 1, css_select("[data-part=said] svg").size, "an icon beside the words, so colour is not the only sign"
     assert css_select("[data-part=next]").sole.key?("disabled")
     assert_not_includes response.body, "Priya"
   end
