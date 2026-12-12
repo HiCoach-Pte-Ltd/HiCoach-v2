@@ -31,8 +31,15 @@ module Student
       @now = now
     end
 
+    # Which field of the form a refusal is about, so the page says it beside that field; nil for one
+    # about the child as a whole (can't be removed, the parent limit).
+    FIELDS = { "child_name" => "name", "child_twice" => "name", "child_birth_year" => "birth_year" }.freeze
+    def self.field(code) = FIELDS[code]
+
+    def title = "Your children"
     def intro = "Add each child you book lessons for. A coach sees the child's name and the age they reach this year."
     def none_line = "You haven't added a child yet."
+    def none_hint = "Add one below, and you can then book lessons for them."
     def years = Children.years(@now)
     def name_max = Children::NAME_MAX
 
@@ -62,6 +69,21 @@ module Student
     def add_title = "Add a child"
     def new_name_label = "Child's name"
     def add_label = "Add child"
+    def keep_label = "Keep it"
+
+    # Removing asks first, as the app does: "Remove Ethan?", what it does, then the button.
+    def question(label) = "#{label}?"
+
+    def remove_lines(child)
+      others = child.parents.map { "#{_1.name}'s" }
+      [ "#{child.name} comes off your list#{" and stays on #{others.to_sentence}" if others.any?}." ]
+    end
+
+    def remove_parent_lines(parent, child)
+      first = Copy.first_name(parent.name)
+      [ "#{parent.name} can no longer book for #{child.name} or see #{child.name}'s lessons.",
+        "Lessons #{first} booked stay on #{first}'s card. #{first} is told." ]
+    end
 
     # Under "Add another parent".
     def add_parent_hint(child)

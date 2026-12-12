@@ -20,7 +20,7 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
   test "signed out, the page asks to sign in, and nothing can be set" do
     get PATH
     assert_response :ok
-    assert_includes response.body, "Sign in to tell your coaches when you're away."
+    assert_select ".web-head-line", "Sign in to tell your coaches when you're away."
     get "#{PATH}/review", params: { starts_on: "2026-12-19", ends_on: "2027-01-09" }
     assert_redirected_to PATH
     assert_no_difference("StudentHoliday.count") { post PATH, params: { starts_on: "2026-12-19", ends_on: "2027-01-09" } }
@@ -126,6 +126,19 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with no holiday, the page says so and what to do; a refusal is tied to the dates" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PATH
+      assert_select ".web-empty", text: /Away soon\? Add the first and last day below/
+      get "#{PATH}/review", params: { starts_on: "2026-12-20", ends_on: "2026-12-19" }
+      follow_redirect!
+    end
+    assert_select "#new-holiday-starts[aria-invalid=true][aria-describedby=new-holiday-error]"
+    assert_select "#new-holiday-ends[aria-describedby=new-holiday-error][value='2026-12-19']"
+    assert_select "#new-holiday-error", /Pick a first and last day/
+  end
+
   test "a parent with lessons of their own ticks who is away" do
     own = Learner.create!(user: lisa, name: lisa.name)
     at_sample_time do
@@ -141,6 +154,8 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to PATH
       follow_redirect!
       assert_includes response.body, "Tick who is away."
+      assert_select "fieldset.web-who[aria-describedby=new-holiday-who-error]"
+      assert_select "#new-holiday-who-error", "Tick who is away."
 
       post PATH, params: { starts_on: "2026-12-19", ends_on: "2026-12-20", learner_ids: [ chloe.id ] }
       assert_redirected_to PATH

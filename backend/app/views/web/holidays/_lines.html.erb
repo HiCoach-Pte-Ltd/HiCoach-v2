@@ -1,0 +1,33 @@
+<%# What a holiday, or a change to one, does to what is booked, as the services write it (HolidayReview,
+    HolidayChangeReview): the warning for long dates in amber, each lesson as a row with what happens to its
+    money or credit (Danger where it is charged; the words say so too), then what starts again and who is told. %>
+<% if review.warning %>
+  <div class="web-alert"><p role="alert"><%= review.warning %></p></div>
+<% end %>
+<% if review.nothing_line %>
+  <div class="web-lines"><p><%= review.nothing_line %></p></div>
+<% end %>
+<% if review.lines.any? %>
+  <ul class="web-cost-rows">
+    <% review.lines.each do |line| %>
+      <li>
+        <span class="web-cost-when"><%= line.title %></span>
+        <span class="web-cost <%= "web-cost-charged" if line.charged %>"><%= line.detail %></span>
+      </li>
+    <% end %>
+  </ul>
+<% end %>
+<% rejoins = review.respond_to?(:rejoins) ? review.rejoins : [] %>
+<% if review.resume_lines.any? || rejoins.any? || review.told_line %>
+  <div class="web-lines">
+    <% review.resume_lines.each do |line| %>
+      <p><%= line %></p>
+    <% end %>
+    <% rejoins.each do |rejoin| %>
+      <p><%= rejoin.line %> <a class="web-change-link" href="<%= rejoin.path %>">Open the class</a></p>
+    <% end %>
+    <% if review.told_line %>
+      <p class="web-hint"><%= review.told_line %></p>
+    <% end %>
+  </div>
+<% end %>

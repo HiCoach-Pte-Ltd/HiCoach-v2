@@ -26,6 +26,7 @@ module Web
       redirect_to PATH
     rescue Requests::Refused => e
       flash[:add_error] = e.message
+      flash[:add_error_field] = ::Student::ChildrenPage.field(e.code)
       flash[:add_name] = params[:name].to_s.first(::Children::NAME_MAX)
       flash[:add_year] = params[:birth_year].to_s.first(4)
       redirect_to PATH
@@ -37,9 +38,7 @@ module Web
       flash[:notice] = ::Student::ChildrenPage.changed_notice(@child)
       redirect_to PATH
     rescue Requests::Refused => e
-      flash[:child_error] = e.message
-      flash[:child_error_id] = @child.id
-      redirect_to PATH
+      refused(e, typed: true)
     end
 
     # POST /account/children/:id/remove
@@ -48,20 +47,18 @@ module Web
       flash[:notice] = ::Student::ChildrenPage.removed_notice(@child)
       redirect_to PATH
     rescue Requests::Refused => e
-      flash[:child_error] = e.message
-      flash[:child_error_id] = @child.id
-      redirect_to PATH
+      refused(e)
     end
 
     # POST /account/children/:id/parent_link: "Add another parent" makes the link to send, which the
     # page then shows.
     def parent_link
       ::ParentLinks.create(current_user, @child, now: Time.current)
+      # The child's row opens on the link.
+      flash[:child_open] = @child.id
       redirect_to PATH
     rescue Requests::Refused => e
-      flash[:child_error] = e.message
-      flash[:child_error_id] = @child.id
-      redirect_to PATH
+      refused(e)
     end
 
     # POST /account/children/:id/parents/:parent_id/remove: removes a parent who joined through the
@@ -71,12 +68,23 @@ module Web
       flash[:notice] = ::Student::ChildrenPage.parent_removed_notice(parent, @child)
       redirect_to PATH
     rescue Requests::Refused => e
-      flash[:child_error] = e.message
-      flash[:child_error_id] = @child.id
-      redirect_to PATH
+      refused(e)
     end
 
     private
+
+    # Back to the page, with the child's row open on the reason, beside the field it is about, and
+    # (typed) what was typed in its form.
+    def refused(error, typed: false)
+      flash[:child_error] = error.message
+      flash[:child_error_id] = @child.id
+      flash[:child_error_field] = ::Student::ChildrenPage.field(error.code)
+      if typed
+        flash[:child_name] = params[:name].to_s.first(::Children::NAME_MAX)
+        flash[:child_year] = params[:birth_year].to_s.first(4)
+      end
+      redirect_to PATH
+    end
 
     def find_child
       @child = ::Student::ChildrenPage.find(current_user, params[:id])

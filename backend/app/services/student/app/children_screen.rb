@@ -11,7 +11,7 @@ module Student
 
       def call
         children = @page.children
-        { title: "Your children", intro: @page.intro, none_line: (@page.none_line if children.empty?),
+        { title: @page.title, intro: @page.intro, none_line: (@page.none_line if children.empty?),
           children: children.map { child(_1) }, years: @page.years, name_max: @page.name_max,
           words: { name: @page.name_label, birth_year: @page.year_label, year_prompt: @page.year_prompt, save: @page.save_label,
                    add_title: @page.add_title, new_name: @page.new_name_label, add: @page.add_label },

@@ -52,6 +52,14 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "switched off on this site, the page says so and leads to the lessons" do
+    sign_in_as(tom)
+    get PATH
+    assert_select ".web-empty", text: /Until then, your lessons and their times are under Lessons\./
+    assert_select ".web-empty a[href='/lessons']", "See your lessons"
+    assert_select "form[action='#{PATH}/connect']", 0
+  end
+
   test "disconnecting" do
     sign_in_as(lisa)
     get PATH

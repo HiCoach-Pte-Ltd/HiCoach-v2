@@ -1,10 +1,13 @@
 <% content_for :title, "Back to the app · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 <% content_for :head do %>
   <meta http-equiv="refresh" content="0;url=<%= @app_url %>">
 <% end %>
 
-<section class="web-card">
-  <h1 class="web-title"><%= @connected ? "Google Calendar connected" : "Google Calendar isn't connected" %></h1>
-  <p class="web-intro"><%= @connected ? "Go back to the HiCoach app to carry on." : "Go back to the HiCoach app to see why and try again." %></p>
+<%# A hand-back page: it opens the app by itself, so it has no way back, only the button for a browser that won't. %>
+<%= render "web/shared/head", title: @connected ? "Google Calendar connected" : "Google Calendar isn't connected", sheet: false,
+      line: @connected ? "Go back to the HiCoach app to carry on." : "Go back to the HiCoach app to see why and try again." %>
+
+<div class="web-detail">
   <a class="web-button" href="<%= @app_url %>">Open HiCoach</a>
-</section>
+</div>

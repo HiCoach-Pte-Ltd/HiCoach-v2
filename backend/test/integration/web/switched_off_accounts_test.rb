@@ -230,7 +230,7 @@ class WebSwitchedOffAccountsTest < ActionDispatch::IntegrationTest
       get page
       assert_response :ok
       assert_select "h1", "This link can't be used"
-      assert_select ".web-intro", "This link has ended. Ask Lisa for a new one."
+      assert_select ".web-lines p", "This link has ended. Ask Lisa for a new one."
       assert_not_includes response.body, "Sign in to join"
       assert_not_includes response.body, "switched off"
 

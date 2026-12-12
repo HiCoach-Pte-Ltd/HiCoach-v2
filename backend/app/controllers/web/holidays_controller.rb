@@ -65,7 +65,13 @@ module Web
       @path = request.path
       render :change_review
     rescue Requests::Refused => e
+      # Back to the holiday's row, open on the reason beside its dates, with the dates typed.
       flash[:holiday_error] = e.message
+      flash[:holiday_error_id] = @holiday.id
+      if dates
+        flash[:change_starts_on] = params[:starts_on].to_s.first(10)
+        flash[:change_ends_on] = params[:ends_on].to_s.first(10)
+      end
       redirect_to PATH
     end
 
@@ -75,6 +81,7 @@ module Web
       redirect_to PATH
     rescue Requests::Refused => e
       flash[:holiday_error] = e.message
+      flash[:holiday_error_id] = @holiday.id
       redirect_to PATH
     end
 
@@ -98,6 +105,7 @@ module Web
     # Back to the form with the reason, and what was typed.
     def back_with(error)
       flash[:error] = error.message
+      flash[:error_field] = ::Student::HolidaysPage.field(error.code)
       flash[:starts_on] = params[:starts_on].to_s.first(10)
       flash[:ends_on] = params[:ends_on].to_s.first(10)
       flash[:ticked] = ticked.first(20)

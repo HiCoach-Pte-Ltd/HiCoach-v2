@@ -1,0 +1,14 @@
+<%# Asks before removing a child or a parent, as the app's sheet does ("Remove Ethan?"): a button that opens a
+    pop-up (the HTML popover attribute: no script, Escape closes it) with what removing does, the Danger
+    button and the way back. Locals: id, label (the button's words), question, lines, path. %>
+<button type="button" class="web-link-button web-danger-link" popovertarget="<%= id %>"><%= label %></button>
+<div id="<%= id %>" popover class="web-popover web-sure" aria-labelledby="<%= id %>-title">
+  <h2 class="web-popover-title" id="<%= id %>-title"><%= question %></h2>
+  <% lines.each do |line| %>
+    <p><%= line %></p>
+  <% end %>
+  <%= form_with url: path, method: :post, class: "web-form" do %>
+    <button type="submit" class="web-button web-button-danger"><%= label %></button>
+  <% end %>
+  <button type="button" class="web-link-button web-popover-close" popovertarget="<%= id %>" popovertargetaction="hide"><%= @page.keep_label %></button>
+</div>
