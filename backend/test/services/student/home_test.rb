@@ -10,10 +10,11 @@ module Student
 
     test "Lisa's next lesson is Chloe's, named as hers, and opens its own page" do
       item = home(:lisa).next_lesson
-      assert_equal "Chloe's backhand with Daniel, for Chloe", item.title
+      # Worded as the app's cards word it (App::Cards): the title, whose it is, the place.
+      assert_equal [ "Chloe's backhand with Daniel", "Chloe", "Condo court, East Coast" ], [ item.title, item.who, item.place ]
       assert_equal Home::Block.new(day: "Today", time: "11:00 am", length: "1 h"), item.block
       assert_nil item.when_line
-      assert_equal "Condo court, East Coast", item.detail
+      assert_nil item.detail
       assert_equal "/home/lessons/#{lessons(:chloe_today).id}", item.path
     end
 
@@ -25,10 +26,10 @@ module Student
       assert_not_includes home(:lisa).later_lessons.map(&:path), "/home/lessons/#{lessons(:chloe_today).id}"
     end
 
-    test "a lesson of the student's own names nobody, and a lesson that has ended is gone" do
+    test "a lesson of the student's own names them by first name, and a lesson that has ended is gone" do
       marcus = Home.new(users(:marcus), now: t("2026-12-12 09:30"))
       today = "/home/lessons/#{lessons(:marcus_today).id}"
-      assert_equal "Tennis lesson with Daniel", marcus.next_lesson.title
+      assert_equal [ "Tennis with Daniel", "Marcus" ], [ marcus.next_lesson.title, marcus.next_lesson.who ]
       assert_equal today, marcus.next_lesson.path
       assert_not_equal today, Home.new(users(:marcus), now: t("2026-12-12 10:00")).next_lesson&.path
     end
@@ -44,7 +45,7 @@ module Student
       link = LessonLinks::Create.new(coach, params, now: now).call
 
       item = home(:lisa).waiting_for_you.first
-      assert_equal "Chloe's serve with Daniel, for Chloe", item.title
+      assert_equal [ "Chloe's serve with Daniel", "Chloe" ], [ item.title, item.who ]
       assert_equal [ "Wed 16 Dec", "8:00 am" ], [ item.block.day, item.block.time ]
       assert_equal "/l/#{link.display_code}", item.path
       assert_empty home(:lisa).later_lessons.select { _1.title.include?("serve") }
@@ -88,7 +89,7 @@ module Student
     test "a weekly request from the booking page has no lesson yet: one line that opens its own page" do
       sarah = home(:sarah_koh)
       item = sarah.waiting_for_coach.sole
-      assert_equal [ "Wednesdays at 7:00 pm, from Wed 16 Dec", "Tennis lesson with Daniel", "Daniel hasn't confirmed yet.",
+      assert_equal [ "Wednesdays at 7:00 pm, from Wed 16 Dec", "Tennis with Daniel", "Daniel hasn't confirmed yet.",
                      "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}" ],
                    [ item.when_line, item.title, item.detail, item.path ]
       assert_includes sarah.coaches.map(&:name), "Daniel Reyes"

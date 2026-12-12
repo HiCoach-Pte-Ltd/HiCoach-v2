@@ -29,7 +29,10 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     # The next lesson's time block: today, at 11, for an hour.
     assert_includes response.body, %(<span class="web-agenda-day">Today</span>)
     assert_includes response.body, %(<span class="web-agenda-clock">11:00 am</span>)
-    assert_includes response.body, "Chloe&#39;s backhand with Daniel, for Chloe"
+    # Worded as the app words a lesson: the title, then whose it is on its own line.
+    assert_includes response.body, %(<span class="web-agenda-title">Chloe&#39;s backhand with Daniel</span>)
+    assert_includes response.body, "<span>Chloe</span>"
+    assert_not_includes response.body, "for Chloe"
     assert_includes response.body, "Coming up"
     assert_includes response.body, %(<span class="web-agenda-day">Sat 19 Dec</span>)
     assert_includes response.body, "Your coach"

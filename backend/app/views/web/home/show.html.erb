@@ -14,11 +14,13 @@
       <h1 class="web-band-title" id="home-hi">Hi <%= @home.first_name %></h1>
       <span class="web-band-soft"><%= @home.today %></span>
     </div>
+    <%# A card's lines, as on the Lessons tab: whose it is, then what the time block can't say, then what is
+        asked or waited for, or else the place. %>
+    <% lines = ->(item) { [ [ :person, item.who ], [ nil, item.when_line ], item.detail ? [ nil, item.detail ] : [ :place, item.place ] ] } %>
     <% if (item = @home.next_lesson) %>
       <section class="web-band-next" aria-labelledby="home-next">
         <h2 class="web-band-label" id="home-next">Next lesson</h2>
-        <%= render "web/home/agenda", path: item.path, tone: :next, **item.block.to_h, title: item.title,
-                   lines: [ [ nil, item.when_line ], [ :place, item.detail ] ] %>
+        <%= render "web/home/agenda", path: item.path, tone: :next, **item.block.to_h, title: item.title, lines: lines.(item) %>
       </section>
     <% elsif !@home.empty? %>
       <p class="web-band-soft"><%= @home.nothing_soon_line %></p>
@@ -42,8 +44,7 @@
   <div class="web-home-columns">
     <div class="web-stack">
       <% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
-      <%# What needs their answer is amber; what is booked later is Emerald 50; the rest waits, in Paper 2.
-          Under "Coming up" the line is the place, as on the next lesson. %>
+      <%# What needs their answer is amber; what is booked later is Emerald 50; the rest waits, in Paper 2. %>
       <% [ [ "Waiting for you", @home.waiting_for_you, :ask ], [ "Waiting for your coach", @home.waiting_for_coach, nil ],
            [ "Waiting lists", @home.waiting_lists, nil ], [ "Skipped weeks", @home.skipped_weeks, nil ],
            [ "Coming up", @home.later_lessons, :booked ] ].each_with_index do |(heading, items, tone), index| %>
@@ -51,8 +52,7 @@
         <section class="web-section" aria-labelledby="home-list-<%= index %>">
           <h2 class="web-section-label" id="home-list-<%= index %>"><%= heading %></h2>
           <% items.each do |item| %>
-            <%= render "web/home/agenda", path: item.path, tone: tone, **item.block.to_h, title: item.title,
-                       lines: [ [ nil, item.when_line ], [ (:place if tone == :booked), item.detail ] ] %>
+            <%= render "web/home/agenda", path: item.path, tone: tone, **item.block.to_h, title: item.title, lines: lines.(item) %>
           <% end %>
         </section>
       <% end %>

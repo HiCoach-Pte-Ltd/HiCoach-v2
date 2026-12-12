@@ -2,11 +2,14 @@ module Student
   # What the student's home (hicoach.app/home) shows (spec, "Student side, 8 Dec 2026"): the next
   # lesson, what waits for them, what waits for their coach, the lessons and group classes of the
   # next 4 weeks, and their coaches (Agenda). Every sentence is written here; the view shows it as given.
+  # A card's title, whose it is, its place and its time block are the app's (App::Cards), so a lesson is
+  # worded the same on Home, on the Lessons tab and in the app (12 Dec 2026).
   class Home
-    # A lesson or class as a card: what it is, its time block, a line under it (or nil) and the page it
-    # opens (or nil). when_line: what the time block can't say ("Wednesdays at 7:00 pm, from Wed 16 Dec",
-    # "Mon 28 Dec, 9:00 am or 2 other times"), or nil.
-    Item = Data.define(:title, :block, :when_line, :detail, :path)
+    # A lesson or class as a card: what it is ("Tennis with Daniel"), whose it is ("Chloe", or nil), its
+    # place, its time block, and the page it opens. when_line: what the time block can't say
+    # ("Wednesdays at 7:00 pm, from Wed 16 Dec", "Mon 28 Dec, 9:00 am or 2 other times"), or nil.
+    # detail: what is asked or waited for, said in place of the place, or nil.
+    Item = Data.define(:title, :who, :place, :block, :when_line, :detail, :path)
     # The block at the card's left, as the app draws it: "Today" or "Sat 19 Dec", "11:00 am", "1 h".
     Block = Data.define(:day, :time, :length)
     # Someone with nothing booked, nothing waiting and no coach yet; and a home with nothing booked soon.
@@ -47,7 +50,8 @@ module Student
     # The coach's disagreements about a lesson, lesson links to confirm and the coach's reschedule
     # requests to answer.
     def waiting_for_you
-      @waiting_for_you ||= disagreement_items + @agenda.open_links.map { link_item(_1) } + @agenda.coach_moves.map { reschedule_item(_1, from_coach: true) }
+      @waiting_for_you ||= @agenda.disagreements.map { disagreement_item(_1) } + @agenda.open_links.map { link_item(_1) } +
+                           @agenda.coach_moves.map { reschedule_item(_1, from_coach: true) }
     end
 
     # The student's own requests the coach hasn't answered: bookings, weekly lessons, new times.
@@ -59,11 +63,8 @@ module Student
     # earliest first: "No lesson: Daniel is away. Pick another time by Sat 23 Jan."
     def skipped_weeks
       @skipped_weeks ||= @agenda.skipped_weeks.map do |week|
-        series = week.series
-        Item.new(title: "Weekly lesson with #{coach_first_name(series.coach_profile)}#{for_line(series.learner)}",
-                 block: block(week.starts_at, series.duration_minutes), when_line: nil,
-                 detail: "No lesson: #{SkippedWeekPage.reason(week, @user).upcase_first} Pick another time by #{Copy.day(week.pick_by)}.",
-                 path: SkippedWeekPage.path(week))
+        item(cards.skipped_week(week),
+             detail: "No lesson: #{SkippedWeekPage.reason(week, @user).upcase_first} Pick another time by #{Copy.day(week.pick_by)}.")
       end
     end
 
@@ -78,7 +79,7 @@ module Student
 
     # The waiting lists of full classes they are on, for classes still to come, soonest first.
     def waiting_lists
-      @waiting_lists ||= @agenda.waits.map { wait_item(_1.record, _1.group_class) }
+      @waiting_lists ||= @agenda.waits.map { wait_item(_1) }
     end
 
     # Nothing booked, nothing waiting and no coach yet.
@@ -88,63 +89,33 @@ module Student
 
     private
 
-    def upcoming
-      @upcoming ||= @agenda.upcoming.map { _1.is_a?(Lesson) ? lesson_item(_1, detail: _1.location_name) : class_item(_1) }
+    def upcoming = @upcoming ||= @agenda.upcoming.map { item(cards.booked(_1)) }
+
+    # The app's cards, each with the page it opens on hicoach.app.
+    def cards = @cards ||= App::Cards.new(@user, now: @now, web: true)
+
+    # The card's title, whose it is, place, time block and page; the rest is hicoach.app's.
+    def item(card, when_line: nil, detail: nil)
+      Item.new(title: card[:title], who: card[:who], place: card[:place],
+               block: Block.new(day: card[:day], time: card[:time], length: card[:length]),
+               when_line: when_line, detail: detail, path: card[:path])
     end
 
-    def class_item(place)
-      group_class = place.group_class
-      Item.new(title: "#{group_class.shown_title} with #{coach_first_name(group_class.coach_profile)}#{for_line(place.learner)}",
-               block: block(group_class.starts_at, group_class.duration_minutes), when_line: nil, detail: group_class.location_name,
-               path: self.class.class_path(group_class, every_week.include?([ group_class.group_class_series_id, place.learner_id ])))
-    end
-
-    # The weekly classes they come to every week: [class series, learner].
-    def every_week = @every_week ||= Family.members(@user).confirmed.pluck(:group_class_series_id, :learner_id)
-
-    def wait_item(wait, group_class)
-      series = wait.group_class_series
-      Item.new(title: "#{group_class.shown_title} with #{coach_first_name(group_class.coach_profile)}#{for_line(wait.learner)}",
-               block: block(group_class.starts_at, group_class.duration_minutes),
-               when_line: ("Every #{series.weekday_name}, #{Copy.time(group_class.starts_at)}" if series),
-               detail: "Full. You get a place when one opens and you're next.", path: "/g/#{group_class.shared_code}")
-    end
-
-    def lesson_item(lesson, detail:, when_line: nil)
-      Item.new(title: lesson_title(lesson), block: block(lesson.starts_at, lesson.duration_minutes), when_line: when_line,
-               detail: detail, path: "/home/lessons/#{lesson.id}")
-    end
-
-    def block(starts_at, minutes)
-      Block.new(day: App::Words.day(starts_at, @now), time: Copy.time(starts_at), length: Copy.duration(minutes))
-    end
-
-    # "Chloe's backhand with Daniel, for Chloe"; a lesson of the student's own names nobody. A
-    # weekly request is named the same way.
-    def lesson_title(lesson)
-      "#{Coach::LessonDetailLines.title(lesson)} with #{coach_first_name(lesson.coach_profile)}#{for_line(lesson.learner)}"
+    def wait_item(wait)
+      series = wait.record.group_class_series
+      item(cards.wait(wait), when_line: ("Every #{series.weekday_name}, #{Copy.time(wait.group_class.starts_at)}" if series),
+                             detail: "Full. You get a place when one opens and you're next.")
     end
 
     def coach_first_name(coach) = Copy.first_name(coach.user.name)
 
-    def for_line(learner)
-      return "" if learner.user_id == @user.id || learner.name == LessonLinks::Create::NEW_STUDENT
-
-      ", for #{learner.name}"
-    end
-
-    def disagreement_items
-      @agenda.disagreements.map do |lesson|
-        lesson_item(lesson, detail: "#{coach_first_name(lesson.coach_profile)} disagrees about this lesson. Send your side.")
-      end
+    def disagreement_item(lesson)
+      item(cards.disagreement(lesson), detail: "#{coach_first_name(lesson.coach_profile)} disagrees about this lesson. Send your side.")
     end
 
     def link_item(link)
-      lesson = link.first_lesson
-      Item.new(title: lesson_title(lesson), block: block(lesson.starts_at, lesson.duration_minutes),
-               when_line: series_line(link.recurring_series, lesson.starts_at),
-               detail: "#{coach_first_name(link.coach_profile)} sent you this lesson. Confirm it to book it.",
-               path: "/l/#{link.display_code}")
+      item(cards.link(link), when_line: series_line(link.recurring_series, link.first_lesson.starts_at),
+                             detail: "#{coach_first_name(link.coach_profile)} sent you this lesson. Confirm it to book it.")
     end
 
     # "Wednesdays at 7:00 pm, from Wed 16 Dec" for a weekly lesson, else nil (the time block says it).
@@ -158,11 +129,10 @@ module Student
     # A weekly request with no lesson yet opens its own page (WeeklyRequestPage).
     def request_item(request)
       record = request.record
-      return lesson_item(record, when_line: request_when(record, request.series), detail: request_detail(record)) if record.is_a?(Lesson)
+      card = cards.request(request)
+      return item(card, when_line: request_when(record, request.series), detail: request_detail(record)) if record.is_a?(Lesson)
 
-      Item.new(title: lesson_title(record), block: block(request.starts_at, record.duration_minutes),
-               when_line: series_line(record, request.starts_at),
-               detail: "#{coach_first_name(record.coach_profile)} hasn't confirmed yet.", path: "/home/requests/#{record.id}")
+      item(card, when_line: series_line(record, request.starts_at), detail: "#{coach_first_name(record.coach_profile)} hasn't confirmed yet.")
     end
 
     # "Mon 28 Dec, 9:00 am or 2 other times" for a request offering several.
@@ -185,7 +155,7 @@ module Student
       asker = request.requested_by_id == @user.id ? "You" : Copy.first_name(request.requested_by.name)
       detail = from_coach ? "#{coach} asked to move this lesson to #{new_time_line(request)}." :
                             "#{asker} asked to move this lesson to #{new_time_line(request)}. #{coach} hasn't answered yet."
-      lesson_item(lesson, detail: detail)
+      item(from_coach ? cards.coach_move(request) : cards.own_move(request), detail: detail)
     end
 
     # "Sun 13 Dec, 7:00 am", or "one of 3 new times" when several are offered.

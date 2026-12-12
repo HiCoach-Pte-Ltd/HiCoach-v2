@@ -35,7 +35,8 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
       get "/home"
     end
     assert_response :ok
-    assert_includes response.body, "Chloe&#39;s backhand with Daniel, for Chloe"
+    assert_includes response.body, %(<span class="web-agenda-title">Chloe&#39;s backhand with Daniel</span>)
+    assert_includes response.body, "<span>Chloe</span>"
     assert_includes response.body, %(href="/home/lessons/#{today.id}")
     assert_includes response.body, %(href="#{page}")
     assert_includes response.body, "Daniel Reyes"

@@ -79,6 +79,19 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-empty", 0
   end
 
+  test "Home and Lessons word a lesson's card the same way, as the app does" do
+    card = ->(path) { css_select("a.web-agenda[href='#{path}']").first.text.squish }
+    lesson = "/home/lessons/#{lessons(:chloe_dec_19).id}"
+    at_sample_time do
+      sign_in(lisa)
+      get "/home"
+      on_home = card.(lesson)
+      assert_equal "Sat 19 Dec 11:00 am 1 h Tennis with Daniel Chloe Condo court, East Coast", on_home
+      get "/lessons"
+      assert_equal on_home, card.(lesson)
+    end
+  end
+
   test "Home for someone new: the band and what to do first" do
     sign_in(newcomer)
     get "/home"
