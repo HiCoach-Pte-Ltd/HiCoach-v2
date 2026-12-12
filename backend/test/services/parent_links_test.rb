@@ -49,6 +49,20 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_not GuardianLink.exists?(parent: users(:marcus), learner: chloe)
   end
 
+  test "a link from a parent whose account is now switched off is closed: nobody joins and nobody is told" do
+    invite
+    lisa.update_columns(switched_off_at: now)
+
+    assert_equal [ :closed, :closed ], [ tom, nil ].map { ParentLinks.state(invite, _1, now: now) }
+    assert_no_difference([ "GuardianLink.where(parent: tom).count", "Notification.count" ]) do
+      error = refusal { join }
+      assert_equal [ "parent_link_closed", "This link has ended. Ask Lisa for a new one." ], [ error.code, error.message ]
+    end
+
+    lisa.update_columns(switched_off_at: nil)
+    assert_equal chloe, join
+  end
+
   test "a link ends after 7 days, and its sender can't join through it" do
     assert_equal :expired, ParentLinks.state(invite, tom, now: now + 7.days)
     error = refusal { join(at: now + 7.days) }
