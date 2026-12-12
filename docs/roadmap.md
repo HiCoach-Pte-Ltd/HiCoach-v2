@@ -157,12 +157,17 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - A switched-off account can't sign in any way, is signed out everywhere at its next request, and can't book or be booked. One rule decides, and "closed" will go through the same rule when closing an account is built.
   - The person is told "This account has been switched off. Write to HiCoach if you think this is a mistake.", and only after the right password or a checked Google or Apple sign-in. No support address is named, because the app has none yet.
   - In the app the person is signed out and reads the sentence on the sign-in screen. The API answers an old sign-in with 401 and a sign-in attempt with 403, both with the code `account_switched_off`.
-  - Old sign-ins are kept, not deleted. Switched on again, a phone that wasn't opened in between is still signed in.
-  - A switched-off coach's booking page answers "not found". A student can't confirm a lesson link, buy a package or join a class of theirs, and the coach is not on the student's list of coaches.
+  - Switching off ends every sign-in for good: the app on every phone, and browsers on hicoach.app and the admin panel. Switched on again, the person signs in afresh. This replaces the first choice of the same day, which kept old sign-ins. The other choice was to keep them.
+  - A switched-off coach's booking page answers "not found", by an older address too. A student can't confirm a lesson link, buy a package, join a class of theirs or change to paying monthly for one.
+  - Credit with a switched-off coach stays visible on the student's Home, with its expiry date. The words "This coach isn't taking bookings on HiCoach right now." stand in place of "Book" and "Message". No credit rule changes.
+  - Chat is closed both ways while one side is switched off. A coach can't send a message or card to a switched-off person, and a switched-off coach's chat page answers "not found". Earlier messages stay in the coach's list. Staff can still write.
   - A coach can't send a new lesson link or package link to a switched-off student or parent.
+  - A coach can't accept an earlier booking request or weekly request from a person who is now switched off. Declining still works.
+  - An "Add another parent" link from a person who is now switched off is closed, and its page says only that the link has ended.
+  - A moved account that signs in with Google or Apple under another email (a kept v1 id) and is switched off is told the sentence at once, and no code is sent. The other choice was to send the code first and say it after the code.
   - Lessons, credit and money that exist are not touched: lessons go ahead and are charged, weekly lessons keep booking, packages renew. Whether switching off should stop these waits for Joshua (the plan's open point 13).
   - Staff switch an account off with a reason and a confirm step, and on again, on the student page or the coach page of the admin panel. They can't switch off their own account. HiCoach tells nobody.
-  - The import: a switched-off account that is also in a left-out group stays left out for that reason. One whose email v2 already has is left out and counted on its own. Where a switched-off and an open account share an email apart from capital letters, the open one is moved.
+  - The import: a switched-off account that is also in a left-out group stays left out for that reason. One whose email v2 already has is left out and counted on its own, whether v2's login is open or switched off. Where a switched-off and an open account share an email apart from capital letters, the open one is moved.
   - When v1 kept no day for the switching off, the day of the import is used.
 - 12 Dec 2026: when two live v1 accounts have the same email apart from capital letters, neither is moved until a person has settled it in v1.
 - 12 Dec 2026: a v1 account whose email v2 already has (a staff member who signed in to v2 before the import and is also a v1 coach) is joined to that login and counted. Nothing on the login is changed; later pieces attach the coach profile, credit and lessons to it.

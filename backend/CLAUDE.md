@@ -34,7 +34,11 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   (`users.switched_off_at`; spec, "Accounts that are switched off"). Every way of signing in asks it,
   and so does every request of a sign-in the person already has. A new way in, or a new long-lived
   token or link that acts for a person, must ask it too. "Closed" will be one more name in its
-  `SHUT_BY` list.
+  `SHUT_BY` list. Switching off ends every sign-in for good (`Admin::AccountSwitches.off` deletes
+  the tokens and sets `users.sign_ins_ended_at`): a new kind of session must keep
+  `Identity::Access.stamp` when it starts and compare it at each request, as the web and admin
+  sessions do. A service that makes something new for two people (a booking, a message, a link)
+  asks `check_people!`, `check_coach!` or `check_chat!` there.
 
 ## Stack
 
