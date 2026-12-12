@@ -28,6 +28,8 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 401 | `unauthorized` | No token, or the token is invalid, expired or signed out |
 | 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
 | 401 | `invalid_token` | The Google or Apple token failed verification |
+| 401 | `account_switched_off` | The token belongs to an account HiCoach has switched off. Every endpoint that needs a sign-in answers this, from the next request on. Sign the person out and show `error.message` on the sign-in screen |
+| 403 | `account_switched_off` | A sign-in to an account HiCoach has switched off, said only after proof: the right password, a checked Google or Apple sign-in, or the right forgotten-password code. Nobody is signed in. Show `error.message`. A wrong password still gets `401 invalid_login`, as for any account |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
 | 422 | `invalid_code`, `invalid_password` | Forgotten password: the emailed code or the new password was refused (see `POST /api/v1/password_resets/finish`). `invalid_code` also for the code that finishes a Google or Apple sign-in (see `POST /api/v1/sign_in_codes/finish`) |
 | 422 | `sign_in_again` | The code for a Google or Apple sign-in: the sign-in has ended. The `confirmation` is missing, is not one HiCoach gave, is more than 30 minutes old, or was finished already; or what it waited on has changed. Sign in with Google or Apple again |
@@ -64,6 +66,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `package_limit` | Adding a package when the coach already has 20, on offer or paused |
 | 409 | `package_paused` | Sending a link to a package that is paused |
 | 409 | `package_link_bought` | Cancelling a package link a student has already bought through |
+| 409 | `person_switched_off` | A new lesson link, lesson card or package link for a student, or the parent who pays for them, whose account HiCoach has switched off. Nothing is made. Show `error.message` |
 | 409 | `address_taken` | Changing the booking page address: another coach has it, or had it (old addresses keep forwarding and are never given to anyone else) |
 | 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked. Google or Apple sign-in: the account can't be matched to one HiCoach account moved from v1 (see `POST /api/v1/sessions/google`). Show `error.message` |
 | 409 | `email_code_needed` | Google or Apple sign-in: the account is linked to a HiCoach account moved from v1 that has another email. Nobody is signed in; `error.confirmation` goes to `POST /api/v1/sign_in_codes` |
@@ -144,7 +147,7 @@ Email and password sign-in (existing users).
 
 Body: `{"email": "...", "password": "..."}` (email is matched ignoring case and spaces)
 
-`201` `{"token": "...", "user": {...}}`. `401 invalid_login` otherwise.
+`201` `{"token": "...", "user": {...}}`. `401 invalid_login` otherwise. `403 account_switched_off` when the password is right and HiCoach has switched the account off.
 
 ### POST /api/v1/sessions/google
 
@@ -205,7 +208,7 @@ Forgotten password, step one: asks for a code by email. No sign-in is needed.
 
 Body: `{"email": "..."}` (matched ignoring case and spaces)
 
-`202` `{"code_digits": 8, "code_lasts_minutes": 15, "password_min_length": 8}`, the same for every email: one with an account, one without, and an account that only signs in with Google or Apple. Only an account that has a password is emailed a code (8 digits, good for 15 minutes, once; a new code replaces the one before). The email is sent a moment later, by a job, so the answer takes the same time either way. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made.
+`202` `{"code_digits": 8, "code_lasts_minutes": 15, "password_min_length": 8}`, the same for every email: one with an account, one without, and an account that only signs in with Google or Apple. Only an account that has a password is emailed a code (8 digits, good for 15 minutes, once; a new code replaces the one before). An account HiCoach has switched off gets the same answer and no email. The email is sent a moment later, by a job, so the answer takes the same time either way. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made.
 
 `429 too_many_tries`, with a sentence to show: more than 5 asks for one email in a day (counted for every email alike), or more than 20 asks from one connection in an hour. The app and hicoach.app share the count. A connection is an IPv4 address or an IPv6 /64.
 
@@ -223,8 +226,9 @@ Body: `{"email": "...", "code": "12345678", "password": "..."}`
 - `422 invalid_password`: the password is shorter than 8 characters or longer than 72 bytes. The code is not tried, so it still works.
 - `422 invalid_code`: the code is wrong, ran out, was used, was replaced by a newer one, or has had 5 wrong tries (the fifth burns it). The same answer when the email has no account or was sent no code.
 - `429 too_many_tries`: more than 30 tries from one connection in an hour.
+- `403 account_switched_off`: the code was right, and HiCoach switched the account off after the code was sent. The code is used up, the password is not changed and nobody is signed in.
 
-Show `error.message` for the last three. The logs hide `email`, `code` and `password`.
+Show `error.message` for the last four. The logs hide `email`, `code` and `password`.
 
 ### POST /api/v1/sign_in_codes
 
@@ -234,7 +238,7 @@ Body: `{"confirmation": "<error.confirmation from the sign-in>"}`
 
 `202` `{"sent_to": "t•••@o•••.example", "code_digits": 8, "code_lasts_minutes": 15}`. The code goes to the HiCoach account's email, a moment later, by a job (8 digits, good for 15 minutes, once; a new code replaces the one before). `sent_to` is all the person may see of that address: its first letter, the first letter after the "@" and the ending. For an account whose email is one of Apple's private addresses it is the words `your Apple private email address`. Show it in a sentence ("A code is on its way to ..."). The full address is never in an answer. Calling again sends a new code. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made; the answer is the same.
 
-- `422 sign_in_again`: the sign-in has ended. `confirmation` is missing, is not one HiCoach gave or is more than 30 minutes old; the Google or Apple account is linked by now (to this account, so it signs in on its own, or to another); the HiCoach account has a different one linked; or the account no longer holds that id. One message for all of them ("That sign-in has ended. Sign in with Google or Apple again."). Leave the code screen and show `error.message` on the sign-in screen. No code is sent.
+- `422 sign_in_again`: the sign-in has ended. `confirmation` is missing, is not one HiCoach gave or is more than 30 minutes old; the Google or Apple account is linked by now (to this account, so it signs in on its own, or to another); the HiCoach account has a different one linked; the account no longer holds that id; or HiCoach has switched the account off. One message for all of them ("That sign-in has ended. Sign in with Google or Apple again."). Leave the code screen and show `error.message` on the sign-in screen. No code is sent.
 - `429 too_many_tries`, with a sentence to show: more than 5 asks for one account in a day, or more than 20 asks from one connection in an hour. The app and hicoach.app share the count. It is counted apart from forgotten password.
 - `400 bad_request` when `confirmation` is a list or an object, not text.
 
@@ -275,7 +279,7 @@ A new person answered "I'm a student or parent" (slice 7). No body. `200` `{"use
 
 The student side's Home (slice 7). Any signed-in login may ask every `/api/v1/student` address: it sees what it pays for, and every lesson of a child it is a parent of, whoever booked it. They are limited to 30 requests a minute for each login (`429 slow_down`).
 
-`200` with `first_name`, `today` ("Sat 12 Dec"), `next_lesson` (a card, or `null` with nothing booked in the next 4 weeks), `waiting_for_you` and `waiting_for_coach` (cards, earliest first), and `coaches`: each has `id`, `slug` (their address on hicoach.app), `name`, `first_name`, `photo_url` and `credit_lines` ("3 h of credit until 1 Oct 2027", one for each sport; `[]` without credit). With no coach, no card and no next lesson the person is new: "No lessons yet".
+`200` with `first_name`, `today` ("Sat 12 Dec"), `next_lesson` (a card, or `null` with nothing booked in the next 4 weeks), `waiting_for_you` and `waiting_for_coach` (cards, earliest first), and `coaches`: each has `id`, `slug` (their address on hicoach.app), `name`, `first_name`, `photo_url` and `credit_lines` ("3 h of credit until 1 Oct 2027", one for each sport; `[]` without credit). A coach whose account HiCoach has switched off is not listed. With no coach, no card and no next lesson the person is new: "No lessons yet".
 
 A card has:
 
@@ -315,7 +319,7 @@ There is no skipping one week of a weekly lesson as the student: "this and all f
 
 ### Booking: /api/v1/student/coaches/:slug/booking
 
-Asking a coach for lessons (piece A6), with the services and words of hicoach.app's booking page (spec, "The length of a booked lesson", "A custom time" and "Simpler booking screens", 11 Dec 2026). `:slug` is the coach's address (`slug` on Home's coaches; an old address works too). `404 not_found` for an address that is no coach's, and for the login's own. Show every word and amount as given: the app works out no price, hold or sentence. The custom time and the details step are each counted on their own 30 requests a minute, so trying times never stops the booking.
+Asking a coach for lessons (piece A6), with the services and words of hicoach.app's booking page (spec, "The length of a booked lesson", "A custom time" and "Simpler booking screens", 11 Dec 2026). `:slug` is the coach's address (`slug` on Home's coaches; an old address works too). `404 not_found` for an address that is no coach's, for the login's own, and for a coach whose account HiCoach has switched off. Show every word and amount as given: the app works out no price, hold or sentence. The custom time and the details step are each counted on their own 30 requests a minute, so trying times never stops the booking.
 
 - `GET .../booking?length=90`: the screen, at that length (`minutes`; 1 h when it isn't one of the four). `coach`, `price_lines`, `state` (`open`; or `closed`, `stopped`, `owes`, `card` with `state_line` to show in place of the form, and for `owes` and `card` a button, `web_label` and `web_url`, that opens hicoach.app's card page until the app has its own), `lengths` (`minutes`, `label`, `current`) and `length_price_lines` ("1 h 30 min, S$120"), `days` (the next 4 weeks: `date`, `name`, `number`, `label`, `free`, and `parts`, "Morning", "Afternoon", "Evening", each with `starts`: `label`, `starts_at` to send in `times`, `ends_at`, `free`, `span` to list it once picked, `taken_line` to say when a crossed-out one is tapped, `busy` with `busy_label` "Busy for you" and `busy_line` when the login's Google Calendar has something then), `none_line` (no free start at this length), `custom_label` ("Custom time", or `null` when the coach has custom times off), `max_times` (12), `sports` (`id`, `label`; `[]` unless the coach has several: then send one as `sport_id`), `class_label`, `class_choices` (`value` to send as `class_size`, `label`) and `class_lines` (`[]` without group class rates), `who_label` and `people` (`id` to send as `learner_id`: `""` for the login, each child, `"new"` for a new child, who needs `child_name` and `child_birth_year` from `new_child`), `repeat_label`, `rows` (the three rows' names) with `place`, `court` and `note` (each row's `unset` words, the field's words and limits; `place.search` says whether the place is picked from suggestions or typed, `place.needed` is the row's words while a group class is picked), `money_line` (the general one, before a start is picked) and `button`. Example: [`examples/student_booking.json`](examples/student_booking.json).
 - `GET .../booking/custom?day=2026-12-16&starts=06:00&minutes=75`: the custom time. `days`, `starts` and `ends` (`value`, `label`, `current`; an end's `value` is the length), `time` (the time as it is read, to send), `answer` (`free`, `taken`, `too_soon`, `too_far`), `free`, `said_line` ("Daniel has nothing on then." or "Daniel isn't free 5:45 to 6:45 pm."), `span`, `price_lines`, `next_label`. Without a time it opens as hicoach.app's page does. Ask again as the time changes; "Next" only while `free`. `409 book_custom_off`. Example: [`examples/student_booking_custom.json`](examples/student_booking_custom.json).
@@ -386,7 +390,7 @@ The coach blocks, or unblocks, the person in the chat. `200` with the chat scree
 While a chat is on screen the app keeps a live connection (a web socket, Rails Action Cable) so a new message and "Seen" show at once. It is open only while a chat screen is.
 
 1. `POST /api/v1/live_ticket` (any signed-in login). `200` `{"ticket": "...", "expires_in": 60}`. A ticket stops working after a minute; ask for a new one each time the app connects. `401 unauthorized` when signed out.
-2. Open `wss://<this server>/cable?ticket=<ticket>` with the subprotocol `actioncable-v1-json`. The server sends `{"type": "welcome"}` (and a `{"type": "ping"}` every 3 seconds). A missing, made-up or old ticket is refused: the server sends `{"type": "disconnect", "reason": "unauthorized", "reconnect": false}` and closes.
+2. Open `wss://<this server>/cable?ticket=<ticket>` with the subprotocol `actioncable-v1-json`. The server sends `{"type": "welcome"}` (and a `{"type": "ping"}` every 3 seconds). A missing, made-up or old ticket is refused: the server sends `{"type": "disconnect", "reason": "unauthorized", "reconnect": false}` and closes. So is the ticket of an account HiCoach has switched off since. When an account is switched off, its open connections are closed with `{"type": "disconnect", "reconnect": false}`.
 3. Send `{"command": "subscribe", "identifier": "{\"channel\":\"ChatChannel\",\"id\":\"<conversation id>\"}"}`. The answer has that same `identifier` and `"type": "confirm_subscription"`, or `"reject_subscription"` for a chat that isn't this login's.
 4. Signals arrive as `{"identifier": "...", "message": {"event": "message", "by": "student"}}`. `event` is `message` (a new message or card), `read` (someone has read the chat, so "Seen" may now show) or `block` (someone blocked or unblocked the other); `by` is `coach`, `student` or `staff`. A signal never carries the message: ask for the chat again (`GET /api/v1/coach/conversations/:id`).
 
@@ -1211,7 +1215,7 @@ An id that isn't one of the coach's packages, or is one they deleted, is `404 no
 
 The coach sends one of their packages as a link, `hicoach.app/p/` and a code (spec, "Payment links" and "Buying a package"). A link is for one student and is bought once; it shows the package's price as it is when the student opens it.
 
-- POST `{"package_id": "...", "student": {"learner_id": "...", "payer_id": "..."}}` for one of the coach's students (as for a lesson link), or `"student": {"new": true}` for a new student: `201`, example `docs/api/examples/coach_package_link.json`, `{link}` as in the packages list, with `share` to show in "Share the link". `404 not_found` for a package that isn't the coach's or was deleted, `409 package_paused`, `422 link_student`.
+- POST `{"package_id": "...", "student": {"learner_id": "...", "payer_id": "..."}}` for one of the coach's students (as for a lesson link), or `"student": {"new": true}` for a new student: `201`, example `docs/api/examples/coach_package_link.json`, `{link}` as in the packages list, with `share` to show in "Share the link". `404 not_found` for a package that isn't the coach's or was deleted, `409 package_paused`, `422 link_student`, `409 person_switched_off`.
 - DELETE: cancels a link nobody has bought through; it closes for good. `200`, the packages list as `GET /api/v1/coach/packages`. `404 not_found` for a link that isn't the coach's or is already cancelled, `409 package_link_bought`.
 
 When a student buys, the coach's wallet follows (spec, "Package money"): a "Paid upfront" package adds a `package_upfront` earning at once; a "Paid per lesson" package adds a `package_credit_used` earning as each lesson that used its credit ends, and a `package_credit_expired` earning for credit that expires unused. The coach is told with a `package_bought` notification.

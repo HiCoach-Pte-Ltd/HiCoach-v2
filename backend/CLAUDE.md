@@ -30,6 +30,11 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   connection, writes with `insert_all` only, and runs under `Import::V1::Quiet`, which stops it if it
   tries to reach a person or save a record with callbacks. Its tests read a made-up v1
   (`test/support/v1/`); no real v1 data ever goes into this repo.
+- `app/services/identity/access.rb` – the one rule for an account that is switched off
+  (`users.switched_off_at`; spec, "Accounts that are switched off"). Every way of signing in asks it,
+  and so does every request of a sign-in the person already has. A new way in, or a new long-lived
+  token or link that acts for a person, must ask it too. "Closed" will be one more name in its
+  `SHUT_BY` list.
 
 ## Stack
 
