@@ -32,9 +32,11 @@ deploy takes one too (`docs/migration/v1-findings.md`, section 6).
 
 | Choice | How | For | Against |
 | --- | --- | --- | --- |
-| **A (agreed)** | Restore the newest snapshot to a small temporary RDS machine. Make a backup file from it (`pg_dump`). Delete the machine. | The live database is never touched or slowed. Can be repeated any day. | One temporary machine on AWS for about an hour (a few US cents). Someone with AWS access has to do it. |
+| **A (recommended)** | Restore the newest snapshot to a small temporary RDS machine. Make a backup file from it (`pg_dump`). Delete the machine. | The live database is never touched or slowed. Can be repeated any day. | One temporary machine on AWS for about an hour (a few US cents). Someone with AWS access has to do it. |
 | B | Make the backup file straight from the live database, at about 3am. | No new machine on AWS. | Reads every table of the live database once. It doesn't lock anyone out, but it is extra load on the system people are using. |
 | C | Wait, and rehearse only on made-up data until cutover night. | Nothing moves and nothing is spent. | The first time the import meets real data is the night it matters. The spec decided against this. |
+
+Joshua agreed to this plan on 12 Dec 2026. Its recommended choice is A, and the steps are written for A.
 
 How it is carried out:
 
@@ -43,11 +45,13 @@ How it is carried out:
   a day in a temporary private bucket on AWS before Joshua's command moves it to the private Google
   Cloud bucket. By hand, it goes straight to the Google Cloud bucket.
 - Who does the AWS steps. This page first said "The AWS steps are done by the v1 developer or by
-  Joshua. Claude changes nothing on AWS." Joshua answered on 12 Dec 2026: "Yes, I'll do the AWS steps
-  with written steps", then asked "How do we set up the limited login for you?". So that line is
-  replaced, for this temporary copy only: Claude does the AWS steps with a limited login that Joshua
-  makes and can switch off. **Waiting for Joshua's confirmation.** Until he confirms, Claude does
-  nothing on AWS. The by-hand steps stay as the fallback.
+  Joshua. Claude changes nothing on AWS." There are now two ways, and neither is the default yet:
+  - By hand. Joshua agreed to this on 12 Dec 2026: "Yes, I'll do the AWS steps with written steps".
+    The line above holds as it is.
+  - Claude does them with a limited login that Joshua makes and can switch off. He then asked about
+    this: "How do we set up the limited login for you?". For this temporary copy only, it would
+    replace the line above. **Waiting for Joshua's confirmation.** Until he confirms, Claude does
+    nothing on AWS.
 - v1's own database, snapshots, buckets and settings are never changed, by either way. Only new,
   temporary things named `hicoach-rehearsal-` are created and deleted.
 - Only the database is copied for a rehearsal. Photos and videos stay on AWS until cutover night; a
@@ -135,7 +139,8 @@ first week.
 ## 6. When the copy is deleted
 
 - The backup file: as soon as it has been loaded. A rule on each bucket also deletes anything left
-  behind: after 1 day on AWS, after 3 days on Google Cloud.
+  behind: after 1 day on AWS, after about 3 days on Google Cloud. Each clean-up runs about once a
+  day, so it can be a day late.
 - The temporary copy on AWS: as soon as the backup file is made.
 - The v1 copy and the rehearsal v2: once cutover is done and checked. The spec already keeps the AWS
   original, read-only, for 30 days after cutover.
@@ -145,10 +150,11 @@ first week.
 
 ## 7. What Joshua was asked, and answered
 
-1. **Yes or no to this plan.** Yes, with choice A (Joshua, 12 Dec 2026).
+1. **Yes or no to this plan.** Joshua agreed to the plan on 12 Dec 2026. The plan's recommended
+   choice is A.
 2. **Who does the AWS steps.** Joshua, 12 Dec 2026: "Yes, I'll do the AWS steps with written steps".
-   Then: "How do we set up the limited login for you?". The written steps cover both. Claude doing
-   them with the limited login waits for his confirmation.
+   Then: "How do we set up the limited login for you?". The written steps cover both ways. By hand
+   is what he agreed. Claude doing them with the limited login waits for his confirmation.
 3. **The Google Cloud set-up** is a script for Cloud Shell, like the test site's. Running it is his
    step, because it creates things that are billed.
 
@@ -170,7 +176,7 @@ moving data from AWS to Google Cloud. Both are in Singapore. That is legal wordi
 - 12 Dec 2026: plan agreed. Written and not run: the AWS steps for both ways, the limited login's
   policy, the by-hand script for AWS CloudShell, and the Google Cloud script (set-up, loading a copy,
   stop, start, delete).
-- Next, in this order: Joshua's confirmation of the limited login; his set-up run on Google Cloud; the
-  first copy. Then three pieces that are not built: the GitHub button "Run the rehearsal import", the
+- Next, in this order: Joshua's answer on which way the AWS steps are done; his set-up run on Google
+  Cloud; the first copy. Then three pieces that are not built: the GitHub button "Run the rehearsal import", the
   step that replaces every email address and phone number after an import, and putting new code on
   the rehearsal site from GitHub.

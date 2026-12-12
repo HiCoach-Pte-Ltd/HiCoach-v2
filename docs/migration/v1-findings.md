@@ -1387,8 +1387,9 @@ Decided (Joshua, 12 Dec 2026): "For question two, this is correct, but if the st
 lesson with no credit and using credit card, then it will show that they are using credit card to pay
 for all those four lessons. However, if they later purchase a package, those lessons should reflect that
 they are using credits for the purchase." So up to 4 weeks are reserved, as v2 does. His second sentence
-is a new rule for v2, decided and not built yet: credit bought after booking is reserved at once for the
-lessons already booked (`docs/requirements.md`, "Charging and credits", point 6).
+is a new rule for v2, decided and not built yet: lessons already booked on a card show and use credit
+from a package bought later (`docs/requirements.md`, "Charging and credits", point 6). Reserving it at
+once, the soonest lesson first, is Claude's choice there, not Joshua's words.
 
 **9.3 Past package purchases: import as records, or keep as history only?**
 Recommendation: history only. The credit that is left moves as a balance (section 3). v2's purchase
@@ -1400,7 +1401,8 @@ Recommended: Claude's choice, 12 Dec 2026: history only, as recommended.
 waiver, refund or decision. v1 cannot tell bought credit from credit given back.
 Recommendation: `package`, with no purchase attached. Adding a new value such as "moved from the old
 app" is cleaner for support and costs a small change to v2.
-Recommended: Claude's choice, 12 Dec 2026: the new value, "moved from the old app". It is a small change
+Recommended: Claude's choice, 12 Dec 2026: the second of the two options above, the new value, "moved
+from the old app", not `package`, which the recommendation puts first. It is a small change
 to v2 and is listed as a piece of its own in `docs/roadmap.md`. The import's credit piece waits for it.
 
 **9.5 Students who pay by card but also hold credit with that coach.** v1 let them keep paying by card.

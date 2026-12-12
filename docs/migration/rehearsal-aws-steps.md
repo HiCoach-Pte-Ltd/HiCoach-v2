@@ -17,11 +17,16 @@ The plan this page carries out is `docs/migration/rehearsal-copy-plan.md`. The G
 | How long | Part 1, where Claude does the AWS steps: about 20 minutes of your time the first day to make the login, then 1 to 2 hours in all for a copy, most of it waiting. You are needed twice: to say "go" after Claude has looked, and to run one command within an hour of Claude handing over the download addresses. Part 2, by hand: about 2 hours at the computer with both windows open. |
 | Cost | About 10 to 30 US cents for one copy on AWS, and at most about US$1 if a step has to be repeated. These prices are from memory, not read from Amazon's price list today. The bill shows the real figure. |
 | What cannot go wrong | A snapshot can only be restored into a new database. AWS has no way to restore over an existing one. The copy is only a database: it can't send an email, charge a card or message anyone, and v1's servers don't know it exists. |
-| What can go wrong | A step fails halfway and has to be run again. A temporary thing is left behind and keeps costing, about US$1 to US$2 a day, until it is deleted. The clean-up checklist below is there for that. While the temporary copy exists there is a second copy of real people's data on AWS, guarded by a new password and a firewall. |
+| What can go wrong | A step fails halfway and has to be run again. A temporary thing is left behind and keeps costing, about US$1 to US$2 a day, until it is deleted. The clean-up checklist below is there for that. While the temporary copy exists there is a second copy of real people's data on AWS. In part 1 it has no public address. In part 2 it has one for about an hour, guarded by a new random password and a checked, encrypted connection, with a firewall rule on top. |
 | Quiet time | None is needed for v1, at any hour, because the live database is not read. Pick a time when you can stay near the computer. |
-| What never goes in a chat | A password, an access key, a secret, a name, an email address, a database address, an AWS account number. Only numbers: sizes, counts, times and versions. |
+| What never goes in a chat | A password, the secret half of an access key, a secret, a name, an email address, a database address, an AWS account number. You send only numbers: sizes, counts, times and versions. One thing in the chat does hold the access key's ID (its public half, not its secret half): the download addresses Claude gives you in part 1. They stop working after one hour and open only encrypted files. You still never paste either half of the key yourself. |
 
-There are two ways to do the AWS side. Part 1 is the usual way. Part 2 is the fallback.
+There are two ways to do the AWS side, and neither is the default yet.
+
+- **Part 2, by hand.** This is what Joshua agreed on 12 Dec 2026: "Yes, I'll do the AWS steps with written steps".
+- **Part 1, Claude does them with a limited login.** This is what he then asked about: "How do we set up the limited login for you?". It waits for his confirmation.
+
+Until he says which, this page describes both and prefers neither.
 
 ---
 
@@ -219,7 +224,7 @@ Claude's steps, for the record:
 9. **Watch.** Claude reads the machine's progress lines, which hold no data, and checks each part's size in the bucket against `status.txt`.
 10. **Delete.** The helper machine if it is still there. The temporary copy, with no last snapshot and with its own backups. Then the firewall group: AWS refuses that for a few minutes while the copy's network connections are released, so Claude retries until it goes. Claude then checks that no backup and no snapshot of the copy is left.
 11. **Check v1.** v1's settings fingerprint and the number of databases are the same as in step 1.
-12. **Download addresses.** One for each part and one for `status.txt`, each good for 1 hour. Claude gives them to Joshua in the chat. That is safe: what they lead to is locked, and only the private key in Google Secret Manager opens it.
+12. **Download addresses.** One for each part and one for `status.txt`, each good for 1 hour. Claude gives them to Joshua in the chat. Each address holds the access key's ID, not its secret half. What they lead to is locked, and only the private key in Google Secret Manager opens it. They stop working after the hour, or sooner if the key is made inactive.
 
 ### What the status file must say
 
@@ -256,9 +261,13 @@ What you should see: "Got 4 line(s)", with your own number, then one line for ea
 
 **8.3** Wait. Keep the window open.
 
-What you should see at the end: "Loaded. These are counts only; send them to Claude", then "Tables:", "Rows in all:" and one line for each table with a number.
+What you should see: "Cloud SQL is loading it. A big copy can take an hour." Press Enter now and then so the window stays open. At the end: "Loaded. These are counts only; send them to Claude", then "Tables:", "Rows in all:" and one line for each table with a number.
 
-**Stop if** a line starts `STOPPED:`. It says what to do. If it says the addresses ran out, ask Claude for new ones. Nothing is half done: a failed load is safe to run again.
+**Stop if** a line starts `STOPPED:`. It says what to do. Send Claude that one line and nothing else on the screen.
+
+- If it says the addresses ran out, ask Claude for new ones.
+- If it says Cloud SQL couldn't load the file, the copy may be half filled. Don't use it. Running `load` again empties it and starts over.
+- If it says Cloud SQL is still loading from an earlier load, or the window closed while it was loading, wait 10 minutes and run `load` again.
 
 **8.4** Copy the lines from "Tables:" to "Time taken:" and send them to Claude.
 
@@ -308,13 +317,16 @@ name starts `hicoach-rehearsal-`.
 
 ## Part 2. By hand
 
-Use this when the limited login can't be used. You do the same job yourself in AWS CloudShell, a command
-window inside the AWS website, with one script: `deploy/rehearsal/aws-by-hand.sh`. You are signed in as
-yourself, so the limited login isn't needed.
+Agreed by Joshua on 12 Dec 2026: "Yes, I'll do the AWS steps with written steps". You do the job yourself
+in AWS CloudShell, a command window inside the AWS website, with one script:
+`deploy/rehearsal/aws-by-hand.sh`. You are signed in as yourself, so no extra login is made.
 
-One thing differs from Claude's way. The temporary copy gets a public address for about an hour, so that
-CloudShell can reach it. Its firewall lets in your CloudShell's address and no other, the connection is
-encrypted and checked, and the password is a new random one that is never shown.
+One thing differs from part 1. The temporary copy gets a public address for about an hour, so that
+CloudShell can reach it. Its firewall lets in the one internet address your CloudShell uses, and only
+while the backup file is made. Other people's CloudShell windows may share that address, so the firewall
+rule is not what keeps the copy shut. Two things do: the password is a new random one that is never
+shown, and the connection is encrypted and checks that the other end is Amazon's database. `dump` takes
+the firewall rule back when it ends, however it ends.
 
 The script works for a database of up to 3,000 MB. A bigger one doesn't fit in CloudShell's storage, and
 the script says so before it makes the file.
@@ -379,6 +391,8 @@ bash rehearsal.sh link
 
 What you should see: one long line of about 2,000 characters that starts `HICOACH1.`, and a line "Key check:" followed by 40 letters and digits.
 
+If a file from an earlier try is still in the bucket, it says so first and asks before deleting it. Type `replace` to delete that file and get a new line. Type anything else to keep it; then no line is made.
+
 **9.** Copy the whole `HICOACH1.` line. Leave the Google tab open so you can still read the Key check.
 
 **10.** In the AWS tab, paste this line and press Enter.
@@ -395,11 +409,13 @@ What you should see: a line "Key check:" with 40 letters and digits, and the que
 
 **12.** Compare that Key check with the one in the Google tab. If every letter and digit is the same, type `yes` and press Enter.
 
-What you should see: four headings one after another, "Giving the temporary copy a new password of its own", "Letting this CloudShell, and nothing else, reach the temporary copy", "Making the backup file and encrypting it", "Sending the encrypted file straight to the private bucket on Google Cloud", then "Sent. Numbers for Claude" and five lines of numbers.
+What you should see: four headings one after another, "Giving the temporary copy a new password of its own", "Opening the way in for the address this CloudShell uses", "Making the backup file and encrypting it", "Sending the encrypted file straight to the private bucket on Google Cloud", then "Sent. Numbers for Claude" and five lines of numbers. The last two lines are "The way in to the temporary copy is closed again." and "Next: bash aws-by-hand.sh cleanup".
 
 **Stop if** the two Key checks differ. Type `no`. Nothing is encrypted or sent. Go to step 13 and tell Claude.
 
-**Stop if** a line starts `STOPPED:`. Most say "Run dump again"; for that you need a new line from step 8. If `dump` fails twice, go to step 13 and tell Claude.
+**Stop if** a line starts `STOPPED:`. Whatever it says, `dump` still ends with "Next: bash aws-by-hand.sh cleanup". Go to step 13 and send Claude the `STOPPED:` line. To try again after the clean-up, start from step 7, with a new line from step 8.
+
+**Stop if** the line before "Next:" reads "Couldn't check that the way in to the temporary copy is closed." Go to step 13 at once: the clean-up deletes the firewall group and the copy.
 
 **13.** Straight away, paste this line and press Enter. It deletes the temporary copy and everything made for it.
 
@@ -421,6 +437,8 @@ What you should see: "Status now: available" and "The live database's settings a
 
 **Stop if** it says the settings differ or the status is anything else. That may be somebody else's change, made while you worked. Tell Claude at once.
 
+**Stop if** it says "Cleanup hasn't finished". Run step 13 again first.
+
 **15.** In the Google Cloud tab, run:
 
 ```sh
@@ -429,9 +447,9 @@ bash rehearsal.sh load
 
 **16.** When it asks for addresses, press Enter without pasting anything.
 
-What you should see at the end: "Loaded. These are counts only; send them to Claude", then "Tables:", "Rows in all:" and one line for each table.
+What you should see: "Cloud SQL is loading it. A big copy can take an hour." Press Enter now and then so the window stays open. At the end: "Loaded. These are counts only; send them to Claude", then "Tables:", "Rows in all:" and one line for each table.
 
-**Stop if** a line starts `STOPPED:`. The locked file stays in the bucket for up to 3 days, so `load` can be run again once Claude has read the message.
+**Stop if** a line starts `STOPPED:`. Send Claude that one line and nothing else on the screen. The locked file stays in the bucket for about 3 days (Google can be a day late deleting it), so `load` can be run again once Claude has read the line. If it says Cloud SQL couldn't load the file, the copy may be half filled: don't use it. Running `load` again empties it and starts over.
 
 **17.** Do "Look with your own eyes" above.
 
@@ -492,13 +510,13 @@ opened from there either.
 3. Where a Claude cloud environment's variables are edited, and that a new session is needed to see them.
 4. GitHub's "Copy raw file" button.
 5. The CloudShell icon, how long CloudShell waits before closing an idle window, and whether it warns before pasting a long line.
-6. Whether CloudShell has `gpg`, which `pg_dump` it has, and whether it can install a newer one. `look` prints the first two. The same for the helper machine's Amazon Linux 2023 image: that its `gpg` takes `--recipient-file`, and which PostgreSQL versions it can install.
-7. Whether CloudShell's address on the internet stays the same for a whole session. If it changes between the firewall step and the dump, `dump` stops with "Can't reach the temporary copy".
+6. Whether CloudShell has `gpg`, which `pg_dump` it has, and whether it can install the PostgreSQL tools of the version on the Google side (17 at most, the package `postgresql17`). The script installs that version and not v1's own, because a newer `pg_dump` reads an older database. `look` prints the first two. The same for the helper machine's Amazon Linux 2023 image: that its `gpg` takes `--recipient-file`, and which PostgreSQL versions it can install.
+7. Whether CloudShell's address on the internet stays the same for a whole session, and whether other accounts' CloudShell windows share it. If it changes between the firewall step and the dump, `dump` stops with "Can't reach the temporary copy". The page assumes it may be shared.
 8. Every AWS price on this page.
 9. The names of the console pages in "Look with your own eyes".
 10. The 16 KB limit on a helper machine's start-up script and the 5 GB limit on one upload to S3. Both are from memory.
 
 ## What has been tried, and what has not
 
-- Tried on a developer machine, 12 Dec 2026: `aws-by-hand.sh` from `look` to `confirm` against a stand-in for AWS and a made-up database. The file it made was then loaded by `rehearsal.sh load` against a stand-in for Google Cloud. The locking and unlocking, the split into parts and the fingerprint checks were tried on made-up data.
+- Tried on a developer machine, 12 Dec 2026: `aws-by-hand.sh` from `look` to `confirm` against a stand-in for AWS and a made-up database. That included `dump` ending well and ending badly (a failed upload, a `pg_dump` that is too old), with the firewall rule gone each time, and `cleanup` with a snapshot left, with a backup left and with nothing left. A file made that way was loaded by `rehearsal.sh load` against a stand-in for Google Cloud. The locking and unlocking, the split into parts and the fingerprint checks were tried on made-up data.
 - Not run: any command against AWS or Google Cloud. Claude's own AWS steps in part 1 are a written procedure. No script for them is in this repository, and none has been run.

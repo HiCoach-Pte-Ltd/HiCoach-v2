@@ -17,12 +17,12 @@ code it runs.
 
 | Piece | Name | What it is for |
 | --- | --- | --- |
-| A private bucket | `hicoach-rehearsal-` and the project's number | Holds the locked backup file while it is loaded. Nobody outside the project can read it. Anything left in it is deleted after 3 days. |
+| A private bucket | `hicoach-rehearsal-` and the project's number | Holds the locked backup file while it is loaded. Nobody outside the project can read it. Anything left in it is deleted after about 3 days. Google runs that clean-up about once a day, so it can be a day late. |
 | An encryption key pair | secrets `rehearsal-copy-private-key` and `rehearsal-copy-public-key` | The public half locks the backup file on AWS. Only the private half opens it. The private half stays in Secret Manager (Google's safe for passwords and keys) and is never shown. |
 | A private network | `hicoach-rehearsal` | Where the database machine and the rehearsal site sit. It has no way out to the internet. |
-| A database machine | Cloud SQL `hicoach-rehearsal`, PostgreSQL 17, the smallest size | No public address. It can't be deleted by mistake. It keeps no backups of its own, because a copy is always made again from v1. |
+| A database machine | Cloud SQL `hicoach-rehearsal`, PostgreSQL 17, the smallest size | No public address. It can't be deleted by mistake. It keeps no backups of its own, because a copy is always made again from v1, and it is set to leave none behind when it is deleted. |
 | The v1 copy | database `v1_copy` | v1's data as it was. Only read. |
-| A read-only login | `v1_reader` | The import's login. Every session it opens is read-only, and it may only read `v1_copy`'s tables. |
+| A read-only login | `v1_reader` | The import's login. It can only read: it is given the right to read `v1_copy`'s tables and no right to change anything. |
 | The site's login | `v2_rehearsal` | The rehearsal site's own login for its own databases. |
 | The rehearsal v2 | database `v2_rehearsal`, with `v2_rehearsal_cache`, `v2_rehearsal_queue` and `v2_rehearsal_cable` beside it | What the import writes. The site makes these four itself the first time it starts. The three small ones are the code's own working space and hold nobody's data. |
 | The rehearsal site | Cloud Run `hicoach-backend-rehearsal` | The same v2 code as the test site, with almost every setting left out. Google sign-in is needed to open it. |
@@ -60,7 +60,7 @@ What you should see: "This makes the rehearsal copy's home on Google Cloud, in p
 
 What you should see: headings that start `==`, one for each piece. "The database machine hicoach-rehearsal (this is the slow part, about 15 minutes)" stays on screen the longest. Press Enter now and then so Cloud Shell doesn't close the window for being idle.
 
-**Stop if** a line starts `STOPPED:` or `ERROR:`. The script stops by itself. It is safe to run again: what exists is kept and no password or key is changed. If it stopped while the database machine was being made, wait 10 minutes first. Send Claude the line. It holds no secret.
+**Stop if** a line starts `STOPPED:` or `ERROR:`. The script stops by itself. It is safe to run again: what exists is kept and no password or key is changed. If it stopped while the database machine was being made, wait 10 minutes first. Send Claude the line. During set-up no data has been copied yet, so the line holds no secret and nobody's details.
 
 **6.** Wait for the end.
 
@@ -71,6 +71,21 @@ If the list says "SKIPPED: couldn't read the test site's image", everything but 
 **7.** Copy from the `BEGIN` line to the `END` line and paste it to Claude. Send the "Key check:" line and the three "Numbers for Claude" lines too.
 
 The public half is not a secret. It can only lock a file. `bash rehearsal.sh key` shows it again.
+
+### What the script keeps off Cloud Shell's disk
+
+`gcloud`, Google's command tool, normally writes every command it runs to a log folder on Cloud Shell's
+disk, with the command's options. Two of this script's commands carry a password or the signed upload
+link as an option. So the script switches that log off for everything it runs
+(`CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1`). Tried with the real `gcloud` 570.0.0 on a developer machine:
+with the switch on, the log folder gained no file.
+
+If `setup` or `status` ends with a line that starts `NOTE:`, older logs on your Cloud Shell hold such a
+line from a command typed before. The note gives the one command that deletes those old logs, which
+nothing needs.
+
+While one of those two commands runs, for a second or two, its options can be seen in Cloud Shell's
+list of running programs. Only your own Cloud Shell user can see that list.
 
 ## Loading a copy of v1
 
@@ -88,7 +103,7 @@ What `load` does, in order:
 1. It reads the small status file first. If the copy did not end cleanly on AWS, it stops.
 2. It copies each locked part from Amazon straight into the private bucket and checks its size and fingerprint there. A part that arrived damaged stops everything before anything is opened.
 3. It fetches the private key into memory, opens the parts as one stream and rewrites the backup as a list of database commands. The opened data is never written to Cloud Shell's disk. It goes, compressed, to a second place in the private bucket.
-4. It empties `v1_copy` and asks Cloud SQL to load that file.
+4. It empties `v1_copy`, asks Cloud SQL to load that file, and waits for Cloud SQL with no time limit. A big copy can take an hour. The opened file is deleted only once Cloud SQL has finished with it, whether the load went well or not.
 5. It gives `v1_reader` the right to read the copy's tables.
 6. It deletes the locked parts and the opened file from the bucket.
 7. It prints the number of tables and the number of rows in each. Never a row.
@@ -109,9 +124,16 @@ The encrypted file and the decrypted copy are deleted from the bucket.
 
 The numbers above are made up. Send Claude yours.
 
-**Stop if** a line starts `STOPPED:`. It says what happened and what to do. If the load fails after the file was opened, the opened file is deleted at once and the locked parts stay for another try. If it says `v1_copy` may be half filled, don't use it; run `load` again when Claude has read the message.
+**Stop if** a line starts `STOPPED:`. It says what happened and what to do. Send Claude that one line and nothing else on the screen.
+
+- If Cloud SQL can't load the file, the line gives only the kind of error and a few words of it. Cloud SQL's full message can quote a row of real data, so the script never shows it and keeps none of it. `v1_copy` may then be half filled: don't use it. The opened file is deleted and the locked parts stay. Run `load` again when Claude has read the line; it empties `v1_copy` and starts over.
+- If the window closes while Cloud SQL is loading, Cloud SQL carries on. The opened file is left in the private bucket for it. Open Cloud Shell again and run `load` 10 minutes later. While Cloud SQL is still busy, `load` says so, starts nothing and deletes nothing. Once Cloud SQL has finished, `load` deletes the opened file and starts over.
 
 Each load replaces the copy from the last rehearsal.
+
+For the by-hand AWS steps, `bash rehearsal.sh link` prints the one-time upload line. If a file from an
+earlier upload is still in the bucket, it says so and asks before deleting it. Type `replace` to delete
+that file and get a new line. Anything else keeps the file, and no line is made.
 
 ## Opening the rehearsal site
 
@@ -161,8 +183,11 @@ It lists what it will delete and asks you to type `hicoach-rehearsal`. Anything 
 deletes the site, the database machine with both databases, the bucket, the key pair, the rehearsal
 secrets and the private network. It doesn't touch the test site, the live v2 or anything on AWS.
 
-Google can hold the network's link to Cloud SQL for some days after the machine is gone. If the last
-lines say a network part is "in use", run `destroy` again a week later. The network costs nothing.
+What `destroy` leaves behind:
+
+- **No backup of the data.** The database machine takes no backups while it exists, takes no last backup when it is deleted, and keeps none afterwards (`--no-backup`, `--no-final-backup`, `--no-retain-backups-on-delete`). `destroy` sets the last two again just before it deletes the machine. Those options are in `gcloud` 570.0.0's help; what Google does with them has not been seen on the real project. To check after `destroy`: in the Google Cloud console, Cloud SQL, "Backups" should list nothing for `hicoach-rehearsal` (to confirm on screen).
+- **Perhaps the empty private network, for some days.** Google can hold the network's link to Cloud SQL after the machine is gone. If the last lines say a network part is "in use", run `destroy` again a week later. The network holds no data and costs nothing.
+- **The name `hicoach-rehearsal`.** Google may not let a new database machine take a deleted one's name for about a week (from memory, to confirm on screen).
 
 ## What the rehearsal site is given, and what it is not
 
@@ -205,7 +230,7 @@ its whole run (`backend/app/services/import/v1/run.rb:32`, `quiet.rb:18`). While
 job, sending an email, any web request and any live message stop the run
 (`backend/config/initializers/v1_import_quiet.rb`, lines 11 to 48). The import opens the v1 copy
 read-only and checks that before every read (`backend/app/services/import/v1/source.rb:14` and `27`). On
-top of that, the login it will use, `v1_reader`, is read-only in the database itself.
+top of that, the login it will use, `v1_reader`, has no right in the database itself to change a row.
 
 One thing to know: `v2_rehearsal` is an ordinary Cloud SQL login. The site is given no address for
 `v1_copy`, but the database machine itself doesn't bar that login from connecting to it. Whether it
@@ -213,7 +238,7 @@ could read a table there has not been tried on Cloud SQL.
 
 ## Why it is built this way
 
-- **gpg for the lock.** The file is locked on an AWS machine and opened in Google Cloud Shell, so the tool has to be on both without installing anything. `gpg` comes with Amazon Linux 2023 and with Cloud Shell. The key pair is made so that files are written in the older format every `gpg` from 2017 on can read: without that, a new `gpg` writes a format an older one can't open. Tried on made-up data with gpg 2.4.4. The other choice was `openssl`, which needs two files for one lock and has no built-in check that the file arrived whole.
+- **gpg for the lock.** The file is locked on an AWS machine and opened in Google Cloud Shell, so the tool has to be on both without installing anything. `gpg` comes with Amazon Linux 2023 and with Cloud Shell. The key pair is an `ed25519` key with a `cv25519` half that does the locking, both named outright so that a newer `gpg` can't pick another kind. It is made so that files are written in the older format every `gpg` from 2017 on can read: without that, a new `gpg` writes a format an older one can't open. Tried on made-up data with gpg 2.4.4. The other choice was `openssl`, which needs two files for one lock and has no built-in check that the file arrived whole.
 - **Loading through Cloud SQL's own import.** The database machine has no public address, so nothing in Cloud Shell can connect to it. Cloud SQL can load a file from a bucket by itself, but only a list of database commands, not the compact backup format. So Cloud Shell opens the backup, rewrites it as commands with `pg_restore`, and hands that to Cloud SQL. The other choices were a public address on the machine, which the plan rules out, and a one-off job next to the database, which has more parts that could not be tried from here.
 - **One consequence.** The `pg_restore` in Cloud Shell must be at least as new as the `pg_dump` that made the file. `status` prints its version, and the AWS steps check it before a copy is made.
 
@@ -235,9 +260,13 @@ checked against the help text built into `gcloud` 570.0.0.
 2. How long Cloud Shell waits before it closes an idle window.
 3. That Cloud Shell has `gpg`, `pg_restore`, `curl`, `openssl` and `python3`. `setup` and `load` stop with a plain message if one is missing.
 4. That `gcloud sql users set-password` works on a login made by a database command. If it doesn't, `setup` stops and says so, and `v1_reader` can't sign in at all.
-5. That Cloud SQL's import accepts the file `pg_restore` 16.15 or later writes, and stops at the first error.
+5. That Cloud SQL's import accepts the file `pg_restore` writes, and stops at the first error. From 16.15 on, `pg_restore` adds two lines for another tool (`\restrict` and `\unrestrict`). The script takes those two out before the file goes to Cloud SQL; tried on a made-up backup with `pg_restore` 16.15.
 6. That a site whose traffic all goes into a network with no way out can still start. If it can't, `setup` shows an error at "The rehearsal site" and everything else is made.
 7. That the one-time upload link works with its "only if no file is there" rule. By hand only.
 8. `gcloud run services proxy` in Cloud Shell, and whether the site accepts a sign-in through it.
 9. That deleting the network's link to Cloud SQL works straight after the machine is deleted.
 10. The monthly cost. Billing shows the real figure after the first week.
+11. That Cloud Shell's `gcloud` waits without a limit with `gcloud sql operations wait --timeout=unlimited`, and that a load started with `--async` prints the name of its operation. Both are in `gcloud` 570.0.0's help. The 10-minute limit they replace could not be reproduced on a developer machine.
+12. That Cloud Shell's `gcloud` honours `CLOUDSDK_CORE_DISABLE_FILE_LOGGING`. Tried with `gcloud` 570.0.0 only.
+13. That `--no-final-backup` and `--no-retain-backups-on-delete` are accepted for the smallest machine size, and that Cloud SQL, "Backups" is empty after `destroy`.
+14. The words of Cloud SQL's error when a load fails. The script cuts them down to the error's kind and a few words. Whether what is left is enough to find the cause has not been tried on the real thing.
