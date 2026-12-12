@@ -49,6 +49,8 @@ class AgendaCardView extends StatelessWidget {
                   ? Routes.studentWeeklyRequest(card.id)
                   : card.isLink
                   ? Routes.studentLink(card.id)
+                  : card.isGroupClass
+                  ? Routes.studentClass(card.id)
                   : Routes.studentLesson(card.id),
               extra: card.state,
             )

@@ -59,14 +59,18 @@ class AgendaCard {
   /// "Waiting for Daniel".
   final String? status;
 
-  /// A lesson's, a weekly request's and a lesson link's own pages are the
-  /// ones the app has so far.
-  bool get opensPage => isWeeklyRequest || isLink || kind == 'lesson';
+  /// A lesson's, a weekly request's, a lesson link's and a group class's own
+  /// pages are the ones the app has so far.
+  bool get opensPage =>
+      isWeeklyRequest || isLink || isGroupClass || kind == 'lesson';
 
   bool get isWeeklyRequest => kind == 'weekly_request';
 
   /// A lesson the coach sent: [id] is the link's code.
   bool get isLink => kind == 'lesson_link';
+
+  /// A group class the family has a place in, or is in line for.
+  bool get isGroupClass => kind == 'group_class';
 }
 
 class StudentHome {
@@ -315,6 +319,123 @@ class LessonLinkPage {
 
   /// The chat with the coach on hicoach.app, until the app has its own (A8).
   final String chatUrl;
+}
+
+/// A group class the family is in (`GET /api/v1/student/group_classes/:id`),
+/// as hicoach.app's class page has it: open, joined, waiting, full, started,
+/// taken or cancelled. What it offers says which: only a place that can be
+/// cancelled now is in [learners], and [joinLabel] and [waitLabel] are null
+/// when they aren't offered.
+class GroupClassPage {
+  GroupClassPage.fromJson(Map<String, dynamic> j)
+    : when = jsonString(j, 'when'),
+      title = jsonString(j, 'title'),
+      lines = jsonStrings(j, 'lines'),
+      waits = jsonList(
+        j,
+        'waits',
+        (w) => (
+          learnerId: jsonString(w, 'learner_id'),
+          line: jsonString(w, 'line'),
+          button: jsonString(w, 'button'),
+        ),
+      ),
+      approvals = jsonList(
+        j,
+        'approvals',
+        (a) => (
+          line: jsonString(a, 'line'),
+          button: jsonString(a, 'button'),
+          webUrl: jsonString(a, 'web_url'),
+        ),
+      ),
+      description = jsonOptString(j, 'description'),
+      rows = jsonList(j, 'rows', LessonFact.fromJson),
+      notes = jsonList(
+        j,
+        'notes',
+        (n) => (label: jsonString(n, 'label'), lines: jsonStrings(n, 'lines')),
+      ),
+      learners = jsonList(j, 'learners', ClassLearner.fromJson),
+      joinLabel = jsonOptString(jsonMap(j, 'buttons'), 'join'),
+      waitLabel = jsonOptString(jsonMap(j, 'buttons'), 'wait'),
+      messageLabel = jsonString(jsonMap(j, 'buttons'), 'message'),
+      webUrl = jsonString(j, 'web_url'),
+      chatUrl = jsonString(j, 'chat_url');
+
+  /// "Wed 16 Dec, 8:00 am": the week the card opened, for a weekly class.
+  final String when;
+
+  /// "Your place is booked", or how it stands ("Daniel cancelled this class").
+  final String title;
+  final List<String> lines;
+
+  /// The family's learners in line: "1 person is ahead of Chloe.", and
+  /// "Leave the waiting list".
+  final List<({String learnerId, String line, String button})> waits;
+
+  /// A place whose payment the bank wants approved, on hicoach.app.
+  final List<({String line, String button, String webUrl})> approvals;
+  final String? description;
+  final List<LessonFact> rows;
+  final List<({String label, List<String> lines})> notes;
+  final List<ClassLearner> learners;
+
+  /// "Add to the class": joining happens on hicoach.app for now.
+  final String? joinLabel;
+
+  /// "Join the waiting list", on hicoach.app too.
+  final String? waitLabel;
+
+  /// "Message Daniel".
+  final String messageLabel;
+
+  /// The class on hicoach.app.
+  final String webUrl;
+
+  /// The chat with the coach on hicoach.app, until the app has its own (A8).
+  final String chatUrl;
+}
+
+/// One of the family's learners whose place in a class can be cancelled now,
+/// and what cancelling it asks first.
+class ClassLearner {
+  ClassLearner.fromJson(Map<String, dynamic> j)
+    : id = jsonString(j, 'id'),
+      button = jsonString(j, 'button'),
+      question = jsonString(j, 'question'),
+      note = jsonOptString(j, 'note'),
+      cost = jsonOptString(j, 'cost'),
+      choices = jsonList(
+        j,
+        'choices',
+        (c) => (scope: jsonString(c, 'scope'), label: jsonString(c, 'label')),
+      ),
+      keep = jsonString(j, 'keep'),
+      line = jsonString(j, 'line');
+
+  /// Sent back as `learner_id`.
+  final String id;
+
+  /// "Cancel Chloe's place".
+  final String button;
+
+  /// "Cancel Chloe's place in this class?"
+  final String question;
+  final String? note;
+
+  /// What cancelling now costs; null while it is free.
+  final String? cost;
+
+  /// "Yes, cancel the place", or for a weekly class "Just this class" and
+  /// "The entire series"; [scope] goes back as it came.
+  final List<({String scope, String label})> choices;
+
+  /// "Keep the place".
+  final String keep;
+
+  /// "You aren't charged for cancelling. Daniel is told."
+  final String line;
 }
 
 class LessonFact {

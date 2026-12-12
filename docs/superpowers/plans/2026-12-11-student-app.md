@@ -235,3 +235,12 @@ goes back to Joshua, with the website's page as the way out.
   with its notices, now kept in `GroupClasses::Leave#notice` and `GroupClasses::WaitingList::LEFT_NOTICE`. Each
   sent twice answers as the first time and charges and tells nothing more. Paying monthly is left out. Choices
   are in the spec under "Group classes", "The app's class page". Next: the class's screen in the app.
+- 12 Dec 2026: A7, a group class's screen in the app, at `/my/classes/:id`. A `group_class` card on Home and
+  Lessons (booked or on the waiting list) opens it. It shows the API's words in hicoach.app's order: how the
+  class stands, each place in line with "Leave the waiting list", a payment the bank wants approved (opens
+  hicoach.app), the description, rows and notes, "Add to the class" or "Join the waiting list" (open
+  hicoach.app), and at the bottom "Message Daniel" with "Cancel Chloe's place" for each place that can be
+  cancelled. Cancelling asks in a sheet with the API's question, cost and choices, sends once, says the notice,
+  reads Home and Lessons again, and shows the class as it now reads or goes back when it is no longer the
+  family's. Leaving the line sends at once, as hicoach.app does. A refusal says the server's sentence and reads
+  the class again. Not yet: buying a package, joining a class in the app and accepting in the app (after A5).

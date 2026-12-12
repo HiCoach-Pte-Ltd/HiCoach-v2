@@ -579,10 +579,19 @@ class StudentFact extends ConsumerWidget {
 
 /// "From Daniel", and what Daniel wrote.
 class StudentNote extends StatelessWidget {
-  const StudentNote({super.key, required this.label, required this.text});
+  StudentNote({super.key, required this.label, required String text})
+    : lines = [text];
+
+  /// A note of several sentences, each its own paragraph ("What each
+  /// student pays" on a class's page).
+  const StudentNote.lines({
+    super.key,
+    required this.label,
+    required this.lines,
+  });
 
   final String label;
-  final String text;
+  final List<String> lines;
 
   @override
   Widget build(BuildContext context) {
@@ -599,7 +608,14 @@ class StudentNote extends StatelessWidget {
           spacing: 2,
           children: [
             Text(label, style: HiCoachText.label.copyWith(color: c.grey)),
-            Text(text, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+            for (final (i, line) in lines.indexed)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : HiCoachShape.space8),
+                child: Text(
+                  line,
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
+              ),
           ],
         ),
       ),

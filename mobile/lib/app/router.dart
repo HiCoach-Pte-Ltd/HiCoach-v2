@@ -8,6 +8,7 @@ import '../features/students/students_screen.dart';
 import '../features/student_side/student_booking_screen.dart';
 import '../features/student_side/student_home_screen.dart';
 import '../features/student_side/student_lesson_screen.dart';
+import '../features/student_side/student_class_screen.dart';
 import '../features/student_side/student_link_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_models.dart' show CardState;
@@ -96,6 +97,10 @@ abstract final class Routes {
   /// A lesson the coach sent, by its link's code. Opened with `push`, as a
   /// lesson's.
   static String studentLink(String code) => '/my/links/$code';
+
+  /// A group class the family is in, from its card on Home or Lessons.
+  /// Opened with `push`, as a lesson's. [groupClass] is the coach's screen.
+  static String studentClass(String id) => '/my/classes/$id';
 
   /// Asking the coach to move a lesson, from its page.
   static String studentMove(String id) => '/my/lessons/$id/move';
@@ -422,6 +427,11 @@ GoRouter buildRouter({
         path: '/my/links/:code',
         builder: (_, state) =>
             StudentLinkScreen(code: state.pathParameters['code']!),
+      ),
+      GoRoute(
+        path: '/my/classes/:id',
+        builder: (_, state) =>
+            StudentClassScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/my/lessons/:id/move',

@@ -124,6 +124,58 @@ class LessonLinkController extends AsyncNotifier<LessonLinkPage> {
   }
 }
 
+/// A group class the family is in, by its id.
+final groupClassProvider = AsyncNotifierProvider.autoDispose
+    .family<GroupClassController, GroupClassPage, String>(
+      GroupClassController.new,
+      retry: (_, _) => null,
+    );
+
+class GroupClassController extends AsyncNotifier<GroupClassPage> {
+  GroupClassController(this.id);
+
+  final String id;
+
+  String get _path => '/api/v1/student/group_classes/$id';
+
+  @override
+  Future<GroupClassPage> build() async =>
+      GroupClassPage.fromJson(await ref.watch(apiClientProvider).get(_path));
+
+  /// Cancels [learnerId]'s place, for [scope] (`this_class` or `every_week`).
+  Future<({String notice, bool gone})> leave(String learnerId, String scope) =>
+      _send('leave', {'learner_id': learnerId, 'scope': scope});
+
+  /// Takes [learnerId] off the waiting list.
+  Future<({String notice, bool gone})> stopWaiting(String learnerId) =>
+      _send('stop_waiting', {'learner_id': learnerId});
+
+  /// Sends a change and gives the API's notice; [gone] when this login can't
+  /// read the class any more. Otherwise the page shows as it now reads. Sent
+  /// twice, the API answers as the first time. Home and Lessons are read
+  /// again. Throws the API's refusal; the page stays as it was.
+  Future<({String notice, bool gone})> _send(
+    String action,
+    Map<String, dynamic> body,
+  ) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$_path/$action', body: body);
+    final notice = jsonString(json, 'notice');
+    final page = switch (jsonOptMap(json, 'group_class')) {
+      final p? => GroupClassPage.fromJson(p),
+      null => null,
+    };
+    if (!ref.mounted) return (notice: notice, gone: page == null);
+    if (page != null) state = AsyncData(page);
+    ref
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider)
+      ..invalidate(pastLessonsProvider);
+    return (notice: notice, gone: page == null);
+  }
+}
+
 /// The cancel sheet of lesson [id], for [scope] (null asks which first).
 final cancelSheetProvider = FutureProvider.autoDispose
     .family<CancelSheet, ({String id, String? scope})>(
