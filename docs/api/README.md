@@ -313,6 +313,13 @@ The same services and sentences as hicoach.app's lesson page (spec, "Student sid
 
 There is no skipping one week of a weekly lesson as the student: "this and all future lessons" is the `all_later` scope of cancelling and moving, as on hicoach.app.
 
+### A weekly request: /api/v1/student/weekly_requests/:id
+
+A weekly request the coach hasn't answered has no lesson, so it has a page of its own, hicoach.app's `/home/requests/:id` (`Student::WeeklyRequestPage`, every sentence as it writes it). It is the Home card of kind `weekly_request`'s `id`. Only the login that asked, or a parent of the child it is for, can read or take it back; anyone else, a coach, an id that is no request and a request that became a group class get `404 not_found`; signed out is `401`.
+
+- `GET /api/v1/student/weekly_requests/:id`: `200` shaped like a lesson's page (`id`, `status`: "Waiting for Daniel", "Booked" or "Not booked", `booked`, `when`: "Wednesdays at 7:00 am", `title`, `who`, `coach` with `slug` for the chat, `alerts` (always empty), `lines` (the intro sentence), `rows` (`label`, `value`, `maps_url` always `null`), `notes` ("From you")), with `buttons` holding only `take_back` ("Take back request", or `null` once it isn't waiting). Example: [`examples/student_weekly_request.json`](examples/student_weekly_request.json). An accepted, declined or taken back request still reads.
+- `POST /api/v1/student/weekly_requests/:id/take_back`: takes the whole request back (`Requests::TakeBack`, as hicoach.app does). `200` `{"notice": "You took your request back. Nothing is charged.", "weekly_request": {the page as it now reads}}`. Error: `409 not_waiting` (answered, lapsed or taken back already; changes nothing).
+
 ### Booking: /api/v1/student/coaches/:slug/booking
 
 Asking a coach for lessons (piece A6), with the services and words of hicoach.app's booking page (spec, "The length of a booked lesson", "A custom time" and "Simpler booking screens", 11 Dec 2026). `:slug` is the coach's address (`slug` on Home's coaches; an old address works too). `404 not_found` for an address that is no coach's, and for the login's own. Show every word and amount as given: the app works out no price, hold or sentence. The custom time and the details step are each counted on their own 30 requests a minute, so trying times never stops the booking.

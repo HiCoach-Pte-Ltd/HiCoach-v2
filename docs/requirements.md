@@ -1873,6 +1873,12 @@ The phone app's booking screens (built 12 Dec 2026; Recommended: Claude's choice
 - After sending: the server's sentence shows at the bottom of the screen, and the app opens Lessons, then the lesson's page when the answer names one lesson.
 - A refusal that needs a card, or a lesson paid, and a bank that wants to approve the hold, open hicoach.app straight away. When the screen says a card is needed, it is read again when the student comes back to the app, and pulling down reads it again.
 
+The phone app's weekly request page (the server's part built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
+
+- The app is given a weekly request's page by the API, with the same words as hicoach.app's page (where that page says "Your lessons", the app says "the Lessons tab"), and taking the request back works the same. Only the person who asked, or a parent of the child it is for, can open it.
+- The page is laid out like a lesson's page, so the app can show it the same way: the day and length are at the top and not said again below. One that is answered or taken back still opens, saying "Booked" or "Not booked", with no button.
+- A request that became a group class is not found in the app, as a lesson that did.
+
 The phone app's custom time (built 12 Dec 2026; Recommended: Claude's choice (12 Dec 2026), for Joshua to change):
 
 - "Custom time" is an outlined button under the starts, as on hicoach.app, shown while the coach takes custom times. It opens on the day shown and the length picked, as hicoach.app's page does.

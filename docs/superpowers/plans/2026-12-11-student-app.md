@@ -201,3 +201,7 @@ goes back to Joshua, with the website's page as the way out.
   `minutes`. Custom times switched off meanwhile goes back to the times, read again; a time gone or
   unreadable when sending goes back to the custom time. Choices are in the spec under "Simpler booking
   screens". Next: the weekly request's own page, then A5.
+- 12 Dec 2026: the weekly request's page: the API. `GET /api/v1/student/weekly_requests/:id` gives hicoach.app's
+  page (same words) shaped like a lesson's page, and `POST .../take_back` takes the whole request back, as
+  hicoach.app does. Only the person who asked or a parent of the child can read it. Not yet: the screen in
+  the app (the Home card of kind `weekly_request` already carries the id).
