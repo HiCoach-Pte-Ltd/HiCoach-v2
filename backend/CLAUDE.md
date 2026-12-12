@@ -47,6 +47,11 @@ Read the root `CLAUDE.md` first; its rules apply here too.
 - Money is integer cents in SGD.
 - Every service has tests covering the rules in `docs/requirements.md`, including the
   edge cases listed there (rain, no-shows, short-notice bookings, failed holds).
+- Tests must not mix the real clock with the sample time (`travel_to(t("2026-12-12 08:45"))`). Set-up
+  that is later compared or ordered by time (records made, moved or counted) goes inside `travel_to`, and
+  new records are found by their ids, not by `order(:created_at).last`, because fixtures carry the real time.
+- The suite was checked at other dates by moving the clock back 3 days and forward 12 hours, 40 days and
+  400 days; all of it passes at each, so a new failure that only shows on some date is a test mixing clocks.
 - Keys and passwords come from environment variables / Secret Manager, never from
   files committed to the repo. Rails encrypted credentials (credentials.yml.enc and
   master.key) are not used; production reads SECRET_KEY_BASE from Secret Manager.
