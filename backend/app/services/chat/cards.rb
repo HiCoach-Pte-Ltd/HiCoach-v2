@@ -5,7 +5,8 @@ module Chat
   #   lines        what sits under the title: the lesson's time, place and price, or the page's address
   #   status       a lesson card's state: "open" (the student can still confirm), "confirmed" or
   #                "closed"; nil on a booking page card
-  #   status_line  "Waiting for Lisa to confirm", "Confirmed" or "No longer open"; nil when the
+  #   status_line  "Waiting for Lisa to confirm", "Confirmed", "Declined" (the student declined it, status
+  #                "closed") or "No longer open"; nil when the
   #                reader is the one to confirm (they get the button) and on a booking page card
   #   lesson_id    the lesson the coach's app opens from the card (the coach's side only)
   #   url          the lesson link, where the student confirms, or the booking page
@@ -37,7 +38,7 @@ module Chat
       status = status_of(page.state)
       { kind: "lesson", title: Coach::LessonDetailLines.title(lesson),
         lines: [ page.when_line, place(link, lesson, conversation, viewer), page.price_line ].compact,
-        status: status, status_line: status_line(status, conversation, viewer),
+        status: status, status_line: (page.state == :declined ? "Declined" : status_line(status, conversation, viewer)),
         lesson_id: (lesson.id if viewer == "coach"), url: link.url }
     end
 

@@ -33,6 +33,18 @@ module Admin
       assert_equal [ 1, 1, 40 * 60 ], [ cancellations.count, cancellations.answered, cancellations.typical ]
     end
 
+    test "links: a declined link counts as answered" do
+      CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+      params = ActionController::Parameters.new(student: { new: true },
+                                                starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: false,
+                                                place_chosen_by: "coach", location_name: "Condo court", court_booker: "student")
+      link = travel_to(t("2026-12-12 11:00")) { LessonLinks::Create.new(coach, params, now: Time.current).call }
+      travel_to(t("2026-12-12 11:30")) { LessonLinks::Decline.new(link, users(:lisa), now: Time.current).call }
+
+      links = ResponseTimes.new(now: t("2026-12-14 12:00")).overall[:links]
+      assert_equal [ 1, 1, 30 * 60, 0 ], [ links.count, links.answered, links.typical, links.missed ]
+    end
+
     test "nothing yet" do
       figure = ResponseTimes.new(now: t("2026-12-14 12:00")).overall[:links]
       assert_equal [ 0, nil, 0 ], [ figure.count, figure.typical, figure.missed_share ]

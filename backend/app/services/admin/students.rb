@@ -7,7 +7,7 @@ module Admin
     LIST_SIZE = 100
     PAST_SHOWN = 20
     # Lessons cancelled before they were ever booked: they count neither as booked nor as cancelled.
-    NEVER_BOOKED = %w[request_withdrawn no_answer_from_coach no_answer_from_student another_booking_accepted].freeze
+    NEVER_BOOKED = %w[request_withdrawn no_answer_from_coach no_answer_from_student another_booking_accepted link_declined].freeze
     # Cancellations that were the student's own choice.
     BY_STUDENT = %w[student student_holiday].freeze
 

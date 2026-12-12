@@ -18,7 +18,7 @@ module Coach
                 "coach" => "You cancelled or were away", "card" => "Card couldn't be held",
                 "waived" => "Late cancellation you waived" }.freeze
     # Cancellation reasons of a booking that was never agreed.
-    NEVER_BOOKED = %w[no_answer_from_coach no_answer_from_student another_booking_accepted request_withdrawn].freeze
+    NEVER_BOOKED = %w[no_answer_from_coach no_answer_from_student another_booking_accepted request_withdrawn link_declined].freeze
     WEEK_REASONS = { "holiday" => "coach", "coach" => "coach", "student_holiday" => "holiday" }.freeze
 
     # starts_at: the lesson's time, in Singapore time. lesson_id: nil for a week left out before its

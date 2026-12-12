@@ -37,6 +37,9 @@
       </div>
     <% end %>
   <% end %>
+  <% if state == :waiting %>
+    <p class="web-hint"><%= @page.hold_line %></p>
+  <% end %>
 
   <% if state == :waiting %>
     <% if current_user && !@page.stopped? && !@page.owes? && (@page.place_search? || @page.picked_place) %>
@@ -56,7 +59,7 @@
         <% if flash[:confirm_error] %>
           <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
         <% end %>
-        <a class="web-button" href="<%= @page.card_page %>">Add a card to confirm</a>
+        <a class="web-button" href="<%= @page.card_page %>"><%= @page.add_card_button %></a>
         <p class="web-hint web-center">Lessons are paid by card. Nothing is taken when you add it.</p>
       </div>
     <% elsif current_user %>
@@ -104,8 +107,14 @@
         <p class="web-hint web-center"><%= @page.payment_line %></p>
       <% end %>
     <% else %>
-      <%= render "web/shared/sign_in", heading: "Sign in to confirm", return_to: request.path %>
+      <%= render "web/shared/sign_in", heading: @page.sign_in_heading, return_to: request.path %>
     <% end %>
+    <%# Quieter than accepting; its own page asks once first, as cancelling a lesson does. %>
+    <a class="web-button web-button-secondary" href="<%= @page.decline_path %>"><%= LessonLinks::Page::DECLINE_BUTTON %></a>
+  <% end %>
+
+  <% if state == :declined && @page.declined_by_viewer? %>
+    <a class="web-button" href="<%= @page.chat_path %>"><%= @page.message_label %></a>
   <% end %>
 
   <% if state == :other_account %>
@@ -124,7 +133,7 @@
     <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
   <% end %>
 
-  <% unless current_user && current_user.id == @link.coach_profile.user_id %>
-    <p class="web-center web-message-coach"><a class="web-chat-page" href="/chat/<%= @link.coach_profile.slug %>">Message <%= @page.coach_first_name %></a></p>
+  <% unless (current_user && current_user.id == @link.coach_profile.user_id) || @page.declined_by_viewer? %>
+    <p class="web-center web-message-coach"><a class="web-chat-page" href="<%= @page.chat_path %>"><%= @page.message_label %></a></p>
   <% end %>
 </section>

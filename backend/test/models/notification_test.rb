@@ -5,7 +5,7 @@ class NotificationTest < ActiveSupport::TestCase
     assert_equal %w[booking_accepted booking_declined time_taken request_expired series_accepted series_declined week_skipped
                     reschedule_proposed reschedule_accepted reschedule_declined lesson_cancelled_by_coach coach_holiday
                     cancellation_waived reschedule_withdrawn weather_reported weather_waived reschedule_lapsed
-                    coach_holiday_removed coach_holiday_changed link_confirmed link_taken class_joined class_taken
+                    coach_holiday_removed coach_holiday_changed link_confirmed link_taken link_declined class_joined class_taken
                     class_left class_cancelled class_too_few class_place_lost class_needs_approval class_unpaid
                     class_late_charge class_place_taken class_weather_stopped class_place_given class_place_missed class_wait_ended class_month_unpaid class_month_lost
                     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings price_rise_kept lesson_hold_failed lesson_unpaid

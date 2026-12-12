@@ -26,7 +26,7 @@ class WebWhatsappNumberTest < ActionDispatch::IntegrationTest
   test "signed out, the page shows the lesson as before" do
     at_sample_time { get path }
     assert_response :ok
-    assert_includes response.body, "Sign in to confirm"
+    assert_includes response.body, "Sign in to accept"
     refute_includes response.body, "Your WhatsApp number"
   end
 
@@ -36,7 +36,7 @@ class WebWhatsappNumberTest < ActionDispatch::IntegrationTest
       get path
       assert_response :ok
       assert_includes response.body, "Your WhatsApp number"
-      refute_includes response.body, "Confirm lesson"
+      refute_includes response.body, ">Accept</button>"
 
       # Confirming without it goes nowhere.
       post "#{path}/confirm"
@@ -46,7 +46,7 @@ class WebWhatsappNumberTest < ActionDispatch::IntegrationTest
       post "/account/whatsapp_number", params: { whatsapp_number: "9123 4567", return_to: path }
       assert_redirected_to path
       get path
-      assert_includes response.body, "Confirm lesson"
+      assert_includes response.body, ">Accept</button>"
     end
     assert_equal "+6591234567", users(:lisa).reload.whatsapp_number
   end
