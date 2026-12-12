@@ -227,3 +227,11 @@ goes back to Joshua, with the website's page as the way out.
   server's sentence and reads the link again. "Message Daniel" opens the chat on hicoach.app (`chat_url`, new)
   until A8. The API now answers a decline sent again by the one who declined as it did the first time. Not
   yet: accepting in the app (after A5), buying a package and joining or leaving a group class.
+- 12 Dec 2026: A7, a group class's page: the server. `GET /api/v1/student/group_classes/:id` gives hicoach.app's
+  class page (`GroupClasses::Page`, same words) for the class a `group_class` card opens, through
+  `Student::App::ClassScreen`: the rows, what each student pays, who of the family has a place with the question
+  "Cancel" asks, where each stands on the waiting list, and the website's words for joining, which opens
+  hicoach.app. `POST .../leave` and `POST .../stop_waiting` give up a place and leave the line as hicoach.app does,
+  with its notices, now kept in `GroupClasses::Leave#notice` and `GroupClasses::WaitingList::LEFT_NOTICE`. Each
+  sent twice answers as the first time and charges and tells nothing more. Paying monthly is left out. Choices
+  are in the spec under "Group classes", "The app's class page". Next: the class's screen in the app.

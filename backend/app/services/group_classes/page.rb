@@ -105,6 +105,9 @@ module GroupClasses
       learners.filter_map { |learner| my_learner(learner, my_places.find { _1.learner_id == learner.id }) }
     end
 
+    # The pop-up's way out, which closes it.
+    def keep_button(learner) = learner.starter ? "Keep the class" : "Keep the place"
+
     # Under the choices in the pop-up.
     def leave_line(learner)
       return "#{learner.cost ? 'Nobody else pays.' : 'Nobody is charged.'} #{coach_first_name} and everyone in the class are told." if learner.starter
@@ -185,6 +188,10 @@ module GroupClasses
                    button: own?(wait) ? "Leave the waiting list" : "Take #{Copy.first_name(wait.learner.name)} off the waiting list")
       end
     end
+
+    WAIT_BUTTON = "Join the waiting list".freeze
+    # The same for someone in the class or in line already.
+    WAIT_OTHERS_BUTTON = "Add someone else to the waiting list".freeze
 
     # Whether the waiting list can be joined: the class is full, and places are still given.
     def can_wait?

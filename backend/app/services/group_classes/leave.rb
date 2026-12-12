@@ -48,7 +48,44 @@ module GroupClasses
       end
     end
 
+    # The places this login's family gave up already, as call would give them up now, or nil: so the same
+    # leave sent twice (the app on a bad connection) can answer as the first did, with nothing more charged
+    # or told. For every_week, only once the learner no longer comes every week. A place lost because its
+    # payment couldn't be held wasn't given up.
+    def given_up
+      return unless SCOPES.include?(@scope) && (@series || @scope == "this_class")
+
+      gone = GroupClassPlace.where(id: Family.places(@user).select(:id), learner_id: @learner_id, status: "cancelled", cancelled_reason: nil)
+                            .where.not(cancelled_at: nil)
+      return unless gone.exists?(group_class_id: @class.id)
+      return gone.where(group_class: @class).to_a if @scope == "this_class"
+      return if @series.members.confirmed.where(id: Family.members(@user).select(:id)).exists?(learner_id: @learner_id)
+
+      gone.where(group_class: @series.group_classes.where(starts_at: @class.starts_at..)).to_a
+    end
+
+    # What the student is told once it is done, on hicoach.app and in the app: "The place is cancelled. Daniel
+    # has been told." left: the places call gave up. stopped_monthly: the learner stopped paying monthly
+    # (hicoach.app only; monthly payments are to be taken out).
+    def notice(left, stopped_monthly: false)
+      what =
+        if @learner_id == @class.started_by_id then started_class_notice(left)
+        elsif stopped_monthly then "The monthly payments have stopped."
+        elsif @scope == "every_week" then "The entire series is cancelled."
+        else "The place is cancelled."
+        end
+      "#{what} #{Copy.first_name(@coach.user.name)} has been told."
+    end
+
     private
+
+    # The student who started the class cancelled it. A weekly class's page then shows another week, so what
+    # this one costs is said here.
+    def started_class_notice(left)
+      what = @scope == "every_week" ? "The entire series is" : "The class on #{Copy.day(@class.starts_at)} is"
+      cents = left.filter_map(&:late_charge_cents).sum
+      "#{what} cancelled for everyone.#{" It was late, so #{Copy.money(cents)} is paid for the place." if cents.positive?}"
+    end
 
     # The places given up now, if any: those after the last day paid for.
     def stop(member)

@@ -29,7 +29,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
 | Slice 5: packages and credits | Mostly built. Credit that arrives after booking is reserved at once for the lessons already booked (built 12 Dec) | PayNow; buying from the booking page; a coach who leaves; turning auto-renew on and off in the app (it is on hicoach.app) |
 | Slice 6: coach set-up | Built | The six coach tags, with slice 11 |
-| Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, with the custom time (merged and tried on the test site 12 Dec). The weekly request's page in the app built 12 Dec. Declining a lesson the coach sent built 12 Dec on the server and hicoach.app, and its screen in the app 12 Dec (Accept still opens hicoach.app) | The student app's pieces A5 and A7 to A10 (A7 still has buying a package, a group class, and accepting in the app), then links that open the app |
+| Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, with the custom time (merged and tried on the test site 12 Dec). The weekly request's page in the app built 12 Dec. Declining a lesson the coach sent built 12 Dec on the server and hicoach.app, and its screen in the app 12 Dec (Accept still opens hicoach.app). A group class's page for the app, with cancelling a place and leaving the waiting list, built on the server 12 Dec (joining still opens hicoach.app) | The student app's pieces A5 and A7 to A10 (A7 still has buying a package, the group class's screen in the app, and accepting and joining in the app), then links that open the app |
 | Slice 8: notifications | Part built | Built: the pop-up inside the app, urgent reminders by email, price rises by email. Left: everything that reaches a closed phone |
 | Slice 9: calendars | Google built | Apple Calendar through the phone |
 | Slice 10: chat | Built for coaches and on hicoach.app | The student's chat in the app (A8) |
@@ -159,7 +159,8 @@ Smaller, found while building:
 - **Slice 5:** PayNow at the package checkout; buying a package from the coach's booking page; a coach who
   leaves or is removed, with students' unused credit paid back.
 - **Slice 7, the student app** (`docs/superpowers/plans/2026-12-11-student-app.md`), in order: A5 the
-  card; A6 booking; A7 what the coach sends; A8 messages; A9 Account; A10 when something goes wrong. Then
+  card; A6 booking; A7 what the coach sends (a group class's page is built on the server, 12 Dec, and its
+  screen is next); A8 messages; A9 Account; A10 when something goes wrong. Then
   links that open the app, and Android's install referrer.
 - **Slice 8:** push notifications, the alarm when the app is closed (on silent it shows with no sound), the
   reminder schedule, the coach's daily briefing, the student's lesson reminder, and the settings screen.
@@ -486,7 +487,7 @@ hicoach.app come first, in seven pieces, and the app's student screens follow. T
 to 6, are built (11 Dec 2026). Next are the app's student screens, in ten pieces that start with
 drawings for Joshua to agree: `docs/superpowers/plans/2026-12-11-student-app.md`. The drawings are
 agreed, and signing in to either side, Home, Lessons and a lesson's page are built (11 Dec 2026).
-Changing a lesson, booking, the weekly request's page and the screen for a lesson the coach sends are built too (12 Dec 2026). What is left of the app is in "Where things stand". Piece 7, links that open the app, comes after them.
+Changing a lesson, booking, the weekly request's page and the screen for a lesson the coach sends are built too (12 Dec 2026), and so is the server part of a group class's page, whose screen is next. What is left of the app is in "Where things stand". Piece 7, links that open the app, comes after them.
 
 The student's "my coach" home; booking from the booking page, several lessons in one go, for me or a
 child; parent accounts and children; the student rescheduling and cancelling, with the early-cancel

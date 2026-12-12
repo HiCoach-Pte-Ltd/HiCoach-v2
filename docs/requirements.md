@@ -1137,6 +1137,15 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
     - A student who stops keeps the place to the end of the month that is paid for. If the month isn't paid for, they leave at once.
     - What isn't automatic yet: nothing lets a student report that the coach didn't come to a group class, and a card payment that a student disputes with their bank is handled by HiCoach's staff by hand, as for a package.
 
+The app's class page, its server part built 12 Dec 2026 (Recommended: Claude's choice, 12 Dec 2026, where the rules above are silent):
+
+- A group class card on Home and Lessons opens that class's page in the app, for that week of a weekly class. It shows what hicoach.app's class page shows, in its words: how it stands, the rows, what each student pays, the fewest students it needs, what students need first, until when cancelling is free, what a late cancel costs and why a class was cancelled.
+- Who can open it: the family with a place in it, one being paid for or given from the waiting list, or one cancelled late and still paid for; a family that comes every week to the weekly class; and a family on its waiting list. Anyone else, the coach included, and a login the class is hidden from, is told it isn't there.
+- Each learner with a place has "Cancel Chloe's place", and it asks what hicoach.app's pop-up asks, with the same choices and what a late cancel costs. A later week of a weekly class can be cancelled from its own page in the app.
+- Each learner in line says where they stand, with "Leave the waiting list".
+- Joining, joining the waiting list, "Bring a friend" and approving a payment with the bank open hicoach.app until the app has the card (piece A5). Paying monthly isn't shown or offered, and a learner who pays monthly cancels on hicoach.app.
+- Cancelling or leaving the line sent twice answers as the first time did, and nothing more is charged or told to the coach.
+
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026
 
 Joshua's feedback on the coach's Home and lesson screens. What he asked for is marked Decided. The details Claude filled in are marked Recommended and wait for his yes. Nothing in it is still open (decisions 15 to 19 are answered). His answers of the same day are built in.

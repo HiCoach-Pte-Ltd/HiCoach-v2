@@ -12,7 +12,7 @@
   <% end %>
   <h1 class="web-title"><%= @page.title %></h1>
   <% if flash[:left_notice] %>
-    <p class="web-notice" role="status"><%= flash[:left_notice] %> <%= @page.coach_first_name %> has been told.</p>
+    <p class="web-notice" role="status"><%= flash[:left_notice] %></p>
   <% end %>
   <% if flash[:wait_notice] %>
     <p class="web-notice" role="status"><%= flash[:wait_notice] %></p>
@@ -170,7 +170,7 @@
       <%= render "wait" %>
     <% else %>
       <details class="web-more" <%= "open" if flash[:join_error] %>>
-        <summary>Add someone else to the waiting list</summary>
+        <summary><%= GroupClasses::Page::WAIT_OTHERS_BUTTON %></summary>
         <%= render "wait" %>
       </details>
     <% end %>
@@ -213,7 +213,7 @@
               <button type="submit" name="scope" value="<%= scope %>" class="web-button <%= "web-button-secondary" unless i.zero? %>"><%= label %></button>
             <% end %>
           <% end %>
-          <button type="button" class="web-link-button web-popover-close" popovertarget="leave-<%= learner.id %>" popovertargetaction="hide"><%= learner.starter ? "Keep the class" : "Keep the place" %></button>
+          <button type="button" class="web-link-button web-popover-close" popovertarget="leave-<%= learner.id %>" popovertargetaction="hide"><%= @page.keep_button(learner) %></button>
           <p class="web-hint web-center"><%= @page.leave_line(learner) %></p>
         </div>
       <% end %>

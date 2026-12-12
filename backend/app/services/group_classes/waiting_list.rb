@@ -10,6 +10,22 @@ module GroupClasses
 
     def self.waits(group_class) = GroupClassWait.waiting.for_class(group_class)
 
+    # What "Leave the waiting list" tells the student, on hicoach.app and in the app.
+    LEFT_NOTICE = "The place in line is given up.".freeze
+
+    # Takes one of this login's learners (Family) off the class's list. Whether they were in line.
+    def self.leave(group_class, user, learner_id, now:)
+      CoachLock.with(group_class.coach_profile) do
+        waits(group_class).where(id: Family.waits(user).select(:id)).where(learner_id: learner_id.to_s).finish!("left", now: now)
+      end.positive?
+    end
+
+    # Whether that learner of this login's family left the class's list already: after leave found them not in
+    # line, it was sent twice.
+    def self.left?(group_class, user, learner_id)
+      GroupClassWait.for_class(group_class).exists?(id: Family.waits(user).select(:id), learner_id: learner_id.to_s, status: "left")
+    end
+
     # Whether a place in this class can still be given to someone in line.
     def self.gives?(group_class, now) = group_class.status == "open" && now <= group_class.starts_at - CLOSES_BEFORE
 
