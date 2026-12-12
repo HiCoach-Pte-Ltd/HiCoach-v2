@@ -258,6 +258,33 @@ void main() {
     });
   });
 
+  testPhone('with no card saved, the card page opens and the times stay', (
+    t,
+  ) async {
+    final sharing = _FakeSharing();
+    const url = 'https://hicoach.app/account/card?return_to=/home/weeks/w1';
+    await _open(
+      t,
+      _app(
+        sharing: sharing,
+        reply: (o) => o.method == 'POST' && o.path == _week
+            ? jsonReply(409, {
+                'error': {
+                  'code': 'card_needed',
+                  'message': 'Add a card to book.',
+                  'web_url': url,
+                },
+              })
+            : null,
+      ),
+    );
+    await _tap(t, _time('Sun 13 Dec, 7:00 am'));
+    await _tap(t, _ask);
+    expect(sharing.opened, [Uri.parse(url)]);
+    expect(find.text('Add a card to book.'), findsOneWidget);
+    expect(_time('Sun 13 Dec, 7:00 am, chosen'), findsOneWidget);
+  });
+
   testPhone('a hold the bank wants approved opens its page', (t) async {
     final sharing = _FakeSharing();
     const url = 'https://hicoach.app/account/pay/$_lessonId';

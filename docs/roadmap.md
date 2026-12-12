@@ -482,7 +482,7 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - A time in "Suggested" and on its own day shows as picked in both places and is sent once.
   - A refusal about the times shows under the times, one about the note under the note, the rest above the button; the screen scrolls to it. What was ticked and typed stays; after "No longer free" the times are read again and only the ones gone are unticked.
   - "Can't be picked for that week any more", on opening or on asking (also a second ask after one that worked), shows the server's sentence at the bottom of the screen and goes back to Lessons, read again, as a lesson that is gone does.
-  - After asking: the server's notice at the bottom of the screen, then the request's lesson page over Lessons; when the bank wants to approve the hold, its page on hicoach.app opens, as after booking.
+  - After asking: the server's notice at the bottom of the screen, then the request's lesson page over Lessons; when the bank wants to approve the hold, its page on hicoach.app opens, as after booking. With no card saved (or a payment owed), hicoach.app's card page opens and comes back to the week.
   - With no free time, "Message Daniel" is the main button and opens the app's chat with the coach.
 - 12 Dec 2026: the student pages' look, piece 1 (the tabs, Home, Lessons, Messages, Account). Each is Recommended: Claude's choice, where the drawings and the spec did not settle it.
   - The tabs sit at the bottom below 720px wide and beside the logo from 720px. "Signed in as" shows from 960px; on a phone, signing out is on Account.

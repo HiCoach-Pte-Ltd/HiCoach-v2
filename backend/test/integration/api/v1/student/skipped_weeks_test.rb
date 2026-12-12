@@ -206,6 +206,7 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     with_payments do
       ask(times.first(1))
       assert_equal [ 409, "card_needed" ], [ response.status, error.first ]
+      assert_equal WebAddress.url("account/card?return_to=/home/weeks/#{boxing_day.id}"), body.dig("error", "web_url")
     end
     daniel.user.update!(switched_off_at: Time.current)
     ask(times.first(1))

@@ -133,6 +133,15 @@ class _StudentSkippedWeekScreenState
         ref.invalidate(skippedWeekProvider(widget.id));
       }
       if (at != _At.send) _showRefusal();
+      // hicoach.app's card page, coming back to this week, as booking opens
+      // it until the app has its own (piece A5).
+      if (e is ApiError &&
+          const {'card_needed', 'payment_owed'}.contains(code)) {
+        if (Uri.tryParse(e.details['web_url'] as String? ?? '') case final uri?
+            when uri.hasScheme) {
+          ref.read(sharingProvider).open(uri);
+        }
+      }
     }
   }
 
