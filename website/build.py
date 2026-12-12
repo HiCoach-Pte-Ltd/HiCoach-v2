@@ -14,6 +14,10 @@ OUT = os.path.join(HERE, 'public')
 APP_STORE = 'https://apps.apple.com/sg/app/hicoach/id6743620828'
 PLAY = 'https://play.google.com/store/apps/details?id=com.app.hiCoach'
 EMAIL = 'hello@hicoach.app'
+COACH_APP = 'https://coach.hicoach.app'
+# Where students and parents sign in. Until v2 opens this is the test site; then it is /home on hicoach.app
+# itself (README, "When the backend is on Cloud Run"). The header in public/index.html carries the same address.
+STUDENT_SIGN_IN = 'https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/home'
 
 with open(os.path.join(OUT, 'index.html'), encoding='utf-8') as f:
     HOME = f.read()
@@ -285,6 +289,27 @@ get = f'''{head('Get the HiCoach app', 'The coach app is on the App Store and Go
   </script>'''
 page('get.html', 'Get the HiCoach app: App Store and Google Play',
      'Download HiCoach, the business app for sports coaches, from the App Store or Google Play.', get)
+
+# ---------------------------------------------------------------- Sign in (the header's "Sign in" lands here)
+# Coaches and students sign in at different places, so the page is the choice between the two: each row is
+# one link, the whole row tappable.
+def choices(items):
+    out = []
+    for name, text, href, go in items:
+        out.append(f'<li><a href="{href}"><span class="rows__name">{name}</span><p>{text}</p>'
+                   f'<span class="rows__value">{go}</span></a></li>')
+    return '<ul class="rows rows--links">' + ''.join(out) + '</ul>'
+
+
+signin = '\n'.join([
+    head('Sign in to HiCoach', 'Coaches and students sign in at different places.'),
+    block('Who are you?', choices([
+        ('Coach', 'Your lessons, students and wallet.', COACH_APP, 'Sign in'),
+        ('Student or parent', 'Your lessons, card and chats.', STUDENT_SIGN_IN, 'Sign in'),
+    ]), 'A coach without an account yet? <a class="link" href="/get">Get the app</a>'),
+])
+page('sign-in.html', 'Sign in to HiCoach: coaches, students and parents',
+     'Sign in to HiCoach as a coach, or as a student or parent.', signin)
 
 notfound = head('That page isn’t here',
                 'It may have moved. <a class="link" href="/">Go to the home page</a> or <a class="link" href="/explore">find a coach</a>.')
