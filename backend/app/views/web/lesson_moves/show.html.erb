@@ -1,26 +1,31 @@
 <% content_for :title, "Move a lesson · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<p class="web-back"><a href="<%= @move.lesson_path %>">Back to the lesson</a></p>
-<section class="web-card">
-  <h1 class="web-title"><%= @move.title %></h1>
+<%= render "web/shared/head", back_path: @move.lesson_path, back_label: "Back to the lesson", title: @move.title %>
+
+<div class="web-detail">
   <% if flash[:error] %>
-    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+    <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>
   <% if @move.ask_scope? %>
-    <div class="web-form">
-      <% @move.scope_choices.each_with_index do |(scope, label, hint), i| %>
-        <div class="web-choice">
-          <a class="web-button <%= "web-button-secondary" unless i.zero? %>" href="<%= @move.move_path %>?scope=<%= scope %>"><%= label %></a>
-          <p class="web-hint"><%= hint %></p>
-        </div>
+    <% scope_icons = { "this_lesson" => :event, "until" => :date_range, "all_later" => :repeat } %>
+    <ul class="web-rows-list">
+      <% @move.scope_choices.each do |scope, label, hint| %>
+        <li>
+          <a class="web-row-link web-choice-row" href="<%= @move.move_path %>?scope=<%= scope %>">
+            <%= icon(scope_icons.fetch(scope)) %>
+            <span class="web-choice-words"><span class="web-row-name"><%= label %></span><span class="web-hint"><%= hint %></span></span>
+            <span class="web-row-chevron"><%= icon(:chevron) %></span>
+          </a>
+        </li>
       <% end %>
-    </div>
+    </ul>
   <% elsif @move.ask_until? %>
-    <p class="web-intro"><%= @move.until_hint %></p>
-    <%= form_with url: @move.move_path, method: :get, class: "web-form" do %>
+    <%= form_with url: @move.move_path, method: :get, class: "web-sheet" do %>
       <%= hidden_field_tag :scope, "until", id: nil %>
       <label class="web-field">
         <span class="web-label"><%= @move.until_label %></span>
+        <span class="web-hint"><%= @move.until_hint %></span>
         <select name="until_on">
           <% @move.until_choices.each do |value, label| %>
             <option value="<%= value %>"><%= label %></option>
@@ -30,33 +35,20 @@
       <button type="submit" class="web-button"><%= @move.continue_label %></button>
     <% end %>
   <% elsif @move.days.empty? %>
-    <p class="web-intro"><%= @move.none_line %></p>
+    <div class="web-lines"><p><%= @move.none_line %></p></div>
     <a class="web-button" href="<%= @move.chat_path %>"><%= @move.message_label %></a>
   <% else %>
-    <% @move.intro_lines.each do |line| %>
-      <p class="web-intro"><%= line %></p>
-    <% end %>
-    <%= form_with url: @move.move_path, method: :post, class: "web-form" do %>
+    <div class="web-lines">
+      <% @move.intro_lines.each do |line| %>
+        <p><%= line %></p>
+      <% end %>
+    </div>
+    <%= form_with url: @move.move_path, method: :post, class: "web-sheet" do %>
       <%= hidden_field_tag :scope, @move.scope, id: nil %>
       <% if @move.until_on %>
         <%= hidden_field_tag :until_on, @move.until_on.iso8601, id: nil %>
       <% end %>
-      <% @move.days.each do |day| %>
-        <fieldset class="web-day">
-          <legend><%= day.label %></legend>
-          <div class="web-slots <%= "web-slots-noted" if @move.series_change? %>">
-            <% day.slots.each do |slot| %>
-              <label class="web-slot">
-                <input type="<%= @move.one_time? ? "radio" : "checkbox" %>" name="times[]" value="<%= slot.value %>">
-                <span><%= slot.label %></span>
-                <% if slot.note %>
-                  <span class="web-slot-note"><%= slot.note %></span>
-                <% end %>
-              </label>
-            <% end %>
-          </div>
-        </fieldset>
-      <% end %>
+      <%= render "web/shared/days", days: @move.days, type: @move.one_time? ? "radio" : "checkbox" %>
       <label class="web-field">
         <span class="web-label"><%= @move.note_label %></span>
         <textarea name="note" rows="2" maxlength="<%= @move.note_max %>"></textarea>
@@ -65,4 +57,4 @@
     <% end %>
   <% end %>
   <a class="web-keep" href="<%= @move.lesson_path %>"><%= @move.keep_label %></a>
-</section>
+</div>

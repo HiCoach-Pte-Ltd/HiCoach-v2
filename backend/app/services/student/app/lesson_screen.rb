@@ -11,8 +11,8 @@ module Student
       end
 
       def call
-        { id: @lesson.id, status: @page.status_word, booked: @page.booked?, when: when_line, title: Words.lesson(@lesson),
-          who: [ Words.who(@lesson.learner, @user), Copy.duration(@lesson.duration_minutes) ].compact.join(", "),
+        { id: @lesson.id, status: @page.status_word, booked: @page.booked?, when: @page.heading, title: @page.about,
+          who: @page.who_line,
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
           alerts: [ @page.approve_line, @page.lost_hold_line, @page.approve_booking_line ].compact,
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
@@ -24,13 +24,7 @@ module Student
       private
 
       def coach = @page.coach
-      def offers_several? = @lesson.status == "waiting_for_coach" && @lesson.several_times?
-
-      def when_line
-        return "#{@lesson.times.size} times offered" if offers_several?
-
-        "#{Words.day(@lesson.starts_at, @now)}, #{Copy.time(@lesson.starts_at)}"
-      end
+      def offers_several? = @page.offers_several?
 
       # [label, value, the address that opens the map].
       def rows
@@ -60,11 +54,7 @@ module Student
         [ ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if price && @lesson.surcharge_cents.positive?), ([ "Price", price ] if price) ]
       end
 
-      def notes
-        [ [ "From #{@page.coach_first_name}", @page.note_for_student ],
-          [ "From #{@page.other_payer ? Copy.first_name(@page.other_payer.name) : 'you'}", @page.note_for_coach ] ]
-          .filter_map { |label, text| { label: label, text: text } if text }
-      end
+      def notes = @page.notes.map { |label, text| { label: label, text: text } }
     end
   end
 end

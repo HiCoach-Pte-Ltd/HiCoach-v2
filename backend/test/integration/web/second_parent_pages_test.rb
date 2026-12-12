@@ -47,8 +47,8 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
       sign_in(tom)
       get "/home/lessons/#{today.id}"
       assert_response :ok
-      assert_includes response.body, "<dt>Paid by</dt><dd>Lisa Moh</dd>"
-      assert_includes response.body, "Lisa&#39;s note for Daniel"
+      assert_select ".web-fact", text: /Paid by\s*Lisa Moh/
+      assert_select ".web-notes-label", "From Lisa"
       assert_includes response.body, "Cancel lesson"
       get page
       assert_includes response.body, %(href="#{page}/move">Move lesson)
@@ -57,7 +57,7 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
       sign_in(lisa)
       get "/home/lessons/#{today.id}"
       assert_not_includes response.body, "Paid by"
-      assert_includes response.body, "Your note for Daniel"
+      assert_select ".web-notes-label", "From you"
     end
   end
 

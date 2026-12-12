@@ -66,6 +66,14 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Sat 2 Jan, 11:00 am"
     assert_includes response.body, "Cancel these 3 lessons"
     assert_includes response.body, "Keep the lessons"
+    # One row a lesson, its cost as the service words it; today's, inside the window, in Danger.
+    assert_select "ul.web-cost-rows li", 3
+    assert_select "ul.web-cost-rows li:first-child .web-cost-when", "Sat 12 Dec, 11:00 am"
+    assert_select "ul.web-cost-rows li:first-child .web-cost.web-cost-charged"
+    # One button, the destructive one, then the quiet way back to the lesson.
+    assert_select ".web-detail button[type=submit]", 1
+    assert_select ".web-detail form button.web-button-danger", "Cancel these 3 lessons"
+    assert_select "a.web-keep[href=?]", "/home/lessons/#{today.id}", "Keep the lessons"
   end
 
   test "cancelling one lesson: it is cancelled, Daniel is told and the page says so" do

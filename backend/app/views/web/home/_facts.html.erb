@@ -1,0 +1,21 @@
+<%# A lesson's or weekly request's facts as rows, each with its icon (IconsHelper::FACT_ICONS), then the notes
+    ("From Daniel", "From you"). Locals: rows, notes, and maps_url for the place, or nil. %>
+<dl class="web-facts">
+  <% rows.each do |label, value| %>
+    <div class="web-fact">
+      <dt><%= fact_icon(label) %><%= label %></dt>
+      <dd><% if label == "Place" && maps_url %><a class="web-map" href="<%= maps_url %>"><%= value %><span class="web-sr"> <%= Student::LessonPage::MAPS_LABEL %></span></a><% else %><%= value %><% end %></dd>
+    </div>
+  <% end %>
+</dl>
+
+<% if notes.any? %>
+  <div class="web-notes">
+    <% notes.each do |label, text| %>
+      <div class="web-notes-item">
+        <p class="web-notes-label"><%= label %></p>
+        <p class="web-notes-text"><%= text %></p>
+      </div>
+    <% end %>
+  </div>
+<% end %>

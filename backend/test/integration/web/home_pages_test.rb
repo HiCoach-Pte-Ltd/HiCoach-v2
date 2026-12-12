@@ -58,10 +58,13 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Sat 12 Dec, 11:00 am"
       assert_includes response.body, %(href="/home/lessons/#{lessons(:chloe_today).id}")
       assert_not_includes response.body, "Sat 19 Dec"
+      # The app's words: what it was with whom, then whose lesson it was.
+      assert_select "a.web-past .web-past-title", "Chloe's backhand with Daniel"
+      assert_select "a.web-past .web-past-line", "Chloe"
       get "/home/lessons/#{lessons(:chloe_today).id}"
-      assert_includes response.body, %(href="/home/history">Lesson history)
+      assert_select "a.web-head-back[href='/home/history']", "Lesson history"
       get "/home/lessons/#{lessons(:chloe_dec_19).id}"
-      assert_includes response.body, %(<p class="web-back"><a href="/lessons">Lessons)
+      assert_select "a.web-head-back[href='/lessons']", "Lessons"
     end
   end
 
@@ -77,10 +80,29 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "You book the court"
     assert_includes response.body, "Every Saturday"
     # Lisa's credit pays for it, and the page says so.
-    assert_includes response.body, "<dt>Price</dt><dd>1 h of credit</dd>"
+    assert_select ".web-fact", text: /Price\s*1 h of credit/
     assert_includes response.body, "Two-handed backhand today. Bring water."
     assert_includes response.body, "Chloe has school team trials in January."
     assert_not_includes response.body, "tell the guard"
+  end
+
+  test "a lesson's page opens as the app's lesson screen: the time, the chip, whose it is, then its buttons" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "/home/lessons/#{lessons(:chloe_dec_19).id}"
+    end
+    assert_response :ok
+    assert_select "header.web-head h1", "Sat 19 Dec, 11:00 am"
+    assert_select "header.web-head .web-chip.web-chip-booked", "Booked"
+    assert_select "header.web-head .web-head-about", /Tennis with Daniel\s*Chloe, 1 h/
+    # Message first, the destructive one last and marked as such; together they are named.
+    actions = css_select(".web-actions[role=group][aria-label='Change this lesson'] a.web-action")
+    assert_equal [ "Message Daniel", "Move lesson", "Cancel lesson" ], actions.map { _1.text.squish }
+    assert_includes actions.last["class"], "web-action-danger"
+    # The top already says when, how long and for whom, so the rows don't say it again.
+    labels = css_select(".web-facts dt").map { _1.text.strip }
+    assert_includes labels, "Place"
+    assert_empty labels & %w[When Length For]
   end
 
   test "a lesson someone else pays for isn't found" do

@@ -26,6 +26,24 @@ module Student
     def title = "#{Coach::LessonDetailLines.title(@series)} with #{coach_name}"
     def waiting? = @series.status == "waiting_for_coach"
 
+    # The rows the top of the page already says, as on a lesson's page (LessonPage): the weekday and time
+    # as the heading ("Wednesdays at 7:00 pm"), and whose it is with its length ("Chloe, 1 h").
+    BAND_ROWS = LessonPage::BAND_ROWS
+
+    def heading = rows.assoc("When").last
+    def about = title
+    def who_line = [ App::Words.who(@series.learner, @user), rows.assoc("Length").last ].compact.join(", ")
+    def fact_rows = rows.reject { BAND_ROWS.include?(_1.first) }
+
+    # How status_word is shown (LessonPage#status_tone).
+    def status_tone
+      case @series.status
+      when "waiting_for_coach" then :waiting
+      when "active", "ended" then :booked
+      else :cancelled
+      end
+    end
+
     # The word above the title.
     def status_word
       case @series.status
@@ -67,6 +85,9 @@ module Student
     end
 
     def note_for_coach = @series.student_note_for_coach.presence
+
+    # As on a lesson's page (LessonPage#notes).
+    def notes = [ [ "From you", note_for_coach ] ].select(&:last)
 
     private
 

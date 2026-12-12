@@ -1,31 +1,35 @@
 <% content_for :title, "Cancel a lesson · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<p class="web-back"><a href="<%= @cancel.lesson_path %>">Back to the lesson</a></p>
-<section class="web-card">
+<%= render "web/shared/head", back_path: @cancel.lesson_path, back_label: "Back to the lesson",
+      title: @cancel.ask_scope? ? @cancel.scope_question : @cancel.question %>
+
+<div class="web-detail">
   <% if @cancel.ask_scope? %>
-    <h1 class="web-title"><%= @cancel.scope_question %></h1>
-    <div class="web-form">
+    <div class="web-sheet web-sheet-choices">
       <% @cancel.scope_choices.each_with_index do |(scope, label), i| %>
         <a class="web-button <%= "web-button-secondary" unless i.zero? %>" href="<%= @cancel.cancel_path %>?scope=<%= scope %>"><%= label %></a>
       <% end %>
     </div>
-    <a class="web-keep" href="<%= @cancel.lesson_path %>"><%= @cancel.keep_label %></a>
   <% else %>
-    <h1 class="web-title"><%= @cancel.question %></h1>
-    <% @cancel.intro_lines.each do |line| %>
-      <p class="web-intro"><%= line %></p>
+    <% if @cancel.intro_lines.any? %>
+      <div class="web-lines web-lines-lead">
+        <% @cancel.intro_lines.each do |line| %>
+          <p><%= line %></p>
+        <% end %>
+      </div>
     <% end %>
     <% if @cancel.lines.any? %>
-      <ul class="web-cancel-lines">
+      <ul class="web-cost-rows">
         <% @cancel.lines.each do |line| %>
           <li>
-            <p class="web-cancel-when"><%= line.when_line %></p>
-            <p class="web-cancel-cost <%= "web-cancel-cost-charged" if line.charged %>"><%= line.cost_line %></p>
+            <span class="web-cost-when"><%= line.when_line %></span>
+            <span class="web-cost <%= "web-cost-charged" if line.charged %>"><%= line.cost_line %></span>
           </li>
         <% end %>
       </ul>
     <% end %>
-    <%= form_with url: @cancel.cancel_path, method: :post, class: "web-form" do %>
+    <%= form_with url: @cancel.cancel_path, method: :post, class: "web-sheet" do %>
       <%= hidden_field_tag :scope, @cancel.scope, id: nil %>
       <label class="web-field">
         <span class="web-label"><%= @cancel.note_label %></span>
@@ -33,6 +37,6 @@
       </label>
       <button type="submit" class="web-button web-button-danger"><%= @cancel.button %></button>
     <% end %>
-    <a class="web-keep" href="<%= @cancel.lesson_path %>"><%= @cancel.keep_label %></a>
   <% end %>
-</section>
+  <a class="web-keep" href="<%= @cancel.lesson_path %>"><%= @cancel.keep_label %></a>
+</div>

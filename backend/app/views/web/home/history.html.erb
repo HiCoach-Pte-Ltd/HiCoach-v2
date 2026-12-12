@@ -21,12 +21,14 @@
       <ul class="web-rows-list">
         <% month.items.each do |item| %>
           <li>
-            <%= content_tag(item.path ? :a : :div, class: "web-past", href: item.path) do %>
-              <span class="web-past-when"><%= item.when_line %></span>
-              <span class="web-past-title"><%= item.title %></span>
-              <% if item.state %><span class="web-past-state"><%= item.state %></span><% end %>
-              <% if item.place.present? && !item.state %><span class="web-past-line"><%= item.place %></span><% end %>
-              <% if item.payment %><span class="web-past-line"><%= item.payment %></span><% end %>
+            <%= content_tag(item.path ? :a : :div, class: "web-past web-past-row", href: item.path) do %>
+              <span class="web-past-words">
+                <span class="web-past-when"><%= item.when_line %></span>
+                <span class="web-past-title"><%= item.title %></span>
+                <% if item.who %><span class="web-past-line"><%= item.who %></span><% end %>
+                <% if item.payment %><span class="web-past-line"><%= item.payment %></span><% end %>
+              </span>
+              <% if item.state %><span class="web-chip web-chip-cancelled"><%= icon(:close) %><%= item.state %></span><% end %>
             <% end %>
           </li>
         <% end %>

@@ -37,6 +37,13 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       assert_not_includes response.body, %(value="2026-12-25)
       assert_includes response.body, "Note for Daniel (optional)"
       assert_includes response.body, "Ask Daniel"
+      # A day to a section, the first three open and the rest behind one button; one primary button,
+      # then the quiet way back.
+      assert_select "form > .web-days > fieldset.web-day", 3
+      assert_select "details.web-more-days summary .web-more-shut", /\AShow \d+ more days\z/
+      assert_select "details.web-more-days fieldset.web-day legend", minimum: 1
+      assert_select ".web-detail button[type=submit]", 1
+      assert_select "a.web-keep[href=?]", page, "Keep the lesson as it is"
     end
   end
 
@@ -141,9 +148,9 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       get "#{page}/move"
       assert_response :ok
       assert_includes response.body, "What do you want to move?"
-      assert_includes response.body, %(href="#{page}/move?scope=this_lesson">This lesson only)
-      assert_includes response.body, %(href="#{page}/move?scope=until">Until a date)
-      assert_includes response.body, %(href="#{page}/move?scope=all_later">This and all later lessons)
+      assert_select "a.web-choice-row[href=?] .web-row-name", "#{page}/move?scope=this_lesson", "This lesson only"
+      assert_select "a.web-choice-row[href=?] .web-row-name", "#{page}/move?scope=until", "Until a date"
+      assert_select "a.web-choice-row[href=?] .web-row-name", "#{page}/move?scope=all_later", "This and all later lessons"
       assert_includes response.body, "The weekly lesson stays on Saturdays at 11:00 am."
       assert_not_includes response.body, "Ask Daniel"
 

@@ -1,21 +1,25 @@
 <% content_for :title, "Report weather · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<p class="web-back"><a href="<%= @page.lesson_path %>"><%= @page.keep_label %></a></p>
-<section class="web-card">
-  <h1 class="web-title"><%= @page.title %></h1>
+<%= render "web/shared/head", back_path: @page.lesson_path, back_label: @page.keep_label, title: @page.title %>
+
+<div class="web-detail">
   <% if flash[:error] %>
-    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+    <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>
-  <% @page.intro_lines.each do |line| %>
-    <p class="web-intro"><%= line %></p>
-  <% end %>
-  <%= form_with url: @page.path, method: :post, class: "web-form" do %>
+  <div class="web-lines">
+    <% @page.intro_lines.each do |line| %>
+      <p><%= line %></p>
+    <% end %>
+  </div>
+  <%= form_with url: @page.path, method: :post, class: "web-sheet" do %>
     <% unless @page.before_start? %>
-      <div class="web-slots">
+      <div class="web-times">
         <% @page.choices.each_with_index do |choice, i| %>
-          <label class="web-slot">
+          <label class="web-time">
             <input type="radio" name="stopped_at" value="<%= choice.value %>" <%= "required" if i.zero? %>>
-            <span><%= choice.label %></span>
+            <%= icon(:check) %>
+            <span class="web-time-words"><%= choice.label %></span>
           </label>
         <% end %>
       </div>
@@ -23,4 +27,4 @@
     <button type="submit" class="web-button"><%= @page.button %></button>
   <% end %>
   <a class="web-keep" href="<%= @page.lesson_path %>"><%= @page.keep_label %></a>
-</section>
+</div>

@@ -47,7 +47,7 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
       assert_select "a.web-tab[href='/lessons'][aria-current=page]"
       get "/home/lessons/#{lessons(:chloe_dec_19).id}"
       assert_select "a.web-tab[href='/lessons'][aria-current=true]"
-      assert_select ".web-back a[href='/lessons']", "Lessons"
+      assert_select "a.web-head-back[href='/lessons']", "Lessons"
     end
   end
 

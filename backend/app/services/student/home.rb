@@ -60,11 +60,12 @@ module Student
     end
 
     # The skipped weeks of the weekly lessons that another time can be picked for (SkippedWeeks),
-    # earliest first: "No lesson: Daniel is away. Pick another time by Sat 23 Jan."
+    # earliest first: "Daniel is away. Pick another time by Sat 23 Jan." The card's time block already says
+    # "No lesson", so the sentence doesn't.
     def skipped_weeks
       @skipped_weeks ||= @agenda.skipped_weeks.map do |week|
         item(cards.skipped_week(week),
-             detail: "No lesson: #{SkippedWeekPage.reason(week, @user).upcase_first} Pick another time by #{Copy.day(week.pick_by)}.")
+             detail: "#{SkippedWeekPage.reason(week, @user).upcase_first} Pick another time by #{Copy.day(week.pick_by)}.")
       end
     end
 
