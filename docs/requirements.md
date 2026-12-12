@@ -1145,6 +1145,8 @@ The app's class page, its server part built 12 Dec 2026 (Recommended: Claude's c
 - Each learner in line says where they stand, with "Leave the waiting list".
 - Joining, joining the waiting list, "Bring a friend" and approving a payment with the bank open hicoach.app until the app has the card (piece A5). Paying monthly isn't shown or offered, and a learner who pays monthly cancels on hicoach.app.
 - Cancelling or leaving the line sent twice answers as the first time did, and nothing more is charged or told to the coach.
+- The screen in the app (Recommended: Claude's choice, 12 Dec 2026) follows hicoach.app's order: how the class stands, each place in line, a payment the bank wants approved, the description, rows and notes, then joining. "Message Daniel" and each "Cancel Chloe's place" sit together at the bottom, as Message and Cancel do on a lesson's page. Leaving the line sends at once, as on hicoach.app; cancelling a place asks first in a sheet with one button per choice.
+- After cancelling or leaving the line (Recommended: Claude's choice, 12 Dec 2026), the app says the server's notice and shows the class as it now reads, for example with what a late cancel costs. When the family has nothing left in the class, it goes back to Home or Lessons instead.
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026
 
