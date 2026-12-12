@@ -132,7 +132,18 @@ class Import::V1::PeopleTest < ActiveSupport::TestCase
 
     import
 
-    assert_equal "switched_off_in_v1_open_in_v2", left_out(:off_in_v2)
+    assert_equal "switched_off_in_v1_login_in_v2", left_out(:off_in_v2)
+    assert_nil moved(:off_in_v2)
+    assert_equal marcus, users(:marcus).reload.attributes
+  end
+
+  test "the same when v2's login with that email is itself switched off: it is left out and v2's login stays as it is" do
+    users(:marcus).update_columns(switched_off_at: Time.utc(2026, 12, 1))
+    marcus = users(:marcus).reload.attributes
+
+    import
+
+    assert_equal "switched_off_in_v1_login_in_v2", left_out(:off_in_v2)
     assert_nil moved(:off_in_v2)
     assert_equal marcus, users(:marcus).reload.attributes
   end
@@ -178,7 +189,7 @@ class Import::V1::PeopleTest < ActiveSupport::TestCase
     assert_equal 9, users.written
     assert_equal({ "joined_existing_login" => 1 }, users.joined)
     assert_equal({ "closed_in_v1" => 1, "email_shared_in_v1" => 3, "never_confirmed" => 2, "no_valid_email" => 1,
-                   "staff_account" => 1, "switched_off_in_v1_open_in_v2" => 1, "test_account" => 1 }, users.skipped)
+                   "staff_account" => 1, "switched_off_in_v1_login_in_v2" => 1, "test_account" => 1 }, users.skipped)
     assert_equal({ "apple_id_kept_aside" => 1, "google_id_kept_aside" => 2, "name_from_email" => 1, "password_not_carried" => 1,
                    "written_switched_off" => 2 }, users.notes)
   end

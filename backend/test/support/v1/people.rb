@@ -40,7 +40,7 @@ module V1Database
     person.call(:off_unconfirmed, "wei@oldapp.example", "Wei", "Chua", confirmed_at: nil, deactivate_at: Time.utc(2026, 2, 1)),
     # Switched off, with Lisa's email in other capitals: Lisa is the open one and is still written.
     person.call(:off_twin, "LISA.MOH@oldapp.example", "Lisa", "Moh", active: false),
-    # Switched off in v1, and marcus.tan@example.sg is an open login in v2's own test data.
+    # Switched off in v1, and marcus.tan@example.sg is a login in v2's own test data.
     person.call(:off_in_v2, "Marcus.Tan@Example.sg", "Marcus", "Tan", deactivate_at: Time.utc(2026, 2, 1)),
     # Joined: priya@example.sg is already a login in v2's own test data.
     person.call(:in_v2_already, "Priya@Example.sg", "Priya", "Lim")

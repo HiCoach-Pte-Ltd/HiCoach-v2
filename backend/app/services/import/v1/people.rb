@@ -12,8 +12,9 @@ module Import
     #   no_valid_email       no email, or not the shape of one
     #   test_account         a made-up account of HiCoach's own (findings, "Test data")
     #   email_shared_in_v1   several accounts whose emails differ only by capital letters
-    #   switched_off_in_v1_open_in_v2   switched off in v1, and v2 already has an open login with this
-    #                        email. The import changes nothing on a login v2 has, so a person settles it.
+    #   switched_off_in_v1_login_in_v2   switched off in v1, and v2 already has a login with this
+    #                        email, open or switched off. The import changes nothing on a login v2
+    #                        has, so a person settles it.
     #
     # An account v1 had switched off (by an admin, or marked not active) is written switched off
     # (Identity::Access; findings 9.15) and counted in the note written_switched_off. One that is also
@@ -54,7 +55,7 @@ module Import
         skipped = people.to_h { [ _1["id"], own_reason(_1, staff) ] }.compact
         skipped.merge!(shared_emails(people.reject { skipped.key?(_1["id"]) }))
         in_v2 = existing_logins(people.reject { skipped.key?(_1["id"]) })
-        people.each { skipped[_1["id"]] = "switched_off_in_v1_open_in_v2" if in_v2.key?(_1["id"]) && switched_off?(_1) }
+        people.each { skipped[_1["id"]] = "switched_off_in_v1_login_in_v2" if in_v2.key?(_1["id"]) && switched_off?(_1) }
         joined = in_v2.except(*skipped.keys)
 
         kept = people.reject { skipped.key?(_1["id"]) || joined.key?(_1["id"]) }
