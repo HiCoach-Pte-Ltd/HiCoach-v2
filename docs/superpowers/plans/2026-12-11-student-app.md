@@ -375,3 +375,21 @@ goes back to Joshua, with the website's page as the way out.
   stays for older builds. Not tried on the test site yet. Choices are in the spec under "The student's Google
   Calendar in the app's API". Next: the screen, with `/my/account/calendar` added to the app's addresses from
   outside it (`_fromAppLink` in `mobile/lib/app/router.dart`).
+- 12 Dec 2026: A9, 5 Google Calendar: the server tried on the test site 12 Dec through the API as Lisa and Daniel,
+  where connecting is switched off (see the roadmap's Slice 7 row).
+- 12 Dec 2026: A9, 5 Google Calendar: the screen done. The Account tab's Google Calendar row opens the app's own
+  screen (`/my/account/calendar`, `StudentCalendarScreen`) and reads only its label and line. The screen sends
+  the `?calendar=` it was opened with and shows the server's title, intro and result line, then one part: the
+  account with the lessons line, the Apple Calendar line with "Google's page" and Disconnect (asked first in the
+  sheet now shared as `SureSheet`, then the server's notice and the screen it answers); the status heading, the
+  lost-access alert and the connect button (`{from: "phone"}` on a phone, `{}` in the browser build, opening
+  Google's page with the coach screen's `openGoogleProvider`; `calendar_off` says the server's sentence); or
+  the switched-off lines with "See your lessons", which opens the Lessons tab. Back in the phone app it reads
+  again. `_fromAppLink` now also opens `/my/account/calendar` with one of the server's five results (any other
+  is dropped); the coach side still goes to its Home from it, and an address that comes while the app signs
+  back in opens once it has, for either side. Loading, a failed state with "Try again", one request for a
+  double tap, 200% text at phone size, button labels and reduce motion are tested. Backend tests added for a
+  note whose `phone.` prefix was changed either way (it connects only the note's own person; the prefix only
+  picks the phone page) and for a coach disconnecting on the student endpoint (the coach side's connection
+  ends). Widget tests only; not tried on the test site yet. Choices are in the spec under "The app's Google
+  Calendar screen". All five pieces of A9 are built.

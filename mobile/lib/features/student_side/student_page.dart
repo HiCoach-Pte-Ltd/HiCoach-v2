@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 
 // Where to do what the app can't do yet. Pieces A5 and A10 of the student app
 // plan take these lines away.
@@ -69,6 +70,61 @@ class StudentRefusal extends StatelessWidget {
       style: HiCoachText.labelStrong.copyWith(color: context.colors.danger),
     ),
   );
+}
+
+/// Asked once before a change that can't be undone: "[label]?" (or [title]),
+/// [line] under it when there is one, [label] as the Danger button, and
+/// "Keep it". Pops true for the button.
+class SureSheet extends StatelessWidget {
+  const SureSheet({super.key, required this.label, this.title, this.line});
+
+  final String label;
+  final String? title;
+  final String? line;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final line = this.line;
+    return SafeArea(
+      // Large text can make it taller than the phone.
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                title ?? '$label?',
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            if (line != null)
+              Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+            OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: dangerButtonStyle(c, ready: true),
+              child: Text(label),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              style: TextButton.styleFrom(foregroundColor: c.ink),
+              child: const Text('Keep it'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// A student screen that scrolls: the dark [band] at its top, then [children].
