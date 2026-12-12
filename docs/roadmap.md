@@ -73,6 +73,7 @@ Smaller, found while building:
   it when opened with nowhere to return to. Found 12 Dec.
 - On the app's booking times, a screen reader says the last day twice ('Sat 9 Jan Sat 9 Jan') when the last
   row holds one day. Found 12 Dec.
+- Fixed 12 Dec: some tests failed once the real date passed the sample time of 12 Dec 2026, 8:45 am, which turned GitHub's Tests check red on main. They now set their own time, and the whole suite was run with the clock moved back and forward.
 
 ### To build: changes already decided
 

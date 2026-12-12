@@ -26,8 +26,11 @@ class LessonEventTest < ActiveSupport::TestCase
   end
 
   test "a lesson moved, then cancelled by the coach and seen once by the student, never by the coach" do
-    lesson = create_confirmed(learner: :priya, starts_at: t("2026-12-20 08:00"), ends_at: t("2026-12-20 09:00"))
-    lesson.update!(starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+    lesson = travel_to(t("2026-12-12 08:00")) do
+      create_confirmed(learner: :priya, starts_at: t("2026-12-20 08:00"), ends_at: t("2026-12-20 09:00")).tap do |made|
+        made.update!(starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+      end
+    end
     travel_to(t("2026-12-12 08:45")) do
       Lessons::CancelByCoach.new(coach, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Court closed").call
     end
@@ -47,12 +50,17 @@ class LessonEventTest < ActiveSupport::TestCase
   end
 
   test "a group class: made, joined, left and cancelled" do
-    group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-19 09:00"),
-                                     ends_at: t("2026-12-19 10:30"), location_name: "Kallang Tennis Centre", capacity: 4,
-                                     min_students: 2, title: "Beginners' clinic", rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
-    place = GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))
-    place.update!(status: "cancelled")
-    group_class.update!(status: "cancelled", cancelled_reason: "too_few", cancelled_at: t("2026-12-18 09:00"))
+    group_class = place = nil
+    travel_to(t("2026-12-12 08:00")) do
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-19 09:00"),
+                                       ends_at: t("2026-12-19 10:30"), location_name: "Kallang Tennis Centre", capacity: 4,
+                                       min_students: 2, title: "Beginners' clinic", rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+      place = GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))
+    end
+    travel_to(t("2026-12-12 08:30")) { place.update!(status: "cancelled") }
+    travel_to(t("2026-12-18 09:00")) do
+      group_class.update!(status: "cancelled", cancelled_reason: "too_few", cancelled_at: Time.current)
+    end
 
     assert_equal %w[made joined left cancelled], kinds(group_class)
     assert_equal users(:lisa), LessonEvent.for(group_class).find_by(kind: "joined").user
