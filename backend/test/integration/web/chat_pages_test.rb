@@ -139,6 +139,81 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "8:30 am · Seen"
   end
 
+  test "Daniel is at the top with the way back to Messages; days are headings and each message says who wrote it" do
+    chat_with(
+      [ "coach", "Court 2 on Saturday.", "2026-12-11 18:20" ],
+      [ "staff", "Hi both, HiCoach here.", "2026-12-12 08:00" ],
+      [ "student", "Great, see you at 11.", "2026-12-12 08:30" ]
+    )
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+    end
+    assert_select "header.web-chat-head" do
+      assert_select "a[href='/messages']", text: "Messages"
+      assert_select "h1", text: "Daniel Reyes"
+    end
+    assert_select "a.web-tab[aria-current]", text: /Messages/
+    assert_select "h2.web-chat-day", text: "Yesterday"
+    assert_select "h2.web-chat-day", text: "Today"
+    # The side and colour of a bubble say who wrote it to the eye; a screen reader hears it.
+    assert_select ".web-msg:not(.web-msg-mine) .web-msg-bubble", text: "Daniel: Court 2 on Saturday."
+    assert_select ".web-msg:not(.web-msg-mine) .web-msg-bubble", text: /\AHiCoach\s*Hi both, HiCoach here.\z/
+    assert_select ".web-msg-mine .web-msg-bubble", text: "You: Great, see you at 11."
+  end
+
+  test "the box to write in has a label and the send button a name; a refused send points at the reason" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_select "label[for=chat-text]", text: "Message Daniel"
+      assert_select "textarea#chat-text[name=text]:not([aria-describedby])"
+      assert_select "#chat-write button[type=submit]", text: "Send"
+
+      post "#{PATH}/messages", params: { text: "a" * 2001 }
+    end
+    assert_select ".web-chat-foot #chat-error[role=alert]", text: "Keep a message to 2,000 characters."
+    assert_select "textarea#chat-text[aria-describedby=chat-error]", text: "a" * 2001
+  end
+
+  test "Report and Block sit in a menu at the top once there is a chat, and what a report came to shows above the box" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_select "[popovertarget=chat-menu]", count: 0
+      assert_select "#chat-menu", count: 0
+    end
+
+    chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    at_sample_time do
+      get PATH
+      assert_select "header.web-chat-head button[popovertarget=chat-menu]", text: "Report or block"
+      assert_select "#chat-menu[popover]" do
+        assert_select "h2", text: "Report or block"
+        assert_select "form[action='#{PATH}/report'] textarea[name=reason]"
+        assert_select "form[action='#{PATH}/block'] button", text: "Block Daniel"
+      end
+
+      post "#{PATH}/report", params: { reason: "He was rude." }
+      follow_redirect!
+    end
+    assert_select ".web-chat-foot .web-notice[role=status]", text: "Sent to HiCoach. We'll look at this chat."
+  end
+
+  # An empty chat has no live ticket to give (the live ticket test), so its page doesn't ask for one
+  # until the chat has a message; it used to ask, fail and ask again for as long as it was open.
+  test "an empty chat starts listening for the coach only once it has a message" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_includes response.body, "var started = false;"
+
+      chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+      get PATH
+    end
+    assert_includes response.body, "var started = true;"
+  end
+
   test "opening the chat reads it, and the coach's screen is told once" do
     conversation = chat_with([ "coach", "See you Saturday.", "2026-12-11 18:00" ])
     at_sample_time do

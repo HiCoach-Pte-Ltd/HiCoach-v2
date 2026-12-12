@@ -1,65 +1,66 @@
-<%# The student's chat with a coach, hicoach.app/chat/daniel-reyes (spec, "Chat, 8 Dec 2026"). %>
+<%# The student's chat with a coach, hicoach.app/chat/daniel-reyes (spec, "Chat, 8 Dec 2026"), drawn as the app's
+    chat (design/student, Chat; chat_parts.dart): the coach at the top with the way back to Messages and the menu
+    with Report and Block, the messages, and the box to write in at the foot. %>
 <% name = @coach.user.name %>
 <% first = Copy.first_name(name) %>
+<% reply_line = Chat::ResponseTime.new(@coach).line %>
 <% content_for :title, "Chat with #{name} · HiCoach" %>
 
-<% if person? %><p class="web-back"><a href="/messages">Messages</a></p><% end %>
-<section class="web-card web-chat">
-  <div class="web-coach web-chat-head">
-    <%= render "web/shared/avatar", photo: @coach.photo_link, name: name %>
-    <div class="web-chat-who">
-      <h1 class="web-coach-name"><%= name %></h1>
-      <% if (line = Chat::ResponseTime.new(@coach).line) %>
-        <p class="web-hint"><%= line %></p>
+<% if person? %>
+  <% content_for :main_class, "web-main-chat" %>
+  <div class="web-chat">
+    <header class="web-chat-head">
+      <a class="web-chat-back" href="/messages"><%= icon(:back) %><span class="web-sr">Messages</span></a>
+      <%= render "web/shared/avatar", photo: @coach.photo_link, name: name %>
+      <div class="web-chat-who">
+        <h1 class="web-chat-name"><%= name %></h1>
+        <% if reply_line %><p class="web-chat-reply"><%= reply_line %></p><% end %>
+      </div>
+      <%# Nothing to report or block until there is a chat. %>
+      <% if @chat.conversation %>
+        <button type="button" class="web-chat-menu" popovertarget="chat-menu"><%= icon(:more) %><span class="web-sr"><%= Chat::StudentView::MENU_LABEL %></span></button>
       <% end %>
-    </div>
-  </div>
-
-  <% if current_user.nil? %>
-    <p class="web-intro">Ask <%= first %> a question, or message about a lesson.</p>
-    <%= render "web/shared/sign_in", heading: "Sign in to message #{first}", return_to: page_path %>
-  <% elsif !person? %>
-    <p class="web-intro">This is where students message you. You read and answer in the HiCoach coach app, under Messages.</p>
-  <% else %>
-    <% if flash[:chat_notice] %>
-      <p class="web-notice" role="status"><%= flash[:chat_notice] %></p>
-    <% end %>
+    </header>
 
     <%= render "web/chats/messages", chat: @chat %>
 
-    <% error = @error || flash[:chat_error] %>
-    <% if error %>
-      <p class="web-error" role="alert"><%= error %></p>
-    <% end %>
+    <%# What a report or a send came to is said just above the box, where the page opens. %>
+    <div class="web-chat-foot">
+      <% if flash[:chat_notice] %>
+        <p class="web-notice" role="status"><%= flash[:chat_notice] %></p>
+      <% end %>
+      <% error = @error || flash[:chat_error] %>
+      <% if error %>
+        <p class="web-error" id="chat-error" role="alert"><%= error %></p>
+      <% end %>
 
-    <% if @chat.blocked == "by_you" %>
-      <div class="web-chat-blocked">
-        <p><%= @chat.blocked_line %></p>
-        <%= form_with url: "#{page_path}/block", method: :delete do %>
-          <button type="submit" class="web-link-button">Unblock</button>
+      <% if @chat.blocked == "by_you" %>
+        <div class="web-chat-blocked">
+          <p><%= @chat.blocked_line %></p>
+          <%= form_with url: "#{page_path}/block", method: :delete do %>
+            <button type="submit" class="web-link-button">Unblock</button>
+          <% end %>
+        </div>
+      <% elsif @chat.blocked %>
+        <div class="web-chat-blocked"><p><%= @chat.blocked_line %></p></div>
+      <% else %>
+        <%# A refused message comes back with what was typed still in the box. %>
+        <%= form_with url: "#{page_path}/messages", method: :post, class: "web-chat-write", id: "chat-write" do %>
+          <label class="web-chat-label" for="chat-text"><%= @chat.write_label %></label>
+          <div class="web-chat-compose">
+            <textarea class="web-chat-text" id="chat-text" name="text" rows="1" maxlength="<%= Message::MAX_LENGTH %>" required<%= ' aria-describedby="chat-error"'.html_safe if error %>><%= @typed %></textarea>
+            <button type="submit" class="web-chat-send"><%= icon(:send) %><span class="web-sr">Send</span></button>
+          </div>
         <% end %>
-      </div>
-    <% elsif @chat.blocked %>
-      <div class="web-chat-blocked"><p><%= @chat.blocked_line %></p></div>
-    <% else %>
-      <%= form_with url: "#{page_path}/messages", method: :post, class: "web-chat-box" do %>
-        <label class="web-chat-write">
-          <span class="web-label">Message <%= first %></span>
-          <textarea name="text" rows="2" maxlength="<%= Message::MAX_LENGTH %>" required><%= @typed %></textarea>
-        </label>
-        <button type="submit" class="web-button">Send</button>
+        <% if (whatsapp = @chat.whatsapp_url) %>
+          <a class="web-chat-whatsapp" href="<%= whatsapp %>" target="_blank" rel="noopener noreferrer"><%= icon(:photos) %>Send a photo or video on WhatsApp</a>
+        <% end %>
       <% end %>
-      <% if (whatsapp = @chat.whatsapp_url) %>
-        <p class="web-hint web-center web-chat-whatsapp">
-          Chat here is for messages.
-          <a href="<%= whatsapp %>" target="_blank" rel="noopener noreferrer">Send a photo or video on WhatsApp</a>
-        </p>
-      <% end %>
-    <% end %>
+    </div>
 
     <% if @chat.conversation %>
-      <details class="web-chat-more">
-        <summary>Report or block</summary>
+      <div id="chat-menu" popover class="web-popover web-chat-sheet" aria-labelledby="chat-menu-title">
+        <h2 class="web-popover-title" id="chat-menu-title"><%= Chat::StudentView::MENU_LABEL %></h2>
         <%= form_with url: "#{page_path}/report", method: :post, class: "web-form" do %>
           <label class="web-field">
             <span class="web-label">Report this chat: what happened?</span>
@@ -74,25 +75,78 @@
             <button type="submit" class="web-button web-button-danger">Block <%= first %></button>
           <% end %>
         <% end %>
-      </details>
+        <button type="button" class="web-link-button web-popover-close" popovertarget="chat-menu" popovertargetaction="hide">Close</button>
+      </div>
     <% end %>
-  <% end %>
-</section>
+  </div>
+<% else %>
+  <section class="web-card">
+    <div class="web-coach">
+      <%= render "web/shared/avatar", photo: @coach.photo_link, name: name %>
+      <div class="web-chat-who">
+        <h1 class="web-chat-name"><%= name %></h1>
+        <% if reply_line %><p class="web-chat-reply"><%= reply_line %></p><% end %>
+      </div>
+    </div>
+    <% if current_user.nil? %>
+      <p class="web-intro">Ask <%= first %> a question, or message about a lesson.</p>
+      <%= render "web/shared/sign_in", heading: "Sign in to message #{first}", return_to: page_path %>
+    <% else %>
+      <p class="web-intro">This is where students message you. You read and answer in the HiCoach coach app, under Messages.</p>
+    <% end %>
+  </section>
+<% end %>
 
-<% if person? && @chat && !@chat.earlier_page? %>
+<% if person? && @chat %>
 <script>
   (function () {
     var box = document.getElementById("chat-messages");
-    if (!box || !window.fetch) return;
+    var form = document.getElementById("chat-write");
+    if (!box) return;
+
+    // The newest message just above the box to write in, which stays at the foot of the screen. On a short
+    // screen, where the box stays under the messages, the box comes into view with the newest message.
+    function toEnd() {
+      var end = document.getElementById("chat-end");
+      var foot = document.querySelector(".web-chat-foot"), tabs = document.querySelector(".web-tabs");
+      if (!end || !end.scrollIntoView) return;
+      var sticky = foot && getComputedStyle(foot).position === "sticky";
+      var target = foot && !sticky ? foot : end;
+      var below = (sticky ? foot.offsetHeight + 16 : 0) + (tabs && getComputedStyle(tabs).position === "fixed" ? tabs.offsetHeight : 0);
+      target.style.scrollMarginBottom = below + "px";
+      target.scrollIntoView({ block: "end" });
+    }
+
+    if (form) {
+      var text = form.querySelector("textarea"), send = form.querySelector("button");
+      // The box grows with what is typed where the browser can't do it from the page's style.
+      if (!(window.CSS && CSS.supports && CSS.supports("field-sizing", "content"))) {
+        var grow = function () { text.style.height = "auto"; text.style.height = (text.scrollHeight + 2) + "px"; };
+        text.addEventListener("input", grow);
+        grow();
+      }
+      // On its way: the button says so and a second press sends nothing. Coming back to the page undoes it.
+      form.addEventListener("submit", function () {
+        send.disabled = true;
+        send.querySelector(".web-sr").textContent = "Sending";
+      });
+      window.addEventListener("pageshow", function () {
+        send.disabled = false;
+        send.querySelector(".web-sr").textContent = "Send";
+      });
+    }
+
+    // A page of earlier messages stays where it is, and isn't refreshed.
+    <% if @chat.earlier_page? %>
+    return;
+    <% end %>
+    toEnd();
+    if (!window.fetch) return;
     var path = "<%= j page_path %>";
     var token = document.querySelector('meta[name="csrf-token"]');
     var busy = false, again = false, live = false, wait = 2000;
-
-    function toEnd() {
-      var end = document.getElementById("chat-end");
-      if (end && end.scrollIntoView) end.scrollIntoView(false);
-    }
-    toEnd();
+    // There is nothing to listen to until the chat has its first message.
+    var started = <%= @chat.conversation.present? %>;
 
     // Asks for the messages again and swaps them in; what is being typed stays.
     function refresh() {
@@ -116,6 +170,8 @@
           box.parentNode.replaceChild(fresh, box);
           box = fresh;
           if (grew) toEnd();
+          // The coach started the chat meanwhile: it can now be listened to.
+          if (!started && fresh.getAttribute("data-last")) { started = true; connect(); }
         })
         .catch(function () {})
         .then(function () { busy = false; if (again && !document.hidden) refresh(); });
@@ -123,7 +179,7 @@
 
     // The live connection says when something changed, never what: the page then asks again.
     function connect() {
-      if (!window.WebSocket || !token) return;
+      if (!window.WebSocket || !token || !started) return;
       fetch(path + "/live_ticket", { method: "POST", credentials: "same-origin",
                                      headers: { "X-CSRF-Token": token.content, "Accept": "application/json" } })
         .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })

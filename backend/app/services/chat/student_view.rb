@@ -6,6 +6,8 @@ module Chat
   # may be nil; a coach can also have started it.
   class StudentView
     PER_PAGE = 30
+    # The button at the top of the chat that opens Report and Block, as in the app.
+    MENU_LABEL = "Report or block".freeze
 
     # One message as the page shows it. `from` is "HiCoach" on a staff message; `card` is nil for
     # plain text (Chat::Cards); `link_code` is a lesson card's link code.
@@ -37,6 +39,12 @@ module Chat
     end
 
     def empty_line = "No messages yet. Ask #{coach_first_name} a question, or message about a lesson."
+
+    # Who wrote a message, for a screen reader: the bubbles' side and colour say it to the eye.
+    def said_by(row) = row.mine ? "You" : (row.from || coach_first_name)
+
+    # The label of the box to write in.
+    def write_label = "Message #{coach_first_name}"
 
     # The coach's WhatsApp chat, for photos and videos. A coach's number is only for someone with a
     # lesson, a lesson link or a chat with them.
