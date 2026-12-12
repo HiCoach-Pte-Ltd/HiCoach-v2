@@ -62,7 +62,7 @@
         if (!button || !window.fetch || !window.Promise) return;
         var token = document.querySelector('meta[name="csrf-token"]');
         var back = button.getAttribute("data-return") || "/account/card";
-        var sorry = "<%= j Copy.refusal("card_unavailable") %>";
+        var sorry = "<%= script_text Copy.refusal("card_unavailable") %>";
         var setup = null, finished = false;
 
         function say(text) { error.textContent = text || ""; error.hidden = !text; }
