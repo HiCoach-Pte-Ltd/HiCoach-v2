@@ -19,12 +19,22 @@ PUBLIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'public')
 MENU_SHOWN = "() => getComputedStyle(document.querySelector('.nav__item .nav__menu')).visibility"
 
 
+class CleanAddresses(http.server.SimpleHTTPRequestHandler):
+    """Serves /sign-in from sign-in.html, as Firebase Hosting does (firebase.json, cleanUrls)."""
+
+    def translate_path(self, path):
+        found = super().translate_path(path)
+        return found + '.html' if not os.path.exists(found) and os.path.exists(found + '.html') else found
+
+    def log_message(self, *args):
+        pass
+
+
 @unittest.skipIf(sync_playwright is None, 'playwright is not installed')
 class NavMenuTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=PUBLIC)
-        handler.log_message = lambda *a: None
+        handler = functools.partial(CleanAddresses, directory=PUBLIC)
         cls.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), handler)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
         cls.url = f'http://127.0.0.1:{cls.server.server_address[1]}/'
@@ -62,6 +72,30 @@ class NavMenuTest(unittest.TestCase):
         page.mouse.move(700, 600)
         page.wait_for_timeout(300)
         self.open_product_menu(page)
+        page.close()
+
+    def test_clicking_sign_in_opens_the_page_with_both_ways_in(self):
+        page = self.browser.new_page(viewport={'width': 1480, 'height': 880})
+        page.goto(self.url, wait_until='networkidle')
+        page.click('.nav__item--signin > .nav__link')
+        page.wait_for_load_state('networkidle')
+        self.assertEqual(page.url, self.url + 'sign-in')
+        self.assertEqual(page.inner_text('h1'), 'Sign in to HiCoach')
+        self.assertEqual(page.locator('main .rows--links .rows__name').all_inner_texts(), ['Coach', 'Student or parent'])
+        self.assertEqual(page.locator('main .rows--links .rows__value').all_inner_texts(), ['Sign in', 'Sign in'])
+        page.close()
+
+    def test_on_a_phone_sign_in_is_a_row_of_the_menu_that_opens_the_page(self):
+        page = self.browser.new_page(viewport={'width': 390, 'height': 844})
+        page.goto(self.url, wait_until='networkidle')
+        page.click('.nav__toggle')
+        page.click('.nav__item--signin > .nav__link')
+        page.wait_for_load_state('networkidle')
+        self.assertEqual(page.url, self.url + 'sign-in')
+        rows = page.eval_on_selector_all('main .rows--links a', 'els => els.map(a => a.getBoundingClientRect().height)')
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(h >= 48 for h in rows), f'each way in is a tap target of 48px or more: {rows}')
+        self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 390, 'no sideways scroll')
         page.close()
 
 

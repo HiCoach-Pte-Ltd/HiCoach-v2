@@ -6,7 +6,7 @@ Static site served by Firebase Hosting. GoDaddy holds the domain; its DNS points
   MIT licence, github.com/Leonxlnx/taste-skill). It also holds the header and footer every page uses.
 - `public/assets/css/hicoach.css` – the brand layer over the kit (docs/brand.md wins where they differ);
   `pages.css` – inner pages only. Fonts are self-hosted in `public/assets/fonts`.
-- `build.py` – writes the inner pages (about, roadmap, investors, support, privacy, terms, get, 404),
+- `build.py` – writes the inner pages (about, roadmap, investors, support, privacy, terms, get, sign-in, 404),
   copying the header and footer out of `index.html`. After editing either, run
   `python3 website/build.py` and commit both.
   It also tags every `/assets/` link on every page with `?v=` and the file's content hash, so a release
@@ -79,10 +79,14 @@ publishes, and fails if the Cloud Run API is off or the service doesn't exist, s
 ]
 ```
 
-The header's "Sign in" menu sends students and parents to `/home` (signed out, it shows the sign-in buttons) and
-coaches to coach.hicoach.app. Until `/home` is routed, the student link shows the site's 404 page. The sign-in
+"Sign in" in the header opens `/sign-in`, a page with the two ways in: coaches go to coach.hicoach.app, students
+and parents to the student pages' sign-in. Its menu on a computer holds the same two links. The website does not
+serve `/home` yet, so until the backend is live the student link is the test site's `/home`, at its full address
+(`STUDENT_SIGN_IN` in `build.py`, and once by hand in the header in `public/index.html`; `test_site.py` checks the
+two agree and that no page links to `/home`). When `/home` is routed, change both to `/home`. The sign-in
 buttons on `/home` post to `/auth/...`, and the student pages use other addresses too (`/l/`, `/p/`, `/g/`,
-`/chat/`, `/account/`): each needs its rewrite as well; `backend/config/routes.rb` lists them under `module: :web`.
+`/chat/`, `/account/`, `/lessons`, `/messages`): each needs its rewrite as well; `backend/config/routes.rb` lists
+them under `module: :web`.
 
 Firebase Hosting then passes only one cookie, named `__session`, through to Cloud Run, and gives up on a
 request after 60 seconds.

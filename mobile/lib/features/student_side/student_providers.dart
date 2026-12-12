@@ -1,7 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/api_client.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
+import 'account_models.dart';
 import 'booking_models.dart';
 import 'student_models.dart';
 
@@ -251,4 +254,73 @@ class PastLessonsController extends AsyncNotifier<PastLessons> {
         .read(apiClientProvider)
         .get('$_lessons/history', query: {'page': '$page'}),
   );
+}
+
+/// The Account tab. A new WhatsApp number reads it again, so its row shows
+/// the number as the server now writes it.
+final studentAccountProvider = FutureProvider.autoDispose<StudentAccount>(
+  retry: (_, _) => null,
+  (ref) async {
+    ref.watch(
+      sessionControllerProvider.select(
+        (s) => s is SignedIn ? s.user.whatsappNumber : null,
+      ),
+    );
+    return StudentAccount.fromJson(
+      await ref.watch(apiClientProvider).get('/api/v1/student/account'),
+    );
+  },
+);
+
+const _children = '/api/v1/student/children';
+
+final childrenProvider =
+    AsyncNotifierProvider.autoDispose<ChildrenController, ChildrenScreen>(
+      ChildrenController.new,
+      retry: (_, _) => null,
+    );
+
+/// "Your children". Each change answers with the API's notice and the whole
+/// screen, shown as it comes; the Account tab's line is read again. Each
+/// throws the API's refusal, and the screen stays as it was.
+class ChildrenController extends AsyncNotifier<ChildrenScreen> {
+  @override
+  Future<ChildrenScreen> build() async => ChildrenScreen.fromJson(
+    await ref.watch(apiClientProvider).get(_children),
+  );
+
+  Future<String> add(String name, int? birthYear) => _change(
+    (api) => api.post(_children, body: {'name': name, 'birth_year': birthYear}),
+  );
+
+  Future<String> change(String id, String name, int? birthYear) => _change(
+    (api) => api.patch(
+      '$_children/$id',
+      body: {'name': name, 'birth_year': birthYear},
+    ),
+  );
+
+  Future<String> remove(String id) =>
+      _change((api) => api.delete('$_children/$id'));
+
+  Future<String> removeParent(String id, String parentId) =>
+      _change((api) => api.delete('$_children/$id/parents/$parentId'));
+
+  /// "Add another parent": the link, or the one still open. It has no
+  /// notice; the child shows the link.
+  Future<void> addParent(String id) =>
+      _change((api) => api.post('$_children/$id/parent_link'));
+
+  Future<String> _change(
+    Future<Map<String, dynamic>> Function(ApiClient api) send,
+  ) async {
+    final json = await send(ref.read(apiClientProvider));
+    final screen = ChildrenScreen.fromJson(jsonMap(json, 'screen'));
+    // A parent link's answer has none.
+    final notice = json.containsKey('notice') ? jsonString(json, 'notice') : '';
+    if (!ref.mounted) return notice;
+    state = AsyncData(screen);
+    ref.invalidate(studentAccountProvider);
+    return notice;
+  }
 }

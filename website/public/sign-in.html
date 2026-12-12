@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en-SG" data-type="software" data-radius="soft" data-buttons="pill" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in to HiCoach: coaches, students and parents</title>
+<meta name="description" content="Sign in to HiCoach as a coach, or as a student or parent.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sign in to HiCoach: coaches, students and parents">
+<meta property="og:description" content="Sign in to HiCoach as a coach, or as a student or parent.">
+<meta property="og:image" content="/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/assets/img/favicon.svg?v=9682529cd0" type="image/svg+xml">
+<meta name="theme-color" content="#F6FAF8">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preload" href="/assets/fonts/Sora-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/PlusJakartaSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/kit/system.css?v=2facb5c553">
+<link rel="stylesheet" href="/assets/kit/ui/cards.css?v=2ed4b9d5c9">
+<link rel="stylesheet" href="/assets/kit/motion/motion.css?v=948bfb7192">
+<link rel="stylesheet" href="/assets/css/hicoach.css?v=7198b7c858">
+<link rel="stylesheet" href="/assets/css/pages.css?v=44394f704b">
+</head>
+<body>
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="/" aria-label="HiCoach home"><svg class="hc-mark" viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g fill="var(--emerald-500)"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>HiCoach</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="/#tour">Product <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Lessons</p>
+              <a href="/#requests">Lesson requests<span>Accept or decline in one tap</span></a>
+              <a href="/#availability">Calendar sync<span>Google and Apple, both ways</span></a>
+              <a href="/#lesson-links">Payment links<span>Create a lesson, send the link</span></a>
+              <a href="/#messages">Book from chat<span>Send a booking card</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Money</p>
+              <a href="/#packages">Packages<span>Lesson credits for each sport</span></a>
+              <a href="/#questions">Wallet<span>Withdraw, paid out on Sunday</span></a>
+              <a href="/#questions">Fees<span>3.6% + $1 per payment</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="/#tour">
+              <div class="panel menu-shot"><img src="/assets/screens/coach-home.webp?v=07e3ed8e82" alt="" loading="lazy" decoding="async"></div>
+              <span class="t-card">The coach app</span>
+              <span class="t-small muted">A walk through, screen by screen</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="/#students">Students</a></div>
+      <div class="nav__item"><a class="nav__link" href="/#questions">Fees</a></div>
+      <div class="nav__item">
+        <a class="nav__link" href="/about">Company <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Company</p>
+              <a href="/about">About<span>Who builds HiCoach</span></a>
+              <a href="/roadmap">Roadmap<span>What ships next</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Help</p>
+              <a href="/support">Support<span>Bookings, payments, accounts</span></a>
+              <a href="/investors">Investors<span>Company facts and contact</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item nav__item--signin">
+        <a class="nav__link" href="/sign-in">Sign in <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3 start-10">
+              <p class="t-label">Sign in</p>
+              <a href="https://coach.hicoach.app">Coach<span>Your lessons, students and wallet</span></a>
+              <a href="https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/home">Student or parent<span>Your lessons, card and chats</span></a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link" href="/explore">Find a coach</a>
+      <a class="btn btn--primary" href="/get">Get the app</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top" class="page-flow">
+  <section class="section page-head">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <h1 class="span-8">Sign in to HiCoach</h1>
+        <p class="t-lead span-7">Coaches and students sign in at different places.</p>
+      </div>
+    </div>
+  </section>
+  <section class="section">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-4">
+          <h2>Who are you?</h2>
+          <p class="t-lead">A coach without an account yet? <a class="link" href="/get">Get the app</a></p>
+        </div>
+        <div class="span-7 start-6">
+          <ul class="rows rows--links"><li><a href="https://coach.hicoach.app"><span class="rows__name">Coach</span><p>Your lessons, students and wallet.</p><span class="rows__value">Sign in</span></a></li><li><a href="https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/home"><span class="rows__name">Student or parent</span><p>Your lessons, card and chats.</p><span class="rows__value">Sign in</span></a></li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--word">
+      <div class="section-head--split">
+        <div><h2 id="close-h">Coach more. Chase less.</h2><p class="t-lead">HiCoach is on the App Store and Google Play.</p></div>
+        <a class="btn btn--primary" href="/get">Get the app<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      </div>
+      <p class="close__word" aria-hidden="true">HiCoach</p>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-4 stack-4">
+          <a class="nav__logo" href="/" aria-label="HiCoach home"><svg class="hc-mark" viewBox="0 0 100 100" width="28" height="28" aria-hidden="true"><g fill="var(--emerald-500)"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>HiCoach</a>
+          <p class="footer__lede">The business app for sports coaches in Singapore.</p>
+        </div>
+        <div class="span-2 footer__col"><h3>Product</h3><ul><li><a href="/#tour">Coach app</a></li><li><a href="/#packages">Packages</a></li><li><a href="/#availability">Calendar</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Students</h3><ul><li><a href="/explore">Find a coach</a></li><li><a href="/#students">How students book</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="/#questions">Fees</a></li><li><a href="/support">Support</a></li><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Company</h3><ul><li><a href="/about">About</a></li><li><a href="/roadmap">Roadmap</a></li><li><a href="/investors">Investors</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 HiCoach Pte. Ltd.</span>
+        <a href="mailto:hello@hicoach.app">hello@hicoach.app</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="/assets/kit/system.js?v=a5d8117e85"></script>
+<script type="module" src="/assets/kit/motion/motion.js?v=e4453f1ac9"></script>
+<script src="/assets/js/nav.js?v=a3d17e3e89" defer></script>
+</body>
+</html>

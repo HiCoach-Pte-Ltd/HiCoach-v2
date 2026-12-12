@@ -285,3 +285,22 @@ goes back to Joshua, with the website's page as the way out.
   page's labels moved from the view into `Student::ChildrenPage`. Only the login's own children are found;
   Tom has what hicoach.app gives a second parent. Choices are in the spec under "Parents and children", "The
   app's Account tab and Your children". Next: A9, 2, the screens.
+- 12 Dec 2026: A9, 1 tried on the test site 12 Dec through the API as Lisa and Daniel: Lisa's Account rows; the
+  children screen with Chloe kept on the list; adding, changing and removing a child, with the Account line
+  reading "Chloe and Ethan M" in between; the three refusals for a name used twice, no name and a year not
+  offered; "Add another parent" giving a link and the same link when asked again; Chloe refused removal; Daniel
+  refused another family's child with "That child isn't on your list."; signed out refused; Daniel's own tab
+  with no child. Not tried there: Tom as a second parent and removing a parent, the 4-parent limit, a
+  switched-off account, a holiday's dates, and the Google Calendar row (it is switched off on the test site).
+- 12 Dec 2026: A9, 2 done: the Account tab is built from `GET /api/v1/student/account` in the server's words
+  (the children's line, Holidays, Google Calendar when it is on, the WhatsApp number or "Add your number"), with
+  the coach row and "Sign out" under it, loading, a failed state with "Try again" and pull to refresh. "Your
+  children" (`/my/account/children`) shows each child with its name and year to change, remove (asked first in
+  a sheet), the kept line, the parents, removing another parent (asked first), "Add another parent" with its
+  hint, the open link with "Copy" and "Send on WhatsApp", the full line and "Add a child". Each change shows
+  the server's notice and redraws from its answer; a refusal shows the server's sentence and keeps what was
+  typed; the Account line is fresh on going back. The WhatsApp row opens the existing number screen
+  (`/my/account/whatsapp-number`), which now scrolls at large text and comes back to Account after saving.
+  Tried locally in the web build at 390x844 and at a 32px root font as Lisa; not tried on the test site yet.
+  Choices are in the spec under "The app's Account tab and Your children", "Their screens in the app". Next:
+  A9, 3, holidays.
