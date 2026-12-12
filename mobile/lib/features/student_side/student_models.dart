@@ -59,8 +59,11 @@ class AgendaCard {
   /// "Waiting for Daniel".
   final String? status;
 
-  /// A lesson's own page is the only one the app has so far.
-  bool get opensLesson => kind == 'lesson';
+  /// A lesson's and a weekly request's own pages are the ones the app has so
+  /// far.
+  bool get opensPage => isWeeklyRequest || kind == 'lesson';
+
+  bool get isWeeklyRequest => kind == 'weekly_request';
 }
 
 class StudentHome {
@@ -201,6 +204,28 @@ class StudentLesson {
   /// A change's answer: `{"notice", "lesson"}`.
   StudentLesson.changed(Map<String, dynamic> j)
     : this.fromJson(jsonMap(j, 'lesson'), notice: jsonString(j, 'notice'));
+
+  /// A weekly request's page (`GET /api/v1/student/weekly_requests/:id`),
+  /// shaped like a lesson's without Move, Cancel or a request to move it.
+  StudentLesson.weeklyRequest(Map<String, dynamic> j, {String? notice})
+    : this.fromJson({
+        ...j,
+        'buttons': {
+          'move': null,
+          'cancel': null,
+          'no_moves_line': null,
+          ...jsonMap(j, 'buttons'),
+        },
+        'coach_request': null,
+        'own_request': null,
+      }, notice: notice);
+
+  /// Taking a weekly request back answers `{"notice", "weekly_request"}`.
+  StudentLesson.weeklyRequestChanged(Map<String, dynamic> j)
+    : this.weeklyRequest(
+        jsonMap(j, 'weekly_request'),
+        notice: jsonString(j, 'notice'),
+      );
 
   /// "The lesson is cancelled. Daniel has been told."
   final String? notice;

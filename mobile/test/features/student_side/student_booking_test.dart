@@ -696,6 +696,41 @@ void main() {
       expect(_path(app), Routes.studentLessons);
     });
 
+    testPhone("weekly requests only open the first one's page", (t) async {
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? jsonReply(200, {
+                  ..._sent(several: true),
+                  'lesson_ids': <String>[],
+                  'weekly_request_ids': ['w1', 'w2'],
+                })
+              : null,
+        ),
+      );
+      await _toDetails(t, ['7:00 am', '5:00 pm']);
+      await _ask(t);
+      expect(_path(app), Routes.studentWeeklyRequest('w1'));
+    });
+
+    testPhone('lessons and weekly requests together open Lessons', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? jsonReply(200, {
+                  ..._sent(several: true),
+                  'weekly_request_ids': ['w1'],
+                })
+              : null,
+        ),
+      );
+      await _toDetails(t, ['7:00 am', '5:00 pm']);
+      await _ask(t);
+      expect(_path(app), Routes.studentLessons);
+    });
+
     testPhone('a hold the bank wants approved opens its page', (t) async {
       final sharing = _FakeSharing();
       const url = 'https://hicoach.app/account/pay/$_lessonId';

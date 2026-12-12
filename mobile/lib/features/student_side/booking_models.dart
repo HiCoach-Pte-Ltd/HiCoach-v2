@@ -392,6 +392,9 @@ class BookingSent {
         final lesson? => jsonString(lesson, 'id'),
         null => null,
       },
+      weeklyRequestId = jsonStrings(j, 'lesson_ids').isEmpty
+          ? jsonStrings(j, 'weekly_request_ids').firstOrNull
+          : null,
       approve = switch (jsonOptMap(j, 'approve')) {
         final a? => (
           line: jsonString(a, 'line'),
@@ -405,6 +408,10 @@ class BookingSent {
 
   /// The lesson's page to open, when one lesson was asked for; else Lessons.
   final String? lessonId;
+
+  /// The first weekly request's page to open, when only weekly requests were
+  /// asked for (no lesson yet).
+  final String? weeklyRequestId;
 
   /// The bank wants to approve the hold: hicoach.app's page for it.
   final ({String line, String webUrl})? approve;

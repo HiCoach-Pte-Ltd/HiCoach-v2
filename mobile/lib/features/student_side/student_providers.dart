@@ -38,10 +38,17 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
 
   final String id;
 
+  String get _path => '$_lessons/$id';
+
+  StudentLesson _read(Map<String, dynamic> json) =>
+      StudentLesson.fromJson(json);
+
+  StudentLesson _changed(Map<String, dynamic> json) =>
+      StudentLesson.changed(json);
+
   @override
-  Future<StudentLesson> build() async => StudentLesson.fromJson(
-    await ref.watch(apiClientProvider).get('$_lessons/$id'),
-  );
+  Future<StudentLesson> build() async =>
+      _read(await ref.watch(apiClientProvider).get(_path));
 
   /// Sends a change to the lesson (`/cancel`, `/move`, `/take_back`,
   /// `/requests/:id/accept`...) and shows its answer: the API's notice and the
@@ -50,8 +57,8 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
   Future<void> change(String path, {Map<String, dynamic>? body}) async {
     final json = await ref
         .read(apiClientProvider)
-        .post('$_lessons/$id/$path', body: body);
-    final lesson = StudentLesson.changed(json);
+        .post('$_path/$path', body: body);
+    final lesson = _changed(json);
     if (!ref.mounted) return;
     state = AsyncData(lesson);
     ref
@@ -59,6 +66,28 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
       ..invalidate(comingUpProvider)
       ..invalidate(pastLessonsProvider);
   }
+}
+
+/// A weekly request's page, read and taken back like a lesson's.
+final studentWeeklyRequestProvider = AsyncNotifierProvider.autoDispose
+    .family<StudentLessonController, StudentLesson, String>(
+      StudentWeeklyRequestController.new,
+      retry: (_, _) => null,
+    );
+
+class StudentWeeklyRequestController extends StudentLessonController {
+  StudentWeeklyRequestController(super.id);
+
+  @override
+  String get _path => '/api/v1/student/weekly_requests/$id';
+
+  @override
+  StudentLesson _read(Map<String, dynamic> json) =>
+      StudentLesson.weeklyRequest(json);
+
+  @override
+  StudentLesson _changed(Map<String, dynamic> json) =>
+      StudentLesson.weeklyRequestChanged(json);
 }
 
 /// The cancel sheet of lesson [id], for [scope] (null asks which first).
