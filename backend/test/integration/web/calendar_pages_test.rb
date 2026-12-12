@@ -49,6 +49,12 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
 
       get "/calendar/google/return", params: { error: "access_denied", state: state }
       assert_redirected_to "#{PATH}?calendar=cancelled"
+
+      # A note that has run out says nobody; the browser's own sign-in still brings Tom back here,
+      # not to the coach app.
+      travel 16.minutes
+      get "/calendar/google/return", params: { code: "the-code", state: state }
+      assert_redirected_to "#{PATH}?calendar=expired"
     end
   end
 

@@ -18,6 +18,7 @@
     "label": "Google Calendar",
     "state": "connected",
     "line": "Connected to lisa.moh@gmail.example",
+    "api_path": "/api/v1/student/calendar",
     "web_url": "https://hicoach.app/account/calendar"
   },
   "whatsapp": { "label": "WhatsApp", "line": "+65 9123 4567" }

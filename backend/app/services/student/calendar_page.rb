@@ -8,6 +8,7 @@ module Student
     CONNECT_PATH = "#{PATH}/connect".freeze
     DISCONNECT_PATH = "#{PATH}/disconnect".freeze
     APPLE_SYNC = "https://calendar.google.com/calendar/syncselect".freeze
+    DISCONNECTED = "Google Calendar disconnected.".freeze
 
     # What happened on Google's page, as Google sends the student back (?calendar=).
     RESULTS = {
@@ -51,6 +52,10 @@ module Student
 
     # The short line beside "Google Calendar" on the app's Account tab, with its state.
     def state = (connected? && "connected") || (access_lost? && "access_lost") || "not_connected"
+
+    # Which part the page shows: the connected account with Disconnect (also while connecting is
+    # switched off, so it can still be disconnected), the switched-off lines, or the connect button.
+    def shown = (connected? && "connected") || (on? ? "connect" : "off")
 
     def status_line
       { "connected" => "Connected to #{account}", "access_lost" => "Access lost. Connect again" }.fetch(state, "Not connected")

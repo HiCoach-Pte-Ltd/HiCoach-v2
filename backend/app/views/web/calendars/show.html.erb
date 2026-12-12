@@ -17,7 +17,7 @@
       <p class="web-notice" role="status"><%= flash[:notice] %></p>
     <% end %>
 
-    <% if @page.connected? %>
+    <% if @page.shown == "connected" %>
       <section class="web-box" aria-labelledby="calendar-state">
         <h2 class="web-box-title web-calendar-state" id="calendar-state"><%= icon(:check) %><span><%= @page.connected_line %></span></h2>
         <p><%= @page.keep_line %></p>
@@ -27,7 +27,7 @@
         <p><%= @page.disconnect_line %></p>
         <button type="submit" class="web-button web-button-secondary"><%= @page.disconnect_label %></button>
       <% end %>
-    <% elsif !@page.on? %>
+    <% elsif @page.shown == "off" %>
       <%# Switched off on this site (the test site has no Google keys): said plainly, with the way on. %>
       <div class="web-empty web-calendar-off">
         <p class="web-empty-title"><%= @page.off_line %></p>

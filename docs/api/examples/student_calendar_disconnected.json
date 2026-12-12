@@ -1,0 +1,19 @@
+{
+  "notice": "Google Calendar disconnected.",
+  "screen": {
+    "title": "Google Calendar",
+    "intro": "Your lessons go into a calendar called HiCoach in your Google Calendar, and your coach's booking page shows the times you're busy. HiCoach sees only when you're busy, never what your events are.",
+    "available": true,
+    "state": "not_connected",
+    "status_line": "Not connected",
+    "google_account": null,
+    "result_line": null,
+    "connected": null,
+    "connect": {
+      "lost_line": null,
+      "button": "Connect Google Calendar"
+    },
+    "off": null,
+    "web_url": "https://hicoach.app/account/calendar"
+  }
+}

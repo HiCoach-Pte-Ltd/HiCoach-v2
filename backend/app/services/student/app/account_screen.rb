@@ -2,9 +2,9 @@ module Student
   module App
     # The app's Account tab (piece A9; drawing design/student/project/Account.dc.html), in the drawing's order:
     # the person's name, their children, holidays, Google Calendar and the WhatsApp number. Each row's line is
-    # written here, from the services behind hicoach.app's pages. Holidays and Google Calendar open hicoach.app
-    # (web_url) until the app has their screens. "Your card" waits for piece A5, and the coach row comes from
-    # the login's sides.
+    # written here, from the services behind hicoach.app's pages. Holidays and Google Calendar name the app's own
+    # screens (api_path) and keep hicoach.app's page (web_url) for older app builds. "Your card" waits for piece
+    # A5, and the coach row comes from the login's sides.
     class AccountScreen
       def initialize(user, now:)
         @user = user
@@ -35,10 +35,11 @@ module Student
       end
 
       # Left out while Google Calendar is switched off on the server (GoogleCalendar.on?), since nothing can be
-      # connected then.
+      # connected then. api_path: the app's own screen reads it (A9, 5). web_url stays for app builds from before it.
       def calendar
         page = CalendarPage.new(@user)
-        { label: "Google Calendar", state: page.state, line: page.status_line, web_url: WebAddress.url(CalendarPage::PATH.delete_prefix("/")) }
+        { label: "Google Calendar", state: page.state, line: page.status_line, api_path: "/api/v1/student/calendar",
+          web_url: WebAddress.url(CalendarPage::PATH.delete_prefix("/")) }
       end
     end
   end
