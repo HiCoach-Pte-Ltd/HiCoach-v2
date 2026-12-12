@@ -24,7 +24,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Free to cancel until 24 hours before the lesson. After that you pay for the lesson in full."
     assert_includes response.body, "Rescheduling is always free, if Daniel accepts the new time."
     assert_includes response.body, "Sun 13 Dec"
-    assert_includes response.body, %(<span class="web-start web-start-shown">9:00 am</span>)
+    assert_includes response.body, %(<span class="web-time web-time-shown">9:00 am</span>)
     assert_includes response.body, %(<s>8:00 am</s>)
     assert_includes response.body, "Sign in to book"
     assert_not_includes response.body, %(name="times[]")
@@ -34,7 +34,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   test "the length comes first, opens on 1 h, and shows the price of a lesson that long" do
     at_sample_time { get PAGE }
     assert_includes response.body, %(<p class="web-label" id="book-length">Length</p>)
-    assert_includes response.body, %(<a class="web-length" href="/daniel-reyes?length=60#book" aria-current="true">1 h</a>)
+    assert_includes response.body, %(<a class="web-switch-item" href="/daniel-reyes?length=60#book" aria-current="true">1 h</a>)
     assert_includes response.body, %(<p class="web-book-price">1 h, S$80</p>)
     %w[30\ min 1\ h\ 30\ min 2\ h].each { assert_includes response.body, ">#{_1}</a>" }
 
@@ -57,14 +57,18 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "data-book-days"
   end
 
-  test "the days of the next 4 weeks, those with no free start not to be picked; starts under Morning, Afternoon and Evening" do
+  # Piece 4 of the student pages' look, 12 Dec 2026: the free times by day, as on the move page.
+  test "the days of the next 4 weeks with a free start, three shown and the rest behind a button; starts under Morning, Afternoon and Evening" do
     at_sample_time { get PAGE }
     body = response.body
-    assert_includes body, %(data-open="day-2026-12-12")
-    assert_includes body, %(aria-label="Fri 18 Dec, no times" disabled)
-    assert_includes body, %(aria-label="Fri 25 Dec, no times" disabled), "Daniel's holiday"
-    assert_includes body, %(data-day="day-2027-01-09")
-    assert_not_includes body, %(data-day="day-2027-01-10")
+    days = css_select("fieldset.web-day").map { _1["id"] }
+    assert_equal %w[day-2026-12-12 day-2026-12-13 day-2026-12-14], days.first(3)
+    assert_includes days, "day-2027-01-09"
+    assert_not_includes days, "day-2026-12-18", "Daniel has no hours on Fridays"
+    assert_not_includes days, "day-2026-12-25", "Daniel's holiday"
+    assert_not_includes days, "day-2027-01-10", "past the 4 weeks"
+    assert_equal days.size - 3, css_select("details.web-more-days fieldset.web-day").size
+    assert_match(/Show \d+ more days/, css_select(".web-more-days").sole.text)
     assert_includes body, %(<p class="web-book-part">Morning</p>)
     assert_includes body, %(<p class="web-book-part">Evening</p>)
     # Saturday's 4:00 pm is before 5 pm.
@@ -102,8 +106,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, %(value="2026-12-25)
     assert_not_includes response.body, %(value="2026-12-12T07:00:00+08:00")
     assert_not_includes response.body, %(value="2027-01-10)
-    assert_includes response.body, "<span>Just once</span>"
-    assert_includes response.body, "<span>Every week</span>"
+    repeat = css_select("label.web-toggle").sole
+    assert_equal "Repeat every week", repeat.css("span").text
+    assert_equal [ "repeat", "switch", nil ], repeat.css("input").sole.then { [ _1["name"], _1["role"], _1["checked"] ] }
     assert_not_includes response.body, "How many students?", "Daniel has no rates for classes"
     assert_includes response.body, "Who is it for?"
     assert_includes response.body, %(name="learner_id" value="#{learners(:chloe).id}")
@@ -303,6 +308,61 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to PAGE
     end
     assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach")
+  end
+
+  # Piece 4 of the student pages' look, 12 Dec 2026: a refused request says why and keeps what was picked.
+  test "a refused request keeps the times, who it is for, the repeat and the words typed" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { length: "90", times: [ "2026-12-16T07:30:00+08:00" ], repeat: "1", learner_id: "new",
+                                     child_name: "Ethan", note: "Backhand please", location_name: "Kallang" }
+      assert_redirected_to "#{PAGE}?length=90"
+      follow_redirect!
+    end
+    assert_equal 1, css_select("[role=alert]").size
+    assert css_select("input[value='2026-12-16T07:30:00+08:00']").sole.key?("checked")
+    assert css_select("input[name=learner_id][value=new]").sole.key?("checked")
+    assert css_select("input[name=repeat]").sole.key?("checked")
+    assert_equal "Ethan", css_select("input[name=child_name]").sole["value"]
+    assert_equal "Kallang", css_select("input[name=location_name]").sole["value"]
+    assert_equal "Backhand please", css_select("textarea[name=note]").sole.text.strip
+
+    at_sample_time { get PAGE }
+    assert_not css_select("input[name=repeat]").sole.key?("checked"), "only the page after the refusal keeps them"
+  end
+
+  test "with no free times at all, the page says what to do: a custom time, or a message" do
+    CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2026, 12, 12), ends_on: Date.new(2027, 1, 9), set_at: t("2026-12-12 08:00"))
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+    end
+    empty = css_select(".web-empty.web-book-none").sole
+    assert_includes empty.text, "Daniel has no free 1 h times before Sun 10 Jan."
+    assert_equal "/daniel-reyes/custom?minutes=60", empty.css("a.web-book-custom").sole["href"]
+    assert_equal "Message Daniel", css_select("a.web-book-message").sole.text.strip
+    assert_empty css_select("[name='times[]']")
+  end
+
+  test "signed in, the coach is in the Ink band with the way home and Message; signed out, a welcome and the way to sign in" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+    end
+    head = css_select("header.web-head").sole
+    assert_equal "Book Daniel Reyes", head.css("h1").sole.text.strip
+    assert_equal "/home", head.css("a.web-head-back").sole["href"]
+    assert_includes head.text, "Tennis · S$80 an hour"
+    assert_equal "Message Daniel", head.css("a.web-book-message").sole.text.strip
+
+    delete "/auth"
+    at_sample_time { get PAGE }
+    assert_empty css_select("header.web-head")
+    welcome = css_select(".web-book-welcome").sole
+    assert_equal "Book Daniel Reyes", welcome.css("h1").sole.text.strip
+    assert_includes welcome.text, "Anyone can see Daniel's free times. Sign in to ask for one, and you come back to this page."
+    assert_equal "Sign in to book", welcome.css("a[href='#sign-in']").sole.text.strip
+    assert_equal 1, css_select("#sign-in").size
   end
 
   test "signed out, asking goes back to the page" do

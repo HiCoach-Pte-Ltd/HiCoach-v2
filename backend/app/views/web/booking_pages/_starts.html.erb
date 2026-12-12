@@ -1,38 +1,5 @@
-<%# The days, then each day's starts for the length picked (spec, "Simpler booking screens", 11 Dec 2026).
-    pick: tick boxes that send times[]; otherwise the free starts are words (signed out).
-    Without JavaScript every day with a free start is listed; with it, the row of days shows one at a time. %>
-<div class="web-book-days" role="group" aria-label="Days" data-book-days data-open="<%= page.first_free_day.id %>" hidden>
-  <% page.days.each do |day| %>
-    <button type="button" class="web-book-day" data-day="<%= day.id %>" aria-controls="<%= day.id %>" aria-pressed="false"
-            aria-label="<%= day.free ? day.label : "#{day.label}, no times" %>" <%= "disabled" unless day.free %>>
-      <span class="web-book-day-name"><%= day.name %></span>
-      <span class="web-book-day-number"><%= day.number %></span>
-    </button>
-  <% end %>
-</div>
-<% page.days.select(&:free).each do |day| %>
-  <fieldset class="web-day web-book-panel" id="<%= day.id %>" data-book-panel>
-    <legend><%= day.label %></legend>
-    <% day.parts.each do |part| %>
-      <p class="web-book-part"><%= part.name %></p>
-      <div class="web-starts">
-        <% part.starts.each do |start| %>
-          <% if !start.free %>
-            <button type="button" class="web-start web-start-taken" data-taken="<%= start.taken_line %>"
-                    aria-label="<%= start.label %>, not free"><s><%= start.label %></s></button>
-          <% elsif pick %>
-            <label class="web-start<%= " web-start-busy" if start.busy %>">
-              <input type="checkbox" name="times[]" value="<%= start.value %>" data-from="<%= start.from %>" data-to="<%= start.to %>"
-                     data-span="<%= start.span %>">
-              <span><%= start.label %></span>
-              <% if start.busy %><span class="web-slot-busy-note"><%= Student::BookingPage::BUSY_WORDS %></span><% end %>
-            </label>
-          <% else %>
-            <span class="web-start web-start-shown"><%= start.label %></span>
-          <% end %>
-        <% end %>
-      </div>
-    <% end %>
-    <p class="web-hint web-book-said" role="status" data-book-said></p>
-  </fieldset>
-<% end %>
+<%# The free days of the next 4 weeks, each with its starts for the length picked (spec, "Simpler booking
+    screens", 11 Dec 2026), in the move page's frame: the first days open, the rest behind "Show 21 more
+    days", every start in the form without JavaScript. pick: tick boxes that send times[]; otherwise the
+    starts are words (signed out). kept: the starts ticked before a refused request. %>
+<%= render "web/shared/days", days: page.free_days, partial: "web/booking_pages/day", pick: pick, kept: local_assigns.fetch(:kept, []) %>

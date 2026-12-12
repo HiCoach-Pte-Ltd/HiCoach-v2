@@ -65,6 +65,10 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 }
 /* The page ends above the bar, and above the phone's home indicator. */
 .web-tabbed { padding-bottom: calc(69px + env(safe-area-inset-bottom)); }
+/* A control the keyboard moves to is scrolled clear of the bar, never left half under it. */
+@media (max-width: 719px) {
+  html:has(.web-tabbed) { scroll-padding-bottom: calc(69px + var(--space-4) + env(safe-area-inset-bottom)); }
+}
 
 /* From 720px the tabs fit beside the logo: the bar at the bottom goes, and the current tab gets an
    Emerald 50 fill and a bar along the header's lower edge. */
@@ -330,52 +334,9 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-slot-shown { min-height: 0; padding: 0; border: 0; background: none; font-weight: 500; cursor: default; }
 .web-slots:has(.web-slot-shown) { gap: var(--space-1) var(--space-4); }
 
-/* The booking page by length (spec, "Simpler booking screens", 11 Dec 2026): "Length" as four
-   buttons in one bar, the picked one Emerald 500 as the picked day is; then the days, a week to a
-   row; then each day's starts under Morning, Afternoon and Evening. */
-.web-book-heading { margin-top: var(--space-6); scroll-margin-top: var(--space-4); }
-.web-lengths {
-  display: grid; grid-template-columns: repeat(4, auto); gap: var(--space-1);
-  margin-top: var(--space-2); padding: var(--space-1); border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper);
-}
-.web-length {
-  display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--space-1);
-  border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; line-height: 18px; text-align: center; white-space: nowrap; color: var(--ink); text-decoration: none;
-}
-.web-length:hover { background: var(--paper-2); }
-.web-length[aria-current="true"] { background: var(--emerald-500); color: var(--ink); }
+/* The booking page's price line under "Length", and the new child's two fields. The rest of the page is
+   at the end of this file. */
 .web-book-price { margin: var(--space-2) 0 0; font: 600 16px/22px var(--font-display); }
-.web-book-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); margin-top: var(--space-4); }
-.web-book-days[hidden] { display: none; }
-.web-book-day {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; padding: var(--space-1) 0;
-  border: 1px solid var(--grey); border-radius: var(--radius-sm); background: var(--paper); color: var(--ink); font: inherit; cursor: pointer;
-}
-.web-book-day-name { font-size: 12px; line-height: 16px; color: var(--grey); }
-.web-book-day-number { font: 600 16px/20px var(--font-display); }
-.web-book-day[aria-pressed="true"] { border-color: var(--emerald-500); background: var(--emerald-500); }
-.web-book-day[aria-pressed="true"] .web-book-day-name { color: var(--ink); }
-.web-book-day:disabled { border-color: var(--line); background: var(--paper-2); color: var(--grey); cursor: not-allowed; }
-.web-book-day:disabled .web-book-day-number { font-weight: 500; }
-.web-book-panel { margin-top: var(--space-4); }
-.web-book-panel[hidden] { display: none; }
-.web-book-part { margin: var(--space-3) 0 var(--space-2); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--grey); }
-.web-starts { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-2); }
-.web-start {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-1); min-height: 44px; padding: var(--space-1); white-space: nowrap;
-  border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer;
-}
-.web-start input { accent-color: var(--emerald-700); margin: 0; }
-.web-start:has(input:checked) { border-color: var(--emerald-700); background: var(--emerald-50); font-weight: 600; }
-/* A start that would overlap one already picked, or one past the most a request takes. */
-.web-start:has(input:disabled) { border-color: var(--line); background: var(--paper-2); color: var(--grey); cursor: not-allowed; }
-.web-start-busy { border-style: dashed; }
-/* Taken inside the coach's hours: crossed out, and tapping it says when the coach isn't free. */
-.web-start-taken { border-color: var(--line); background: var(--paper-2); color: var(--grey); }
-.web-start-shown { border-color: var(--line); cursor: default; }
-.web-book-said { margin-top: var(--space-2); min-height: 16px; }
-.web-book-picked ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); }
-.web-book-picked[hidden] { display: none; }
 .web-book-child { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-book-child[hidden] { display: none; }
 
@@ -914,3 +875,130 @@ div.web-row-link { padding-right: var(--space-4); }
 @media (min-width: 720px) and (min-height: 480px) {
   .web-chat-foot { bottom: 0; }
 }
+
+/* =============================================================================
+   A coach's booking page (design/student, Book-times, Book-details, Book-custom; the app's booking
+   screen): the coach in the Ink band (in a Paper box for someone signed out), "Length" as the app's
+   switch, the free times by day as on the move page, then who it is for, "Repeat every week", the three
+   rows, what asking costs and "Ask Daniel". Parts 20 apart.
+   ============================================================================= */
+.web-book { gap: var(--space-5); }
+.web-book-head { gap: var(--space-4); }
+.web-book-coach { align-items: flex-start; }
+.web-book-coach .web-person-words { gap: 2px; }
+.web-book-title { margin: 0; font: 600 20px/26px var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.web-book-coach-line { margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-head .web-book-coach-line { color: var(--grey-on-dark); }
+.web-book-message { gap: var(--space-2); margin-top: 0; color: var(--ink); text-decoration: none; }
+.web-book-message .web-icon { width: 20px; height: 20px; }
+/* On the Ink band Message is a Paper button, so the band's one Emerald stays for what is picked. */
+.web-head .web-book-message { background: var(--paper); border-color: var(--paper); }
+.web-head .web-book-message:hover { background: var(--paper-2); }
+.web-head .web-book-message:focus-visible { outline-color: var(--emerald-400); }
+.web-book-welcome { margin-bottom: var(--space-6); }
+.web-book-welcome .web-button { margin-top: 0; }
+.web-book-welcome-line { color: var(--ink); }
+@media (min-width: 720px) {
+  .web-book-message, .web-book-welcome .web-button { align-self: flex-start; width: auto; }
+}
+
+.web-book .web-classes { margin: 0; }
+.web-book .web-more { margin: var(--space-2) 0 0; }
+.web-book .web-more > summary {
+  display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0; list-style: none;
+  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper); font-size: 14px;
+}
+.web-book .web-more > summary::-webkit-details-marker { display: none; }
+.web-book .web-more > summary:hover { border-color: var(--grey); }
+.web-book .web-more[open] > summary { margin-bottom: var(--space-2); }
+.web-book-class { gap: 2px; }
+.web-book-heading { margin: 0 0 calc(-1 * var(--space-1)); scroll-margin-top: var(--space-4); }
+.web-book .web-box, .web-book .web-error { margin: 0; }
+.web-book .web-box .web-button { margin-top: 0; }
+
+/* Length: the app's switch, four to a row; a long length wraps inside its part rather than widening it. */
+.web-lengths { margin-top: 0; }
+.web-lengths .web-switch-item { min-width: 0; padding: var(--space-1); text-align: center; }
+.web-lengths .web-switch-item[aria-current] { color: var(--ink); }
+
+.web-book-form { gap: var(--space-5); }
+/* A day: its name, then its starts under Morning, Afternoon and Evening. */
+.web-day legend.web-book-day-name { margin-bottom: var(--space-1); padding: 0; font: 600 16px/24px var(--font-display); letter-spacing: -0.01em; color: var(--ink); }
+.web-book-part { margin: var(--space-2) 0; color: var(--grey); font: 600 14px/20px var(--font-body); }
+.web-book-day .web-times + .web-book-part { margin-top: var(--space-4); }
+/* A start inside the coach's hours that is taken: crossed out, and tapping it says when the coach isn't
+   free. A start that would overlap one picked, or past the most a request takes, is greyed, not crossed. */
+.web-time-taken { background: var(--paper-2); border-color: var(--line); color: var(--grey); font-weight: 500; }
+.web-time-taken:hover { background: var(--paper-2); border-color: var(--grey); }
+.web-time:has(input:disabled) { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
+.web-time input:disabled { cursor: not-allowed; }
+/* A start that clashes with the student's own Google Calendar: still bookable, marked in words too. */
+.web-time-busy { border-style: dashed; }
+.web-time-busy .web-time-words { align-items: center; }
+/* Signed out, a start is a word on a quiet tile: it can't be picked yet, so it has no control's edge. */
+.web-time-shown { border-color: var(--line); font-weight: 500; cursor: default; }
+.web-time-shown:hover { background: var(--paper); }
+.web-book-said { margin-top: var(--space-2); }
+.web-book-said:empty { margin: 0; }
+.web-book-form .web-book-custom { margin-top: calc(-1 * var(--space-1)); background: var(--paper); border-color: var(--grey); }
+.web-book-form .web-book-custom:hover { background: var(--paper-2); }
+
+/* Who it is for: the switch's parts, each a hidden radio that still takes the keyboard; the picked one has
+   the edge, and the ring goes round it on focus. Names wrap to a second row rather than squeeze. */
+.web-who { margin: 0; padding: 0; border: 0; min-width: 0; }
+.web-who > legend { padding: 0; margin-bottom: var(--space-2); }
+.web-who-choices { flex-wrap: wrap; margin-top: 0; }
+.web-who-choices .web-switch-item { position: relative; flex: 1 0 auto; }
+.web-who-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.web-who-choices .web-switch-item:has(input:checked) { background: var(--paper); border-color: var(--grey); color: var(--ink); }
+.web-who-choices .web-switch-item:has(input:focus-visible) { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+
+/* "Repeat every week": a tick box drawn as the app's switch, on Emerald 700 with the thumb at the right
+   when on. The thumb's place says it as well as the colour. */
+.web-toggle {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 56px;
+  padding: var(--space-2) 14px var(--space-2) var(--space-4); background: var(--paper); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); font-weight: 600;
+}
+.web-toggle:hover { border-color: var(--grey); }
+.web-toggle input {
+  appearance: none; position: relative; flex: none; width: 52px; height: 32px; margin: 0; border: 1px solid var(--grey);
+  border-radius: var(--radius-pill); background: var(--paper-2); cursor: pointer;
+}
+.web-toggle input::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border: 1px solid var(--grey);
+  border-radius: 50%; background: var(--paper);
+}
+.web-toggle input:checked { background: var(--emerald-700); border-color: var(--emerald-700); }
+.web-toggle input:checked::before { left: 22px; border-color: var(--paper); }
+.web-toggle input:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .web-toggle input::before { transition: left 0.15s ease; }
+}
+
+.web-book-picked { gap: var(--space-1); }
+.web-book-picked[hidden] { display: none; }
+.web-book-picked ul { margin: 0; padding-left: var(--space-5); font: 600 16px/24px var(--font-display); }
+.web-book-ask { display: flex; flex-direction: column; gap: var(--space-3); }
+.web-book-ask .web-button { margin-top: 0; }
+.web-book-none { margin-top: 0; gap: var(--space-3); }
+.web-book-none .web-empty-text { font-size: 16px; line-height: 24px; }
+.web-book-none .web-button { margin-top: 0; background: var(--paper); }
+.web-book-policy { padding: var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 14px; line-height: 20px; }
+.web-book-sign-in .web-sign-in { margin-top: 0; padding: var(--space-5) var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.web-book-custom-picked .web-book-price { margin: 0; }
+.web-book-custom-picked .web-book-custom-change { align-self: flex-start; color: var(--emerald-700); }
+
+/* The custom time's page: Day, Starts and Ends in one Paper box, the answer with its icon, then the time
+   and its price beside "Next", as the drawing's foot. */
+.web-head-line { margin: calc(-1 * var(--space-3)) 0 0; color: var(--grey-on-dark); font: 500 16px/24px var(--font-body); }
+.web-custom-picks { padding: var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.web-custom-said { display: flex; align-items: flex-start; gap: var(--space-2); }
+.web-custom-said .web-icon { width: 20px; height: 20px; }
+.web-custom-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-4);
+  padding: var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.web-custom-foot .web-custom-sum { flex: 1 1 180px; min-width: 0; }
+.web-custom-foot .web-button { flex: 0 0 auto; width: auto; min-width: 120px; margin-top: 0; }
+.web-custom .web-button-secondary { margin-top: 0; }

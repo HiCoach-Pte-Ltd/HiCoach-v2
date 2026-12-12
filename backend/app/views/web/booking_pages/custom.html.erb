@@ -1,19 +1,20 @@
 <% content_for :title, "#{@custom.title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<section class="web-card">
-  <p class="web-back"><a href="<%= @custom.back_path %>"><%= @custom.back_label %></a></p>
-  <h1 class="web-title"><%= @custom.title %></h1>
-  <p class="web-intro"><%= @custom.with_line %></p>
+<%# Under the same Ink band as the booking page's sheets (design/student, Book-custom): the way back to the
+    times, "Custom time" and what a lesson costs. %>
+<%= render "web/shared/head", back_path: @custom.back_path, back_label: @custom.back_label, title: @custom.title, line: @custom.with_line %>
 
+<div class="web-detail">
   <% if flash[:book_error] %>
-    <p class="web-error web-notice-error" role="alert"><%= flash[:book_error] %></p>
+    <p class="web-error" role="alert"><%= flash[:book_error] %></p>
   <% end %>
 
-  <form class="web-form web-custom" action="<%= @custom.booking_path %>#book" method="get"
+  <form class="web-sheet web-custom" action="<%= @custom.booking_path %>#book" method="get"
         data-custom-form data-check="<%= @custom.check_path %>">
     <%= render "custom_panel", custom: @custom %>
   </form>
-</section>
+</div>
 
 <%# When the day, start or end changes, the server says again whether the coach is free then, and
     the ends and the price for the new start. "Next" stays off while it is asked, and until the

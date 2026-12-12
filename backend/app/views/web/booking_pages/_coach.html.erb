@@ -1,0 +1,16 @@
+<%# The coach at the top of the booking page, as the app's booking screen has it: the photo, "Book Daniel
+    Reyes", what a lesson costs, how fast the coach replies, then Message. In the Ink band for someone
+    signed in, in a Paper box for someone signed out (show.html.erb). %>
+<div class="web-person web-book-coach">
+  <%= render "web/shared/avatar", photo: page.coach_photo_url, name: page.coach_name %>
+  <div class="web-person-words">
+    <h1 class="web-book-title"><%= page.heading %></h1>
+    <% page.price_lines.each do |line| %>
+      <p class="web-book-coach-line"><%= line %></p>
+    <% end %>
+    <% if (reply_time = page.reply_time_line) %>
+      <p class="web-book-coach-line web-reply-time"><%= reply_time %></p>
+    <% end %>
+  </div>
+</div>
+<a class="web-button web-button-secondary web-book-message" href="<%= page.chat_path %>"><%= icon(:messages) %><span><%= page.message_label %></span></a>

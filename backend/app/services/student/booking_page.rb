@@ -39,6 +39,17 @@ module Student
     def book_path = "#{path}/book"
     def chat_path = "/chat/#{@coach.slug}"
     def reply_time_line = Chat::ResponseTime.new(@coach).line
+    def message_label = "Message #{coach_first_name}"
+
+    # The heading in the band, as the app's booking screen has it; the coach's own page keeps the name.
+    def heading = state == :own ? coach_name : "Book #{coach_name}"
+    # The way back for someone signed in: the Home tab, where the coach's card has "Book".
+    def back_path = "/home"
+    def back_label = "Home"
+    # Under the coach for someone signed out: anyone sees the times; asking needs a sign-in, which
+    # comes back to this page.
+    def welcome_line = "Anyone can see #{coach_first_name}'s free times. Sign in to ask for one, and you come back to this page."
+    def sign_in_label = "Sign in to book"
 
     # :own (the coach looking at their own page), :closed (not taking bookings here yet), :signed_out
     # (the times, and sign in to ask), :stopped (HiCoach stopped this login booking),
@@ -157,6 +168,12 @@ module Student
 
     # Whether any start in the 4 weeks can be picked.
     def any_free? = days.any?(&:free)
+
+    # The days with a start that can be picked, which the page lists, as the move page does.
+    def free_days = days.select(&:free)
+
+    # The switch that asks for a weekly lesson, in the app's words.
+    def repeat_label = App::Booking::REPEAT_LABEL
 
     # The first day with a start that can be picked, which the page opens on.
     def first_free_day = days.find(&:free)
