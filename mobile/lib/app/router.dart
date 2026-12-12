@@ -7,6 +7,7 @@ import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
 import '../features/student_side/student_booking_screen.dart';
 import '../features/student_side/student_chat_screen.dart';
+import '../features/student_side/student_children_screen.dart';
 import '../features/student_side/student_home_screen.dart';
 import '../features/student_side/student_lesson_screen.dart';
 import '../features/student_side/student_class_screen.dart';
@@ -115,6 +116,11 @@ abstract final class Routes {
   /// where the person was.
   static String studentChat(String slug) => '/my/chat/$slug';
   static const studentAccount = '/my/account';
+
+  /// "Your children" and changing the WhatsApp number, from Account. Open
+  /// them with `push`, so Back returns to Account.
+  static const studentChildren = '/my/account/children';
+  static const studentNumber = '/my/account/whatsapp-number';
 
   /// "Your WhatsApp number": asked right after sign-in from a login that has
   /// none, before anything else.
@@ -461,6 +467,15 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.studentAccount,
         builder: (_, _) => const StudentAccountScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentChildren,
+        builder: (_, _) => const StudentChildrenScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentNumber,
+        builder: (_, _) =>
+            const WhatsappNumberScreen(edit: true, back: Routes.studentAccount),
       ),
       GoRoute(
         path: Routes.yourNumber,

@@ -430,11 +430,20 @@ class _Band extends StatelessWidget {
 /// at the right, then [when] as the heading and [about] under it. Before the
 /// page has loaded only Back shows.
 class StudentPageBand extends StatelessWidget {
-  const StudentPageBand({super.key, this.status, this.when, this.about});
+  const StudentPageBand({
+    super.key,
+    this.status,
+    this.when,
+    this.about,
+    this.back = Routes.studentLessons,
+  });
 
   final Widget? status;
   final String? when;
   final String? about;
+
+  /// Where Back goes when there is nothing to pop to.
+  final String back;
 
   @override
   Widget build(BuildContext context) {
@@ -456,9 +465,8 @@ class StudentPageBand extends StatelessWidget {
                 offset: const Offset(-HiCoachShape.space12, 0),
                 child: IconButton(
                   tooltip: 'Back',
-                  onPressed: () => context.canPop()
-                      ? context.pop()
-                      : context.go(Routes.studentLessons),
+                  onPressed: () =>
+                      context.canPop() ? context.pop() : context.go(back),
                   icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
                 ),
               ),

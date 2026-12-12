@@ -65,39 +65,7 @@ class ShareLinkSheet extends ConsumerWidget {
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space16,
-                HiCoachShape.space4,
-                HiCoachShape.space4,
-                HiCoachShape.space4,
-              ),
-              decoration: BoxDecoration(
-                color: c.paper2,
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-              ),
-              child: Row(
-                children: [
-                  Icon(Symbols.link_rounded, size: 20, color: c.grey),
-                  const SizedBox(width: HiCoachShape.space8),
-                  Expanded(
-                    child: Text(
-                      share.shown,
-                      style: HiCoachText.label.copyWith(color: c.ink),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      await sharing.copy(share.url);
-                      messenger?.showSnackBar(
-                        const SnackBar(content: Text('Link copied')),
-                      );
-                    },
-                    child: const Text('Copy'),
-                  ),
-                ],
-              ),
-            ),
+            LinkAddressBox(shown: share.shown, url: share.url),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space8,
@@ -152,6 +120,50 @@ class ShareLinkSheet extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A link's address as [shown], with Copy, which copies [url] and says so.
+class LinkAddressBox extends ConsumerWidget {
+  const LinkAddressBox({super.key, required this.shown, required this.url});
+
+  final String shown;
+  final String url;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space16,
+        HiCoachShape.space4,
+        HiCoachShape.space4,
+        HiCoachShape.space4,
+      ),
+      decoration: BoxDecoration(
+        color: c.paper2,
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Row(
+        children: [
+          Icon(Symbols.link_rounded, size: 20, color: c.grey),
+          const SizedBox(width: HiCoachShape.space8),
+          Expanded(
+            child: Text(shown, style: HiCoachText.label.copyWith(color: c.ink)),
+          ),
+          TextButton(
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              await ref.read(sharingProvider).copy(url);
+              messenger?.showSnackBar(
+                const SnackBar(content: Text('Link copied')),
+              );
+            },
+            child: const Text('Copy'),
+          ),
+        ],
       ),
     );
   }

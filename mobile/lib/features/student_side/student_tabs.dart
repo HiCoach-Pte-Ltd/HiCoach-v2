@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
@@ -15,26 +16,10 @@ import '../../core/widgets/tab_bar.dart';
 import '../chat/chat_parts.dart' show ChatRow;
 import 'student_chat_controller.dart';
 import 'student_page.dart';
+import 'student_providers.dart';
 
 // Messages and Account, the last two tabs of a student or parent
-// (docs/requirements.md, "Student screens in the phone app"). Account's
-// content comes with piece A9 of the student app plan.
-
-/// A student screen with its tab lit.
-class _StudentTab extends StatelessWidget {
-  const _StudentTab({required this.index, required this.children});
-
-  final int index;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.colors.paper2,
-    // Each screen's top part covers the status bar itself.
-    body: ListView(padding: EdgeInsets.zero, children: children),
-    bottomNavigationBar: StudentTabBar(index),
-  );
-}
+// (docs/requirements.md, "Student screens in the phone app").
 
 /// A screen's name, with a line under it when there is one.
 class _Title extends StatelessWidget {
@@ -144,66 +129,144 @@ class StudentMessagesScreen extends ConsumerWidget {
   }
 }
 
-/// Changing over to the coach side, and signing out.
+/// The Account tab (design/student, Account; spec, "The app's Account tab and
+/// Your children"): the person's name, then the API's rows in the drawing's
+/// order, each with its line as the server writes it, then changing over to
+/// the coach side, and signing out. Those two stay while the rows load or
+/// fail, so a person can always sign out. Pulled down, it reads again.
 class StudentAccountScreen extends ConsumerWidget {
   const StudentAccountScreen({super.key});
 
+  // shortcut: Holidays and Google Calendar open hicoach.app, and the tab
+  // isn't read again on coming back (pulling down reads it), until their own
+  // screens (A9, pieces 3 and 5).
+  void _open(WidgetRef ref, String? url) {
+    final uri = url == null ? null : Uri.tryParse(url);
+    if (uri != null) ref.read(sharingProvider).open(uri);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
     final session = ref.watch(sessionControllerProvider);
     final user = session is SignedIn ? session.user : null;
     final coaches = user != null && user.sides.contains(Side.coach);
     final control = ref.read(sessionControllerProvider.notifier);
-    return _StudentTab(
-      index: 3,
-      children: [
-        _Title('Account', sub: user?.name),
-        Padding(
-          padding: const EdgeInsets.all(HiCoachShape.space20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              HcList(
-                children: [
-                  _Row(
-                    icon: Symbols.sports_tennis_rounded,
-                    name: coaches
-                        ? 'Go to your coach screens'
-                        : 'Start coaching on HiCoach',
-                    onTap: coaches
-                        ? () => control.useSide(Side.coach)
-                        : () => context.go(Routes.holding, extra: true),
+    final state = ref.watch(studentAccountProvider);
+    final account = state.value;
+    return Scaffold(
+      backgroundColor: c.paper2,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Title('Account', sub: account?.name ?? user?.name),
+          Expanded(
+            child: StudentList(
+              onRefresh: () => ref.refresh(studentAccountProvider.future),
+              padding: const EdgeInsets.fromLTRB(
+                HiCoachShape.space20,
+                HiCoachShape.space16,
+                HiCoachShape.space20,
+                HiCoachShape.space32,
+              ),
+              children: [
+                if (account == null)
+                  StudentNotLoaded(
+                    state: state,
+                    failed: "Couldn't load your account.",
+                    onRetry: () => ref.invalidate(studentAccountProvider),
+                  )
+                else
+                  HcList(
+                    children: [
+                      _Row(
+                        key: const ValueKey('account-children'),
+                        icon: Symbols.group_rounded,
+                        name: account.children.label,
+                        value: account.children.line,
+                        onTap: () => context.push(Routes.studentChildren),
+                      ),
+                      _Row(
+                        key: const ValueKey('account-holidays'),
+                        icon: Symbols.event_busy_rounded,
+                        name: account.holidays.label,
+                        value: account.holidays.line,
+                        onTap: () => _open(ref, account.holidays.webUrl),
+                      ),
+                      if (account.googleCalendar case final calendar?)
+                        _Row(
+                          key: const ValueKey('account-calendar'),
+                          icon: Symbols.event_available_rounded,
+                          name: calendar.label,
+                          value: calendar.line,
+                          onTap: () => _open(ref, calendar.webUrl),
+                        ),
+                      _Row(
+                        key: const ValueKey('account-whatsapp'),
+                        icon: Symbols.call_rounded,
+                        name: account.whatsapp.label,
+                        value: account.whatsapp.line ?? 'Add your number',
+                        onTap: () => context.push(Routes.studentNumber),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const SizedBox(height: HiCoachShape.space24),
-              OutlinedButton.icon(
-                key: const ValueKey('account-sign-out'),
-                onPressed: control.signOut,
-                icon: const Icon(Symbols.logout_rounded, size: 18),
-                label: const Text('Sign out'),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: context.colors.paper,
+                const SizedBox(height: HiCoachShape.space16),
+                HcList(
+                  children: [
+                    _Row(
+                      icon: Symbols.sports_tennis_rounded,
+                      name: coaches
+                          ? 'Go to your coach screens'
+                          : 'Start coaching on HiCoach',
+                      onTap: coaches
+                          ? () => control.useSide(Side.coach)
+                          : () => context.go(Routes.holding, extra: true),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: HiCoachShape.space24),
+                OutlinedButton.icon(
+                  key: const ValueKey('account-sign-out'),
+                  onPressed: control.signOut,
+                  icon: const Icon(Symbols.logout_rounded, size: 18),
+                  label: const Text('Sign out'),
+                  style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
+      bottomNavigationBar: const StudentTabBar(3),
     );
   }
 }
 
+/// A row of Account: its icon, name and the line beside it (Grey, as drawn),
+/// and a chevron. Large text wraps the line under the name rather than
+/// squeezing it.
 class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.name, required this.onTap});
+  const _Row({
+    super.key,
+    required this.icon,
+    required this.name,
+    required this.onTap,
+    this.value,
+  });
 
   final IconData icon;
   final String name;
+  final String? value;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final value = this.value;
+    final nameText = Text(
+      name,
+      style: HiCoachText.labelStrong.copyWith(color: c.ink),
+    );
     return MergeSemantics(
       child: Semantics(
         button: true,
@@ -211,9 +274,11 @@ class _Row extends StatelessWidget {
           onTap: onTap,
           builder: (context, pressed) => Container(
             constraints: const BoxConstraints(minHeight: 52),
-            padding: const EdgeInsets.symmetric(
-              horizontal: HiCoachShape.space16,
-              vertical: HiCoachShape.space8,
+            padding: const EdgeInsets.fromLTRB(
+              HiCoachShape.space16,
+              HiCoachShape.space8,
+              HiCoachShape.space12,
+              HiCoachShape.space8,
             ),
             color: pressed ? c.emerald50 : c.paper,
             child: Row(
@@ -221,11 +286,21 @@ class _Row extends StatelessWidget {
                 Icon(icon, size: 20, color: c.grey),
                 const SizedBox(width: HiCoachShape.space8),
                 Expanded(
-                  child: Text(
-                    name,
-                    style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                  ),
+                  child: value == null
+                      ? nameText
+                      : Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          spacing: HiCoachShape.space8,
+                          children: [
+                            nameText,
+                            Text(
+                              value,
+                              style: HiCoachText.label.copyWith(color: c.grey),
+                            ),
+                          ],
+                        ),
                 ),
+                const SizedBox(width: HiCoachShape.space8),
                 Icon(Symbols.chevron_right_rounded, size: 20, color: c.grey),
               ],
             ),
