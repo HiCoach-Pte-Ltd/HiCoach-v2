@@ -121,6 +121,51 @@ Map<String, dynamic> _sent({bool several = false, Object? approve}) => {
   'approve': approve,
 };
 
+const _custom = '$_booking/custom';
+const _free = 'Daniel has nothing on then.';
+const _clash = "Daniel isn't free 5:45 to 6:45 pm.";
+const _soon = "Daniel needs 24 hours' notice. Pick a later time.";
+const _far = 'Daniel takes bookings up to Fri 8 Jan. Pick an earlier day.';
+
+/// The custom time as the API answers [query] (made up from the example):
+/// Sat 12 Dec is too soon, Sat 9 Jan too far, 5:45 pm taken, the rest free.
+/// Without a time it opens on Wed 16 Dec at 6:00 am for 1 h 15 min.
+Map<String, dynamic> _customAnswer(Map<String, dynamic> query) {
+  final day = '${query['day'] ?? '2026-12-16'}';
+  final starts = '${query['starts'] ?? '06:00'}';
+  final minutes = '${query['minutes'] ?? '75'}';
+  List<Map<String, Object>> list(String picked, Map<String, String> labels) => [
+    for (final e in labels.entries)
+      {'value': e.key, 'label': e.value, 'current': e.key == picked},
+  ];
+  final answer = switch ((day, starts)) {
+    ('2026-12-12', _) => ('too_soon', _soon),
+    ('2027-01-09', _) => ('too_far', _far),
+    (_, '17:45') => ('taken', _clash),
+    _ => ('free', _free),
+  };
+  return {
+    ..._example('booking_custom'),
+    'days': list(day, {
+      '2026-12-12': 'Sat 12 Dec',
+      '2026-12-13': 'Sun 13 Dec',
+      '2026-12-16': 'Wed 16 Dec',
+      '2027-01-09': 'Sat 9 Jan',
+    }),
+    'starts': list(starts, {
+      '06:00': '6:00 am',
+      '07:00': '7:00 am',
+      '17:45': '5:45 pm',
+    }),
+    'ends': list(minutes, {'60': 'An hour later', '75': '75 min later'}),
+    'time': {'day': day, 'starts': starts, 'minutes': minutes},
+    'answer': answer.$1,
+    'free': answer.$1 == 'free',
+    'said_line': answer.$2,
+    'span': 'Span $day $starts $minutes',
+  };
+}
+
 class _FakeSharing implements Sharing {
   final opened = <Uri>[];
 
@@ -135,44 +180,47 @@ class _FakeSharing implements Sharing {
 }
 
 /// Lisa's phone, signed in. [reply] answers first; the examples the rest.
+/// A request [wait] gives a future for answers once it completes.
 TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
   Map<String, dynamic>? screen,
   Map<String, dynamic>? details,
   Sharing? sharing,
+  Future<void>? Function(RequestOptions)? wait,
 }) => TestApp(
   token: 'tok',
   overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
-  reply: (o) =>
-      reply?.call(o) ??
-      placesReply(o) ??
-      switch ((o.method, o.path)) {
-        (_, '/api/v1/me') => jsonReply(200, {
-          'user': userJson(sides: ['student']),
-        }),
-        (_, '/api/v1/student/home') => jsonReply(200, _example('home')),
-        (_, '/api/v1/student/lessons') => jsonReply(200, _example('lessons')),
-        ('GET', _booking) => jsonReply(
-          200,
-          screen ??
-              _screen(
-                minutes: int.tryParse('${o.queryParameters['length']}') ?? 60,
-              ),
-        ),
-        ('GET', '$_booking/details') => jsonReply(200, details ?? _details()),
-        ('POST', '$_booking/place') => jsonReply(200, {
-          'name': 'Kallang Tennis Centre',
-          'address': '52 Stadium Rd, Singapore',
-          'charge_cents': 2000,
-          'charge_line': 'Daniel adds S\$20 for the trip to this place.',
-        }),
-        ('POST', _booking) => jsonReply(200, _sent()),
-        (_, final p) when p.startsWith('/api/v1/student/lessons/') => jsonReply(
-          200,
-          _example('lesson'),
-        ),
-        _ => errorReply(404, 'not_found'),
-      },
+  reply: (o) async {
+    await wait?.call(o);
+    return reply?.call(o) ??
+        placesReply(o) ??
+        switch ((o.method, o.path)) {
+          (_, '/api/v1/me') => jsonReply(200, {
+            'user': userJson(sides: ['student']),
+          }),
+          (_, '/api/v1/student/home') => jsonReply(200, _example('home')),
+          (_, '/api/v1/student/lessons') => jsonReply(200, _example('lessons')),
+          ('GET', _booking) => jsonReply(
+            200,
+            screen ??
+                _screen(
+                  minutes: int.tryParse('${o.queryParameters['length']}') ?? 60,
+                ),
+          ),
+          ('GET', '$_booking/details') => jsonReply(200, details ?? _details()),
+          ('GET', _custom) => jsonReply(200, _customAnswer(o.queryParameters)),
+          ('POST', '$_booking/place') => jsonReply(200, {
+            'name': 'Kallang Tennis Centre',
+            'address': '52 Stadium Rd, Singapore',
+            'charge_cents': 2000,
+            'charge_line': 'Daniel adds S\$20 for the trip to this place.',
+          }),
+          ('POST', _booking) => jsonReply(200, _sent()),
+          (_, final p) when p.startsWith('/api/v1/student/lessons/') =>
+            jsonReply(200, _example('lesson')),
+          _ => errorReply(404, 'not_found'),
+        };
+  },
 );
 
 void testPhone(String name, Future<void> Function(WidgetTester t) body) =>
@@ -219,6 +267,22 @@ List<RequestOptions> _requests(TestApp app, String method, String path) =>
 Map<String, dynamic> _lastBody(TestApp app) =>
     _requests(app, 'POST', _booking).last.data as Map<String, dynamic>;
 
+Future<void> _toCustom(WidgetTester t) =>
+    _tap(t, find.widgetWithText(OutlinedButton, 'Custom time'));
+
+/// Opens the custom time's [row] (`day`, `starts`, `minutes`) and picks
+/// [label] from its list.
+Future<void> _pickCustom(WidgetTester t, String row, String label) async {
+  await _tap(t, find.byKey(Key('custom-row-$row')));
+  await _tap(t, find.text(label).last);
+}
+
+bool _nextOn(WidgetTester t) =>
+    t
+        .widget<FilledButton>(find.widgetWithText(FilledButton, 'Next'))
+        .onPressed !=
+    null;
+
 /// The notice shown after sending stays a few seconds; let it go before the
 /// test ends.
 Future<void> _noticeGone(WidgetTester t) =>
@@ -259,7 +323,14 @@ void main() {
             .onPressed,
         isNull,
       );
-      // No dead button: the custom time comes with the next pull request.
+      expect(find.widgetWithText(OutlinedButton, 'Custom time'), findsOne);
+    });
+
+    testPhone('no "Custom time" when the coach has custom times off', (
+      t,
+    ) async {
+      await _book(t, _app(screen: _screen(changes: {'custom_label': null})));
+      expect(find.text('7:00 am'), findsOneWidget);
       expect(find.text('Custom time'), findsNothing);
     });
 
@@ -786,6 +857,300 @@ void main() {
     });
   });
 
+  group('The custom time', () {
+    testPhone('opens on the day shown and the length picked, with the '
+        "API's answer", (t) async {
+      final app = await _book(t, _app());
+      await _tapText(t, '7:00 am');
+      await _toCustom(t);
+      expect(_requests(app, 'GET', _custom).single.queryParameters, {
+        'day': '2026-12-13',
+        'minutes': '60',
+      });
+      expect(find.text('Custom time'), findsOneWidget);
+      expect(find.text('Tennis with Daniel, S\$80 an hour'), findsOneWidget);
+      for (final word in [
+        'Day',
+        'Sun 13 Dec',
+        'Starts',
+        '6:00 am',
+        'Ends',
+        'An hour later',
+        _free,
+        'Span 2026-12-13 06:00 60',
+        '1 h 15 min, S\$100',
+      ]) {
+        expect(find.text(word), findsOneWidget, reason: word);
+      }
+      expect(_nextOn(t), isTrue);
+    });
+
+    testPhone('a change of time asks again; taken holds Next', (t) async {
+      final app = await _book(t, _app());
+      await _toCustom(t);
+      await _pickCustom(t, 'starts', '5:45 pm');
+      expect(_requests(app, 'GET', _custom).last.queryParameters, {
+        'day': '2026-12-13',
+        'starts': '17:45',
+        'minutes': '60',
+      });
+      expect(find.text(_clash), findsOneWidget);
+      expect(find.text(_free), findsNothing);
+      expect(find.text('5:45 pm'), findsOneWidget);
+      expect(_nextOn(t), isFalse);
+      await _pickCustom(t, 'minutes', '75 min later');
+      expect(
+        _requests(app, 'GET', _custom).last.queryParameters['minutes'],
+        '75',
+      );
+      await _pickCustom(t, 'starts', '7:00 am');
+      expect(find.text(_free), findsOneWidget);
+      expect(_nextOn(t), isTrue);
+    });
+
+    for (final (day, line) in [('Sat 12 Dec', _soon), ('Sat 9 Jan', _far)]) {
+      testPhone('$day: "$line", and Next held', (t) async {
+        await _book(t, _app());
+        await _toCustom(t);
+        await _pickCustom(t, 'day', day);
+        expect(find.text(line), findsOneWidget);
+        expect(_nextOn(t), isFalse);
+      });
+    }
+
+    testPhone('a late answer to an older question is dropped', (t) async {
+      final slow = Completer<void>();
+      await _book(
+        t,
+        _app(
+          wait: (o) =>
+              o.path == _custom && o.queryParameters['starts'] == '07:00'
+              ? slow.future
+              : null,
+        ),
+      );
+      await _toCustom(t);
+      await _pickCustom(t, 'starts', '7:00 am');
+      // Asked, not answered yet: Next waits.
+      expect(_nextOn(t), isFalse);
+      await _pickCustom(t, 'starts', '5:45 pm');
+      expect(find.text(_clash), findsOneWidget);
+      slow.complete();
+      await t.pumpAndSettle();
+      expect(find.text(_clash), findsOneWidget);
+      expect(find.text(_free), findsNothing);
+      expect(find.text('5:45 pm'), findsOneWidget);
+      expect(_nextOn(t), isFalse);
+    });
+
+    testPhone('Next opens the details for that one time, never weekly', (
+      t,
+    ) async {
+      final app = await _book(t, _app());
+      await _tapText(t, '7:00 am');
+      await _toCustom(t);
+      await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+      final asked = _requests(app, 'GET', '$_booking/details').single;
+      expect(asked.queryParameters, {
+        'day': '2026-12-13',
+        'starts': '06:00',
+        'minutes': '60',
+      });
+      expect(find.text('Wed 16 Dec, 7:00 am'), findsOneWidget);
+      expect(find.text(_held), findsOneWidget);
+      expect(find.text('Who is it for?'), findsOneWidget);
+      expect(find.text('Repeat every week'), findsNothing);
+      await _ask(t);
+      expect(_lastBody(app), {
+        'day': '2026-12-13',
+        'starts': '06:00',
+        'minutes': '60',
+        'learner_id': '',
+      });
+      expect(_path(app), Routes.studentLesson(_lessonId));
+      await _noticeGone(t);
+    });
+
+    testPhone('a weekly switch left on for the starts is not sent with it', (
+      t,
+    ) async {
+      final app = await _book(t, _app());
+      await _toDetails(t);
+      await _tapText(t, 'Repeat every week');
+      await _tap(t, find.byTooltip('Back'));
+      await _toCustom(t);
+      await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+      expect(
+        _requests(app, 'GET', '$_booking/details').last.queryParameters,
+        isNot(contains('repeat')),
+      );
+      await _ask(t);
+      expect(_lastBody(app), isNot(contains('repeat')));
+      expect(_lastBody(app), isNot(contains('times')));
+      await _noticeGone(t);
+    });
+
+    testPhone('Back: the details to the time still set, then the times with '
+        'the starts still picked', (t) async {
+      await _book(t, _app());
+      await _tapText(t, '7:00 am');
+      await _toCustom(t);
+      await _pickCustom(t, 'starts', '7:00 am');
+      await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+      await _tap(t, find.byTooltip('Back'));
+      expect(find.text('Custom time'), findsOneWidget);
+      expect(find.text('7:00 am'), findsOneWidget);
+      expect(find.text(_free), findsOneWidget);
+      await _tap(t, find.byTooltip('Back'));
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Sun 13 Dec, 7:00 am'), findsOneWidget);
+    });
+
+    testPhone('sent again after a dropped connection, the same body', (
+      t,
+    ) async {
+      var drop = true;
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) {
+            if (o.method != 'POST' || o.path != _booking || !drop) return null;
+            drop = false;
+            return offline(o);
+          },
+        ),
+      );
+      await _toCustom(t);
+      await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+      await _tapText(t, 'Chloe');
+      await _ask(t);
+      expect(
+        find.text(
+          'Could not reach HiCoach. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+      await _ask(t);
+      final sends = _requests(app, 'POST', _booking);
+      expect(sends, hasLength(2));
+      expect(sends.last.data, sends.first.data);
+      expect(sends.first.data, containsPair('starts', '06:00'));
+      await _noticeGone(t);
+    });
+
+    testPhone('switched off meanwhile: said on the times, which are read '
+        'again without the button', (t) async {
+      var off = false;
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _custom) when off => errorReply(409, 'book_custom_off'),
+            ('GET', _booking) when off => jsonReply(
+              200,
+              _screen(changes: {'custom_label': null}),
+            ),
+            _ => null,
+          },
+        ),
+      );
+      await _tapText(t, '7:00 am');
+      await _toCustom(t);
+      off = true;
+      await _pickCustom(t, 'starts', '7:00 am');
+      expect(find.text('test message for book_custom_off'), findsOneWidget);
+      expect(find.text('Morning'), findsOneWidget);
+      expect(find.text('Custom time'), findsNothing);
+      expect(_requests(app, 'GET', _booking), hasLength(2));
+    });
+
+    testPhone('switched off when sending: said on the times', (t) async {
+      await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(409, 'book_custom_off')
+              : null,
+        ),
+      );
+      await _toCustom(t);
+      await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+      await _ask(t);
+      expect(find.text('test message for book_custom_off'), findsOneWidget);
+      expect(find.text('Morning'), findsOneWidget);
+    });
+
+    for (final code in ['slot_not_offered', 'book_custom_time']) {
+      testPhone('$code when sending: said on the custom time, asked again', (
+        t,
+      ) async {
+        final app = await _book(
+          t,
+          _app(
+            reply: (o) => o.method == 'POST' && o.path == _booking
+                ? errorReply(422, code)
+                : null,
+          ),
+        );
+        await _toCustom(t);
+        await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+        await _ask(t);
+        expect(find.text('test message for $code'), findsOneWidget);
+        expect(find.text('Starts'), findsOneWidget);
+        expect(
+          _requests(app, 'GET', _custom).last.queryParameters['starts'],
+          '06:00',
+        );
+      });
+    }
+
+    testPhone('loading, then failed with a way to try again', (t) async {
+      var fail = true;
+      final gate = Completer<void>();
+      await _book(
+        t,
+        _app(
+          wait: (o) =>
+              o.path == _custom && !gate.isCompleted ? gate.future : null,
+          reply: (o) => o.path == _custom && fail ? offline(o) : null,
+        ),
+      );
+      await t.tap(find.widgetWithText(OutlinedButton, 'Custom time'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          'Could not reach HiCoach. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+      fail = false;
+      await _tapText(t, 'Try again');
+      expect(find.text(_free), findsOneWidget);
+    });
+
+    testPhone("a change that couldn't be checked holds Next, with Try "
+        'again', (t) async {
+      var fail = false;
+      await _book(
+        t,
+        _app(reply: (o) => o.path == _custom && fail ? offline(o) : null),
+      );
+      await _toCustom(t);
+      fail = true;
+      await _pickCustom(t, 'starts', '7:00 am');
+      expect(find.text("Couldn't check this time."), findsOneWidget);
+      expect(_nextOn(t), isFalse);
+      fail = false;
+      await _tapText(t, 'Try again');
+      expect(find.text(_free), findsOneWidget);
+      expect(_nextOn(t), isTrue);
+    });
+  });
+
   for (final scale in [1.3, 2.0]) {
     testWidgets('the times and the details fit a small phone at ${scale}x '
         'text', (t) async {
@@ -816,6 +1181,22 @@ void main() {
       expect(t.takeException(), isNull);
       await _tapText(t, 'Place');
       await _tapText(t, 'A new child');
+      expect(t.takeException(), isNull);
+      await t.scrollUntilVisible(
+        find.byTooltip('Back'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await _tap(t, find.byTooltip('Back'));
+      await t.scrollUntilVisible(
+        find.text('Custom time'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await _toCustom(t);
+      expect(t.takeException(), isNull);
+      await _pickCustom(t, 'starts', '5:45 pm');
+      expect(find.text(_clash), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   }

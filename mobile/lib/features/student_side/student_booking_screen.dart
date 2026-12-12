@@ -18,6 +18,7 @@ import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_models.dart';
+import 'booking_custom.dart';
 import 'booking_details.dart';
 import 'booking_models.dart';
 import 'student_page.dart';
@@ -34,10 +35,14 @@ const _placeRefusals = {
 const _childRefusals = {'child_name', 'child_birth_year'};
 const _cardRefusals = {'card_needed', 'payment_owed'};
 
+/// The times, the custom time, or the details.
+enum _Step { times, custom, details }
+
 /// Asking coach [slug] for lessons (piece A6; design/student, Book-times,
-/// Book-details and Book-weekly): the length and the starts, then who it is
-/// for, the place, the court and a note, with the money line the API works
-/// out as the request changes. Every word and amount is the API's.
+/// Book-custom, Book-details and Book-weekly): the length and the starts, or
+/// a custom time, then who it is for, the place, the court and a note, with
+/// the money line the API works out as the request changes. Every word and
+/// amount is the API's.
 class StudentBookingScreen extends ConsumerStatefulWidget {
   const StudentBookingScreen({super.key, required this.slug});
 
@@ -50,7 +55,7 @@ class StudentBookingScreen extends ConsumerStatefulWidget {
 class _BookingState extends ConsumerState<StudentBookingScreen> {
   /// The length asked for; null opens on the API's 1 h.
   int? _minutes;
-  bool _onDetails = false;
+  _Step _step = _Step.times;
 
   /// The day shown, an index into the screen's days.
   int? _day;
@@ -60,6 +65,20 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
 
   /// A taken start's sentence, said once it is tapped.
   String? _said;
+
+  /// The custom time's last answer; null while the first is asked.
+  BookingCustom? _custom;
+
+  /// The time picked and being asked about, shown on the rows until the
+  /// answer comes; null once it has.
+  CustomTime? _customPicked;
+  Map<String, String> _customQuery = const {};
+  bool _customLoading = false;
+  Object? _customError;
+  int _customAsked = 0;
+
+  /// The details are for the custom time, not the starts picked.
+  bool _byCustom = false;
 
   late final form = BookingForm(onPlaceChanged: _placeChanged);
 
@@ -101,10 +120,18 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   void _leave() =>
       context.canPop() ? context.pop() : context.go(Routes.studentHome);
 
+  /// From the details to where they came from, with the starts or the
+  /// custom time still set; from the custom time to the times, with the
+  /// starts picked before still picked.
   void _back() {
-    if (!_onDetails) return _leave();
+    if (_step == _Step.times) return _leave();
     setState(() {
-      _onDetails = false;
+      if (_step == _Step.custom) {
+        _customAsked++; // an answer still on its way is dropped
+        _customLoading = false;
+      }
+      _step = _step == _Step.details && _byCustom ? _Step.custom : _Step.times;
+      _byCustom = false;
       _refusal = null;
     });
   }
@@ -128,14 +155,105 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   int _length(BookingScreen screen) =>
       screen.lengths.firstWhere((l) => l.current).minutes;
 
-  void _next(BookingScreen screen) {
+  void _next(BookingScreen screen, {bool byCustom = false}) {
     setState(() {
-      _onDetails = true;
+      _step = _Step.details;
+      _byCustom = byCustom;
+      _details = null;
       _refusal = null;
       form.startFor(screen);
     });
     _readDetails(screen);
   }
+
+  /// The custom time asked for, once "Next" took it to the details.
+  CustomTime? get _customTime => _byCustom ? _custom?.time : null;
+
+  /// The day shown on the times: the one tapped, or the first with a free
+  /// start.
+  int? _shown(List<BookingDay> days) {
+    final firstFree = days.indexWhere((d) => d.free);
+    return switch (_day) {
+      final i? when i < days.length && days[i].free => i,
+      _ => firstFree < 0 ? null : firstFree,
+    };
+  }
+
+  /// Opens on the day shown and the length picked, as hicoach.app's page
+  /// does; the API sets the start.
+  void _openCustom(BookingScreen screen) {
+    final day = _shown(screen.days);
+    setState(() {
+      _step = _Step.custom;
+      _custom = null;
+      _customPicked = null;
+      _said = null;
+      _refusal = null;
+    });
+    _readCustom({
+      'day': ?(day == null ? null : screen.days[day].date),
+      'minutes': '${_length(screen)}',
+    });
+  }
+
+  void _pickCustom(CustomPick pick, String value) {
+    final t = _customPicked ?? _custom!.time;
+    final time = switch (pick) {
+      CustomPick.day => (day: value, starts: t.starts, minutes: t.minutes),
+      CustomPick.starts => (day: t.day, starts: value, minutes: t.minutes),
+      CustomPick.minutes => (day: t.day, starts: t.starts, minutes: value),
+    };
+    setState(() {
+      _customPicked = time;
+      _refusal = null;
+    });
+    _readCustom(time.query);
+  }
+
+  /// Whether the coach is free at the time asked. A late answer to an
+  /// older question is dropped.
+  Future<void> _readCustom(Map<String, String> query) async {
+    final asked = ++_customAsked;
+    _customQuery = query;
+    setState(() {
+      _customLoading = true;
+      _customError = null;
+    });
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get('${bookingPath(widget.slug)}/custom', query: query);
+      final custom = BookingCustom.fromJson(json);
+      if (!mounted || asked != _customAsked) return;
+      setState(() {
+        _custom = custom;
+        _customPicked = null;
+        _customLoading = false;
+      });
+    } on Object catch (e) {
+      if (!mounted || asked != _customAsked) return;
+      if (e is ApiError && e.status == 401) return;
+      // Custom times switched off meanwhile, or the coach's screen shut.
+      if (e is ApiError && e.status == 409) return _customOff(e);
+      setState(() {
+        _customLoading = false;
+        _customError = e;
+      });
+    }
+  }
+
+  /// The custom time can't be asked for any more: said on the times, which
+  /// are read again (without the button when custom times are off).
+  void _customOff(ApiError e) => setState(() {
+    _customAsked++;
+    _customLoading = false;
+    _sending = false;
+    _step = _Step.times;
+    _byCustom = false;
+    _custom = null;
+    _refusal = (message: e.message, at: BookingAt.times);
+    ref.invalidate(bookingScreenProvider(_key));
+  });
 
   /// The money line, the heading and the weekly question for the request as
   /// it stands. A late answer to an older request is dropped.
@@ -151,9 +269,13 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
           .get(
             '${bookingPath(widget.slug)}/details',
             query: {
-              'times[]': [for (final p in _picked) p.startsAt],
-              'length': '${_length(screen)}',
-              ...form.detailsQuery(),
+              if (_customTime case final time?)
+                ...time.query
+              else ...{
+                'times[]': [for (final p in _picked) p.startsAt],
+                'length': '${_length(screen)}',
+              },
+              ...form.detailsQuery(weekly: _customTime == null),
             },
           );
       final details = BookingDetails.fromJson(json);
@@ -165,6 +287,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     } on Object catch (e) {
       if (!mounted || asked != _detailsAsked) return;
       if (e is ApiError && e.status == 401) return;
+      if (e is ApiError && e.code == 'book_custom_off') {
+        _detailsLoading = false;
+        return _customOff(e);
+      }
       setState(() {
         _detailsLoading = false;
         _detailsFailed = true;
@@ -174,7 +300,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
 
   void _placeChanged() {
     final screen = ref.read(bookingScreenProvider(_key)).value;
-    if (screen != null && _onDetails) _readDetails(screen);
+    if (screen != null && _step == _Step.details) _readDetails(screen);
   }
 
   /// The place picked from the suggestions: the coach's distance charge for
@@ -268,10 +394,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       _sending = true;
       _refusal = null;
     });
+    final custom = _customTime;
     final body = {
-      'times': [for (final p in _picked) p.startsAt],
-      'length': _length(screen),
-      ...form.body(),
+      if (custom != null)
+        ...custom.query
+      else ...{
+        'times': [for (final p in _picked) p.startsAt],
+        'length': _length(screen),
+      },
+      ...form.body(weekly: custom == null),
     };
     try {
       final json = await ref
@@ -283,6 +414,22 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       final code = e is ApiError ? e.code : '';
+      if (e is ApiError && code == 'book_custom_off') return _customOff(e);
+      // The custom time was taken meanwhile, or can't be read: said on the
+      // custom time, which asks again.
+      final customGone =
+          custom != null &&
+          (code == 'slot_not_offered' || code == 'book_custom_time');
+      if (customGone) {
+        setState(() {
+          _sending = false;
+          _step = _Step.custom;
+          _byCustom = false;
+          _refusal = (message: refusalMessage(e), at: BookingAt.custom);
+        });
+        await _readCustom(custom.query);
+        return;
+      }
       setState(() {
         _sending = false;
         _refusal = (
@@ -297,7 +444,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
         );
         if (code == 'slot_not_offered') {
           // A start went meanwhile: the times are read again.
-          _onDetails = false;
+          _step = _Step.times;
           _picked = const [];
           ref.invalidate(bookingScreenProvider(_key));
         }
@@ -336,9 +483,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     final c = context.colors;
     final state = ref.watch(bookingScreenProvider(_key));
     final screen = state.isLoading ? null : state.value;
-    final details = _onDetails ? _details : null;
+    final details = _step == _Step.details ? _details : null;
+    final custom = _step == _Step.custom ? _custom : null;
     return PopScope(
-      canPop: !_onDetails,
+      canPop: _step == _Step.times,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_sending) _back();
       },
@@ -359,8 +507,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                 removeTop: true,
                 child: StudentList(
                   onRefresh: () async {
-                    if (_onDetails && screen != null) {
+                    if (_step == _Step.details && screen != null) {
                       return _readDetails(screen);
+                    }
+                    if (_step == _Step.custom) {
+                      return _readCustom(_customQuery);
                     }
                     return ref.refresh(bookingScreenProvider(_key).future);
                   },
@@ -368,8 +519,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                   children: [
                     _Band(
                       screen: screen,
-                      title: details?.title,
-                      line: details?.line,
+                      title: details?.title ?? custom?.title,
+                      line: details?.line ?? custom?.withLine,
                       onBack: _sending ? null : _back,
                     ),
                     Padding(
@@ -396,11 +547,14 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                               ]
                             : !screen.open
                             ? _shut(screen)
-                            : _onDetails
+                            : _step == _Step.custom
+                            ? _customStep()
+                            : _step == _Step.details
                             ? [
                                 BookingDetailsStep(
                                   screen: screen,
                                   form: form,
+                                  weekly: _customTime == null,
                                   enabled: !_sending,
                                   refusal: _refusal,
                                   onPickPlace: _pickPlace,
@@ -421,25 +575,43 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
               ),
             ),
             if (screen != null && screen.open)
-              _onDetails
-                  ? _AskFooter(
-                      button: screen.button,
-                      refusal: _refusal?.at == BookingAt.send
-                          ? _refusal!.message
-                          : null,
-                      onAsk:
-                          _sending ||
-                              _detailsLoading ||
-                              _detailsFailed ||
-                              _picked.isEmpty
-                          ? null
-                          : () => _ask(screen),
-                    )
-                  : _NextFooter(
-                      spans: [for (final p in _picked) p.span],
-                      priceLines: screen.lengthPriceLines,
-                      onNext: _picked.isEmpty ? null : () => _next(screen),
-                    ),
+              switch (_step) {
+                _Step.details => _AskFooter(
+                  button: screen.button,
+                  refusal: _refusal?.at == BookingAt.send
+                      ? _refusal!.message
+                      : null,
+                  onAsk:
+                      _sending ||
+                          _detailsLoading ||
+                          _detailsFailed ||
+                          (_picked.isEmpty && _customTime == null)
+                      ? null
+                      : () => _ask(screen),
+                ),
+                _Step.custom => switch (custom) {
+                  null => const SizedBox.shrink(),
+                  final custom => _NextFooter(
+                    spans: [custom.span],
+                    priceLines: custom.priceLines,
+                    label: custom.nextLabel,
+                    // Only while the coach is free at the time shown.
+                    onNext:
+                        custom.free &&
+                            !_customLoading &&
+                            _customError == null &&
+                            _customPicked == null
+                        ? () => _next(screen, byCustom: true)
+                        : null,
+                  ),
+                },
+                _Step.times => _NextFooter(
+                  spans: [for (final p in _picked) p.span],
+                  priceLines: screen.lengthPriceLines,
+                  label: 'Next',
+                  onNext: _picked.isEmpty ? null : () => _next(screen),
+                ),
+              },
           ],
         ),
       ),
@@ -458,14 +630,41 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       FilledButton(onPressed: () => _open(url), child: Text(label)),
   ];
 
+  /// The custom time: loading and failed until its first answer, then the
+  /// day, start and end with the answer.
+  List<Widget> _customStep() {
+    final custom = _custom;
+    if (custom == null) {
+      final error = _customError;
+      return [
+        StudentNotLoaded(
+          state: error == null
+              ? const AsyncLoading<void>()
+              : AsyncError<void>(error, StackTrace.empty),
+          failed: error is ApiError
+              ? refusalMessage(error)
+              : "Couldn't load the custom time.",
+          onRetry: () => _readCustom(_customQuery),
+        ),
+      ];
+    }
+    return [
+      BookingCustomStep(
+        custom: custom,
+        asked: _customPicked ?? custom.time,
+        failed: _customError != null,
+        refusal: _refusal?.at == BookingAt.custom ? _refusal!.message : null,
+        enabled: !_sending,
+        onPick: _pickCustom,
+        onRetry: () => _readCustom(_customQuery),
+      ),
+    ];
+  }
+
   List<Widget> _times(BookingScreen screen) {
     final c = context.colors;
     final days = screen.days;
-    final firstFree = days.indexWhere((d) => d.free);
-    final shown = switch (_day) {
-      final i? when i < days.length && days[i].free => i,
-      _ => firstFree < 0 ? null : firstFree,
-    };
+    final shown = _shown(days);
     final anyBusy = days.any(
       (d) => d.parts.any((p) => p.starts.any((s) => s.busy)),
     );
@@ -503,6 +702,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       if (shown != null) ..._starts(screen, days[shown]),
       if (screen.busyLine case final line? when anyBusy)
         Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+      // Under the starts, only while the coach takes custom times.
+      if (screen.customLabel case final label?)
+        OutlinedButton(
+          onPressed: _sending ? null : () => _openCustom(screen),
+          child: Text(label),
+        ),
       if (_refusal case (:final message, at: BookingAt.times))
         StudentRefusal(message),
     ];
@@ -756,16 +961,19 @@ class _MoneyLine extends StatelessWidget {
   }
 }
 
-/// The starts picked and the price of one lesson of the length, then Next.
+/// The starts picked and the price of one lesson of the length, or the
+/// custom time and its price, then Next.
 class _NextFooter extends StatelessWidget {
   const _NextFooter({
     required this.spans,
     required this.priceLines,
+    required this.label,
     required this.onNext,
   });
 
   final List<String> spans;
   final List<String> priceLines;
+  final String label;
   final VoidCallback? onNext;
 
   @override
@@ -802,7 +1010,7 @@ class _NextFooter extends StatelessWidget {
           ),
           ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 88),
-            child: FilledButton(onPressed: onNext, child: const Text('Next')),
+            child: FilledButton(onPressed: onNext, child: Text(label)),
           ),
         ],
       ),

@@ -33,6 +33,7 @@ class BookingScreen {
       lengthPriceLines = jsonStrings(j, 'length_price_lines'),
       days = jsonList(j, 'days', BookingDay.fromJson),
       noneLine = jsonOptString(j, 'none_line'),
+      customLabel = jsonOptString(j, 'custom_label'),
       busyLabel = jsonString(j, 'busy_label'),
       busyLine = jsonOptString(j, 'busy_line'),
       maxTimes = jsonInt(j, 'max_times'),
@@ -94,6 +95,9 @@ class BookingScreen {
   /// No free start at this length.
   final String? noneLine;
 
+  /// "Custom time"; null when the coach has custom times off.
+  final String? customLabel;
+
   /// "Busy for you", under a start the login's calendar has something at.
   final String busyLabel;
   final String? busyLine;
@@ -140,7 +144,8 @@ class BookingScreen {
 
 class BookingDay {
   BookingDay.fromJson(Map<String, dynamic> j)
-    : name = jsonString(j, 'name'),
+    : date = jsonString(j, 'date'),
+      name = jsonString(j, 'name'),
       number = jsonString(j, 'number'),
       label = jsonString(j, 'label'),
       free = jsonBool(j, 'free'),
@@ -152,6 +157,9 @@ class BookingDay {
           starts: jsonList(p, 'starts', BookingStart.fromJson),
         ),
       );
+
+  /// "2026-12-13", sent as the custom time's `day`.
+  final String date;
 
   /// "Sun", "13", "Sun 13 Dec".
   final String name;
@@ -240,6 +248,82 @@ class PlaceRow {
   final int max;
   final String detailLabel;
   final int detailMax;
+}
+
+/// One of the custom time's days, starts or ends: the value to send, the
+/// words for it, and whether it is the one asked about.
+typedef CustomChoice = ({String value, String label, bool current});
+
+List<CustomChoice> _customChoices(Map<String, dynamic> j, String key) =>
+    jsonList(
+      j,
+      key,
+      (c) => (
+        value: jsonString(c, 'value'),
+        label: jsonString(c, 'label'),
+        current: jsonBool(c, 'current'),
+      ),
+    );
+
+/// The custom time (`.../booking/custom`): the day, the start and the end,
+/// and whether the coach is free then.
+class BookingCustom {
+  BookingCustom.fromJson(Map<String, dynamic> j)
+    : title = jsonString(j, 'title'),
+      withLine = jsonString(j, 'with_line'),
+      dayLabel = jsonString(j, 'day_label'),
+      startsLabel = jsonString(j, 'starts_label'),
+      endsLabel = jsonString(j, 'ends_label'),
+      days = _customChoices(j, 'days'),
+      starts = _customChoices(j, 'starts'),
+      ends = _customChoices(j, 'ends'),
+      time = (
+        day: jsonString(jsonMap(j, 'time'), 'day'),
+        starts: jsonString(jsonMap(j, 'time'), 'starts'),
+        minutes: jsonString(jsonMap(j, 'time'), 'minutes'),
+      ),
+      free = jsonBool(j, 'free'),
+      saidLine = jsonString(j, 'said_line'),
+      span = jsonString(j, 'span'),
+      priceLines = jsonStrings(j, 'price_lines'),
+      nextLabel = jsonString(j, 'next_label');
+
+  /// "Custom time" and "Tennis with Daniel, S$80 an hour".
+  final String title;
+  final String withLine;
+  final String dayLabel;
+  final String startsLabel;
+  final String endsLabel;
+  final List<CustomChoice> days;
+  final List<CustomChoice> starts;
+
+  /// An end's value is the length in minutes.
+  final List<CustomChoice> ends;
+
+  /// The time as the API read it: asked about again, and sent, as it is.
+  final CustomTime time;
+
+  /// Only then can it be asked for.
+  final bool free;
+
+  /// "Daniel has nothing on then.", or why it can't be had.
+  final String saidLine;
+
+  /// "Wed 16 Dec, 6:00 to 7:15 am" and "1 h 15 min, S$100".
+  final String span;
+  final List<String> priceLines;
+  final String nextLabel;
+}
+
+/// A custom time as it is sent: `day`, `starts` and `minutes`.
+typedef CustomTime = ({String day, String starts, String minutes});
+
+extension CustomTimeQuery on CustomTime {
+  Map<String, String> get query => {
+    'day': day,
+    'starts': starts,
+    'minutes': minutes,
+  };
 }
 
 /// The details step for the request as it stands.
