@@ -1,12 +1,12 @@
 module Admin
   # Switching a whole account off and on again, from the person's page (Admin::AccountSwitches).
   class AccountSwitchesController < BaseController
-    # POST /accounts/:account_id/switch {reason}
+    # POST /admin/accounts/:account_id/switch {reason}
     def create
       act { AccountSwitches.off(user, reason: params[:reason], by: current_staff, now: Time.current) && "#{user.name}'s account is switched off." }
     end
 
-    # DELETE /accounts/:account_id/switch
+    # DELETE /admin/accounts/:account_id/switch
     def destroy
       act { AccountSwitches.on(user, by: current_staff, now: Time.current) && "#{user.name}'s account is switched on again." }
     end
