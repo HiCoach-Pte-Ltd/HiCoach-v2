@@ -85,11 +85,16 @@ class DateRangeGrid extends StatelessWidget {
                   color: _canGoBack ? c.ink : c.grey2,
                 ),
               ),
-              Semantics(
-                header: true,
-                child: Text(
-                  '${_months[month.month - 1]} ${month.year}',
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              // Flexible: large text wraps the month rather than pushing the
+              // arrows off the edge.
+              Flexible(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    '${_months[month.month - 1]} ${month.year}',
+                    textAlign: TextAlign.center,
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
                 ),
               ),
               IconButton(
@@ -199,9 +204,9 @@ class _Cell extends StatelessWidget {
           color: inRange ? c.paper2 : null,
           alignment: Alignment.topCenter,
           child: Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
+            // At least 36 across; large text makes it grow rather than wrap
+            // the number onto two lines.
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: filled ? c.ink : null,
@@ -209,10 +214,14 @@ class _Cell extends StatelessWidget {
                   ? Border.all(color: c.ink, width: 1.5)
                   : null,
             ),
-            child: Text(
-              '${day.day}',
-              style: HiCoachText.bodyStrong.copyWith(
-                color: off ? c.grey2 : (filled ? c.paper : c.ink),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(
+                '${day.day}',
+                style: HiCoachText.bodyStrong.copyWith(
+                  color: off ? c.grey2 : (filled ? c.paper : c.ink),
+                ),
               ),
             ),
           ),

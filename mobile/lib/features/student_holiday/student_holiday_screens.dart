@@ -572,7 +572,82 @@ class _Review extends ConsumerWidget {
       padding: _pagePadding,
       children: [
         _Heading(title: review.title, lines: review.introLines),
-        if (review.warning case final warning?) ...[
+        HolidayReviewLines(
+          warning: review.warning,
+          lines: review.lines,
+          notes: [
+            for (final line in [
+              ?review.nothingLine,
+              ...review.rejoinLines,
+              ...review.resumeLines,
+            ])
+              HolidayNote(line),
+          ],
+          extra: switch (review.waiveLabel) {
+            // Its own Material, so the tap ripple shows on the tinted box.
+            final label? => Material(
+              color: c.paper2,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                side: BorderSide(color: c.line),
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+              ),
+              child: SwitchListTile.adaptive(
+                value: draft.waive,
+                onChanged: (on) =>
+                    ref.read(studentHolidayProvider.notifier).setWaive(on),
+                title: Text(
+                  label,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+                subtitle: review.waiveDetail == null
+                    ? null
+                    : Text(review.waiveDetail!, style: small),
+              ),
+            ),
+            null => null,
+          },
+          toldLine: review.toldLine,
+        ),
+      ],
+    );
+  }
+}
+
+/// What a student's holiday does, in the API's words: the warning for long
+/// dates, each lesson with what happens to it (a late charge in the warning
+/// colour), then [notes], [extra] and who is told. The coach's review of a
+/// student's holiday shows it, and so does the student's own (Account,
+/// Holidays).
+class HolidayReviewLines extends StatelessWidget {
+  const HolidayReviewLines({
+    super.key,
+    required this.warning,
+    required this.lines,
+    this.notes = const [],
+    this.extra,
+    this.toldLine,
+  });
+
+  final String? warning;
+  final List<StudentHolidayLine> lines;
+
+  /// What else it does ("Chloe's weekly lesson starts again on Sat 16 Jan."),
+  /// one under the other.
+  final List<Widget> notes;
+
+  /// Between the notes and who is told: the coach's waive switch.
+  final Widget? extra;
+  final String? toldLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final small = HiCoachText.label.copyWith(color: c.grey);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (warning case final warning?) ...[
           const SizedBox(height: HiCoachShape.space16),
           Container(
             padding: const EdgeInsets.symmetric(
@@ -590,11 +665,11 @@ class _Review extends ConsumerWidget {
             ),
           ),
         ],
-        if (review.lines.isNotEmpty) ...[
+        if (lines.isNotEmpty) ...[
           const SizedBox(height: HiCoachShape.space20),
           HcList(
             children: [
-              for (final line in review.lines)
+              for (final line in lines)
                 Semantics(
                   container: true,
                   child: Padding(
@@ -624,39 +699,15 @@ class _Review extends ConsumerWidget {
             ],
           ),
         ],
-        for (final line in [
-          ?review.nothingLine,
-          ...review.rejoinLines,
-          ...review.resumeLines,
-        ]) ...[
+        for (final note in notes) ...[
           const SizedBox(height: HiCoachShape.space12),
-          Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          note,
         ],
-        if (review.waiveLabel case final label?) ...[
+        if (extra case final extra?) ...[
           const SizedBox(height: HiCoachShape.space16),
-          // Its own Material, so the tap ripple shows on the tinted box.
-          Material(
-            color: c.paper2,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              side: BorderSide(color: c.line),
-              borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-            ),
-            child: SwitchListTile.adaptive(
-              value: draft.waive,
-              onChanged: (on) =>
-                  ref.read(studentHolidayProvider.notifier).setWaive(on),
-              title: Text(
-                label,
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
-              subtitle: review.waiveDetail == null
-                  ? null
-                  : Text(review.waiveDetail!, style: small),
-            ),
-          ),
+          extra,
         ],
-        if (review.toldLine case final told?) ...[
+        if (toldLine case final told?) ...[
           const SizedBox(height: HiCoachShape.space16),
           Row(
             spacing: HiCoachShape.space8,
@@ -675,6 +726,19 @@ class _Review extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// One of a holiday review's own sentences.
+class HolidayNote extends StatelessWidget {
+  const HolidayNote(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
+  );
 }
 
 /// Done: the API's notice, and the way back to where the coach started.

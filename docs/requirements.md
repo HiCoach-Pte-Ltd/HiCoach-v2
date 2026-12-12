@@ -1768,6 +1768,15 @@ Student holidays in the app's API, built 12 Dec 2026 (piece A9, 3, the server pa
 - Every holiday listed can be changed and removed (Joshua, 9 Dec 2026); the API says so on each one, so a later rule needs no change in the app.
 - A place in a one-off class that stays given up links to the class on hicoach.app ("Open the class"), where joining a class happens until the app can.
 - The Account tab's Holidays row says which address the app's screen reads. It keeps hicoach.app's address until the app's holiday screens ship, then that goes.
+- The app no longer uses the Holidays row's hicoach.app address: the row opens the app's own Holidays screen (built 12 Dec 2026). The server still sends the address for app builds from before then (Recommended: Claude's choice, 12 Dec 2026).
+
+The app's Holidays screens, built 12 Dec 2026 (piece A9, 3; Recommended: Claude's choice, 12 Dec 2026, where the rules and drawings are silent):
+
+- The review (the preview, the change preview and the removal preview) opens in a sheet over the screen, like cancelling a lesson, so a refusal lands back on the form with what was picked.
+- "Change dates" opens a screen of its own with the holiday's dates already picked. For a holiday that has started, its first day stays and only the last day can be picked.
+- Setting and changing are the main green button; removing is the red button, as the server's review says it is a removal.
+- "See what it changes" can be pressed with a day not picked or nobody ticked: the server's sentence says what is missing. The app's only words of its own are "Tap a day" before a day is picked and, on a holiday that has started, "It has started, so its first day stays. Tap the new last day."
+- A refusal about the dates shows under the calendar; "holiday_nobody" shows under "Who is away?". A refusal on a holiday's Remove shows on that holiday.
 
 Picking another time for a skipped week (Joshua's answers of 9 Dec 2026, before piece 5c was built):
 

@@ -4,8 +4,10 @@ import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
+import '../lesson/reschedule_options.dart' show isoDate;
 import 'account_models.dart';
 import 'booking_models.dart';
+import 'holiday_models.dart';
 import 'student_models.dart';
 
 // Each is dropped when its screen is left, so every visit starts from the API.
@@ -321,6 +323,98 @@ class ChildrenController extends AsyncNotifier<ChildrenScreen> {
     if (!ref.mounted) return notice;
     state = AsyncData(screen);
     ref.invalidate(studentAccountProvider);
+    return notice;
+  }
+}
+
+/// The address the Account tab's Holidays row names (`api_path`).
+const holidaysPath = '/api/v1/student/holidays';
+
+final myHolidaysProvider =
+    AsyncNotifierProvider.autoDispose<MyHolidaysController, MyHolidays>(
+      MyHolidaysController.new,
+      retry: (_, _) => null,
+    );
+
+/// "Holidays". The previews change nothing. Each change answers with the
+/// API's notice and the whole screen, shown as it comes; the Account line,
+/// Home and Lessons are read again, since lessons may be cancelled or back
+/// on. Each throws the API's refusal, and the screen stays as it was.
+class MyHolidaysController extends AsyncNotifier<MyHolidays> {
+  @override
+  Future<MyHolidays> build() async =>
+      MyHolidays.fromJson(await ref.watch(apiClientProvider).get(holidaysPath));
+
+  /// What a holiday from [from] to [to] would do. A day not picked yet is
+  /// sent empty, and the server says what to pick. [learnerIds] only when
+  /// the form asks who is away.
+  Future<MyHolidayReview> preview(
+    DateTime? from,
+    DateTime? to,
+    List<String>? learnerIds,
+  ) => _review('$holidaysPath/preview', {
+    ..._dates(from, to),
+    'learner_ids[]': ?learnerIds,
+  });
+
+  /// What new dates for holiday [id] would do.
+  Future<MyHolidayReview> changePreview(
+    String id,
+    DateTime? from,
+    DateTime? to,
+  ) => _review('$holidaysPath/$id/change_preview', _dates(from, to));
+
+  /// What removing holiday [id] would do: the change preview with no dates.
+  Future<MyHolidayReview> removePreview(String id) =>
+      _review('$holidaysPath/$id/change_preview', const {});
+
+  static Map<String, Object> _dates(DateTime? from, DateTime? to) => {
+    'starts_on': from == null ? '' : isoDate(from),
+    'ends_on': to == null ? '' : isoDate(to),
+  };
+
+  /// Sets the holiday [review] was for, with what it says to send.
+  Future<String> set(MyHolidayReview review) => _change(
+    (api) => api.post(
+      holidaysPath,
+      body: {
+        'starts_on': review.startsOn,
+        'ends_on': review.endsOn,
+        'learner_ids': review.learnerIds,
+      },
+    ),
+  );
+
+  Future<String> change(String id, MyHolidayReview review) => _change(
+    (api) => api.patch(
+      '$holidaysPath/$id',
+      body: {'starts_on': review.startsOn, 'ends_on': review.endsOn},
+    ),
+  );
+
+  Future<String> remove(String id) =>
+      _change((api) => api.delete('$holidaysPath/$id'));
+
+  Future<MyHolidayReview> _review(
+    String path,
+    Map<String, Object> query,
+  ) async => MyHolidayReview.fromJson(
+    await ref.read(apiClientProvider).get(path, query: query),
+  );
+
+  Future<String> _change(
+    Future<Map<String, dynamic>> Function(ApiClient api) send,
+  ) async {
+    final json = await send(ref.read(apiClientProvider));
+    final screen = MyHolidays.fromJson(jsonMap(json, 'screen'));
+    final notice = jsonString(json, 'notice');
+    if (!ref.mounted) return notice;
+    state = AsyncData(screen);
+    ref
+      ..invalidate(studentAccountProvider)
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider)
+      ..invalidate(pastLessonsProvider);
     return notice;
   }
 }
