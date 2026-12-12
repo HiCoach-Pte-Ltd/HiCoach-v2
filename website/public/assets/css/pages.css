@@ -55,8 +55,8 @@ main.page-flow ~ footer.closing .close__word { margin-top: var(--s-8); }
 .rows--links > li > a:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 4px; border-radius: var(--s-1); }
 @media (hover: hover) and (pointer: fine) { .rows--links > li > a:hover .rows__value::after { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .rows--links .rows__value::after { transition: none; } }
-main.page-flow .stack-4 .t-lead .link { display: inline; white-space: nowrap; }
-main.page-flow .stack-4 .t-lead .link::after { margin-left: .3em; }
+p.page-cta .link { display: inline; white-space: nowrap; }
+p.page-cta .link::after { margin-left: .3em; }
 /* a phone: "Sign in" stays beside the name; the line under it runs the row's whole width */
 @media (max-width: 639px) {
   main.page-flow .rows--links .rows__value { grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; max-width: none; }
