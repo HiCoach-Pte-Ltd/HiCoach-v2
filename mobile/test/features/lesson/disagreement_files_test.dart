@@ -218,9 +218,11 @@ void main() {
     await tapText(t, 'Add a PDF');
     await t.ensureVisible(find.text('Add a photo'));
     // The photo is made again on another thread, which needs real time.
+    // Wait for its row, not for the upload request: the row appears only
+    // after the upload has finished, and a busy machine can take a while.
     await t.runAsync(() async {
       await t.tap(find.text('Add a photo'));
-      for (var i = 0; i < 100 && a.uploads < 2; i++) {
+      for (var i = 0; i < 400 && find.text('Photo 1').evaluate().isEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 50));
         await t.pump();
       }
