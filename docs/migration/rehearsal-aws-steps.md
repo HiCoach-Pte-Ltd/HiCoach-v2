@@ -253,11 +253,11 @@ anything is opened.
 bash rehearsal.sh load
 ```
 
-What you should see: "If Claude gave you download addresses: paste all the lines at once".
+What you should see: "If Claude gave you a block of download addresses: paste all of it at once".
 
-**8.2** Paste all the lines Claude gave you. They don't show. Press Enter until it moves on.
+**8.2** Paste the whole block Claude gave you. It doesn't show. Press Enter until it moves on. Claude gives the addresses as a block of short lines of letters and digits, like the key block in step 3: a long web address copied out of a chat can arrive changed, and short plain lines don't.
 
-What you should see: "Line 1 received" for each line as it lands, then "Got 4 address(es)", with your own number, then one line for each part: "Part 1 of 3 arrived and matches its fingerprint." The script takes each address out of what was pasted and drops anything else, so a stray key does no harm. If the end of an address is missing it stops and says so before Amazon is asked for anything.
+What you should see: "16 line(s) received", with your own number, counting up as the lines land, then "Got 4 address(es)", with your own number, then one line for each part: "Part 1 of 3 arrived and matches its fingerprint." The script turns the block back into the addresses, takes each one out and drops anything else, so a stray key does no harm. If part of an address is missing it stops before Amazon is asked for anything and prints a "What arrived:" line of numbers only (how many characters, how many address starts and so on) for Claude.
 
 **8.3** Wait. Keep the window open.
 
@@ -266,7 +266,7 @@ What you should see: "Cloud SQL is loading it. A big copy can take an hour." Pre
 **Stop if** a line starts `STOPPED:`. It says what to do. Send Claude that one line and nothing else on the screen. The line holds only the kind of error. Google keeps Cloud SQL's full message inside the project, where it can quote a row; who can read it is in `docs/deploy/rehearsal.md`, "Loading a copy of v1".
 
 - If it says the addresses ran out, ask Claude for new ones.
-- If it says an address changed on the way, copy the lines again with the copy button and run `load` again. On 12 Dec 2026 the first real try stopped this way with Amazon's 403: the addresses worked from Claude's side, and the paste, which doesn't show, had not arrived whole.
+- If it says an address changed on the way, or that part of one is missing, copy the block again with the copy button, run `load` again, and send Claude the `STOPPED:` line with its "What arrived:" numbers. On 12 Dec 2026 the first real tries stopped this way, first with Amazon's 403 and then with "only 0 came through whole": the addresses worked from Claude's side, and the long lines copied out of the chat did not arrive as they were sent. The block of short lines came from that.
 - If it says Cloud SQL couldn't load the file, the copy may be half filled. Don't use it. Running `load` again empties it and starts over.
 - If it says Cloud SQL is still loading from an earlier load, or the window closed while it was loading, wait 10 minutes and run `load` again.
 

@@ -491,22 +491,44 @@ download() {
     gcloud storage cp - "$2" --quiet 2> /dev/null
 }
 
-# The download addresses out of what was pasted, into PICKED. The paste doesn't show, so a stray key
-# or a cut-off copy can't be seen: each address is taken from "https://" up to the 64 characters of
-# its signature, and anything before, between or after is dropped. An address whose end is missing
-# stops the load here, with which one, before Amazon is asked for anything.
+# The download addresses out of what was pasted, into PICKED. The paste doesn't show, and a copy out
+# of a chat can change a long web address on the way (on 12 Dec 2026 two tries arrived changed), so
+# Claude gives the addresses as a block of short lines of letters and digits (base64), which a copy
+# doesn't touch. Plain addresses are read too. Either way each address is taken from "https://" up
+# to the 64 characters of its signature, anything else is dropped, and an address whose end is
+# missing stops the load here, before Amazon is asked for anything.
 pick_addresses() {
-  local text started amp='&'
-  # "&amp;" is how some copies write "&". The plain "&" is kept in a variable because bash reads a
-  # bare one in a replacement as "what was matched".
-  text=${1//&amp;/"$amp"}
+  local text started amp='&' decoded
+  # Only characters that show are kept: a copy can carry ones that don't.
+  text=$(LC_ALL=C tr -cd '\041-\176' <<< "$1")
+  if [[ $text != *https://* ]]; then
+    decoded=$(tr -cd 'A-Za-z0-9+/=' <<< "$text" | base64 -d 2> /dev/null | LC_ALL=C tr -cd '\041-\176' || true)
+    [[ $decoded != *https://* ]] || text=$decoded
+  fi
+  # "&amp;" and "&" are how some copies write "&". The plain "&" is kept in a variable because
+  # bash reads a bare one in a replacement as "what was matched".
+  text=${text//&amp;/"$amp"}
+  text=${text//\\u0026/"$amp"}
   PICKED=()
-  mapfile -t PICKED < <(grep -oE 'https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+\?[A-Za-z0-9%&=._-]*X-Amz-Signature=[0-9a-f]{64}' <<< "$text" || true)
+  mapfile -t PICKED < <(grep -oE 'https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+\?[A-Za-z0-9%&=._/-]*X-Amz-Signature=[0-9a-f]{64}' <<< "$text" || true)
   started=$(grep -o 'https://' <<< "$text" | wc -l || true)
   [ "$started" -gt 0 ] ||
-    halt "What was pasted holds no download address (https://...). Nothing was done. Copy the lines Claude gave you with the copy button and run load again."
+    halt "What was pasted holds no download address. Nothing was done. Copy the whole block Claude gave you with the copy button and run load again. Send Claude this line. $(what_arrived "$1")"
   [ "${#PICKED[@]}" -eq "$started" ] ||
-    halt "$started address(es) were pasted but only ${#PICKED[@]} came through whole: the end of one is missing or changed. Nothing was done. Copy the lines again with the copy button and run load again."
+    halt "$started address(es) were pasted but only ${#PICKED[@]} came through whole: part of one is missing or changed. Nothing was done. Copy the whole block again with the copy button and run load again. Send Claude this line. $(what_arrived "$1")"
+}
+
+# What a paste was made of, in numbers only, so Claude can tell how it was changed on the way.
+# Nothing of the paste itself is shown.
+what_arrived() {
+  local shown
+  shown=$(LC_ALL=C tr -cd '\041-\176' <<< "$1")
+  printf 'What arrived: %s characters, %s that do not show, %s address start(s), %s signature(s), %s "&", %s "%%", %s "?", %s dots in a row.' \
+    "${#1}" "$((${#1} - ${#shown}))" \
+    "$(grep -o 'https://' <<< "$shown" | wc -l || true)" \
+    "$(grep -oE 'X-Amz-Signature=[0-9a-f]{64}' <<< "$shown" | wc -l || true)" \
+    "$(tr -cd '&' <<< "$shown" | wc -c)" "$(tr -cd '%' <<< "$shown" | wc -c)" "$(tr -cd '?' <<< "$shown" | wc -c)" \
+    "$(grep -o '\.\.\.' <<< "$shown" | wc -l || true)"
 }
 
 # The encrypted file arrives in parts, each with its own one-hour download address, and a small
@@ -643,16 +665,17 @@ load_copy() {
   gcloud storage rm "$plain" --quiet > /dev/null 2>&1 || true
 
   step "The encrypted backup file"
-  say "If Claude gave you download addresses: paste all the lines at once (they don't show),"
-  say "then press Enter until this moves on."
+  say "If Claude gave you a block of download addresses: paste all of it at once (it doesn't show,"
+  say "but each line is counted as it lands), then press Enter until this moves on."
   say "If the file was uploaded by hand with an upload link: just press Enter."
   while IFS= read -r -s line; do
     line=${line//[[:space:]]/}
     [ -n "$line" ] || break
     pasted+=$line
     lines=$((lines + 1))
-    say "  Line $lines received. Press Enter once more if this was the last one."
+    printf '\r  %s line(s) received. Press Enter once more after the last one. ' "$lines"
   done
+  [ "$lines" -eq 0 ] || say ""
   if [ -n "$pasted" ]; then
     pick_addresses "$pasted"
     unset pasted
