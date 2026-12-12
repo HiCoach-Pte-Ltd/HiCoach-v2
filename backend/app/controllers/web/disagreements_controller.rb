@@ -5,6 +5,7 @@ module Web
   # them later (Disagreements::Files): the page's script asks for a link and sends each straight to the
   # bucket.
   class DisagreementsController < BaseController
+    self.tab = :lessons
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
 
     before_action -> { ask_for_number(lesson_path) }

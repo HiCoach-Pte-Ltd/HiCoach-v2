@@ -6,6 +6,10 @@ module Student
     # isn't listed, and neither is one whose coach's account is switched off: hicoach.app doesn't find
     # that coach's chat page either.
     class ChatList
+      # What hicoach.app's Messages tab says with no chat yet, and how one starts.
+      NONE_TITLE = "No messages yet".freeze
+      NONE_LINE = "To write to a coach, choose Message on their card on Home or on one of your lessons.".freeze
+
       # The coach as the chat screens show them.
       def self.coach(coach)
         name = coach.user.name

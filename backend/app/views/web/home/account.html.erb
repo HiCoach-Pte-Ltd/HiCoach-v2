@@ -1,0 +1,35 @@
+<% content_for :title, "Account · HiCoach" %>
+
+<% if @account.nil? %>
+  <section class="web-card">
+    <h1 class="web-title">Account</h1>
+    <p class="web-intro">Sign in to see your account.</p>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/account" %>
+  </section>
+<% else %>
+  <% content_for :main_class, "web-main-tab" %>
+  <h1 class="web-page-title">Account</h1>
+  <p class="web-page-sub"><%= @account[:name] %></p>
+
+  <%# The rows the app's Account tab has, with its lines (Student::App::AccountScreen). Each opens its page
+      here; the WhatsApp number has no page of its own yet, so its row only shows it. %>
+  <% calendar = @account[:google_calendar] %>
+  <ul class="web-rows-list">
+    <% [ [ :children, @account[:children], Student::ChildrenPage::PATH ], [ :holidays, @account[:holidays], Student::HolidaysPage::PATH ],
+         ([ :calendar_sync, calendar, Student::CalendarPage::PATH ] if calendar), [ :whatsapp, @account[:whatsapp], nil ] ].compact.each do |icon_name, row, path| %>
+      <li>
+        <%= content_tag(path ? :a : :div, class: "web-row-link", href: path) do %>
+          <%= icon(icon_name) %>
+          <span class="web-row-name"><%= row[:label] %></span>
+          <% if row[:line] %><span class="web-row-value"><%= row[:line] %></span><% end %>
+          <% if path %><span class="web-row-chevron"><%= icon(:chevron) %></span><% end %>
+        <% end %>
+      </li>
+    <% end %>
+  </ul>
+
+  <%= form_with url: "/auth", method: :delete, class: "web-account-signout" do %>
+    <%= hidden_field_tag :return_to, "/home" %>
+    <button type="submit" class="web-button web-button-secondary"><%= icon(:sign_out) %>Sign out</button>
+  <% end %>
+<% end %>

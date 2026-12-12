@@ -24,27 +24,34 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
       get "/home"
     end
     assert_response :ok
+    assert_includes response.body, ">Hi Lisa</h1>"
     assert_includes response.body, "Next lesson"
-    assert_includes response.body, "Sat 12 Dec, 11:00 am"
-    assert_includes response.body, "Chloe&#39;s backhand with Daniel, for Chloe"
+    # The next lesson's time block: today, at 11, for an hour.
+    assert_includes response.body, %(<span class="web-agenda-day">Today</span>)
+    assert_includes response.body, %(<span class="web-agenda-clock">11:00 am</span>)
+    # Worded as the app words a lesson: the title, then whose it is on its own line.
+    assert_includes response.body, %(<span class="web-agenda-title">Chloe&#39;s backhand with Daniel</span>)
+    assert_includes response.body, "<span>Chloe</span>"
+    assert_not_includes response.body, "for Chloe"
     assert_includes response.body, "Coming up"
-    assert_includes response.body, "Sat 19 Dec, 11:00 am"
+    assert_includes response.body, %(<span class="web-agenda-day">Sat 19 Dec</span>)
     assert_includes response.body, "Your coach"
-    assert_includes response.body, %(href="/chat/#{coach.slug}")
-    assert_includes response.body, %(href="/#{coach.slug}")
+    assert_includes response.body, %(href="/chat/#{coach.slug}">Message</a>)
+    assert_includes response.body, %(href="/#{coach.slug}">Book</a>)
     assert_includes response.body, %(href="/home/lessons/#{lessons(:chloe_today).id}")
-    assert_includes response.body, %(href="/home">Your lessons)
-    assert_includes response.body, %(href="/account/children">Your children)
+    # The loose links under the home are gone: the tabs lead to Lessons and Account.
+    assert_not_includes response.body, "Lesson history"
+    assert_not_includes response.body, ">Your children"
   end
 
-  test "the home leads to the lesson history, and a past lesson leads back to it" do
+  test "Lessons leads to the lesson history, and a past lesson leads back to it" do
     get "/home/history"
     assert_includes response.body, "Sign in to see your past lessons."
 
     travel_to(t("2026-12-12 12:30")) do
       sign_in_as_lisa
-      get "/home"
-      assert_includes response.body, %(href="/home/history">Lesson history)
+      get "/lessons"
+      assert_includes response.body, %(href="/home/history">History)
       get "/home/history"
       assert_response :ok
       assert_includes response.body, "December 2026"
@@ -54,7 +61,7 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
       get "/home/lessons/#{lessons(:chloe_today).id}"
       assert_includes response.body, %(href="/home/history">Lesson history)
       get "/home/lessons/#{lessons(:chloe_dec_19).id}"
-      assert_includes response.body, %(<p class="web-back"><a href="/home">Your lessons)
+      assert_includes response.body, %(<p class="web-back"><a href="/lessons">Lessons)
     end
   end
 

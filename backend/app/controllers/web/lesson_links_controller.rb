@@ -2,6 +2,7 @@ module Web
   # The student's lesson link page, hicoach.app/l/CODE (spec, "Payment links"): the lesson and its
   # price, signing in, and accepting or declining; once answered, the booking details or why it closed.
   class LessonLinksController < BaseController
+    self.tab = :lessons
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
 
     before_action :find_link

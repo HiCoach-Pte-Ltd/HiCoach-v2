@@ -283,7 +283,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes response.body, "Daniel has your weekly request. You&#39;ll be told when Daniel answers."
       assert_includes response.body, "Wednesdays at 7:30 am, from Wed 16 Dec"
-      assert_includes response.body, "Tennis lesson with Daniel, for Chloe"
+      assert_includes response.body, %(<span class="web-agenda-title">Tennis with Daniel</span>)
+      assert_includes response.body, "<span>Chloe</span>"
     end
   end
 

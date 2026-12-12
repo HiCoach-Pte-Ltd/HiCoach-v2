@@ -92,6 +92,15 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   least a control's edge needs. On the student pages their border is Grey (5.31:1 on Paper), and
   example text inside a box is Grey too, not Grey 2 (3.04:1). Cards keep the Line border. The
   coach app's boxes are checked when the app is audited.
+- **The student pages look like the student side of the app** (Joshua, 12 Dec 2026: "The student
+  page looks very ugly, and there is no navigation bars, everything looks messy and blotchy. I
+  needs to follow the aesthetics and design principles of what we have been doing. It needs to be
+  polished and aesthetic so people will want to use it"). The pages at hicoach.app/home and below
+  use the app's four tabs (Home, Lessons, Messages, Account) with its icons, at the bottom of a
+  phone and beside the logo on a wide screen, and the app's parts as drawn in `design/student`:
+  the Ink band on Home, the agenda card with its time block, the rows, the switch, the chips and
+  the empty card. They share one spacing scale and one button height (`web.css`). A page that has
+  no drawing yet still sits in the same frame and uses the same parts.
 
 The skill's three dials, which say how bold a screen should be (Recommended, read from "The app's
 look" below; Joshua has not been asked): ENERGY 2 (balanced: one Ink band and large numbers, not

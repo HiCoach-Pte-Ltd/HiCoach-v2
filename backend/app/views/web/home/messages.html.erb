@@ -1,0 +1,39 @@
+<% content_for :title, "Messages · HiCoach" %>
+
+<% if @chats.nil? %>
+  <section class="web-card">
+    <h1 class="web-title">Messages</h1>
+    <p class="web-intro">Sign in to see your messages.</p>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/messages" %>
+  </section>
+<% else %>
+  <% content_for :main_class, "web-main-tab" %>
+  <h1 class="web-page-title">Messages</h1>
+  <% if @chats.empty? %>
+    <section class="web-empty">
+      <h2 class="web-empty-title"><%= Student::App::ChatList::NONE_TITLE %></h2>
+      <p class="web-empty-text"><%= Student::App::ChatList::NONE_LINE %></p>
+    </section>
+  <% else %>
+    <%# Each chat opens its page; one with messages they haven't read shows how many, in Emerald 700. %>
+    <ul class="web-rows-list">
+      <% @chats.each do |chat| %>
+        <li>
+          <a class="web-chat-row<%= " web-chat-row-unread" if chat[:unread].positive? %>" href="/chat/<%= chat[:coach][:slug] %>">
+            <%= render "web/shared/avatar", photo: chat[:coach][:photo_url], name: chat[:coach][:name] %>
+            <span class="web-chat-row-words">
+              <span class="web-chat-row-name"><%= chat[:coach][:name] %></span>
+              <span class="web-chat-row-preview"><%= chat[:last_message][:preview] %></span>
+            </span>
+            <span class="web-chat-row-side">
+              <span class="web-chat-row-when"><%= chat[:last_message][:when] %></span>
+              <% if chat[:unread].positive? %>
+                <span class="web-unread" aria-hidden="true"><%= chat[:unread] %></span><span class="web-sr"><%= chat[:unread] %> unread</span>
+              <% end %>
+            </span>
+          </a>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+<% end %>
