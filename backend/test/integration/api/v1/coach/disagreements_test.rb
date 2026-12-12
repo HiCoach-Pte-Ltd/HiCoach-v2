@@ -18,7 +18,7 @@ class CoachDisagreementsApiTest < ActionDispatch::IntegrationTest
     assert_nil details(at: "2026-12-12 11:30")["disagree"]
     body = details
     assert_nil body["disagreement"]
-    assert_equal({ "label" => "Disagree", "title" => "Disagree about this lesson",
+    assert_equal({ "label" => "Report", "title" => "Report a problem with this lesson",
                    "lines" => [ "Say what's wrong with how this lesson was recorded or charged. Lisa sees what you write and can answer. " \
                                 "HiCoach then decides, and you're both told.", "You can send this once, until Mon 14 Dec, 12:00 pm." ],
                    "field" => "What happened?", "max_length" => 1000,

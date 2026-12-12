@@ -16,8 +16,8 @@ const lisaLine =
 const lisaWords = 'Daniel left at 11:30.';
 
 const disagreeForm = {
-  'label': 'Disagree',
-  'title': 'Disagree about this lesson',
+  'label': 'Report',
+  'title': 'Report a problem with this lesson',
   'lines': [
     'Lisa sees what you write and can answer.',
     'You can send this once, until Mon 14 Dec, 12:00 pm.',
@@ -111,9 +111,9 @@ void main() {
     final a = app();
     await open(t, a, Routes.lesson(lessonId));
     expect(section, findsNothing);
-    await t.tap(find.text('Disagree'));
+    await t.tap(find.text('Report'));
     await t.pumpAndSettle();
-    expect(find.text('Disagree about this lesson'), findsOneWidget);
+    expect(find.text('Report a problem with this lesson'), findsOneWidget);
     expect(
       find.text('You can send this once, until Mon 14 Dec, 12:00 pm.'),
       findsOneWidget,
@@ -130,10 +130,10 @@ void main() {
     expect(a.requestsTo('POST', path).single.data, {
       'text': 'We finished at 12.',
     });
-    expect(find.text('Disagree about this lesson'), findsNothing);
+    expect(find.text('Report a problem with this lesson'), findsNothing);
     expect(section, findsOneWidget);
     expect(find.text('We finished at 12.'), findsOneWidget);
-    expect(find.text('Disagree'), findsNothing);
+    expect(find.text('Report'), findsNothing);
   });
 
   testPhone('what the API refuses is said on the form, and the words stay', (
@@ -141,7 +141,7 @@ void main() {
   ) async {
     final a = app(refused: () => errorReply(409, 'cant_disagree'));
     await open(t, a, Routes.lesson(lessonId));
-    await t.tap(find.text('Disagree'));
+    await t.tap(find.text('Report'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), 'We finished at 12.');
     await t.tap(find.text('Send'));
@@ -162,7 +162,7 @@ void main() {
 
     expect(find.text(lisaLine), findsOneWidget);
     expect(find.text('Lisa wrote'), findsOneWidget);
-    expect(find.text('Disagree'), findsNothing);
+    expect(find.text('Report'), findsNothing);
     await t.tap(find.text('Send your side'));
     await t.pumpAndSettle();
     expect(find.text('Your side'), findsOneWidget);
