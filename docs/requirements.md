@@ -1416,6 +1416,15 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
   - "Report or block" sits under the messages: the same Report (what happened, up to 500 characters) and Block as in the coach's app.
   - The page updates by itself while it is open: a new message, "Seen" and a block show without reloading. If the live connection can't be made, it checks every 20 seconds instead.
   - Older messages load 30 at a time with "Earlier messages".
+- The student's chat in the app, its server part built 12 Dec 2026 (piece A8; Recommended: Claude's choice, 12 Dec 2026, where the rules above are silent):
+  - The app's chat is hicoach.app's chat page, through the same rules and in the same words: who can write, the blocked lines, "Sent to HiCoach. We'll look at this chat.", the reply time, "Seen" and the cards. A chat is opened by the coach's booking page address, so "Message Daniel" works before there is a chat; an old address opens the chat under the coach's current one.
+  - The Messages list shows each chat's last line as the coach's list does, from the person's side: "You: ..." for their own message, "HiCoach: ..." for HiCoach's. All of a person's chats come at once, without pages.
+  - The unread number is on Home as well as asked for on its own, as the coach's Home gives it.
+  - A chat with a coach whose account is switched off is left out of the Messages list and of the unread number, because hicoach.app doesn't find that coach's chat page either.
+  - A person without a WhatsApp number can read their chat in the app, but writes, reports and blocks on hicoach.app, which asks for the number first. The app says "Add your WhatsApp number on hicoach.app to send messages." until it asks for the number itself (piece A9).
+  - A coach who opens their own chat address in the student side of the app gets "not found", as on their own booking page there. (hicoach.app tells them to answer in the coach app.)
+  - The open chat screen asks for the chat again on each live signal, so it is counted on its own 120 requests a minute, as hicoach.app's open page is, apart from the 30 of everything else.
+  - "unread" can't be a booking page address, since `/api/v1/student/chats/unread` is the unread number.
 
 ### Payments: HiCoach as the coaches' business tool, 8 Dec 2026
 

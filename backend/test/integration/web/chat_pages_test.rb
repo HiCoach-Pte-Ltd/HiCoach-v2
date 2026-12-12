@@ -290,7 +290,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_as(:lisa)
       get PATH
-      assert_includes response.body, "You can't send messages in this chat."
+      assert_includes response.body, "You can&#39;t send messages in this chat."
       refute_includes response.body, 'name="text"'
 
       delete "#{PATH}/block"

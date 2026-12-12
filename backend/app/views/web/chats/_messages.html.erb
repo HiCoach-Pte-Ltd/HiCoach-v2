@@ -1,11 +1,10 @@
 <%# A page of the chat's messages, oldest first. The open page swaps this in whenever something changes. %>
-<% first = chat.coach_first_name %>
 <div id="chat-messages" class="web-chat-messages" data-blocked="<%= chat.blocked %>" data-last="<%= chat.messages.last&.id %>">
   <% if chat.earlier %>
     <p class="web-center"><a class="web-chat-page" href="<%= page_path %>?before=<%= chat.earlier %>">Earlier messages</a></p>
   <% end %>
   <% if chat.messages.empty? %>
-    <p class="web-chat-empty">No messages yet. Ask <%= first %> a question, or message about a lesson.</p>
+    <p class="web-chat-empty"><%= chat.empty_line %></p>
   <% end %>
   <% day = nil %>
   <% chat.messages.each do |message| %>

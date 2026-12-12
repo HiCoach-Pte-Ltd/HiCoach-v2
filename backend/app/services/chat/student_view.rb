@@ -8,8 +8,8 @@ module Chat
     PER_PAGE = 30
 
     # One message as the page shows it. `from` is "HiCoach" on a staff message; `card` is nil for
-    # plain text (Chat::Cards).
-    Row = Struct.new(:id, :text, :mine, :from, :time, :day, :seen, :card, keyword_init: true)
+    # plain text (Chat::Cards); `link_code` is a lesson card's link code.
+    Row = Struct.new(:id, :text, :sent_by, :mine, :from, :sent_at, :time, :day, :seen, :card, :link_code, keyword_init: true)
 
     attr_reader :conversation
 
@@ -28,6 +28,16 @@ module Chat
     # "by_you" (the person blocked the coach, and can unblock), "by_them", or nil.
     def blocked = @conversation&.blocked_for("student")
 
+    # What shows in place of the box to write in while the chat is blocked; nil when it isn't.
+    def blocked_line
+      case blocked
+      when "by_you" then "You blocked #{coach_first_name}. Neither of you can send messages here."
+      when "by_them" then "You can't send messages in this chat."
+      end
+    end
+
+    def empty_line = "No messages yet. Ask #{coach_first_name} a question, or message about a lesson."
+
     # The coach's WhatsApp chat, for photos and videos. A coach's number is only for someone with a
     # lesson, a lesson link or a chat with them.
     def whatsapp_url
@@ -43,9 +53,11 @@ module Chat
       @messages ||= begin
         seen = seen_message_id
         shown.map do |m|
-          Row.new(id: m.id, text: m.body, mine: m.sent_by == "student", from: (Message::STAFF_NAME if m.sent_by == "staff"),
+          Row.new(id: m.id, text: m.body, sent_by: m.sent_by, mine: m.sent_by == "student",
+                  from: (Message::STAFF_NAME if m.sent_by == "staff"), sent_at: m.created_at,
                   time: Copy.time(m.created_at), day: Labels.day(m.created_at, @now), seen: m.id == seen,
-                  card: Cards.json(m, @conversation, viewer: "student", now: @now))
+                  card: Cards.json(m, @conversation, viewer: "student", now: @now),
+                  link_code: (m.lesson_link&.display_code if m.card == "lesson"))
         end
       end
     end

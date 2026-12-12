@@ -33,13 +33,13 @@
 
     <% if @chat.blocked == "by_you" %>
       <div class="web-chat-blocked">
-        <p>You blocked <%= first %>. Neither of you can send messages here.</p>
+        <p><%= @chat.blocked_line %></p>
         <%= form_with url: "#{page_path}/block", method: :delete do %>
           <button type="submit" class="web-link-button">Unblock</button>
         <% end %>
       </div>
     <% elsif @chat.blocked %>
-      <div class="web-chat-blocked"><p>You can't send messages in this chat.</p></div>
+      <div class="web-chat-blocked"><p><%= @chat.blocked_line %></p></div>
     <% else %>
       <%= form_with url: "#{page_path}/messages", method: :post, class: "web-chat-box" do %>
         <label class="web-chat-write">

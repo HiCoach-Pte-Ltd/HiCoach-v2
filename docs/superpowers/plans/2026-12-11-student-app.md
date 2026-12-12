@@ -244,3 +244,15 @@ goes back to Joshua, with the website's page as the way out.
   reads Home and Lessons again, and shows the class as it now reads or goes back when it is no longer the
   family's. Leaving the line sends at once, as hicoach.app does. A refusal says the server's sentence and reads
   the class again. Not yet: buying a package, joining a class in the app and accepting in the app (after A5).
+- 12 Dec 2026: A8, the chat: the server. `/api/v1/student/chats` gives hicoach.app's chat page (`Chat::StudentView`,
+  same words) by the coach's address: the Messages list with each chat's last line ("You: ...", "HiCoach: ...")
+  and unread count, the unread total (also on Home as `unread_messages`), the chat screen with the reply time,
+  30 messages a page with day labels, "Seen", the cards (with the lesson link's `code` and `web_url`), the
+  blocked lines and the WhatsApp link, and `POST` read, messages, report and block, with hicoach.app's
+  notices. The first message makes the chat. The rules both now share sit in `Chat::StudentChat` (finding the
+  coach by an old address, who may write, sending) and `Chat::Report`; `Chat::Unread.for_person` and
+  `total_for_person` count for the person. Without a WhatsApp number the app reads the chat and sends the
+  person to hicoach.app to write (`number_needed`, with `web_url`). The live connection already served the
+  person (`POST /api/v1/live_ticket`, `ChatChannel`); it is now documented and tested for them. Choices are in
+  the spec under "Chat, 8 Dec 2026", "The student's chat in the app". Next: the Messages list and the chat
+  screen in the app.
