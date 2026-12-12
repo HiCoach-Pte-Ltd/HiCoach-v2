@@ -1,0 +1,31 @@
+{
+  "id": "00000000-0000-4000-8000-000000000040",
+  "status": "Waiting for Daniel",
+  "booked": false,
+  "when": "Wednesdays at 7:00 am",
+  "title": "Tennis lesson with Daniel Reyes",
+  "who": "Chloe, 1 h",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "alerts": [],
+  "lines": [
+    "Daniel hasn't confirmed yet. If someone else is confirmed for this time first, you'll be told and can pick another time."
+  ],
+  "rows": [
+    { "label": "First lesson", "value": "Wed 16 Dec", "maps_url": null },
+    { "label": "Place", "value": "Condo court, East Coast", "maps_url": null },
+    { "label": "Court", "value": "You book the court", "maps_url": null },
+    { "label": "Price", "value": "S$80 a lesson", "maps_url": null }
+  ],
+  "notes": [
+    { "label": "From you", "text": "Before school" }
+  ],
+  "buttons": {
+    "take_back": "Take back request"
+  }
+}
