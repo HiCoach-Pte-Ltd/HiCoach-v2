@@ -1413,7 +1413,7 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
   - It shows the coach's name and "Usually replies within 1 hour" (once there is a figure), the messages by day with "Seen" under the student's last message once the coach has read it, HiCoach's messages by name, and the cards.
   - A lesson card's "Confirm" opens the lesson link page, which shows the full details and what will be paid; the student confirms there. Afterwards the card reads "Confirmed" with "See the lesson", or "No longer open". A booking page card has "Open booking page".
   - "Send a photo or video on WhatsApp" opens the coach's WhatsApp chat. It shows only to someone who has a chat, a lesson or a lesson link with the coach, since a coach's number is for those people.
-  - "Report or block" sits under the messages: the same Report (what happened, up to 500 characters) and Block as in the coach's app.
+  - "Report or block" is a button at the top of the chat, as in the app, once there is a chat (Recommended: Claude's choice, 12 Dec 2026; it sat under the messages before the pages' new look). It opens the same Report (what happened, up to 500 characters) and Block as in the coach's app.
   - The page updates by itself while it is open: a new message, "Seen" and a block show without reloading. If the live connection can't be made, it checks every 20 seconds instead.
   - Older messages load 30 at a time with "Earlier messages".
 - The student's chat in the app, its server part built 12 Dec 2026 (piece A8; Recommended: Claude's choice, 12 Dec 2026, where the rules above are silent):
