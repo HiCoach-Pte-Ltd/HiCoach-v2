@@ -75,7 +75,7 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
    Google Calendar, and the WhatsApp number.
 10. **A10, when something goes wrong.** Weather, "My coach didn't show up", and Disagree with its
     photos and PDFs. Three pairs, each a server piece then its screen: (1) weather, (2) "My coach
-    didn't show up", (3) Disagree with photos and PDFs. (1)'s server built 12 Dec 2026.
+    didn't show up", (3) Disagree with photos and PDFs. (1)'s server built 12 Dec 2026, its screen 13 Dec 2026.
 
 Then piece 7 of slice 7, links that open the app.
 
@@ -409,3 +409,20 @@ goes back to Joshua, with the website's page as the way out.
   the second is `not_reportable` and nothing is reported, told or credited twice (tested also after Daniel
   agrees through the coach API). Not tried on the test site yet. Choices are in the spec under "A student's
   weather report in the app's API".
+- 13 Dec 2026: A10, 1 weather: the server tried on the test site 13 Dec through the app's API as Lisa and Daniel,
+  before the lesson's start, with Daniel agreeing (see the roadmap's Slice 7 row).
+- 13 Dec 2026: A10, 1 weather: the screen done. The lesson's page reads `report_weather` and, when it is given,
+  shows its label as an action tile after Move (the coach app's cloud), opening the app's own screen
+  (`/my/lessons/:id/weather`, `StudentWeatherScreen`, reading `weatherScreenProvider`); a weekly request's page
+  never has it. The screen shows the server's title, the lesson's time, the coach, `about` and `who` in the band,
+  the intro lines, during the lesson the `choices` as a one-choice list (`HcRadioList`, nothing picked at first,
+  the button greyed until one is), and the server's button with `back_label` in the move screen's footer.
+  Reporting goes through the lesson's own `change('weather')`, so `{stopped_at}` (or `{}` before the start) is
+  sent once, and the lesson's page shows the server's notice and its new lines. `invalid_time` and other
+  failures show under the times, which are read again, scrolled to at once with reduce motion; `not_reportable`
+  on opening or on reporting shows the server's sentence with the way back and reads the lesson again; "not
+  found" goes back to Lessons; loading, a failed state with "Try again" and signed out as the other screens.
+  Widget tests: the tile only when given, both screens, the POST bodies, one request for a double tap, each
+  refusal, loading, 404 and 401, Semantics of the times (picked or not) and the button, reduce motion and 200%
+  text at phone size. Widget tests only; not tried on the test site yet. Choices are in the spec under "The
+  app's weather report screen". Next: A10, 2, "My coach didn't show up", the server.
