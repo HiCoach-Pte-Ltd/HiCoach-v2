@@ -88,7 +88,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         get "/account/card"
         assert_includes response.body, "S$80 for your lesson on"
-        assert_includes response.body, "Thu 10 Dec, 10:00 am isn't paid: your card was declined."
+        assert_includes response.body, "Thu 10 Dec, 10:00 am isn&#39;t paid: your card was declined."
         assert_includes response.body, "You can't book another lesson until this is paid."
         assert_includes response.body, "Pay S$80 now"
         assert_not_includes response.body, "Nothing is taken when you add a card"
@@ -150,7 +150,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         get "/account/card"
         assert_includes response.body, "S$80 for your lesson on"
-        assert_includes response.body, "Thu 10 Dec, 10:00 am isn't paid: it wasn&#39;t charged at the time."
+        assert_includes response.body, "Thu 10 Dec, 10:00 am isn&#39;t paid: it wasn&#39;t charged at the time."
         assert_includes response.body, "You can't book another lesson until this is paid."
 
         post "/account/card/pay"
@@ -249,5 +249,53 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "This card has expired"
       assert_includes response.body, "11/26"
     end
+  end
+
+  # The look of the drawings (design/student, Card, Card-none, Card-owed; the student pages' look, piece 6b).
+  test "signed out, the band has the page's name and no way back, and the sign-in box" do
+    with_payments { get "/account/card" }
+    assert_select ".web-head h1", text: "Your card"
+    assert_select ".web-head-back", count: 0
+    assert_select ".web-sign-in-box h2", text: "Sign in"
+  end
+
+  test "with no card, the way back goes to Account and Add a card is the one primary button" do
+    with_payments do
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card"
+      end
+    end
+    assert_select ".web-head-back[href='/account']", text: "Account"
+    assert_select "button#card-start.web-button:not(.web-button-secondary)", text: "Add a card"
+    assert_select ".web-facts", count: 0
+  end
+
+  test "a card is the drawing's one fact row, and Use a different card the quiet button" do
+    give_card(lisa)
+    with_payments do
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card", params: { return_to: "/l/K7QM4-XP2RD" }
+      end
+    end
+    assert_select ".web-head-back[href='/l/K7QM4-XP2RD']", text: "Back to your booking"
+    assert_select ".web-facts .web-fact dt", text: "Visa ending 4242"
+    assert_select ".web-facts .web-fact dd", text: "Expires 12/30"
+    assert_select "button#card-start.web-button-secondary", text: "Use a different card"
+  end
+
+  test "what is owed is the amber box: the total as its heading, the line, and Pay now" do
+    give_card(lisa)
+    owed_lesson
+    with_payments do
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card"
+      end
+    end
+    assert_select "section.web-ask h2", text: "S$80 to pay"
+    assert_select "section.web-ask p", text: /S\$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined\./
+    assert_select "section.web-ask form[action='/account/card/pay'] button.web-button", text: "Pay S$80 now"
   end
 end

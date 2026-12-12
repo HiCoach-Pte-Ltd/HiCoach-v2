@@ -27,6 +27,7 @@ module Web
       @card = current_user&.payment_cards&.active&.first
       @expired = @card&.expired?(Time.current.in_time_zone("Asia/Singapore").to_date)
       @owed = current_user ? UnpaidCharge.owing.where(payer: current_user).includes(:lesson, group_class_place: :group_class).order(:created_at).to_a : []
+      @page = Student::CardPage.new(@owed)
     end
 
     # POST /account/card/setup: what Airwallex's card form needs to start.

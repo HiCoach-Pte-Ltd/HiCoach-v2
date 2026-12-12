@@ -222,7 +222,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         post "/account/card/pay"
         assert_redirected_to "#{pay_path(lesson)}?return_to=%2Faccount%2Fcard"
         follow_redirect!
-        assert_includes response.body, "This lesson isn't paid for yet."
+        assert_includes response.body, "This lesson isn&#39;t paid for yet."
         assert_includes response.body, "is taken from your card."
         start(lesson)
       end
@@ -268,5 +268,36 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_empty LostHold.answerable
       end
     end
+  end
+
+  # The frame of a lesson link (the student pages' look, piece 6b).
+  test "the band has the page's name, the way back, and Daniel with the lesson; the deadline is amber, then one button" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        CardHoldsJob.perform_now
+        sign_in_sarah
+        get pay_path(lesson), params: { return_to: "/home/lessons/#{lesson.id}" }
+      end
+    end
+    assert_select ".web-head h1", text: "Approve your payment"
+    assert_select ".web-head-back[href=?]", "/home/lessons/#{lesson.id}", text: "Back"
+    assert_select ".web-head-about", text: /Daniel Reyes\s*Tennis lesson/
+    assert_select ".web-detail > .web-alert[role=alert]:first-child", text: /Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled\./
+    assert_select ".web-facts .web-fact", text: /When\s*Tue 15 Dec, 10:00 am/
+    assert_select ".web-facts .web-fact", text: /Amount\s*S\$80/
+    assert_select ".web-box button#pay-start", text: "Approve with your bank", count: 1
+    assert_select ".web-box a.web-keep", text: "Not now"
+  end
+
+  test "signed out there is no way back and no coach, only the sign-in box" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments { at_sample_time { get pay_path(lesson) } }
+    assert_select ".web-head-back", count: 0
+    assert_select ".web-head-person", count: 0
+    assert_select ".web-sign-in-box h2", text: "Sign in"
   end
 end

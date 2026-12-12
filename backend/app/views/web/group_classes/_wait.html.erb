@@ -1,23 +1,18 @@
-<%# Joining the waiting list: how it works is read first. %>
+<%# Joining the waiting list: how it works is read first, then the Paper box with who and the button. A refused
+    try says why at the top of the page. %>
 <%= render "wait_lines" %>
 <% if @page.owes? %>
-  <div class="web-form">
+  <div class="web-box">
     <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you join.</p>
     <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>
   </div>
 <% elsif @page.card_missing? %>
-  <div class="web-form">
-    <% if flash[:join_error] %>
-      <p class="web-error" role="alert"><%= flash[:join_error] %></p>
-    <% end %>
+  <div class="web-box">
+    <p class="web-money">Classes are paid by card. Nothing is taken when you add it.</p>
     <a class="web-button" href="<%= @page.card_page %>">Add a card to join the waiting list</a>
-    <p class="web-hint web-center">Classes are paid by card. Nothing is taken when you add it.</p>
   </div>
 <% else %>
-  <%= form_with url: "/g/#{@group_class.shared_code}/wait", method: :post, class: "web-form" do %>
-    <% if flash[:join_error] %>
-      <p class="web-error" role="alert"><%= flash[:join_error] %></p>
-    <% end %>
+  <%= form_with url: "/g/#{@group_class.shared_code}/wait", method: :post, class: "web-box web-form" do %>
     <%= render "who", label: "Who is joining the waiting list?", myself: @page.myself_waits? %>
     <% if @page.card && Payments.on? %>
       <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>

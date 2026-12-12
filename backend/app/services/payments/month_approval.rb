@@ -4,6 +4,8 @@ module Payments
   # didn't go through. What Approval does for a lesson, except that the money is taken at once
   # (GroupClasses::PayMonth), because the month is paid for before its classes.
   class MonthApproval
+    include PageBand
+
     attr_reader :month
 
     def initialize(month, user, now:)
@@ -27,6 +29,13 @@ module Payments
     end
 
     def approve_by = (@month.pay_by if reason == :month)
+
+    # The page's words, so the view works none out.
+    def title = "Pay for #{@month.name}"
+    def when_line = "Every #{@month.group_class_series.weekday_name}, #{Copy.time(occasion.starts_at)}"
+    def button_label = "Enter card details"
+    def money_line = "Pay here, and your bank can approve the payment with you. #{line}"
+    def deadline_line = ("Pay it by #{Copy.day_time(approve_by)}, or the place is given up." if approve_by)
 
     # "S$108 for the 3 classes left in December is taken from your card."
     def line

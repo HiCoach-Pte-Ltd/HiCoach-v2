@@ -45,7 +45,7 @@ module Student
           lines: [ @page.intro, @page.weather_line, *@page.given_lines, *@page.late_lines ].compact,
           waits: @page.my_wait_rows.map { { learner_id: _1.learner_id, line: _1.line, button: _1.button } },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
-          buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button, message: "Message #{@page.coach_first_name}" },
+          buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button, message: @page.message_label },
           web_url: web_url, chat_url: WebAddress.url("chat/#{coach.slug}") }
       end
 

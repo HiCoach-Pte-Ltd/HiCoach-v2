@@ -1,59 +1,39 @@
 <% content_for :title, "Approve your payment · HiCoach" %>
-<% month = @approval.month if @approval.is_a?(Payments::MonthApproval) %>
+<% content_for :main_class, "web-main-detail" %>
 
-<section class="web-card">
-  <h1 class="web-title"><%= month ? "Pay for #{month.name}" : (@approval&.hold_lost? ? "Fix your payment" : "Approve your payment") %></h1>
+<%# The frame of a lesson link (there is no drawing of this page): the page's name in the Ink band with the way
+    back and the coach under it, what is paid for as the fact rows, a deadline in the amber box, then the
+    payment in a Paper box with one button and "Not now". Airwallex's form and the script below are unchanged.
+    Signed out, only the name and the sign-in box. %>
+<%= render "web/shared/head", title: current_user ? @approval.title : "Approve your payment", sheet: false,
+      **(current_user ? { back_path: @return_to, back_label: "Back", page: @approval } : {}) %>
 
+<div class="web-detail">
   <% if current_user.nil? %>
-    <p class="web-intro">Sign in to approve a payment.</p>
-    <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
+    <p>Sign in to approve a payment.</p>
+    <div class="web-sign-in-box">
+      <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
+    </div>
   <% else %>
-    <% about = @approval.occasion %>
-    <% noun = @approval.noun %>
-    <dl class="web-rows">
-      <div class="web-row"><dt><%= noun.capitalize %></dt><dd><%= noun == "class" ? about.shown_title : about.sport.name %> with <%= about.coach_profile.user.name %></dd></div>
-      <div class="web-row"><dt>When</dt><dd><%= month ? "Every #{month.group_class_series.weekday_name}, #{Copy.time(about.starts_at)}" : Copy.day_time(about.starts_at) %></dd></div>
-      <% if @approval.learner_name %>
-        <div class="web-row"><dt>For</dt><dd><%= @approval.learner_name %></dd></div>
-      <% end %>
-      <% if @approval.reason %>
-        <div class="web-row"><dt>Amount</dt><dd><%= Copy.money(@approval.amount_cents) %></dd></div>
-      <% end %>
-    </dl>
+    <% if @approval.deadline_line %>
+      <div class="web-alert" role="alert"><p><%= @approval.deadline_line %></p></div>
+    <% end %>
+    <%= render "web/home/facts", rows: @approval.rows, notes: [], maps_url: nil %>
 
     <% if @approval.reason.nil? %>
-      <p class="web-intro">There is nothing to approve for this <%= noun %>.</p>
-      <p class="web-center web-card-back"><a href="<%= @return_to %>">Back</a></p>
+      <p>There is nothing to approve for this <%= @approval.noun %>.</p>
     <% else %>
-      <% if month %>
-        <p class="web-intro">Pay here, and your bank can approve the payment with you. <%= @approval.line %></p>
-        <% if @approval.approve_by %>
-          <p class="web-error" role="alert">Pay it by <%= Copy.day_time(@approval.approve_by) %>, or the place is given up.</p>
-        <% end %>
-      <% elsif @approval.reason == :unpaid %>
-        <p class="web-intro">This <%= noun %> isn't paid for yet. Pay for it here, and your bank can approve the payment with
-          you. <%= Copy.money(@approval.amount_cents) %> is taken from your card.</p>
-      <% elsif @approval.hold_lost? %>
-        <p class="web-intro">We can't hold the payment for this lesson any more. Use a different card here, or try yours
-          again. <%= Copy.money(@approval.amount_cents) %> is held, not taken. It is charged when the lesson ends.</p>
-      <% else %>
-        <p class="web-intro">Your bank wants to approve this payment with you. <%= Copy.money(@approval.amount_cents) %>
-          is held on your card, not taken. <% if noun == "class" %>It is the most this place can cost. When the class ends you
-          pay the price for the number of students in it, and the rest goes back to your card.<% else %>It is charged when the
-          lesson ends.<% end %></p>
-        <% if @approval.approve_by %>
-          <p class="web-error" role="alert">Approve it by <%= Copy.day_time(@approval.approve_by) %>, or the <%= noun == "class" ? "place is given up" : "lesson is cancelled" %>.</p>
-        <% end %>
-      <% end %>
-
-      <p class="web-error" id="pay-error" role="alert" hidden></p>
-      <div id="pay-form" class="web-card-form" hidden></div>
-      <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= request.path %>"
-              data-return="<%= @return_to %>"><%= @approval.hold_lost? || month ? "Enter card details" : "Approve with your bank" %></button>
-      <p class="web-hint web-center">Your card details go straight to Airwallex, the payment company HiCoach uses.
-        HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
-        cards.<% end %></p>
-      <p class="web-center web-card-back"><a href="<%= @return_to %>">Not now</a></p>
+      <section class="web-box" aria-label="Pay">
+        <p class="web-box-lead"><%= @approval.money_line %></p>
+        <p class="web-error" id="pay-error" role="alert" hidden></p>
+        <div id="pay-form" class="web-card-form" hidden></div>
+        <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= request.path %>"
+                data-return="<%= @return_to %>"><%= @approval.button_label %></button>
+        <p class="web-hint">Your card details go straight to Airwallex, the payment company HiCoach uses.
+          HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
+          cards.<% end %></p>
+        <a class="web-keep" href="<%= @return_to %>">Not now</a>
+      </section>
 
       <script>
         (function () {
@@ -140,4 +120,4 @@
       </script>
     <% end %>
   <% end %>
-</section>
+</div>

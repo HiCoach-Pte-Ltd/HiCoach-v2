@@ -71,6 +71,19 @@ module GroupClasses
       }.fetch(state)
     end
 
+    # The Ink band at the top of the page (the student pages' look, piece 6b): the class's name while it can be
+    # joined, else the page's title, with the coach's photo and name under it and, beside a title, which class.
+    def band_title = state == :open ? @group_class.shown_title : title
+    def about = coach_name
+    def who_line = (@group_class.shown_title unless state == :open)
+
+    # The tile under the page that opens the chat with the coach, as on a lesson's page.
+    def message_label = "Message #{coach_first_name}"
+    def chat_path = "/chat/#{@coach.slug}"
+
+    # The fields for children in the join and waiting list forms open from this.
+    CHILD_BUTTON = "Add a child".freeze
+
     # The sentence under the title, or nil.
     def intro
       {

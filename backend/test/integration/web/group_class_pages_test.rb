@@ -428,4 +428,63 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Your places are booked"
     assert_not_includes response.body, "Invite a friend"
   end
+
+  # The look of a lesson link's page (the student pages' look, piece 6b).
+  test "signed out, the band heads the page with the class and Daniel, with no way back, and the sign-in box asks to join" do
+    at_sample_time { get path }
+    assert_select ".web-head h1", text: "Beginners' clinic"
+    assert_select ".web-head-about", text: "Daniel Reyes"
+    assert_select ".web-head-back", count: 0
+    assert_select ".web-facts .web-fact dt svg.web-icon", minimum: 4
+    assert_select ".web-facts", text: /0 of 4 taken/
+    assert_select ".web-notes .web-notes-label", text: "What each student pays"
+    assert_select ".web-sign-in-box h2", text: "Sign in to join"
+    assert_select ".web-actions a.web-action[href=?]", "/chat/daniel-reyes", text: "Message Daniel"
+  end
+
+  test "signed in, joining is one Paper box: Me as a switch, children in a part that opens, and one button" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      get path
+    end
+    assert_select ".web-head-back[href='/lessons']", text: "Lessons"
+    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself][checked]"
+    assert_select "form.web-box details.web-who-children:not([open]) summary", text: "Add a child"
+    assert_select "form.web-box button[type=submit]", text: "Join the class", count: 1
+  end
+
+  test "a refused join says why first on the page, with the children's fields open" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { child_names: [ " " ] }
+      follow_redirect!
+    end
+    assert_select ".web-detail > p.web-error[role=alert]:first-child", text: "Tick yourself, or type a child's name."
+    assert_select "details.web-who-children[open]"
+  end
+
+  test "with a place, the band says Booked, and cancelling it is a Danger tile whose pop-up asks first" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { child_names: [ "Chloe" ] }
+      get path
+    end
+    chloe = learners(:chloe)
+    assert_select ".web-head h1", text: "Your place is booked"
+    assert_select ".web-head .web-chip-booked", text: "Booked"
+    assert_select ".web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
+    assert_select ".web-actions button.web-action-danger[popovertarget=?]", "leave-#{chloe.id}", text: "Cancel Chloe's place"
+    assert_select "#leave-#{chloe.id}[popover] h2.web-popover-title", text: "Cancel Chloe's place in this class?"
+    assert_select "#leave-#{chloe.id} button.web-button-danger[name=scope][value=this_class]"
+  end
+
+  test "a class Daniel cancelled says so in the band, with no form to join" do
+    at_sample_time do
+      GroupClasses::Cancel.new(coach, @class, scope: "this_class", now: now, reason: "other", note: "My knee needs a rest.").call
+      get path
+    end
+    assert_select ".web-head h1", text: "Daniel cancelled this class"
+    assert_select ".web-head .web-chip-cancelled", text: "Cancelled"
+    assert_select "form[action$='/join']", count: 0
+  end
 end
