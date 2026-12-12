@@ -22,6 +22,6 @@
     <% if @page.card && Payments.on? %>
       <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
     <% end %>
-    <button type="submit" class="web-button">Join the waiting list</button>
+    <button type="submit" class="web-button"><%= GroupClasses::Page::WAIT_BUTTON %></button>
   <% end %>
 <% end %>

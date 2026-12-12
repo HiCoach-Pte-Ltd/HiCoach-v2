@@ -1,0 +1,64 @@
+{
+  "id": "00000000-0000-4000-8000-000000000501",
+  "state": "joined",
+  "weekly": false,
+  "title": "Your place is booked",
+  "when": "Wed 16 Dec, 8:00 am",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "lines": [
+    "Daniel has been told. Chloe is in Beginners' clinic on Wed 16 Dec, 8:00 am."
+  ],
+  "waits": [
+    { "learner_id": "00000000-0000-4000-8000-000000000105", "line": "1 person is ahead of Ethan.", "button": "Take Ethan off the waiting list" }
+  ],
+  "approvals": [
+    { "line": "Your bank wants to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the place is given up.",
+      "button": "Approve the payment", "web_url": "https://hicoach.app/account/pay/class/00000000-0000-4000-8000-000000000601" }
+  ],
+  "description": "Grips, rallying and serving.",
+  "rows": [
+    { "label": "When", "value": "Wed 16 Dec, 8:00 am", "maps_url": null },
+    { "label": "Length", "value": "1 h", "maps_url": null },
+    { "label": "Place", "value": "Kallang Tennis Centre", "maps_url": null },
+    { "label": "Places", "value": "1 of 4 taken", "maps_url": null },
+    { "label": "Price", "value": "S$50 to S$60 each", "maps_url": null }
+  ],
+  "notes": [
+    {
+      "label": "What each student pays",
+      "lines": [
+        "2 students: S$60 each (S$60 an hour)",
+        "You pay the price for the number of students in the class when it starts.",
+        "This class needs at least 2 students. If fewer have joined by 8 pm the night before, it is cancelled and nobody is charged.",
+        "Free to cancel until Tue 15 Dec, 8:00 am. After that you pay for your place."
+      ]
+    },
+    { "label": "Before you join", "lines": [ "Bring a racket." ] }
+  ],
+  "learners": [
+    {
+      "id": "00000000-0000-4000-8000-000000000104",
+      "name": "Chloe",
+      "button": "Cancel Chloe's place",
+      "question": "Cancel Chloe's place in this class?",
+      "note": null,
+      "cost": null,
+      "choices": [ { "scope": "this_class", "label": "Yes, cancel the place" } ],
+      "keep": "Keep the place",
+      "line": "You aren't charged for cancelling. Daniel is told."
+    }
+  ],
+  "buttons": {
+    "join": "Add to the class",
+    "wait": null,
+    "message": "Message Daniel"
+  },
+  "web_url": "https://hicoach.app/g/K7QM4-XP2RD",
+  "chat_url": "https://hicoach.app/chat/daniel-reyes"
+}

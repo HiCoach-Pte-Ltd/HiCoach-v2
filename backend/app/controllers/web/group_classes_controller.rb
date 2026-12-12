@@ -46,12 +46,11 @@ module Web
     def leave
       return redirect_to(page_path) unless current_user
 
-      left = GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope], now: Time.current).call
+      leave = GroupClasses::Leave.new(@group_class, current_user, learner_id: params[:learner_id], scope: params[:scope], now: Time.current)
+      left = leave.call
       # What cancelling late costs is on the page itself (Page#late_lines), and so is until when someone
       # who stopped paying monthly keeps their place (Page#month_lines).
-      flash[:left_notice] = params[:scope] == "every_week" ? "The entire series is cancelled." : "The place is cancelled."
-      flash[:left_notice] = "The monthly payments have stopped." if params[:scope] == "every_week" && stopped_monthly?
-      flash[:left_notice] = started_class_notice(left) if params[:learner_id].to_s == @group_class.started_by_id
+      flash[:left_notice] = leave.notice(left, stopped_monthly: params[:scope] == "every_week" && stopped_monthly?)
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:leave_error] = e.message
@@ -78,12 +77,8 @@ module Web
     def stop_waiting
       return redirect_to(page_path) unless current_user
 
-      left = CoachLock.with(@group_class.coach_profile) do
-        GroupClasses::WaitingList.waits(@group_class).where(id: Family.waits(current_user).select(:id))
-                                 .where(learner_id: params[:learner_id].to_s).finish!("left", now: Time.current)
-      end
-      if left.positive?
-        flash[:wait_notice] = "The place in line is given up."
+      if GroupClasses::WaitingList.leave(@group_class, current_user, params[:learner_id], now: Time.current)
+        flash[:wait_notice] = GroupClasses::WaitingList::LEFT_NOTICE
       else
         flash[:leave_error] = Copy.refusal("class_not_in_line")
       end
@@ -91,14 +86,6 @@ module Web
     end
 
     private
-
-    # The student who started the class cancelled it. A weekly class's page then shows another week, so what
-    # this one costs is said here.
-    def started_class_notice(left)
-      what = params[:scope] == "every_week" ? "The entire series is" : "The class on #{Copy.day(@group_class.starts_at)} is"
-      cents = left.filter_map(&:late_charge_cents).sum
-      "#{what} cancelled for everyone.#{" It was late, so #{Copy.money(cents)} is paid for the place." if cents.positive?}"
-    end
 
     # The bank wants to approve the payment with the student: that page, which then finishes joining.
     def joined(result)

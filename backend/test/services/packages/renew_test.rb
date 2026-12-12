@@ -303,9 +303,10 @@ module Packages
         second = first.reload.renewal
         third = second.renewal
 
-        # The second package: the hour she owed first, then an hour of the booked lesson.
+        # The second package: the hour she owed, then an hour of the booked lesson. (Both are written at
+        # the same frozen moment, so the order asked for is by status, not by time.)
         assert_equal [ [ owed.id, 60, "used" ], [ long.id, 60, "reserved" ] ],
-                     second.credit_batch.credit_uses.order(:created_at).pluck(:lesson_id, :minutes, :status)
+                     second.credit_batch.credit_uses.order(status: :desc).pluck(:lesson_id, :minutes, :status)
         assert_equal UnpaidCharge::CREDIT, owed.reload.unpaid_charge.paid_to
         # It is all taken, so it renews in turn; the third gives the lesson its last hour and keeps one.
         assert_equal [ 240, 0 ], [ long.reload.reserved_credit_minutes, Lessons::Payment.new(long, now: Time.current).card_cents ]

@@ -56,6 +56,13 @@ Rails.application.routes.draw do
         resources :lesson_links, only: :show, param: :code, format: false do
           post :decline, on: :member
         end
+        # A group class by its id, giving up a place and leaving its waiting list (Api::V1::Student::GroupClassesController).
+        resources :group_classes, only: :show, format: false do
+          member do
+            post :leave
+            post :stop_waiting
+          end
+        end
         # Booking a coach by their address, as on hicoach.app/daniel-reyes (Api::V1::Student::BookingsController).
         resources :coaches, only: [], param: :slug, format: false do
           resource :booking, only: %i[show create], format: false do
