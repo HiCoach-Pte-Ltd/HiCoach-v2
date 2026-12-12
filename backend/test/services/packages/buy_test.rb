@@ -60,6 +60,23 @@ module Packages
       end
     end
 
+    # The card is already charged by then, so the credit must be given whatever happens to the lessons.
+    test "a purchase that was paid for keeps its credit when handing it to the booked lessons fails" do
+      lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+      with_payments do |fake|
+        intent_id = buy.start[:intent_id]
+        fake.approve(intent_id)
+        purchase = nil
+        Credits::Settle.stub(:new, ->(*, **) { raise "settle is down" }) do
+          assert_error_reported(RuntimeError) { purchase = buy.finish(intent_id) }
+        end
+
+        assert_equal [ "paid", 600 ], [ purchase.reload.status, purchase.credit_batch.left_minutes ]
+        assert_equal [ [ intent_id, 95_500 ] ], fake.captured
+        assert_equal 0, lesson.reload.reserved_credit_minutes
+      end
+    end
+
     test "starting again gives up the earlier try, and finishing twice gives the credit once" do
       with_payments do |fake|
         first = buy.start[:intent_id]

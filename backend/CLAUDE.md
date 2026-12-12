@@ -68,7 +68,8 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   reserved at once for the payer's lessons already booked with that coach in that sport, the
   soonest first (`Credits::TopUp`; spec, "Charging and credits", 6). Code that gives a payer credit
   without going through `Settle` (a purchase, an import, a staff action) calls `Credits::TopUp.call`
-  inside its coach lock, or `Credits::TopUp.soon` to run it after the save. A lesson's money can
+  inside its coach lock, `Credits::TopUp.attempt` where the save must not fail with it (a purchase
+  whose card is already charged), or `Credits::TopUp.soon` to run it after the save. A lesson's money can
   change while nobody touches the lesson, so a screen says what `Lessons::Payment` says at that
   moment, and a line about a hold names the hold's own amount (`Lessons::Payment#held_cents`), which
   can be more than the card's part.

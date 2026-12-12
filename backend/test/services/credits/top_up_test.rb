@@ -91,6 +91,8 @@ module Credits
                        "S$40 of it is charged when the lesson ends. The rest goes back to Lisa's card." ], coach_reads(lessons[2])
         assert_equal "30 min of credit, S$40", app_price(lessons[2])
         assert_equal [ "S$80 held on Lisa's card", nil ], coach_reads(lessons[3])
+        # Once the lesson has ended the note no longer says "when the lesson ends".
+        travel_to(t("2026-12-16 17:01")) { assert_equal [ "30 min of credit reserved, S$80 held on Lisa's card", nil ], coach_reads(lessons[2]) }
 
         CardHoldsJob.perform_now
         assert_equal %w[released released held held], holds(lessons)
@@ -238,6 +240,25 @@ module Credits
       assert_equal [ 60, Date.new(2027, 12, 11) ], [ left, batch.reload.expires_on ]
     end
 
+    test "a cancellation is saved even when handing its credit to the next lesson fails, and that lesson uses it at its end" do
+      with_payments do |fake|
+        give_credit(lisa, 60)
+        give_card(lisa)
+        first, second = %w[14 15].map { book("2026-12-#{_1} 16:00") }
+        assert_equal [ 60, 0 ], reserved([ first, second ])
+
+        TopUp.stub(:call, ->(_) { raise "the pass is down" }) do
+          assert_error_reported(RuntimeError) { Lessons::CancelByStudent.new(lisa, first, scope: "this_lesson", now: Time.current).call }
+        end
+
+        assert_equal [ "cancelled", 0 ], [ first.reload.status, second.reload.reserved_credit_minutes ]
+        travel_to t("2026-12-15 17:05")
+        CardChargesJob.perform_now
+        assert_equal [ "completed", [ [ 60, "used" ] ] ], [ second.reload.status, second.credit_uses.pluck(:minutes, :status) ]
+        assert_empty fake.captured
+      end
+    end
+
     test "a lesson moved after the credit came keeps it" do
       lesson = book("2026-12-14 16:00")
       credit_arrives(60)
@@ -292,6 +313,18 @@ module Credits
         Requests::DeclineBooking.new(daniel, request.reload, now: Time.current).call
         assert_equal 60, left
       end
+    end
+
+    test "a request removed because its card couldn't be held hands its credit to the next booked lesson" do
+      give_credit(lisa, 30)
+      request = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 16:00"), ends_at: t("2026-12-14 17:00"), created_at: Time.current)
+      later = book("2026-12-20 16:00")
+      assert_equal [ 30, 0 ], reserved([ request, later ])
+
+      Requests::BookingHolds.undo([ request ], coach: daniel, now: Time.current)
+
+      assert_not Lesson.exists?(request.id)
+      assert_equal [ 30, 0 ], [ later.reload.reserved_credit_minutes, left ]
     end
 
     test "nothing is reserved while the payer's account, or the coach's, is switched off" do

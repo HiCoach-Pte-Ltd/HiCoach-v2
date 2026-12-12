@@ -29,16 +29,18 @@ module Credits
       end
     end
 
-    # The same once whatever freed the credit is saved, so it sees the lessons as that leaves them.
-    # shortcut: a pass that fails here is reported and not tried again, so the change that freed the
-    # credit never fails with it; those lessons then use the credit at their end, as before. Run it
-    # from a job that retries if this is ever reported.
-    def self.soon(whose)
-      ActiveRecord.after_all_transactions_commit do
-        call(whose)
-      rescue StandardError => e
-        Rails.error.report(e, handled: true, context: { credit_not_topped_up: "#{whose.class.name} #{whose.id}" })
-      end
+    # The same from inside a save that must not fail with it, such as a purchase whose card is already
+    # charged: the pass runs on a savepoint, so one that fails is undone alone and reported.
+    # shortcut: a pass that fails is reported and not tried again; those lessons then use the credit
+    # at their end, as before. Run it from a job that retries if this is ever reported.
+    def self.attempt(whose)
+      ApplicationRecord.transaction(requires_new: true) { call(whose) }
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { credit_not_topped_up: "#{whose.class.name} #{whose.id}" })
     end
+
+    # The same once whatever freed the credit is saved, so it sees the lessons as that leaves them,
+    # and the change that freed the credit never fails with it.
+    def self.soon(whose) = ActiveRecord.after_all_transactions_commit { attempt(whose) }
   end
 end

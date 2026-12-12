@@ -57,10 +57,10 @@ module Coach
 
     # A confirmed lesson: held, waiting for the student's bank, still to be held, or not due yet.
     # A hold for more than the card's part (the payer got credit after it was placed) is named in
-    # full, and the note says what is taken from it.
+    # full, and until the lesson's end the note says what is taken from it.
     def before_the_end
       if held
-        more = held.amount_cents > @payment.card_cents
+        more = held.amount_cents > @payment.card_cents && @lesson.ends_at > @now
         return Money.new(state: :held, cents: held.amount_cents, note: (:held_more if more), note_cents: @payment.card_cents)
       end
       return Money.new(state: :open) unless @lesson.starts_at > @now

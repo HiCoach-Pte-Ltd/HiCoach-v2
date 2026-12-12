@@ -27,7 +27,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 2: coach journeys | Built | One button (see To build) |
 | Slice 3: lesson links and the student's page | Built | Nothing |
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
-| Slice 5: packages and credits | Mostly built. Credit that arrives after booking is reserved at once for the lessons already booked (built 12 Dec) | PayNow; auto-renew (on a branch); buying from the booking page; a coach who leaves |
+| Slice 5: packages and credits | Mostly built. Credit that arrives after booking is reserved at once for the lessons already booked (built 12 Dec) | PayNow; buying from the booking page; a coach who leaves; turning auto-renew on and off in the app (it is on hicoach.app) |
 | Slice 6: coach set-up | Built | The six coach tags, with slice 11 |
 | Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, with the custom time (merged and tried on the test site 12 Dec). The weekly request's page in the app built 12 Dec. Declining a lesson the coach sent built 12 Dec on the server and hicoach.app (the app's screens next) | The student app's pieces A5 and A7 to A10, then links that open the app |
 | Slice 8: notifications | Part built | Built: the pop-up inside the app, urgent reminders by email, price rises by email. Left: everything that reaches a closed phone |
@@ -110,7 +110,8 @@ Smaller, found while building:
   screen should say what the credit really is, or the change should be refused. Found 12 Dec.
 - When credit that arrives can't be given to the booked lessons because of a fault, the fault is
   reported and it is not tried again: those lessons use the credit at their end, and until then show
-  the card. A step that tries again would close this. Found 12 Dec.
+  the card. A purchase that was paid for still gives its credit. A step that tries again would close
+  this. Found 12 Dec.
 - A late cancellation that credit paid in full stays in the list the charging job looks at every
   5 minutes, and each run finds nothing to take for it. Found 12 Dec.
 - A lesson that was taught, whose hold Airwallex dropped and said so (a lesson waiting more than about
@@ -142,7 +143,7 @@ Smaller, found while building:
 | The group class waiting list offers "Join automatically" or "Tell me when there's a place" | Spec, Group classes, "The waiting list: two choices" | Not started. The single list is what runs |
 | A student books by length (30 min to 2 h), and can ask for a custom time | Spec, "The length of a booked lesson" and "A custom time" | Booking by length built 12 Dec on the server and hicoach.app's booking page: starts on the hour and the half hour, a lesson beside another keeps its length after the travel time (the shortened "45 min" times and their lower price are gone), the simpler layout. Moving a lesson and another time for a skipped week start on the half hour too. The custom time built 12 Dec on the server and hicoach.app (its own page, at once saying whether the coach is free, one lesson, outside the weekly hours allowed), with "Outside your weekly hours" on the coach's request and the coach app's "Custom times" switch. The booking page's details step built 12 Dec: "Place", "Court booking" and "Note" as three rows that open, and one line about the money that the server works out from what the booking would hold. The booking API for the app built 12 Dec (`/api/v1/student/coaches/:slug/booking`: the screen, the custom time, the details step with the weekly question, the place's charge, and sending, where the same request sent twice books and holds once). The app's booking screens built 12 Dec, the custom time's among them. Still to build: the weekly request's own page in the app |
 | A student declines a lesson the coach sends | Spec, "A lesson the coach sends" | Not started; comes with A7, server and hicoach.app first |
-| Packages that renew by themselves | On the branch `feature/package-auto-renew`, not in the spec on `main` yet | Being built, 12 Dec; no pull request yet |
+| Packages that renew by themselves | Spec, Lesson packages, "Auto-renew" | Built on the server and hicoach.app (the box when buying, turning it off, the renewal itself). Not in the app yet |
 | A coach books a lesson as already confirmed, paid with the student's credit | On the same branch | Rules written; not built |
 | Requests for the same time shown as a stack of cards | On the branch `claude/vigilant-feynman-tnohfh`, not in the spec on `main` yet | Built on 11 Dec; no pull request, and it now clashes with `main` |
 | The cancel sheet's weather line says only what reaches the payer | Spec, Cancelling, "The cancel sheet's weather line" | Built 12 Dec |
@@ -214,7 +215,8 @@ Chosen while building, where the spec and the findings did not settle it. Each s
     - A lesson link still waiting for the student takes no credit until the student confirms it. It is not booked yet.
     - A lesson whose end has passed when the credit arrives is left to its charge, which uses the credit once. The two steps never work on the same lesson.
     - Nothing is reserved while the payer's account, or the coach's, is switched off.
-    - A package that renews by itself counts this credit as booked, with no special rule. A buyer with 1 hour or less left after the lessons already booked is told at once that it will renew. When the booked lessons need more than the package holds, it renews at once, and again while the newest package is all taken, so never more than one package beyond what the lessons need. Example: Lisa has four weekly 1-hour lessons booked on her card and buys a 5-hour package for S$375. The four lessons take 4 hours and she is told it will renew. When the fifth weekly lesson is booked it takes the last hour, and S$375 is charged again.
+    - A package that renews by itself counts this credit as booked, with no special rule. A buyer with 1 hour or less left after the lessons already booked is told at once that it will renew. When the booked lessons need more than the package holds, it renews at once, and again while the newest package is all taken, so never more than one package beyond what the lessons need. Example: Lisa has four weekly 1-hour lessons booked on her card and buys a 5-hour package for S$375. The four lessons take 4 hours and she is told it will renew. When the fifth weekly lesson is booked it takes the last hour, and S$375 is charged again. With twelve lessons booked instead, the card is charged S$375 three times within about a minute (her purchase and two renewals): 15 hours bought, 12 taken, 3 left.
+    - Credit a coach or staff gave (a waiver, a refund of credit, a decision) can't be taken back once a booked lesson has reserved it, which now happens at once when a lesson is booked on a card. This is the rule that was there, "never below what lessons have taken"; it just applies sooner.
     - A renewal still pays what the student owes for lessons that ended first, then the lessons already booked.
     - The lesson page on hicoach.app says how a coming lesson is paid in its "Price" row, as the app does: "1 h of credit", or "30 min of credit, S$40". Before, it said only the price.
     - A lesson that ended a moment ago and is not charged yet says "30 min of credit reserved, S$40 not charged yet" in the lesson history.

@@ -153,9 +153,10 @@ module Packages
       Notify.record(user: purchase.coach_profile.user, kind: "package_bought",
                     data: { payer_name: payer.name, hours: purchase.hours, sport_name: purchase.sport.name,
                             price_cents: purchase.price_cents, payout: purchase.payout })
-      # What is still owed for lessons that ended comes first, then the lessons already booked.
+      # What is still owed for lessons that ended comes first, then the lessons already booked. The
+      # card is charged by now, so a failure in handing the credit on never undoes the purchase.
       paid = PayOwed.call(purchase, now: now) if purchase.renewed_from
-      Credits::TopUp.call(purchase)
+      Credits::TopUp.attempt(purchase)
       if purchase.renewed_from
         Notify.record(user: payer, kind: "package_renewed",
                       data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours,
