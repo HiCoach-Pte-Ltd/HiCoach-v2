@@ -14,8 +14,13 @@ module Api
                                 message: "This email already has a HiCoach account. Enter its password once to sign in with Google from now on.",
                                 email: e.email } }, status: :conflict
       end
-      rescue_from Identity::SocialLogin::SignInAnotherWay do
-        render_error :conflict, "sign_in_another_way", "This email already has a HiCoach account. Sign in the way you did before."
+      rescue_from(Identity::SocialLogin::SignInAnotherWay) { |e| render_error :conflict, "sign_in_another_way", e.message }
+      # A moved account under another email: the app asks for a code with `confirmation`
+      # (SignInCodesController), and nobody is signed in until the code is typed.
+      rescue_from Identity::SignInCode::Needed do |e|
+        render json: { error: { code: "email_code_needed",
+                                message: "That account is linked to a HiCoach account under another email. Confirm with a code sent to that email.",
+                                confirmation: e.confirmation } }, status: :conflict
       end
       rescue_from(Identity::SocialLogin::WrongPassword) { render_invalid_login }
 

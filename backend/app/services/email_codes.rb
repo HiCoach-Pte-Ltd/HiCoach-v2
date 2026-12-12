@@ -1,10 +1,10 @@
-# A one-time code emailed to an address for a named purpose: "password_reset" now, and confirming a
-# moved account next (docs/superpowers/plans/2026-12-12-v1-import.md, piece 2).
+# A one-time code emailed to an address for a named purpose: "password_reset", and "sign_in_google"
+# and "sign_in_apple" for a moved account opened from a Google or Apple sign-in (Identity::SignInCode).
 #
 # The code is 8 digits from SecureRandom, lasts 15 minutes and works once. Only its HMAC under the
 # app's secret is kept, one row per address and purpose, so a new code replaces the one before. Five
 # wrong tries burn it. The code is never logged and never a job's argument. Who may be sent a code,
-# and how often, is the caller's rule (Identity::PasswordReset, PasswordResetLimits).
+# and how often, is the caller's rule (Identity::PasswordReset, Identity::SignInCode, EmailCodeLimits).
 module EmailCodes
   DIGITS = 8
   LASTS = 15.minutes
@@ -13,7 +13,13 @@ module EmailCodes
   # What each purpose's email says. A new purpose adds a line here.
   PURPOSES = {
     "password_reset" => { subject: "Your code to set a new HiCoach password",
-                          line: "Here is your code to set a new HiCoach password." }
+                          line: "Here is your code to set a new HiCoach password." },
+    "sign_in_google" => { subject: "Your code to sign in to HiCoach with Google",
+                          line: "Here is your code to finish signing in to HiCoach with Google. Once it is typed in, " \
+                                "that Google account opens your HiCoach account every time." },
+    "sign_in_apple" => { subject: "Your code to sign in to HiCoach with Apple",
+                         line: "Here is your code to finish signing in to HiCoach with Apple. Once it is typed in, " \
+                               "that Apple account opens your HiCoach account every time." }
   }.freeze
 
   # How an address is kept and looked up: every caller's " Lisa@Example.SG " is lisa@example.sg here.

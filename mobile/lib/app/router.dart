@@ -17,6 +17,7 @@ import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
 import '../features/auth/restore_screen.dart';
+import '../features/auth/sign_in_code_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/auth/welcome_screen.dart';
 import '../features/auth/whatsapp_number_screen.dart';
@@ -66,6 +67,9 @@ abstract final class Routes {
 
   /// Takes a [GooglePasswordNeeded] as `extra`.
   static const signInGooglePassword = '/sign-in/google-password';
+
+  /// Takes an [EmailCodeNeeded] as `extra`.
+  static const signInCode = '/sign-in/code';
 
   /// Makes the login a coach as it opens, so it opens only from a tap on
   /// "I'm a coach" or "Start coaching on HiCoach", which pass `extra: true`:
@@ -273,6 +277,7 @@ const _beforeHome = {
   Routes.signInEmail,
   Routes.signInForgot,
   Routes.signInGooglePassword,
+  Routes.signInCode,
   Routes.yourNumber,
   Routes.welcome,
 };
@@ -353,12 +358,29 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.signInGooglePassword,
-        // Without the pending Google sign-in (e.g. a restored route) there is
-        // nothing to link: show Sign in.
+        // Without the pending Google sign-in there is nothing to link: show
+        // Sign in. The builder checks too, as the code screen's does below.
         redirect: (_, state) =>
             state.extra is GooglePasswordNeeded ? null : Routes.signIn,
-        builder: (_, state) =>
-            GooglePasswordScreen(pending: state.extra! as GooglePasswordNeeded),
+        builder: (_, state) => switch (state.extra) {
+          final GooglePasswordNeeded pending => GooglePasswordScreen(
+            pending: pending,
+          ),
+          _ => const SignInScreen(),
+        },
+      ),
+      GoRoute(
+        path: Routes.signInCode,
+        // Without the pending sign-in there is no code to type: show Sign
+        // in. The builder checks too: a browser hands this screen back
+        // without it (Forward after Back, a window resize) and skips the
+        // redirect.
+        redirect: (_, state) =>
+            state.extra is EmailCodeNeeded ? null : Routes.signIn,
+        builder: (_, state) => switch (state.extra) {
+          final EmailCodeNeeded pending => SignInCodeScreen(pending: pending),
+          _ => const SignInScreen(),
+        },
       ),
       GoRoute(path: Routes.welcome, builder: (_, _) => const WelcomeScreen()),
       GoRoute(
@@ -656,7 +678,8 @@ String? _redirect(SessionState session, String path) {
       path == Routes.signIn ||
               path == Routes.signInEmail ||
               path == Routes.signInForgot ||
-              path == Routes.signInGooglePassword
+              path == Routes.signInGooglePassword ||
+              path == Routes.signInCode
           ? null
           : Routes.signIn,
     // Signing up isn't finished without a WhatsApp number.

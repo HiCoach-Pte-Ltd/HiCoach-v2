@@ -214,12 +214,14 @@ p.web-label { margin: 0; }
   text-decoration: none; margin-right: var(--space-3);
 }
 .web-back { margin: 0 0 var(--space-3); font-size: 14px; }
-.web-back a { color: var(--grey); text-decoration: none; }
-.web-back a::before { content: "\2039\00a0"; }
+.web-back a, .web-back button { color: var(--grey); text-decoration: none; }
+.web-back a::before, .web-back button::before { content: "\2039\00a0"; }
+/* "Back" as a button (the page for a sign-in code: going back also ends the waiting sign-in) looks like the link. */
+.web-back button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 /* Small text links ("Your lessons", "Not now", "Change") are tapped on a 44px area around the words,
    so the words stay where they are (docs/brand.md, tapTarget). */
-.web-back a, .web-card-back a, .web-pay-card a { position: relative; }
-.web-back a::after, .web-card-back a::after, .web-pay-card a::after {
+.web-back a, .web-back button, .web-card-back a, .web-pay-card a { position: relative; }
+.web-back a::after, .web-back button::after, .web-card-back a::after, .web-pay-card a::after {
   content: ""; position: absolute; top: 50%; left: calc(-1 * var(--space-2)); right: calc(-1 * var(--space-2));
   height: 44px; transform: translateY(-50%);
 }

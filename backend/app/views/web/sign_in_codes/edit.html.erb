@@ -1,0 +1,39 @@
+<%# A Google or Apple sign-in for a moved account under another email (Web::SignInCodesController): the
+    emailed code, which finishes the sign-in. The address is shown masked (Identity::SignInCode.hint). %>
+<% content_for :title, "Enter your code · HiCoach" %>
+<% provider = @sign_in.provider_name %>
+<%# The buttons this site shows, as the sign-in block names them (web/shared/_sign_in). %>
+<% ways = [ ("Google" if google_client_id), ("Apple" if apple_client_id) ].compact.join(" or ").presence || "Google or Apple" %>
+
+<section class="web-card">
+  <%# A button, not a link: going back also drops the waiting sign-in from this browser. %>
+  <%= form_with url: sign_in_code_page_path, method: :delete, class: "web-back" do %>
+    <%= hidden_field_tag :return_to, return_path, id: nil %>
+    <button type="submit">Back</button>
+  <% end %>
+  <h1 class="web-title">Enter the code from your email</h1>
+  <p class="web-intro" role="status">Your <%= provider %> account is linked to a HiCoach account under another email address.
+    A code is on its way to <strong><%= Identity::SignInCode.hint(@sign_in.user.email) %></strong>.
+    The code lasts <%= EmailCodes::LASTS.in_minutes.to_i %> minutes.</p>
+  <p class="web-hint web-reset-hint">You do this once. After that, <%= provider %> signs you in straight away.
+    Can't open that inbox? Go back and sign in with your email and password.</p>
+  <p class="web-hint web-reset-hint">New to HiCoach, and that address isn't yours?
+    Go back and start with a different <%= ways %> account.</p>
+  <%= form_with url: sign_in_code_page_path, method: :post, class: "web-form" do %>
+    <%= hidden_field_tag :return_to, return_path %>
+    <% if flash[:code_error] %>
+      <p class="web-error" role="alert"><%= flash[:code_error] %></p>
+    <% end %>
+    <label class="web-field">
+      <span class="web-label">Code from the email</span>
+      <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code"
+             maxlength="<%= EmailCodes::DIGITS %>" aria-describedby="code-rule">
+      <span class="web-hint" id="code-rule"><%= EmailCodes::DIGITS %> digits.</span>
+    </label>
+    <button type="submit" class="web-button">Sign in</button>
+  <% end %>
+  <%= form_with url: "/auth/code", method: :post, class: "web-center" do %>
+    <%= hidden_field_tag :return_to, return_path %>
+    <button type="submit" class="web-link-button">Send a new code</button>
+  <% end %>
+</section>

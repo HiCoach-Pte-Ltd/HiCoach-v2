@@ -55,6 +55,39 @@ class GooglePasswordNeeded implements Exception {
   String toString() => 'GooglePasswordNeeded($email)';
 }
 
+/// Google or Apple sign-in found a HiCoach account, moved from the old app,
+/// under another email. Nobody is signed in yet: the API has emailed a code
+/// to that account's address, and [confirmation] with the code finishes the
+/// sign-in (docs/requirements.md, "Google and Apple for accounts moved from
+/// v1"). [confirmation] is only kept in memory.
+class EmailCodeNeeded implements Exception {
+  const EmailCodeNeeded({
+    required this.provider,
+    required this.confirmation,
+    required this.rules,
+  });
+
+  /// "Google" or "Apple".
+  final String provider;
+
+  /// What the API gave for this sign-in; it stands for 30 minutes, or until
+  /// the sign-in is finished. Kept in memory only, by the code screen.
+  final String confirmation;
+  final SignInCodeRules rules;
+
+  @override
+  String toString() => 'EmailCodeNeeded($provider)';
+}
+
+/// What the API says when a sign-in code is asked for: where it went (the
+/// address masked, "t•••@o•••.sg"), how many digits it has and how long it
+/// lasts.
+typedef SignInCodeRules = ({
+  String sentTo,
+  int codeDigits,
+  int codeLastsMinutes,
+});
+
 /// What the API says when a forgotten-password code is asked for: how many
 /// digits the code has, how long it lasts and the shortest password it takes.
 typedef PasswordCodeRules = ({
@@ -182,7 +215,9 @@ class SessionController extends Notifier<SessionState> {
 
   /// Returns false when the person cancelled the Google sheet. Throws
   /// [GooglePasswordNeeded] when the existing login's password is needed
-  /// first (see [linkGoogleWithPassword]); other failures throw [ApiError].
+  /// first (see [linkGoogleWithPassword]), and [EmailCodeNeeded] when a code
+  /// from the account's email is (see [signInWithCode]); other failures throw
+  /// [ApiError].
   Future<bool> signInWithGoogle() async {
     final idToken = await ref.read(socialSignInProvider).googleIdToken();
     if (idToken == null) return false;
@@ -193,10 +228,46 @@ class SessionController extends Notifier<SessionState> {
       if (e.code == 'password_needed' && email is String) {
         throw GooglePasswordNeeded(email: email, idToken: idToken);
       }
+      await _askForCodeIfNeeded(e, 'Google');
       rethrow;
     }
     return true;
   }
+
+  /// When the sign-in answered `email_code_needed`: asks for the code and
+  /// throws [EmailCodeNeeded]. An ask that fails throws its own [ApiError]
+  /// (`too_many_tries`, `network_error`).
+  Future<void> _askForCodeIfNeeded(ApiError e, String provider) async {
+    final confirmation = e.details['confirmation'];
+    if (e.code != 'email_code_needed' || confirmation is! String) return;
+    throw EmailCodeNeeded(
+      provider: provider,
+      confirmation: confirmation,
+      rules: await askForSignInCode(confirmation),
+    );
+  }
+
+  /// Asks for a sign-in code, which goes to the account's email. Throws
+  /// [ApiError] (`sign_in_again` once the sign-in has ended: over 30 minutes
+  /// old, or finished already; `too_many_tries`, `network_error`).
+  Future<SignInCodeRules> askForSignInCode(String confirmation) async {
+    final answer = await ref
+        .read(apiClientProvider)
+        .post('/api/v1/sign_in_codes', body: {'confirmation': confirmation});
+    return (
+      sentTo: answer['sent_to'] as String,
+      codeDigits: answer['code_digits'] as int,
+      codeLastsMinutes: answer['code_lasts_minutes'] as int,
+    );
+  }
+
+  /// Finishes a Google or Apple sign-in with the emailed code. Throws
+  /// [ApiError] (`invalid_code`, `sign_in_again`, `too_many_tries`). The code
+  /// is never logged.
+  Future<void> signInWithCode(String confirmation, String code) => _signIn(
+    '/api/v1/sign_in_codes/finish',
+    {'confirmation': confirmation, 'code': code},
+  );
 
   /// Sends the Google token again with the existing login's password, which
   /// links Google to it and signs in. Throws [ApiError] (`invalid_login` for a
@@ -207,14 +278,20 @@ class SessionController extends Notifier<SessionState> {
         'password': password,
       });
 
-  /// Returns false when the person cancelled the Apple sheet.
+  /// Returns false when the person cancelled the Apple sheet. Throws
+  /// [EmailCodeNeeded] as [signInWithGoogle] does.
   Future<bool> signInWithApple() async {
     final result = await ref.read(socialSignInProvider).apple();
     if (result == null) return false;
-    await _signIn('/api/v1/sessions/apple', {
-      'identity_token': result.identityToken,
-      if (result.name != null) 'name': result.name,
-    });
+    try {
+      await _signIn('/api/v1/sessions/apple', {
+        'identity_token': result.identityToken,
+        if (result.name != null) 'name': result.name,
+      });
+    } on ApiError catch (e) {
+      await _askForCodeIfNeeded(e, 'Apple');
+      rethrow;
+    }
     return true;
   }
 
