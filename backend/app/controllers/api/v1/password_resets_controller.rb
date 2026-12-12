@@ -3,7 +3,9 @@ module Api
     # Forgotten password (Identity::PasswordReset): ask for a code by email, then send the code
     # with a new password.
     class PasswordResetsController < BaseController
-      include PasswordResetLimits
+      include EmailCodeLimits
+
+      limit_email_codes "password_reset"
 
       rescue_from(Identity::PasswordReset::Refused) { |e| render_error :unprocessable_entity, e.code, e.message }
 

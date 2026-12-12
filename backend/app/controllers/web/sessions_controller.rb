@@ -4,6 +4,8 @@ module Web
   # Google or Apple token here and reloads; the email form posts and comes back.
   class SessionsController < BaseController
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create google apple]
+    # A sign-in that was waiting for an emailed code (SignInCodesController) ends when another starts.
+    before_action -> { session.delete(:sign_in_confirmation) }, only: %i[create google apple]
 
     # POST /auth/password {email, password, return_to}
     def create
@@ -18,23 +20,15 @@ module Web
 
     # POST /auth/google {credential}: the ID token from Sign in with Google.
     def google
-      claims = Identity::GoogleToken.verify(params.require(:credential))
-      signed_in Identity::SocialLogin.google(claims)
-    rescue Identity::SocialLogin::PasswordNeeded
-      refused "This email already has a HiCoach account. Sign in with its email and password below."
-    rescue Identity::SocialLogin::SignInAnotherWay
-      refused "This email already has a HiCoach account. Sign in the way you did before."
-    rescue Identity::InvalidToken, Identity::ProviderUnavailable
-      refused "That sign-in didn't work. Try again."
+      token = params.require(:credential)
+      social_sign_in { Identity::SocialLogin.google(Identity::GoogleToken.verify(token)) }
     end
 
     # POST /auth/apple {id_token, name}: the token from Sign in with Apple, and the name Apple gives
     # on the first sign-in only.
     def apple
-      claims = Identity::AppleToken.verify(params.require(:id_token))
-      signed_in Identity::SocialLogin.apple(claims, name: params[:name])
-    rescue Identity::InvalidToken, Identity::ProviderUnavailable
-      refused "That sign-in didn't work. Try again."
+      token = params.require(:id_token)
+      social_sign_in { Identity::SocialLogin.apple(Identity::AppleToken.verify(token), name: params[:name]) }
     end
 
     # GET /auth/apple: the return address Apple needs registered; the popup answers the page itself.
@@ -52,9 +46,21 @@ module Web
 
     def return_path = safe_return_path(params[:return_to]) || "/"
 
-    def signed_in(user)
-      sign_in(user)
+    # Signs in whoever the block finds and tells the page to reload, or says why not. A moved account
+    # under another email is not signed in: the sign-in waits in the session cookie and the page goes
+    # on to ask for a code (SignInCodesController).
+    def social_sign_in
+      sign_in(yield)
       render json: { ok: true }
+    rescue Identity::SignInCode::Needed => e
+      session[:sign_in_confirmation] = e.confirmation
+      render json: { code_needed: true }
+    rescue Identity::SocialLogin::PasswordNeeded
+      refused "This email already has a HiCoach account. Sign in with its email and password below."
+    rescue Identity::SocialLogin::SignInAnotherWay => e
+      refused e.message
+    rescue Identity::InvalidToken, Identity::ProviderUnavailable
+      refused "That sign-in didn't work. Try again."
     end
 
     def refused(message)

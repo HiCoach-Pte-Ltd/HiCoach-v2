@@ -49,6 +49,11 @@
       <a class="web-forgot" href="<%= forgot_password_page_path(return_to: return_to) %>">Forgot password?</a>
     <% end %>
   </details>
+  <%# Sent by the script below when Google or Apple opens a moved account under another email: it
+      emails a code and goes to the page that takes it (Web::SignInCodesController). %>
+  <%= form_with url: "/auth/code", method: :post, id: "sign-in-code", html: { hidden: true } do %>
+    <%= hidden_field_tag :return_to, return_to, id: nil %>
+  <% end %>
 </div>
 
 <script>
@@ -63,6 +68,7 @@
         .then(function (r) { return r.json(); })
         .then(function (j) {
           if (j.ok) { window.location.reload(); return; }
+          if (j.code_needed) { document.getElementById("sign-in-code").submit(); return; }
           error.textContent = j.error || "That sign-in didn't work. Try again.";
           error.hidden = false;
         })

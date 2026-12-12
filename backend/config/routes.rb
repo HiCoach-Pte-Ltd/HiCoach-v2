@@ -25,6 +25,9 @@ Rails.application.routes.draw do
       resources :password_resets, only: :create, format: false do
         post :finish, on: :collection
       end
+      resources :sign_in_codes, only: :create, format: false do
+        post :finish, on: :collection
+      end
       resource :me, only: %i[show update], controller: "me", format: false
       resource :live_ticket, only: :create, format: false
       resources :places, only: %i[index create], format: false
@@ -324,6 +327,11 @@ Rails.application.routes.draw do
     post "auth/forgot", to: "password_resets#create"
     get "auth/reset", to: "password_resets#edit", as: :reset_password_page
     post "auth/reset", to: "password_resets#finish"
+    # A Google or Apple sign-in for a moved account under another email: email a code, then type it in.
+    post "auth/code", to: "sign_in_codes#create"
+    get "auth/confirm", to: "sign_in_codes#edit", as: :sign_in_code_page
+    post "auth/confirm", to: "sign_in_codes#finish"
+    delete "auth/confirm", to: "sign_in_codes#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page

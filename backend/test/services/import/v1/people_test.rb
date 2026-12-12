@@ -55,13 +55,17 @@ class Import::V1::PeopleTest < ActiveSupport::TestCase
     assert_equal moved(:tom), Identity::SocialLogin.apple({ uid: "apple-tom", email: "tom@oldapp.example" }, name: nil)
   end
 
-  test "the Google id v1 held opens nobody's login on its own" do
+  test "the Google or Apple id v1 held opens nobody's login on its own, and makes no new one" do
     import
 
-    stranger = Identity::SocialLogin.google({ uid: "google-daniel", email: "someone.else@oldapp.example", name: "Someone", hd: "oldapp.example" })
-
-    assert_not_includes [ moved(:daniel), moved(:chloe) ], stranger
-    assert_nil moved(:daniel).google_uid
+    # Daniel and Chloe share the Google id in v1: under another email nobody can tell whose the sign-in is.
+    google = { uid: "google-daniel", email: "someone.else@oldapp.example", name: "Someone", hd: "oldapp.example" }
+    assert_no_difference("User.count") do
+      assert_raises(Identity::SocialLogin::SignInAnotherWay) { Identity::SocialLogin.google(google) }
+      # Tom alone has the Apple id: a code to his own email comes first.
+      assert_raises(Identity::SignInCode::Needed) { Identity::SocialLogin.apple({ uid: "apple-tom", email: nil }, name: nil) }
+    end
+    assert_equal [ nil, nil, nil ], [ moved(:daniel).google_uid, moved(:chloe).google_uid, moved(:tom).apple_uid ]
   end
 
   test "two v1 logins with the same Google id are both moved" do

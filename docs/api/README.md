@@ -29,8 +29,9 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 401 | `invalid_login` | Wrong email or password (the same answer for an unknown email, a wrong password, and an account that only signs in with Google or Apple) |
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
-| 422 | `invalid_code`, `invalid_password` | Forgotten password: the emailed code or the new password was refused (see `POST /api/v1/password_resets/finish`) |
-| 429 | `too_many_tries` | Forgotten password: too many asks or tries (see `POST /api/v1/password_resets`) |
+| 422 | `invalid_code`, `invalid_password` | Forgotten password: the emailed code or the new password was refused (see `POST /api/v1/password_resets/finish`). `invalid_code` also for the code that finishes a Google or Apple sign-in (see `POST /api/v1/sign_in_codes/finish`) |
+| 422 | `sign_in_again` | The code for a Google or Apple sign-in: the sign-in has ended. The `confirmation` is missing, is not one HiCoach gave, is more than 30 minutes old, or was finished already; or what it waited on has changed. Sign in with Google or Apple again |
+| 429 | `too_many_tries` | Forgotten password, and the code for a Google or Apple sign-in: too many asks or tries (see `POST /api/v1/password_resets` and `POST /api/v1/sign_in_codes`) |
 | 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint but `POST /coach/profile`); a coach sport that isn't the signed-in coach's; a lesson, series or reschedule request that is not the signed-in coach's (including the coach's own reschedule proposal, which the student answers), or an id that is no lesson, series or request |
 | 404 | `not_found` | `POST /api/v1/places`: Google knows no place with that id |
 | 409 | `password_needed` | Google sign-in: an email-and-password account has this email and Google does not vouch for the inbox; send the account's `password` once. `error.email` is the account's email |
@@ -64,7 +65,8 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `package_paused` | Sending a link to a package that is paused |
 | 409 | `package_link_bought` | Cancelling a package link a student has already bought through |
 | 409 | `address_taken` | Changing the booking page address: another coach has it, or had it (old addresses keep forwarding and are never given to anyone else) |
-| 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked |
+| 409 | `sign_in_another_way` | Google sign-in: an account made another way (Apple, no password) has this email; it is not linked. Google or Apple sign-in: the account can't be matched to one HiCoach account moved from v1 (see `POST /api/v1/sessions/google`). Show `error.message` |
+| 409 | `email_code_needed` | Google or Apple sign-in: the account is linked to a HiCoach account moved from v1 that has another email. Nobody is signed in; `error.confirmation` goes to `POST /api/v1/sign_in_codes` |
 | 422 | `invalid_date` | `from` or `to` is not a `YYYY-MM-DD` date, or `to` is before `from`; skipping a series week: `date` is not a `YYYY-MM-DD` date that is one of the series' weeks; the reschedule picker: `from` is not a `YYYY-MM-DD` date from today to 33 days ahead (the dates the picker offers; for a series change, also within 6 days of the lesson's usual date); a series change: `until_on` is missing or is not one of the series' next 26 dates (`series.until_choices`), a week in `weeks` is not one the change covers (a later week of the series up to `until_on`, not skipped or moved on its own) or its `choice` is not `skip` or `move`, or a week option's `date` is not a week the change covers; a holiday (and its preview): `starts_on` or `ends_on` is not a `YYYY-MM-DD` date, `ends_on` is before `starts_on`, or `starts_on` is before today |
 | 422 | `invalid_reason` | Cancelling (and its preview): `reason` is not one the lesson and scope can be cancelled for now (`cancel.reasons` in the lesson details): not `weather`, `student_asked` or `other`; `weather` with `all_later` ("Weather cancels one lesson, not a series. Pick another reason, or cancel this lesson only."); or `weather` more than 2 hours before the start ("A lesson can be cancelled for weather from 2 hours before it starts.") |
 | 422 | `reason_needed` | Cancelling a lesson: `note`, the coach's optional typed words, is longer than 300 characters ("Keep the reason to 300 characters."). Cancelling a group class: the same |
@@ -164,11 +166,24 @@ When no login has this Google account yet but an existing login has its email, G
 
 `password` is ignored in every other case.
 
+Accounts moved from v1 (spec, "Google and Apple for accounts moved from v1"). For each moved account HiCoach keeps the Google and Apple ids v1 held. They are never proof; the token is verified as always.
+
+- The token's Google account and its email are both the moved account's: `201`, and Google is linked. No `password` is asked for, whatever the address.
+- The token's Google account is one a single moved account holds, and no account has the token's email: `409`, nobody is signed in and no user is created:
+
+  ```json
+  { "error": { "code": "email_code_needed", "message": "That account is linked to a HiCoach account under another email. Confirm with a code sent to that email.", "confirmation": "<opaque text>" } }
+  ```
+
+  Send `confirmation` to `POST /api/v1/sign_in_codes`, show the screen for the code, then send the code to `POST /api/v1/sign_in_codes/finish`. `confirmation` is opaque, can only be made and read by the server, and stands for this sign-in for 30 minutes or until it is finished. Keep it in memory only, and drop it when the code screen is left. No email is sent by this call.
+- The token's Google account is held by two moved accounts, or by one that already has a different Google account linked, and no account has the token's email: `409 sign_in_another_way` with a message that sends the person to email and password, and someone new to a different Google or Apple account. Nothing is linked and no user is created.
+- An account has the token's email: the rules above this list apply to that account, also when another moved account holds the Google id.
+
 ### POST /api/v1/sessions/apple
 
 Body: `{"identity_token": "<Apple identity token>", "name": "optional"}`
 
-Same as Google. Apple only gives the app the person's name and email on the first sign-in, so send `name` then. A first sign-in without an email is refused (`401 invalid_token`).
+Same as Google, the answers for accounts moved from v1 included (`email_code_needed`, `sign_in_another_way`). Apple only gives the app the person's name and email on the first sign-in, so send `name` then. A first sign-in without an email is refused (`401 invalid_token`), unless a moved account holds that Apple id: then it is `email_code_needed` as above.
 
 ### POST /api/v1/sessions/apple/callback
 
@@ -210,6 +225,35 @@ Body: `{"email": "...", "code": "12345678", "password": "..."}`
 - `429 too_many_tries`: more than 30 tries from one connection in an hour.
 
 Show `error.message` for the last three. The logs hide `email`, `code` and `password`.
+
+### POST /api/v1/sign_in_codes
+
+A Google or Apple sign-in that answered `409 email_code_needed`, step one: asks for the code by email. No sign-in is needed.
+
+Body: `{"confirmation": "<error.confirmation from the sign-in>"}`
+
+`202` `{"sent_to": "t•••@o•••.example", "code_digits": 8, "code_lasts_minutes": 15}`. The code goes to the HiCoach account's email, a moment later, by a job (8 digits, good for 15 minutes, once; a new code replaces the one before). `sent_to` is all the person may see of that address: its first letter, the first letter after the "@" and the ending. For an account whose email is one of Apple's private addresses it is the words `your Apple private email address`. Show it in a sentence ("A code is on its way to ..."). The full address is never in an answer. Calling again sends a new code. Where email is off (no `SMTP_ADDRESS`), nothing is sent and no code is made; the answer is the same.
+
+- `422 sign_in_again`: the sign-in has ended. `confirmation` is missing, is not one HiCoach gave or is more than 30 minutes old; the Google or Apple account is linked by now (to this account, so it signs in on its own, or to another); the HiCoach account has a different one linked; or the account no longer holds that id. One message for all of them ("That sign-in has ended. Sign in with Google or Apple again."). Leave the code screen and show `error.message` on the sign-in screen. No code is sent.
+- `429 too_many_tries`, with a sentence to show: more than 5 asks for one account in a day, or more than 20 asks from one connection in an hour. The app and hicoach.app share the count. It is counted apart from forgotten password.
+- `400 bad_request` when `confirmation` is a list or an object, not text.
+
+### POST /api/v1/sign_in_codes/finish
+
+Step two: the emailed code. No sign-in is needed.
+
+Body: `{"confirmation": "...", "code": "12345678"}`
+
+`201` `{"token": "...", "user": {...}}`, as a sign-in answers: the Google or Apple account of that sign-in is linked to the HiCoach account, and it signs the person in on its own from then on. The account's password, if it has one, keeps working.
+
+Nobody is signed in without a code that is right in that same request. Sent again after it worked, the answer is `422 sign_in_again`: the sign-in has ended, and Google or Apple now signs the person in on its own.
+
+- `422 invalid_code`: the code is wrong, ran out, was used for something else, was replaced by a newer one, or has had 5 wrong tries (the fifth burns it). The same answer when no code was sent, and when the code was sent for a different sign-in (Google's code with an Apple sign-in, a forgotten-password code).
+- `422 sign_in_again`: as above, whatever the code. Also when two requests link the same Google or Apple account in the same moment: one gets through.
+- `429 too_many_tries`: more than 30 tries from one connection in an hour.
+- `400 bad_request`: `confirmation` or `code` is a list or an object, not text.
+
+Show `error.message` for the first three. The logs hide `confirmation` and `code`.
 
 ### DELETE /api/v1/session
 
