@@ -27,7 +27,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 2: coach journeys | Built | One button (see To build) |
 | Slice 3: lesson links and the student's page | Built | Nothing |
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
-| Slice 5: packages and credits | Mostly built | PayNow; auto-renew (on a branch); buying from the booking page; a coach who leaves |
+| Slice 5: packages and credits | Mostly built. Credit that arrives after booking is reserved at once for the lessons already booked (built 12 Dec) | PayNow; auto-renew (on a branch); buying from the booking page; a coach who leaves |
 | Slice 6: coach set-up | Built | The six coach tags, with slice 11 |
 | Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, with the custom time (merged and tried on the test site 12 Dec). The weekly request's page in the app built 12 Dec. Declining a lesson the coach sent built 12 Dec on the server and hicoach.app (the app's screens next) | The student app's pieces A5 and A7 to A10, then links that open the app |
 | Slice 8: notifications | Part built | Built: the pop-up inside the app, urgent reminders by email, price rises by email. Left: everything that reaches a closed phone |
@@ -104,6 +104,13 @@ Smaller, found while building:
 - The "Not cancelled yet" line on the "Account" section doesn't count months of a class not paid yet,
   weekly-class memberships, waiting-list places or packages that still renew by themselves when one of
   those is all that is left. Found 12 Dec.
+- A coach who gives credit back and then lowers the amount: the lesson's line says the new, lower
+  amount, but the credit stays as it was when a booked lesson has already reserved it. Since 12 Dec
+  that happens at once whenever the student has a lesson booked on a card, so it is common now. The
+  screen should say what the credit really is, or the change should be refused. Found 12 Dec.
+- When credit that arrives can't be given to the booked lessons because of a fault, the fault is
+  reported and it is not tried again: those lessons use the credit at their end, and until then show
+  the card. A step that tries again would close this. Found 12 Dec.
 - A late cancellation that credit paid in full stays in the list the charging job looks at every
   5 minutes, and each run finds nothing to take for it. Found 12 Dec.
 - A lesson that was taught, whose hold Airwallex dropped and said so (a lesson waiting more than about
@@ -198,9 +205,20 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - Joshua: "V1 shouldn't be touched. I don't care about V1. All edits and improvements will be done on v2". v1 is not changed: not its live system and not its code. Work goes into v2. The rehearsal copy is made from a snapshot and changes nothing on v1.
   - Joshua: "The name of the git hub secret is SAMPLE_COACH_PASSWORD". That is the GitHub secret that holds the test site's sample password.
   - 9.1, Joshua: "For question one regarding the reviews, favorites, and promo codes and payment history, I want you to build them for version two. But I don't think there's a need for payment history because we already have the lesson history which shows all the payment records." Decided: reviews, favourites and promo codes are built in v2 (slice 11) and v1's are imported once their tables exist. v1's payment history is not imported. Each moved lesson carries its price and whether it was paid, so the lesson history reads right.
-  - 9.2, Joshua: "For question two, this is correct, but if the student books the weekly lesson with no credit and using credit card, then it will show that they are using credit card to pay for all those four lessons. However, if they later purchase a package, those lessons should reflect that they are using credits for the purchase." Decided: up to 4 weeks are reserved, as v2 does. And a new rule for v2, not built yet: once a payer buys a package, their lessons already booked on a card show that they use the credit, and use it. Today the credit is only used at the lesson's end, and until then the lesson shows the card (spec, "Charging and credits", point 6).
+  - 9.2, Joshua: "For question two, this is correct, but if the student books the weekly lesson with no credit and using credit card, then it will show that they are using credit card to pay for all those four lessons. However, if they later purchase a package, those lessons should reflect that they are using credits for the purchase." Decided: up to 4 weeks are reserved, as v2 does. And a new rule for v2, built 12 Dec 2026: once a payer buys a package, their lessons already booked on a card show that they use the credit, and use it (spec, "Charging and credits", point 6).
   - For that new rule, what Joshua did not say (Recommended: Claude's choice, 12 Dec 2026): the credit is reserved for those lessons at once, the soonest lesson first; the card hold for a lesson the credit now covers is let go, or never placed; it applies to any credit that arrives (weather, a waiver, a refund, a staff decision); requests still waiting take it too; a late cancellation then uses that credit like any reserved credit.
   - For the same rule (Recommended: Claude's choice, 12 Dec 2026): when the new credit covers only part of a lesson, the credit pays that part and the card is held for the rest, as for a lesson booked with part credit.
+  - Chosen while building it (each is Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
+    - A lesson that already has a hold for the full price, and that credit now covers in part, keeps that hold. Only the card's part is taken when the lesson ends, and the rest goes back to the card. The other choice was a new, smaller hold, which the bank could decline when the lesson already had a good one. The coach's lesson says what is taken from the hold. So does the student's page for a request still waiting for the coach.
+    - Credit that comes free again goes to the next booked lesson too: a free cancellation, a request the coach declines, a lesson made shorter. Without this the next lesson would still use it at its end, and until then show the card.
+    - A lesson link still waiting for the student takes no credit until the student confirms it. It is not booked yet.
+    - A lesson whose end has passed when the credit arrives is left to its charge, which uses the credit once. The two steps never work on the same lesson.
+    - Nothing is reserved while the payer's account, or the coach's, is switched off.
+    - A package that renews by itself counts this credit as booked, with no special rule. A buyer with 1 hour or less left after the lessons already booked is told at once that it will renew. When the booked lessons need more than the package holds, it renews at once, and again while the newest package is all taken, so never more than one package beyond what the lessons need. Example: Lisa has four weekly 1-hour lessons booked on her card and buys a 5-hour package for S$375. The four lessons take 4 hours and she is told it will renew. When the fifth weekly lesson is booked it takes the last hour, and S$375 is charged again.
+    - A renewal still pays what the student owes for lessons that ended first, then the lessons already booked.
+    - The lesson page on hicoach.app says how a coming lesson is paid in its "Price" row, as the app does: "1 h of credit", or "30 min of credit, S$40". Before, it said only the price.
+    - A lesson that ended a moment ago and is not charged yet says "30 min of credit reserved, S$40 not charged yet" in the lesson history.
+    - Staff extending credit runs the same step, though it can only matter for lessons booked before 12 Dec: credit that has expired can't be extended, so extended credit was already reserved by everything booked since.
   - Recommended: Claude's choice, 12 Dec 2026. 9.4 is not what its recommendation puts first: the recommendation names two options, `package` and a new value, and Claude chose the second. Imported credit carries a new "where it came from" value, "moved from the old app". The others are each as its recommendation says: 9.3 past package purchases are kept as history only. 9.5 v2's rule, credit first. 9.6 a past weather cancellation is recorded under who cancelled, with "weather" in the note. 9.7 every imported weekly lesson starts at zero failed holds. 9.8 a weekly lesson the coach never accepted is moved if later weeks were taught, otherwise not. 9.9 a weekly lesson's time is the full slot. 9.10 a week v1 could not book is skipped. 9.11 the grace rule is built before the rehearsal. 9.13 the default card that is still switched on. 9.14 a moved person with no name is asked for one at first sign-in. 9.15 as the switched-off piece built it, with Joshua's "Charges should no longer be possible". 9.20 the intro video. 9.12 is built.
   - Left for Joshua, as one message with the counts from the rehearsal copy: 9.16, 9.17, 9.18 and 9.19. They are about real money and real people at the move, not improvements to v1.
 - The rehearsal copy's AWS steps, decided by Joshua on 12 Dec 2026: Claude does them with the limited login. Claude asked: "Do you agree that, with the limited login, I may create and later delete a temporary copy of the v1 database, one small helper machine with its firewall group, and one temporary storage bucket on your AWS account, all named or labelled "hicoach-rehearsal", at a cost of well under US$1 per copy, while v1's own database, snapshots, settings and files stay untouched?" Joshua: "yes". Nothing else on AWS is Claude's to change, and nothing is done until the login exists and its two values are in the Claude environment "HiCoach Testing".
@@ -367,11 +385,6 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 Pieces added on 12 Dec 2026, and where each goes in that order. They are kept apart from the numbered
 list so it stays as it is.
 
-- Before item 1: lessons already booked on a card show and use credit from a package bought
-  later. Decided by Joshua on 12 Dec 2026 (spec, "Charging and credits", point 6); how it is done
-  (reserved at once, the soonest lesson first) is Claude's choice. It changes credit and card holds,
-  so it is its own piece, with a check of what else it could break first. A lesson the new credit
-  covers only in part uses the credit for that part and the card for the rest (Claude's choice).
 - Before the import's credit piece (the plan's piece 5): the "where it came from" value "moved from the
   old app" for credit (the findings, 9.4). A small change to v2.
 - Before the first rehearsal on a real copy: the 2 weeks of grace for cards that did not move, with

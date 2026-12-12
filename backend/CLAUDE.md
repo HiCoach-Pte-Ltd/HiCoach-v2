@@ -63,6 +63,15 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   coach for what `SwitchedOff.not_charged` lists (`SwitchedOff.cover`): it is then owed as an
   `UnpaidCharge` with the reason `account_switched_off` (`UnpaidCharge#why` says it to the payer), and
   `Payments::Unpaid` tells nobody whose account is off.
+- `app/services/credits/` – every minute of credit is reserved, used or given back by
+  `Credits::Settle`, under the coach's lock (`CoachLock`). Credit that arrives after booking is
+  reserved at once for the payer's lessons already booked with that coach in that sport, the
+  soonest first (`Credits::TopUp`; spec, "Charging and credits", 6). Code that gives a payer credit
+  without going through `Settle` (a purchase, an import, a staff action) calls `Credits::TopUp.call`
+  inside its coach lock, or `Credits::TopUp.soon` to run it after the save. A lesson's money can
+  change while nobody touches the lesson, so a screen says what `Lessons::Payment` says at that
+  moment, and a line about a hold names the hold's own amount (`Lessons::Payment#held_cents`), which
+  can be more than the card's part.
 
 ## Stack
 
