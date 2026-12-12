@@ -41,7 +41,7 @@ until the login exists and its two values are in the Claude environment (steps 1
 2. Joshua puts the login's two values into the Claude cloud environment "HiCoach Testing". Never into a chat or the repository.
 3. Joshua runs the Google Cloud script and pastes the public half of the encryption key to Claude (`docs/deploy/rehearsal.md`).
 4. Claude looks at AWS, changes nothing, and tells Joshua what it found in numbers.
-5. Claude goes on if what it found fits what Joshua agreed: only things named or labelled `hicoach-rehearsal` are made, and a copy costs well under US$1. If the database is bigger than expected, or anything else doesn't fit, Claude stops and asks first.
+5. Joshua says "go" when he can be near his computer for the next two hours, because the download addresses in step 7 work for one hour. His yes of 12 Dec already covers making the copy. If what Claude found doesn't fit what he agreed (a copy would cost more than about US$1, or something not named `hicoach-rehearsal` would be needed), Claude says so and waits for a new answer.
 6. Claude makes the copy, the locked backup file and the download addresses, and deletes the copy.
 7. Claude gives Joshua the download addresses. They work for one hour.
 8. Joshua runs `bash rehearsal.sh load` in Google Cloud Shell and pastes the addresses into it.
