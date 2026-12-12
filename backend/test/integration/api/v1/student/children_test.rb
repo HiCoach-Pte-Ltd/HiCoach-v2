@@ -120,7 +120,7 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
       paths.each do |verb, path|
         send(verb, path, params: { name: "Mine", birth_year: 2017 }, headers: headers, as: :json)
         assert_response :not_found, "#{who} #{path}"
-        assert_equal [ "not_found", Copy.refusal("not_found") ], error
+        assert_equal [ "not_found", "That child isn't on your list." ], error
       end
     end
     patch "#{CHILDREN}/nonsense", params: { name: "Mine", birth_year: 2017 }, headers: auth(:lisa), as: :json

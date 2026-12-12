@@ -1706,7 +1706,7 @@ The app's Account tab and "Your children", their server part built 12 Dec 2026 (
 
 - "Your children" in the app is hicoach.app's page, through the same rules and in the same words: who may change or remove a child, the sentence when a child stays, who else is a parent and who may be removed, "Add another parent" and the link still open. The page's labels ("Add a child", "Save", "Remove Chloe", "Send on WhatsApp" and the rest) moved from hicoach.app's view into its service, so both say the same.
 - Each change in the app answers with hicoach.app's notice ("Ethan is added.") and the whole screen again.
-- Another family's child is "not found", with the sentence the app's other student screens use.
+- Another family's child is "not found", with a sentence of its own: "That child isn't on your list."
 - Joining as a parent stays on hicoach.app: the link is sent on WhatsApp and opened in a browser, as before. So the app's API has no answer for a link that is used or has ended; hicoach.app's link page says why.
 - The Account tab's rows, in the drawing's order: "Your children" with the children's names on one line ("Chloe and Ethan"); "Holidays" with the next holiday's dates as hicoach.app's holidays page writes them ("Sat 19 Dec – Sat 2 Jan"), or "No holidays set." (the drawing leaves the line empty); "Google Calendar" with "Connected to" and the Google account, "Access lost. Connect again" or "Not connected", and no row at all while Google Calendar is switched off on the server; "WhatsApp" with the number as shown, "+65 9123 4567".
 - Holidays and Google Calendar open hicoach.app's pages from the app until their own pieces (A9, 3 and 5).

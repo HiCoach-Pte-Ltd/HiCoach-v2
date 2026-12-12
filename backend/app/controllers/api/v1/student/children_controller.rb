@@ -59,6 +59,8 @@ module Api
         def answer(notice, status = :ok)
           render json: { notice: notice, screen: screen.call }, status: status
         end
+
+        def not_found = render_error(:not_found, "not_found", Copy.refusal("child_not_found"))
       end
     end
   end
