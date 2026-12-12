@@ -237,6 +237,29 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  # A gap that is left open (docs/roadmap.md, "To fix"): nothing charges this one. It must not be
+  # charged by this job months later, when nobody expects it.
+  test "a late cancellation whose hold had been let go just before it was cancelled is not charged by a later run" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = lesson
+      Payments::PlaceHold.new(late, now: booked_at).call
+      # The hold is let go, as it is for a lesson being moved, and Sarah cancels before a new one is placed.
+      Payments::ReleaseHold.new(late.card_payments.sole, now: t("2026-12-14 11:58")).call
+      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: t("2026-12-14 12:00"))
+      late.update!(status: "cancelled")
+      held = fake.held.size
+
+      run_at("2026-12-14 12:05")
+      run_at("2027-03-01 09:00")
+      assert_empty Payments::Charge.cancellations_owed
+      assert_equal %w[released], late.card_payments.pluck(:status)
+      assert_empty fake.captured
+      assert_equal held, fake.held.size
+      assert_empty UnpaidCharge.where(lesson: late)
+    end
+  end
+
   test "a late cancellation that credit paid for in full is left alone once its hold is let go" do
     give_card(sarah)
     with_payments do |fake|

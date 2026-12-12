@@ -12,7 +12,7 @@
 #   A lesson whose student says the coach didn't show up waits until that is settled (NoShowReport).
 # - A cancelled lesson whose cancellation is charged (weather, or the student cancelling inside the
 #   coach's window) is charged from its hold. It is taken up every run until it is charged or
-#   recorded as unpaid (Payments::Charge.cancellations_owed), whatever became of the hold.
+#   recorded as unpaid, also when the hold turned out to be gone (Payments::Charge.cancellations_owed).
 # - A hold that turns out to be gone at Airwallex (a lesson that waited on a no-show report, or on
 #   an account that was switched off) is recorded as let go and the saved card is tried afresh
 #   (Payments::Charge). If the card says no, or no card is left, the lesson or the late cancellation

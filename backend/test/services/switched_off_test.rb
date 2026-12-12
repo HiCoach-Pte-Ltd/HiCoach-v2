@@ -218,20 +218,24 @@ class SwitchedOffTest < ActiveJob::TestCase
     end
   end
 
+  # 1 Jan: the bank wants Marcus to approve January of a weekly class he pays monthly.
+  def january_waiting_for_marcus(fake)
+    group_class = make_class(repeats: true, monthly_price_cents: 18_000)
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, monthly: true, myself: true).call
+    travel_to t("2026-12-31 03:23")
+    GroupClasses::ExtendWeekly.new(group_class.group_class_series, now: Time.current).call
+    fake.needs_action = true
+    run_jobs(t("2027-01-01 00:05"))
+    ClassMonth.find_by!(learner: learners(:marcus), month: Date.new(2027, 1, 1))
+  end
+
   test "a month of a class the student was about to pay with their bank is dropped, and its payment is let go at Airwallex" do
     marcus = users(:marcus)
     give_card(marcus)
     with_payments do |fake|
-      group_class = make_class(repeats: true, monthly_price_cents: 18_000)
-      series = group_class.group_class_series
-      GroupClasses::Join.new(group_class, marcus, now: Time.current, monthly: true, myself: true).call
-      travel_to t("2026-12-31 03:23")
-      GroupClasses::ExtendWeekly.new(series, now: Time.current).call
-      # 1 Jan: the bank wants Marcus to approve January, and he opens the page to do it.
-      fake.needs_action = true
-      run_jobs(t("2027-01-01 00:05"))
-      january = ClassMonth.find_by!(learner: learners(:marcus), month: Date.new(2027, 1, 1))
+      january = january_waiting_for_marcus(fake)
       assert_equal [ "unpaid", "approval" ], [ january.status, january.failure_code ]
+      # He opens the page to approve it.
       intent = GroupClasses::PayMonth.new(january, now: Time.current).start.fetch(:intent_id)
 
       switch_off(marcus)
@@ -703,6 +707,8 @@ class SwitchedOffTest < ActiveJob::TestCase
     batch = give_credit(sarah, 30)
     stuck = lesson_that_cant_be_closed
     assert_equal 0, batch.reload.left_minutes
+    move = RescheduleRequest.create!(lesson: stuck, requested_by: sarah, scope: "this_lesson", status: "waiting",
+                                     new_starts_at: t("2026-12-15 16:00"), new_ends_at: t("2026-12-15 17:00"))
     with_payments do |fake|
       only_mark_off(sarah)
       assert_error_reported(ActiveRecord::RecordInvalid) { run_jobs(t("2026-12-14 09:55")) }
@@ -712,6 +718,7 @@ class SwitchedOffTest < ActiveJob::TestCase
       run_jobs(t("2026-12-14 10:00"))
       assert_equal off, state(stuck)
       assert_equal 30, batch.reload.left_minutes
+      assert_equal "withdrawn", move.reload.status, "not left to lapse as one the coach missed"
       assert_equal [ stuck.id ], told(daniel).filter_map(&:lesson_id)
       assert_equal 1, LessonEvent.where(lesson: stuck, kind: "cancelled").where("data->>'reason' = ?", "account_switched_off").count
       assert_nil SwitchedOff::Booked.new(sarah, now: Time.current).left_line
@@ -723,6 +730,83 @@ class SwitchedOffTest < ActiveJob::TestCase
       assert_empty UnpaidCharge.where(lesson: stuck)
       assert_equal 1, told(daniel).where(lesson: stuck).count
     end
+  end
+
+  test "credit a lesson cancelled as a last resort couldn't give back at once goes back at the next run, the account on again or not" do
+    batch = give_credit(sarah, 30)
+    stuck = lesson_for
+    assert_equal 0, batch.reload.left_minutes
+    only_mark_off(sarah)
+
+    # Giving this lesson's credit back fails, so it can't be closed as the others are, and is forced.
+    settle = Credits::Settle.method(:new)
+    broken = ->(lesson, **more) { lesson.id == stuck.id ? raise("credit can't be given back") : settle.call(lesson, **more) }
+    Credits::Settle.stub(:new, broken) do
+      assert_error_reported(RuntimeError) { run_jobs(t("2026-12-14 10:00"), jobs: [ LapseRequestsJob ]) }
+    end
+    assert_equal off, state(stuck)
+    assert_equal 0, batch.reload.left_minutes
+
+    sarah.update_columns(switched_off_at: nil)
+    run_jobs(t("2026-12-14 10:01"), jobs: [ LapseRequestsJob ])
+    assert_equal 30, batch.reload.left_minutes
+    assert_equal [ "returned" ], CreditUse.where(lesson: stuck).pluck(:status)
+  end
+
+  # The accounts that were off when a closing began. By the time it gets to their records they are
+  # on again.
+  def read_while_off(*people)
+    people.each { only_mark_off(_1) }
+    Identity::Access.shut.ids.tap { people.each { |user| user.update_columns(switched_off_at: nil) } }
+  end
+
+  test "an account switched on again keeps what it has and books, though a closing that began while it was off is still running" do
+    marcus = users(:marcus)
+    mei = coach_profiles(:mei)
+    [ sarah, marcus ].each { give_card(_1) }
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    with_payments do
+      began_for = read_while_off(sarah, marcus, daniel)
+
+      lesson = lesson_for
+      weekly = make_class(repeats: true, monthly_price_cents: 18_000)
+      GroupClasses::Join.new(weekly, marcus, now: Time.current, monthly: true, myself: true).call
+      join(make_class(by: mei, starts_at: "2026-12-21T08:00:00+08:00"), :sarah_koh)
+      wait = GroupClassWait.create!(group_class: make_class(by: mei, starts_at: "2026-12-22T08:00:00+08:00"),
+                                    learner: learners(:sarah_koh), payer: sarah)
+      purchase = Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), sarah, now: Time.current, auto_renew: true).call
+
+      assert_no_difference -> { Notification.where(kind: [ SwitchedOff::NOTICE, "class_left", "class_cancelled" ]).count } do
+        assert SwitchedOff.close(began_for, now: Time.current)
+      end
+      assert_equal [ "confirmed", nil ], state(lesson)
+      assert_equal "active", recurring_series(:sarah_chen_thursdays).reload.status, "Daniel teaches it, and he is on again"
+      assert_equal [ "open", "active" ], [ weekly.reload.status, weekly.group_class_series.status ]
+      assert_equal [ "confirmed" ], weekly.group_class_series.members.pluck(:status)
+      assert_equal [ "confirmed" ], GroupClassPlace.where(payer: [ sarah, marcus ]).distinct.pluck(:status)
+      assert_equal "waiting", wait.reload.status
+      assert purchase.reload.auto_renew
+    end
+  end
+
+  test "an account switched on again keeps a month of a class it is about to pay, though a closing began while it was off" do
+    marcus = users(:marcus)
+    give_card(marcus)
+    with_payments do |fake|
+      january = january_waiting_for_marcus(fake)
+
+      assert SwitchedOff.close(read_while_off(marcus), now: Time.current)
+      assert_equal [ "unpaid", "approval" ], [ january.reload.status, january.failure_code ]
+    end
+  end
+
+  test "the account is off, and what it has is closed, though the open chats couldn't be cut" do
+    lesson = lesson_for
+    Chat::Live.stub(:cut, ->(*) { raise "the live connection is down" }) do
+      assert_error_reported(RuntimeError) { switch_off(sarah) }
+    end
+    assert Identity::Access.refused_now?(sarah)
+    assert_equal off, state(lesson)
   end
 
   test "switching off holds when something the account has can't be cancelled: the rest is closed, and it is reported" do
@@ -759,6 +843,14 @@ class SwitchedOffTest < ActiveJob::TestCase
     switch_off(sarah)
     assert_equal off, state(lesson)
     assert_equal "cancelled", weekly.reload.status
+  end
+
+  test "a group class the student started is cancelled when their account is switched off" do
+    group_class = make_class
+    group_class.update_columns(started_by_id: learners(:sarah_koh).id)
+
+    switch_off(sarah)
+    assert_equal [ "cancelled", "account_switched_off" ], [ group_class.reload.status, group_class.cancelled_reason ]
   end
 
   test "someone only on a coach's waiting list is taken off it" do

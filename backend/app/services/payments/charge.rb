@@ -30,18 +30,26 @@ module Payments
 
     # The cancelled lessons whose cancellation is charged and may still have money to take
     # (CardChargesJob charges them; SwitchedOff lists them for staff). Nothing is charged or recorded
-    # as unpaid for them yet, and they have a hold or payment that is open, or a hold that was let go
-    # (one lost close to the lesson's time is such a hold: LostHold). So a charge that was cut short
-    # is always taken up again: the hold turned out to be gone, and the fresh one was never finished
-    # or never begun. One recorded as unpaid is left out: its card is never tried again by itself
-    # (Payments::Unpaid).
-    # shortcut: one whose hold was let go because credit paid it in full stays in this list, and each
-    # run finds nothing to take for it (two small queries). Mark them settled if they become many.
+    # as unpaid for them yet, and one of these is so:
+    # - a hold or payment of theirs is open;
+    # - a hold of theirs was let go at or after the cancellation: it turned out to be gone at
+    #   Airwallex, and the fresh one was never finished or never begun;
+    # - the hold was lost close to the lesson's time (LostHold).
+    # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
+    # card is never tried again by itself (Payments::Unpaid). One whose hold was let go before it was
+    # cancelled, with no new hold yet (a hold being renewed, say), is left out too: nothing charges it
+    # (docs/roadmap.md, "To fix").
+    # shortcut: one whose hold was let go because credit paid it in full, or whose payer has no card
+    # left, stays in this list, and each run finds nothing to take for it (two small queries). Mark
+    # them settled if they become many.
     def self.cancellations_owed
       payments = CardPayment.for_lessons
+      let_go_since = payments.where(status: "released").joins(lesson: :cancellation).where("card_payments.settled_at >= cancellations.cancelled_at")
+      owed = Lesson.where(id: payments.where(status: CardPayment::OPEN_STATUSES).select(:lesson_id))
+                   .or(Lesson.where(id: let_go_since.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
       Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
-            .where(id: payments.where(status: [ *CardPayment::OPEN_STATUSES, "released" ]).select(:lesson_id))
+            .where(id: owed.select(:id))
             .where.not(id: payments.where(status: "charged").select(:lesson_id))
     end
 

@@ -99,6 +99,18 @@ Smaller, found while building:
 - A month of a weekly class that is dropped has its payment let go at Airwallex while the coach's lock is
   held (`GroupClasses::PayMonth.fail!`), so that coach's other bookings wait for Airwallex's answer.
   Switching an account off lets it go after the lock is free; the other five callers don't yet. Found 12 Dec.
+- A late cancellation whose hold had been let go just before it was cancelled (a hold being renewed, for
+  one) is never charged. Found 12 Dec 2026, on main too.
+- The "Not cancelled yet" line on the "Account" section doesn't count months of a class not paid yet,
+  weekly-class memberships, waiting-list places or packages that still renew by themselves when one of
+  those is all that is left. Found 12 Dec.
+- A late cancellation that credit paid in full, or whose payer has no card left, stays in the list the
+  charging job looks at every 5 minutes, and each run finds nothing to take for it. Found 12 Dec.
+- When a month of a class is dropped and letting its payment go at Airwallex fails, nothing tries again:
+  the hold stays until the bank drops it. Found 12 Dec.
+- The database has no limit on how long a request or job waits for a coach's lock (`lock_timeout`), so a
+  lock held for long delays the every-minute job that closes what switched-off accounts still have.
+  Found 12 Dec.
 - Fixed 12 Dec: a lesson whose hold had run out at Airwallex, with Airwallex's message never arriving, could
   never be charged. Every run failed, the lesson stayed confirmed and the coach was never paid. This could
   happen to a lesson that waited on a no-show report, or on an account that was switched off. When the money
@@ -250,7 +262,9 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - A lesson that breaks a newer rule (one moved from v1) is closed like any other.
   - What the switching off missed is closed by a check that runs every minute, inside the job that lapses requests, so it runs with payments off too and before a request can lapse as the coach's. The other choice was a job of its own every 5 minutes; the timer has no free minute for one (at most 3 jobs start together).
   - The code that holds, charges, renews a package or takes a month of a class refuses a switched-off account by itself, and reads the switch from the database each time. The jobs that hold and charge leave such a lesson alone; the every-minute check cancels it, not as a failed hold.
-  - A late cancellation that is to be charged is taken up every 5 minutes until it is charged or recorded as unpaid, whatever became of its hold. One side effect: a late cancellation whose hold was let go before it was cancelled (a moved lesson, in the minutes before its new hold) is now charged on the saved card, as the rules say, where it used to be missed.
+  - A late cancellation that is to be charged is taken up every 5 minutes until it is charged or recorded as unpaid, as long as it has a hold or payment that is open, a hold let go at or after the cancellation, or a hold lost close to the lesson. Nothing else about which late cancellations are charged changes here.
+  - An account switched on again while its bookings are still being closed keeps what isn't closed yet and what it books from then on.
+  - Credit that a lesson cancelled as a last resort couldn't give back at once is tried again every minute, whether the account is still off or not. The other choice was to give it back in the same step as the cancelling; then a lesson whose credit can't be given back would never be cancelled.
   - Before staff confirm, the "Account" section says in counts what switching off cancels.
   - Switching on again brings nothing back.
   - Payouts are not changed. A student is still charged for a lesson a coach taught before being switched off.

@@ -56,8 +56,8 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   meets something of a switched-off account skips it (`next if refused_now?`) and leaves the
   closing to the sweep. A list that gives things out in turn (a waiting list) must pass a
   switched-off person over, not wait for them. A new kind of booking that a switched-off account
-  could be left holding must be closed in `SwitchedOff::Close`, under its coach's lock and read
-  again there, and counted in `SwitchedOff::Booked`. The student and the coach read
+  could be left holding must be closed in `SwitchedOff::Close`, under its coach's lock, read
+  again there and only if `off?` still says so, and counted in `SwitchedOff::Booked`. The student and the coach read
   `SwitchedOff::LINE` ("HiCoach cancelled this lesson. Nothing is charged."), never whose account;
   only the admin panel says "account switched off".
 

@@ -31,7 +31,12 @@ module Admin
         AccountSwitch.create!(user: user, staff: by, action: "switched_off", note: reason, created_at: now)
       end
       # An app that has a chat open is cut off now; everything else is refused at its next request.
-      Chat::Live.cut(user)
+      # If that can't be done it is reported, and the closing below still runs.
+      begin
+        Chat::Live.cut(user)
+      rescue StandardError => e
+        Rails.error.report(e, handled: true)
+      end
       # What it has booked is closed now, each record on its own. What can't be closed, or is booked
       # in this very moment, is closed by the sweep that runs every minute (SwitchedOff.sweep).
       SwitchedOff.close(user, now: now)
