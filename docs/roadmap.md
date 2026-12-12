@@ -37,7 +37,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 12: coach insights | Built | One question for Joshua (student no-shows) |
 | Slice 13: admin panel | Mostly built | Promo codes, banners and settings (with slice 11); removing a coach |
 | Slice 14: group classes | Built | Two changes decided on 11 Dec (see To build) |
-| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. No holds or charges for a switched-off account is built too (12 Dec): switching off cancels what the account has booked, free, and its card is never held or charged while it is off. Staff who approve payouts can have HiCoach pay the coach meanwhile for what was taught and not charged (12 Dec). Tried on a made-up v1 and made-up people only. The rehearsal copy of v1 is agreed (Joshua, 12 Dec): `docs/migration/rehearsal-copy-plan.md`. Its Google Cloud set-up was run by Joshua on 12 Dec and finished; the AWS steps and loading a copy have not been run (`docs/migration/rehearsal-aws-steps.md`, `docs/deploy/rehearsal.md`) | The live counts (the findings' section 8; they come from the rehearsal copy), Joshua's answers to 9.16 to 9.19 of its section 9 once the counts are in, the rest of piece 2 (asking for a real name), closed accounts (with closing an account) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night. For the rehearsal copy: the limited AWS login (confirmed by Joshua on 12 Dec; he still has to make it and store its two values), the first copy (his set-up run on Google Cloud is done, 12 Dec), and three pieces not built (the GitHub button "Run the rehearsal import", replacing every email address and phone number after an import, new code on the rehearsal site from GitHub) |
+| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. No holds or charges for a switched-off account is built too (12 Dec): switching off cancels what the account has booked, free, and its card is never held or charged while it is off. Staff who approve payouts can have HiCoach pay the coach meanwhile for what was taught and not charged (12 Dec). Tried on a made-up v1 and made-up people only. The rehearsal copy of v1 is agreed (Joshua, 12 Dec): `docs/migration/rehearsal-copy-plan.md`. Its Google Cloud set-up was run by Joshua on 12 Dec and finished; the AWS steps and loading a copy have not been run (`docs/migration/rehearsal-aws-steps.md`, `docs/deploy/rehearsal.md`). Replacing every email address and phone number on the rehearsal site is built (12 Dec): the import does it in the same step that writes the rows, and refuses anywhere else. Tried on made-up people only, not run on Google Cloud | The live counts (the findings' section 8; they come from the rehearsal copy), Joshua's answers to 9.16 to 9.19 of its section 9 once the counts are in, the rest of piece 2 (asking for a real name), closed accounts (with closing an account) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night. For the rehearsal copy: the limited AWS login (confirmed by Joshua on 12 Dec; he still has to make it and store its two values), the first copy (his set-up run on Google Cloud is done, 12 Dec), and two pieces not built (the GitHub button "Run the rehearsal import", which must carry the site's `HICOACH_REHEARSAL_DATABASE` setting and the keep list; new code on the rehearsal site from GitHub) |
 
 ### To fix
 
@@ -219,8 +219,11 @@ Smaller, found while building:
   Added 12 Dec 2026 from the findings' section 9: the credit value "moved from the old app" (9.4); the 2
   weeks of grace for cards that did not move, with imported lessons inside 24 hours (9.11); asking a
   moved person with no name for one at first sign-in (9.14). For the rehearsal copy: the GitHub button
-  "Run the rehearsal import"; the step that replaces every email address and phone number after an
-  import; new code on the rehearsal site from GitHub, with a way to sign in to it.
+  "Run the rehearsal import", which must carry the site's `HICOACH_REHEARSAL_DATABASE` setting and take
+  the keep list from a secret; new code on the rehearsal site from GitHub, with a way to sign in to it.
+  Built 12 Dec 2026: the import replaces every email address and phone number on the rehearsal site
+  (`docs/deploy/rehearsal.md`, "The import replaces every contact"). Before the first import on the real
+  copy, Joshua runs `bash rehearsal.sh site` once so the site has that setting.
 - **The app itself:** the last loaded Home and Schedule kept for when there is no signal; crash reports
   (Sentry) and Firebase Analytics; the "Update required" screen.
 
@@ -274,6 +277,14 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - The backup file is locked on AWS with a key whose private half never leaves Google Secret Manager. It is opened only in the memory of Joshua's Cloud Shell while it is loaded.
   - The database machine runs PostgreSQL 17. The AWS steps stop if v1's is newer.
   - No import is run on a real copy before the step that replaces every email address and phone number is built.
+- The rehearsal's contact scrub, 12 Dec 2026 (each is Recommended: Claude's choice, 12 Dec 2026, for Joshua to change; the details are in `docs/deploy/rehearsal.md`, "The import replaces every contact"):
+  - The import does the replacing itself, in the same step that writes the rows, and not as a second command afterwards. The plan said "straight after each import". This way the rehearsal v2 never holds a real address, and nobody has to remember a second command.
+  - It has no command of its own. It runs only where the site names its own database in a setting only the rehearsal site has, and it refuses the test site, any place where payments are live and a database with no import. On a deployed site it also refuses any database not named exactly `v2_rehearsal`, whatever the settings say, and a database with "rehearsal" in its name is never imported into without the replacing. So the rehearsal's database must keep that exact name. It runs once, as the last step of an import into an empty v2, and refuses to run on its own. The cost: contacts can't be replaced again later without importing again, which every rehearsal does anyway.
+  - A made-up address is `user-`, the row's id and `@rehearsal.invalid`. It holds nothing of the real address.
+  - The keep list takes at most 5 whole addresses. A kept login keeps its email, name and WhatsApp number. Its saved card, bank account and calendar connection are replaced like everyone's.
+  - More than email and phone is replaced, for everyone: the references that would let v2 hold a person's saved card, send a payout to a coach's bank account or open a person's Google Calendar. Left as they are: the ids Google and Apple give at sign-in, and the records of past payments.
+  - A login whose name the import made from the start of its email gets the start of its made-up address as its name.
+  - What people typed (chat messages, notes, names) is left, and so are street addresses, birth years and photos. v2 never sends to anything inside typed text.
 
 - Declining a lesson the coach sent, 12 Dec 2026: each choice is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "A lesson the coach sends, 11 Dec 2026".
   - Whoever may accept the link may decline it, including anyone signed in for a new student's link nobody has claimed.
@@ -488,8 +499,9 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   addresses answered before the load and lead nowhere after the bucket was deleted). On Google Cloud,
   Joshua ran `bash rehearsal.sh load` in Cloud Shell: 52 tables, 47,157 rows, 5 min 32 s, the fingerprint
   matched, and the script's install of `pg_restore` 17 worked there. The counts are in
-  `docs/migration/v1-findings.md`, section 8. Not done yet on the copy: any import, any question beyond
-  row counts, and the step that replaces every email address and phone number.
+  `docs/migration/v1-findings.md`, section 8. Not done yet on the copy: any import, and any question
+  beyond row counts. The import's replacing of every email address and phone number is built and has
+  only run on made-up people, never on Google Cloud.
 - Anything on a real phone: no try of a Codemagic build of v2 is recorded.
 - The chat's live connection on hicoach.app has only been seen working on the developer's machine (a coach's
   message on Lisa's open page within a tenth of a second, no reload). On the test site the browser logs an
@@ -548,9 +560,10 @@ list so it stays as it is.
   imported lessons inside 24 hours in it (9.11).
 - With the rest of the import's piece 2: asking a moved person with no name for one at first sign-in
   (9.14).
-- For the rehearsal copy, after Joshua's set-up run: the GitHub button "Run the rehearsal import"; the
-  step that replaces every email address and phone number after an import; new code on the rehearsal
-  site from GitHub, with a way to sign in to it.
+- For the rehearsal copy, after Joshua's set-up run: the GitHub button "Run the rehearsal import"; new
+  code on the rehearsal site from GitHub, with a way to sign in to it. Replacing every email address and
+  phone number is built into the import (12 Dec 2026). Before the first import on the real copy:
+  `bash rehearsal.sh site` once, and Joshua's address for the keep list stored as a secret.
 
 Small things to do along the way:
 

@@ -5,7 +5,8 @@ require "support/v1_database"
 class V1ImportTaskTest < ActiveSupport::TestCase
   include V1Database::Connected
 
-  KEYS = %w[V1_DATABASE_URL WRITE V1_TEST_ACCOUNTS].freeze
+  # The last two are never set where these tests run; they are cleared so a stray one can't decide a test.
+  KEYS = %w[V1_DATABASE_URL WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
 
   setup do
     Rails.application.load_tasks unless Rake::Task.task_defined?("v1:import")
@@ -43,10 +44,40 @@ class V1ImportTaskTest < ActiveSupport::TestCase
 
     assert_match "users: 20 in v1, 8 written to v2, 1 joined to a row v2 already has, 11 left out", output
     assert_match "left out, test_account: 2", output
-    assert moved(:lisa)
+    assert_no_match(/scrub/, output)
+    assert_equal "lisa.moh@oldapp.example", moved(:lisa).email
 
     Rake::Task["v1:import"].reenable
     error = assert_raises(SystemExit) { run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1") }
     assert_match "already holds an import", error.message
+  end
+
+  test "on the rehearsal site the same run replaces every contact but the keep list's, and prints counts" do
+    output = run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1", V1_KEEP_EMAILS: "Lisa.Moh@oldapp.example",
+                      HICOACH_REHEARSAL_DATABASE: ApplicationRecord.connection.current_database)
+
+    assert_match "contact scrub: every email and phone number not on the keep list was replaced or blanked.", output
+    assert_match(/users\.email: \d+ changed, 1 kept/, output)
+    assert_match "keep list: 1 given, 1 found among the logins", output
+    assert_no_match(/oldapp|example\.sg/i, output)
+    assert_equal [ "lisa.moh@oldapp.example" ], User.where.not("email LIKE '%@rehearsal.invalid'").pluck(:email)
+    assert_empty User.where.not(whatsapp_number: nil)
+  end
+
+  test "a rehearsal setting that names another database stops the run before anything is written" do
+    error = assert_raises(SystemExit) do
+      run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1", HICOACH_REHEARSAL_DATABASE: "hicoach_production")
+    end
+
+    assert_match "names another database", error.message
+    assert_not V1Import.exists?
+    assert_empty User.where("email LIKE '%.invalid'")
+  end
+
+  test "a keep list where nothing says rehearsal stops the run: no scrub would happen" do
+    error = assert_raises(SystemExit) { run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1", V1_KEEP_EMAILS: "lisa.moh@oldapp.example") }
+
+    assert_match "HICOACH_REHEARSAL_DATABASE is not", error.message
+    assert_not V1Import.exists?
   end
 end

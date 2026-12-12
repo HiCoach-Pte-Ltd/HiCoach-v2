@@ -11,6 +11,8 @@ module Import
       Table = Data.define(:in_v1, :written, :joined, :skipped, :notes)
 
       attr_reader :tables
+      # What the rehearsal's contact scrub changed (ContactScrub::Counts); nil when it did not run.
+      attr_accessor :contacts
 
       def initialize(wrote:)
         @wrote = wrote
@@ -27,10 +29,20 @@ module Import
 
       def to_s
         heading = wrote? ? "v1 import: written to v2." : "v1 import: dry run. Nothing was written to v2."
-        [ heading, *tables.flat_map { |name, table| lines(name, table) } ].join("\n")
+        [ heading, *tables.flat_map { |name, table| lines(name, table) }, *contact_lines ].join("\n")
       end
 
       private
+
+      def contact_lines
+        return [] unless contacts
+
+        changed = wrote? ? "changed" : "would be changed"
+        heading = wrote? ? "every email and phone number not on the keep list was replaced or blanked." : "dry run. Nothing was changed."
+        [ "", "contact scrub: #{heading}",
+          *contacts.columns.map { |name, count| "  #{name}: #{count[:changed]} #{changed}#{", #{count[:kept]} kept" if count[:kept]}" },
+          "  keep list: #{contacts.keep_given} given, #{contacts.keep_found} found among the logins" ]
+      end
 
       def lines(name, table)
         written = wrote? ? "written to v2" : "would be written to v2"
