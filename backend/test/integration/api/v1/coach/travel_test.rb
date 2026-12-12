@@ -40,7 +40,7 @@ class CoachTravelApiTest < ActionDispatch::IntegrationTest
       assert_equal "travel_unavailable", code
 
       google.down = false
-      RouteRequestCount.add(Coach::Travel::FREE_REQUESTS)
+      travel_to(t("2026-12-12 08:45")) { RouteRequestCount.add(Coach::Travel::FREE_REQUESTS) } # counted per month, so in the sample month
       ask :post
       assert_response :conflict
       assert_equal "travel_none_left", code

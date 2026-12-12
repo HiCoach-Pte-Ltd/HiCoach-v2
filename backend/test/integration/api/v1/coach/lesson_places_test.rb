@@ -14,6 +14,7 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
   def saved(google_place_id) = Places.pick(google_place_id)
 
   setup do
+    @ids_before = [ Lesson, RecurringSeries, GroupClassSeries ].index_with { _1.pluck(:id) }
     CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
     CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
   end
@@ -48,7 +49,10 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
     response.parsed_body
   end
 
-  def newest_lesson = Lesson.order(:created_at).last
+  # The record the request just made. Not "the last by created_at": fixtures are stamped with the real
+  # clock, which can be later than the sample time the request runs at.
+  def newest(model) = model.where.not(id: @ids_before.fetch(model)).order(:created_at).last
+  def newest_lesson = newest(Lesson)
 
   test "while place search is on, a new lesson's place must be picked" do
     with_places do
@@ -124,7 +128,7 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
       place = saved(KALLANG)
       create_link(starts_at: "2026-12-17T08:00:00+08:00", repeats: true, place_id: place.id, location_detail: "Court 3")
       assert_response :created
-      series = RecurringSeries.order(:created_at).last
+      series = newest(RecurringSeries)
       assert_equal [ place.id, "Court 3" ], [ series.place_id, series.location_detail ]
       weeks = series.lessons.to_a
       assert_operator weeks.size, :>, 1
@@ -195,7 +199,7 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
 
       create_class(starts_at: "2026-12-16T08:00:00+08:00", repeats: true, place_id: farrer.id, location_detail: "Court 2")
       assert_response :created
-      series = GroupClassSeries.order(:created_at).last
+      series = newest(GroupClassSeries)
       assert_equal [ farrer.id, "Court 2" ], [ series.place_id, series.location_detail ]
       assert_equal [ [ farrer.id, "Court 2" ] ], series.group_classes.map { [ _1.place_id, _1.location_detail ] }.uniq
     end

@@ -165,11 +165,11 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
 
   test "the job writes the lessons; a connection that lost its access is left alone" do
     google do |fake|
-      perform_enqueued_jobs { CalendarEventsJob.perform_later(connection.id) }
+      travel_to(now) { perform_enqueued_jobs { CalendarEventsJob.perform_later(connection.id) } }
       assert_includes fake.titles(calendar), "[HiCoach] Tennis Lesson with Marcus"
 
       fake.down = true
-      assert_nothing_raised { CalendarEventsJob.perform_now(connection.id) }
+      assert_nothing_raised { travel_to(now) { CalendarEventsJob.perform_now(connection.id) } }
     end
   end
 
