@@ -26,11 +26,24 @@
 #      Key name: hicoach_app_store_connect
 #   c. Google Play service account
 #      Team settings → Global variables and secrets → group google_play →
+#      (personal plan: the app's Environment variables tab, same group) →
 #      variable GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS (secure) = the
 #      service account's JSON key.
-#   d. TestFlight group named exactly "Internal Testers" in App Store Connect.
-#   e. App settings (not secret, but kept out of the repo)
-#      Team settings → Global variables and secrets → group hicoach_app_config,
+#   d. iOS distribution certificate and App Store provisioning profile
+#      Codemagic does NOT fetch these on its own. Settings → codemagic.yaml
+#      settings → Code signing identities:
+#        - iOS certificates → Generate certificate (Apple Distribution, key
+#          hicoach_app_store_connect). Keep the .p12 and its password safe.
+#        - At developer.apple.com → Profiles → + → App Store Connect, App ID
+#          com.app.hiCoach, that certificate. Then iOS provisioning profiles →
+#          upload it (or Fetch profiles). It must show a green certificate tick.
+#      Names do not matter: the build matches by bundle id and type.
+#      Without them the build fails with "No matching profiles found".
+#   e. TestFlight group named exactly "Internal Testers" in App Store Connect.
+#   f. App settings (not secret, but kept out of the repo)
+#      Team settings → Global variables and secrets → group hicoach_app_config
+#      (on a personal plan that page is locked: use the app's own Environment
+#      variables tab instead, same names and group),
 #      with these variables (see mobile/README.md for what each one is):
 #        API_BASE_URL          the backend address, e.g. https://api.hicoach.app
 #                              (the build stops if this is empty)
@@ -78,15 +91,15 @@ workflows:
       # Secrets come from Codemagic, never from this repo.
       groups:
         - google_play                   # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
-        - hicoach_app_config            # API_BASE_URL, GOOGLE_*, APPLE_* (see header, step e)
+        - hicoach_app_config            # API_BASE_URL, GOOGLE_*, APPLE_* (see header, step f)
 
       # Android: Codemagic places the keystore on the build machine and exposes it
       # as CM_KEYSTORE_PATH etc., which android/app/build.gradle.kts reads.
       android_signing:
         - hicoach_upload_key
 
-      # iOS: Codemagic fetches the distribution certificate and provisioning
-      # profile through the App Store Connect integration.
+      # iOS: uses the certificate and App Store profile saved in Codemagic's
+      # code signing identities (header, step d), matched by bundle id.
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.app.hiCoach
