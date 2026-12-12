@@ -29,7 +29,12 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   `docs/superpowers/plans/2026-12-12-v1-import.md`). It reads a copy of v1 over a read-only
   connection, writes with `insert_all` only, and runs under `Import::V1::Quiet`, which stops it if it
   tries to reach a person or save a record with callbacks. Its tests read a made-up v1
-  (`test/support/v1/`); no real v1 data ever goes into this repo.
+  (`test/support/v1/`); no real v1 data ever goes into this repo. On the rehearsal site, and only
+  there, the same run replaces every email address and blanks every phone number as its last step
+  (`Import::V1::ContactScrub`; `docs/deploy/rehearsal.md`). A new column that could hold an email, a
+  phone number, a token or an id at an outside service must be added to its `RULES` (replaced on a
+  rehearsal) or its `LEFT` (with the reason): `test/services/import/v1/contact_columns_test.rb` fails
+  until it is. Never give the scrub a command of its own or a way to run without the import.
 - `app/services/identity/access.rb` – the one rule for an account that is switched off
   (`users.switched_off_at`; spec, "Accounts that are switched off"). Every way of signing in asks it,
   and so does every request of a sign-in the person already has. A new way in, or a new long-lived

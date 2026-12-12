@@ -30,8 +30,10 @@
 # Safe to run again: what exists is kept, and no password or key is ever changed or shown.
 # The test site (hicoach-backend-staging, hicoach-staging) is only read, for the name of its image.
 #
-# Not built yet (next pull requests): the GitHub button "Run the rehearsal import", the step that
-# replaces every email and phone number after an import, and deploying this site from GitHub.
+# Not built yet (next pull requests): the GitHub button "Run the rehearsal import" and deploying
+# this site from GitHub. Replacing every email and phone number is built into the import itself
+# (backend/app/services/import/v1/contact_scrub.rb); the site's part is the setting
+# HICOACH_REHEARSAL_DATABASE, added 12 Dec 2026 and not yet run for real.
 # =============================================================================
 set -euo pipefail
 
@@ -52,6 +54,9 @@ SUBNET_RANGE=10.80.0.0/24
 SQL_RANGE=hicoach-rehearsal-sql
 V1_DATABASE=v1_copy
 V1_ROLE=v1_reader
+# Keep this name exactly (Import::V1::ContactScrub::DATABASE): on a deployed site the scrub runs in
+# no other database. The import refuses to write into any database with "rehearsal" in its name
+# unless it also replaces every contact, and it replaces contacts only in the database named here.
 V2_DATABASE=v2_rehearsal
 V2_ROLE=v2_rehearsal
 # v1's PostgreSQL must not be newer than this. The AWS steps check it before a copy is made.
@@ -423,7 +428,9 @@ make_site_account() {
       --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor > /dev/null
   done
   # PLACEHOLDER (next pull request, "Run the rehearsal import"): the account that runs the import
-  # is given rehearsal-v1-database-url there. The rehearsal site itself never gets it.
+  # is given rehearsal-v1-database-url there. The rehearsal site itself never gets it. Whatever
+  # runs the import must carry the site's HICOACH_REHEARSAL_DATABASE too, and takes the keep list
+  # (V1_KEEP_EMAILS) from a secret of its own, never from this script or the repository.
 }
 
 # The rehearsal site: the same image the test site runs, with almost every setting left out.
@@ -435,6 +442,8 @@ make_site_account() {
 #   no HICOACH_STAGING           the sample week can't be loaded into it
 #   no SMTP_*, AIRWALLEX_*, GOOGLE_CALENDAR_*, GOOGLE_MAPS_API_KEY,
 #   DATA_GOV_SG_API_KEY, MEDIA_BUCKET, GOOGLE_*/APPLE_* client ids, WEB_BASE_URL, CORS_ORIGINS
+#   HICOACH_REHEARSAL_DATABASE   the name of its own database. It is how the import knows this is
+#                                the rehearsal, where every contact is replaced. No other site has it.
 # The four addresses below carry no password; Rails takes it from HICOACH_DATABASE_PASSWORD.
 deploy_site() {
   step "The rehearsal site $SERVICE"
@@ -452,6 +461,7 @@ deploy_site() {
   urls="$urls|CACHE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cache"
   urls="$urls|QUEUE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_queue"
   urls="$urls|CABLE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cable"
+  urls="$urls|HICOACH_REHEARSAL_DATABASE=$V2_DATABASE"
   gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" \
     --image "$image" --args=./bin/rails,server --service-account "$RUN_SA" \
     --network "$NETWORK" --subnet "$SUBNET" --vpc-egress all-traffic \
@@ -463,8 +473,7 @@ deploy_site() {
   me=$(gcloud config get-value account 2> /dev/null)
   gcloud run services add-iam-policy-binding "$SERVICE" --project "$PROJECT" --region "$REGION" \
     --member="user:$me" --role=roles/run.invoker > /dev/null
-  # PLACEHOLDER (next pull requests): deploying this site from GitHub, and the step that replaces
-  # every email address and phone number after an import.
+  # PLACEHOLDER (next pull request): deploying this site from GitHub.
 }
 
 # ---- loading a copy ---------------------------------------------------------
