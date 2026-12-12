@@ -56,7 +56,7 @@ module Packages
     def call
       batch = @purchase.credit_batch
       return unless @purchase.paid? && @purchase.auto_renew && @purchase.renewed_at.nil?
-      return if Identity::Access.refused?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
+      return if Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
       return if batch.nil? || batch.expires_on < Credits.today(@now)
 
       left = batch.left_minutes

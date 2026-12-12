@@ -75,7 +75,7 @@ class CardHoldsJob < ApplicationJob
     due.includes(:payer).find_each do |lesson|
       next unless Payments::PlaceHold.due?(lesson, now) && lesson.payer.airwallex_customer_id
       # Got past the switching off: cancelled now as every lesson of that account was, not as a failed hold.
-      next SwitchedOff::Close.new(lesson.payer, now: now).call if Identity::Access.refused?(lesson.payer)
+      next if SwitchedOff.sweep(lesson.payer, now: now)
 
       lost = LostHold.payment_for(lesson)
       payment = try_hold(lesson, now, lost)

@@ -46,8 +46,16 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   transaction. No card of a switched-off account is held or charged: code that places a hold, takes
   a charge or renews something with the payer absent must ask `Identity::Access.check_payer!`
   first (it raises `Payments::AccountOff`, a `Payments::Unavailable`, so a job leaves it for its
-  next run). A new kind of booking that a switched-off account could be left holding must be
-  closed in `SwitchedOff::Close` and counted in `SwitchedOff::Booked`.
+  next run). `check_payer!` reads the account from the database at that moment
+  (`Identity::Access.refused_now?`); use that, not `refused?`, wherever the user in hand may have
+  been loaded a while ago. A job that meets something of a switched-off account calls
+  `SwitchedOff.sweep(user, now:)` and skips the record when it answers true. A list that gives
+  things out in turn (a waiting list) must pass a switched-off person over, not wait for them. A
+  new kind of booking that a switched-off account could be left holding must be closed in
+  `SwitchedOff::Close` and counted in `SwitchedOff::Booked`, with its coach in `Close#coach_ids`.
+  Locks: every coach's lock is taken before the login's row, and none after it. The student and the
+  coach read `SwitchedOff::LINE` ("HiCoach cancelled this lesson. Nothing is charged."), never whose
+  account; only the admin panel says "account switched off".
 
 ## Stack
 

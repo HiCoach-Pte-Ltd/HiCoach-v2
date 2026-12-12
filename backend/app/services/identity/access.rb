@@ -26,6 +26,11 @@ module Identity
 
     def self.refused?(user) = SHUT_BY.any? { user[_1].present? }
 
+    # The same, read from the database now: one small query, for where money is about to move or a
+    # job is about to act for the account. The user in hand may have been loaded before the account
+    # was switched off: a job loads its batch first, and a request has the user it signed in with.
+    def self.refused_now?(user) = SHUT_BY.map { User.where.not(_1 => nil) }.reduce(:or).exists?(id: user.id)
+
     # The user, or Refused. Call it only once the person has shown the account is theirs.
     def self.check!(user)
       raise Refused if refused?(user)
@@ -56,9 +61,10 @@ module Identity
 
     # No card of a shut account is held or charged (Joshua, 12 Dec 2026: "Charges should no longer be
     # possible"). Everything that holds a card or takes money while the payer is away asks here first:
-    # Payments::AccountOff while the payer's account is shut. Nothing for a lesson with no payer yet.
+    # Payments::AccountOff while the payer's account is shut, as the database has it now
+    # (refused_now?). Nothing for a lesson with no payer yet.
     def self.check_payer!(user)
-      raise Payments::AccountOff if user && refused?(user)
+      raise Payments::AccountOff if user && refused_now?(user)
     end
 
     # A new message or card in a chat, from side "coach" or "student": refused while the account on

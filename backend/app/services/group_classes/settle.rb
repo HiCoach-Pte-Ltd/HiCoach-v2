@@ -7,7 +7,8 @@ module GroupClasses
   # started it cancelled late, only they are charged (GiveUp). Safe to call again: a place already
   # charged or owed for is left alone. A place whose payer's account is switched off isn't charged
   # (Identity::Access.check_payer!): the others are, and the class is settled, that place with it,
-  # once the account is switched on again.
+  # once the account is switched on again. A place with nothing to pay has its hold let go whoever's
+  # account is off: letting a hold go is never a charge.
   class Settle
     def initialize(group_class, now:)
       @class = group_class
@@ -18,9 +19,8 @@ module GroupClasses
     # the next call carries on.
     def call
       places = @class.status == "cancelled" ? @class.places.late : @class.places.paid_for
-      off, open = places.where(monthly: false).includes(:payer).order(:created_at, :id).partition { Identity::Access.refused?(_1.payer) }
-      open.each { charge(_1) }
-      @class.update!(settled_at: @now) if off.all? { settled?(_1) }
+      waiting = places.where(monthly: false).includes(:payer).order(:created_at, :id).reject { finish(_1) }
+      @class.update!(settled_at: @now) if waiting.empty?
     end
 
     private
@@ -30,14 +30,21 @@ module GroupClasses
       place.payer.airwallex_customer_id.nil? || place.unpaid_charge.present? || place.card_payments.exists?(status: "charged")
     end
 
-    def charge(place)
-      return if settled?(place)
+    # True once nothing more is to do for the place; false for one that waits for its payer's account
+    # to be switched on again.
+    def finish(place)
+      return true if settled?(place)
 
       # Weather stopped it before anything was played.
-      return let_go(place) if Price.place_cents(place).zero?
+      if Price.place_cents(place).zero?
+        let_go(place)
+        return true
+      end
+      return false if Identity::Access.refused?(place.payer)
 
       payment = Payments::Charge.for(place, now: @now).call
       Payments::Unpaid.record_class(place, payment, now: @now) unless payment&.status == "charged"
+      true
     end
 
     def let_go(place) = place.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now).call }

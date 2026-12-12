@@ -20,10 +20,15 @@ module Admin
 
     def page = coach ? admin_coach_path(coach, anchor: "account") : admin_student_path(user, anchor: "account")
 
+    BUSY = "A booking on this account was being changed at the same moment, so nothing has changed. Try again.".freeze
+
     def act
       redirect_to page, notice: yield
     rescue Refused => e
       redirect_to page, alert: e.message
+    rescue ActiveRecord::Deadlocked, ActiveRecord::LockWaitTimeout
+      # The database stopped it to let the other change through; everything it did was undone.
+      redirect_to page, alert: BUSY
     end
   end
 end

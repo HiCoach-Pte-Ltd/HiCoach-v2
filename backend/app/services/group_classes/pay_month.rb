@@ -88,6 +88,7 @@ module GroupClasses
       refusal = why_gone(month, now) if month.joining
       refusal ||= NOT_SINGAPORE unless card_taken?(month, intent)
       # Switched off since they approved it: the hold is let go, as for a place that went meanwhile.
+      # The payer is as the database has them now: settle has just read the month again.
       refusal ||= Identity::Access::CODE if Identity::Access.refused?(month.payer)
       if refusal.nil?
         Payments.gateway.capture(month.intent_id, month.amount_cents)

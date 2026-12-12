@@ -76,6 +76,7 @@ module Packages
       self.class.settle(purchase, now: @now)
       return purchase if purchase.paid?
 
+      refuse_switched_off(purchase)
       refuse([ NOT_SINGAPORE, LINK_CLOSED ].include?(purchase.failure_code) ? purchase.failure_code : "payment_not_approved")
     end
 
@@ -118,7 +119,8 @@ module Packages
       still_open = link.nil? || (PackageLinks::Page.open?(link) && PackageLinks::Page.for_user?(link, purchase.payer))
       refusal = LINK_CLOSED unless still_open
       refusal ||= NOT_SINGAPORE unless card_taken?(purchase, intent)
-      # Switched off since they approved it: no card of a switched-off account is charged.
+      # Switched off since they approved it: no card of a switched-off account is charged. The payer
+      # is as the database has them now: settle has just read the purchase again.
       refusal ||= Identity::Access::CODE if Identity::Access.refused?(purchase.payer)
       if refusal
         purchase.update!(status: "failed", failure_code: refusal)
@@ -203,6 +205,7 @@ module Packages
         self.class.settle(purchase, now: @now)
         return purchase if purchase.paid?
 
+        refuse_switched_off(purchase)
         refuse(purchase.failure_code == LINK_CLOSED ? LINK_CLOSED : "package_card_declined")
       end
       give_up(purchase, hold.status == "needs_action" ? "needs_approval" : hold.failure_code.presence || "declined")
@@ -227,6 +230,14 @@ module Packages
 
     def refuse(code)
       raise ::Requests::Refused.new(code, Copy.refusal(code))
+    end
+
+    # The account was switched off while the payment was being made: nothing was taken, and the words
+    # say why, not that the card was declined.
+    def refuse_switched_off(purchase)
+      return unless purchase.failure_code == Identity::Access::CODE
+
+      raise ::Requests::Refused.new(Identity::Access::CODE, Identity::Access::SWITCHED_OFF)
     end
   end
 end

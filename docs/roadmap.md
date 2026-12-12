@@ -82,12 +82,21 @@ Smaller, found while building:
 - Fixed 12 Dec: a chat connection ticket or a Google Calendar connect note made before an account was
   switched off worked again if staff switched the account on inside its 1 or 15 minutes. Each now carries
   the sign-in it was made in, which switching off ends.
-- A lesson or a class place whose card is already held, and that the switching off missed, is not cancelled
-  by the 5-minute jobs. It is only never charged while the account is off. Switching off closes everything
-  in one step, so this needs a lesson made for a switched-off account by some other route. Found 12 Dec.
-- One test fails when it runs alone (`test/integration/api/v1/live_test.rb`, "a signal that can't be sent
-  doesn't lose the message": "A rack application must be specified"). It passes in the whole suite. Found
-  12 Dec, not caused by the switched-off work.
+- A lesson or a class place that the switching off missed is cancelled by the 5-minute jobs only when a
+  card hold falls due for it. One whose card is already held, or that is paid with credit, stays booked. Its
+  card is never charged while the account is off. A booking request that got past is not accepted by anyone
+  and lapses as usual. Switching off closes everything in one step, and once more just after, so this needs
+  a booking that goes through at the very moment of switching off, or a lesson made for a switched-off
+  account by some other route. Found 12 Dec.
+- Fixed 12 Dec: a lesson whose hold had run out at Airwallex, with Airwallex's message never arriving, could
+  never be charged. Every run failed, the lesson stayed confirmed and the coach was never paid. This could
+  happen to a lesson that waited on a no-show report, or on an account that was switched off. When the money
+  can't be taken from a hold, HiCoach now asks Airwallex whether the hold is still there, and if it is gone
+  tries the saved card afresh or records the lesson as unpaid.
+- Fixed 12 Dec: one test failed when it ran alone (`test/integration/api/v1/live_test.rb`, "a signal that
+  can't be sent doesn't lose the message"). It now makes its chat before the live server is swapped out.
+- Fixed 12 Dec: the import's test that no email is sent failed now and then, when a package renewal test
+  had run before it in the same process and left its email behind. It now starts with no emails kept.
 - Fixed 12 Dec: some tests failed once the real date passed the sample time of 12 Dec 2026, 8:45 am, which turned GitHub's Tests check red on main. They now set their own time, and the whole suite was run with the clock moved back and forward.
 
 ### To build: changes already decided
@@ -197,9 +206,14 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - No holds or charges for a switched-off account, 12 Dec 2026 (Joshua decided the rule; each line below is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "Accounts that are switched off"):
   - Switching off cancels every lesson of the account that hasn't started, ends its weekly lessons, closes requests, lesson links and requests to move a lesson that were waiting, gives up its class places and stops its packages renewing. For a coach, the same on the coach's side.
   - Nothing is charged for any of it, inside the cancellation window too. Holds are let go, reserved credit goes back with its expiry, and there is no new credit, no penalty point and no strike against a weekly lesson.
-  - The cancellation has its own reason, `account_switched_off`, with its own words on every screen that shows a reason. A student is not told that it was their coach's account: they read "Daniel isn't taking bookings on HiCoach right now".
+  - The cancellation has its own reason, `account_switched_off`. The student and the coach read one line in every case: "HiCoach cancelled this lesson. Nothing is charged." It never says whose account was switched off. Staff read "Account switched off" in the admin panel. This replaces the first words, which named the account to the coach and said "the account" to the student, who could take it as their own.
   - The other side gets one notice in the app for each lesson and one for each weekly lesson. No email, WhatsApp or push.
   - A lesson already taught and not yet charged is not charged while the account is off. Staff see it on the "Account" section with its amount and have no "charge now" button. Switched on again, it is charged within 5 minutes by the usual rules.
+  - The coach of such a lesson is paid when the student is charged, so the coach waits while the account stays off. Staff can't pay the coach for it yet: that is the first thing under "Next, in order".
+  - A hold that ran out while the account was off: when the money can't be taken from a hold, HiCoach asks Airwallex whether it is still there. If it is gone, the saved card is tried afresh, and a card that says no, or no card, leaves the lesson recorded as unpaid. The other choice was to ask only when an account is switched on again; asking at every failed charge also covers a lesson that waited on a no-show report.
+  - A request to move a lesson that was waiting is closed as taken back, so it doesn't count as missed by the coach in staff's response times.
+  - Someone on a class's waiting list whose account is switched off is taken off the list when their turn comes, told nothing, and the next in line gets the place.
+  - Switching off is all or nothing, and closes a lesson that breaks a newer rule (one moved from v1) all the same. When the database stops it for a booking changed at the same moment, staff are asked to try again.
   - The code that holds, charges, renews a package or takes a month of a class refuses a switched-off account by itself. A lesson that got past the switching off is cancelled the same way when its hold falls due, not as a failed hold.
   - Before staff confirm, the "Account" section says in counts what switching off cancels.
   - Switching on again brings nothing back.
@@ -209,7 +223,7 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - A group class that ends with a switched-off student's place charges the others and waits for that place.
   - A package or a month of a class whose payment the bank approved after the account was switched off is not taken.
   - A student can't ask a switched-off coach to move a lesson or for another time for a skipped week, and a coach can't propose a new time to a switched-off student.
-  - Lost lessons count these under a reason of their own, "Account switched off", for the coach.
+  - Lost lessons count these under a reason of their own for the coach, which reads "Cancelled by HiCoach".
   - The import leaves out the upcoming lessons and weekly lessons of an account it writes switched off, and counts them. The other choice was to bring them in already cancelled.
 - 12 Dec 2026: when two live v1 accounts have the same email apart from capital letters, neither is moved until a person has settled it in v1.
 - 12 Dec 2026: a v1 account whose email v2 already has (a staff member who signed in to v2 before the import and is also a v1 coach) is joined to that login and counted. Nothing on the login is changed; later pieces attach the coach profile, credit and lessons to it.
@@ -265,8 +279,10 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   clicked through in headless Chrome on the developer's machine. The 5-minute jobs were only run in tests.
   Nothing has been tried in Airwallex's test environment: a hold let go, and a kept hold taken after the
   account is switched on again. A hold kept for more than about 7 days may have been dropped by the bank.
-  The charge then follows the rules there already are for a lost hold, and that has not been tried for
-  an account switched on again.
+  HiCoach then asks Airwallex and tries the saved card afresh. That rests on two things not yet seen in
+  Airwallex's test environment: that taking money from a dropped hold is refused, and that Airwallex then
+  shows the payment as cancelled. Try both there before launch. Switching off at the same moment as a
+  booking was tried with three database connections in the tests, not with real traffic.
 - A code sent to one of Apple's private addresses relies on Apple passing HiCoach's email on. Apple only
   does that for a sending address registered with it (Apple Developer, "Sign in with Apple for Email
   Communication"). Check that hicoach.app's sending address is registered before the cutover, and try one.
@@ -280,9 +296,12 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 ## Next, in order
 
-1. The student app, A5 to A10, one piece at a time, each on Joshua's go-ahead.
-2. Before A5 (the card): a Codemagic test build on Joshua's phone, so the card can be tried on a real phone.
-3. The order decided on 7 Dec 2026 for the slices that are left: 8 (notifications), 9 (Apple Calendar), then
+1. Staff can pay the coach for a lesson listed as taught and not charged on a switched-off account, with
+   the "HiCoach covers the coach" action the admin panel already has for an unpaid lesson. Until then a
+   coach who taught waits for as long as the student's account stays off.
+2. The student app, A5 to A10, one piece at a time, each on Joshua's go-ahead.
+3. Before A5 (the card): a Codemagic test build on Joshua's phone, so the card can be tried on a real phone.
+4. The order decided on 7 Dec 2026 for the slices that are left: 8 (notifications), 9 (Apple Calendar), then
    11 (find a coach) and 15 (the move from v1). The fixes and the two group class changes above don't depend
    on any of these and can be done at any time.
 

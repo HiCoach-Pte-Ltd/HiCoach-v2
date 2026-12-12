@@ -12,6 +12,10 @@
 #   A lesson whose student says the coach didn't show up waits until that is settled (NoShowReport).
 # - A cancelled lesson whose cancellation is charged (weather, or the student cancelling inside the
 #   coach's window) is charged from its hold.
+# - A hold that turns out to be gone at Airwallex, its message never having arrived (a lesson that
+#   waited on a no-show report, or on an account that was switched off), is recorded as let go and
+#   the saved card is tried afresh (Payments::Charge). If that fails, or no card is left, the lesson
+#   or the late cancellation is recorded as unpaid.
 # - One charged with no hold, because the hold was lost close to the lesson (LostHold), has the card
 #   tried then, and is recorded as unpaid if that fails.
 # - An unpaid lesson whose late payment got as far as the hold (Airwallex stopped answering before
@@ -52,7 +56,9 @@ class CardChargesJob < ApplicationJob
     held.includes(lesson: :cancellation).find_each do |payment|
       next unless payment.lesson.cancellation&.charged?
 
-      Payments::Charge.new(payment.lesson, now: now).call
+      # Not charged only when the hold turned out to be gone at Airwallex and the card couldn't be
+      # held again: then it is owed, as a lesson's is.
+      owe(payment.lesson, Payments::Charge.new(payment.lesson, now: now).call, now)
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: cancellation of lesson #{payment.lesson_id} not charged yet: #{e.message}")
     end

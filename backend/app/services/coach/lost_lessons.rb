@@ -9,7 +9,8 @@ module Coach
   #   holiday   a holiday of the student's
   #   coach     the coach cancelled, left a week out, was on holiday or didn't show up
   #   card      the student's card couldn't be held
-  #   account   an account was switched off, the student's or the coach's own (SwitchedOff)
+  #   account   HiCoach cancelled it: an account was switched off, the student's or the coach's own
+  #             (SwitchedOff). The words don't say so: "Cancelled by HiCoach".
   #   waived    the part of a late cancellation the coach gave back
   #
   # Not losses: a request or a lesson link that was never confirmed, and a late cancellation that was
@@ -17,7 +18,7 @@ module Coach
   class LostLessons
     REASONS = { "weather" => "Weather", "student" => "Student cancelled in time", "holiday" => "Student's holiday",
                 "coach" => "You cancelled or were away", "card" => "Card couldn't be held",
-                "account" => "Account switched off",
+                "account" => SwitchedOff::SHORT,
                 "waived" => "Late cancellation you waived" }.freeze
     # Cancellation reasons of a booking that was never agreed.
     NEVER_BOOKED = %w[no_answer_from_coach no_answer_from_student another_booking_accepted request_withdrawn link_declined].freeze

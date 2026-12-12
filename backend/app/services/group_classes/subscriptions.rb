@@ -82,7 +82,7 @@ module GroupClasses
       to_open.each { |member| open(member) }
       ClassMonth.where(status: "starting", joining: false).includes(:payer).find_each do |month|
         # Got past the switching off: they leave the class now, as they would have then.
-        next SwitchedOff::Close.new(month.payer, now: @now).call if Identity::Access.refused?(month.payer)
+        next if SwitchedOff.sweep(month.payer, now: @now)
 
         trying("month #{month.id} not charged for yet") { PayMonth.new(month, now: @now).call }
         tell_unpaid(month) if month.status == "unpaid"

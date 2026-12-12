@@ -282,10 +282,7 @@ module Student
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
       when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. Nothing is charged."
-      when SwitchedOff::REASON
-        # While the coach's account is the one that is off, the student is told no more than anywhere else.
-        why = Identity::Access.bookable?(coach) ? "the account was switched off" : "#{coach_first_name} isn't taking bookings on HiCoach right now"
-        "This lesson was cancelled on #{on} because #{why}. Nothing is charged."
+      when SwitchedOff::REASON then SwitchedOff::LINE
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
         [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",

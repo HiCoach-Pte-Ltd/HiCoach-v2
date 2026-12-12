@@ -85,6 +85,18 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_not AccountSwitch.exists?
   end
 
+  test "a switch the database stopped for another change asks staff to try again, and changes nothing" do
+    sign_in_staff
+    [ ActiveRecord::Deadlocked, ActiveRecord::LockWaitTimeout ].each do |stopped|
+      Admin::AccountSwitches.stub(:off, ->(*, **) { raise stopped, "stopped" }) do
+        post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
+      end
+      assert_redirected_to admin_student_path(lisa, anchor: "account")
+      assert_equal "A booking on this account was being changed at the same moment, so nothing has changed. Try again.", flash[:alert]
+      assert_not off?(lisa)
+    end
+  end
+
   test "staff can't switch off their own account, and their own page offers no button" do
     sam = sign_in_staff
     CoachProfile.create!(user: sam, slug: "sam-staff")

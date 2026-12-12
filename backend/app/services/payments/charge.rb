@@ -40,13 +40,22 @@ module Payments
     # can't be reached; nothing is recorded and the next call tries again. So it is for a payer whose
     # account is switched off (AccountOff): nothing is taken, not from a hold placed earlier either,
     # until the account is switched on again.
+    #
+    # A hold HiCoach has on record may be gone at Airwallex with its message never having arrived
+    # (most cards drop a hold after 7 days: a lesson waiting on a no-show report, or on an account
+    # that was switched off). So when the money can't be taken from it, Airwallex is asked what the
+    # hold is now (Sync). If it is gone, it is recorded as let go and the saved card is tried afresh,
+    # as for a lesson that reached its charge with no hold. With no card left to try, the hold that
+    # was lost is what is returned, so the caller records the lesson as unpaid.
     def call
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
-      payment = @lesson.card_payments.find_by(status: "held") || hold_now
-      return payment unless payment&.held?
+      lost = @lesson.card_payments.find_by(status: "held")
+      return lost if lost && take(lost)
 
-      take(payment)
+      payment = hold_now || lost
+      take(payment) if payment&.held?
+      payment
     end
 
     private
@@ -54,18 +63,25 @@ module Payments
     def amount = @amount ||= Lessons::Payment.new(@lesson, now: @now).card_cents
     def hold_now = PlaceHold.new(@lesson, now: @now).call
 
+    # False when Airwallex no longer has the hold: nothing was taken and it is recorded as let go.
     def take(payment)
       Identity::Access.check_payer!(payment.payer)
       payment.with_lock do
-        next payment unless payment.held?
+        next unless payment.held?
 
         cents = [ amount, payment.amount_cents ].min
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
         self.class.earn(@lesson, cents, now: @now) unless @lesson.reload_unpaid_charge&.covered?
-        payment
       end
+      true
+    rescue AccountOff
+      raise
+    rescue Unavailable
+      raise if Sync.new(payment, now: @now).call.held?
+
+      false
     end
   end
 end

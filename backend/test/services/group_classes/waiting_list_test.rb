@@ -149,6 +149,28 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  # Joshua, 12 Dec 2026: no card of a switched-off account is held. One still in line (it got past the
+  # switching off) mustn't keep the place from everyone behind them.
+  test "someone whose account is switched off is passed over with nothing held or said, and the next in line has the place" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      queue_up(group_class, :nina, at: now + 2.minutes)
+      users(:lisa).update_columns(switched_off_at: now + 3.minutes)
+
+      at = now + 1.hour
+      leave(group_class, :marcus, at: at)
+      give(group_class, at: at)
+
+      assert in_class?(group_class, :nina)
+      assert_not in_class?(group_class, :lisa)
+      assert_equal [ "left", "given" ], [ wait_of(:lisa).status, wait_of(:nina).status ]
+      assert_empty Notification.where(user: users(:lisa))
+      assert_empty CardPayment.where(payer: users(:lisa))
+      assert_equal [ users(:nina) ], CardPayment.where(status: "held", created_at: at..).map(&:payer)
+    end
+  end
+
   test "a declined card gives up the place, which is then there for anyone" do
     with_payments do |fake|
       group_class = full_class

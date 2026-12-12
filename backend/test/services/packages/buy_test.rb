@@ -122,5 +122,34 @@ module Packages
         assert_equal [ "failed", "account_switched_off" ], PackagePurchase.sole.attributes.values_at("status", "failure_code")
       end
     end
+
+    # The buyer was signed in before the account was switched off, so the request still has them as on.
+    def switched_off_since_sign_in = User.where(id: sarah.id).update_all(switched_off_at: now)
+
+    test "a buy refused because the account was switched off says so, and doesn't blame the card" do
+      give_card(sarah)
+      with_payments do |fake|
+        sarah.reload
+        switched_off_since_sign_in
+        error = assert_raises(Requests::Refused) { buy.call }
+        assert_equal [ "account_switched_off", Identity::Access::SWITCHED_OFF ], [ error.code, error.message ]
+        assert_empty fake.captured
+        assert_empty fake.held
+        assert_empty credit
+      end
+    end
+
+    test "the form's payment refused because the account was switched off says so too" do
+      with_payments do |fake|
+        intent_id = buy.start[:intent_id]
+        fake.approve(intent_id)
+        switched_off_since_sign_in
+
+        error = assert_raises(Requests::Refused) { buy.finish(intent_id) }
+        assert_equal [ "account_switched_off", Identity::Access::SWITCHED_OFF ], [ error.code, error.message ]
+        assert_equal [ [ intent_id ], [] ], [ fake.released, fake.captured ]
+        assert_empty credit
+      end
+    end
   end
 end

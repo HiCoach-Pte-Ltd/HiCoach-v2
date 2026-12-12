@@ -39,12 +39,12 @@ class SwitchedOffTest < ActiveJob::TestCase
   def state(lesson) = [ lesson.reload.status, lesson.cancellation&.reason ]
   def off = [ "cancelled", "account_switched_off" ]
 
-  def make_class(**overrides)
-    CoachSport.find_or_create_by!(coach_profile: coach, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+  def make_class(by: coach, **overrides)
+    CoachSport.find_or_create_by!(coach_profile: by, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre",
                capacity: 4, min_students: 1, title: "Beginners' clinic",
                rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } } }.merge(overrides)
-    GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: Time.current).call
+    GroupClasses::Create.new(by, ActionController::Parameters.new(params), now: Time.current).call
   end
 
   def join(group_class, user, **more) = GroupClasses::Join.new(group_class, users(user), now: Time.current, myself: true, **more).call
@@ -157,8 +157,11 @@ class SwitchedOffTest < ActiveJob::TestCase
     assert_equal off, state(lessons(:marcus_today))
 
     move = reschedule_requests(:alex_moves_sunday)
-    switch_off(users(:alex))
-    assert_equal "lapsed", move.reload.status
+    missed = -> { Admin::ResponseTimes.new(now: Time.current).overall[:moves].missed }
+    assert_no_difference missed do
+      switch_off(users(:alex))
+    end
+    assert_equal "withdrawn", move.reload.status, "nobody failed to answer it"
     assert_equal off, state(lessons(:alex_next_sunday))
   end
 
@@ -253,6 +256,7 @@ class SwitchedOffTest < ActiveJob::TestCase
       assert_equal [ off ], upcoming.map { state(_1) }.uniq
       assert_empty RecurringSeries.where(coach_profile: coach, status: %w[active waiting_for_coach waiting_for_student])
       assert_equal [ "cancelled", "account_switched_off" ], [ group_class.reload.status, group_class.cancelled_reason ]
+      assert_equal "HiCoach cancelled this class. Nobody is charged.", GroupClasses::Details.call(group_class, now: Time.current)[:cancelled_line]
       assert_not purchase.reload.auto_renew, "his students' packages don't renew with him"
       assert_empty PenaltyPoint.where(coach_profile: coach, lesson: upcoming)
       assert_empty PenaltyPoint.where(group_class: group_class)
@@ -309,6 +313,107 @@ class SwitchedOffTest < ActiveJob::TestCase
       assert_equal "completed", lesson.reload.status
       assert_equal 1, CoachEarning.where(lesson: lesson).count
       assert_empty SwitchedOff.not_charged(sarah, now: Time.current)
+    end
+  end
+
+  # The hold of a lesson taught on Sat 12 Dec runs out at Airwallex while the account is off, and
+  # Airwallex's message about it never arrives. The account is switched on again on Sun 20 Dec.
+  def taught_then_hold_runs_out(fake)
+    lesson = lesson_for(starts_at: t("2026-12-12 10:00"))
+    run_jobs
+    travel_to t("2026-12-12 11:02")
+    switch_off(sarah)
+    run_jobs
+    fake.intent_becomes(lesson.card_payments.sole.intent_id, "CANCELLED")
+    run_jobs(t("2026-12-19 11:00"))
+    assert_equal [ "confirmed", [ "held" ] ], [ lesson.reload.status, lesson.card_payments.pluck(:status) ]
+    travel_to t("2026-12-20 11:00")
+    lesson
+  end
+
+  test "a hold that ran out while the account was off: once it is on again the saved card is charged afresh and the coach is paid" do
+    give_card(sarah)
+    with_payments do |fake|
+      lesson = taught_then_hold_runs_out(fake)
+      switch_on(sarah)
+      run_jobs(t("2026-12-20 11:05"))
+
+      assert_equal "completed", lesson.reload.status
+      assert_equal %w[released charged], lesson.card_payments.order(:created_at).pluck(:status)
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_empty fake.held
+      assert_equal 1, CoachEarning.where(lesson: lesson).count
+      assert_empty UnpaidCharge.where(lesson: lesson)
+      assert_empty SwitchedOff.not_charged(sarah, now: Time.current)
+    end
+  end
+
+  test "a hold that ran out while the account was off, and a card that then says no: the lesson is recorded unpaid, not left waiting" do
+    give_card(sarah)
+    with_payments do |fake|
+      lesson = taught_then_hold_runs_out(fake)
+      switch_on(sarah)
+      fake.decline_with = "issuer_declined"
+      run_jobs(t("2026-12-20 11:05"))
+
+      assert_equal "completed", lesson.reload.status
+      assert_equal %w[released failed], lesson.card_payments.order(:created_at).pluck(:status)
+      assert_empty fake.captured
+      assert_equal [ 8000 ], UnpaidCharge.where(lesson: lesson).pluck(:amount_cents)
+      assert_empty CoachEarning.where(lesson: lesson)
+    end
+  end
+
+  test "a hold that ran out, and no card left to try: the lesson is recorded unpaid" do
+    card = give_card(sarah)
+    with_payments do |fake|
+      lesson = taught_then_hold_runs_out(fake)
+      card.update!(status: "disabled")
+      switch_on(sarah)
+      run_jobs(t("2026-12-20 11:05"))
+
+      assert_equal [ "completed", [ "released" ] ], [ lesson.reload.status, lesson.card_payments.pluck(:status) ]
+      assert_equal [ 8000 ], UnpaidCharge.where(lesson: lesson).pluck(:amount_cents)
+      assert_empty fake.captured
+    end
+  end
+
+  test "a late cancellation whose hold ran out while the account was off is charged afresh, or recorded unpaid when the card says no" do
+    give_card(sarah)
+    lessons = [ t("2026-12-13 07:00"), t("2026-12-13 08:00") ].map { lesson_for(starts_at: _1, location_name: "Kallang Tennis Centre") }
+    with_payments do |fake|
+      run_jobs
+      lessons.each { Lessons::CancelByStudent.new(sarah, _1, scope: "this_lesson", now: Time.current).call }
+      only_mark_off(sarah)
+      lessons.each { fake.intent_becomes(_1.card_payments.sole.intent_id, "CANCELLED") }
+      run_jobs(t("2026-12-20 11:00"))
+      assert_equal [ [ "held" ], [ "held" ] ], lessons.map { _1.card_payments.pluck(:status) }
+
+      switch_on(sarah)
+      first, second = lessons
+      Payments::Charge.new(first, now: Time.current).call
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+
+      fake.decline_with = "issuer_declined"
+      run_jobs(t("2026-12-20 11:05"))
+      assert_equal [ 8000 ], fake.captured.map(&:last), "the first isn't charged twice"
+      assert_equal %w[released failed], second.card_payments.order(:created_at).pluck(:status)
+      assert_equal [ [ second.id, 8000 ] ], UnpaidCharge.where(lesson: lessons).pluck(:lesson_id, :amount_cents)
+    end
+  end
+
+  test "a hold that ran out isn't asked about while the account is off, and Airwallex not answering leaves the lesson for the next run" do
+    give_card(sarah)
+    with_payments do |fake|
+      lesson = taught_then_hold_runs_out(fake)
+      switch_on(sarah)
+      fake.down = true
+      run_jobs(t("2026-12-20 11:05"))
+      assert_equal [ "confirmed", [ "held" ] ], [ lesson.reload.status, lesson.card_payments.pluck(:status) ]
+
+      fake.down = false
+      run_jobs(t("2026-12-20 11:10"))
+      assert_equal [ "completed", [ 8000 ] ], [ lesson.reload.status, fake.captured.map(&:last) ]
     end
   end
 
@@ -469,6 +574,135 @@ class SwitchedOffTest < ActiveJob::TestCase
     end
   end
 
+  # A job loads its batch, and a request its signed-in user, before the account is switched off.
+  test "a payer loaded before the account was switched off gets no hold: the switch is read afresh where money moves" do
+    give_card(sarah)
+    lesson = lesson_for
+    loaded = Lesson.includes(:payer).find(lesson.id)
+    with_payments do |fake|
+      switch_off(User.find(sarah.id))
+      assert_not Identity::Access.refused?(loaded.payer), "the copy in hand is from before"
+
+      assert_raises(Payments::AccountOff) { Payments::PlaceHold.new(loaded, now: Time.current).call }
+      assert_empty fake.held
+      assert_empty CardPayment.where(lesson: lesson)
+    end
+  end
+
+  test "a package loaded before its payer was switched off isn't bought again" do
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    give_card(sarah)
+    with_payments do |fake|
+      Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), sarah, now: Time.current, auto_renew: true).call
+      fake.captured.clear
+      book(3, 3, 3)
+      loaded = PackagePurchase.includes(:payer).sole
+      User.where(id: sarah.id).update_all(switched_off_at: Time.current)
+      # The last hour is booked: what buys the package again.
+      lesson_for(starts_at: t("2026-12-17 09:00"))
+
+      Packages::Renew.new(loaded, now: Time.current).call
+      assert_equal [ loaded ], PackagePurchase.all.to_a
+      assert_empty fake.captured
+    end
+  end
+
+  test "the jobs' safety net reads the switch afresh too, and leaves an account that is on alone" do
+    lesson = lesson_for
+    stale = User.find(sarah.id)
+    User.where(id: sarah.id).update_all(switched_off_at: Time.current)
+
+    assert SwitchedOff.sweep(stale, now: Time.current)
+    assert_equal off, state(lesson)
+
+    other = lesson_for(:james_wu)
+    assert_not SwitchedOff.sweep(users(:james_wu), now: Time.current)
+    assert_equal "confirmed", other.reload.status
+  end
+
+  test "an account that can't be closed is reported and doesn't stop the job for the others" do
+    [ sarah, users(:james_wu) ].each { give_card(_1) }
+    stuck = lesson_for
+    other = lesson_for(:james_wu)
+    with_payments do |fake|
+      # Sarah's lesson already has a cancellation though it is confirmed, so closing her account fails.
+      Cancellation.create!(lesson: stuck, reason: "coach", inside_window: false, cancelled_at: Time.current)
+      [ sarah, users(:james_wu) ].each { only_mark_off(_1) }
+
+      assert_error_reported(ActiveRecord::RecordInvalid) { run_jobs }
+      assert_equal off, state(other)
+      assert_equal "confirmed", stuck.reload.status
+      assert_empty fake.held
+    end
+  end
+
+  test "switching off is all or nothing: when something the account has can't be closed, the account stays on" do
+    stuck = lesson_for
+    other = lesson_for(starts_at: t("2026-12-16 10:00"))
+    Cancellation.create!(lesson: stuck, reason: "coach", inside_window: false, cancelled_at: Time.current)
+
+    assert_raises(ActiveRecord::RecordInvalid) { switch_off(sarah) }
+    assert_not Identity::Access.refused_now?(sarah)
+    assert_equal "confirmed", other.reload.status
+    assert_empty AccountSwitch.where(user: sarah)
+  end
+
+  test "a lesson that breaks a newer rule, as one moved from v1 might, is cancelled all the same" do
+    lesson = lesson_for
+    lesson.update_columns(weather_step_minutes: 7)
+    weekly = recurring_series(:sarah_koh_wednesdays)
+    weekly.update_columns(weather_step_minutes: 7)
+    assert_not lesson.reload.valid?
+    assert_not weekly.reload.valid?
+
+    switch_off(sarah)
+    assert_equal off, state(lesson)
+    assert_equal "cancelled", weekly.reload.status
+  end
+
+  test "someone only on a coach's waiting list is taken off it: that coach is locked with the others" do
+    theirs = make_class(by: coach_profiles(:mei), starts_at: "2026-12-21T08:00:00+08:00")
+    wait = GroupClassWait.create!(group_class: theirs, learner: learners(:sarah_koh), payer: sarah)
+
+    switch_off(sarah)
+    assert_equal "left", wait.reload.status
+  end
+
+  # Chloe has a login of her own, and her mother Lisa pays. Chloe's login is switched off; Lisa's isn't.
+  test "a learner's own login is switched off while the parent pays: the learner's lessons are cancelled and the parent is never charged for them" do
+    lisa = users(:lisa)
+    chloe = User.create!(email: "chloe.moh@example.sg", name: "Chloe Moh", password: "correct-horse", roles: [ "student" ])
+    learners(:chloe).update!(user: chloe)
+    give_card(lisa)
+    taught = lesson_for(:chloe, payer: lisa, starts_at: t("2026-12-12 09:00"))
+    upcoming = lesson_for(:chloe, payer: lisa, starts_at: t("2026-12-15 10:00"))
+    weekly = recurring_series(:chloe_saturdays)
+    with_payments do |fake|
+      run_jobs
+      assert_equal [ 8000, 8000 ], fake.held.map(&:last)
+
+      travel_to t("2026-12-12 10:02")
+      switch_off(chloe)
+      assert_equal off, state(upcoming)
+      assert_equal "cancelled", weekly.reload.status
+      assert_empty weekly.lessons.where(status: Lesson::OPEN_STATUSES).where("starts_at > ?", Time.current)
+      assert_equal "confirmed", taught.reload.status, "it has been taught"
+      assert_not Identity::Access.refused?(lisa.reload)
+      assert_equal [ [ upcoming.id, nil ], [ nil, weekly.id ] ].to_set, told(lisa).map { [ _1.lesson_id, _1.recurring_series_id ] }.to_set
+      assert_empty Notification.where(user: chloe)
+
+      # Lisa's account is on, so the lesson Chloe was taught is charged to her as usual. The cancelled
+      # ones never are: the hold is let go, and nothing is taken when they would have ended.
+      run_jobs(t("2026-12-12 10:05"))
+      assert_equal [ [ taught.card_payments.sole.intent_id, 8000 ] ], fake.captured
+      assert_empty fake.held
+      run_jobs(t("2027-01-05 09:00"))
+      assert_equal 1, fake.captured.size
+      assert_empty UnpaidCharge.where(lesson: [ upcoming, *weekly.lessons ])
+      assert_empty CoachEarning.where(lesson: [ upcoming, *weekly.lessons ]).where(earned_at: t("2026-12-12 10:02")..)
+    end
+  end
+
   test "switching off twice is refused and tells nobody again; closing again changes nothing" do
     lesson = lesson_for
     switch_off(sarah)
@@ -495,25 +729,28 @@ class SwitchedOffTest < ActiveJob::TestCase
     lesson = lessons(:sarah_chen_dec_17)
     switch_off(chen)
 
-    details = Coach::LessonDetails.new(coach, lesson.reload, now: Time.current).call[:cancellation]
-    assert_equal [ "Sarah's account is switched off. Nothing is charged.", nil ], details.values_at(:reason_line, :cancelled_by)
+    # The coach and the student read one line, which never says whose account; staff read why.
+    line = "HiCoach cancelled this lesson. Nothing is charged."
+    coach_reads = -> { Coach::LessonDetails.new(coach, lesson.reload, now: Time.current).call[:cancellation].values_at(:reason_line, :cancelled_by) }
+    assert_equal [ line, nil ], coach_reads.call
     step = Admin::LessonTimeline.new(lesson).rows.last
     assert_equal [ "Cancelled because the account was switched off. Nothing is charged.", "HiCoach" ], [ step.what, step.who ]
     history = Coach::StudentHistory.new(coach, learners(:sarah_chen).id, page: 1).call[:lessons].find { _1[:id] == lesson.id }
-    assert_equal "Cancelled, account switched off", history[:outcome]
+    assert_equal "Cancelled by HiCoach", history[:outcome]
     lost = Coach::LostLessons.new(coach, range: t("2026-12-01 00:00")...t("2027-01-01 00:00"))
     assert_equal [ "account", "account" ], lost.call.select { _1.lesson_id.in?(recurring_series(:sarah_chen_thursdays).lesson_ids) }.map(&:reason)
-    assert_equal "Account switched off", Coach::LostLessons::REASONS.fetch("account")
+    assert_equal "Cancelled by HiCoach", Coach::LostLessons::REASONS.fetch("account")
 
+    # The same once the account is on again, when the student can read it.
     switch_on(chen)
-    assert_equal "This lesson was cancelled on Sat 12 Dec because the account was switched off. Nothing is charged.",
-                 Student::LessonPage.new(lesson.reload, chen.reload, now: Time.current).intro
-    assert_equal "The account was switched off. Nothing is charged.",
-                 Coach::LessonDetails.new(coach, lesson.reload, now: Time.current).call.dig(:cancellation, :reason_line)
+    assert_equal line, Student::LessonPage.new(lesson.reload, chen.reload, now: Time.current).intro
+    assert_equal [ line, nil ], coach_reads.call
 
-    # A student isn't told that their coach's account was switched off.
+    # And for a student whose coach's account was the one switched off, while it is off and after.
     switch_off(daniel)
-    assert_equal "This lesson was cancelled on Sat 12 Dec because Daniel isn't taking bookings on HiCoach right now. Nothing is charged.",
-                 Student::LessonPage.new(lessons(:chloe_dec_19), users(:lisa), now: Time.current).intro
+    lisa_reads = -> { Student::LessonPage.new(lessons(:chloe_dec_19).reload, users(:lisa), now: Time.current).intro }
+    assert_equal line, lisa_reads.call
+    switch_on(daniel)
+    assert_equal line, lisa_reads.call
   end
 end

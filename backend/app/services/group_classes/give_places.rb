@@ -14,6 +14,10 @@ module GroupClasses
   # (ClassPaymentsJob); past that deadline it goes to the next in line. A later class is held by
   # ClassPaymentsJob as usual, and a card declined then opens the place for the next in line.
   #
+  # Someone whose account is switched off is off the list, as when it was switched off
+  # (SwitchedOff::Close), and the next in line gets the place. They are told nothing, and their card
+  # isn't tried.
+  #
   # Someone given a place can give it up free for FREE_FOR, however close the class is.
   class GivePlaces
     FREE_FOR = 1.hour
@@ -55,6 +59,7 @@ module GroupClasses
     def start
       offer = next_offer
       return unless offer
+      return pass_over(offer) if [ offer.wait.payer, offer.wait.learner.user ].compact.uniq.any? { Identity::Access.refused?(_1) }
       return miss(offer, "no_card") if Payments.on? && !offer.wait.payer.usable_card(@now.in_time_zone.to_date)
       return miss(offer, "owed") if Payments.on? && UnpaidCharge.owing_by?(offer.wait.payer)
 
@@ -189,6 +194,12 @@ module GroupClasses
                     data: about(offer).except(:learner_name, :coach_name, :wait_id)
                                       .merge(learner_names: [ wait.learner.name ], payer_name: wait.payer.name, waiting_list: true,
                                              joined: group_class.joined, capacity: group_class.capacity))
+    end
+
+    # Off the list with nothing said: their account is switched off. The next in line is tried.
+    def pass_over(offer)
+      GroupClassWait.where(id: offer.wait.id).finish!("left", now: @now)
+      :missed
     end
 
     # Off the list, and told why; the next in line is tried.
