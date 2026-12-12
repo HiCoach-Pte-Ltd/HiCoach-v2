@@ -56,8 +56,13 @@ module Coach
     def held_cents = [ held.amount_cents, @payment.card_cents ].min
 
     # A confirmed lesson: held, waiting for the student's bank, still to be held, or not due yet.
+    # A hold for more than the card's part (the payer got credit after it was placed) is named in
+    # full, and the note says what is taken from it.
     def before_the_end
-      return Money.new(state: :held, cents: held_cents) if held
+      if held
+        more = held.amount_cents > @payment.card_cents
+        return Money.new(state: :held, cents: held.amount_cents, note: (:held_more if more), note_cents: @payment.card_cents)
+      end
       return Money.new(state: :open) unless @lesson.starts_at > @now
       # Booked before payments were on, by someone who has never saved a card: left as it is.
       return Money.new(state: :open, note: :no_card) unless @lesson.payer&.airwallex_customer_id

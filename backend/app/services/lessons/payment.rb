@@ -56,6 +56,12 @@ module Lessons
       lesson.status == "confirmed" && card_cents.positive? && lesson.starts_at <= @now + HOLD_DAYS_BEFORE.days
     end
 
+    # What a hold that is placed holds: its own amount while payments are on, which is more than the
+    # card's part when the payer got credit after it was placed (CardHoldsJob keeps that hold).
+    def held_cents
+      (lesson.card_payments.find(&:held?)&.amount_cents if Payments.on?) || card_cents
+    end
+
     # "Lisa"; "the student" for a lesson link no one has claimed yet.
     def payer_first_name
       lesson.payer ? Copy.first_name(lesson.payer.name) : "the student"

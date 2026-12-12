@@ -89,7 +89,7 @@ module Cancellations
     # "Lisa isn't charged; the S$80 hold on the card is released and 3 h of credit goes back to Lisa's
     # credits." Lessons not held yet need no words beside a released hold.
     def not_charged_sentence(group, subject = "#{@payer} isn't charged")
-      held = payments(group).select(&:hold_placed?).sum(&:card_cents)
+      held = payments(group).select(&:hold_placed?).sum(&:held_cents)
       card = payments(group).sum(&:card_cents)
       credit_minutes = payments(group).sum(&:credit_minutes)
       parts = []

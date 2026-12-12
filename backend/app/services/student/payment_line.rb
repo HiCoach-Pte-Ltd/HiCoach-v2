@@ -2,7 +2,9 @@ module Student
   # How a past lesson, or a past place in a group class, was paid, for the student or parent looking at
   # it (spec, "Lesson history", Joshua, 11 Dec 2026): "S$80 charged to your card", "1 h of credit
   # used", "S$40 charged to Tom's card, S$40 went back". It is read from what really happened
-  # (CardPayment, CardRefund, UnpaidCharge, CreditBatch), never worked out from the price.
+  # (CardPayment, CardRefund, UnpaidCharge, CreditBatch), never worked out from the price. A lesson
+  # that ended a moment ago and isn't charged yet says the credit reserved for it and what the card
+  # still pays: "30 min of credit reserved, S$40 not charged yet".
   class PaymentLine
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
@@ -19,7 +21,7 @@ module Student
     def call
       return monthly if monthly?
 
-      parts = [ credit_used, *card, *owed ].compact
+      parts = [ credit_used, *card, *owed, to_charge ].compact
       parts << credit_back if credit_back
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
     end
@@ -35,7 +37,7 @@ module Student
     def monthly? = !lesson? && @subject.monthly
 
     def short_parts
-      parts = [ ("#{Copy.duration(credit_minutes)} of credit" if credit_minutes), *short_card, ("#{Copy.credits(minutes_back)} back" if minutes_back) ].compact
+      parts = [ (Copy.credits(credit_minutes) if credit_minutes), *short_card, to_charge, ("#{Copy.credits(minutes_back)} back" if minutes_back) ].compact
       return parts if parts.any?
       return [] unless to_pay?
 
@@ -94,18 +96,27 @@ module Student
       @subject.status == "confirmed" || @subject.card_payments.any?(&:held?)
     end
 
-    # A lesson still to be charged may yet take more credit, so its credit is said once it has ended.
     def credit_minutes
-      return unless lesson? && to_pay? && @subject.status != "confirmed" && @subject.reserved_credit_minutes.positive?
+      return unless lesson? && to_pay? && @subject.reserved_credit_minutes.positive?
 
       [ @subject.reserved_credit_minutes, @subject.duration_minutes ].min
     end
 
+    # "Reserved" until the lesson is charged: it is used then.
     def credit_used
       return unless credit_minutes
 
       minutes = Copy.duration(credit_minutes)
-      yours? ? "#{minutes} of credit used" : "#{minutes} of #{payer_name}'s credit used"
+      verb = @subject.status == "confirmed" ? "reserved" : "used"
+      yours? ? "#{minutes} of credit #{verb}" : "#{minutes} of #{payer_name}'s credit #{verb}"
+    end
+
+    # The card's part of a lesson that takes credit and is still to be charged: "S$40 not charged yet".
+    def to_charge
+      return unless credit_minutes && still_to_charge? && charged.nil? && @subject.unpaid_charge.nil?
+
+      cents = Lessons::Payment.new(@subject, now: Time.current).card_cents
+      "#{Copy.money(cents)} not charged yet" if cents.positive?
     end
 
     # What was charged, then what went back: sent by HiCoach, or taken back by the payer's bank.

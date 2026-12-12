@@ -22,10 +22,16 @@ module Credits
   # - When HiCoach decides a disagreement for the student, the credit that goes back is a batch of its
   #   own, and all of the above is taken back, down to what lessons have taken (Disagreements::GiveBack).
   #
+  # Credit that is added, or comes free again, goes at once to the payer's other booked lessons with
+  # the coach in the sport, once this is saved (TopUp).
+  #
   # lessons.reserved_credit_minutes is kept equal to what the lesson's uses take. A lesson with a
   # number there and no uses had it written straight on (sample data and tests from before credit
   # was recorded): it is left as it is.
   class Settle
+    # The statuses of a lesson that is booked: it reserves credit.
+    BOOKED = %w[confirmed waiting_for_coach].freeze
+
     # What a booked lesson reserves from the payer's credit: its length, or nothing for a free lesson
     # or a booking that asks for a group class (classes are paid by card).
     def self.wanted_minutes(lesson) = Cancellations::Rules.free?(lesson) || lesson.for_class? ? 0 : lesson.duration_minutes
@@ -42,9 +48,10 @@ module Credits
         case state
         when :booked then reserve
         when :used then uses.select(&:reserved?).each { use!(_1) }
-        when :back then uses.select(&:reserved?).each { _1.update!(status: "returned") }
+        when :back then uses.select(&:reserved?).each { give_up(_1) }
         end
         give_back
+        TopUp.soon(@lesson) if @freed
       end
     end
 
@@ -52,7 +59,7 @@ module Credits
 
     def state
       case @lesson.status
-      when "confirmed", "waiting_for_coach" then :booked
+      when *BOOKED then :booked
       when "completed" then :used
       when "declined" then :back
       when "cancelled" then cancellation&.charged? ? :used : :back
@@ -68,6 +75,11 @@ module Credits
     def use!(credit_use)
       credit_use.update!(status: "used")
       Packages::Earn.used(credit_use, @lesson, now: @now)
+    end
+
+    def give_up(credit_use)
+      credit_use.update!(status: "returned")
+      @freed = true
     end
 
     def reserve
@@ -121,6 +133,7 @@ module Credits
       uses.sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at ] }.reverse_each do |use|
         part = [ use.minutes, minutes - back ].min
         part == use.minutes ? use.destroy! : use.update!(minutes: use.minutes - part)
+        @freed = true
         back += part
         break if back == minutes
       end
@@ -144,6 +157,7 @@ module Credits
       batch = CreditBatch.find_by(lesson_id: @lesson.id, source: source)
       if batch
         minutes = [ minutes, batch.taken_minutes ].max
+        @freed ||= minutes > batch.minutes
         if minutes.zero? then batch.destroy!
         elsif batch.minutes != minutes then batch.update!(minutes: minutes)
         end
@@ -152,6 +166,7 @@ module Credits
         CreditBatch.create!(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id,
                             lesson: @lesson, source: source, minutes: minutes, added_at: added_at,
                             expires_on: Credits.given_back_expires_on(added_at))
+        @freed = true
       end
     end
   end

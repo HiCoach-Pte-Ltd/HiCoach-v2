@@ -103,11 +103,24 @@ module Waivers
     end
 
     test "the amount given back for a taught lesson can be changed, and stays one batch of credit" do
+      # Alex has nothing else booked that would take the credit.
+      lessons(:alex_next_sunday).update_columns(status: "completed")
       [ 30, 60, 10 ].each { waive(:alex_sun, _1) }
       assert_equal [ 10 ], CreditBatch.where(lesson: lessons(:alex_sun), source: "refund").pluck(:minutes)
       assert_equal 1, CreditRefund.where(lesson: lessons(:alex_sun)).count
       assert_equal [ nil, 30, 60 ], Notification.where(kind: "lesson_credit_given").order(:created_at).map { _1.data["previous_minutes"] }
       [ 0, 7, 65 ].each { |m| assert_equal "invalid_amount", waive_error(:alex_sun, m) }
+    end
+
+    # Alex's lesson of Sun 13 Dec is booked on the card: it takes the credit at once (Credits::TopUp),
+    # and credit a lesson has booked with is never taken back.
+    test "credit given back goes to the lesson Alex has booked, and then it can't be brought below that" do
+      waive(:alex_sun, 60)
+      assert_equal 60, lessons(:alex_next_sunday).reload.reserved_credit_minutes
+
+      waive(:alex_sun, 10)
+      assert_equal [ 60 ], CreditBatch.where(lesson: lessons(:alex_sun), source: "refund").pluck(:minutes)
+      assert_equal 60, lessons(:alex_next_sunday).reload.reserved_credit_minutes
     end
 
     test "a taught lesson can be given back from its end until 2 weeks after it" do
