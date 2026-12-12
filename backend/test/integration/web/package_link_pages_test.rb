@@ -456,4 +456,46 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     assert_equal Copy.refusal("account_stopped"), flash[:buy_error]
     assert_empty purchases
   end
+
+  # The look of the app's link screen (piece 6a), which a package link shares with a lesson link.
+  test "the band heads the page with the package and Daniel; signed out there is no way back" do
+    at_sample_time { get path }
+    assert_select ".web-head h1", text: "10 hours of tennis"
+    assert_select ".web-head-about", text: "Daniel Reyes"
+    assert_select ".web-head-back", count: 0
+    assert_select ".web-facts", text: /S\$955 · S\$95.50 an hour/
+    assert_select ".web-sign-in-box h2", text: "Sign in to buy"
+    assert_select ".web-actions a.web-action[href=?]", "/chat/daniel-reyes", text: "Message Daniel"
+  end
+
+  test "signed in, the buy box has Renew automatically as a switch, the price and one Pay button; bought shows the chip" do
+    give_card(lisa)
+    with_payments do
+      at_sample_time do
+        sign_in
+        get path
+        assert_select ".web-head-back[href='/home']", text: "Home"
+        assert_select "form.web-box label.web-toggle input[type=checkbox][name=auto_renew][aria-describedby='auto-renew-hint']"
+        assert_select "form.web-box button[type=submit]", text: "Pay S$955", count: 1
+
+        post "#{path}/buy"
+        get path
+      end
+    end
+    assert_select ".web-head .web-chip-booked", text: "Bought"
+    assert_select "a.web-button", text: "Book a lesson with Daniel"
+  end
+
+  test "a declined card is said at the top of the page" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.decline_with = "card_declined"
+      at_sample_time do
+        sign_in
+        post "#{path}/buy"
+        get path
+      end
+    end
+    assert_select ".web-detail > p.web-error[role=alert]:first-child", text: /Your card was declined, so nothing was bought/
+  end
 end

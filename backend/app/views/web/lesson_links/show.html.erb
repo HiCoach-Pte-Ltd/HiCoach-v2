@@ -1,116 +1,117 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
 
-<section class="web-card">
-  <div class="web-coach">
-    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name %>
-    <span class="web-coach-name"><%= @page.coach_name %></span>
-  </div>
+<%# The coach at the top in the Ink band (design/student, Lesson-offer; the app's link screen): the way back to
+    Lessons for someone signed in (signed out there are no tabs to go back to), "Booked" once it is, the time
+    while it waits for an answer and the title after, then the coach's photo and name with the lesson. %>
+<%= render "web/shared/head", title: @page.band_title, sheet: false, line: @page.intro, page: @page,
+      **(current_user ? { back_path: "/lessons", back_label: "Lessons" } : {}),
+      **(state == :confirmed ? { tone: :booked, word: "Booked" } : {}) %>
 
-  <% if state == :confirmed %>
-    <p class="web-label-strong web-label-done">Booked</p>
+<div class="web-detail">
+  <%# A refused Accept or Decline says why at the top, where the page opens again (a card the bank turned down,
+      a link closed meanwhile); a stopped or owing account has its own line in the box instead. %>
+  <% if flash[:confirm_error] && !(current_user && state == :waiting && (@page.stopped? || @page.owes?)) %>
+    <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
   <% end %>
-  <h1 class="web-title"><%= @page.title %></h1>
-  <% if @page.intro %>
-    <p class="web-intro"><%= @page.intro %></p>
-  <% end %>
   <% if state == :confirmed %>
-    <p class="web-intro"><%= @page.confirmed_line %></p>
+    <div class="web-lines web-lines-lead"><p><%= @page.confirmed_line %></p></div>
   <% end %>
 
-  <% if %i[waiting yours other_account confirmed].include?(state) %>
-    <dl class="web-rows">
-      <% @page.rows.each do |label, value| %>
-        <div class="web-row"><dt><%= label %></dt><dd><%= value %></dd></div>
-      <% end %>
-    </dl>
-    <% if @page.ends_line %>
-      <p class="web-hint"><%= @page.ends_line %></p>
-    <% end %>
-    <% if @page.surcharge_line %>
-      <p class="web-hint"><%= @page.surcharge_line %></p>
-    <% end %>
-    <% if @page.note_for_student.present? && state != :other_account %>
-      <div class="web-note">
-        <p class="web-note-label">Note from <%= @page.coach_first_name %></p>
-        <p><%= @page.note_for_student %></p>
+  <% if @page.details? %>
+    <% notes = @page.note_for_student && state != :other_account ? [ [ @page.note_label, @page.note_for_student ] ] : [] %>
+    <%= render "web/home/facts", rows: @page.rows, notes: notes, maps_url: Places.maps_url(@page.lesson) %>
+    <% lines = [ @page.ends_line, @page.surcharge_line ].compact %>
+    <% if lines.any? %>
+      <div class="web-lines web-lines-quiet">
+        <% lines.each do |line| %>
+          <p><%= line %></p>
+        <% end %>
       </div>
     <% end %>
   <% end %>
-  <% if state == :waiting %>
-    <p class="web-hint"><%= @page.hold_line %></p>
-  <% end %>
 
+  <%# "Accept this lesson?": what to know, then Accept and the quieter Decline side by side (its own page asks
+      once first, as cancelling a lesson does). Signed out, Accept is "Sign in to accept", which goes to the
+      sign-in under the box; signing in comes back here. %>
   <% if state == :waiting %>
-    <% if current_user && !@page.stopped? && !@page.owes? && (@page.place_search? || @page.picked_place) %>
-      <%= render "web/lesson_links/place" %>
-    <% end %>
-    <% if current_user && @page.stopped? %>
-      <div class="web-form">
+    <% decline = capture do %><a class="web-button web-button-secondary" href="<%= @page.decline_path %>"><%= LessonLinks::Page::DECLINE_BUTTON %></a><% end %>
+    <section class="web-ask" aria-labelledby="link-ask">
+      <h2 class="web-box-title" id="link-ask"><%= @page.accept_question %></h2>
+      <p><%= @page.hold_line %></p>
+
+      <% if current_user.nil? %>
+        <div class="web-box-buttons">
+          <a class="web-button" href="#sign-in"><%= @page.sign_in_heading %></a><%= decline %>
+        </div>
+      <% elsif @page.stopped? %>
         <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
-      </div>
-    <% elsif current_user && @page.owes? %>
-      <div class="web-form">
+        <div class="web-box-buttons"><%= decline %></div>
+      <% elsif @page.owes? %>
         <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you book another.</p>
-        <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>
-      </div>
-    <% elsif current_user && @page.card_missing? %>
-      <div class="web-form">
-        <% if flash[:confirm_error] %>
-          <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
+        <div class="web-box-buttons">
+          <a class="web-button" href="<%= @page.card_page %>">Pay for it</a><%= decline %>
+        </div>
+      <% elsif @page.card_missing? %>
+        <p class="web-money">Lessons are paid by card. Nothing is taken when you add it.</p>
+        <div class="web-box-buttons">
+          <a class="web-button" href="<%= @page.card_page %>"><%= @page.add_card_button %></a><%= decline %>
+        </div>
+      <% else %>
+        <% if @page.place_search? || @page.picked_place %>
+          <%= render "web/lesson_links/place" %>
         <% end %>
-        <a class="web-button" href="<%= @page.card_page %>"><%= @page.add_card_button %></a>
-        <p class="web-hint web-center">Lessons are paid by card. Nothing is taken when you add it.</p>
-      </div>
-    <% elsif current_user %>
-      <%= form_with url: "/l/#{@link.display_code}/confirm", method: :post, class: "web-form", id: "link-confirm" do %>
-        <% if flash[:confirm_error] %>
-          <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
+        <%= form_with url: "/l/#{@link.display_code}/confirm", method: :post, class: "web-form", id: "link-confirm" do %>
+          <% if @page.needs_name? %>
+            <label class="web-field">
+              <span class="web-label"><%= @page.name_label %></span>
+              <input type="text" name="learner_name" maxlength="80" required autocomplete="<%= @page.child? ? "off" : "name" %>"
+                     value="<%= flash[:learner_name] || @page.default_name %>">
+              <span class="web-hint"><%= @page.name_hint %></span>
+            </label>
+          <% end %>
+          <% if @page.needs_birth_year? %>
+            <label class="web-field">
+              <span class="web-label">Your child's birth year</span>
+              <select name="birth_year" required>
+                <option value="">Choose a year</option>
+                <% @page.birth_years.each do |year| %>
+                  <option value="<%= year %>" <%= "selected" if year.to_s == flash[:birth_year] %>><%= year %></option>
+                <% end %>
+              </select>
+            </label>
+          <% end %>
+          <% if @page.types_place? %>
+            <label class="web-field">
+              <span class="web-label">Where would you like the lesson?</span>
+              <input type="text" name="location_name" maxlength="120" required value="<%= flash[:location_name] %>"
+                     placeholder="For example, Condo court, East Coast">
+            </label>
+          <% end %>
+          <% if @page.needs_place? %>
+            <label class="web-field">
+              <span class="web-label">Court or meeting point (optional)</span>
+              <input type="text" name="location_detail" maxlength="<%= Places::Choice::DETAIL_MAX %>" autocomplete="off"
+                     value="<%= flash[:location_detail] %>" placeholder="For example, Court 3, or the lobby of Block B">
+            </label>
+          <% end %>
+          <p class="web-money"><%= @page.payment_line %></p>
+          <% if @page.card_needed? && @page.card %>
+            <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
+          <% end %>
+          <div class="web-box-buttons">
+            <button type="submit" class="web-button"><%= @page.confirm_button %></button><%= decline %>
+          </div>
         <% end %>
-        <% if @page.needs_name? %>
-          <label class="web-field">
-            <span class="web-label"><%= @page.name_label %></span>
-            <input type="text" name="learner_name" maxlength="80" required autocomplete="<%= @page.child? ? "off" : "name" %>"
-                   value="<%= flash[:learner_name] || @page.default_name %>">
-            <span class="web-hint"><%= @page.name_hint %></span>
-          </label>
-        <% end %>
-        <% if @page.needs_birth_year? %>
-          <label class="web-field">
-            <span class="web-label">Your child's birth year</span>
-            <select name="birth_year" required>
-              <option value="">Choose a year</option>
-              <% @page.birth_years.each do |year| %>
-                <option value="<%= year %>" <%= "selected" if year.to_s == flash[:birth_year] %>><%= year %></option>
-              <% end %>
-            </select>
-          </label>
-        <% end %>
-        <% if @page.types_place? %>
-          <label class="web-field">
-            <span class="web-label">Where would you like the lesson?</span>
-            <input type="text" name="location_name" maxlength="120" required value="<%= flash[:location_name] %>"
-                   placeholder="For example, Condo court, East Coast">
-          </label>
-        <% end %>
-        <% if @page.needs_place? %>
-          <label class="web-field">
-            <span class="web-label">Court or meeting point (optional)</span>
-            <input type="text" name="location_detail" maxlength="<%= Places::Choice::DETAIL_MAX %>" autocomplete="off"
-                   value="<%= flash[:location_detail] %>" placeholder="For example, Court 3, or the lobby of Block B">
-          </label>
-        <% end %>
-        <% if @page.card_needed? && @page.card %>
-          <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
-        <% end %>
-        <button type="submit" class="web-button"><%= @page.confirm_button %></button>
-        <p class="web-hint web-center"><%= @page.payment_line %></p>
       <% end %>
-    <% else %>
-      <%= render "web/shared/sign_in", heading: @page.sign_in_heading, return_to: request.path %>
+    </section>
+
+    <% if current_user.nil? %>
+      <div class="web-sign-in-box" id="sign-in">
+        <%= render "web/shared/sign_in", heading: @page.sign_in_heading, return_to: request.path %>
+      </div>
     <% end %>
-    <%# Quieter than accepting; its own page asks once first, as cancelling a lesson does. %>
-    <a class="web-button web-button-secondary" href="<%= @page.decline_path %>"><%= LessonLinks::Page::DECLINE_BUTTON %></a>
   <% end %>
 
   <% if state == :declined && @page.declined_by_viewer? %>
@@ -118,14 +119,16 @@
   <% end %>
 
   <% if state == :other_account %>
-    <%= form_with url: "/auth", method: :delete, class: "web-form" do %>
+    <%= form_with url: "/auth", method: :delete do %>
       <%= hidden_field_tag :return_to, request.path %>
       <button type="submit" class="web-button web-button-secondary">Sign out</button>
     <% end %>
   <% end %>
 
   <% if state == :booked && current_user.nil? %>
-    <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
+    <div class="web-sign-in-box">
+      <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
+    </div>
   <% end %>
 
   <% if state == :taken %>
@@ -133,7 +136,11 @@
     <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
   <% end %>
 
+  <%# Message, as the app's action bar has it; the coach's own link and a declined one leave it out (the declined
+      page has it as its one button). %>
   <% unless (current_user && current_user.id == @link.coach_profile.user_id) || @page.declined_by_viewer? %>
-    <p class="web-center web-message-coach"><a class="web-chat-page" href="<%= @page.chat_path %>"><%= @page.message_label %></a></p>
+    <div class="web-actions" role="group" aria-label="Ask about this lesson">
+      <a class="web-action" href="<%= @page.chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
+    </div>
   <% end %>
-</section>
+</div>

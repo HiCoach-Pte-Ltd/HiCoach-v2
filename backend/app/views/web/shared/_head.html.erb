@@ -27,7 +27,7 @@
   <% if (page = local_assigns[:page]) %>
     <div class="web-person web-head-person">
       <%= render "web/shared/avatar", photo: page.coach_photo_url, name: page.coach_name %>
-      <p class="web-head-about"><span class="web-head-what"><%= page.about %></span><span><%= page.who_line %></span></p>
+      <p class="web-head-about"><span class="web-head-what"><%= page.about %></span><% if page.who_line %><span><%= page.who_line %></span><% end %></p>
     </div>
   <% end %>
 </header>

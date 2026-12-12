@@ -1,21 +1,26 @@
 <% content_for :title, "#{@page.decline_question} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<section class="web-card">
-  <div class="web-coach">
-    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name %>
-    <span class="web-coach-name"><%= @page.coach_name %></span>
+<%# Asked once after Decline, as the cancel page asks (design/student, Lesson-offer-decline): the question in the
+    band, which lesson and what follows, the Danger button, then "Keep it". Signed out it asks to sign in first
+    and comes back here; with no tabs, the band has no way back. %>
+<%= render "web/shared/head", title: @page.decline_question,
+      **(current_user ? { back_path: "/l/#{@link.display_code}", back_label: "Back to the lesson" } : {}) %>
+
+<div class="web-detail">
+  <div class="web-lines web-lines-lead">
+    <p><%= @page.decline_summary %></p>
+    <p><%= @page.decline_line %></p>
   </div>
 
-  <h1 class="web-title"><%= @page.decline_question %></h1>
-  <p class="web-intro"><%= @page.decline_summary %></p>
-  <p class="web-intro"><%= @page.decline_line %></p>
-
   <% if current_user %>
-    <%= form_with url: @page.decline_path, method: :post, class: "web-form" do %>
+    <%= form_with url: @page.decline_path, method: :post, class: "web-sheet" do %>
       <button type="submit" class="web-button web-button-danger"><%= LessonLinks::Page::DECLINE_BUTTON %></button>
     <% end %>
   <% else %>
-    <%= render "web/shared/sign_in", heading: @page.decline_sign_in_heading, return_to: request.path %>
+    <div class="web-sign-in-box">
+      <%= render "web/shared/sign_in", heading: @page.decline_sign_in_heading, return_to: request.path %>
+    </div>
   <% end %>
   <a class="web-keep" href="/l/<%= @link.display_code %>"><%= LessonLinks::Page::KEEP_BUTTON %></a>
-</section>
+</div>

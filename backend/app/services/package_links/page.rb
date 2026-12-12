@@ -61,6 +61,13 @@ module PackageLinks
       }.fetch(state)
     end
 
+    # The band's heading: what the package gives while it can be bought (the coach is beside it), else the title.
+    def band_title = state == :open ? package_title : title
+
+    # Beside the coach's photo in the band.
+    def about = coach_name
+    def who_line = nil
+
     # The sentence under the title, or nil.
     def intro
       case state

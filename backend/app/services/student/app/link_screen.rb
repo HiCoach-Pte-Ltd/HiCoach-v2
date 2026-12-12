@@ -36,7 +36,7 @@ module Student
       end
 
       # The website shows the lesson's details only while it is open, or booked for this login.
-      def details? = %i[waiting yours other_account confirmed].include?(@page.state)
+      def details? = @page.details?
 
       def rows
         return [] unless details?
@@ -47,7 +47,7 @@ module Student
       def notes
         return [] unless %i[waiting yours confirmed].include?(@page.state) && @page.note_for_student
 
-        [ { label: "From #{@page.coach_first_name}", text: @page.note_for_student } ]
+        [ { label: @page.note_label, text: @page.note_for_student } ]
       end
 
       def decline
