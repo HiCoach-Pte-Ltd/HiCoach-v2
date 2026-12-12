@@ -78,7 +78,7 @@ module Student
         card(kind: "group_class", id: record.id, state: state, starts_at: record.starts_at,
              length: Copy.duration(record.duration_minutes), title: Words.group_class(record), learner: learner,
              coach: Words.coach(record), place: record.location_name, line: line,
-             path: path || (Home.class_path(record, every_week.include?([ record.group_class_series_id, learner.id ])) if @web))
+             path: path || (::Student::Home.class_path(record, every_week.include?([ record.group_class_series_id, learner.id ])) if @web))
       end
 
       # place: what the card says when it has no line. status: the label "Waiting for Daniel", or nil.
@@ -90,7 +90,7 @@ module Student
 
       def web_path(path) = @web ? { path: path } : {}
 
-      # The weekly classes they come to every week: [class series, learner] (Home.class_path).
+      # The weekly classes they come to every week: [class series, learner] (Student::Home.class_path).
       def every_week = @every_week ||= Family.members(@user).confirmed.pluck(:group_class_series_id, :learner_id)
 
       # "Every Wednesday.", "2 other times offered.", "Instead of Sat 26 Dec."; nil for a plain booking.

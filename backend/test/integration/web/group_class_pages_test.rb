@@ -236,6 +236,20 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with a place in a class, Lisa's home and Lessons open and lead to the class" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { child_names: [ "Chloe" ] }
+      assert_redirected_to path
+
+      [ "/home", "/lessons" ].each do |page|
+        get page
+        assert_response :ok, page
+        assert_includes response.body, %(href="#{path}"), page
+      end
+    end
+  end
+
   test "a class hidden from Lisa takes her to the booking page, which says only that it is gone" do
     GroupClasses::Hiding.new(@class, now: now).save([ learners(:chloe).id ])
     at_sample_time do
