@@ -77,6 +77,7 @@ module Student
     end
 
     # Every coach the login has a lesson, a weekly request, a lesson link or a class place with, by name.
+    # Not one whose account is switched off: the list is where a student books again.
     def coaches
       ids = CoachStudent.where(payer_id: @user.id).pluck(:coach_profile_id) +
             Family.series(@user).where(status: "waiting_for_coach").pluck(:coach_profile_id) +
@@ -84,7 +85,7 @@ module Student
             Family.places(@user).confirmed.joins(:group_class).distinct.pluck("group_classes.coach_profile_id") +
             CreditBatch.where(payer_id: @user.id).distinct.pluck(:coach_profile_id) +
             open_links.map(&:coach_profile_id)
-      CoachProfile.where(id: ids.uniq).includes(:user).sort_by { _1.user.name }
+      CoachProfile.where(id: ids.uniq).joins(:user).merge(Identity::Access.usable).includes(:user).sort_by { _1.user.name }
     end
 
     # The login's credit with a coach: [sport name, Credits::Balance] for each sport they have some in.

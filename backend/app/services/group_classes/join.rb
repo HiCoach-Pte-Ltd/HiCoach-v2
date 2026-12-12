@@ -152,6 +152,7 @@ module GroupClasses
       refuse("class_closed") unless Page.open?(@class, @now)
       refuse("class_not_monthly") if @monthly && @series&.monthly_price_cents.nil?
       refuse("class_gone") if Hiding.hidden_from?(@class, @user, now: @now)
+      refuse("coach_off") unless Identity::Access.bookable?(@class.coach_profile)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "class_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed", "class_card_needed") if Payments.on? && !@user.usable_card(@now.in_time_zone.to_date)
