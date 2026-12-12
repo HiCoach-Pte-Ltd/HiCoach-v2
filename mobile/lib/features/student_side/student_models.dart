@@ -97,7 +97,8 @@ class StudentCoach {
     : slug = jsonString(j, 'slug'),
       name = jsonString(j, 'name'),
       photoUrl = jsonOptString(j, 'photo_url'),
-      creditLines = jsonStrings(j, 'credit_lines');
+      creditLines = jsonStrings(j, 'credit_lines'),
+      closedLine = jsonOptString(j, 'closed_line');
 
   /// Their address, which opens their booking screen.
   final String slug;
@@ -106,6 +107,10 @@ class StudentCoach {
 
   /// "3 h of credit until 1 Oct 2027", one for each sport.
   final List<String> creditLines;
+
+  /// Null, or what to say in place of Book for a coach who can't be booked
+  /// now ("This coach isn't taking bookings on HiCoach right now.").
+  final String? closedLine;
 }
 
 /// The lessons that are over or were cancelled, newest first.
