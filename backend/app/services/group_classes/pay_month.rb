@@ -65,11 +65,12 @@ module GroupClasses
     end
 
     # Nothing is taken and nobody waits for it any more: what came off it can come off another month.
-    def self.fail!(month, code)
+    # let_go: false for a caller that lets the payment go itself (release), once the coach's lock is free.
+    def self.fail!(month, code, let_go: true)
       month.taken_off.update_all(taken_off_id: nil)
       month.shares.destroy_all
       month.update!(status: "failed", failure_code: code)
-      release(month.intent_id)
+      release(month.intent_id) if let_go
     end
 
     # The shares waiting to go back to this student, oldest first, as long as they fit in the price.
@@ -87,6 +88,9 @@ module GroupClasses
     def self.take(month, intent, now)
       refusal = why_gone(month, now) if month.joining
       refusal ||= NOT_SINGAPORE unless card_taken?(month, intent)
+      # Switched off since they approved it: the hold is let go, as for a place that went meanwhile.
+      # The payer is as the database has them now: settle has just read the month again.
+      refusal ||= Identity::Access::CODE if Identity::Access.refused?(month.payer)
       if refusal.nil?
         Payments.gateway.capture(month.intent_id, month.amount_cents)
         grant(month, now)
@@ -167,11 +171,13 @@ module GroupClasses
     # Takes it from the payer's saved card. The month is then paid, or:
     # - joining: "starting" while the bank wants to approve it, else failed;
     # - on the 1st: "unpaid". failure_code says why ("approval", "no_card" or the bank's own).
-    # Raises Payments::Unavailable.
+    # Raises Payments::Unavailable; for a payer whose account is switched off too (AccountOff), whose
+    # card is never held or charged.
     def call
       return CoachLock.with(@month.coach_profile) { self.class.send(:grant, @month, @now) } if @month.amount_cents.zero?
 
       payer = @month.payer
+      Identity::Access.check_payer!(payer)
       card = payer.usable_card(@now.in_time_zone.to_date)
       return not_paid("no_card") unless card && payer.airwallex_customer_id
 

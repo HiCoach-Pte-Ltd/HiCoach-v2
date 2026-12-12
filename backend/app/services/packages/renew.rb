@@ -51,9 +51,12 @@ module Packages
 
     # Raises Payments::Unavailable when Airwallex can't be reached before a payment was made; the
     # renewal is then tried again later.
+    # Nothing at all while the student's account, or the coach's, is switched off (Identity::Access):
+    # no card is charged, and nobody is told of a renewal that can't happen.
     def call
       batch = @purchase.credit_batch
       return unless @purchase.paid? && @purchase.auto_renew && @purchase.renewed_at.nil?
+      return if Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
       return if batch.nil? || batch.expires_on < Credits.today(@now)
 
       left = batch.left_minutes

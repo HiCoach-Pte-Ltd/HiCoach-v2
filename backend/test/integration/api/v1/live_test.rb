@@ -57,6 +57,8 @@ class LiveApiTest < ActionDispatch::IntegrationTest
   test "a signal that can't be sent doesn't lose the message" do
     broken = Object.new
     def broken.broadcast(*) = raise(IOError, "the live server is away")
+    # Made before the live server is swapped out: the first fixture read needs the real one.
+    chat
     ActionCable.stub(:server, broken) do
       message = Chat::Post.new(chat, sender: users(:lisa), as: "student", text: "Court 3?").call
       assert message.persisted?

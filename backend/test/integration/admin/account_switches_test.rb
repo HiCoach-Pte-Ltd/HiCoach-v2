@@ -29,6 +29,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     travel_to(t("2026-12-12 10:00")) { post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" } }
     assert_redirected_to admin_student_path(lisa, anchor: "account")
     assert_equal "Lisa Moh's account is switched off.", flash[:notice]
+    assert_nil flash[:alert]
     assert off?(lisa)
     assert_empty Notification.where(user: lisa)
     post "/api/v1/sessions", params: { email: lisa.email, password: "correct-horse" }, as: :json
@@ -37,6 +38,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     get admin_student_path(lisa)
     assert_select "h1 .admin-pill-danger", "Switched off"
     assert_includes page, "Switched off since 12 Dec 2026."
+    assert_select "p#not-cancelled-yet", count: 0
     assert_select "section#account li", /Switched off by Sam Staff,\s+Sat 12 Dec 2026, 10:00 am: Card fraud reported by her bank/
     assert_select "section#account form[action='#{admin_account_switch_path(lisa)}'][onsubmit*=confirm] input[name=_method][value=delete]", count: 1
     assert_select "section#account button[type=submit]", "Switch on again"
@@ -83,6 +85,32 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_equal "Keep the reason under 500 characters.", flash[:alert]
     assert_not off?(lisa)
     assert_not AccountSwitch.exists?
+  end
+
+  test "when a booking can't be cancelled the account is off all the same, and staff read what is left until it is closed" do
+    sign_in_staff
+    travel_to t("2026-12-12 10:00")
+    # One of Lisa's lessons already has a cancellation though it is confirmed, so it can't be cancelled as the others are.
+    stuck = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-15 16:00"), ends_at: t("2026-12-15 17:00"))
+    Cancellation.create!(lesson: stuck, reason: "coach", inside_window: false, cancelled_at: Time.current)
+
+    post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
+    assert_redirected_to admin_student_path(lisa, anchor: "account")
+    assert_equal "Lisa Moh's account is switched off. Some of its bookings couldn't be cancelled just now. " \
+                 "HiCoach keeps trying; look again in a few minutes.", flash[:alert]
+    assert_nil flash[:notice]
+    assert off?(lisa)
+    follow_redirect!
+    assert_select "section#account p#not-cancelled-yet",
+                  "Not cancelled yet: 1 upcoming lesson. HiCoach keeps trying; look again in a few minutes."
+    assert_select "section#account button[type=submit]", "Switch on again"
+
+    # A day before the lesson it is cancelled all the same, and the line goes.
+    travel_to t("2026-12-14 16:00")
+    LapseRequestsJob.perform_now
+    assert_equal "account_switched_off", stuck.reload.cancellation.reason
+    get admin_student_path(lisa)
+    assert_select "p#not-cancelled-yet", count: 0
   end
 
   test "staff can't switch off their own account, and their own page offers no button" do
@@ -172,5 +200,56 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
 
     get "/api/v1/me", headers: { "Authorization" => "Bearer #{token}" }
     assert_equal [ 401, "unauthorized" ], [ response.status, response.parsed_body.dig("error", "code") ]
+  end
+
+  test "before staff confirm, the card says in counts what switching off cancels, and afterwards that nothing comes back" do
+    # Sat 12 Dec 2026, 8:45 am: Lisa pays for Chloe's Saturday lessons, 3 of them still to come.
+    travel_to t("2026-12-12 08:45")
+    sign_in_staff
+    get admin_student_path(lisa)
+    assert_select "section#account #switch-off-does", "This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged."
+    assert_select "section#account form[onsubmit*='This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged.']", count: 1
+    assert_not_includes page, "charged as usual"
+    get admin_student_path(users(:james_wong))
+    assert_select "section#account #switch-off-does", "Nothing is booked, so nothing is cancelled."
+
+    post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
+    assert_equal [ "cancelled" ], Lesson.where(payer: lisa).where("starts_at > ?", Time.current).pluck(:status).uniq
+    assert_equal "cancelled", recurring_series(:chloe_saturdays).reload.status
+
+    get admin_student_path(lisa)
+    assert_includes page.squish, "Switching on again brings nothing back: cancelled lessons stay cancelled, weekly lessons stay ended"
+    assert_includes page.squish, "no card of this account is held or charged while it is off"
+    assert_select "section#account #switch-off-does", count: 0
+    assert_select "table#not-charged", count: 0
+
+    delete admin_account_switch_path(lisa)
+    assert_equal "cancelled", recurring_series(:chloe_saturdays).reload.status, "switching on brings nothing back"
+    get admin_student_path(lisa)
+    assert_select "section#account #switch-off-does", "Nothing is booked, so nothing is cancelled."
+  end
+
+  test "a lesson taught and not charged is listed with its amount while the account is off" do
+    travel_to t("2026-12-12 08:45")
+    sign_in_staff
+    sarah = users(:sarah_koh)
+    give_card(sarah)
+    taught = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-12 07:00"), ends_at: t("2026-12-12 08:00"))
+    with_payments do
+      post admin_account_switch_path(sarah), params: { reason: "Card fraud reported by her bank" }
+      CardChargesJob.perform_now
+      get admin_student_path(sarah)
+      assert_select "h3#not-charged-title", "Taught, or cancelled late, and not charged"
+      assert_select "table#not-charged[aria-labelledby=not-charged-title]", count: 1
+      assert_select "table#not-charged tbody tr", count: 1
+      assert_select "table#not-charged tbody td", "Lesson taught"
+      assert_select "table#not-charged tbody td", "S$80"
+      assert_select "table#not-charged a[href='#{admin_lesson_path(taught)}']", count: 1
+      assert_includes page.squish, "Once it is switched on again, HiCoach charges them by itself within a few minutes."
+
+      delete admin_account_switch_path(sarah)
+      CardChargesJob.perform_now
+      assert_equal "completed", taught.reload.status
+    end
   end
 end

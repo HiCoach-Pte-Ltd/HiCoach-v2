@@ -39,6 +39,27 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   `Identity::Access.stamp` when it starts and compare it at each request, as the web and admin
   sessions do. A service that makes something new for two people (a booking, a message, a link)
   asks `check_people!`, `check_coach!` or `check_chat!` there.
+- `app/services/switched_off.rb` – what switching an account off does to what it has booked
+  (Joshua, 12 Dec 2026: "Charges should no longer be possible"). `SwitchedOff::Close` cancels its
+  upcoming lessons free (reason `account_switched_off`), ends its weekly lessons, gives up its class
+  places and stops its packages renewing. `Admin::AccountSwitches.off` switches the account off
+  first, in a short transaction of its own, and runs `Close` after: the account is off even when
+  something can't be closed. `Close` works one record at a time, each in its own transaction under
+  its coach's lock (never two locks together), reports what failed once for each run and never
+  raises. `LapseRequestsJob` runs `SwitchedOff.sweep` every minute for whatever the switched-off
+  accounts still have. No card of a switched-off account is held or charged: code that places a
+  hold, takes a charge or renews something with the payer absent must ask
+  `Identity::Access.check_payer!` first (it raises `Payments::AccountOff`, a
+  `Payments::Unavailable`, so a job leaves it for its next run). `check_payer!` reads the account
+  from the database at that moment, past the query cache (`Identity::Access.refused_now?`); use
+  that, not `refused?`, wherever the user in hand may have been loaded a while ago. A job that
+  meets something of a switched-off account skips it (`next if refused_now?`) and leaves the
+  closing to the sweep. A list that gives things out in turn (a waiting list) must pass a
+  switched-off person over, not wait for them. A new kind of booking that a switched-off account
+  could be left holding must be closed in `SwitchedOff::Close`, under its coach's lock, read
+  again there and only if `off?` still says so, and counted in `SwitchedOff::Booked`. The student and the coach read
+  `SwitchedOff::LINE` ("HiCoach cancelled this lesson. Nothing is charged."), never whose account;
+  only the admin panel says "account switched off".
 
 ## Stack
 

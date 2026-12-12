@@ -181,5 +181,12 @@ module SkippedWeeks
       assert_equal [ [ lessons(:chloe_dec_19), "made_up" ] ], done.staying.map { [ _1.lesson, _1.why ] }
       assert_equal "cancelled", lessons(:chloe_dec_19).reload.status
     end
+
+    test "a coach whose account is switched off can't be asked for another time" do
+      times = free_times(1)
+      daniel.update_columns(switched_off_at: now)
+      assert_equal "coach_off", refusal(times).code
+      assert_empty Lesson.where(created_via: "skipped_week")
+    end
   end
 end

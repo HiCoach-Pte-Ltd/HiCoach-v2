@@ -72,7 +72,14 @@ module Cancellations
     def self.charged?(reason:, inside_window:, free: false)
       return false if free
 
-      reason == "weather" || (inside_window && %w[student student_holiday].include?(reason))
+      reason == "weather" || (inside_window && LATE_REASONS.include?(reason))
+    end
+
+    LATE_REASONS = %w[student student_holiday].freeze
+
+    # The same rule for a query: the cancellations that are charged unless their lesson is free.
+    def self.chargeable
+      Cancellation.where(reason: "weather").or(Cancellation.where(inside_window: true, reason: LATE_REASONS))
     end
 
     # The credit given back for a charged cancellation, before any waiver: weather gives the lesson's

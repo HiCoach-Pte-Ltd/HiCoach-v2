@@ -7,6 +7,9 @@ class Import::V1::RunTest < ActiveSupport::TestCase
 
   Run = Import::V1::Run
 
+  # Emails are kept for the whole test process: one left by an earlier test isn't the import's.
+  setup { ActionMailer::Base.deliveries.clear }
+
   # What v2 holds that an import could have changed.
   def v2_state = [ User.order(:email).pluck(:email, :name, :updated_at), V1Import.count ]
 

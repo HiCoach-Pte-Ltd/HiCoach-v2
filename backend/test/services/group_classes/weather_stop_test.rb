@@ -69,6 +69,21 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
     end
   end
 
+  # Joshua, 12 Dec 2026: nothing is charged to a switched-off account. Letting a hold go is no charge.
+  test "nothing played, and one of them is switched off: their hold is let go with the others', and the class is settled" do
+    with_payments do |fake|
+      group_class = class_of_three
+      users(:sarah_koh).update_columns(switched_off_at: t("2026-12-16 07:59"))
+      report(group_class, at: t("2026-12-16 08:00"), now: t("2026-12-16 08:03"))
+      run_job(t("2026-12-16 09:00"))
+
+      assert_empty fake.captured
+      assert_empty fake.held
+      assert_equal 3, fake.released.size
+      assert_equal t("2026-12-16 09:00"), group_class.reload.settled_at
+    end
+  end
+
   test "someone who cancelled late pays for the same time, whatever the coach chose about them" do
     with_payments do |fake|
       group_class = class_of_three

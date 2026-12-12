@@ -282,6 +282,7 @@ module Student
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
       when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. Nothing is charged."
+      when SwitchedOff::REASON then SwitchedOff::LINE
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
         [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",

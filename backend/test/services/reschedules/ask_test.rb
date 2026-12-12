@@ -140,5 +140,11 @@ module Reschedules
       TakeBack.new(r, by: users(:lisa), now: now).call
       assert_nil Coach::LessonDetails.new(coach, lesson, now: now).call[:reschedule]
     end
+
+    test "a coach whose account is switched off can't be asked to move a lesson" do
+      users(:daniel).update_columns(switched_off_at: now)
+      assert_equal "coach_off", refusal(t("2026-12-13 09:00")).code
+      assert_empty RescheduleRequest.where(lesson: lesson)
+    end
   end
 end

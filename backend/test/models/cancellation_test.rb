@@ -113,10 +113,10 @@ class CancellationTest < ActiveSupport::TestCase
     assert_not c.waivable?(now: now)
   end
 
-  test "the reason is one of the fourteen known reasons" do
+  test "the reason is one of the fifteen known reasons" do
     assert_equal %w[student coach weather coach_no_show no_answer_from_coach no_answer_from_student failed_hold
                     series_cancelled student_holiday coach_holiday another_booking_accepted week_skipped request_withdrawn
-                    link_declined].sort,
+                    link_declined account_switched_off].sort,
                  Cancellation::REASONS.sort
     Cancellation::REASONS.each { |r| assert build(r).valid?, r }
     assert_not build("changed_my_mind").valid?

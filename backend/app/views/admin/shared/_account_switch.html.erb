@@ -6,21 +6,51 @@
   <% if user.switched_off_at %>
     <p>Switched off since <%= Copy.day_year(user.switched_off_at.in_time_zone("Asia/Singapore").to_date) %>.
       <%= user.name %> can't sign in, is signed out everywhere, and can't book or be booked.</p>
-    <p class="admin-hint">Lessons already booked, weekly ones included, carry on and are charged as usual. Credit and
-      payouts aren't changed. Change or cancel those lessons yourself if they shouldn't happen.</p>
+    <p class="admin-hint">The account's upcoming lessons are cancelled, its weekly lessons have ended and its packages don't renew by
+      themselves. Nothing was charged for them, and no card of this account is held or charged while it is off. Credit
+      and payouts aren't changed.</p>
+    <%# Something it had booked couldn't be cancelled yet, or was booked as it was switched off. %>
+    <% left = SwitchedOff::Booked.new(user, now: Time.current).left_line %>
+    <% if left %>
+      <p class="admin-note" id="not-cancelled-yet"><%= left %></p>
+    <% end %>
     <% if switches.empty? %>
       <p class="admin-hint">No staff member switched it off here: it came from the old app switched off.</p>
     <% end %>
+    <% not_charged = SwitchedOff.not_charged(user, now: Time.current) %>
+    <% if not_charged.any? %>
+      <h3 class="admin-table-title" id="not-charged-title">Taught, or cancelled late, and not charged</h3>
+      <table class="admin-table" id="not-charged" aria-labelledby="not-charged-title">
+        <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Amount</th></tr></thead>
+        <tbody>
+          <% not_charged.each do |row| %>
+            <tr>
+              <td><%= link_to_if row[:lesson], sg_time(row[:starts_at]), row[:lesson] && admin_lesson_path(row[:lesson]) %></td>
+              <td><%= row[:what] %></td>
+              <td><%= Copy.money(row[:cents]) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      <p class="admin-hint">These aren't charged while the account is off. Once it is switched on again, HiCoach charges them
+        by itself within a few minutes.</p>
+    <% end %>
+    <p class="admin-hint">Switching on again brings nothing back: cancelled lessons stay cancelled, weekly lessons stay ended
+      and packages don't go back to renewing by themselves.</p>
     <%= button_to "Switch on again", admin_account_switch_path(user), method: :delete, class: "admin-button admin-button-secondary",
-                  form_class: "admin-inline-form", form: { onsubmit: "return confirm('#{j "Switch #{user.name}'s account on again? They can sign in again. Nobody is told: tell them in WhatsApp."}')" } %>
+                  form_class: "admin-inline-form", form: { onsubmit: "return confirm('#{j "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. Nobody is told: tell them in WhatsApp."}')" } %>
   <% elsif user == current_staff %>
     <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
   <% else %>
+    <% will = SwitchedOff::Booked.new(user, now: Time.current).line %>
     <p class="admin-hint">Switching the account off signs <%= user.name %> out everywhere and stops them signing in. Nobody can
-      book them, and a coach can't send them a new lesson or package. Lessons already booked, weekly ones included, carry on
-      and are charged as usual; credit and payouts aren't changed. Nobody is told: tell them in WhatsApp.</p>
+      book them, and a coach can't send them a new lesson or package. No card of the account is held or charged while it
+      is off. Credit and payouts aren't changed.</p>
+    <p class="admin-note" id="switch-off-does"><%= will %></p>
+    <p class="admin-hint">Anyone on the other side of a cancelled lesson is told in the app. <%= user.name %> isn't told: tell
+      them in WhatsApp. Switching on again brings nothing back.</p>
     <%= form_with url: admin_account_switch_path(user), method: :post, class: "admin-inline-form",
-                  html: { onsubmit: "return confirm('#{j "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in."}')" } do %>
+                  html: { onsubmit: "return confirm('#{j "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in. #{will}"}')" } do %>
       <label class="admin-field">
         <span class="admin-label">Why switch it off?</span>
         <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">

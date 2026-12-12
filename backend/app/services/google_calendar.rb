@@ -104,18 +104,20 @@ module GoogleCalendar
     "#{base}/#/#{path}"
   end
 
-  # The signed note that goes to Google and comes back: who is connecting. It lasts 15 minutes.
+  # The signed note that goes to Google and comes back: who is connecting, and the sign-in they did
+  # it in (Identity::Access.stamp). It lasts 15 minutes.
   # "phone." in front says they started in the phone app; it stays outside the signature, so a note
   # that has run out still leads back there.
   def self.state_for(user, phone: false)
-    "#{PHONE_STATE if phone}#{verifier.generate(user.id, purpose: :connect, expires_in: 15.minutes)}"
+    "#{PHONE_STATE if phone}#{verifier.generate([ user.id, Identity::Access.stamp(user) ], purpose: :connect, expires_in: 15.minutes)}"
   end
 
-  # Nobody for a note that has run out, or whose account has been switched off since (Identity::Access).
+  # Nobody for a note that has run out, or whose account has been switched off since
+  # (Identity::Access), even if it is switched on again by now.
   def self.user_for(state)
-    id = verifier.verified(state.to_s.delete_prefix(PHONE_STATE), purpose: :connect)
+    id, stamp = verifier.verified(state.to_s.delete_prefix(PHONE_STATE), purpose: :connect)
     user = id && User.find_by(id: id)
-    user unless user.nil? || Identity::Access.refused?(user)
+    user unless user.nil? || Identity::Access.refused?(user) || Identity::Access.stamp(user) != stamp
   end
 
   def self.from_phone?(state) = state.to_s.start_with?(PHONE_STATE)

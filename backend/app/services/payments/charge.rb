@@ -28,6 +28,30 @@ module Payments
       CoachEarning.create!(**what, earned_at: now, amount_cents: Fees.coach_receives_cents(cents))
     end
 
+    # The cancelled lessons whose cancellation is charged and may still have money to take
+    # (CardChargesJob charges them; SwitchedOff lists them for staff). Nothing is charged or recorded
+    # as unpaid for them yet, and one of these is so:
+    # - a hold or payment of theirs is open;
+    # - a hold of theirs was let go at or after the cancellation: it turned out to be gone at
+    #   Airwallex, and the fresh one was never finished or never begun;
+    # - the hold was lost close to the lesson's time (LostHold).
+    # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
+    # card is never tried again by itself (Payments::Unpaid). One whose hold was let go before it was
+    # cancelled, with no new hold yet (a hold being renewed, say), is left out too: nothing charges it
+    # (docs/roadmap.md, "To fix").
+    # shortcut: one whose hold was let go because credit paid it in full stays in this list, and each
+    # run finds nothing to take for it (two small queries). Mark them settled if they become many.
+    def self.cancellations_owed
+      payments = CardPayment.for_lessons
+      let_go_since = payments.where(status: "released").joins(lesson: :cancellation).where("card_payments.settled_at >= cancellations.cancelled_at")
+      owed = Lesson.where(id: payments.where(status: CardPayment::OPEN_STATUSES).select(:lesson_id))
+                   .or(Lesson.where(id: let_go_since.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
+      Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
+            .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
+            .where(id: owed.select(:id))
+            .where.not(id: payments.where(status: "charged").select(:lesson_id))
+    end
+
     def initialize(lesson, now:)
       @lesson = lesson
       @now = now
@@ -37,14 +61,27 @@ module Payments
     # charged, or the payer has never saved a card. A card that is declined now, or whose bank wants
     # the student's approval, is returned as it is, with no earning: the lesson is then unpaid
     # (Payments::Unpaid) and the earning is recorded when it is paid. Raises Unavailable when Airwallex
-    # can't be reached; nothing is recorded and the next call tries again.
+    # can't be reached; nothing is recorded and the next call tries again. So it is for a payer whose
+    # account is switched off (AccountOff): nothing is taken, not from a hold placed earlier either,
+    # until the account is switched on again.
+    #
+    # A hold HiCoach has on record may be gone at Airwallex with its message never having arrived
+    # (most cards drop a hold after 7 days: a lesson waiting on a no-show report, or on an account
+    # that was switched off). So when the money can't be taken from it, Airwallex is asked what the
+    # hold is now (Sync). If it is gone, it is recorded as let go and the saved card is tried afresh,
+    # as for a lesson that reached its charge with no hold. With no card left to try, the hold that
+    # was lost is what is returned, so the caller records the lesson as unpaid. So it is for a
+    # cancelled lesson whose hold Airwallex's own message had already recorded as let go (dropped):
+    # the outcome is the same whoever noticed first.
     def call
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
-      payment = @lesson.card_payments.find_by(status: "held") || hold_now
-      return payment unless payment&.held?
+      lost = @lesson.card_payments.find_by(status: "held")
+      return lost if lost && take(lost)
 
-      take(payment)
+      payment = hold_now || lost || dropped
+      take(payment) if payment&.held?
+      payment
     end
 
     private
@@ -52,17 +89,32 @@ module Payments
     def amount = @amount ||= Lessons::Payment.new(@lesson, now: @now).card_cents
     def hold_now = PlaceHold.new(@lesson, now: @now).call
 
+    # The hold of a cancelled lesson that was let go at or after its cancellation (as cancellations_owed
+    # reads it). Nil for a lesson that went ahead: its holds are let go for other reasons too.
+    def dropped
+      at = @lesson.cancellation&.cancelled_at
+      at && @lesson.card_payments.where(status: "released", settled_at: at..).order(:settled_at).last
+    end
+
+    # False when Airwallex no longer has the hold: nothing was taken and it is recorded as let go.
     def take(payment)
+      Identity::Access.check_payer!(payment.payer)
       payment.with_lock do
-        next payment unless payment.held?
+        next unless payment.held?
 
         cents = [ amount, payment.amount_cents ].min
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
         self.class.earn(@lesson, cents, now: @now) unless @lesson.reload_unpaid_charge&.covered?
-        payment
       end
+      true
+    rescue AccountOff
+      raise
+    rescue Unavailable
+      raise if Sync.new(payment, now: @now).call.held?
+
+      false
     end
   end
 end

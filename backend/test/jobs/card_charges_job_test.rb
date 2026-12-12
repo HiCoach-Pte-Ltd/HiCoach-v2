@@ -180,6 +180,118 @@ class CardChargesJobTest < ActiveJob::TestCase
       travel_to(t("2026-12-14 12:05")) { CardHoldsJob.perform_now }
       assert_equal "released", free.card_payments.sole.status
       assert_equal "charged", late.card_payments.sole.status
+      assert_empty Payments::Charge.cancellations_owed, "a free cancellation whose hold was let go isn't looked at again"
+    end
+  end
+
+  # Sarah cancelled late and her hold is on record, but Airwallex has dropped it without saying so.
+  def late_cancellation_whose_hold_is_gone(fake)
+    late = lesson
+    Payments::PlaceHold.new(late, now: booked_at).call
+    Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: t("2026-12-14 12:00"))
+    late.update!(status: "cancelled")
+    fake.intent_becomes(late.card_payments.sole.intent_id, "CANCELLED")
+    late
+  end
+
+  test "a late cancellation whose hold is gone, and whose fresh hold Airwallex cut short, is charged by a later run" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = late_cancellation_whose_hold_is_gone(fake)
+      fake.stub(:create_payment, ->(**) { raise Payments::Unavailable, "timeout" }) { run_at("2026-12-14 12:05") }
+      assert_equal %w[released starting], late.card_payments.order(:created_at).pluck(:status)
+      assert_empty fake.captured
+
+      # The holds job leaves the payment that was started: the cancellation is still to be charged.
+      travel_to(t("2026-12-14 12:07")) { CardHoldsJob.perform_now }
+      run_at("2026-12-14 12:10")
+      assert_equal %w[released charged], late.card_payments.order(:created_at).pluck(:status)
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal "cancellation_charge", daniel.coach_earnings.find_by!(lesson: late).source
+      assert_empty UnpaidCharge.where(lesson: late)
+
+      run_at("2026-12-14 12:15")
+      assert_equal 1, fake.captured.size
+    end
+  end
+
+  test "a late cancellation whose hold Airwallex dropped, and said so, is still owed: unpaid when the card then says no" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = late_cancellation_whose_hold_is_gone(fake)
+      # Airwallex's message arrives before the charge: the hold is on record as let go, with nothing after it.
+      Payments::Sync.new(late.card_payments.sole, now: t("2026-12-14 12:02")).call
+      assert_equal %w[released], late.card_payments.pluck(:status)
+
+      fake.decline_with = "issuer_declined"
+      run_at("2026-12-14 12:05")
+      assert_equal %w[released failed], late.card_payments.order(:created_at).pluck(:status)
+      assert_equal [ 8000 ], UnpaidCharge.where(lesson: late).pluck(:amount_cents)
+      assert_empty fake.captured
+
+      # Once it is recorded as unpaid the card isn't tried again by itself, though it would now say yes.
+      fake.decline_with = nil
+      run_at("2026-12-14 12:10")
+      assert_equal %w[released failed], late.card_payments.order(:created_at).pluck(:status)
+      assert_empty fake.captured
+    end
+  end
+
+  test "a late cancellation whose hold Airwallex dropped, and said so, is recorded as unpaid when no card is left to try" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = late_cancellation_whose_hold_is_gone(fake)
+      # Airwallex's message arrives before the charge, and Sarah's card has been removed since.
+      Payments::Sync.new(late.card_payments.sole, now: t("2026-12-14 12:02")).call
+      sarah.payment_cards.update_all(status: "removed")
+
+      run_at("2026-12-14 12:05")
+      assert_equal %w[released], late.card_payments.pluck(:status)
+      assert_equal [ 8000 ], UnpaidCharge.where(lesson: late).pluck(:amount_cents)
+      assert_empty Payments::Charge.cancellations_owed, "once it is recorded as unpaid it isn't looked at again"
+      assert_empty fake.captured
+    end
+  end
+
+  # A gap that is left open (docs/roadmap.md, "To fix"): nothing charges this one. It must not be
+  # charged by this job months later, when nobody expects it.
+  test "a late cancellation whose hold had been let go just before it was cancelled is not charged by a later run" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = lesson
+      Payments::PlaceHold.new(late, now: booked_at).call
+      # The hold is let go, as it is for a lesson being moved, and Sarah cancels before a new one is placed.
+      Payments::ReleaseHold.new(late.card_payments.sole, now: t("2026-12-14 11:58")).call
+      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: t("2026-12-14 12:00"))
+      late.update!(status: "cancelled")
+      held = fake.held.size
+
+      run_at("2026-12-14 12:05")
+      run_at("2027-03-01 09:00")
+      assert_empty Payments::Charge.cancellations_owed
+      assert_equal %w[released], late.card_payments.pluck(:status)
+      assert_empty fake.captured
+      assert_equal held, fake.held.size
+      assert_empty UnpaidCharge.where(lesson: late)
+    end
+  end
+
+  test "a late cancellation that credit paid for in full is left alone once its hold is let go" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = lesson
+      Payments::PlaceHold.new(late, now: booked_at).call
+      give_credit(sarah, 60)
+      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: t("2026-12-14 12:00"))
+      late.update!(status: "cancelled")
+
+      2.times do |n|
+        travel_to(t("2026-12-14 12:05") + (n * 5).minutes) { [ CardChargesJob, CardHoldsJob ].each(&:perform_now) }
+      end
+      assert_equal %w[released], late.card_payments.pluck(:status)
+      assert_empty fake.captured
+      assert_empty fake.held
+      assert_empty UnpaidCharge.where(lesson: late)
     end
   end
 

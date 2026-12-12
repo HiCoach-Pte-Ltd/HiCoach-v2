@@ -1,8 +1,10 @@
 class Cancellation < ApplicationRecord
+  # account_switched_off: HiCoach cancelled it because the account of the payer, the learner or the
+  # coach was switched off (SwitchedOff). Never charged, no penalty point, and not a failed hold.
   REASONS = %w[
     student coach weather coach_no_show no_answer_from_coach no_answer_from_student
     failed_hold series_cancelled student_holiday coach_holiday another_booking_accepted week_skipped
-    request_withdrawn link_declined
+    request_withdrawn link_declined account_switched_off
   ].freeze
   # Why, when the coach cancels because the student asked or because they can't make it themselves
   # (Lessons::CancelByCoach): optional, one of these (Copy.cancel_detail words them).

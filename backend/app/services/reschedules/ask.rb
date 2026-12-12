@@ -17,7 +17,8 @@ module Reschedules
   # Refused (Requests::Refused): invalid_scope, invalid_date (the until date), one_time_for_series, no_reschedules, too_many_times, not_reschedulable (not booked, or
   # started), reschedule_waiting (a request from either side already waits on the lesson, or a
   # series change covers its week), slot_not_offered (no time, a time twice, or a time that isn't
-  # free), reason_needed (a note over 300 characters).
+  # free), reason_needed (a note over 300 characters), coach_off (the coach's account is switched off:
+  # nobody could answer).
   class Ask
     NOTE_MAX_LENGTH = Lessons::CancelByStudent::NOTE_MAX_LENGTH
 
@@ -79,6 +80,7 @@ module Reschedules
       limit = @coach.reschedule_times_limit
       refuse("too_many_times", Copy.too_many_times(limit)) if limit && @times.size > limit
       refuse("reason_needed", Copy.refusal("reason_too_long")) if @note && @note.length > NOTE_MAX_LENGTH
+      Identity::Access.check_coach!(@coach)
 
       CoachLock.with(@coach) do
         @lesson.reload

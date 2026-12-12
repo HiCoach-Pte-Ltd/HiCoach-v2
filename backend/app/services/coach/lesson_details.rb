@@ -316,10 +316,13 @@ module Coach
     # For a lesson the coach cancelled because the student asked or for their own reason: whose
     # cancellation it counts as, which decides the charge. "Lisa asked to cancel: Feeling unwell.
     # Counts as Lisa's late cancellation."; "Your reason: Sick. Lisa isn't charged." Nil otherwise.
+    # One HiCoach cancelled because an account was switched off (SwitchedOff): "HiCoach cancelled this
+    # lesson. Nothing is charged.", never whose account.
     def reason_line(cancellation)
+      payer = @payment.payer_first_name
+      return SwitchedOff::LINE if cancellation.reason == SwitchedOff::REASON
       return unless cancelled_by(cancellation) == "coach" && %w[student coach].include?(cancellation.reason)
 
-      payer = @payment.payer_first_name
       why = [ Copy.cancel_detail(cancellation.reason, cancellation.detail), cancellation.note&.delete_suffix(".") ].compact.join(". ")
       said = if cancellation.reason == "coach" then ("Your reason: #{why}. " if why.present?)
       else why.present? ? "#{payer} asked to cancel: #{why}. " : "#{payer} asked to cancel. "

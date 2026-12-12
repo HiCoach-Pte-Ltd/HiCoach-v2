@@ -7,15 +7,19 @@ module Chat
     # Long enough to open the connection with; a ticket is useless after.
     TICKET_LIFE = 1.minute
 
-    # What a signed-in login opens the live connection with.
-    def self.ticket_for(user) = user.signed_id(purpose: TICKET_PURPOSE, expires_in: TICKET_LIFE)
+    # What a signed-in login opens the live connection with. It carries the sign-in it was made in
+    # (Identity::Access.stamp).
+    def self.ticket_for(user) = verifier.generate([ user.id, Identity::Access.stamp(user) ], purpose: TICKET_PURPOSE, expires_in: TICKET_LIFE)
 
     # The login a ticket was given to; nil for one that is made up or past its time, or whose account
-    # has been switched off since (Identity::Access).
+    # has been switched off since (Identity::Access), even if it is switched on again by now.
     def self.user_for(ticket)
-      user = User.find_signed(ticket.to_s, purpose: TICKET_PURPOSE) if ticket.present?
-      user unless user.nil? || Identity::Access.refused?(user)
+      id, stamp = verifier.verified(ticket.to_s, purpose: TICKET_PURPOSE)
+      user = id && User.find_by(id: id)
+      user unless user.nil? || Identity::Access.refused?(user) || Identity::Access.stamp(user) != stamp
     end
+
+    def self.verifier = Rails.application.message_verifier("chat_live")
 
     # Closes every live connection a login has open, when its account is switched off. The app is told
     # not to connect again by itself: a new ticket would be refused.
