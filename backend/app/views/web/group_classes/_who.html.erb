@@ -1,27 +1,36 @@
-<%# Who is joining, or going on the waiting list: the login itself, and children by name. %>
-<p class="web-label"><%= label %></p>
-<label class="web-check">
-  <input type="checkbox" name="myself" value="1" <%= "checked" if myself %>>
-  <span>Me, <%= current_user.name %></span>
-</label>
-<% @page.child_fields.times do |i| %>
-  <label class="web-field">
-    <span class="web-label"><%= i.zero? ? "A child's name" : "Another child's name" %></span>
-    <input type="text" name="child_names[]" maxlength="80" autocomplete="off">
-    <% if i.zero? %>
-      <span class="web-hint">Leave empty unless you are joining for a child. Each child takes one place.</span>
-    <% end %>
+<%# Who is joining, or going on the waiting list: the login itself as the app's switch (a tick box underneath,
+    so it works without JavaScript), and children by name in a part that opens, open already when the login
+    isn't ticked (they are in the class, so this adds someone else) or joining was refused. %>
+<fieldset class="web-who">
+  <legend class="web-label"><%= label %></legend>
+  <label class="web-toggle">
+    <span>Me, <%= current_user.name %></span>
+    <input type="checkbox" name="myself" value="1" <%= "checked" if myself %>>
   </label>
-  <label class="web-field">
-    <span class="web-label"><%= i.zero? ? "That child's birth year" : "And their birth year" %></span>
-    <select name="child_birth_years[]">
-      <option value="">Choose a year</option>
-      <% @page.birth_years.each do |year| %>
-        <option value="<%= year %>"><%= year %></option>
+  <details class="web-who-children" <%= "open" if !myself || flash[:join_error] %>>
+    <summary><span><%= GroupClasses::Page::CHILD_BUTTON %></span><%= icon(:expand) %></summary>
+    <div class="web-who-fields">
+      <% @page.child_fields.times do |i| %>
+        <label class="web-field">
+          <span class="web-label"><%= i.zero? ? "A child's name" : "Another child's name" %></span>
+          <input type="text" name="child_names[]" maxlength="80" autocomplete="off">
+          <% if i.zero? %>
+            <span class="web-hint">Leave empty unless you are joining for a child. Each child takes one place.</span>
+          <% end %>
+        </label>
+        <label class="web-field">
+          <span class="web-label"><%= i.zero? ? "That child's birth year" : "And their birth year" %></span>
+          <select name="child_birth_years[]">
+            <option value="">Choose a year</option>
+            <% @page.birth_years.each do |year| %>
+              <option value="<%= year %>"><%= year %></option>
+            <% end %>
+          </select>
+          <% if i.zero? %>
+            <span class="web-hint">Needed for a child you haven't added before.</span>
+          <% end %>
+        </label>
       <% end %>
-    </select>
-    <% if i.zero? %>
-      <span class="web-hint">Needed for a child you haven't added before.</span>
-    <% end %>
-  </label>
-<% end %>
+    </div>
+  </details>
+</fieldset>
