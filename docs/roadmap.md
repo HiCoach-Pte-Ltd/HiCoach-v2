@@ -73,6 +73,13 @@ Smaller, found while building:
   it when opened with nowhere to return to. Found 12 Dec.
 - On the app's booking times, a screen reader says the last day twice ('Sat 9 Jan Sat 9 Jan') when the last
   row holds one day. Found 12 Dec.
+- Fixed 12 Dec: on hicoach.app the word "Sign in" at the top led to a page that said "That page isn't here"
+  (Joshua found it). It now opens a Sign in page with the two ways in, Coach and Student or parent, and no
+  link on the website points at `/home` any more. Until v2 opens, the student's way in is the test site's
+  sign-in, at Google's long address; at launch it becomes hicoach.app/home (`website/README.md`).
+- "Find a coach", at the top and the foot of hicoach.app and on its "page isn't here" page, leads to
+  `/explore`, which says the page isn't there: finding a coach is slice 11 and isn't built. Found 12 Dec. Until
+  slice 11 the link should go, or lead to a page that says what is coming.
 - Fixed 12 Dec: a switched-off student's lesson that was already booked could still be held and charged, and
   their package could still renew. Switching off now cancels what the account has booked, free, and no card
   of a switched-off account is held or charged (spec, "Accounts that are switched off").
@@ -232,6 +239,7 @@ Smaller, found while building:
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
+- "Sign in" on hicoach.app, 12 Dec 2026: clicking the word opens a page of its own, `/sign-in`, with two rows, Coach and Student or parent; the menu that opens under the word on a computer stays. Until v2 opens, "Student or parent" leads to the test site's sign-in, as "Coach" already leads to the test coach app. The other choice was to keep students away from the test site until launch and send them to "Get the app"; say so and it is a one-line change.
 - The move from v1, 12 Dec 2026: Joshua's own answers, then what Claude chose. Each question has its line in `docs/migration/v1-findings.md`, section 9.
   - Joshua: "V1 shouldn't be touched. I don't care about V1. All edits and improvements will be done on v2". v1 is not changed: not its live system and not its code. Work goes into v2. The rehearsal copy is made from a snapshot and changes nothing on v1.
   - Joshua: "The name of the git hub secret is SAMPLE_COACH_PASSWORD". That is the GitHub secret that holds the test site's sample password.

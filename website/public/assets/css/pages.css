@@ -1,5 +1,5 @@
 /*
-  Inner pages (about, roadmap, investors, support, privacy, terms, get, 404): the home page's system,
+  Inner pages (about, roadmap, investors, support, privacy, terms, get, sign-in, 404): the home page’s system,
   but sections run as tall as their content (a policy is not a screen), parted by space.
 */
 main.page-flow > :is(section, .section) { height: auto; min-height: 0; padding: var(--s-8) 0 0; }
@@ -41,3 +41,24 @@ main.page-flow ~ footer.closing .close__word { margin-top: var(--s-8); }
 .store-badge img { display: block; height: 52px; width: auto; }
 .store-badge:focus-visible { outline: 2px solid var(--emerald-500); outline-offset: 4px; }
 .store-legal { margin: var(--s-5) 0 0; max-width: 60ch; color: var(--muted); }
+
+/* /sign-in: two rows, each one link across the whole row (a tap anywhere on it signs in), the name set
+   large so the choice reads first */
+.rows--links > li { display: block; padding: 0; }
+.rows--links > li > a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-1) var(--s-5); align-items: center; padding-block: var(--s-5); min-height: 64px; color: var(--ink); }
+.rows--links > li:first-child > a { padding-top: 0; }
+.rows--links .rows__name { font-family: var(--font-display); font-size: var(--t-h3); line-height: 1.2; }
+.rows--links p { grid-column: 1; margin: 0; color: var(--muted); }
+.rows--links .rows__value { grid-row: 1 / span 2; color: var(--ink); font-weight: 500; }
+.rows--links .rows__value::after { content: "\2192"; display: inline-block; margin-left: var(--s-2); transition: transform var(--dur) var(--ease); }
+.rows--links > li > a:hover .rows__name { color: var(--emerald-700); }
+.rows--links > li > a:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 4px; border-radius: var(--s-1); }
+@media (hover: hover) and (pointer: fine) { .rows--links > li > a:hover .rows__value::after { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .rows--links .rows__value::after { transition: none; } }
+main.page-flow .stack-4 .t-lead .link { display: inline; white-space: nowrap; }
+main.page-flow .stack-4 .t-lead .link::after { margin-left: .3em; }
+/* a phone: "Sign in" stays beside the name; the line under it runs the row's whole width */
+@media (max-width: 639px) {
+  main.page-flow .rows--links .rows__value { grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; max-width: none; }
+  .rows--links p { grid-column: 1 / -1; }
+}

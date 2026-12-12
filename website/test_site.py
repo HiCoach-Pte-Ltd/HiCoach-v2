@@ -44,7 +44,7 @@ class SiteTest(unittest.TestCase):
             self.assertEqual(len(re.findall(r'<h1[ >]', html)), 1, name)
 
     def test_internal_links_resolve(self):
-        rewrites = ('/explore', '/home')  # served by the Rails app through firebase.json rewrites (/home: the student's sign-in and home)
+        rewrites = ('/explore',)  # served by the Rails app through a firebase.json rewrite once the backend is live
         for name in PAGES:
             for href in re.findall(r'(?:href|src)="(/[^"#?]*)', read(name)):
                 if href.startswith(rewrites):
@@ -52,6 +52,23 @@ class SiteTest(unittest.TestCase):
                 path = href.rstrip('/') or '/index'
                 target = os.path.join(PUBLIC, path.lstrip('/'))
                 self.assertTrue(os.path.exists(target) or os.path.exists(target + '.html'), f'{name}: {href}')
+
+    def test_sign_in_leads_to_a_page_that_exists(self):
+        # hicoach.app/home is not served by the website, so "Sign in" must never point at it: the header's
+        # word opens /sign-in, and that page and the header's menu send each side to where it signs in
+        with open(os.path.join(HERE, 'build.py'), encoding='utf-8') as f:
+            source = f.read()
+        coach = re.search(r"^COACH_APP = '([^']+)'$", source, re.M).group(1)
+        student = re.search(r"^STUDENT_SIGN_IN = '([^']+)'$", source, re.M).group(1)
+        for name in PAGES:
+            html = read(name)
+            self.assertNotRegex(html, r'href="/home["/]', f'{name} links to /home, which the website does not serve')
+            header = html.split('<header class="nav">', 1)[1].split('</header>', 1)[0]
+            self.assertIn('<a class="nav__link" href="/sign-in">Sign in', header, name)
+            self.assertIn(f'<a href="{coach}">Coach<span>', header, name)
+            self.assertIn(f'<a href="{student}">Student or parent<span>', header, name)
+        choices = re.findall(r'<li><a href="([^"]+)"><span class="rows__name">([^<]+)</span>', read('sign-in.html'))
+        self.assertEqual(choices, [(coach, 'Coach'), (student, 'Student or parent')])
 
     def test_no_hex_colours_outside_theme_color(self):
         for name in PAGES:
