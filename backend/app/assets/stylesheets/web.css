@@ -185,58 +185,13 @@ p.web-label { margin: 0; }
 /* A long email address breaks where it must, so a narrow phone doesn't scroll sideways. */
 .web-intro strong { overflow-wrap: anywhere; }
 
-/* The student's chat with a coach (web/chats). The coach's messages sit left, the reader's right. */
-.web-chat-head { padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
-.web-chat-who { min-width: 0; }
-.web-chat-who .web-coach-name { margin: 0; font: 600 16px/22px var(--font-body); }
+/* A notice (the chat's "Sent to HiCoach"); the class pages' rule further down sets its box. */
 .web-notice {
   margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
   background: var(--emerald-50); color: var(--emerald-800); font-size: 14px;
 }
-.web-chat-messages { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
-.web-chat-empty { margin: var(--space-6) 0; text-align: center; color: var(--grey); }
-.web-chat-day {
-  margin: var(--space-3) 0 var(--space-1); text-align: center; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--grey);
-}
+/* "Message Daniel" on a lesson link and the booking page. The chat itself is at the end of this file. */
 .web-chat-page { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; }
-.web-msg { align-self: flex-start; max-width: 85%; display: flex; flex-direction: column; align-items: flex-start; }
-.web-msg-mine { align-self: flex-end; align-items: flex-end; }
-.web-msg p { margin: 0; }
-.web-msg-from { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--emerald-700); margin-bottom: 2px !important; }
-.web-msg-text {
-  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--paper-2);
-  white-space: pre-wrap; overflow-wrap: anywhere;
-}
-.web-msg-mine .web-msg-text { background: var(--emerald-100); }
-.web-msg-time { margin-top: 2px !important; font-size: 12px; line-height: 16px; color: var(--grey); }
-.web-msg-card {
-  width: 260px; max-width: 100%; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius-md);
-  background: var(--paper); display: flex; flex-direction: column; gap: var(--space-1);
-}
-.web-msg-card-title { font-weight: 600; }
-.web-msg-card-line { font-size: 14px; color: var(--grey); }
-.web-msg-card .web-button { margin-top: var(--space-3); min-height: 44px; text-align: center; }
-.web-msg-card-status { margin-top: var(--space-2) !important; font-size: 14px; font-weight: 700; color: var(--grey); }
-.web-msg-card-done { color: var(--emerald-800); }
-
-.web-chat-box { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
-.web-chat-write { display: flex; flex-direction: column; gap: var(--space-1); }
-.web-chat textarea {
-  width: 100%; min-height: 72px; padding: var(--space-3) var(--space-4); border: 1px solid var(--grey);
-  border-radius: var(--radius-md); background: var(--paper); font: 400 16px/24px var(--font-body); color: var(--ink); resize: vertical;
-}
-.web-chat textarea:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
-.web-chat-box .web-button { margin-top: 0; }
-.web-chat .web-error { margin-bottom: var(--space-3); }
-.web-chat-whatsapp { margin-top: var(--space-3); }
-.web-chat-blocked {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
-  padding-top: var(--space-4); border-top: 1px solid var(--line); color: var(--grey); font-size: 14px;
-}
-.web-chat-blocked p { margin: 0; }
-.web-chat-more { margin-top: var(--space-5); padding-top: var(--space-2); border-top: 1px solid var(--line); }
-.web-chat-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--grey); }
-.web-chat-more .web-form { margin-top: var(--space-3); }
 .web-button-danger { background: var(--paper); border: 1px solid var(--danger); color: var(--danger); }
 
 /* Cancelling a place in a class: a pop-up that asks first (the HTML popover attribute). */
@@ -847,3 +802,115 @@ div.web-row-link { padding-right: var(--space-4); }
 .web-more-days[open] > summary { margin-bottom: var(--space-5); }
 .web-more-days[open] > summary .web-icon { transform: rotate(180deg); }
 .web-more-days:not([open]) .web-more-open, .web-more-days[open] .web-more-shut { display: none; }
+
+/* =============================================================================
+   The chat with a coach (design/student, Chat; the app's chat_parts.dart): the coach on a Paper bar at the
+   top with the way back and the menu, the messages on Paper 2 by day, and the box to write in on a Paper bar
+   that stays at the foot of the screen, above the tabs on a phone. On a wider screen the three are one
+   panel in the column.
+   ============================================================================= */
+.web-main-chat { max-width: 760px; padding-top: 0; padding-bottom: 0; }
+/* At least the screen's height under the logo bar and above the tabs, so the box to write in starts at the
+   foot even when there are few messages, and the messages sit just above it, as in the drawing. */
+.web-chat { display: flex; flex-direction: column; min-height: calc(100dvh - 57px - 69px - env(safe-area-inset-bottom)); }
+.web-chat-head {
+  display: flex; align-items: center; gap: var(--space-2); margin: 0 calc(-1 * var(--gutter));
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); background: var(--paper); border-bottom: 1px solid var(--line);
+}
+.web-chat-back, .web-chat-menu {
+  display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: none; color: var(--ink); text-decoration: none;
+}
+.web-chat-back:hover, .web-chat-menu:hover { background: var(--paper-2); }
+.web-chat-back:active, .web-chat-menu:active { background: var(--emerald-50); }
+.web-chat-back:focus-visible, .web-chat-menu:focus-visible { outline-offset: 0; }
+.web-chat-head .web-avatar { width: 44px; height: 44px; }
+.web-chat-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.web-chat-name { margin: 0; font: 600 16px/24px var(--font-body); overflow-wrap: anywhere; }
+.web-chat-reply { margin: 0; color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
+
+.web-chat-messages { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; padding: var(--space-3) 0; }
+.web-chat-empty { margin: auto 0; padding: var(--space-6) var(--space-4); color: var(--grey); text-align: center; }
+.web-chat-day { align-self: center; margin: var(--space-3) 0 var(--space-2); color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
+.web-chat-turn { align-self: center; margin: 0; }
+/* One message: at most about four fifths of the width, the time under it. */
+.web-msg { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; align-self: flex-start; max-width: min(78%, 480px); margin-bottom: var(--space-2); }
+.web-msg-mine { align-self: flex-end; align-items: flex-end; }
+.web-msg-bubble {
+  margin: 0; padding: var(--space-2) var(--space-3); background: var(--paper); border: 1px solid var(--line);
+  border-radius: var(--radius-md); max-width: 100%;
+}
+.web-msg-mine .web-msg-bubble { background: var(--emerald-100); border-color: var(--emerald-100); }
+.web-msg-from { display: block; margin-bottom: 2px; color: var(--emerald-800); font: 700 12px/16px var(--font-body); }
+/* Typed lines stay as typed, and a long unbroken word breaks rather than widening the page. */
+.web-msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.web-msg-time { margin: 0; color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
+/* A card: a lesson (calendar) or the coach's booking page (link), its lines, its state and what it offers. */
+.web-msg-card {
+  display: flex; align-items: flex-start; gap: var(--space-2); width: 300px; max-width: 100%; padding: var(--space-3);
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md);
+}
+.web-msg-card > .web-icon { width: 20px; height: 20px; margin-top: 2px; color: var(--emerald-700); }
+.web-msg-card-words { display: flex; flex: 1; flex-direction: column; align-items: flex-start; min-width: 0; }
+.web-msg-card-words p { margin: 0; overflow-wrap: anywhere; }
+.web-msg-card-title { font-weight: 600; }
+.web-msg-card-line { color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-msg-card-status { margin-top: var(--space-1) !important; font: 700 12px/16px var(--font-body); }
+.web-msg-card-confirmed { color: var(--emerald-800); }
+.web-msg-card-closed { color: var(--grey); }
+.web-msg-card .web-button { margin-top: var(--space-2); padding: var(--space-2) var(--space-4); line-height: 20px; text-align: center; }
+.web-msg-card .web-button-secondary { background: var(--paper); }
+.web-msg-card .web-change-link { margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2); }
+
+/* The box to write in. It stays at the foot of the screen while the messages scroll, above the tabs on a
+   phone; on a short screen (a phone turned sideways, or zoomed in) it stays in its place under the messages
+   instead, so it never covers most of the page. */
+.web-chat-foot {
+  display: flex; flex-direction: column; gap: var(--space-2); margin: 0 calc(-1 * var(--gutter));
+  padding: var(--space-2) var(--space-3) var(--space-3); background: var(--paper); border-top: 1px solid var(--line);
+}
+@media (min-height: 480px) {
+  .web-chat-foot { position: sticky; z-index: 5; bottom: calc(69px + env(safe-area-inset-bottom)); }
+}
+.web-chat-foot .web-error, .web-chat-foot .web-notice { margin: 0; }
+.web-chat-write { display: flex; flex-direction: column; gap: var(--space-1); }
+.web-chat-label { padding-left: var(--space-1); color: var(--grey); font: 600 12px/16px var(--font-body); }
+.web-chat-compose { display: flex; align-items: flex-end; gap: var(--space-2); }
+/* It grows with what is typed, up to five lines, then scrolls (field-sizing; the page's script does the same
+   where a browser lacks it). */
+.web-chat-text {
+  flex: 1; min-width: 0; min-height: 48px; max-height: 146px; padding: 11px var(--space-4); border: 1px solid var(--grey);
+  border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font: 400 16px/24px var(--font-body);
+  resize: none; field-sizing: content;
+}
+.web-chat-text:focus-visible { border-color: var(--emerald-700); outline-offset: 1px; }
+.web-chat-send {
+  display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: var(--emerald-500); color: var(--ink);
+}
+.web-chat-send:hover, .web-chat-send:active { background: var(--emerald-600); }
+.web-chat-send:disabled { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); }
+.web-chat-whatsapp {
+  display: inline-flex; align-items: center; align-self: flex-start; gap: var(--space-2); min-height: 44px; padding: 0 var(--space-2);
+  border-radius: var(--radius-md); color: var(--emerald-700); font: 600 14px/20px var(--font-body); text-decoration: none;
+}
+.web-chat-whatsapp:hover { background: var(--paper-2); color: var(--emerald-800); }
+.web-chat-whatsapp .web-icon { width: 20px; height: 20px; }
+.web-chat-blocked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); padding-left: var(--space-1); color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-chat-blocked p { margin: 0; }
+/* Report or block: a pop-up from the menu at the top, as the app's sheet. */
+.web-chat-sheet:popover-open { display: flex; flex-direction: column; gap: var(--space-5); max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
+.web-chat-sheet .web-popover-title, .web-chat-sheet .web-form { margin: 0; }
+.web-chat-sheet .web-button { margin-top: 0; }
+.web-chat-sheet .web-popover-close { margin-top: calc(-1 * var(--space-3)); }
+
+@media (min-width: 720px) {
+  .web-main-chat { padding-bottom: var(--space-6); }
+  .web-chat { min-height: calc(100dvh - 65px - 2 * var(--space-6)); }
+  .web-chat-head { margin: var(--space-6) 0 0; padding: var(--space-3) var(--space-4) var(--space-3) var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .web-chat-messages { padding: var(--space-4) var(--space-5); border: solid var(--line); border-width: 0 1px; }
+  .web-chat-foot { margin: 0; padding: var(--space-3) var(--space-4) var(--space-4); border: 1px solid var(--line); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
+}
+@media (min-width: 720px) and (min-height: 480px) {
+  .web-chat-foot { bottom: 0; }
+}

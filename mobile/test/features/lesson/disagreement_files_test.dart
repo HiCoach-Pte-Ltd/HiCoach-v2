@@ -83,8 +83,8 @@ Map<String, dynamic> lesson({List<String>? sent, int left = 5}) =>
       ..['disagree'] = sent != null
           ? null
           : {
-              'label': 'Disagree',
-              'title': 'Disagree about this lesson',
+              'label': 'Report',
+              'title': 'Report a problem with this lesson',
               'lines': ['Lisa sees what you write and can answer.'],
               'field': 'What happened?',
               'max_length': 1000,
@@ -183,7 +183,7 @@ void main() {
   testPhone('a PDF goes with his words, straight to the bucket', (t) async {
     final a = FilesApp(picker: FakePicker(pdf: pdf()));
     await a.open(t);
-    await tapText(t, 'Disagree');
+    await tapText(t, 'Report');
     await t.enterText(find.byType(TextField), 'We finished at 12.');
     await tapText(t, 'Add a PDF');
     expect(find.text('court-booking.pdf'), findsOneWidget);
@@ -201,7 +201,7 @@ void main() {
       'text': 'We finished at 12.',
       'file_ids': ['upload-1'],
     });
-    expect(find.text('Disagree about this lesson'), findsNothing);
+    expect(find.text('Report a problem with this lesson'), findsNothing);
     expect(find.text('court-booking.pdf'), findsOneWidget);
   });
 
@@ -213,7 +213,7 @@ void main() {
       picker: FakePicker(photo: PickedPhoto(png), pdf: pdf()),
     );
     await a.open(t);
-    await tapText(t, 'Disagree');
+    await tapText(t, 'Report');
     await t.enterText(find.byType(TextField), 'We finished at 12.');
     await tapText(t, 'Add a PDF');
     await t.ensureVisible(find.text('Add a photo'));
@@ -246,7 +246,7 @@ void main() {
   testPhone('a PDF that is too big says so', (t) async {
     final big = FilesApp(picker: FakePicker(pdf: pdf(byteSize: 10485761)));
     await big.open(t);
-    await tapText(t, 'Disagree');
+    await tapText(t, 'Report');
     await tapText(t, 'Add a PDF');
     expect(find.text('A file can be up to 10 MB.'), findsOneWidget);
     expect(big.uploads, 0);
@@ -255,7 +255,7 @@ void main() {
   testPhone('an upload that does not arrive is not listed', (t) async {
     final a = FilesApp(picker: FakePicker(pdf: pdf()), bucketStatus: 403);
     await a.open(t);
-    await tapText(t, 'Disagree');
+    await tapText(t, 'Report');
     await tapText(t, 'Add a PDF');
     expect(find.text("The upload didn't finish. Try again."), findsOneWidget);
     expect(find.text('court-booking.pdf'), findsNothing);
