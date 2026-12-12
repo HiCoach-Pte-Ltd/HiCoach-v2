@@ -81,7 +81,7 @@ module SampleWorld
   end
 
   # Gives the sample coach's lessons and weekly lessons the Google Maps place their words name, so
-  # the chance of rain and the rain check show on them as on a lesson made today (spec, "Weather on
+  # the rain forecast and the rain check show on them as on a lesson made today (spec, "Weather on
   # the lesson card": only a place picked from Google Maps has a map position). Only while place
   # search works; a place Google doesn't find stays typed. Charges already set are left as they are.
   # Running it again links only what isn't linked yet. Returns how many places were linked.

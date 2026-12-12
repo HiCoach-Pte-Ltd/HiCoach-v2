@@ -6,8 +6,16 @@ import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/rain/rain.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:material_ui/material_ui.dart'
-    show AssetImage, Image, TextField, ValueKey;
+    show
+        MediaQuery,
+        MediaQueryData,
+        Size,
+        TextField,
+        TextScaler,
+        ValueKey,
+        Widget;
 
 import '../../support/fake_api.dart';
 import '../../support/pump.dart';
@@ -21,10 +29,10 @@ const _lisa = '5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a01';
 const _chats = '/api/v1/coach/conversations';
 
 /// The lesson's page says it in full; the card on one line.
-const _forecast = '60% chance of rain';
+const _forecast = "NEA's forecast: thundery showers";
 const _rained = 'Rain near Farrer Park Tennis Centre in the last hour';
-const _cardRained = '60% · rain in the last hour';
-const _cardDry = '60% · no rain as of 8:45 am';
+const _cardRained = 'Thundery showers · rain in the last hour';
+const _cardDry = 'Thundery showers · no rain as of 8:45 am';
 const _ask = 'Ask Marcus about the court';
 const _message =
     'Hi Marcus, it has rained near Farrer Park Tennis Centre in the last '
@@ -87,7 +95,7 @@ Map<String, dynamic> _classRain() =>
 void main() {
   test('the rain example parses', () {
     final rain = LessonRain.fromJson(_rain());
-    expect(rain.chance, 60);
+    expect(rain.forecast, 'Thundery showers');
     expect(rain.line, _forecast);
     expect(rain.cardLine, _cardRained);
     expect(rain.check!.rained, isTrue);
@@ -111,13 +119,13 @@ void main() {
   test('a card with no rain, or from before rain existed, has none', () {
     expect(_lesson(null).rain, isNull);
     expect(_lesson(null, sent: false).rain, isNull);
-    expect(_lesson(_rain()).rain!.chance, 60);
+    expect(_lesson(_rain()).rain!.forecast, 'Thundery showers');
   });
 
   test('rain in a shape the app does not know is refused', () {
     expect(() => LessonRain.fromJson({}), throwsFormatException);
     expect(
-      () => LessonRain.fromJson(_rain()..['chance'] = '60'),
+      () => LessonRain.fromJson(_rain()..['forecast'] = 60),
       throwsFormatException,
     );
     expect(
@@ -128,7 +136,7 @@ void main() {
     );
   });
 
-  testWidgets('the card shows the chance and the rain check on one line', (
+  testWidgets('the card shows the forecast and the rain check on one line', (
     t,
   ) async {
     var asked = 0;
@@ -265,7 +273,9 @@ void main() {
     expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), isEmpty);
   });
 
-  testPhone('the credit names both sources and opens their pages', (t) async {
+  testPhone('the credit names NEA as the source and opens the licence', (
+    t,
+  ) async {
     final sharing = FakeSharing();
     final app = chatApp(
       overrides: [sharingProvider.overrideWithValue(sharing)],
@@ -274,40 +284,60 @@ void main() {
       },
     );
     await app.pump(t);
+    expect(find.text('Weather data: NEA'), findsOneWidget);
     await t.tap(find.text(RainCredit.label));
     await t.pumpAndSettle();
-    expect(find.text('Weather data provided by OpenWeather'), findsOneWidget);
-    // OpenWeather's credit needs its logo too.
+    // The forecasts are read again since 12 Dec 2026, so the notice names
+    // them beside the rainfall (Joshua: "let's just use NEA's forecast").
     expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Image &&
-            w.image is AssetImage &&
-            (w.image as AssetImage).assetName == OpenWeatherLogo.asset,
+      find.text(
+        "Contains information from the National Environment Agency's 2-hour "
+        'weather forecast, 24-hour weather forecast and rainfall datasets, '
+        'accessed from data.gov.sg, which is made available under the terms '
+        'of the Singapore Open Data Licence version 1.0.',
       ),
       findsOneWidget,
     );
-    expect(
-      find.textContaining('Singapore Open Data Licence version 1.0'),
-      findsOneWidget,
-    );
-    // Only the rainfall dataset is read since 10 Dec 2026 (Joshua).
-    expect(
-      find.textContaining("National Environment Agency's rainfall dataset,"),
-      findsOneWidget,
-    );
+    expect(find.textContaining('OpenWeather'), findsNothing);
+    expect(find.textContaining('openweathermap'), findsNothing);
 
-    await t.tap(find.text('openweathermap.org'));
     await t.tap(find.text('Singapore Open Data Licence'));
     await t.pump();
     expect(sharing.opened, [
-      Uri.parse('https://openweathermap.org/'),
       Uri.parse('https://data.gov.sg/open-data-licence'),
     ]);
 
     await t.tap(find.text('Close'));
     await t.pumpAndSettle();
-    expect(find.text('Weather data provided by OpenWeather'), findsNothing);
+    expect(find.textContaining('National Environment Agency'), findsNothing);
+  });
+
+  testWidgets('at twice the text size the card line and the credit fit', (
+    t,
+  ) async {
+    Widget big(Widget child) => ProviderScope(
+      overrides: [sharingProvider.overrideWithValue(FakeSharing())],
+      child: MediaQuery(
+        data: const MediaQueryData(
+          textScaler: TextScaler.linear(2),
+          size: Size(390, 844),
+        ),
+        child: wrap(child),
+      ),
+    );
+    await t.pumpWidget(big(HcLessonCard(lesson: _lesson(_dry()))));
+    expect(find.text(_cardDry), findsOneWidget);
+    expect(t.takeException(), isNull);
+
+    await t.pumpWidget(big(const RainCredit()));
+    await t.tap(find.text(RainCredit.label));
+    await t.pumpAndSettle();
+    expect(find.textContaining('National Environment Agency'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.ensureVisible(find.text('Close'));
+    await t.tap(find.text('Close'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('National Environment Agency'), findsNothing);
   });
 
   testPhone('lesson details show the forecast, the rain check and the ask', (
@@ -317,7 +347,7 @@ void main() {
       t,
       change: (j) => (j['lesson'] as Map)['rain'] = _rain(),
     );
-    expect(find.text('Chance of rain'), findsOneWidget);
+    expect(find.text('Forecast'), findsOneWidget);
     expect(find.byIcon(Symbols.rainy_rounded), findsOneWidget);
     expect(find.text(_forecast), findsOneWidget);
     expect(find.text('Rain check'), findsOneWidget);
@@ -333,7 +363,7 @@ void main() {
 
   testPhone('lesson details with no rain show none of it', (t) async {
     await pumpLesson(t);
-    expect(find.text('Chance of rain'), findsNothing);
+    expect(find.text('Forecast'), findsNothing);
     expect(find.text('Rain check'), findsNothing);
     expect(find.text(RainCredit.label), findsNothing);
   });

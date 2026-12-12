@@ -227,45 +227,10 @@ gcloud storage buckets update gs://$BUCKET --cors-file=/tmp/cors.json
 
 Production's bucket needs the same, with the website's address.
 
-### 6. The OpenWeather key (for the chance of rain on lesson cards)
+### 6. The OpenWeather key (no longer needed)
 
-Lesson cards will show the chance of rain as a percentage from OpenWeather's free plan (spec, "Coach
-Home, lesson cards and earnings data, 8 Dec 2026"). The backend needs a key to ask OpenWeather. The test
-backend reads it as `OPENWEATHER_API_KEY`; without it, lesson cards show no percentage.
-
-Get the key:
-
-1. Open openweathermap.org and choose **Sign in → Create an account**. Use a HiCoach email address, and
-   confirm it from the email OpenWeather sends.
-2. Stay on the free plan ("Free for everyone"). Don't subscribe to anything; it needs no card.
-3. Click your name at the top right, then **My API keys**. Under "Create key", type `HiCoach staging`
-   and click **Generate**. A new key can take up to 2 hours to start working.
-4. Copy the key. Don't paste it into a chat, an email or the repository.
-
-Store it in Google Cloud. Open Cloud Shell as in step 1, paste this block and press Enter. It asks for
-the key, which doesn't show while you paste it:
-
-```sh
-PROJECT=hicoach-app
-RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
-gcloud config set project $PROJECT
-unset OPENWEATHER_KEY
-read -r -s -p "Paste the OpenWeather key and press Enter: " OPENWEATHER_KEY; echo
-
-# the key, kept in Secret Manager
-printf %s "$OPENWEATHER_KEY" | gcloud secrets create staging-openweather-api-key   --data-file=- --replication-policy=automatic
-unset OPENWEATHER_KEY
-
-# the test backend may read it
-gcloud secrets add-iam-policy-binding staging-openweather-api-key   --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
-
-echo "Done."
-```
-
-If the key ever leaks, delete it on OpenWeather's **My API keys** page, generate a new one, and store
-the new one with the same block, changing `gcloud secrets create staging-openweather-api-key` to
-`gcloud secrets versions add staging-openweather-api-key` and leaving out `--replication-policy=automatic`.
-The live app gets its own key at cutover.
+Not needed since 12 Dec 2026: the forecast on lesson cards comes from NEA, which needs no key, and the test backend no longer reads `OPENWEATHER_API_KEY`.
+To delete the stored key, run `gcloud secrets delete staging-openweather-api-key --project hicoach-app` in Cloud Shell, then delete the key on OpenWeather's **My API keys** page.
 
 ### 7. Airwallex test keys (for adding a card on the student pages)
 
@@ -364,9 +329,8 @@ gcloud services api-keys get-key-string hicoach-v2-server --format="value(keyStr
 gcloud secrets add-iam-policy-binding staging-google-maps-api-key \
   --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
 
-# the check: each of these should list one version marked "enabled"
+# the check: this should list one version marked "enabled"
 gcloud secrets versions list staging-google-maps-api-key
-gcloud secrets versions list staging-openweather-api-key
 ```
 
 If the key ever leaks, open console.cloud.google.com, project `hicoach-app`: **APIs & Services →

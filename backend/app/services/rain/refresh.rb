@@ -3,23 +3,25 @@ module Rain
   # While no lesson or group class with a picked place is within 24 hours, nothing is asked.
   # Otherwise (a group class counts as a lesson in what follows):
   #
+  # - NEA's forecasts are read again: the 2-hour one every 15 minutes, the 24-hour one every 30
+  #   minutes (12 Dec 2026, as from 9 to 10 Dec).
   # - While a lesson starts within the next hour or so, NEA's newest rain readings are added to the
   #   ones kept. Readings older than 2 hours are dropped, except those from the hour before a
   #   lesson still under way, whose card keeps showing them.
-  # - OpenWeather is asked for each lesson place's chance of rain, again every 3 hours. A place
-  #   whose position has been cleared (Google allows 30 days) gets it back from Google first.
+  # - A lesson place whose position has been cleared (Google allows 30 days) gets it back from
+  #   Google, so its card can find its area and its stations again.
   #
   # A source that can't be reached is left for the next run; what was kept stays.
   class Refresh
     # How often RefreshRainJob runs (config/recurring.yml).
     EVERY = 5.minutes
-    FORECAST_EVERY = 3.hours
+    TWO_HOUR_EVERY = 15.minutes
+    DAY_EVERY = 30.minutes
     # The rain check starts 1 hour before a lesson; readings are kept from one run before that.
     READINGS_AHEAD = CHECK_AHEAD + 5.minutes
     KEEP_READINGS = 2.hours
-    # OpenWeather's free plan allows 60 requests a minute.
+    # Google is asked for at most this many positions in one run.
     MOST_PLACES = 50
-    DROP_FORECASTS_AFTER = 2.days
 
     # Whether a lesson starts within the next hour or so, so the rain readings are kept up to date
     # (Rain::Cards checks the same to tell whether the job has fallen behind).
@@ -40,14 +42,25 @@ module Rain
       end.sort_by(&:starts_at)
       return if lessons.empty?
 
+      keep(WeatherFeed::TWO_HOUR, TWO_HOUR_EVERY) { Rain.nea.two_hour }
+      keep(WeatherFeed::DAY, DAY_EVERY) { Rain.nea.twenty_four_hour }
       readings(lessons)
-      forecasts(lessons.map(&:place_id).uniq)
+      positions(lessons.map(&:place_id).uniq)
     end
 
     private
 
+    def keep(name, every)
+      feed = WeatherFeed.find_or_initialize_by(name: name)
+      return if feed.persisted? && feed.fetched_at > @now - every
+
+      feed.update!(payload: yield, fetched_at: @now)
+    rescue Unavailable => e
+      Rails.logger.warn("Rain: #{name} not refreshed: #{e.message}")
+    end
+
     def readings(lessons)
-      return unless Rain.nea && self.class.readings_due?(lessons, @now)
+      return unless self.class.readings_due?(lessons, @now)
 
       # lessons are in start order, and the ones under way are among them.
       keep_from = [ @now - KEEP_READINGS, lessons.first.starts_at - CHECK_AHEAD ].min
@@ -68,36 +81,17 @@ module Rain
 
     def time(text) = Time.zone.iso8601(text)
 
-    def forecasts(place_ids)
-      return unless Rain.forecaster
+    def positions(place_ids)
+      return unless Places.on?
 
-      kept = RainForecast.where(place_id: place_ids).index_by(&:place_id)
-      due = place_ids.reject { kept[_1] && kept[_1].fetched_at > @now - FORECAST_EVERY }.first(MOST_PLACES)
-      places = Place.where(id: due).index_by(&:id)
-      due.each { forecast(places[_1], kept[_1]) }
-      RainForecast.where(fetched_at: ..(@now - DROP_FORECASTS_AFTER)).delete_all
-    rescue Unavailable => e
-      # The other places wait for the next run, so a source that is down isn't asked 50 times.
-      Rails.logger.warn("Rain: chance of rain not refreshed: #{e.message}")
-    end
-
-    def forecast(place, kept)
-      place = positioned(place)
-      return unless place
-
-      blocks = Rain.forecaster.forecast(place.latitude, place.longitude)
-      (kept || RainForecast.new(place: place))
-        .update!(blocks: blocks.map { { "at" => _1.at.iso8601, "chance" => _1.chance } }, fetched_at: @now)
-    end
-
-    # The place with a position, or nil when it has none and Google can't give it back now.
-    def positioned(place)
-      return place if place.position?(@now)
-      return nil unless Places.on?
-
-      Places.refresh(place, now: @now)
-    rescue Places::Unavailable, Places::NotFound
-      nil
+      Place.where(id: place_ids).reject { _1.position?(@now) }.first(MOST_PLACES).each do |place|
+        Places.refresh(place, now: @now)
+      rescue Places::NotFound
+        next
+      end
+    rescue Places::Unavailable => e
+      # The other places wait for the next run, so Google isn't asked 50 times while it is down.
+      Rails.logger.warn("Rain: place positions not refreshed: #{e.message}")
     end
   end
 end

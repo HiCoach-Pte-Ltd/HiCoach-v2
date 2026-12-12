@@ -1,9 +1,14 @@
 require "test_helper"
 
-# What RefreshRainJob asks the weather sources and keeps (spec, "Weather on the lesson card").
+# What RefreshRainJob asks NEA and keeps (spec, "Weather on the lesson card").
 # Marcus's lesson is on Sat 12 Dec, 9:00 am to 10:00 am, at Farrer Park Tennis Centre.
 class RainRefreshTest < ActiveSupport::TestCase
   FARRER = [ 1.312901, 103.850116 ].freeze
+
+  TWO_HOUR = { "from" => "2026-12-11T20:00:00+08:00", "to" => "2026-12-11T22:00:00+08:00",
+               "areas" => [ { "name" => "Kallang", "latitude" => 1.312, "longitude" => 103.862, "words" => "Thundery Showers" } ] }.freeze
+  DAY = { "periods" => [ { "from" => "2026-12-12T06:00:00+08:00", "to" => "2026-12-12T12:00:00+08:00",
+                           "regions" => { "south" => "Showers" } } ] }.freeze
 
   def place_marcus(position: FARRER)
     place = Place.create!(google_place_id: "ChIJfarrer02", latitude: position&.first, longitude: position&.last,
@@ -23,8 +28,16 @@ class RainRefreshTest < ActiveSupport::TestCase
 
   def feed(name) = WeatherFeed.find_by(name: name)
 
+  def with_forecasts
+    with_rain do |nea|
+      nea.two_hour_answer = TWO_HOUR
+      nea.day_answer = DAY
+      yield nea
+    end
+  end
+
   test "nothing is asked while no lesson with a picked place is within 24 hours" do
-    with_rain do |forecaster, nea|
+    with_forecasts do |nea|
       refresh("2026-12-12 08:45")
       place_marcus
       refresh("2026-12-11 08:00") # 25 hours before
@@ -32,21 +45,19 @@ class RainRefreshTest < ActiveSupport::TestCase
       lessons(:marcus_today).update_columns(status: "cancelled")
       refresh("2026-12-12 08:45")
       assert_empty nea.asked
-      assert_empty forecaster.asked
+      assert_empty nea.forecasts_asked
+      assert_equal 0, WeatherFeed.count
     end
   end
 
-  test "a lesson within 24 hours gets its forecasts, and from an hour before, the rain readings" do
-    with_rain do |forecaster, nea|
-      place = place_marcus
-      forecaster.blocks = [ Rain::Block.new(at: t("2026-12-12 08:00"), chance: 60) ]
-
+  test "a lesson within 24 hours gets NEA's forecasts, and from an hour before, the rain readings" do
+    with_forecasts do |nea|
+      place_marcus
       refresh("2026-12-11 20:00") # 13 hours before
-      assert_empty nea.asked, "NEA isn't asked until the hour before"
-      assert_equal [ FARRER ], forecaster.asked
-      kept = RainForecast.find_by!(place: place)
-      assert_equal [ { "at" => "2026-12-12T08:00:00+08:00", "chance" => 60 } ], kept.blocks
-      assert_equal t("2026-12-11 20:00"), kept.fetched_at
+      assert_equal [ :two_hour, :twenty_four_hour ], nea.forecasts_asked
+      assert_empty nea.asked, "the rain readings wait for the hour before"
+      assert_equal [ TWO_HOUR, t("2026-12-11 20:00") ], feed("nea_two_hour").then { [ _1.payload, _1.fetched_at ] }
+      assert_equal [ DAY, t("2026-12-11 20:00") ], feed("nea_day").then { [ _1.payload, _1.fetched_at ] }
       assert_nil feed("nea_rain")
 
       refresh("2026-12-12 08:00")
@@ -54,47 +65,40 @@ class RainRefreshTest < ActiveSupport::TestCase
     end
   end
 
-  test "a group class with a picked place gets its forecast too, while it is open" do
-    with_rain do |forecaster, _nea|
+  test "a group class with a picked place gets the forecasts too, while it is open" do
+    with_forecasts do |nea|
       place = Place.create!(google_place_id: "ChIJfarrer02", latitude: FARRER.first, longitude: FARRER.last,
                             position_fetched_at: t("2026-12-10 09:00"))
-      group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-12 16:00"),
-                                       ends_at: t("2026-12-12 17:30"), location_name: "Farrer Park Tennis Centre", place: place,
+      group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-13 16:00"),
+                                       ends_at: t("2026-12-13 17:30"), location_name: "Farrer Park Tennis Centre", place: place,
                                        capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
-      refresh("2026-12-11 15:00") # 25 hours before
-      assert_empty forecaster.asked
-      refresh("2026-12-11 20:00")
-      assert_equal [ FARRER ], forecaster.asked
+      refresh("2026-12-12 15:00") # 25 hours before
+      assert_empty nea.forecasts_asked
+      refresh("2026-12-12 20:00")
+      assert_equal [ :two_hour, :twenty_four_hour ], nea.forecasts_asked
 
       group_class.update_columns(status: "cancelled")
-      refresh("2026-12-12 08:00")
-      assert_equal 1, forecaster.asked.size, "a cancelled class asks nothing"
+      refresh("2026-12-13 08:00")
+      assert_equal 2, nea.forecasts_asked.size, "a cancelled class asks nothing"
     end
   end
 
-  test "NEA's forecasts in words are never asked for (Joshua, 9 Dec 2026)" do
-    with_rain do |_forecaster, nea|
-      place_marcus
-      [ "2026-12-11 20:00", "2026-12-12 08:00", "2026-12-12 08:45" ].each { refresh(_1) }
-      assert_equal [ "nea_rain" ], WeatherFeed.pluck(:name)
-    end
-  end
-
-  test "the chance of rain is asked for again every 3 hours" do
-    with_rain do |forecaster, _nea|
+  test "the 2-hour forecast is read every 15 minutes, the 24-hour forecast every 30" do
+    with_forecasts do |nea|
       place_marcus
       refresh("2026-12-11 20:00")
-      refresh("2026-12-11 22:55")
-      assert_equal 1, forecaster.asked.size
+      refresh("2026-12-11 20:10")
+      assert_equal [ :two_hour, :twenty_four_hour ], nea.forecasts_asked, "nothing is due after 10 minutes"
 
-      refresh("2026-12-11 23:00")
-      assert_equal 2, forecaster.asked.size, "the chance of rain every 3 hours"
-      assert_equal 1, RainForecast.count
+      refresh("2026-12-11 20:15")
+      assert_equal [ :two_hour ], nea.forecasts_asked.drop(2)
+      refresh("2026-12-11 20:30")
+      assert_equal [ :two_hour, :two_hour, :twenty_four_hour ], nea.forecasts_asked.drop(2)
     end
   end
 
   test "rain readings: each run adds the day's newest, and fills in one that was incomplete" do
-    with_rain do |_forecaster, nea|
+    with_rain do |nea|
       place_marcus
       nea.day = { "stations" => { "S1" => [ 1.3135, 103.851 ], "S2" => [ 1.44, 103.7 ] }, "readings" => morning_readings[..-2] + [ reading("2026-12-12 08:45", "S2" => 0) ] }
 
@@ -116,7 +120,7 @@ class RainRefreshTest < ActiveSupport::TestCase
   end
 
   test "the readings from the hour before a lesson still under way are kept for its card" do
-    with_rain do |_forecaster, nea|
+    with_rain do |nea|
       place = place_marcus
       lessons(:marcus_today).update_columns(starts_at: t("2026-12-12 06:30"))
       GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), starts_at: t("2026-12-12 10:30"),
@@ -129,7 +133,7 @@ class RainRefreshTest < ActiveSupport::TestCase
   end
 
   test "rain readings are asked for only while a lesson starts within the next hour or so" do
-    with_rain do |_forecaster, nea|
+    with_rain do |nea|
       place_marcus
       refresh("2026-12-12 07:50") # 70 minutes before
       assert_empty nea.asked
@@ -141,65 +145,56 @@ class RainRefreshTest < ActiveSupport::TestCase
     end
   end
 
-  test "a source that can't be reached is left for the next run, and what was kept stays" do
-    with_rain do |forecaster, nea|
-      place = place_marcus
-      forecaster.blocks = [ Rain::Block.new(at: t("2026-12-12 08:00"), chance: 60) ]
-      refresh("2026-12-12 05:00")
+  test "NEA out of reach leaves what was kept, and raises nothing" do
+    with_forecasts do |nea|
+      place_marcus
+      refresh("2026-12-12 08:00")
 
-      forecaster.down = true
       nea.down = true
       assert_nothing_raised { refresh("2026-12-12 08:45") }
-      assert_equal t("2026-12-12 05:00"), RainForecast.find_by!(place: place).fetched_at
-      assert_nil feed("nea_rain")
+      assert_equal [ TWO_HOUR, t("2026-12-12 08:00") ], feed("nea_two_hour").then { [ _1.payload, _1.fetched_at ] }
+      assert_equal [ DAY, t("2026-12-12 08:00") ], feed("nea_day").then { [ _1.payload, _1.fetched_at ] }
+      assert_equal t("2026-12-12 08:00"), feed("nea_rain").fetched_at
+
+      nea.down = false
+      refresh("2026-12-12 08:50")
+      assert_equal t("2026-12-12 08:50"), feed("nea_two_hour").fetched_at, "the next run reads it again"
     end
   end
 
-  test "a place whose position was cleared gets it back from Google first, when Google can be asked" do
-    with_rain do |forecaster, _nea|
+  test "NEA answering nonsense leaves what was kept, and raises nothing" do
+    replies = []
+    Rain.nea = Rain::Nea.new(http: ->(_request) { replies.shift })
+    ok = ->(body) { Net::HTTPOK.new("1.1", "200", "").tap { _1.instance_variable_set(:@read, true); _1.instance_variable_set(:@body, body) } }
+    place_marcus
+    WeatherFeed.create!(name: "nea_two_hour", payload: TWO_HOUR, fetched_at: t("2026-12-12 08:00"))
+    WeatherFeed.create!(name: "nea_day", payload: DAY, fetched_at: t("2026-12-12 08:00"))
+    replies.push(ok.('{"data":{"items":"soon","area_metadata":[1,2]}}'), ok.('{"data":{"records":[{"periods":[{"regions":"all"}]}]}}'),
+                 ok.("<html>"))
+    assert_nothing_raised { refresh("2026-12-12 08:45") }
+    assert_equal [ TWO_HOUR, DAY ], [ feed("nea_two_hour").payload, feed("nea_day").payload ]
+    assert_nil feed("nea_rain")
+  ensure
+    Rain.nea = nil
+  end
+
+  test "a place whose position was cleared gets it back from Google, when Google can be asked" do
+    with_rain do
       place = place_marcus(position: nil)
       refresh("2026-12-12 05:00")
-      assert_empty forecaster.asked, "place search is off"
+      assert_not place.reload.position?(t("2026-12-12 05:00")), "place search is off"
 
       with_places do |google|
         refresh("2026-12-12 05:05")
         assert_equal [ [ "ChIJfarrer02", nil ] ], google.lookups
-        assert_equal [ FARRER ], forecaster.asked
         assert place.reload.position?(t("2026-12-12 05:05"))
+        refresh("2026-12-12 05:10")
+        assert_equal 1, google.lookups.size, "a place with a position isn't asked about again"
 
         google.down = true
         place.update_columns(latitude: nil, longitude: nil, position_fetched_at: nil)
-        RainForecast.delete_all
-        assert_nothing_raised { refresh("2026-12-12 05:10") }
-        assert_equal 1, forecaster.asked.size
+        assert_nothing_raised { refresh("2026-12-12 05:15") }
       end
-    end
-  end
-
-  test "forecasts of places with no lesson any more are dropped after 2 days" do
-    with_rain do |_forecaster, _nea|
-      place_marcus
-      old = Place.create!(google_place_id: "ChIJold")
-      RainForecast.create!(place: old, blocks: [], fetched_at: t("2026-12-10 04:00"))
-      refresh("2026-12-12 05:00")
-      assert_equal [ "ChIJfarrer02" ], RainForecast.includes(:place).map { _1.place.google_place_id }
-    end
-  end
-
-  test "with only NEA, or only OpenWeather, the other is left out" do
-    with_rain do |forecaster, nea|
-      place_marcus
-      Rain.forecaster = nil
-      refresh("2026-12-12 08:45")
-      assert_equal 1, nea.asked.size
-      assert_equal 0, RainForecast.count
-
-      Rain.forecaster = forecaster
-      Rain.nea = nil
-      asked = nea.asked.size
-      refresh("2026-12-12 08:50")
-      assert_equal asked, nea.asked.size
-      assert_equal 1, RainForecast.count
     end
   end
 end

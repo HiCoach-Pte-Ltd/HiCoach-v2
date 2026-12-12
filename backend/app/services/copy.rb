@@ -501,19 +501,32 @@ module Copy
 
   # Rain on the coach's lesson card (spec, "Weather on the lesson card"). The forecast and the rain
   # check may say "rain"; cancellations and reports keep "weather" (Decided, 8 Dec 2026).
-  # The lesson's page: "60% chance of rain", nil without a chance.
-  def self.rain_line(chance)
-    "#{chance}% chance of rain" if chance
+  # NEA's forecast comes in words, never a percentage (Joshua, 12 Dec 2026: "let's just use NEA's
+  # forecast"). Coaches only want to know whether it will rain (9 Dec 2026), so the card shows NEA's
+  # words when they mean rain, "Thundery showers", and otherwise "No rain forecast".
+  def self.rain_forecast(words)
+    Rain.wetness(words).positive? ? rain_words(words) : "No rain forecast"
   end
 
-  # The card's one line, beside a rain-cloud icon (Joshua, 9 Dec 2026: only the chance of rain, no
-  # forecast words): "60% · rain in the last hour", "60%", or "No rain as of 3:55 pm" alone. NEA's
-  # readings come some minutes late, so a dry card says which time it is for (Joshua, 11 Dec 2026).
-  # The place is left out: it is on the line above. Once the lesson has started: "60% · no rain in
-  # the hour before".
-  def self.rain_card_line(chance, rained, as_of: nil, started: false)
+  # The lesson's page: "NEA's forecast: thundery showers" or "NEA's forecast: no rain".
+  def self.rain_line(words)
+    "NEA's forecast: #{Rain.wetness(words).positive? ? rain_words(words).downcase : "no rain"}"
+  end
+
+  # NEA's words in sentence case, without the "(Day)" or "(Night)" its 2-hour forecast adds:
+  # "Thundery Showers" reads "Thundery showers".
+  def self.rain_words(text)
+    text.to_s.sub(/\s*\((?:day|night)\)\s*\z/i, "").squish.downcase.upcase_first
+  end
+  private_class_method :rain_words
+
+  # The card's one line, beside a rain-cloud icon: "Thundery showers · rain in the last hour", "No
+  # rain forecast", or "No rain as of 3:55 pm" alone. NEA's readings come some minutes late, so a dry
+  # card says which time it is for (Joshua, 11 Dec 2026). The place is left out: it is on the line
+  # above. Once the lesson has started: "Thundery showers · no rain in the hour before".
+  def self.rain_card_line(forecast, rained, as_of: nil, started: false)
     check = "#{"no " unless rained}rain #{started ? "in the hour before" : rain_when(rained, as_of)}" unless rained.nil?
-    [ ("#{chance}%" if chance), check ].compact.join(" · ").upcase_first.presence
+    [ forecast, check ].compact.join(" · ").upcase_first.presence
   end
 
   def self.rain_check_line(place, rained, as_of: nil, started: false)
