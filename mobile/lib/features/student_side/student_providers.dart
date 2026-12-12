@@ -338,6 +338,57 @@ class ChildrenController extends AsyncNotifier<ChildrenScreen> {
   }
 }
 
+/// The address the Account tab's Google Calendar row names (`api_path`).
+const calendarPath = '/api/v1/student/calendar';
+
+/// "Google Calendar", read with the result the screen was opened with
+/// (`?calendar=connected`), which the server puts in words.
+final studentCalendarProvider = AsyncNotifierProvider.autoDispose
+    .family<StudentCalendarController, StudentCalendar, String?>(
+      StudentCalendarController.new,
+      retry: (_, _) => null,
+    );
+
+class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
+  StudentCalendarController(this.result);
+
+  final String? result;
+
+  @override
+  Future<StudentCalendar> build() async => StudentCalendar.fromJson(
+    await ref
+        .watch(apiClientProvider)
+        .get(calendarPath, query: {'calendar': ?result}),
+  );
+
+  /// Google's page where the person allows HiCoach. The phone app says so,
+  /// and Google's return then opens it again at this screen; the browser
+  /// build ends on hicoach.app's page. Throws ApiError (`503 calendar_off`)
+  /// while connecting is switched off.
+  Future<Uri> connectUrl() async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(
+          '$calendarPath/connect',
+          body: ref.read(isWebProvider) ? {} : {'from': 'phone'},
+        );
+    return Uri.parse(jsonString(json, 'url'));
+  }
+
+  /// Disconnects and gives the API's notice; the screen shows as answered
+  /// and the Account line is read again. Sent twice, the API answers the
+  /// same.
+  Future<String> disconnect() async {
+    final json = await ref.read(apiClientProvider).delete(calendarPath);
+    final screen = StudentCalendar.fromJson(jsonMap(json, 'screen'));
+    final notice = jsonString(json, 'notice');
+    if (!ref.mounted) return notice;
+    state = AsyncData(screen);
+    ref.invalidate(studentAccountProvider);
+    return notice;
+  }
+}
+
 /// The address the Account tab's Holidays row names (`api_path`).
 const holidaysPath = '/api/v1/student/holidays';
 

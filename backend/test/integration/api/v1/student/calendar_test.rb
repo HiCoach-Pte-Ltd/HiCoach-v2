@@ -159,6 +159,53 @@ class StudentCalendarApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The prefix sits outside the signature, so anyone can change it. It only picks which phone page opens
+  # (GoogleCalendar.phone_page); who is connected is the signed note's.
+  test "a coach's note given the student's prefix connects the coach and nobody else, and opens the student's phone page" do
+    with_google_calendar do
+      state = connect_state(:daniel, from: "phone")
+      assert state.start_with?("phone.") && !state.start_with?("phone.student.")
+
+      get "/calendar/google/return", params: { code: "the-code", state: "phone.student.#{state.delete_prefix('phone.')}" }
+      assert_redirected_to "/calendar/google/phone?calendar=connected&for=student"
+      assert_equal [ users(:daniel).id ], CalendarConnection.readable.pluck(:user_id)
+      follow_redirect!
+      assert_select "a[href=?]", "#{STUDENT_APP}?calendar=connected", text: "Open HiCoach"
+    end
+  end
+
+  test "a student's note given the coach's prefix connects that student and nobody else, and opens the coach's phone page" do
+    with_google_calendar do
+      state = connect_state(:marcus, from: "phone")
+      assert state.start_with?("phone.student.")
+
+      get "/calendar/google/return", params: { code: "the-code", state: "phone.#{state.delete_prefix('phone.student.')}" }
+      assert_redirected_to "/calendar/google/phone?calendar=connected"
+      assert_equal [ marcus.id ], CalendarConnection.readable.pluck(:user_id)
+      follow_redirect!
+      assert_select "a[href=?]", "com.app.hicoach://app/settings/calendar?calendar=connected", text: "Open HiCoach"
+    end
+  end
+
+  test "a coach disconnecting on the student's screen ends the coach side's connection too" do
+    calendar_connections(:daniel).update!(access_token: "acc", refresh_token: "ref", token_expires_at: t("2027-12-31 00:00"))
+    with_google_calendar do |google|
+      get "/api/v1/coach/calendar", headers: auth(:daniel)
+      assert_equal [ true, "daniel.reyes@gmail.example" ], body.values_at("connected", "google_account")
+
+      delete CALENDAR, headers: auth(:daniel)
+      assert_response :ok
+      assert_equal [ "Google Calendar disconnected.", "not_connected" ], [ body["notice"], body.dig("screen", "state") ]
+      assert_equal [ "ref" ], google.revoked
+
+      get "/api/v1/coach/calendar", headers: auth(:daniel)
+      assert_response :ok
+      assert_equal [ false, nil ], body.values_at("connected", "google_account")
+    end
+    assert_empty users(:daniel).calendar_connections.reload
+    assert calendar_connections(:lisa).reload
+  end
+
   test "disconnecting gives up the access at Google and answers the screen with hicoach.app's notice; sent twice, the same" do
     calendar_connections(:lisa).update!(access_token: "acc", refresh_token: "ref", token_expires_at: t("2027-12-31 00:00"))
     CalendarBusyBlock.create!(user: lisa, starts_at: t("2026-12-13 09:15"), ends_at: t("2026-12-13 09:45"))

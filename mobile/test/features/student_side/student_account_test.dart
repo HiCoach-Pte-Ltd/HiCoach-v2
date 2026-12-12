@@ -274,13 +274,27 @@ void main() {
       expect(app.requestsTo('GET', _accountPath), hasLength(2));
     });
 
-    testPhone('Google Calendar opens its page on hicoach.app', (t) async {
+    testPhone('Google Calendar opens the app\'s own screen, not hicoach.app', (
+      t,
+    ) async {
       final sharing = FakeSharing();
-      final app = await _onAccount(t, _app(sharing: sharing));
+      final app = await _onAccount(
+        t,
+        _app(
+          sharing: sharing,
+          reply: (o) =>
+              o.method == 'GET' && o.path == '/api/v1/student/calendar'
+              ? jsonReply(200, readExample('student_calendar'))
+              : null,
+        ),
+      );
       await _tap(t, _row('Google Calendar'));
-      expect(sharing.opened, [
-        Uri.parse('https://hicoach.app/account/calendar'),
-      ]);
+      expect(_at(app), Routes.studentCalendar);
+      expect(sharing.opened, isEmpty);
+      expect(app.requestsTo('GET', '/api/v1/student/calendar'), hasLength(1));
+      expect(find.text('Disconnect'), findsOneWidget);
+      // Back returns to Account.
+      await _tap(t, find.byTooltip('Back'));
       expect(_at(app), Routes.studentAccount);
     });
 

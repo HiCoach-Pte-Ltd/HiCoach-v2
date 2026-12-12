@@ -8,7 +8,6 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
-import '../../core/sharing/sharing.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
@@ -137,14 +136,6 @@ class StudentMessagesScreen extends ConsumerWidget {
 class StudentAccountScreen extends ConsumerWidget {
   const StudentAccountScreen({super.key});
 
-  // shortcut: Google Calendar opens hicoach.app, and the tab isn't read again
-  // on coming back from it (pulling down reads it), until its own screen (A9,
-  // piece 5).
-  void _open(WidgetRef ref, String? url) {
-    final uri = url == null ? null : Uri.tryParse(url);
-    if (uri != null) ref.read(sharingProvider).open(uri);
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
@@ -199,7 +190,7 @@ class StudentAccountScreen extends ConsumerWidget {
                           icon: Symbols.event_available_rounded,
                           name: calendar.label,
                           value: calendar.line,
-                          onTap: () => _open(ref, calendar.webUrl),
+                          onTap: () => context.push(Routes.studentCalendar),
                         ),
                       _Row(
                         key: const ValueKey('account-whatsapp'),

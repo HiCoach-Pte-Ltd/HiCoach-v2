@@ -6,6 +6,7 @@ import '../core/auth/session_controller.dart';
 import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
 import '../features/student_side/student_booking_screen.dart';
+import '../features/student_side/student_calendar_screen.dart';
 import '../features/student_side/student_chat_screen.dart';
 import '../features/student_side/student_children_screen.dart';
 import '../features/student_side/student_holidays_screen.dart';
@@ -133,6 +134,10 @@ abstract final class Routes {
   static const studentHolidays = '/my/account/holidays';
   static String studentHolidayChange(String id) =>
       '/my/account/holidays/$id/dates';
+
+  /// "Google Calendar", from Account (push). Google's return opens the phone
+  /// app here for a student, with `?calendar=` saying what happened.
+  static const studentCalendar = '/my/account/calendar';
 
   /// "Your WhatsApp number": asked right after sign-in from a login that has
   /// none, before anything else.
@@ -339,14 +344,34 @@ final routerProvider = Provider<GoRouter>((ref) {
 /// Info.plist): `com.app.hicoach://app/settings/calendar?calendar=connected`.
 const appLinkScheme = 'com.app.hicoach';
 
+/// The Google Calendar screens Google's return opens the phone app at: the
+/// coach's and the student's.
+const _calendarScreens = {Routes.settingsCalendar, Routes.studentCalendar};
+
+/// What the server says happened on Google's page (`GoogleCalendar::RESULTS`).
+const _calendarResults = {
+  'connected',
+  'cancelled',
+  'not_allowed',
+  'expired',
+  'unavailable',
+};
+
 /// Where an address from outside the phone app leads. Any app or web page can
-/// make one, so only the calendar screen is opened, with its result; anything
-/// else opens Home.
+/// make one, so only a calendar screen is opened, with its result; anything
+/// else opens Home. The router then sends a login to its own side's Home
+/// when the screen isn't on its side. The student's screen takes only a
+/// result the server sends.
 String _fromAppLink(Uri uri) {
-  if (uri.path != Routes.settingsCalendar) return Routes.home;
-  final result = uri.queryParameters['calendar'];
+  final path = uri.path;
+  if (!_calendarScreens.contains(path)) return Routes.home;
+  final given = uri.queryParameters['calendar'];
+  final result =
+      path == Routes.studentCalendar && !_calendarResults.contains(given)
+      ? null
+      : given;
   return Uri(
-    path: Routes.settingsCalendar,
+    path: path,
     queryParameters: result == null ? null : {'calendar': result},
   ).toString();
 }
@@ -356,7 +381,7 @@ GoRouter buildRouter({
   required Listenable refresh,
   String initialLocation = Routes.home,
 }) {
-  // Google sends the coach back to the calendar screen in a fresh page load
+  // Google sends the person back to a calendar screen in a fresh page load
   // (or the phone had closed the app, and it starts again), while the app is
   // still signing back in: it is remembered and opened once signed in,
   // instead of Home.
@@ -369,11 +394,13 @@ GoRouter buildRouter({
       final s = session();
       final path = state.uri.path;
       if ((s is Restoring || s is RestoreFailed) &&
-          path == Routes.settingsCalendar) {
+          _calendarScreens.contains(path)) {
         afterSignIn = state.uri.toString();
       }
       final to = _redirect(s, path);
-      if (s is SignedIn && to == Routes.home && afterSignIn != null) {
+      if (s is SignedIn &&
+          (to == Routes.home || to == Routes.studentHome) &&
+          afterSignIn != null) {
         final back = afterSignIn;
         afterSignIn = null;
         return back;
@@ -497,6 +524,12 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.studentHolidays,
         builder: (_, _) => const StudentHolidaysScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentCalendar,
+        builder: (_, state) => StudentCalendarScreen(
+          result: state.uri.queryParameters['calendar'],
+        ),
       ),
       GoRoute(
         path: '/my/account/holidays/:id/dates',

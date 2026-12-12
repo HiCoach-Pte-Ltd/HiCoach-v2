@@ -9,7 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
-import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show LinkAddressBox;
 import 'account_models.dart';
@@ -94,7 +94,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
   /// Asks before a change that can't be undone: "[label]?", with [label] as
   /// the button.
   Future<bool> _sure(String label) async =>
-      await showLessonSheet<bool>(context, (_) => _SureSheet(label: label)) ??
+      await showLessonSheet<bool>(context, (_) => SureSheet(label: label)) ??
       false;
 
   Future<void> _remove(ChildEntry child, String label) async {
@@ -425,54 +425,6 @@ class _AddChild extends StatelessWidget {
         if (refusal case final refusal?) StudentRefusal(refusal),
         FilledButton(onPressed: sending ? null : onAdd, child: Text(words.add)),
       ],
-    );
-  }
-}
-
-/// "Remove Ethan?", asked once.
-class _SureSheet extends StatelessWidget {
-  const _SureSheet({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return SafeArea(
-      // Large text can make it taller than the phone.
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space8,
-          HiCoachShape.space20,
-          HiCoachShape.space24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
-          children: [
-            const SheetGrabber(),
-            Semantics(
-              header: true,
-              child: Text(
-                '$label?',
-                style: HiCoachText.title2.copyWith(color: c.ink),
-              ),
-            ),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              style: dangerButtonStyle(c, ready: true),
-              child: Text(label),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
-              child: const Text('Keep it'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

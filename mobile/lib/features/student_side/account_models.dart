@@ -1,31 +1,29 @@
 import '../../core/models/json_fields.dart';
 
-// What GET /api/v1/student/account and /api/v1/student/children answer
-// (docs/api/README.md, piece A9). Every word is the server's.
+// What GET /api/v1/student/account, /api/v1/student/children and
+// /api/v1/student/calendar answer (docs/api/README.md, piece A9). Every word
+// is the server's.
 
-/// A row of the Account tab: its name, the line beside it (null: nothing),
-/// and hicoach.app's page for the rows the app has no screen for yet.
-typedef AccountRow = ({String label, String? line, String? webUrl});
+/// A row of the Account tab: its name and the line beside it (null:
+/// nothing). Each row opens the app's own screen.
+typedef AccountRow = ({String label, String? line});
 
 /// The Account tab, in the drawing's order.
 class StudentAccount {
   StudentAccount.fromJson(Map<String, dynamic> j)
     : name = jsonString(j, 'name'),
       children = _row(jsonMap(j, 'children')),
-      // Its `web_url` stays for older app builds; this one opens its own
-      // screen.
+      // Holidays and Google Calendar still send `web_url` for older app
+      // builds; this one opens its own screens.
       holidays = _row(jsonMap(j, 'holidays')),
       googleCalendar = switch (jsonOptMap(j, 'google_calendar')) {
-        final row? => _row(row, web: true),
+        final row? => _row(row),
         null => null,
       },
       whatsapp = _row(jsonMap(j, 'whatsapp'));
 
-  static AccountRow _row(Map<String, dynamic> j, {bool web = false}) => (
-    label: jsonString(j, 'label'),
-    line: jsonOptString(j, 'line'),
-    webUrl: web ? jsonString(j, 'web_url') : null,
-  );
+  static AccountRow _row(Map<String, dynamic> j) =>
+      (label: jsonString(j, 'label'), line: jsonOptString(j, 'line'));
 
   final String name;
 
@@ -40,6 +38,79 @@ class StudentAccount {
 
   /// "+65 9123 4567"; no line without a number.
   final AccountRow whatsapp;
+}
+
+/// "Google Calendar": hicoach.app's page, as one of its three parts, the
+/// others null.
+class StudentCalendar {
+  StudentCalendar.fromJson(Map<String, dynamic> j)
+    : title = jsonString(j, 'title'),
+      intro = jsonString(j, 'intro'),
+      statusLine = jsonString(j, 'status_line'),
+      resultLine = jsonOptString(j, 'result_line'),
+      connected = switch (jsonOptMap(j, 'connected')) {
+        final p? => CalendarConnected.fromJson(p),
+        null => null,
+      },
+      connect = switch (jsonOptMap(j, 'connect')) {
+        final p? => (
+          lostLine: jsonOptString(p, 'lost_line'),
+          button: jsonString(p, 'button'),
+        ),
+        null => null,
+      },
+      off = switch (jsonOptMap(j, 'off')) {
+        final p? => (
+          line: jsonString(p, 'line'),
+          nextLine: jsonString(p, 'next_line'),
+          nextLabel: jsonString(p, 'next_label'),
+        ),
+        null => null,
+      };
+
+  final String title;
+  final String intro;
+
+  /// "Not connected" or "Access lost. Connect again": the heading over the
+  /// connect button.
+  final String statusLine;
+
+  /// What happened on Google's page, in the server's words; null without a
+  /// result.
+  final String? resultLine;
+  final CalendarConnected? connected;
+
+  /// Nothing connected, or Google stopped HiCoach's access ([lostLine], the
+  /// alert over the button).
+  final ({String? lostLine, String button})? connect;
+
+  /// Connecting is switched off on the server: [nextLabel] opens Lessons.
+  final ({String line, String nextLine, String nextLabel})? off;
+}
+
+/// A connection Google still lets HiCoach use.
+class CalendarConnected {
+  CalendarConnected.fromJson(Map<String, dynamic> j)
+    : line = jsonString(j, 'line'),
+      keepLine = jsonString(j, 'keep_line'),
+      appleLine = jsonString(j, 'apple_line'),
+      appleLabel = jsonString(j, 'apple_label'),
+      appleUrl = jsonString(j, 'apple_url'),
+      disconnectLine = jsonString(j, 'disconnect_line'),
+      disconnectLabel = jsonString(j, 'disconnect_label');
+
+  /// "Connected to lisa.moh@gmail.example."
+  final String line;
+
+  /// Deleting a lesson in Google Calendar doesn't cancel it.
+  final String keepLine;
+
+  /// For Apple's Calendar app, with [appleLabel] opening [appleUrl].
+  final String appleLine;
+  final String appleLabel;
+  final String appleUrl;
+  final String disconnectLine;
+  final String disconnectLabel;
 }
 
 /// "Your children": every child of the login, and the form to add one.
