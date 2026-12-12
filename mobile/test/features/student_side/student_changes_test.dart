@@ -780,27 +780,12 @@ void main() {
   });
 
   group('Waiting for you', () {
-    testPhone('keeps the hicoach.app line only for a lesson link', (t) async {
-      final home = _example('home');
-      final app = _app(
-        reply: (o) => o.path == _homePath
-            ? jsonReply(200, {
-                ...home,
-                'waiting_for_you': [
-                  for (final card in home['waiting_for_you'] as List)
-                    if (card['kind'] == 'lesson') card,
-                ],
-              })
-            : null,
-      );
-      await app.pump(t);
+    testPhone('says nothing of hicoach.app: each card opens its page', (
+      t,
+    ) async {
+      await _app().pump(t);
       expect(find.text('Waiting for you'), findsOneWidget);
       expect(find.text(answerOnTheWebsite), findsNothing);
-    });
-
-    testPhone('still says it with a lesson link listed', (t) async {
-      await _app().pump(t);
-      expect(find.text(answerOnTheWebsite), findsOneWidget);
     });
 
     testPhone('a lesson waiting for something other than a move says where', (

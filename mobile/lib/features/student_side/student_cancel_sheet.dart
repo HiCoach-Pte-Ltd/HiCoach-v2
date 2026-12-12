@@ -205,22 +205,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
           if (sheet.button case final button?)
             OutlinedButton(
               onPressed: ready ? () => _cancel(sheet) : null,
-              style:
-                  OutlinedButton.styleFrom(
-                    backgroundColor: c.paper,
-                    foregroundColor: c.danger,
-                    disabledForegroundColor: c.grey,
-                    disabledBackgroundColor: c.paper2,
-                  ).copyWith(
-                    side: WidgetStateProperty.resolveWith(
-                      (states) => states.contains(WidgetState.focused)
-                          ? BorderSide(color: c.emerald700, width: 2)
-                          : BorderSide(
-                              color: ready ? c.danger : c.line,
-                              width: 1.5,
-                            ),
-                    ),
-                  ),
+              style: dangerButtonStyle(c, ready: ready),
               child: Text(button),
             ),
         ],

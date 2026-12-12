@@ -59,11 +59,14 @@ class AgendaCard {
   /// "Waiting for Daniel".
   final String? status;
 
-  /// A lesson's and a weekly request's own pages are the ones the app has so
-  /// far.
-  bool get opensPage => isWeeklyRequest || kind == 'lesson';
+  /// A lesson's, a weekly request's and a lesson link's own pages are the
+  /// ones the app has so far.
+  bool get opensPage => isWeeklyRequest || isLink || kind == 'lesson';
 
   bool get isWeeklyRequest => kind == 'weekly_request';
+
+  /// A lesson the coach sent: [id] is the link's code.
+  bool get isLink => kind == 'lesson_link';
 }
 
 class StudentHome {
@@ -252,6 +255,66 @@ class StudentLesson {
   final LessonButtons buttons;
   final CoachRequest? coachRequest;
   final OwnRequest? ownRequest;
+}
+
+/// A lesson, or a weekly lesson, the coach sent
+/// (`GET /api/v1/student/lesson_links/:code`), in whatever state it is: open,
+/// booked, declined, closed or taken back. What it offers says which: only an
+/// open link this login may answer has a [question], [acceptLabel] and
+/// [decline].
+class LessonLinkPage {
+  LessonLinkPage.fromJson(Map<String, dynamic> j)
+    : when = jsonString(j, 'when'),
+      title = jsonString(j, 'title'),
+      question = jsonOptString(j, 'question'),
+      lines = jsonStrings(j, 'lines'),
+      rows = jsonList(j, 'rows', LessonFact.fromJson),
+      notes = jsonList(
+        j,
+        'notes',
+        (n) => (label: jsonString(n, 'label'), text: jsonString(n, 'text')),
+      ),
+      paymentLine = jsonOptString(j, 'payment_line'),
+      acceptLabel = jsonOptString(jsonMap(j, 'buttons'), 'accept'),
+      messageLabel = jsonString(jsonMap(j, 'buttons'), 'message'),
+      decline = switch (jsonOptMap(j, 'decline')) {
+        final d? => (
+          question: jsonString(d, 'question'),
+          line: jsonString(d, 'line'),
+          button: jsonString(d, 'button'),
+          keep: jsonString(d, 'keep'),
+        ),
+        null => null,
+      },
+      webUrl = jsonString(j, 'web_url'),
+      chatUrl = jsonString(j, 'chat_url');
+
+  /// "Wed 16 Dec, 8:00 am", or "Wednesdays at 8:00 am, from Wed 16 Dec".
+  final String when;
+
+  /// "Chloe's serve with Daniel Reyes", or how it stands ("This link has
+  /// closed").
+  final String title;
+
+  /// "Accept this lesson?"
+  final String? question;
+  final List<String> lines;
+  final List<LessonFact> rows;
+  final List<({String label, String text})> notes;
+  final String? paymentLine;
+  final String? acceptLabel;
+
+  /// "Message Daniel".
+  final String messageLabel;
+
+  /// What Decline asks first: "Decline this lesson?".
+  final ({String question, String line, String button, String keep})? decline;
+
+  /// Where it is accepted, on hicoach.app, until the app does it itself.
+  final String webUrl;
+
+  /// The chat with the coach on hicoach.app, until the app has its own (A8).
+  final String chatUrl;
 }
 
 class LessonFact {
