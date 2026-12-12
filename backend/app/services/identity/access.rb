@@ -32,19 +32,39 @@ module Identity
       user
     end
 
-    # Whether other people can book this coach, or reach their booking page: not while the coach's own
-    # account is shut. To them the coach is then as one who doesn't exist.
+    # Whether other people can book this coach, reach their booking page or write to them: not while
+    # the coach's own account is shut. To them the coach is then as one who doesn't exist.
     def self.bookable?(coach_profile) = !refused?(coach_profile.user)
 
-    # For a coach about to send a lesson or a package to one of their students: Requests::Refused
-    # while the account of the learner or of the person who pays is shut.
-    def self.check_student!(pair)
-      return if [ pair.payer, pair.learner.user ].compact.none? { refused?(_1) }
+    # For a coach about to do something new with other people (send a lesson or a package, accept a
+    # request, write in a chat): Requests::Refused while the account of any of them is shut.
+    def self.check_people!(*users)
+      return if users.compact.none? { refused?(_1) }
 
       raise Requests::Refused.new("person_switched_off", PERSON_SWITCHED_OFF)
     end
 
-    # The accounts that can be used, to narrow a query with: `CoachProfile.joins(:user).merge(Identity::Access.usable)`.
-    def self.usable = User.where(SHUT_BY.index_with(nil))
+    # The same for one of the coach's students: the learner and the person who pays.
+    def self.check_student!(pair) = check_people!(pair.payer, pair.learner.user)
+
+    # For a student about to do something new with a coach: Requests::Refused while the coach's
+    # account is shut.
+    def self.check_coach!(coach_profile)
+      raise Requests::Refused.new("coach_off", Copy.refusal("coach_off")) unless bookable?(coach_profile)
+    end
+
+    # A new message or card in a chat, from side "coach" or "student": refused while the account on
+    # the other side is shut, because nobody there can read it. What was written before stays.
+    def self.check_chat!(conversation, side)
+      case side
+      when "coach" then check_people!(conversation.person)
+      when "student" then check_coach!(conversation.coach_profile)
+      end
+    end
+
+    # What a sign-in handed out earlier is checked against (a browser cookie): it changes when the
+    # account is switched off and doesn't change back, so switching on again revives no old sign-in.
+    # nil for an account that was never switched off here.
+    def self.stamp(user) = user.sign_ins_ended_at&.to_i
   end
 end

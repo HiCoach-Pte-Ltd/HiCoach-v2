@@ -76,10 +76,14 @@
               <% end %>
             </div>
           </div>
-          <div class="web-coach-actions">
-            <a class="web-button" href="<%= coach.booking_path %>">Book</a>
-            <a class="web-button web-button-secondary" href="<%= coach.chat_path %>">Message</a>
-          </div>
+          <% if coach.closed_line %>
+            <p class="web-hint"><%= coach.closed_line %></p>
+          <% else %>
+            <div class="web-coach-actions">
+              <a class="web-button" href="<%= coach.booking_path %>">Book</a>
+              <a class="web-button web-button-secondary" href="<%= coach.chat_path %>">Message</a>
+            </div>
+          <% end %>
         </div>
       <% end %>
     </section>

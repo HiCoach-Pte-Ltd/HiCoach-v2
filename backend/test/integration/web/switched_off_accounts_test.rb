@@ -88,6 +88,18 @@ class WebSwitchedOffAccountsTest < ActionDispatch::IntegrationTest
     assert_not signed_in?
   end
 
+  test "switching off ends a browser's sign-in for good, even one that opened no page meanwhile; the person signs in afresh" do
+    password_sign_in
+    assert signed_in?
+
+    Admin::AccountSwitches.off(lisa, reason: "Asked to be shut out", by: users(:marcus), now: Time.current)
+    Admin::AccountSwitches.on(lisa.reload, by: users(:marcus), now: Time.current)
+
+    assert_not signed_in?
+    password_sign_in
+    assert signed_in?
+  end
+
   test "a form sent from a browser signed in before does nothing" do
     password_sign_in
     switch_off(lisa)
@@ -160,12 +172,72 @@ class WebSwitchedOffAccountsTest < ActionDispatch::IntegrationTest
         post "/daniel-reyes/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], length: 60, location_name: "Kallang" }
       end
       assert_response :not_found
+      # The older address answers the same at once: it doesn't forward first.
       get "/coach-daniel"
-      assert_redirected_to "/daniel-reyes"
-      follow_redirect!
       assert_response :not_found
       get "/home"
       assert_select "a[href='/daniel-reyes']", count: 0
+    end
+  end
+
+  test "a switched-off coach's chat page is not found, signed out or in, by its address and by an older one, and takes no message" do
+    CoachProfileOldSlug.create!(coach_profile: coach, slug: "coach-daniel")
+    get "/chat/daniel-reyes"
+    assert_response :ok
+    get "/chat/coach-daniel"
+    assert_redirected_to "/chat/daniel-reyes"
+
+    switch_off(users(:daniel))
+
+    [ "/chat/daniel-reyes", "/chat/coach-daniel" ].each do |path|
+      get path
+      assert_response :not_found, "signed out, #{path}"
+    end
+    password_sign_in(return_to: "/home")
+    [ "/chat/daniel-reyes", "/chat/coach-daniel", "/chat/daniel-reyes/messages" ].each do |path|
+      get path
+      assert_response :not_found, "signed in, #{path}"
+    end
+    assert_no_difference([ "Message.count", "Conversation.count" ]) do
+      post "/chat/daniel-reyes/messages", params: { text: "Are you free on Sunday?" }
+    end
+    assert_response :not_found
+  end
+
+  test "a student's credit with a switched-off coach stays on their home, with words in place of Book and Message" do
+    CreditBatch.create!(payer: lisa, coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 180,
+                        added_at: now, expires_on: Date.new(2027, 10, 1))
+    travel_to(now) do
+      password_sign_in
+      get "/home"
+      assert_select ".web-coach-card", text: /3 h of tennis credit, expires 1 Oct 2027/
+      assert_select ".web-coach-card a[href='/daniel-reyes']", "Book"
+
+      switch_off(users(:daniel))
+      get "/home"
+      assert_select ".web-coach-card", text: /Daniel Reyes.*3 h of tennis credit, expires 1 Oct 2027.*This coach isn't taking bookings on HiCoach right now\./m
+      assert_select ".web-coach-card a", count: 0
+    end
+  end
+
+  test "a parent link from someone whose account is now switched off reads as ended, and nobody joins through it" do
+    invite = ParentLinks.create(lisa, learners(:chloe), now: now)
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse", whatsapp_number: "+6591239999")
+    page = "/parent/#{invite.display_code}"
+    switch_off(lisa)
+
+    travel_to(now) do
+      get page
+      assert_response :ok
+      assert_select "h1", "This link can't be used"
+      assert_select ".web-intro", "This link has ended. Ask Lisa for a new one."
+      assert_not_includes response.body, "Sign in to join"
+      assert_not_includes response.body, "switched off"
+
+      post "/auth/password", params: { email: tom.email, password: "correct-horse", return_to: page }
+      assert_no_difference([ "GuardianLink.where(parent: tom).count", "Notification.count" ]) { post "#{page}/join" }
+      follow_redirect!
+      assert_includes response.body, "This link has ended. Ask Lisa for a new one."
     end
   end
 

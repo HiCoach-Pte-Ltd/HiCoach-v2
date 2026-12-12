@@ -35,13 +35,22 @@ class Identity::AccessTest < ActiveSupport::TestCase
     assert_equal lisa, Identity::Access.check!(lisa)
   end
 
-  test "the accounts that can be used leave out the switched-off ones" do
-    switch_off(users(:lisa))
+  test "a chat is closed both ways while one side is switched off: the student is told about the coach, the coach about the person, and staff can still write" do
+    chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
+    post = ->(sender, as) { Chat::Post.new(chat, sender: users(sender), as: as, text: "Hello").call }
+    said = ->(sender, as) { assert_raises(Requests::Refused) { post.(sender, as) }.then { [ _1.code, _1.message ] } }
 
-    assert_not_includes Identity::Access.usable, users(:lisa)
-    assert_includes Identity::Access.usable, users(:daniel)
-    assert_equal [ coach_profiles(:new_coach) ],
-                 CoachProfile.joins(:user).merge(Identity::Access.usable).where(id: [ coach_profiles(:new_coach).id ]).to_a
+    switch_off(users(:daniel))
+    assert_equal [ "coach_off", "This coach isn't taking bookings on HiCoach right now." ], said.(:lisa, "student")
+    assert_equal "staff", post.(:marcus, "staff").sent_by
+
+    users(:daniel).update_columns(switched_off_at: nil)
+    switch_off(users(:lisa))
+    assert_equal [ "person_switched_off", "This person's account is switched off." ], said.(:daniel, "coach")
+    assert_equal 1, chat.messages.count
+
+    users(:lisa).update_columns(switched_off_at: nil)
+    assert_equal "coach", post.(:daniel, "coach").sent_by
   end
 
   test "the right password of a switched-off account is refused with the sentence; a wrong one is only wrong" do

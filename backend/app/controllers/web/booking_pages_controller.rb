@@ -132,11 +132,11 @@ module Web
     # A coach whose account is switched off is not found, like one who doesn't exist (Identity::Access).
     def find_coach
       @coach = CoachProfile.find_by(slug: params[:slug])
-      return not_found if @coach && !::Identity::Access.bookable?(@coach)
+      old = CoachProfileOldSlug.find_by(slug: params[:slug])&.coach_profile unless @coach
+      # A coach whose account is switched off is not found, by any address and before any forwarding.
+      return not_found unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
       return if @coach
-
-      old = CoachProfileOldSlug.find_by(slug: params[:slug])
-      return redirect_to("/#{old.coach_profile.slug}", status: :moved_permanently) if old && request.get?
+      return redirect_to("/#{old.slug}", status: :moved_permanently) if request.get?
 
       not_found
     end

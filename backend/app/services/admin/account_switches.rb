@@ -1,6 +1,7 @@
 module Admin
   # Staff switch a whole account off, and on again (spec, "Accounts that are switched off"). While it
-  # is off, Identity::Access refuses it at every door. Nothing the account has is touched: lessons,
+  # is off, Identity::Access refuses it at every door, and every sign-in it had is ended for good:
+  # switched on again, the person signs in afresh. Nothing else the account has is touched: lessons,
   # credit and money stay as they are. Switching off needs a typed reason; switching on doesn't.
   # Each is recorded (AccountSwitch). Nobody is sent a notification.
   module AccountSwitches
@@ -14,7 +15,11 @@ module Admin
         raise Refused, "#{user.name}'s account is already switched off." if Identity::Access.refused?(user)
 
         # Not `update!`: an account moved from v1 that breaks some newer rule can still be switched off.
-        user.update_columns(switched_off_at: now, updated_at: now)
+        user.update_columns(switched_off_at: now, sign_ins_ended_at: now, updated_at: now)
+        # Every sign-in the account has ends for good: the app's tokens are deleted here, and a
+        # browser's sign-in is older than sign_ins_ended_at (Identity::Access.stamp). Switching on
+        # again revives none of them.
+        user.allowlisted_jwts.delete_all
         AccountSwitch.create!(user: user, staff: by, action: "switched_off", note: reason, created_at: now)
       end
       # An app that has a chat open is cut off now; everything else is refused at its next request.

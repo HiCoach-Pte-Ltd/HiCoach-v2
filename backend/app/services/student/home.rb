@@ -7,7 +7,8 @@ module Student
     Item = Data.define(:title, :when_line, :detail, :path)
     # One of the student's coaches: where to book and to message them, and the credit the student
     # has with them, a line for each sport ("3 h of tennis credit, expires 1 Oct").
-    CoachCard = Data.define(:name, :first_name, :photo_url, :booking_path, :chat_path, :credit_lines, :renewals)
+    # closed_line: said in place of "Book" and "Message" for a coach who can't be booked now.
+    CoachCard = Data.define(:name, :first_name, :photo_url, :booking_path, :chat_path, :credit_lines, :renewals, :closed_line)
     # A package of theirs and whether it renews by itself: the button turns that off or on (a form
     # posted to path), or, with no saved card, takes them to add one (a link).
     Renewal = Data.define(:line, :button, :path, :post)
@@ -54,7 +55,7 @@ module Student
         name = coach.user.name
         CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
                       booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: credit_lines(coach),
-                      renewals: renewals(coach))
+                      renewals: renewals(coach), closed_line: (Copy.refusal("coach_off") unless Identity::Access.bookable?(coach)))
       end
     end
 

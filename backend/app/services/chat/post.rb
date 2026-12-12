@@ -10,7 +10,8 @@ module Chat
   # The screens that have the chat open are told once the message is saved (Chat::Live).
   #
   # card: makes the message a card ("lesson", with its lesson_link, or "booking_page"); text is then
-  # the line the chat list shows for it. In a blocked chat only staff can post (chat_blocked).
+  # the line the chat list shows for it. In a blocked chat only staff can post (chat_blocked), and
+  # the same when the account on the other side is switched off (Identity::Access.check_chat!).
   class Post
     def initialize(conversation, sender:, as:, text:, now: Time.current, card: nil, lesson_link: nil)
       @conversation = conversation
@@ -29,6 +30,7 @@ module Chat
 
       message = @conversation.with_lock do
         Blocks.check!(@conversation, @as) unless @as == "staff"
+        Identity::Access.check_chat!(@conversation, @as)
         waiting = @conversation.waiting_since
         answered = @as == "coach" && waiting
         message = @conversation.messages.create!(

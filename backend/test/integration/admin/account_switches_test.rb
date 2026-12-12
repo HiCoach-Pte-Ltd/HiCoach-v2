@@ -144,4 +144,33 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     get admin_students_path
     assert_redirected_to admin_sign_in_path
   end
+
+  test "a staff member switched off and on again signs in afresh: the panel they had open stays shut" do
+    sam = sign_in_staff
+    get admin_students_path
+    assert_response :ok
+
+    Admin::AccountSwitches.off(sam, reason: "Laptop lost", by: users(:marcus), now: Time.current)
+    Admin::AccountSwitches.on(sam.reload, by: users(:marcus), now: Time.current)
+
+    get admin_students_path
+    assert_redirected_to admin_sign_in_path
+    sign_in_staff
+    get admin_students_path
+    assert_response :ok
+  end
+
+  test "switching off from the panel deletes the app sign-ins the person had" do
+    sign_in_staff
+    post "/api/v1/sessions", params: { email: lisa.email, password: "correct-horse" }, as: :json
+    token = response.parsed_body["token"]
+    assert_equal 1, lisa.allowlisted_jwts.count
+
+    post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
+    assert_equal 0, lisa.allowlisted_jwts.count
+    delete admin_account_switch_path(lisa)
+
+    get "/api/v1/me", headers: { "Authorization" => "Bearer #{token}" }
+    assert_equal [ 401, "unauthorized" ], [ response.status, response.parsed_body.dig("error", "code") ]
+  end
 end

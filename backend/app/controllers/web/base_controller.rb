@@ -38,6 +38,8 @@ module Web
         sign_out
         flash.now[:sign_in_error] = ::Identity::Access::SWITCHED_OFF
       end
+      # Signed in before the account was switched off, and it is on again: that sign-in stays ended.
+      @current_user = nil if @current_user && session[:access_stamp] != ::Identity::Access.stamp(@current_user)
       @current_user&.seen!
       @current_user
     end
@@ -48,6 +50,7 @@ module Web
       reset_session
       session[:user_id] = user.id
       session[:password_stamp] = user.authenticatable_salt
+      session[:access_stamp] = ::Identity::Access.stamp(user)
       @current_user = user
     end
 

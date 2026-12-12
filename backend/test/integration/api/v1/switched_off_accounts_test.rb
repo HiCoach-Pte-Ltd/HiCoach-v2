@@ -15,6 +15,9 @@ class Api::V1::SwitchedOffAccountsTest < ActionDispatch::IntegrationTest
   def daniel = coach_profiles(:daniel)
   def switch_off(user) = user.update_columns(switched_off_at: Time.current)
   def switch_on(user) = user.update_columns(switched_off_at: nil)
+  # As staff do it in the admin panel.
+  def staff_switch_off(user) = Admin::AccountSwitches.off(user, reason: "Asked to be shut out", by: users(:marcus), now: Time.current)
+  def staff_switch_on(user) = Admin::AccountSwitches.on(user, by: users(:marcus), now: Time.current)
   def error_code = response.parsed_body.dig("error", "code")
 
   def assert_switched_off(status)
@@ -138,17 +141,32 @@ class Api::V1::SwitchedOffAccountsTest < ActionDispatch::IntegrationTest
     assert_equal "+6591230006", lisa.reload.whatsapp_number
   end
 
-  test "switched on again, the account opens as before" do
+  test "switching off ends a token for good: told why while off, and switched on again the person signs in afresh" do
     headers = auth(:lisa)
-    switch_off(lisa)
+    staff_switch_off(lisa)
     get "/api/v1/me", headers: headers
     assert_switched_off :unauthorized
 
-    switch_on(lisa)
+    staff_switch_on(lisa)
     get "/api/v1/me", headers: headers
-    assert_response :ok
+    assert_equal [ 401, "unauthorized" ], [ response.status, error_code ]
     password_sign_in(lisa.email, "correct-horse")
     assert_response :created
+    get "/api/v1/me", headers: bearer(response.parsed_body["token"])
+    assert_response :ok
+  end
+
+  test "only a token HiCoach signed is told the account is switched off" do
+    token = sign_in(:lisa)
+    staff_switch_off(lisa)
+
+    get "/api/v1/me", headers: bearer("#{token[0..-6]}AAAAA")
+    assert_equal [ 401, "unauthorized" ], [ response.status, error_code ]
+    get "/api/v1/me", headers: bearer("not-a-token")
+    assert_equal [ 401, "unauthorized" ], [ response.status, error_code ]
+    travel 31.days
+    get "/api/v1/me", headers: bearer(token)
+    assert_equal [ 401, "unauthorized" ], [ response.status, error_code ], "a token that has run out says nothing"
   end
 
   test "a switched-off coach is not found by the student booking endpoints, and is not offered on the student's home" do
@@ -173,6 +191,26 @@ class Api::V1::SwitchedOffAccountsTest < ActionDispatch::IntegrationTest
     assert_equal [ 404, "not_found" ], [ response.status, error_code ]
     get "/api/v1/student/home", headers: headers
     assert_not_includes response.parsed_body["coaches"].pluck("slug"), "daniel-reyes"
+  end
+
+  test "a student's credit with a switched-off coach stays on Home, with words in place of booking" do
+    travel_to t("2026-12-12 08:45")
+    headers = auth(:lisa)
+    CreditBatch.create!(payer: lisa, coach_profile: daniel, sport: sports(:tennis), source: "package", minutes: 180,
+                        added_at: Time.current, expires_on: Date.new(2027, 10, 1))
+    get "/api/v1/student/home", headers: headers
+    before = response.parsed_body["coaches"].find { _1["slug"] == "daniel-reyes" }
+    assert_nil before["closed_line"]
+    assert_equal [ "3 h of credit until 1 Oct 2027" ], before["credit_lines"]
+
+    switch_off(users(:daniel))
+
+    get "/api/v1/student/home", headers: headers
+    coach = response.parsed_body["coaches"].find { _1["slug"] == "daniel-reyes" }
+    assert_equal before["credit_lines"], coach["credit_lines"]
+    assert_equal "This coach isn't taking bookings on HiCoach right now.", coach["closed_line"]
+    get BOOKING, headers: headers
+    assert_response :not_found
   end
 
   test "a coach can't send a new lesson or package to a switched-off student or parent, and still can to others" do
@@ -200,5 +238,56 @@ class Api::V1::SwitchedOffAccountsTest < ActionDispatch::IntegrationTest
 
     post "/api/v1/coach/lesson_links", params: lesson.merge(student: { new: true }), headers: headers, as: :json
     assert_response :created
+  end
+
+  test "a coach can't send a message or any card into the chat of a switched-off person; what was written stays" do
+    travel_to t("2026-12-12 08:45")
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    chat = Conversation.create!(coach_profile: daniel, person: lisa)
+    Chat::Post.new(chat, sender: lisa, as: "student", text: "See you at 11.").call
+    headers = auth(:daniel)
+    lesson = { student: { new: true }, starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: false,
+               place_chosen_by: "coach", location_name: "Condo court, East Coast", court_booker: "student" }
+    refused = [ 409, "person_switched_off", "This person's account is switched off." ]
+    switch_off(lisa)
+
+    assert_no_difference([ "Message.count", "LessonLink.count", "Lesson.count" ]) do
+      # A lesson form with its time missing is told the same: the person is looked at before the form.
+      [ [ "lesson_card", lesson ], [ "lesson_card", lesson.except(:starts_at) ], [ "messages", { text: "Hello" } ],
+        [ "messages", { card: "booking_page" } ] ].each do |path, body|
+        post "/api/v1/coach/conversations/#{chat.id}/#{path}", params: body, headers: headers, as: :json
+        assert_equal refused, [ response.status, error_code, response.parsed_body.dig("error", "message") ], body.keys.join(",")
+      end
+    end
+    get "/api/v1/coach/conversations/#{chat.id}", headers: headers
+    assert_response :ok
+    assert_includes response.body, "See you at 11."
+
+    switch_on(lisa)
+    post "/api/v1/coach/conversations/#{chat.id}/lesson_card", params: lesson, headers: headers, as: :json
+    assert_response :created
+  end
+
+  test "a coach can't accept an earlier request from a switched-off person, once or weekly, and can still decline" do
+    travel_to t("2026-12-12 08:45")
+    headers = auth(:daniel)
+    request = lessons(:james_wu_request)
+    weekly = recurring_series(:sarah_koh_wednesdays)
+    refused = [ 409, "person_switched_off", "This person's account is switched off." ]
+    switch_off(request.payer)
+    switch_off(weekly.payer)
+
+    post "/api/v1/coach/bookings/#{request.id}/accept", headers: headers, as: :json
+    assert_equal refused, [ response.status, error_code, response.parsed_body.dig("error", "message") ]
+    assert_equal "waiting_for_coach", request.reload.status
+    post "/api/v1/coach/series/#{weekly.id}/accept", headers: headers, as: :json
+    assert_equal refused, [ response.status, error_code, response.parsed_body.dig("error", "message") ]
+    assert_equal "waiting_for_coach", weekly.reload.status
+
+    post "/api/v1/coach/bookings/#{request.id}/decline", headers: headers, as: :json
+    assert_response :ok
+    assert_equal "declined", request.reload.status
+    post "/api/v1/coach/series/#{weekly.id}/decline", headers: headers, as: :json
+    assert_response :ok
   end
 end

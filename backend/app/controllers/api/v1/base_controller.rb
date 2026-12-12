@@ -19,7 +19,9 @@ module Api
         # protection), so decode the token directly: signature, expiry and allowlist are all checked.
         user = user_from_bearer_token
         # A token from before the account was switched off opens nothing (authenticate_user! says why).
-        @switched_off = user.present? && ::Identity::Access.refused?(user)
+        # Switching off deletes the account's tokens, so whose it was is read from its signature.
+        holder = user || holder_of_ended_token
+        @switched_off = holder.present? && ::Identity::Access.refused?(holder)
         @current_user = @switched_off ? nil : user
         @current_user&.seen!
         @current_user
@@ -30,6 +32,15 @@ module Api
         return nil unless token
 
         Warden::JWTAuth::UserDecoder.new.call(token, :user, Warden::JWTAuth::EnvHelper.aud_header(request.env))
+      rescue JWT::DecodeError
+        nil
+      end
+
+      # Whose token this was, for one HiCoach signed that hasn't run out but is no longer allowed. It
+      # signs nobody in: it only lets a switched-off account be told why it is out.
+      def holder_of_ended_token
+        token = Warden::JWTAuth::HeaderParser.from_env(request.env)
+        token && User.find_by(id: Warden::JWTAuth::TokenDecoder.new.call(token)["sub"])
       rescue JWT::DecodeError
         nil
       end
