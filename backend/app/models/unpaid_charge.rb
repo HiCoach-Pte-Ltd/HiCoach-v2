@@ -4,8 +4,9 @@
 # A student's place in a group class is owed for in the same way.
 #
 # - amount_cents: what the payer owes, the part of the lesson credits didn't cover.
-# - reason: Airwallex's word for why the card was refused, or "needs_approval" when the bank wanted
-#   the student to approve the payment.
+# - reason: Airwallex's word for why the card was refused, "needs_approval" when the bank wanted
+#   the student to approve the payment, or "account_switched_off" when staff had HiCoach pay the coach
+#   while the payer's account was switched off and the card was never tried (SwitchedOff.cover).
 # - paid_at: empty while it is owed. Until then the payer can't book (LessonLinks::Confirm), staff
 #   see it in the admin panel, and the coach has no earning for the lesson; paying records the
 #   earning (Payments::Unpaid).
@@ -40,6 +41,14 @@ class UnpaidCharge < ApplicationRecord
   def paid? = paid_at.present?
   def covered? = covered_at.present?
 
-  # "Your bank wanted to approve the payment" or "Your card was declined", for the payer.
-  def why = reason == "needs_approval" ? "your bank wanted to approve the payment" : "your card was declined"
+  # Why it isn't paid, for the payer: "your card was declined", say.
+  def why
+    case reason
+    when "needs_approval" then "your bank wanted to approve the payment"
+    # Not charged while the account was switched off (SwitchedOff.cover). It doesn't say so: the payer
+    # was told by staff, and the card wasn't refused.
+    when SwitchedOff::REASON then "it wasn't charged at the time"
+    else "your card was declined"
+    end
+  end
 end

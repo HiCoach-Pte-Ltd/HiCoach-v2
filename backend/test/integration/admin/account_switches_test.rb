@@ -252,4 +252,73 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
       assert_equal "completed", taught.reload.status
     end
   end
+
+  # Chloe's lesson on Sat 12 Dec, 7 to 8 am, S$80 held on Lisa's card. The staff member signed in by
+  # sign_in switches Lisa's account off at 8:05 am, before the lesson is charged.
+  def taught_for_chloe(sign_in)
+    give_card(lisa)
+    travel_to t("2026-12-12 06:30")
+    taught = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-12 07:00"), ends_at: t("2026-12-12 08:00"))
+    CardHoldsJob.perform_now
+    travel_to t("2026-12-12 08:05")
+    send(sign_in)
+    post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
+    CardChargesJob.perform_now
+    taught
+  end
+
+  test "staff named to approve payouts have HiCoach pay Daniel from the list; then the lesson leaves it" do
+    with_payments do
+      taught = taught_for_chloe(:sign_in_approver)
+      get admin_student_path(lisa)
+      assert_select "table#not-charged th", "Coach"
+      assert_select "table#not-charged form[action='#{cover_admin_account_switch_path(lisa)}'] input[name=lesson_id][value='#{taught.id}']", count: 1
+      assert_select "table#not-charged button", "HiCoach pays Daniel"
+      # The confirm, as the dialog reads it (the page escapes $ for JavaScript).
+      confirm = css_select("table#not-charged form").sole["onsubmit"].gsub("\\$", "$")
+      assert_includes confirm, "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? Lisa Moh still owes the full S$80."
+
+      post cover_admin_account_switch_path(lisa), params: { lesson_id: taught.id }
+      assert_redirected_to admin_student_path(lisa, anchor: "account")
+      follow_redirect!
+      assert_includes page, "HiCoach has paid Daniel Reyes S$76.12 for the lesson. Lisa Moh still owes S$80."
+      assert_select "table#not-charged", count: 0
+      assert_equal [ 7612 ], CoachEarning.where(lesson: taught).pluck(:amount_cents)
+
+      # Pressed again from a page loaded before: refused, and nothing more is paid.
+      post cover_admin_account_switch_path(lisa), params: { lesson_id: taught.id }
+      follow_redirect!
+      assert_includes page, "HiCoach has paid the coach for that lesson already."
+      assert_equal [ 7612 ], CoachEarning.where(lesson: taught).pluck(:amount_cents)
+
+      # On Unpaid lessons it is owed and covered, and says why.
+      get admin_unpaid_lessons_path
+      assert_includes page, "account switched off"
+      assert_includes page, "Paid by HiCoach (S$76.12): Sam Staff"
+    end
+  end
+
+  test "staff who don't approve payouts see the list with no button, and can't do it by hand" do
+    with_payments do
+      taught = taught_for_chloe(:sign_in_staff)
+      get admin_student_path(lisa)
+      assert_select "table#not-charged tbody tr", count: 1
+      assert_select "table#not-charged button", count: 0
+      assert_select "table#not-charged th", count: 3
+
+      post cover_admin_account_switch_path(lisa), params: { lesson_id: taught.id }
+      follow_redirect!
+      assert_includes page, Payments::Unpaid::APPROVERS_ONLY
+      assert_empty CoachEarning.where(lesson: taught)
+      assert_equal "confirmed", taught.reload.status
+    end
+  end
+
+  test "a lesson of someone else can't be paid for from Lisa's page" do
+    with_payments do
+      taught_for_chloe(:sign_in_approver)
+      post cover_admin_account_switch_path(lisa), params: { lesson_id: lessons(:marcus_today).id }
+      assert_response :not_found
+    end
+  end
 end

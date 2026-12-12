@@ -15,13 +15,13 @@ module Payments
   module Unpaid
     APPROVERS_ONLY = "Only staff named to approve payouts can do this: it changes what a coach is paid.".freeze
     # Records that the lesson's charge didn't go through; payment is the CardPayment that failed, or nil
-    # when the payer has no card left to try.
+    # when the payer has no card left to try. reason: given when no card was tried (SwitchedOff.cover).
     # Returns the UnpaidCharge, or nil when there is nothing to owe. Safe to call again.
-    def self.record(lesson, payment, now:)
+    def self.record(lesson, payment, now:, reason: nil)
       cents = Lessons::Payment.new(lesson, now: now).card_cents
       return nil if cents.zero? || lesson.card_payments.exists?(status: "charged")
 
-      reason = payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
+      reason ||= payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
       charge = UnpaidCharge.create_with(payer: payment&.payer || lesson.payer, amount_cents: cents, reason: reason)
                            .find_or_create_by!(lesson: lesson)
       tell(charge) if charge.previously_new_record?
@@ -30,8 +30,8 @@ module Payments
 
     # The same for a student's place in a group class that has ended. payment is nil when the payer
     # has no card left to try.
-    def self.record_class(place, payment, now:)
-      reason = payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
+    def self.record_class(place, payment, now:, reason: nil)
+      reason ||= payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
       charge = UnpaidCharge.create_with(payer: place.payer, amount_cents: GroupClasses::Price.place_cents(place), reason: reason)
                            .find_or_create_by!(group_class_place: place)
       tell(charge) if charge.previously_new_record?
@@ -94,10 +94,13 @@ module Payments
     def self.approver!(staff)
       raise Admin::Refused, APPROVERS_ONLY unless StaffMember.approves_payouts?(staff)
     end
-    private_class_method :approver!
 
     def self.tell(charge)
       Rails.logger.error("Unpaid #{charge.noun} #{charge.subject.id}: #{charge.amount_cents} cents owed (#{charge.reason})")
+      # Nobody is told anything while their account is switched off: they see what they owe on "Your
+      # card", and can't book, once it is on again.
+      return if Identity::Access.refused_now?(charge.payer)
+
       data = { starts_at: charge.occasion.starts_at.in_time_zone.iso8601, ends_at: charge.occasion.ends_at.in_time_zone.iso8601,
                amount_cents: charge.amount_cents, coach_name: charge.occasion.coach_profile.user.name }
       if (place = charge.group_class_place)
