@@ -45,13 +45,15 @@ How it is carried out:
   a day in a temporary private bucket on AWS before Joshua's command moves it to the private Google
   Cloud bucket. By hand, it goes straight to the Google Cloud bucket.
 - Who does the AWS steps. This page first said "The AWS steps are done by the v1 developer or by
-  Joshua. Claude changes nothing on AWS." There are now two ways, and neither is the default yet:
+  Joshua. Claude changes nothing on AWS." There are now two ways:
   - By hand. Joshua agreed to this on 12 Dec 2026: "Yes, I'll do the AWS steps with written steps".
     The line above holds as it is.
   - Claude does them with a limited login that Joshua makes and can switch off. He then asked about
-    this: "How do we set up the limited login for you?". For this temporary copy only, it would
-    replace the line above. **Waiting for Joshua's confirmation.** Until he confirms, Claude does
-    nothing on AWS.
+    this: "How do we set up the limited login for you?". For the temporary copies only, it
+    replaces the line above. **Confirmed by Joshua on 12 Dec 2026:** he answered "yes" to the
+    question quoted in `docs/migration/rehearsal-aws-steps.md`. It covers a temporary copy, one
+    helper machine with its firewall group and one bucket, all named or labelled
+    `hicoach-rehearsal`, and nothing else on AWS.
 - v1's own database, snapshots, buckets and settings are never changed, by either way. Only new,
   temporary things named `hicoach-rehearsal-` are created and deleted.
 - Only the database is copied for a rehearsal. Photos and videos stay on AWS until cutover night; a
@@ -91,7 +93,7 @@ cards and send reminders. Only the import reads the copy.
   are hidden. It comes with the import button.
 
 Claude reads the counts the import prints and the results of the checks. Claude is not given a login
-to the copy on Google Cloud. If Joshua confirms the limited AWS login, that login can make a temporary
+to the copy on Google Cloud. The limited AWS login (confirmed by Joshua on 12 Dec 2026) can make a temporary
 copy on AWS and a locked backup file from it. It cannot open the file: only the private key in Google
 Secret Manager does. The login's limits and its risk are in `docs/migration/rehearsal-aws-steps.md`.
 
@@ -153,8 +155,8 @@ first week.
 1. **Yes or no to this plan.** Joshua agreed to the plan on 12 Dec 2026. The plan's recommended
    choice is A.
 2. **Who does the AWS steps.** Joshua, 12 Dec 2026: "Yes, I'll do the AWS steps with written steps".
-   Then: "How do we set up the limited login for you?". The written steps cover both ways. By hand
-   is what he agreed. Claude doing them with the limited login waits for his confirmation.
+   Then: "How do we set up the limited login for you?". The written steps cover both ways. He confirmed
+   Claude doing them with the limited login on 12 Dec 2026 ("yes"); by hand stays written as the other way.
 3. **The Google Cloud set-up** is a script for Cloud Shell, like the test site's. Running it is his
    step, because it creates things that are billed.
 
