@@ -10,8 +10,16 @@ module Chat
     # What a signed-in login opens the live connection with.
     def self.ticket_for(user) = user.signed_id(purpose: TICKET_PURPOSE, expires_in: TICKET_LIFE)
 
-    # The login a ticket was given to; nil for one that is made up or past its time.
-    def self.user_for(ticket) = ticket.present? ? User.find_signed(ticket.to_s, purpose: TICKET_PURPOSE) : nil
+    # The login a ticket was given to; nil for one that is made up or past its time, or whose account
+    # has been switched off since (Identity::Access).
+    def self.user_for(ticket)
+      user = User.find_signed(ticket.to_s, purpose: TICKET_PURPOSE) if ticket.present?
+      user unless user.nil? || Identity::Access.refused?(user)
+    end
+
+    # Closes every live connection a login has open, when its account is switched off. The app is told
+    # not to connect again by itself: a new ticket would be refused.
+    def self.cut(user) = ActionCable.server.remote_connections.where(current_user: user).disconnect(reconnect: false)
 
     # Its coach, or the person the coach chats with.
     def self.listener?(user, conversation)

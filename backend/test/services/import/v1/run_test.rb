@@ -38,9 +38,9 @@ class Import::V1::RunTest < ActiveSupport::TestCase
     report = Run.call(write: true)
 
     users = report.tables["users"]
-    assert_equal 17, users.in_v1
-    assert_equal 17, V1Import.where(v1_table: "users").distinct.count(:v1_id)
-    assert_equal 17, V1Import.where(v1_table: "users").count
+    assert_equal 20, users.in_v1
+    assert_equal 20, V1Import.where(v1_table: "users").distinct.count(:v1_id)
+    assert_equal 20, V1Import.where(v1_table: "users").count
     assert_equal users.written + users.joined.values.sum, V1Import.where(v2_table: "users").count
     assert_equal users.skipped, V1Import.where(v2_id: nil).group(:skip_reason).count
   end
@@ -130,7 +130,7 @@ class Import::V1::RunTest < ActiveSupport::TestCase
       assert_not_includes text.downcase, detail
       assert_not_includes log.string.downcase, detail
     end
-    assert_match "users: 17 in v1, 7 written to v2, 1 joined to a row v2 already has, 9 left out", text
+    assert_match "users: 20 in v1, 9 written to v2, 1 joined to a row v2 already has, 10 left out", text
     assert_match "joined, joined_existing_login: 1", text
     assert_match(/"users"/, log.string)
   end

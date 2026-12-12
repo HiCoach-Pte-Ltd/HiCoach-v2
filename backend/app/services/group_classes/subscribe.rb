@@ -29,8 +29,9 @@ module GroupClasses
     end
 
     # Someone this login pays for in the class already changes to paying monthly, from the next class.
-    # Refused: class_no_place, class_not_monthly, class_started, payment_owed, card_needed, and as call.
+    # Refused: coach_off, class_no_place, class_not_monthly, class_started, payment_owed, card_needed, and as call.
     def switch(learner_id)
+      refuse("coach_off") unless Identity::Access.bookable?(@class.coach_profile)
       refuse("class_not_monthly") unless @series&.monthly_price_cents
       refuse("class_started") unless @class.to_come?(@now)
       member = @series.members.confirmed.where(pays_monthly: false, payer: @user).find_by(learner_id: learner_id.to_s)

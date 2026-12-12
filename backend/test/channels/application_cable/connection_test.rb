@@ -19,6 +19,13 @@ module ApplicationCable
       end
     end
 
+    test "a ticket is refused once its account is switched off" do
+      ticket = Chat::Live.ticket_for(users(:daniel))
+      users(:daniel).update_columns(switched_off_at: Time.current)
+
+      assert_reject_connection { connect params: { ticket: ticket } }
+    end
+
     test "a ticket made for something else is refused" do
       other = users(:daniel).signed_id(purpose: :something_else, expires_in: 1.minute)
       assert_reject_connection { connect params: { ticket: other } }

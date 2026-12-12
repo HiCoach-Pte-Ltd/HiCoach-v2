@@ -86,17 +86,66 @@ class Import::V1::PeopleTest < ActiveSupport::TestCase
   test "who is left out, and why" do
     import
 
-    reasons = { closed: "closed_in_v1", switched_off: "switched_off_in_v1", inactive: "switched_off_in_v1",
-                unconfirmed: "never_confirmed", staff: "staff_account", seeded: "test_account",
+    reasons = { closed: "closed_in_v1", unconfirmed: "never_confirmed", staff: "staff_account", seeded: "test_account",
                 james: "email_shared_in_v1", james_capitals: "email_shared_in_v1", no_email: "no_valid_email" }
     reasons.each do |name, reason|
       assert_equal reason, left_out(name), name
       assert_nil moved(name), name
     end
-    gone = %w[alex@oldapp.example marcus@oldapp.example sarah@oldapp.example ops@oldapp.example seed.coach@hicoach.com
-              james.wong@oldapp.example]
+    gone = %w[sarah@oldapp.example ops@oldapp.example seed.coach@hicoach.com james.wong@oldapp.example]
     assert_empty User.where("lower(email) IN (?)", gone)
     assert_empty User.where("email LIKE '%_deleted@%'")
+  end
+
+  test "an account v1 had switched off is written switched off, and cannot sign in" do
+    freeze_time
+    import
+
+    alex = moved(:switched_off)
+    assert_equal Time.utc(2026, 2, 1), alex.switched_off_at
+    assert_equal Time.current, moved(:inactive).switched_off_at, "v1 kept no day, so it is the time of the run"
+    assert_equal "Alex Tan", alex.name
+    assert_nil left_out(:switched_off)
+    assert_raises(Identity::Access::Refused) { Identity::PasswordLogin.call(email: alex.email, password: V1Database::PASSWORD) }
+    assert_nil Identity::PasswordLogin.call(email: alex.email, password: "not-his-password")
+    assert_nil moved(:lisa).switched_off_at
+  end
+
+  test "an account that is switched off and also in a left-out group is left out for that reason" do
+    import
+
+    assert_equal "never_confirmed", left_out(:off_unconfirmed)
+    assert_nil moved(:off_unconfirmed)
+    assert_empty User.where(email: "wei@oldapp.example")
+  end
+
+  test "a switched-off account with an open account's email in other capitals is left out, and the open one is written" do
+    import
+
+    assert_equal "email_shared_in_v1", left_out(:off_twin)
+    assert_nil moved(:lisa).switched_off_at
+    assert_equal 1, User.where("lower(email) = 'lisa.moh@oldapp.example'").count
+  end
+
+  test "a switched-off v1 account whose email v2 already has is left out, and v2's login is left as it is" do
+    marcus = users(:marcus).attributes
+
+    import
+
+    assert_equal "switched_off_in_v1_login_in_v2", left_out(:off_in_v2)
+    assert_nil moved(:off_in_v2)
+    assert_equal marcus, users(:marcus).reload.attributes
+  end
+
+  test "the same when v2's login with that email is itself switched off: it is left out and v2's login stays as it is" do
+    users(:marcus).update_columns(switched_off_at: Time.utc(2026, 12, 1))
+    marcus = users(:marcus).reload.attributes
+
+    import
+
+    assert_equal "switched_off_in_v1_login_in_v2", left_out(:off_in_v2)
+    assert_nil moved(:off_in_v2)
+    assert_equal marcus, users(:marcus).reload.attributes
   end
 
   test "a v1 person whose email v2 already has is joined to that login, which is left as it is" do
@@ -136,13 +185,13 @@ class Import::V1::PeopleTest < ActiveSupport::TestCase
   test "the report counts each case" do
     users = import.tables["users"]
 
-    assert_equal 17, users.in_v1
-    assert_equal 7, users.written
+    assert_equal 20, users.in_v1
+    assert_equal 9, users.written
     assert_equal({ "joined_existing_login" => 1 }, users.joined)
-    assert_equal({ "closed_in_v1" => 1, "email_shared_in_v1" => 2, "never_confirmed" => 1,
-                   "no_valid_email" => 1, "staff_account" => 1, "switched_off_in_v1" => 2, "test_account" => 1 }, users.skipped)
-    assert_equal({ "apple_id_kept_aside" => 1, "google_id_kept_aside" => 2, "name_from_email" => 1, "password_not_carried" => 1 },
-                 users.notes)
+    assert_equal({ "closed_in_v1" => 1, "email_shared_in_v1" => 3, "never_confirmed" => 2, "no_valid_email" => 1,
+                   "staff_account" => 1, "switched_off_in_v1_login_in_v2" => 1, "test_account" => 1 }, users.skipped)
+    assert_equal({ "apple_id_kept_aside" => 1, "google_id_kept_aside" => 2, "name_from_email" => 1, "password_not_carried" => 1,
+                   "written_switched_off" => 2 }, users.notes)
   end
 end
 

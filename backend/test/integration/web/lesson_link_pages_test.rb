@@ -386,6 +386,9 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     get "/daniel-reyes"
     assert_redirected_to "/coach-daniel"
     assert_response :moved_permanently
+    # A link checker that asks with HEAD is forwarded the same.
+    head "/daniel-reyes"
+    assert_redirected_to "/coach-daniel"
 
     get "/nobody-here"
     assert_response :not_found

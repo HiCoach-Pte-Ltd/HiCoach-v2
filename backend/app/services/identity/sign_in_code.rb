@@ -60,10 +60,11 @@ module Identity
 
     # Whether a sign-in can still be finished: the account still has that uid kept for it and no uid
     # of this provider, and no account has the uid. Once the uid is linked a note is worth nothing:
-    # the uid opens the account on its own, and a note never does.
+    # the uid opens the account on its own, and a note never does. A sign-in that was waiting when
+    # its account was switched off (Access) has ended too: signing in again says why.
     def self.waiting?(user, provider, uid)
       column = :"#{provider}_uid"
-      user[:"v1_#{provider}_uid"] == uid && user[column].nil? && !User.exists?(column => uid)
+      user[:"v1_#{provider}_uid"] == uid && user[column].nil? && !Access.refused?(user) && !User.exists?(column => uid)
     end
 
     # Emails a code to the account's address, from a job (EmailCodes.send_to talks to the mail server).
@@ -71,11 +72,11 @@ module Identity
       SignInCodeJob.perform_later(pending.user.id, pending.provider)
     end
 
-    # The job's work. Nothing goes to an account that has a uid of this provider by now, or to the
-    # test server's sample people (Emails.sample?).
+    # The job's work. Nothing goes to an account that has a uid of this provider by now, to one that
+    # is switched off, or to the test server's sample people (Emails.sample?).
     def self.send_code(user_id, provider)
       user = User.find_by(id: user_id)
-      return if user.nil? || user[:"#{provider}_uid"].present? || Emails.sample?(user)
+      return if user.nil? || user[:"#{provider}_uid"].present? || Access.refused?(user) || Emails.sample?(user)
 
       EmailCodes.send_to(user.email, purpose: "sign_in_#{provider}", name: Copy.first_name(user.name))
     end

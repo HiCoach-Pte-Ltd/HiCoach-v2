@@ -176,8 +176,80 @@ void main() {
     expect(await call, isA<ApiError>());
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Home'), findsNothing);
+    expect(find.textContaining('test message'), findsNothing);
     expect(await app.tokens.read(), isNull);
     expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
+  });
+
+  group('an account that has been switched off', () {
+    const said = 'test message for account_switched_off';
+
+    testWidgets('is signed out at launch and told why on Sign in', (t) async {
+      final app = TestApp(
+        token: 'saved',
+        reply: (_) => errorReply(401, 'account_switched_off'),
+      );
+      await app.pump(t);
+
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text(said), findsOneWidget);
+      expect(await app.tokens.read(), isNull);
+      expect(app.requestsTo('GET', '/api/v1/me'), hasLength(1));
+    });
+
+    testWidgets('is signed out in the middle of using the app and told why', (
+      t,
+    ) async {
+      var off = false;
+      final app = TestApp(
+        token: 'tok',
+        reply: (o) => off
+            ? errorReply(401, 'account_switched_off')
+            : switch (o.path) {
+                '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+                '/api/v1/coach/home' => jsonReply(
+                  200,
+                  readExample('coach_home'),
+                ),
+                '/api/v1/coach/requests' => jsonReply(
+                  200,
+                  readExample('coach_requests'),
+                ),
+                '/api/v1/coach/earnings_trend' => jsonReply(
+                  200,
+                  readExample('coach_earnings_trend'),
+                ),
+                _ => errorReply(404, 'not_found'),
+              },
+      );
+      await app.pump(t);
+      expect(find.text('Home'), findsOneWidget);
+
+      off = true;
+      final call = app.container
+          .read(apiClientProvider)
+          .get('/api/v1/coach/schedule')
+          .then<Object?>((_) => null, onError: (Object e) => e);
+      await t.pumpAndSettle();
+
+      expect(await call, isA<ApiError>());
+      expect(find.text('Home'), findsNothing);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text(said), findsOneWidget);
+      expect(await app.tokens.read(), isNull);
+    });
+
+    testWidgets('is told why in the browser too', (t) async {
+      final app = TestApp(
+        token: 'saved',
+        reply: (_) => errorReply(401, 'account_switched_off'),
+        web: true,
+      );
+      await app.pump(t);
+
+      expect(find.text('Sign in with email'), findsOneWidget);
+      expect(find.text(said), findsOneWidget);
+    });
   });
 
   group('sign out', () {

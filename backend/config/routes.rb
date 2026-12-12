@@ -269,6 +269,10 @@ Rails.application.routes.draw do
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end
+      # Switching a whole account off and on again, from a coach's or a student's page.
+      resources :accounts, only: [] do
+        resource :switch, only: %i[create destroy], controller: "account_switches"
+      end
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"
       end

@@ -24,8 +24,9 @@ class ApiClient {
 
   /// Called when the API says the token is no longer valid (401), with the
   /// token the failed request was sent with (null if it sent none), so a late
-  /// answer to an old request cannot sign out a newer session.
-  final void Function(String? sentToken)? onUnauthorized;
+  /// answer to an old request cannot sign out a newer session, and with what
+  /// the API said.
+  final void Function(String? sentToken, ApiError error)? onUnauthorized;
 
   final Dio _dio;
 
@@ -102,7 +103,7 @@ class ApiClient {
   ApiError _failed(DioException e, String? token) {
     final error = _toApiError(e);
     if (error.status == 401 && !_signInFailures.contains(error.code)) {
-      onUnauthorized?.call(token);
+      onUnauthorized?.call(token, error);
     }
     return error;
   }

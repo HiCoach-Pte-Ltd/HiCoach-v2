@@ -9,7 +9,7 @@ module Student
       @now = now
     end
 
-    # ParentLinks.state: :open, :already, :used, :expired, :own or :full.
+    # ParentLinks.state: :open, :already, :used, :expired, :closed, :own or :full.
     def state = @state ||= ParentLinks.state(@invite, @user, now: @now)
     def open? = state == :open
     def signed_in? = @user.present?

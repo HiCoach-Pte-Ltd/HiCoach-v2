@@ -111,9 +111,11 @@ module GoogleCalendar
     "#{PHONE_STATE if phone}#{verifier.generate(user.id, purpose: :connect, expires_in: 15.minutes)}"
   end
 
+  # Nobody for a note that has run out, or whose account has been switched off since (Identity::Access).
   def self.user_for(state)
     id = verifier.verified(state.to_s.delete_prefix(PHONE_STATE), purpose: :connect)
-    id && User.find_by(id: id)
+    user = id && User.find_by(id: id)
+    user unless user.nil? || Identity::Access.refused?(user)
   end
 
   def self.from_phone?(state) = state.to_s.start_with?(PHONE_STATE)

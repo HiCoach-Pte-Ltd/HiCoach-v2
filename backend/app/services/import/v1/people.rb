@@ -6,13 +6,19 @@ module Import
     #
     # Left out, with the reason code the report counts:
     #   closed_in_v1         the person deleted their account (findings 9.15)
-    #   switched_off_in_v1   an admin switched it off: v2 has no such state yet (findings 9.15)
     #   never_confirmed      the email was never confirmed, so nobody ever signed in with it
     #   staff_account        a v1 admin who is neither a coach nor a student: v2's staff are on its own
     #                        staff list. An admin who also coaches or learns is moved like anyone else.
     #   no_valid_email       no email, or not the shape of one
     #   test_account         a made-up account of HiCoach's own (findings, "Test data")
-    #   email_shared_in_v1   several live accounts whose emails differ only by capital letters
+    #   email_shared_in_v1   several accounts whose emails differ only by capital letters
+    #   switched_off_in_v1_login_in_v2   switched off in v1, and v2 already has a login with this
+    #                        email, open or switched off. The import changes nothing on a login v2
+    #                        has, so a person settles it.
+    #
+    # An account v1 had switched off (by an admin, or marked not active) is written switched off
+    # (Identity::Access; findings 9.15) and counted in the note written_switched_off. One that is also
+    # in a group above is left out for that reason.
     #
     # Joined, not written: joined_existing_login, when v2 already has a login with this email (a staff
     # member who signed in to v2 before the import and is also a v1 coach). The v1 id is recorded
@@ -48,10 +54,13 @@ module Import
         staff = Source.rows(STAFF).to_set { _1["user_id"] }
         skipped = people.to_h { [ _1["id"], own_reason(_1, staff) ] }.compact
         skipped.merge!(shared_emails(people.reject { skipped.key?(_1["id"]) }))
-        joined = existing_logins(people.reject { skipped.key?(_1["id"]) })
+        in_v2 = existing_logins(people.reject { skipped.key?(_1["id"]) })
+        people.each { skipped[_1["id"]] = "switched_off_in_v1_login_in_v2" if in_v2.key?(_1["id"]) && switched_off?(_1) }
+        joined = in_v2.except(*skipped.keys)
 
         kept = people.reject { skipped.key?(_1["id"]) || joined.key?(_1["id"]) }
-        users = kept.map { user(_1) }
+        now = Time.current
+        users = kept.map { user(_1, now) }
         users.each_slice(1000) { User.insert_all!(_1) }
         record(kept.zip(users).to_h { |person, user| [ person["id"], user[:id] ] }.merge(joined), skipped)
 
@@ -64,7 +73,6 @@ module Import
 
       def own_reason(person, staff)
         if person["deleted_at"] then "closed_in_v1"
-        elsif person["deactivate_at"] || !person["active"] then "switched_off_in_v1"
         elsif person["confirmed_at"].nil? then "never_confirmed"
         elsif staff.include?(person["id"]) then "staff_account"
         elsif !person["email"].match?(EMAIL) then "no_valid_email"
@@ -72,14 +80,20 @@ module Import
         end
       end
 
+      def switched_off?(person) = person["deactivate_at"].present? || !person["active"]
+
       def test_account?(email)
         @test_accounts.any? { |entry| entry.start_with?("@") ? email.end_with?(entry) : email == entry }
       end
 
       # v2 keeps one login per email, in small letters. Which of two v1 accounts is the real one can't
       # be told from the data, so neither is written: a person settles it in v1 before the last run.
+      # Where all but one are switched off, the open one is the real one and is written as before.
       def shared_emails(people)
-        people.group_by { _1["email"] }.values.select(&:many?).flatten.to_h { [ _1["id"], "email_shared_in_v1" ] }
+        people.group_by { _1["email"] }.values.select(&:many?).flat_map do |group|
+          open = group.reject { switched_off?(_1) }
+          open.one? ? group - open : group
+        end.to_h { [ _1["id"], "email_shared_in_v1" ] }
       end
 
       # v1 id => the id of the login v2 already has for that email.
@@ -90,8 +104,10 @@ module Import
 
       # google_uid and apple_uid stay empty: v2 fills them only after checking a sign-in itself. What
       # v1 held is kept beside them, unread by sign-in (findings 9.12).
-      def user(person)
+      # switched_off_at is the day v1 switched it off, or the time of this run where v1 kept no day.
+      def user(person, now)
         { id: SecureRandom.uuid, email: person["email"],
+          switched_off_at: (person["deactivate_at"] || now if switched_off?(person)),
           name: name(person).presence || person["email"].split("@").first,
           encrypted_password: person["encrypted_password"].to_s[BCRYPT],
           v1_google_uid: person["google_uid"].presence, v1_apple_uid: person["apple_uid"].presence,
@@ -111,7 +127,8 @@ module Import
         { "name_from_email" => kept.count { name(_1).blank? },
           "password_not_carried" => users.count { _1[:encrypted_password].nil? },
           "google_id_kept_aside" => users.count { _1[:v1_google_uid] },
-          "apple_id_kept_aside" => users.count { _1[:v1_apple_uid] } }.reject { |_, count| count.zero? }
+          "apple_id_kept_aside" => users.count { _1[:v1_apple_uid] },
+          "written_switched_off" => users.count { _1[:switched_off_at] } }.reject { |_, count| count.zero? }
       end
     end
   end

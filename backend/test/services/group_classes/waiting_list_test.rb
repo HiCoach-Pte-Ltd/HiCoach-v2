@@ -58,6 +58,14 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     e.code
   end
 
+  test "nobody joins the waiting list of a class whose coach's account is switched off" do
+    group_class = full_class
+    users(:daniel).update_columns(switched_off_at: now)
+
+    assert_equal "coach_off", refusal { queue_up(group_class, :lisa, at: now) }
+    assert_not GroupClassWait.exists?(payer: users(:lisa))
+  end
+
   test "a place that opens goes to the first in line, with the card held and both told" do
     with_payments do |fake|
       group_class = full_class

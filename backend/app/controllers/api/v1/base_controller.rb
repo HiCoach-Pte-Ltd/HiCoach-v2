@@ -6,6 +6,8 @@ module Api
       rescue_from ActionController::ParameterMissing do
         render_error :bad_request, "bad_request", "A required parameter is missing."
       end
+      # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs.
+      rescue_from(::Identity::Access::Refused) { |e| render_error :forbidden, e.code, e.message }
 
       private
 
@@ -15,7 +17,12 @@ module Api
         # Bearer token only. Warden's own authenticate would return a user found in the browser
         # session cookie first (this app also serves the web app, and API controllers have no CSRF
         # protection), so decode the token directly: signature, expiry and allowlist are all checked.
-        @current_user = user_from_bearer_token
+        user = user_from_bearer_token
+        # A token from before the account was switched off opens nothing (authenticate_user! says why).
+        # Switching off deletes the account's tokens, so whose it was is read from its signature.
+        holder = user || holder_of_ended_token
+        @switched_off = holder.present? && ::Identity::Access.refused?(holder)
+        @current_user = @switched_off ? nil : user
         @current_user&.seen!
         @current_user
       end
@@ -29,8 +36,22 @@ module Api
         nil
       end
 
+      # Whose token this was, for one HiCoach signed that hasn't run out but is no longer allowed. It
+      # signs nobody in: it only lets a switched-off account be told why it is out.
+      def holder_of_ended_token
+        token = Warden::JWTAuth::HeaderParser.from_env(request.env)
+        token && User.find_by(id: Warden::JWTAuth::TokenDecoder.new.call(token)["sub"])
+      rescue JWT::DecodeError
+        nil
+      end
+
+      # 401 for a switched-off account too, with its own code: the app leaves a session on any 401,
+      # and shows these words on its sign-in screen.
       def authenticate_user!
-        render_error :unauthorized, "unauthorized", "Sign in to continue." unless current_user
+        return if current_user
+        return render_error(:unauthorized, ::Identity::Access::CODE, ::Identity::Access::SWITCHED_OFF) if @switched_off
+
+        render_error :unauthorized, "unauthorized", "Sign in to continue."
       end
 
       # Call after authenticate_user!. Renders 403 (and halts the action) unless the user has the role.
@@ -44,8 +65,10 @@ module Api
         render json: { error: { code: code, message: message } }, status: status
       end
 
-      # The answer to every sign-in: a new token and the user.
+      # The answer to every sign-in: a new token and the user. No token is ever made for an account
+      # that can't be used, whichever way in led here.
       def render_signed_in(user)
+        ::Identity::Access.check!(user)
         token, payload = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil)
         user.on_jwt_dispatch(token, payload)
         render json: { token: token, user: user_json(user) }, status: :created

@@ -27,12 +27,13 @@ module Student
         Cards.by_date(@agenda.requests.map { @cards.request(_1) } + @agenda.own_moves.map { @cards.own_move(_1) })
       end
 
-      # slug: the coach's address, hicoach.app/daniel-reyes.
+      # slug: the coach's address, hicoach.app/daniel-reyes. closed_line: nil, or what to say in place
+      # of "Book" for a coach who can't be booked now (their credit lines still show).
       def coaches
         @agenda.coaches.map do |coach|
           name = coach.user.name
           { id: coach.id, slug: coach.slug, name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-            credit_lines: credit_lines(coach) }
+            credit_lines: credit_lines(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)) }
         end
       end
 

@@ -142,6 +142,28 @@ void main() {
 
     testOn(
       TargetPlatform.iOS,
+      'an account that has been switched off is told so, in the API\'s words',
+      (t) async {
+        final app = TestApp(
+          reply: (_) => errorReply(403, 'account_switched_off'),
+        );
+        await app.pump(t);
+        await _openEmail(t);
+        await _fillEmail(t, 'mei@example.com', 'secret-pw');
+        await t.tap(find.text('Sign in'));
+        await t.pumpAndSettle();
+
+        expect(
+          find.text('test message for account_switched_off'),
+          findsOneWidget,
+        );
+        expect(await app.tokens.read(), isNull);
+        expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
+      },
+    );
+
+    testOn(
+      TargetPlatform.iOS,
       'Sign in is disabled until both fields are filled',
       (t) async {
         final app = TestApp(reply: (_) => errorReply(401, 'invalid_login'));
@@ -294,6 +316,31 @@ void main() {
       expect(await app.tokens.read(), 'new-token');
       expect(find.text('Home'), findsOneWidget);
     });
+
+    testOn(
+      TargetPlatform.iOS,
+      'Google or Apple for an account that has been switched off says so',
+      (t) async {
+        final app = TestApp(
+          reply: (_) => errorReply(403, 'account_switched_off'),
+        );
+        await app.pump(t);
+        await t.tap(find.text('Continue with Google'));
+        await t.pumpAndSettle();
+        expect(
+          find.text('test message for account_switched_off'),
+          findsOneWidget,
+        );
+
+        await t.tap(find.text('Continue with Apple'));
+        await t.pumpAndSettle();
+        expect(
+          find.text('test message for account_switched_off'),
+          findsOneWidget,
+        );
+        expect(await app.tokens.read(), isNull);
+      },
+    );
 
     testOn(TargetPlatform.iOS, 'Apple posts the identity token and name', (
       t,
@@ -460,6 +507,25 @@ void main() {
         expect(continueButton(t).onPressed, isNotNull);
         expect(await app.tokens.read(), isNull);
         expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
+      },
+    );
+
+    testOn(
+      TargetPlatform.iOS,
+      'the right password for an account that has been switched off says so',
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => errorReply(403, 'account_switched_off')),
+        );
+        await openPasswordScreen(t, app);
+        await enterPassword(t, 'pw');
+        await t.tap(find.text('Continue'));
+        await t.pumpAndSettle();
+        expect(
+          find.text('test message for account_switched_off'),
+          findsOneWidget,
+        );
+        expect(await app.tokens.read(), isNull);
       },
     );
 

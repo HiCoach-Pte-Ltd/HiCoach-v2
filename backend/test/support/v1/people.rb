@@ -25,16 +25,23 @@ module V1Database
     person.call(:nora, "  Nora.Tan@oldapp.example ", "Nora", "Tan"),
     # A v1 admin who also coaches.
     person.call(:maya, "maya@oldapp.example", "Maya", "Goh"),
+    # Written switched off: by an admin on a day v1 kept, and marked not active with no day.
+    person.call(:switched_off, "alex@oldapp.example", "Alex", "Tan", deactivate_at: Time.utc(2026, 2, 1), encrypted_password: hashed),
+    person.call(:inactive, "marcus@oldapp.example", "Marcus", "Tan", active: false),
     # Left out.
     person.call(:closed, "priya_#{id(:closed)}_deleted@oldapp.example", "Priya", "Lim", deleted_at: Time.utc(2026, 1, 9)),
-    person.call(:switched_off, "alex@oldapp.example", "Alex", "Tan", deactivate_at: Time.utc(2026, 2, 1)),
-    person.call(:inactive, "marcus@oldapp.example", "Marcus", "Tan", active: false),
     person.call(:unconfirmed, "sarah@oldapp.example", "Sarah", "Koh", confirmed_at: nil, encrypted_password: hashed),
     person.call(:staff, "ops@oldapp.example", "Ops", "Desk"),
     person.call(:seeded, "seed.coach@hicoach.com", "Seed", "Coach"),
     person.call(:james, "james.wong@oldapp.example", "James", "Wong"),
     person.call(:james_capitals, "James.Wong@oldapp.example", "James", "Wong"),
     person.call(:no_email, "", "Ravi", "Nair"),
+    # Switched off and in another left-out group: left out for the other reason.
+    person.call(:off_unconfirmed, "wei@oldapp.example", "Wei", "Chua", confirmed_at: nil, deactivate_at: Time.utc(2026, 2, 1)),
+    # Switched off, with Lisa's email in other capitals: Lisa is the open one and is still written.
+    person.call(:off_twin, "LISA.MOH@oldapp.example", "Lisa", "Moh", active: false),
+    # Switched off in v1, and marcus.tan@example.sg is a login in v2's own test data.
+    person.call(:off_in_v2, "Marcus.Tan@Example.sg", "Marcus", "Tan", deactivate_at: Time.utc(2026, 2, 1)),
     # Joined: priya@example.sg is already a login in v2's own test data.
     person.call(:in_v2_already, "Priya@Example.sg", "Priya", "Lim")
   ]

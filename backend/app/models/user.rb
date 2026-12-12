@@ -15,6 +15,8 @@ class User < ApplicationRecord
   has_many :calendar_busy_blocks, dependent: :destroy
   has_many :notifications, dependent: :delete_all
   has_many :payment_cards, dependent: :destroy
+  # The record of who switched the account off and on is never deleted with it: deleting the user is refused.
+  has_many :account_switches, dependent: :restrict_with_exception
 
   validates :email, presence: true, uniqueness: { case_sensitive: false }
   validates :name, presence: true

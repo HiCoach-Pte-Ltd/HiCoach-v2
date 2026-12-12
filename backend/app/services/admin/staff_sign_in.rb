@@ -36,6 +36,9 @@ module Admin
       user
     rescue Identity::SocialLogin::PasswordNeeded, Identity::SocialLogin::SignInAnotherWay, Identity::InvalidToken
       raise Refused, "That account can't sign in here. Ask another staff member to check the staff list."
+    rescue Identity::Access::Refused => e
+      # Their own account is switched off: Google has checked it is theirs, so they are told.
+      raise Refused, e.message
     end
   end
 end

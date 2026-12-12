@@ -10,10 +10,20 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_12_140000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
+
+  create_table "account_switches", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.uuid "staff_id", null: false
+    t.string "action", null: false
+    t.text "note"
+    t.datetime "created_at", null: false
+    t.index ["staff_id"], name: "index_account_switches_on_staff_id"
+    t.index ["user_id"], name: "index_account_switches_on_user_id"
+  end
 
   create_table "allowlisted_jwts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "jti", null: false
@@ -1233,6 +1243,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120000) do
     t.datetime "last_seen_at"
     t.string "v1_google_uid"
     t.string "v1_apple_uid"
+    t.datetime "switched_off_at"
+    t.datetime "sign_ins_ended_at"
     t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true
     t.index ["apple_uid"], name: "index_users_on_apple_uid", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
@@ -1304,6 +1316,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_120000) do
     t.index ["held_by_id"], name: "index_withdrawals_on_held_by_id"
   end
 
+  add_foreign_key "account_switches", "users"
+  add_foreign_key "account_switches", "users", column: "staff_id"
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
   add_foreign_key "booking_page_views", "coach_profiles"
   add_foreign_key "booking_stops", "users"

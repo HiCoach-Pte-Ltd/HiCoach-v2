@@ -172,10 +172,13 @@ class _Coach extends StatelessWidget {
               ],
             ),
           ),
-          FilledButton(
-            onPressed: () => context.push(Routes.studentBook(coach.slug)),
-            child: Text('Book', semanticsLabel: 'Book ${coach.name}'),
-          ),
+          if (coach.closedLine case final closed?)
+            Text(closed, style: HiCoachText.label.copyWith(color: c.grey))
+          else
+            FilledButton(
+              onPressed: () => context.push(Routes.studentBook(coach.slug)),
+              child: Text('Book', semanticsLabel: 'Book ${coach.name}'),
+            ),
         ],
       ),
     );

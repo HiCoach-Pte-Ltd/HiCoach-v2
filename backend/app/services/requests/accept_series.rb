@@ -45,6 +45,8 @@ module Requests
       CoachLock.with(@coach) do
         @series.reload
         refuse_unless_waiting!
+        # The coach can't accept a request from someone whose account has since been switched off.
+        Identity::Access.check_people!(@series.payer, @series.learner&.user) unless @from_link
         next start_class if @series.for_class?
 
         stop_before_weekly_class!
