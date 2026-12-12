@@ -47,7 +47,7 @@ class _FakeSharing implements Sharing {
 
 /// Lisa's phone, signed in. [reply] answers first; the examples the rest.
 TestApp _app({
-  ResponseBody? Function(RequestOptions)? reply,
+  FutureOr<ResponseBody>? Function(RequestOptions)? reply,
   Map<String, dynamic>? screen,
   Sharing? sharing,
 }) => TestApp(
@@ -392,6 +392,39 @@ void main() {
     expect(find.text('Sun 13 Dec'), findsNothing);
     expect(find.text('Chosen'), findsOneWidget);
   });
+
+  testPhone(
+    'on a slow re-read after "no longer free", the screen still scrolls to it',
+    size: const Size(390, 844),
+    (t) async {
+      var gone = false;
+      await _open(
+        t,
+        _app(
+          reply: (o) {
+            if (o.path != _week) return null;
+            if (o.method == 'POST') {
+              gone = true;
+              return errorReply(422, 'slot_not_offered');
+            }
+            if (!gone) return null;
+            return Future.delayed(
+              const Duration(seconds: 1),
+              () => jsonReply(200, _screen()),
+            );
+          },
+        ),
+      );
+      await _tap(t, _time('Sun 13 Dec, 9:00 am'));
+      await _tap(t, _ask);
+      final said = find.text('test message for slot_not_offered');
+      expect(said.hitTestable(), findsOneWidget);
+      // Once read again, it is still there to be read.
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpAndSettle();
+      expect(said.hitTestable(), findsOneWidget);
+    },
+  );
 
   testPhone('a week that is no longer open says so and goes to Lessons', (
     t,

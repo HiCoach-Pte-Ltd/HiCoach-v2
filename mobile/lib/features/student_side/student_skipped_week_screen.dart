@@ -192,7 +192,9 @@ class _StudentSkippedWeekScreenState
       }
     });
     final state = ref.watch(skippedWeekProvider(widget.id));
-    final screen = state.isLoading ? null : state.value;
+    // A re-read after "no longer free" keeps the times shown, so the refusal
+    // can be scrolled to; only the first read and a failed one have none.
+    final screen = state.hasError ? null : state.value;
     final live = screen == null ? const <String>[] : _live(screen);
     return Scaffold(
       backgroundColor: c.paper2,

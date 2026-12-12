@@ -162,6 +162,11 @@ Smaller, found while building:
   lesson, cancelling, and the coach's cancelling and group class forms (search the controllers for
   `params[:note]`). Fixed for another time for a skipped week only (`Student::SkippedWeekPage.note_sent`,
   12 Dec), where it was found. Found 12 Dec.
+- On the app's screen for moving a lesson, after "That time isn't free any more" the times are read again
+  behind a spinner, so on a slow connection the screen doesn't scroll to what was said. Fixed for another
+  time for a skipped week, where it was found (the times stay shown while they are read again). A refusal
+  said above the button sits in the footer, which doesn't scroll, on both screens; at 200% text a long
+  sentence there could crowd out the times (not tried). Found 12 Dec.
 - Fixed 12 Dec: one app test failed now and then when the whole suite ran
   (`mobile/test/features/lesson/disagreement_files_test.dart`, "a photo goes as a JPEG"). It stopped waiting
   once the photo's upload was asked for, but the photo's row appears only after the upload finishes, and it
