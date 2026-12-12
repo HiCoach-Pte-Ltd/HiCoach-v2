@@ -54,15 +54,12 @@ module ActiveSupport
       Trips.meter = nil
     end
 
-    # Turns the rain sources on for the block: Rain::Fake stands in for OpenWeather and for NEA.
+    # Turns NEA on for the block, with Rain::Fake::Nea standing in for it.
     def with_rain
-      forecaster = Rain::Fake::Forecaster.new
       nea = Rain::Fake::Nea.new
-      Rain.forecaster = forecaster
       Rain.nea = nea
-      yield forecaster, nea
+      yield nea
     ensure
-      Rain.forecaster = nil
       Rain.nea = nil
     end
 

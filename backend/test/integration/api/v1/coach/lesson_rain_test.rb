@@ -10,8 +10,10 @@ class CoachLessonRainApiTest < ActionDispatch::IntegrationTest
     place = Place.create!(google_place_id: "ChIJfarrer02", latitude: 1.312901, longitude: 103.850116,
                           position_fetched_at: t("2026-12-10 09:00"))
     lessons(:marcus_today).update_columns(place_id: place.id)
-    RainForecast.create!(place: place, fetched_at: t("2026-12-12 08:00"),
-                         blocks: [ { "at" => "2026-12-12T08:00:00+08:00", "chance" => 60 }, { "at" => "2026-12-12T11:00:00+08:00", "chance" => 35 } ])
+    WeatherFeed.create!(name: "nea_two_hour", fetched_at: t("2026-12-12 08:40"), payload: {
+      "from" => "2026-12-12T08:30:00+08:00", "to" => "2026-12-12T10:30:00+08:00",
+      "areas" => [ { "name" => "Kallang", "latitude" => 1.312, "longitude" => 103.862, "words" => "Thundery Showers" } ]
+    })
     WeatherFeed.create!(name: "nea_rain", fetched_at: t("2026-12-12 08:45"), payload: {
       "stations" => { "S1" => [ 1.3135, 103.851 ] },
       "readings" => [ { "at" => "2026-12-12T08:20:00+08:00", "mm" => { "S1" => 1.2 } }, { "at" => "2026-12-12T08:45:00+08:00", "mm" => { "S1" => 0 } } ]

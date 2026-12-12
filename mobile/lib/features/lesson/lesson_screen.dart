@@ -947,7 +947,7 @@ class _Facts extends StatelessWidget {
         if (rain?.line case final line?)
           HcListRow(
             icon: Symbols.rainy_rounded,
-            caption: 'Chance of rain',
+            caption: 'Forecast',
             title: line,
           ),
         if (rainCheck != null)

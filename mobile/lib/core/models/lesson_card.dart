@@ -107,23 +107,25 @@ class RainCheck {
 /// What a lesson card says about rain (docs/api/README.md, "Rain on a lesson
 /// card"). Every sentence is written by the backend.
 class LessonRain {
-  const LessonRain({this.chance, this.line, this.cardLine, this.check});
+  const LessonRain({this.forecast, this.line, this.cardLine, this.check});
 
-  /// The chance of rain for the lesson's time, 0 to 100.
-  final int? chance;
+  /// NEA's forecast for the lesson's time, as the card shows it:
+  /// "Thundery showers" or "No rain forecast".
+  final String? forecast;
 
-  /// What the lesson's page shows: "60% chance of rain".
+  /// What the lesson's page shows: "NEA's forecast: thundery showers".
   final String? line;
 
-  /// The card's one line, the chance and the rain check together:
-  /// "60% · no rain as of 8:45 am". Null from a server older than it.
+  /// The card's one line, the forecast and the rain check together:
+  /// "Thundery showers · no rain as of 8:45 am". Null from a server older
+  /// than it.
   final String? cardLine;
   final RainCheck? check;
 
   factory LessonRain.fromJson(Map<String, dynamic> json) {
     final check = _optMap(json, 'check');
     return LessonRain(
-      chance: _optInt(json, 'chance'),
+      forecast: _optString(json, 'forecast', required: false),
       line: _optString(json, 'line'),
       cardLine: _optString(json, 'card_line', required: false),
       check: check == null ? null : RainCheck.fromJson(check),

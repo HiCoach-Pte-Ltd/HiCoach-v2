@@ -1,7 +1,7 @@
 {
-  "chance": 60,
-  "line": "60% chance of rain",
-  "card_line": "60% · rain in the last hour",
+  "forecast": "Thundery showers",
+  "line": "NEA's forecast: thundery showers",
+  "card_line": "Thundery showers · rain in the last hour",
   "check": {
     "rained": true,
     "line": "Rain near Farrer Park Tennis Centre in the last hour",

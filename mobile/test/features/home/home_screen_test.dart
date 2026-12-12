@@ -55,7 +55,7 @@ Object? deepCopy(Object? v) => switch (v) {
 Map<String, dynamic> homeWithRain({bool dry = false}) {
   final body = home();
   final rain = deepCopy(readExample('lesson_rain')) as Map<String, dynamic>;
-  if (dry) rain['card_line'] = '60% · no rain as of 8:45 am';
+  if (dry) rain['card_line'] = 'Thundery showers · no rain as of 8:45 am';
   (((body['today'] as Map)['lessons'] as List).first as Map)['rain'] = rain;
   return body;
 }
@@ -126,13 +126,16 @@ void main() {
       },
     );
     await app.pump(t);
-    expect(find.text('60% · rain in the last hour'), findsNothing);
+    expect(find.text('Thundery showers · rain in the last hour'), findsNothing);
 
     await t.pump(const Duration(seconds: 4));
     // The lessons stay on screen while Home loads again.
     expect(find.byType(HcLessonCard), findsNWidgets(2));
     await t.pumpAndSettle();
-    expect(find.text('60% · rain in the last hour'), findsOneWidget);
+    expect(
+      find.text('Thundery showers · rain in the last hour'),
+      findsOneWidget,
+    );
 
     await t.pump(const Duration(minutes: 1));
     expect(loads, 2);
@@ -153,7 +156,10 @@ void main() {
       },
     );
     await app.pump(t);
-    expect(find.text('60% · no rain as of 8:45 am'), findsOneWidget);
+    expect(
+      find.text('Thundery showers · no rain as of 8:45 am'),
+      findsOneWidget,
+    );
 
     // Out of signal for a few minutes: what was there stays, and it goes on
     // trying.
@@ -162,12 +168,18 @@ void main() {
       await t.pump(const Duration(seconds: 20));
     }
     expect(loads, greaterThan(1));
-    expect(find.text('60% · no rain as of 8:45 am'), findsOneWidget);
+    expect(
+      find.text('Thundery showers · no rain as of 8:45 am'),
+      findsOneWidget,
+    );
     down = false;
     for (var i = 0; i < 9; i++) {
       await t.pump(const Duration(seconds: 20));
     }
-    expect(find.text('60% · rain in the last hour'), findsOneWidget);
+    expect(
+      find.text('Thundery showers · rain in the last hour'),
+      findsOneWidget,
+    );
 
     now = saturdayMorning.add(const Duration(minutes: 16));
     await t.pump(const Duration(minutes: 2));

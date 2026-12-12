@@ -15,7 +15,7 @@ module Coach
 
     # The cards of a list of lessons, as Home and Schedule show them: each with the student's
     # previous private note when it shows one, read for the whole list in one query, and with the
-    # chance of rain for a lesson within 24 hours, with what a card-paid lesson earns, and with how
+    # rain forecast for a lesson within 24 hours, with what a card-paid lesson earns, and with how
     # far its package is for one that credit pays for.
     def self.for_list(lessons, now:)
       previous = PreviousNotes.private_for(lessons, now: now)
@@ -58,7 +58,7 @@ module Coach
         # Weather stopped play (the coach's report, or a student's the coach accepted). The status is
         # unchanged (confirmed, then completed once charged); the app says "Stopped by weather" for both.
         weather_stopped: weather_stopped,
-        # The chance of rain and the rain check (Rain::Cards), or nil: no picked place, more than 24
+        # NEA's forecast and the rain check (Rain::Cards), or nil: no picked place, more than 24
         # hours ahead, or nothing known.
         rain: rain,
         # What a card-paid lesson earns (LessonMoney), or nil: not on this screen, paid with credit,

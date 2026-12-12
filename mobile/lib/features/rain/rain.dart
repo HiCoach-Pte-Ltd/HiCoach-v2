@@ -21,13 +21,13 @@ void askAboutRain(BuildContext context, LessonCard lesson) {
   context.push(Routes.chatFromLesson(lesson.id), extra: ask.message);
 }
 
-/// The credit both weather sources require wherever their data shows (spec,
-/// "Weather on the lesson card", "Credits"): a small line under the lessons
-/// that opens the full credits.
+/// The credit NEA's data requires wherever it shows (spec, "Weather on the
+/// lesson card", "Credits"): a small line under the lessons that opens the
+/// full credit.
 class RainCredit extends StatelessWidget {
   const RainCredit({super.key});
 
-  static const label = 'Weather data: OpenWeather and NEA';
+  static const label = 'Weather data: NEA';
 
   @override
   Widget build(BuildContext context) {
@@ -64,12 +64,17 @@ class RainCredit extends StatelessWidget {
   }
 }
 
-/// Where the forecast and the rain check come from, in the words each source
-/// asks for, with its link.
+/// Where the forecast and the rain check come from, in the words the
+/// Singapore Open Data Licence asks for, with its link. It names NEA as the
+/// source and nothing more, so it can't read as NEA endorsing HiCoach.
 class _CreditSheet extends ConsumerWidget {
   const _CreditSheet();
 
-  static final _openWeather = Uri.parse('https://openweathermap.org/');
+  static const notice =
+      "Contains information from the National Environment Agency's 2-hour "
+      'weather forecast, 24-hour weather forecast and rainfall datasets, '
+      'accessed from data.gov.sg, which is made available under the terms of '
+      'the Singapore Open Data Licence version 1.0.';
   static final _licence = Uri.parse('https://data.gov.sg/open-data-licence');
 
   @override
@@ -99,26 +104,9 @@ class _CreditSheet extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: HiCoachShape.space16),
-            Text('The chance of rain', style: caption),
+            Text('The forecast and the rain check', style: caption),
             const SizedBox(height: HiCoachShape.space4),
-            const SizedBox(height: HiCoachShape.space4),
-            const OpenWeatherLogo(),
-            const SizedBox(height: HiCoachShape.space8),
-            Text('Weather data provided by OpenWeather', style: body),
-            _CreditLink(
-              label: 'openweathermap.org',
-              onTap: () => open(_openWeather),
-            ),
-            const SizedBox(height: HiCoachShape.space12),
-            Text('The rain check', style: caption),
-            const SizedBox(height: HiCoachShape.space4),
-            Text(
-              "Contains information from the National Environment Agency's "
-              'rainfall dataset, accessed from '
-              'data.gov.sg, which is made available under the terms of the '
-              'Singapore Open Data Licence version 1.0.',
-              style: body,
-            ),
+            Text(notice, style: body),
             _CreditLink(
               label: 'Singapore Open Data Licence',
               onTap: () => open(_licence),
@@ -129,38 +117,6 @@ class _CreditSheet extends ConsumerWidget {
               child: const Text('Close'),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// OpenWeather's logo, which its credit must show. The logo's words are
-/// white, so it sits as it is on an Ink tile rather than being recoloured.
-class OpenWeatherLogo extends StatelessWidget {
-  const OpenWeatherLogo({super.key});
-
-  static const asset = 'assets/images/openweather_logo.png';
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: HiCoachShape.space12,
-          vertical: HiCoachShape.space8,
-        ),
-        decoration: BoxDecoration(
-          color: context.colors.ink,
-          borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
-        ),
-        child: Image.asset(
-          asset,
-          height: 40,
-          semanticLabel: 'OpenWeather logo',
-          // A logo that can't be read leaves the words and the link.
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
         ),
       ),
     );

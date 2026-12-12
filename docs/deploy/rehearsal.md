@@ -217,7 +217,7 @@ Not given:
 | Card holds, charges, payouts | `AIRWALLEX_CLIENT_ID`, `AIRWALLEX_API_KEY`, `AIRWALLEX_LIVE`, `AIRWALLEX_WEBHOOK_SECRET` | Payments are off. | `backend/app/services/payments.rb:122` to `129` |
 | Google Calendar | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | Calendars are off. | `backend/app/services/google_calendar.rb:83` to `90` |
 | Maps | `GOOGLE_MAPS_API_KEY` | Place search and distances are off. | `backend/app/services/places.rb:67`, `backend/app/services/trips.rb:37` |
-| Weather | `OPENWEATHER_API_KEY`, `DATA_GOV_SG_API_KEY` | No forecast. The rain check for Singapore needs no key, so the code would still try it; the network stops that, see below. | `backend/app/services/rain.rb:51` and `58` |
+| Weather | `DATA_GOV_SG_API_KEY` | NEA's forecast and rain check need no key, so the code would still try them; the network stops that, see below. | `backend/app/services/rain.rb:55` |
 | Photos and videos | `MEDIA_BUCKET`, `MEDIA_SIGNER` | No file storage. | `backend/app/services/media_store.rb:27` |
 | Push notifications | none exists | Not built in v2 yet. | |
 | Timed jobs: holds, charges, reminders, weekly lessons booked ahead, payouts | `SOLID_QUEUE_IN_PUMA` | No job worker and no timetable runs. A job that is queued waits and is never carried out. | `backend/config/puma.rb:38` |

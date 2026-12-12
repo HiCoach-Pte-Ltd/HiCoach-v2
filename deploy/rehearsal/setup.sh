@@ -402,7 +402,7 @@ make_site_account() {
 #                                no mail server, no Airwallex, no Google, no weather.
 #   no SOLID_QUEUE_IN_PUMA       no timed jobs and no job workers (backend/config/puma.rb)
 #   no HICOACH_STAGING           the sample week can't be loaded into it
-#   no SMTP_*, AIRWALLEX_*, GOOGLE_CALENDAR_*, GOOGLE_MAPS_API_KEY, OPENWEATHER_API_KEY,
+#   no SMTP_*, AIRWALLEX_*, GOOGLE_CALENDAR_*, GOOGLE_MAPS_API_KEY,
 #   DATA_GOV_SG_API_KEY, MEDIA_BUCKET, GOOGLE_*/APPLE_* client ids, WEB_BASE_URL, CORS_ORIGINS
 # The four addresses below carry no password; Rails takes it from HICOACH_DATABASE_PASSWORD.
 deploy_site() {

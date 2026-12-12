@@ -79,11 +79,6 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # OpenWeather's logo, which its free plan requires beside its credit (spec, "Weather on the lesson
-  # card", "Credits"). Taken unchanged from openweathermap.org on 9 Dec 2026.
-  assets:
-    - assets/images/openweather_logo.png
-
   # Brand fonts, bundled so the first launch renders correctly offline (docs/brand.md).
   # SIL Open Font License: assets/fonts/*-OFL.txt.
   fonts:
