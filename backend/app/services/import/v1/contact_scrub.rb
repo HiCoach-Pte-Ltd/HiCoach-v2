@@ -129,8 +129,7 @@ module Import
         "A time, not an address." => %w[calendar_connections.token_expires_at notifications.emailed_at users.reminder_emails_stopped_at],
         # The job queue's, the cache's and the live connection's own tables (db/queue_schema.rb,
         # cache_schema.rb, cable_schema.rb). A queued job's arguments can name a mail's recipient.
-        "Rails' own job queue, cache and live connection. The import writes none of them and queues no job, " \
-        "and the rehearsal site starts them empty." =>
+        "Rails' own job queue, cache and live connection. The import writes none of them and queues no job." =>
           %w[solid_queue_failed_executions.error solid_queue_jobs.arguments solid_queue_processes.metadata
              solid_queue_recurring_tasks.arguments solid_queue_recurring_tasks.description solid_queue_batches.on_finish
              solid_queue_batches.on_success solid_queue_batches.on_failure solid_queue_batches.metadata
