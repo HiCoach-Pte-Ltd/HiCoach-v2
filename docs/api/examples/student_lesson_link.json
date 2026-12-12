@@ -11,6 +11,7 @@
     "first_name": "Daniel",
     "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
   },
+  "question": "Accept this lesson?",
   "lines": [
     "Others can still book this time until you accept."
   ],
@@ -37,5 +38,6 @@
     "button": "Decline",
     "keep": "Keep it"
   },
-  "web_url": "https://hicoach.app/l/K7QM4-XP2RD"
+  "web_url": "https://hicoach.app/l/K7QM4-XP2RD",
+  "chat_url": "https://hicoach.app/chat/daniel-reyes"
 }

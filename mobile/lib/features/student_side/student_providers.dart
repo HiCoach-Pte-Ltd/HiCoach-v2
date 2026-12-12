@@ -90,6 +90,40 @@ class StudentWeeklyRequestController extends StudentLessonController {
       StudentLesson.weeklyRequestChanged(json);
 }
 
+/// A lesson the coach sent, by its link's code.
+final lessonLinkProvider = AsyncNotifierProvider.autoDispose
+    .family<LessonLinkController, LessonLinkPage, String>(
+      LessonLinkController.new,
+      retry: (_, _) => null,
+    );
+
+class LessonLinkController extends AsyncNotifier<LessonLinkPage> {
+  LessonLinkController(this.code);
+
+  final String code;
+
+  String get _path => '/api/v1/student/lesson_links/$code';
+
+  @override
+  Future<LessonLinkPage> build() async =>
+      LessonLinkPage.fromJson(await ref.watch(apiClientProvider).get(_path));
+
+  /// Declines it and gives the API's notice. Sent twice, the API answers as
+  /// the first time. Home and Lessons are read again. Throws the API's
+  /// refusal; the link stays as it was.
+  Future<String> decline() async {
+    final json = await ref.read(apiClientProvider).post('$_path/decline');
+    final notice = jsonString(json, 'notice');
+    final page = LessonLinkPage.fromJson(jsonMap(json, 'lesson_link'));
+    if (!ref.mounted) return notice;
+    state = AsyncData(page);
+    ref
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider);
+    return notice;
+  }
+}
+
 /// The cancel sheet of lesson [id], for [scope] (null asks which first).
 final cancelSheetProvider = FutureProvider.autoDispose
     .family<CancelSheet, ({String id, String? scope})>(

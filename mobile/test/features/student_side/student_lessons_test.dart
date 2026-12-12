@@ -358,12 +358,10 @@ void main() {
       final app = _app();
       await app.pump(t);
       await _open(t, app, Routes.studentLessons);
-      // The lesson Daniel sent, and the skipped week: not built yet.
-      for (final day in ['Tue 22 Dec', 'Sat 26 Dec']) {
-        await t.tap(_cardOn(day));
-        await t.pumpAndSettle();
-        expect(_path(app), Routes.studentLessons);
-      }
+      // The skipped week: not built yet.
+      await t.tap(_cardOn('Sat 26 Dec'));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentLessons);
       await t.tap(_cardOn('Sat 19 Dec'));
       await t.pumpAndSettle();
       expect(

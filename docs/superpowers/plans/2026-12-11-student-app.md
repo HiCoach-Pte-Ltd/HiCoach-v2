@@ -219,3 +219,11 @@ goes back to Joshua, with the website's page as the way out.
   (the link's page) and `POST .../decline`; accepting stays on hicoach.app until the app's screens. Choices
   are in the spec under "A lesson the coach sends, 11 Dec 2026". Next: the app's screens for a lesson the
   coach sent.
+- 12 Dec 2026: A7, the app's screens for a lesson the coach sent, at `/my/links/:code`. Its "Waiting for you"
+  card on Home and Lessons opens it, and "on hicoach.app for now" is gone from "Waiting for you". The screen
+  shows the API's words: "Accept this lesson?" (`question`, new in the API) with Accept, which opens the link
+  on hicoach.app, and Decline, which asks in a sheet, sends once, says the API's notice and goes back to Home
+  or Lessons, read again. A link that can't be answered shows how it stands; a refused decline says the
+  server's sentence and reads the link again. "Message Daniel" opens the chat on hicoach.app (`chat_url`, new)
+  until A8. The API now answers a decline sent again by the one who declined as it did the first time. Not
+  yet: accepting in the app (after A5), buying a package and joining or leaving a group class.

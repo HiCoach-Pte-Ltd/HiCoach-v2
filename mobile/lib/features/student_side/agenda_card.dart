@@ -47,6 +47,8 @@ class AgendaCardView extends StatelessWidget {
           ? () => context.push(
               card.isWeeklyRequest
                   ? Routes.studentWeeklyRequest(card.id)
+                  : card.isLink
+                  ? Routes.studentLink(card.id)
                   : Routes.studentLesson(card.id),
               extra: card.state,
             )
@@ -196,8 +198,9 @@ class AgendaSection extends StatelessWidget {
 
 /// What needs the student's answer, above the rest however far off its date
 /// is, so it is never at the bottom of a long list. The coach's request to
-/// move a lesson is answered on its page; a lesson link (piece A7) still on
-/// hicoach.app, which the line under the name says while one is listed.
+/// move a lesson is answered on its page, and a lesson the coach sent on its
+/// link's page. A card that opens nothing yet would say hicoach.app under the
+/// name.
 class WaitingForYou extends StatelessWidget {
   const WaitingForYou(this.cards, {super.key});
 

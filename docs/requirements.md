@@ -1979,7 +1979,16 @@ Details (Joshua agreed the drawings and these rules the same day: "Yes, looks go
 - A lesson nobody answers still closes at its end time, as now.
 - The server and hicoach.app's link page get Decline first, then the app (piece A7 of the plan). The website's button then says "Accept" too, so both use the same words.
 
-Built 12 Dec 2026 (the server and hicoach.app; the app's screens come next): Decline on the link page, its question, the declined page, telling the coach in the app, and the app's endpoints to read a lesson the coach sent and to decline it. The website's button says "Accept".
+Built 12 Dec 2026 (the server and hicoach.app first, then the app's screen): Decline on the link page, its question, the declined page, telling the coach in the app, and the app's endpoints to read a lesson the coach sent and to decline it. The website's button says "Accept".
+
+The app's screen, built 12 Dec 2026 (Recommended: Claude's choice, 12 Dec 2026, where the drawing and the rules above are silent or differ):
+
+- A "Waiting for you" card opens the lesson's screen in the app: the time, "Accept this lesson?" (or "Accept this weekly lesson?") with Accept and Decline, the rows the link page has (when, length, place, court, who it is for, price), how it is paid, the coach's note and "Message Daniel".
+- Accept opens the lesson's page on hicoach.app until accepting moves into the app, which needs the card (piece A5). "Message Daniel" opens the chat on hicoach.app until the app has its own (piece A8).
+- Decline asks in a sheet with hicoach.app's words: "Decline this lesson?", "You can't undo this. Nothing is charged, and Daniel is told.", "Decline" and "Keep it". The drawing said "Go back" and had a filled red button; the app uses its red outline, as on the cancel sheet.
+- The drawing's "Waiting for you" chip is left out: the question says it.
+- A lesson that can no longer be answered shows how it stands in the link page's words, with no Accept or Decline.
+- A decline sent twice by the same person answers as the first did, and the coach is told once.
 
 Where the rules above are silent (Recommended: Claude's choice, 12 Dec 2026):
 

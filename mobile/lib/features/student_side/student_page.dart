@@ -11,8 +11,8 @@ import '../../core/api/api_error.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/tab_bar.dart';
 
-// Where to do what the app can't do yet. Pieces A5, A7 and A10 of the student
-// app plan take these lines away.
+// Where to do what the app can't do yet. Pieces A5 and A10 of the student app
+// plan take these lines away.
 const answerOnTheWebsite = 'Answer on hicoach.app for now.';
 const fixOnTheWebsite = 'Do this on hicoach.app for now.';
 
@@ -37,6 +37,22 @@ void leaveGoneLesson(
 String refusalMessage(Object error) => error is ApiError
     ? error.message
     : 'The server sent something the app does not understand.';
+
+/// The look of a button that can't be undone (Cancel, Decline): Danger words
+/// and edge on Paper, Grey while it is off, and the focus ring in Emerald 700.
+ButtonStyle dangerButtonStyle(HiCoachColors c, {required bool ready}) =>
+    OutlinedButton.styleFrom(
+      backgroundColor: c.paper,
+      foregroundColor: c.danger,
+      disabledForegroundColor: c.grey,
+      disabledBackgroundColor: c.paper2,
+    ).copyWith(
+      side: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? BorderSide(color: c.emerald700, width: 2)
+            : BorderSide(color: ready ? c.danger : c.line, width: 1.5),
+      ),
+    );
 
 /// A refusal, said where the person acted; read out as it appears.
 class StudentRefusal extends StatelessWidget {

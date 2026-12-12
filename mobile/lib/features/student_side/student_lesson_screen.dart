@@ -201,12 +201,14 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
                 ),
               if (buttons?.noMovesLine case final line?)
                 Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
-              HcList(children: [for (final row in lesson.rows) _Fact(row)]),
+              HcList(
+                children: [for (final row in lesson.rows) StudentFact(row)],
+              ),
               if (lesson.notes.isNotEmpty)
                 HcList(
                   children: [
                     for (final note in lesson.notes)
-                      _Note(label: note.label, text: note.text),
+                      StudentNote(label: note.label, text: note.text),
                   ],
                 ),
             ],
@@ -399,6 +401,37 @@ class _Band extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final lesson = this.lesson;
+    return StudentPageBand(
+      status: switch (lesson) {
+        null => null,
+        _ when lesson.booked => HcStatusChip(
+          kind: StatusChipKind.confirmed,
+          label: lesson.status,
+        ),
+        _ => Text(
+          lesson.status,
+          style: HiCoachText.labelStrong.copyWith(color: c.paper),
+        ),
+      },
+      when: lesson?.when,
+      about: lesson == null ? null : '${lesson.title}\n${lesson.who}',
+    );
+  }
+}
+
+/// The top of a page opened from Home or Lessons: Back, an optional [status]
+/// at the right, then [when] as the heading and [about] under it. Before the
+/// page has loaded only Back shows.
+class StudentPageBand extends StatelessWidget {
+  const StudentPageBand({super.key, this.status, this.when, this.about});
+
+  final Widget? status;
+  final String? when;
+  final String? about;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
     return HcInkBand(
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
@@ -422,37 +455,26 @@ class _Band extends StatelessWidget {
                   icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
                 ),
               ),
-              if (lesson != null)
+              if (status case final status?)
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: lesson.booked
-                        ? HcStatusChip(
-                            kind: StatusChipKind.confirmed,
-                            label: lesson.status,
-                          )
-                        : Text(
-                            lesson.status,
-                            style: HiCoachText.labelStrong.copyWith(
-                              color: c.paper,
-                            ),
-                          ),
-                  ),
+                  child: Align(alignment: Alignment.centerRight, child: status),
                 ),
             ],
           ),
-          if (lesson != null) ...[
+          if (when case final heading?) ...[
             const SizedBox(height: HiCoachShape.space8),
             Semantics(
               header: true,
               child: Text(
-                lesson.when,
+                heading,
                 style: HiCoachText.title1.copyWith(color: c.paper),
               ),
             ),
+          ],
+          if (about case final about?) ...[
             const SizedBox(height: HiCoachShape.space4),
             Text(
-              '${lesson.title}\n${lesson.who}',
+              about,
               style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
             ),
           ],
@@ -487,8 +509,8 @@ class _Alert extends StatelessWidget {
 }
 
 /// A name at the left and what it is at the right; a place opens its map.
-class _Fact extends ConsumerWidget {
-  const _Fact(this.fact);
+class StudentFact extends ConsumerWidget {
+  const StudentFact(this.fact, {super.key});
 
   final LessonFact fact;
 
@@ -556,8 +578,8 @@ class _Fact extends ConsumerWidget {
 }
 
 /// "From Daniel", and what Daniel wrote.
-class _Note extends StatelessWidget {
-  const _Note({required this.label, required this.text});
+class StudentNote extends StatelessWidget {
+  const StudentNote({super.key, required this.label, required this.text});
 
   final String label;
   final String text;

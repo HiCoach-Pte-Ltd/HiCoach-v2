@@ -8,6 +8,7 @@ import '../features/students/students_screen.dart';
 import '../features/student_side/student_booking_screen.dart';
 import '../features/student_side/student_home_screen.dart';
 import '../features/student_side/student_lesson_screen.dart';
+import '../features/student_side/student_link_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_models.dart' show CardState;
 import '../features/student_side/student_move_screen.dart';
@@ -91,6 +92,10 @@ abstract final class Routes {
   /// A weekly request's page, which has no lesson until the coach accepts.
   /// Opened with `push`, as a lesson's.
   static String studentWeeklyRequest(String id) => '/my/requests/$id';
+
+  /// A lesson the coach sent, by its link's code. Opened with `push`, as a
+  /// lesson's.
+  static String studentLink(String code) => '/my/links/$code';
 
   /// Asking the coach to move a lesson, from its page.
   static String studentMove(String id) => '/my/lessons/$id/move';
@@ -412,6 +417,11 @@ GoRouter buildRouter({
         path: '/my/requests/:id',
         builder: (_, state) =>
             StudentLessonScreen.weeklyRequest(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/my/links/:code',
+        builder: (_, state) =>
+            StudentLinkScreen(code: state.pathParameters['code']!),
       ),
       GoRoute(
         path: '/my/lessons/:id/move',
