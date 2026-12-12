@@ -126,10 +126,16 @@ The numbers above are made up. Send Claude yours.
 
 **Stop if** a line starts `STOPPED:`. It says what happened and what to do. Send Claude that one line and nothing else on the screen.
 
-- If Cloud SQL can't load the file, the line gives only the kind of error and a few words of it. Cloud SQL's full message can quote a row of real data, so the script never shows it and keeps none of it. `v1_copy` may then be half filled: don't use it. The opened file is deleted and the locked parts stay. Run `load` again when Claude has read the line; it empties `v1_copy` and starts over.
+- If Cloud SQL can't load the file, the line gives only the kind of error and the start of PostgreSQL's own error line, cut at the first quote mark or bracket. Cloud SQL's full message can quote a row of real data, so the script never puts it on the screen and writes none of it to Cloud Shell's disk. `v1_copy` may then be half filled: don't use it. The opened file is deleted and the locked parts stay. Run `load` again when Claude has read the line; it empties `v1_copy` and starts over.
+- Google itself keeps that full message, inside the project. The script can't stop this. Cloud SQL writes its database log to Cloud Logging (Google's store of logs, kept 30 days by default), and for a failed load that log holds the error line and, by default, the line and value of the row it stopped at. The failed load's own record also keeps the error; `gcloud sql operations describe` shows it. Both can be read by whoever may read logs and Cloud SQL in the project `hicoach-app`: its owner, and anyone the owner has given that right. Neither leaves the project. Don't copy either into a chat.
 - If the window closes while Cloud SQL is loading, Cloud SQL carries on. The opened file is left in the private bucket for it. Open Cloud Shell again and run `load` 10 minutes later. While Cloud SQL is still busy, `load` says so, starts nothing and deletes nothing. Once Cloud SQL has finished, `load` deletes the opened file and starts over.
 
 Each load replaces the copy from the last rehearsal.
+
+If `bash rehearsal.sh status` prints a line that starts "NOTE: an opened (decrypted) copy of the data is
+still in the private bucket", a load lost touch with Cloud SQL before it could delete that file. The
+note says what to do: the next `load` deletes it, and when nothing is reading it the note gives the one
+command that deletes it now. Left alone, Google deletes it about 3 days after it was made.
 
 For the by-hand AWS steps, `bash rehearsal.sh link` prints the one-time upload line. If a file from an
 earlier upload is still in the bucket, it says so and asks before deleting it. Type `replace` to delete
@@ -260,7 +266,7 @@ checked against the help text built into `gcloud` 570.0.0.
 2. How long Cloud Shell waits before it closes an idle window.
 3. That Cloud Shell has `gpg`, `pg_restore`, `curl`, `openssl` and `python3`. `setup` and `load` stop with a plain message if one is missing.
 4. That `gcloud sql users set-password` works on a login made by a database command. If it doesn't, `setup` stops and says so, and `v1_reader` can't sign in at all.
-5. That Cloud SQL's import accepts the file `pg_restore` writes, and stops at the first error. From 16.15 on, `pg_restore` adds two lines for another tool (`\restrict` and `\unrestrict`). The script takes those two out before the file goes to Cloud SQL; tried on a made-up backup with `pg_restore` 16.15.
+5. That Cloud SQL's import accepts the file `pg_restore` writes, and stops at the first error. Newer `pg_restore` releases add two lines for another tool (`\restrict` and `\unrestrict`). They came with PostgreSQL's updates of August 2025 (13.22, 14.19, 15.14, 16.10 and 17.6). The script takes those two out before the file goes to Cloud SQL; tried on a made-up backup with `pg_restore` 16.15.
 6. That a site whose traffic all goes into a network with no way out can still start. If it can't, `setup` shows an error at "The rehearsal site" and everything else is made.
 7. That the one-time upload link works with its "only if no file is there" rule. By hand only.
 8. `gcloud run services proxy` in Cloud Shell, and whether the site accepts a sign-in through it.
@@ -269,4 +275,6 @@ checked against the help text built into `gcloud` 570.0.0.
 11. That Cloud Shell's `gcloud` waits without a limit with `gcloud sql operations wait --timeout=unlimited`, and that a load started with `--async` prints the name of its operation. Both are in `gcloud` 570.0.0's help. The 10-minute limit they replace could not be reproduced on a developer machine.
 12. That Cloud Shell's `gcloud` honours `CLOUDSDK_CORE_DISABLE_FILE_LOGGING`. Tried with `gcloud` 570.0.0 only.
 13. That `--no-final-backup` and `--no-retain-backups-on-delete` are accepted for the smallest machine size, and that Cloud SQL, "Backups" is empty after `destroy`.
-14. The words of Cloud SQL's error when a load fails. The script cuts them down to the error's kind and a few words. Whether what is left is enough to find the cause has not been tried on the real thing.
+14. The words of Cloud SQL's error when a load fails. The script cuts them down to the error's kind and the start of PostgreSQL's error line, up to the first quote mark or bracket. Whether what is left is enough to find the cause has not been tried on the real thing.
+15. Whether Cloud SQL for PostgreSQL takes the database setting `log_error_verbosity=terse`, which would keep the row's line and value (the CONTEXT and DETAIL lines) out of Cloud SQL's log. The script does not set it: Google's own list of settings could not be opened from where this was written, and a setting Cloud SQL refuses would stop the database machine from being made. Other sites that check Cloud SQL set-ups name it as a Cloud SQL setting, which is not Google saying so. Even with it, the error line itself can hold a value.
+16. That Cloud Logging keeps Cloud SQL's database log for 30 days in this project, and who in the project can read it.

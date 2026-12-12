@@ -263,7 +263,7 @@ What you should see: "Got 4 line(s)", with your own number, then one line for ea
 
 What you should see: "Cloud SQL is loading it. A big copy can take an hour." Press Enter now and then so the window stays open. At the end: "Loaded. These are counts only; send them to Claude", then "Tables:", "Rows in all:" and one line for each table with a number.
 
-**Stop if** a line starts `STOPPED:`. It says what to do. Send Claude that one line and nothing else on the screen.
+**Stop if** a line starts `STOPPED:`. It says what to do. Send Claude that one line and nothing else on the screen. The line holds only the kind of error. Google keeps Cloud SQL's full message inside the project, where it can quote a row; who can read it is in `docs/deploy/rehearsal.md`, "Loading a copy of v1".
 
 - If it says the addresses ran out, ask Claude for new ones.
 - If it says Cloud SQL couldn't load the file, the copy may be half filled. Don't use it. Running `load` again empties it and starts over.
@@ -326,7 +326,9 @@ CloudShell can reach it. Its firewall lets in the one internet address your Clou
 while the backup file is made. Other people's CloudShell windows may share that address, so the firewall
 rule is not what keeps the copy shut. Two things do: the password is a new random one that is never
 shown, and the connection is encrypted and checks that the other end is Amazon's database. `dump` takes
-the firewall rule back when it ends, however it ends.
+the firewall rule back when it ends or stops with a `STOPPED:` line. It can't do that if CloudShell
+closes the session while `dump` is running. Then the rule stays until you run `cleanup` (step 13), which
+deletes the firewall group and the copy.
 
 The script works for a database of up to 3,000 MB. A bigger one doesn't fit in CloudShell's storage, and
 the script says so before it makes the file.
@@ -337,7 +339,8 @@ Every command that creates, changes or deletes names `hicoach-rehearsal-temp` an
 
 - The Google Cloud side is set up (`docs/deploy/rehearsal.md`, "Set-up").
 - You have about 2 hours and can keep two browser tabs open: AWS and Google Cloud.
-- CloudShell closes a window that is left alone. Press Enter in it every 10 minutes or so while it waits (to confirm on screen; it is believed to close after 20 to 30 minutes without a key press). If it closes, open it again and run the same command again. Each command says what to do next.
+- CloudShell ends a session that is left alone. AWS's page on CloudShell's limits says: after 20 to 30 minutes without a key press or a click, and a running program does not count as activity. That was read through a web search; AWS's page itself could not be opened from where this was written. So while `restore`, `dump` or `cleanup` runs, keep the AWS tab in front and press Enter in the window every 5 minutes or so.
+- If the session is lost anyway, open CloudShell again. The script and its notes are in your CloudShell home folder, which is kept between sessions (from memory, to confirm on screen). After a lost `restore`, run `restore` again: it says if the copy is there already. After a lost `dump` or `cleanup`, run `bash aws-by-hand.sh cleanup` (step 13): it takes away the firewall rule, the copy and everything made for it. To try again afterwards, start from step 7.
 
 ### The steps
 
@@ -381,7 +384,9 @@ bash aws-by-hand.sh restore
 
 What you should see: "AWS is building it. This takes 10 to 30 minutes." and, at the end, "The temporary copy is ready: available."
 
-**Stop if** a line starts `STOPPED:`, or 45 minutes pass with no new line. Run step 13, the clean-up, and tell Claude.
+While it waits it prints "Still building, 5 minutes so far..." every 5 minutes. If the copy is not ready after 45 minutes, the script stops by itself with a `STOPPED:` line.
+
+**Stop if** a line starts `STOPPED:`. Run step 13, the clean-up, and tell Claude the line.
 
 **8.** In the Google Cloud tab, in Cloud Shell, run:
 
@@ -413,7 +418,10 @@ What you should see: four headings one after another, "Giving the temporary copy
 
 **Stop if** the two Key checks differ. Type `no`. Nothing is encrypted or sent. Go to step 13 and tell Claude.
 
-**Stop if** a line starts `STOPPED:`. Whatever it says, `dump` still ends with "Next: bash aws-by-hand.sh cleanup". Go to step 13 and send Claude the `STOPPED:` line. To try again after the clean-up, start from step 7, with a new line from step 8.
+**Stop if** a line starts `STOPPED:`. There are two kinds.
+
+- Before you have typed `yes`, nothing has been changed, and the line says what to do. "That isn't the line", "The line didn't arrive whole" and "The key in the line can't be read" mean the paste went wrong: do step 10 again with the same `HICOACH1.` line. "There is no temporary copy" and "The temporary copy isn't ready yet" say so themselves. None of these prints "Next:".
+- After you have typed `yes`, whatever the line says, `dump` ends with "Next: bash aws-by-hand.sh cleanup". Go to step 13 and send Claude the `STOPPED:` line. To try again after the clean-up, start from step 7, with a new line from step 8.
 
 **Stop if** the line before "Next:" reads "Couldn't check that the way in to the temporary copy is closed." Go to step 13 at once: the clean-up deletes the firewall group and the copy.
 
@@ -449,7 +457,7 @@ bash rehearsal.sh load
 
 What you should see: "Cloud SQL is loading it. A big copy can take an hour." Press Enter now and then so the window stays open. At the end: "Loaded. These are counts only; send them to Claude", then "Tables:", "Rows in all:" and one line for each table.
 
-**Stop if** a line starts `STOPPED:`. Send Claude that one line and nothing else on the screen. The locked file stays in the bucket for about 3 days (Google can be a day late deleting it), so `load` can be run again once Claude has read the line. If it says Cloud SQL couldn't load the file, the copy may be half filled: don't use it. Running `load` again empties it and starts over.
+**Stop if** a line starts `STOPPED:`. Send Claude that one line and nothing else on the screen. It holds only the kind of error; what Google keeps of the full message, and who can read it, is in `docs/deploy/rehearsal.md`, "Loading a copy of v1". The locked file stays in the bucket for about 3 days (Google can be a day late deleting it), so `load` can be run again once Claude has read the line. If it says Cloud SQL couldn't load the file, the copy may be half filled: don't use it. Running `load` again empties it and starts over.
 
 **17.** Do "Look with your own eyes" above.
 
@@ -509,7 +517,7 @@ opened from there either.
 2. "Deactivate" and "Activate" under "Actions" beside an access key, and that a deactivated key stops download addresses signed with it.
 3. Where a Claude cloud environment's variables are edited, and that a new session is needed to see them.
 4. GitHub's "Copy raw file" button.
-5. The CloudShell icon, how long CloudShell waits before closing an idle window, and whether it warns before pasting a long line.
+5. The CloudShell icon, how long CloudShell waits before it ends an idle session (AWS's page says 20 to 30 minutes and that a running program doesn't count; read through a web search only), that the home folder is kept when a session ends, and whether CloudShell warns before pasting a long line.
 6. Whether CloudShell has `gpg`, which `pg_dump` it has, and whether it can install the PostgreSQL tools of the version on the Google side (17 at most, the package `postgresql17`). The script installs that version and not v1's own, because a newer `pg_dump` reads an older database. `look` prints the first two. The same for the helper machine's Amazon Linux 2023 image: that its `gpg` takes `--recipient-file`, and which PostgreSQL versions it can install.
 7. Whether CloudShell's address on the internet stays the same for a whole session, and whether other accounts' CloudShell windows share it. If it changes between the firewall step and the dump, `dump` stops with "Can't reach the temporary copy". The page assumes it may be shared.
 8. Every AWS price on this page.
@@ -518,5 +526,5 @@ opened from there either.
 
 ## What has been tried, and what has not
 
-- Tried on a developer machine, 12 Dec 2026: `aws-by-hand.sh` from `look` to `confirm` against a stand-in for AWS and a made-up database. That included `dump` ending well and ending badly (a failed upload, a `pg_dump` that is too old), with the firewall rule gone each time, and `cleanup` with a snapshot left, with a backup left and with nothing left. A file made that way was loaded by `rehearsal.sh load` against a stand-in for Google Cloud. The locking and unlocking, the split into parts and the fingerprint checks were tried on made-up data.
+- Tried on a developer machine, 12 Dec 2026: `aws-by-hand.sh` from `look` to `confirm` against a stand-in for AWS and a made-up database. That included `dump` ending well and ending badly (a failed upload, a `pg_dump` that is too old), with the firewall rule gone each time; a paste that was cut off, with nothing holding the upload address left on disk; `restore` where the copy never becomes ready or fails, each ending in a `STOPPED:` line (the 45 minutes were skipped, not waited); and `cleanup` with a snapshot left, with a backup left and with nothing left. A session that CloudShell ends could not be tried. A file made that way was loaded by `rehearsal.sh load` against a stand-in for Google Cloud. The locking and unlocking, the split into parts and the fingerprint checks were tried on made-up data.
 - Not run: any command against AWS or Google Cloud. Claude's own AWS steps in part 1 are a written procedure. No script for them is in this repository, and none has been run.

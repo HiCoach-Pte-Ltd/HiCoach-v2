@@ -118,10 +118,11 @@ need_tools() {
 # arguments. This says so if a password or a signed link is in those logs. It shows none of it.
 old_logs_warning() {
   local folder count
-  folder=$(gcloud info --format='value(config.paths.logs_dir)' 2> /dev/null || true)
+  folder=$(gcloud info --format='value(logs.logs_dir)' 2> /dev/null || true)
   [ -n "$folder" ] || folder=${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}/logs
   [ -d "$folder" ] || return 0
-  count=$(grep -rlisE -e '--password|x-goog-signature=' "$folder" | wc -l)
+  # grep ends with 1 when no log holds such a line. That is the usual case, not an error.
+  count=$({ grep -rlisE -e '--password|x-goog-signature=' "$folder" 2> /dev/null || true; } | wc -l)
   [ "$count" -gt 0 ] || return 0
   say ""
   say "NOTE: $count of gcloud's older log files on this Cloud Shell hold a password or a signed link"
@@ -438,9 +439,10 @@ deploy_site() {
 # ---- loading a copy ---------------------------------------------------------
 
 # Reads the SQL on its way to the bucket and counts each table's rows. It writes only table names
-# and numbers to the counts file, never a row. It also leaves out the two lines pg_restore 16.15
-# and later writes for the psql tool ("\restrict" and "\unrestrict"), which Cloud SQL's import
-# may not know. Inside a table's rows nothing is left out: a row can begin with the same letters.
+# and numbers to the counts file, never a row. It also leaves out the two lines newer pg_restore
+# releases write for the psql tool ("\restrict" and "\unrestrict"; they came with the updates of
+# August 2025, 16.10 and 17.6 among them), which Cloud SQL's import may not know. Inside a table's
+# rows nothing is left out: a row can begin with the same letters.
 write_counter() {
   cat > "$WORK/count.awk" <<'AWK'
 !copying && /^\\(un)?restrict / { next }
@@ -525,9 +527,12 @@ running_import() {
 }
 
 # Why a load failed, in a form that is safe to show and to send: Cloud SQL's kind of error and the
-# first line of its message with every quoted or bracketed part, address and long number taken
-# out. PostgreSQL puts the row it stopped at on the lines after the first (DETAIL, CONTEXT), and
-# those are never shown. Nothing is written to disk. Prints nothing when the load went well.
+# start of the line where PostgreSQL's own error begins (the first line, if it names none), up to
+# the first quote mark or bracket. PostgreSQL puts a
+# value from the data inside quotes or brackets, and a quoted value can run over several lines or
+# hold a quote mark itself, so everything from the first one on is dropped, not only matched pairs.
+# The lines after the first (DETAIL, CONTEXT) hold the row it stopped at and are never shown.
+# Nothing is written to disk. Prints nothing when the load went well.
 load_problem() {
   gcloud sql operations describe "$1" --project "$PROJECT" --format=json 2> /dev/null | python3 -c '
 import json, re, sys
@@ -540,10 +545,13 @@ errors = (operation.get("error") or {}).get("errors") or []
 if not errors:
     sys.exit()
 kind = re.sub(r"[^A-Za-z0-9_ ]", "", str(errors[0].get("code") or ""))[:40] or "unknown"
-line = (str(errors[0].get("message") or "").splitlines() or [""])[0]
-line = re.split(r"\b(DETAIL|CONTEXT|HINT|QUERY|STATEMENT|WHERE)\b", line)[0]
-line = re.sub(r"\"[^\"]*\"|\x27[^\x27]*\x27|\([^)]*\)|\S+@\S+|\d{5,}", "...", line)
-line = re.sub(r"[^ -~]", "", line).strip()[:120]
+message = str(errors[0].get("message") or "")
+found = re.search(r"\b(ERROR|FATAL|PANIC):", message)
+line = (message[found.start():].splitlines() if found else message.splitlines() or [""])[0]
+line = re.split(r"\b(DETAIL|CONTEXT|HINT|QUERY|STATEMENT|WHERE|LINE|COPY)\b", line)[0]
+line = re.split(r"[\"\x27\x60(\[{<]", line)[0]
+line = re.sub(r"\S+@\S+|\d{5,}", "...", line)
+line = re.sub(r"[^A-Za-z0-9 :_.,-]", "", line).strip()[:120]
 print("kind %s: %s" % (kind, line) if line else "kind %s" % kind)'
 }
 
@@ -726,8 +734,23 @@ show_status() {
     if secret_exists "$secret"; then count=$((count + 1)); fi
   done
   say "Secrets: $count of ${#SECRETS[@]} stored"
-  if instance_exists && [ -n "$(running_import)" ]; then
+  local loading=""
+  if instance_exists; then loading=$(running_import); fi
+  if [ -n "$loading" ]; then
     say "Cloud SQL is loading a file right now. Wait for it before running load again."
+  fi
+  # Left only when a load lost touch with Cloud SQL, or its window closed, while Cloud SQL was
+  # still reading the file. It is the copy with the lock taken off, so it is named here.
+  if [ -n "$(object_size "gs://$BUCKET/decrypted/v1.sql.gz")" ]; then
+    say ""
+    say "NOTE: an opened (decrypted) copy of the data is still in the private bucket: decrypted/v1.sql.gz"
+    if [ -n "$loading" ]; then
+      say "Cloud SQL is reading it. Leave it. The next load deletes it once Cloud SQL has finished."
+    else
+      say "Nothing is reading it now. The next load deletes it before it does anything else. To delete it"
+      say "now without loading: gcloud storage rm gs://$BUCKET/decrypted/v1.sql.gz"
+    fi
+    say "If it is left, Google deletes it about 3 days after it was made."
   fi
   step "Numbers for Claude"
   say "pg_restore here: $(pg_restore --version 2> /dev/null || echo none)"

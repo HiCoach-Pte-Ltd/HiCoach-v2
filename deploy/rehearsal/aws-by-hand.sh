@@ -23,9 +23,11 @@
 #
 # Different from Claude's way in one thing: the temporary copy gets a public address for about an
 # hour, so that CloudShell can reach it. Its firewall lets in the one internet address this
-# CloudShell uses, and only while the backup file is made. Other CloudShell users may share that
-# address, so the firewall is not the lock. The locks are the new random password, which is never
-# shown, and the encrypted connection, which checks that the other end is Amazon's database.
+# CloudShell uses. "dump" opens that way in and takes it back when it ends or stops. If CloudShell
+# closes the session while dump runs, the way in stays until "cleanup", which deletes the firewall
+# group and the copy. Other CloudShell users may share that address, so the firewall is not the
+# lock. The locks are the new random password, which is never shown, and the encrypted connection,
+# which checks that the other end is Amazon's database.
 # =============================================================================
 # The backticks inside the --query texts belong to the AWS query language, not to the shell.
 # shellcheck disable=SC2016
@@ -33,6 +35,8 @@ set -euo pipefail
 
 REGION=ap-southeast-1
 TEMP=hicoach-rehearsal-temp
+# Set once dump has read the upload line and is about to change the temporary copy.
+DUMP_UNDER_WAY=0
 LABEL=hicoach-rehearsal
 FOLDER=$HOME/hicoach-rehearsal-temp
 # Cloud SQL on the Google side runs this version. v1 must not be newer.
@@ -211,9 +215,23 @@ restore() {
     --db-subnet-group-name "$TEMP" --vpc-security-group-ids "$group" --publicly-accessible \
     --no-multi-az --no-deletion-protection --no-auto-minor-version-upgrade \
     --tags "Key=Project,Value=$LABEL" > /dev/null
-  say "AWS is building it. This takes 10 to 30 minutes. Leave this window open."
-  aws rds wait db-instance-available --db-instance-identifier "$TEMP"
-  say "The temporary copy is ready: $(rds_text "$TEMP" 'DBInstances[0].DBInstanceStatus')."
+  say "AWS is building it. This takes 10 to 30 minutes. Keep this tab in front and press Enter now and then."
+  # AWS's own "wait" gives up after 30 minutes with an error of its own. This asks every 30 seconds
+  # for up to 45 minutes and ends with a plain line either way.
+  local status tries=0
+  while :; do
+    status=$(rds_text "$TEMP" 'DBInstances[0].DBInstanceStatus' 2> /dev/null || echo unknown)
+    case "$status" in
+      available) break ;;
+      failed | incompatible-* | inaccessible-* | storage-full)
+        halt "AWS couldn't build the temporary copy (its status is '$status'). Run cleanup and tell Claude the status." ;;
+    esac
+    tries=$((tries + 1))
+    [ "$tries" -lt 90 ] || halt "The temporary copy wasn't ready after 45 minutes (its status is '$status'). Run cleanup and tell Claude."
+    [ $((tries % 10)) -ne 0 ] || say "Still building, $((tries / 2)) minutes so far..."
+    sleep 30
+  done
+  say "The temporary copy is ready: $status."
   say "Next: get the upload line from Google Cloud Shell, then run: bash aws-by-hand.sh dump"
 }
 
@@ -226,24 +244,26 @@ read_ticket() {
   say "Paste the line from Google Cloud Shell that starts HICOACH1. and press Enter. It doesn't show."
   read -r -s ticket
   ticket=${ticket//[[:space:]]/}
-  [[ $ticket == HICOACH1.* ]] || halt "That isn't the line (it starts HICOACH1.). Nothing was done."
-  printf '%s' "${ticket#HICOACH1.}" | base64 -d > "$FOLDER/ticket" 2> /dev/null ||
-    halt "The line didn't arrive whole. Copy it again, all of it."
-  RESTORE_MAJOR=$(sed -n 1p "$FOLDER/ticket")
-  UPLOAD_LINK=$(sed -n 2p "$FOLDER/ticket")
-  sed -n '3,$p' "$FOLDER/ticket" > "$FOLDER/public-key.asc"
-  rm -f "$FOLDER/ticket"
-  [[ $RESTORE_MAJOR =~ ^[0-9]+$ ]] || halt "The line didn't arrive whole. Copy it again, all of it."
-  [[ $UPLOAD_LINK =~ ^https://[a-z0-9.-]+\.storage\.googleapis\.com/ ]] || halt "The line didn't arrive whole. Copy it again, all of it."
+  [[ $ticket == HICOACH1.* ]] ||
+    halt "That isn't the line (it starts HICOACH1.). Nothing was changed. Run dump again and paste the line."
+  # Decoded in memory. The line holds the signed upload address, which is never written to disk here.
+  ticket=$(printf '%s' "${ticket#HICOACH1.}" | base64 -d 2> /dev/null | tr -d '\0') || ticket=""
+  RESTORE_MAJOR=$(printf '%s\n' "$ticket" | sed -n 1p)
+  UPLOAD_LINK=$(printf '%s\n' "$ticket" | sed -n 2p)
+  if ! [[ $RESTORE_MAJOR =~ ^[0-9]+$ ]] || ! [[ $UPLOAD_LINK =~ ^https://[a-z0-9.-]+\.storage\.googleapis\.com/ ]]; then
+    halt "The line didn't arrive whole. Nothing was changed. Copy all of it and run dump again."
+  fi
+  printf '%s\n' "$ticket" | sed -n '3,$p' > "$FOLDER/public-key.asc"
+  unset ticket
   local check typed
   mkdir -p "$FOLDER/gpg"
   chmod 700 "$FOLDER/gpg"
   check=$(gpg --homedir "$FOLDER/gpg" --batch --with-colons --show-keys --fingerprint "$FOLDER/public-key.asc" 2> /dev/null |
-    awk -F: '$1 == "fpr" { print $10; exit }')
-  [ -n "$check" ] || halt "The key in the line can't be read. Copy the line again."
+    awk -F: '$1 == "fpr" { print $10; exit }') || check=""
+  [ -n "$check" ] || halt "The key in the line can't be read. Nothing was changed. Copy all of it and run dump again."
   say "Key check: $check"
   read -r -p "Is that the same Key check Google Cloud Shell printed? Type yes or no: " typed
-  [ "$typed" = "yes" ] || halt "The keys differ, so nothing was encrypted or sent. Tell Claude."
+  [ "$typed" = "yes" ] || halt "The keys differ, so nothing was encrypted or sent. Run cleanup and tell Claude."
 }
 
 # pg_dump must be at least as new as v1's PostgreSQL and no newer than pg_restore on the Google side.
@@ -266,9 +286,14 @@ right_pg_dump() {
   fi
 }
 
-# Runs when dump ends, however it ends: the way in on port 5432 is taken back, and the files made
-# here are removed. The temporary copy is still there and still costs, so cleanup is always next.
+# Runs when dump ends or stops: the files made here are removed. Once dump has got past the upload
+# line, the way in on port 5432 is also taken back, and cleanup is always next, because the
+# temporary copy is still there and still costs. Before that point dump has changed nothing, and
+# the line that stopped it says what to do. It can't run if CloudShell closes the session:
+# cleanup takes the way in back then.
 close_way_in() {
+  rm -f "$FOLDER/v1.dump.gpg" "$FOLDER/public-key.asc" "$FOLDER/ticket"
+  [ "$DUMP_UNDER_WAY" = 1 ] || return 0
   local group rule left="?"
   group=$(firewall_group 2> /dev/null || true)
   if [[ $group == sg-* ]]; then
@@ -279,7 +304,6 @@ close_way_in() {
     left=$(aws ec2 describe-security-group-rules --filters "Name=group-id,Values=$group" \
       --query 'length(SecurityGroupRules[?!IsEgress])' --output text 2> /dev/null || echo "?")
   fi
-  rm -f "$FOLDER/v1.dump.gpg" "$FOLDER/public-key.asc" "$FOLDER/ticket"
   say ""
   if [ "$left" = "0" ]; then
     say "The way in to the temporary copy is closed again."
@@ -297,8 +321,9 @@ dump() {
     halt "The temporary copy isn't ready yet. Wait 5 minutes and try again."
   local version address group host port user database size_mb file started pending tries rule
   version=$(rds_text "$TEMP" 'DBInstances[0].EngineVersion')
-  read_ticket
   trap close_way_in EXIT
+  read_ticket
+  DUMP_UNDER_WAY=1
   right_pg_dump "${version%%.*}"
 
   step "Giving the temporary copy a new password of its own"
@@ -386,8 +411,13 @@ cleanup() {
     # snapshots and backups are not named here and are not touched.
     aws rds delete-db-instance --db-instance-identifier "$TEMP" --skip-final-snapshot \
       --delete-automated-backups > /dev/null 2>&1 || true
-    say "AWS is deleting it. This takes 5 to 10 minutes. Leave this window open."
-    aws rds wait db-instance-deleted --db-instance-identifier "$TEMP"
+    say "AWS is deleting it. This takes 5 to 10 minutes. Keep this tab in front and press Enter now and then."
+    local waited=0
+    while temp_exists; do
+      waited=$((waited + 1))
+      [ "$waited" -lt 60 ] || halt "The temporary copy is still being deleted after 30 minutes. Run cleanup again in 10 minutes."
+      sleep 30
+    done
   fi
   have aws rds describe-db-subnet-groups --db-subnet-group-name "$TEMP" &&
     aws rds delete-db-subnet-group --db-subnet-group-name "$TEMP"
