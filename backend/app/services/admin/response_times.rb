@@ -4,7 +4,8 @@ module Admin
   #
   #   bookings       a student asks for a lesson (or a weekly lesson, counted once): until the coach
   #                  accepts or declines it; expired: nobody answered in time
-  #   links          a coach sends a lesson link: until the student confirms it; expired: nobody did
+  #   links          a coach sends a lesson link: until the student confirms or declines it; expired:
+  #                  nobody did
   #   moves          someone asks to move a lesson: until the other side accepts or declines; expired:
   #                  it lapsed
   #   cancellations  a lesson or class is cancelled: until someone other than the one who cancelled
@@ -56,7 +57,7 @@ module Admin
 
     def bookings = waiting_lessons("waiting_for_coach", answers: %w[accepted declined])
 
-    def links = waiting_lessons("waiting_for_student", answers: %w[accepted])
+    def links = waiting_lessons("waiting_for_student", answers: %w[accepted declined])
 
     # Lessons made waiting in the window, one per weekly series: from made to the first answer.
     def waiting_lessons(status, answers:)

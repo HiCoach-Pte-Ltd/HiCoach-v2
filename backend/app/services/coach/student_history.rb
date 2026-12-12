@@ -50,6 +50,7 @@ module Coach
       when "weather" then "Rained off"
       when "student", "student_holiday" then "Cancelled by #{Copy.first_name(asked_by(cancellation, lesson)&.name)}"
       when "coach", "coach_holiday" then "Cancelled by you"
+      when "link_declined" then "Declined"
       else "Cancelled"
       end
     end

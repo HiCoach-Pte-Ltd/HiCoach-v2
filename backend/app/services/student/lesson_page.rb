@@ -278,6 +278,7 @@ module Student
         why = Copy.cancel_detail("student", cancellation.detail)
         [ "#{who} cancelled this lesson on #{on}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
+      when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined this lesson on #{on}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
       when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. Nothing is charged."

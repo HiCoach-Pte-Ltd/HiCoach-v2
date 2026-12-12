@@ -6,12 +6,14 @@ module LessonLinks
   #   another_booking_accepted another booking took its time; the link page then says so (closed_reason
   #                           taken) and shows the coach's booking page
   #   no_answer_from_student  the lesson ended before anyone confirmed it
+  #   link_declined           the student declined it (Decline); the link page then says so
   # Nothing is charged and no penalty point is given: nothing was agreed. Tells no one; callers do.
   # Call it inside CoachLock.with.
   module Close
-    KINDS = %w[link_withdrawn another_booking_accepted no_answer_from_student].freeze
+    KINDS = %w[link_withdrawn another_booking_accepted no_answer_from_student link_declined].freeze
 
-    # lesson: any lesson of the link. by: the coach, when they took it back. Returns the lessons closed,
+    # lesson: any lesson of the link. by: the coach, when they took it back, or the student who
+    # declined it. Returns the lessons closed,
     # soonest first.
     def self.call(lesson, kind:, now:, by: nil)
       raise ArgumentError, "unknown kind #{kind}" unless KINDS.include?(kind)
