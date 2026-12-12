@@ -53,5 +53,6 @@
     "no_moves_line": null
   },
   "coach_request": null,
-  "own_request": null
+  "own_request": null,
+  "report_weather": null
 }

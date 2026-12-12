@@ -101,7 +101,7 @@
       <a class="web-action" href="<%= @page.move_path %>"><%= Student::LessonPage::MOVE_LABEL %><%= icon(:move) %></a>
     <% end %>
     <% if @page.weather_path %>
-      <a class="web-action" href="<%= @page.weather_path %>">Report weather<%= icon(:rainy) %></a>
+      <a class="web-action" href="<%= @page.weather_path %>"><%= Student::LessonPage::WEATHER_LABEL %><%= icon(:rainy) %></a>
     <% end %>
     <% if @page.no_show_path %>
       <a class="web-action" href="<%= @page.no_show_path %>">My coach didn't show up<%= icon(:person_off) %></a>

@@ -74,7 +74,8 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
 9. **A9, Account.** Children and "Add another parent", holidays, another time for a skipped week,
    Google Calendar, and the WhatsApp number.
 10. **A10, when something goes wrong.** Weather, "My coach didn't show up", and Disagree with its
-    photos and PDFs.
+    photos and PDFs. Three pairs, each a server piece then its screen: (1) weather, (2) "My coach
+    didn't show up", (3) Disagree with photos and PDFs. (1)'s server built 12 Dec 2026.
 
 Then piece 7 of slice 7, links that open the app.
 
@@ -393,3 +394,18 @@ goes back to Joshua, with the website's page as the way out.
   picks the phone page) and for a coach disconnecting on the student endpoint (the coach side's connection
   ends). Widget tests only; not tried on the test site yet. Choices are in the spec under "The app's Google
   Calendar screen". All five pieces of A9 are built.
+- 12 Dec 2026: A10 is cut into three pairs, each a server piece then its screen: (1) weather, (2) "My coach
+  didn't show up", (3) Disagree with photos and PDFs. A10, 1 weather: the server done; next: its screen.
+  `/api/v1/student/lessons/:id/weather` is hicoach.app's "Report weather" page (`Student::App::WeatherScreen`, on
+  `Student::WeatherPage`, same words) with the top of the lesson's screen: before the start "Ask Daniel to cancel
+  for the weather?" with "Ask to cancel", during the lesson "When did weather stop play?" with the times
+  ("11:20 am · 30 min back") and "Report weather", the charge and credit line and until when Daniel can answer.
+  `POST` reports through `Weather::StudentReport`, unchanged, and answers hicoach.app's notice and the lesson's
+  screen. The lesson's screen adds `report_weather` (`label`, `api_path`) while hicoach.app shows the button; the
+  lines after a report were already there. A lesson of the family's that can't be reported now is
+  `409 not_reportable` with the report's sentence; another family's lesson and a coach's login are `404`. Reading
+  `stopped_at` moved from the web controller into `Student::WeatherPage.stopped_at_sent` (a NUL is dropped, a
+  non-string is no time), and the "Report weather" label into `Student::LessonPage::WEATHER_LABEL`. Sent twice,
+  the second is `not_reportable` and nothing is reported, told or credited twice (tested also after Daniel
+  agrees through the coach API). Not tried on the test site yet. Choices are in the spec under "A student's
+  weather report in the app's API".

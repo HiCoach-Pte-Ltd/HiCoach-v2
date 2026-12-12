@@ -46,6 +46,9 @@ Rails.application.routes.draw do
             post "requests/:request_id/accept", to: "lesson_changes#accept"
             post "requests/:request_id/decline", to: "lesson_changes#decline"
             post "requests/:request_id/take_back", to: "lesson_changes#take_back_request"
+            # Reporting weather (Api::V1::Student::WeatherReportsController).
+            get :weather, to: "weather_reports#show"
+            post :weather, to: "weather_reports#create"
           end
         end
         # A weekly request's own page, and taking it back (Api::V1::Student::WeeklyRequestsController).
