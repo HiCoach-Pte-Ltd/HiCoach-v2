@@ -64,11 +64,11 @@ What you should see: headings that start `==`, one for each piece. "The database
 
 **6.** Wait for the end.
 
-What you should see: "What exists (no secrets are shown)" with four lines, "Numbers for Claude" with three lines, then the public half of the key between a `BEGIN` line and an `END` line, a line "Key check:" with 40 letters and digits, and last "Set-up is finished. No password or private key was shown, and none needs copying."
+What you should see: "What exists (no secrets are shown)" with four lines, "Numbers for Claude" with four lines, then the public half of the key between a `BEGIN` line and an `END` line, a line "Key check:" with 40 letters and digits, and last "Set-up is finished. No password or private key was shown, and none needs copying."
 
 If the list says "SKIPPED: couldn't read the test site's image", everything but the site is made. Tell Claude, then run `bash rehearsal.sh site`.
 
-**7.** Copy from the `BEGIN` line to the `END` line and paste it to Claude. Send the "Key check:" line and the three "Numbers for Claude" lines too.
+**7.** Copy from the `BEGIN` line to the `END` line and paste it to Claude. Send the "Key check:" line and the four "Numbers for Claude" lines too.
 
 The public half is not a secret. It can only lock a file. `bash rehearsal.sh key` shows it again.
 
@@ -246,7 +246,7 @@ could read a table there has not been tried on Cloud SQL.
 
 - **gpg for the lock.** The file is locked on an AWS machine and opened in Google Cloud Shell, so the tool has to be on both without installing anything. `gpg` comes with Amazon Linux 2023 and with Cloud Shell. The key pair is an `ed25519` key with a `cv25519` half that does the locking, both named outright so that a newer `gpg` can't pick another kind. It is made so that files are written in the older format every `gpg` from 2017 on can read: without that, a new `gpg` writes a format an older one can't open. Tried on made-up data with gpg 2.4.4. The other choice was `openssl`, which needs two files for one lock and has no built-in check that the file arrived whole.
 - **Loading through Cloud SQL's own import.** The database machine has no public address, so nothing in Cloud Shell can connect to it. Cloud SQL can load a file from a bucket by itself, but only a list of database commands, not the compact backup format. So Cloud Shell opens the backup, rewrites it as commands with `pg_restore`, and hands that to Cloud SQL. The other choices were a public address on the machine, which the plan rules out, and a one-off job next to the database, which has more parts that could not be tried from here.
-- **One consequence.** The `pg_restore` in Cloud Shell must be at least as new as the `pg_dump` that made the file. `status` prints its version, and the AWS steps check it before a copy is made.
+- **One consequence.** The `pg_restore` in Cloud Shell must be at least as new as the `pg_dump` that made the file. v1 runs PostgreSQL 17 and Cloud Shell comes with `pg_restore` 16 (both read 12 Dec 2026), and Cloud Shell forgets installed packages when its session ends. So `load` and `link` install `pg_restore` 17 by themselves each time it is missing, and stop before anything is loaded if they can't. `status` prints both versions.
 
 ## Not built yet
 
@@ -264,7 +264,7 @@ checked against the help text built into `gcloud` 570.0.0.
 
 1. The Cloud Shell icon, "Authorize", "Web Preview" and "Preview on port 8080".
 2. How long Cloud Shell waits before it closes an idle window.
-3. That Cloud Shell has `gpg`, `pg_restore`, `curl`, `openssl` and `python3`. `setup` and `load` stop with a plain message if one is missing.
+3. That Cloud Shell has `gpg`, `curl`, `openssl` and `python3`, and can install `pg_restore` 17 (the package `postgresql-client-17`). `setup` and `load` stop with a plain message if one is missing. `setup` ran for real on 12 Dec 2026, so the first four are known; the install has only been tried against a stand-in.
 4. That `gcloud sql users set-password` works on a login made by a database command. If it doesn't, `setup` stops and says so, and `v1_reader` can't sign in at all.
 5. That Cloud SQL's import accepts the file `pg_restore` writes, and stops at the first error. Newer `pg_restore` releases add two lines for another tool (`\restrict` and `\unrestrict`). They came with PostgreSQL's updates of August 2025 (13.22, 14.19, 15.14, 16.10 and 17.6). The script takes those two out before the file goes to Cloud SQL; tried on a made-up backup with `pg_restore` 16.15.
 6. That a site whose traffic all goes into a network with no way out can still start. If it can't, `setup` shows an error at "The rehearsal site" and everything else is made.
