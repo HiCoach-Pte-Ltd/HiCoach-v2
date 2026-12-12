@@ -6,7 +6,7 @@ module Disagreements
     Message = Data.define(:label, :text, :files)
 
     TITLE = "Disagreement".freeze
-    FORM_TITLE = "Disagree about this lesson".freeze
+    FORM_TITLE = "Report a problem with this lesson".freeze
     ANSWER_TITLE = "Your side".freeze
     FIELD = "What happened?".freeze
     FILES_LABEL = "Add photos or PDFs".freeze
@@ -39,8 +39,9 @@ module Disagreements
       [ standing, ("Your pay for it waits until then." if @side == "coach" && pay_waits?) ].compact.join(" ")
     end
 
-    # The button that opens the form, or the form's title: for disagreeing, or for answering.
-    def open_label = answering? ? "Send your side" : "Disagree"
+    # The button that opens the form, or the form's title: for disagreeing, or for answering. The button
+    # says "Report" (Joshua, 12 Dec 2026); what it opens is still called a disagreement everywhere else.
+    def open_label = answering? ? "Send your side" : "Report"
     def form_title = answering? ? ANSWER_TITLE : FORM_TITLE
 
     def form_lines

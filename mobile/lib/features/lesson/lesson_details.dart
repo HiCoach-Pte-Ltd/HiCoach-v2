@@ -701,7 +701,7 @@ class DisagreeForm {
     this.files,
   });
 
-  /// The button that opens it: "Disagree", or "Send your side".
+  /// The button that opens it: "Report", or "Send your side".
   final String label;
   final String title;
   final List<String> lines;
