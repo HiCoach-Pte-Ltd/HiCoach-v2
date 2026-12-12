@@ -1,0 +1,18 @@
+{
+  "title": "Holiday, Sat 19 Dec – Sat 9 Jan",
+  "away_line": "Away: Chloe.",
+  "warning": null,
+  "lines": [
+    { "title": "Sat 19 Dec, 11:00 am with Daniel, for Chloe", "detail": "Cancelled. Nothing is charged.", "charged": false },
+    { "title": "Sat 2 Jan, 11:00 am with Daniel, for Chloe", "detail": "Cancelled. Nothing is charged.", "charged": false },
+    { "title": "Sat 9 Jan, 11:00 am with Daniel, for Chloe", "detail": "No lesson that week.", "charged": false }
+  ],
+  "nothing_line": null,
+  "resume_lines": ["Chloe's weekly lesson with Daniel starts again on Sat 16 Jan."],
+  "told_line": "Daniel is told.",
+  "button": "Set holiday",
+  "back_label": "Go back",
+  "starts_on": "2026-12-19",
+  "ends_on": "2027-01-09",
+  "learner_ids": ["00000000-0000-4000-8000-000000000104"]
+}

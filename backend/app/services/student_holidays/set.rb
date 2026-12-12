@@ -39,8 +39,13 @@ module StudentHolidays
         first.validate!
         # A transaction-level lock: each is held until the holiday is set.
         first.coaches.each { |coach| CoachLock.with(coach) { coach } }
+        # The learners too, so two requests for the same person take turns even with no coach to lock
+        # (nothing booked in the dates), and the second is refused below.
+        Learner.where(id: @learners.map(&:id)).order(:id).lock.load
 
         @plan = build_plan
+        # Again inside the locks: a holiday set meanwhile by the same request sent twice shares these days.
+        @plan.validate!
         coaches = @plan.coaches
         @plan.resumes
         holidays = @learners.to_h { [ _1.id, new_holiday(_1) ] }

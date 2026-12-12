@@ -304,3 +304,13 @@ goes back to Joshua, with the website's page as the way out.
   Tried locally in the web build at 390x844 and at a 32px root font as Lisa; not tried on the test site yet.
   Choices are in the spec under "The app's Account tab and Your children", "Their screens in the app". Next:
   A9, 3, holidays.
+- 12 Dec 2026: A9, 3 holidays: the server done; next: its screens. `/api/v1/student/holidays` is hicoach.app's
+  "Holidays" (`Student::App::HolidaysScreen`, on `Student::HolidaysPage`, `HolidayReview`, `HolidayChangeReview`
+  and the `StudentHolidays` services, same words): the list with who is away and who set each holiday, the
+  form's labels, who can be picked and the earliest day; the preview and setting; the change preview for new
+  dates or for removing, then `PATCH` and `DELETE`, each answering with hicoach.app's notice and the whole
+  screen. Who is away moved from the web controller into `StudentHolidays.away`, and "Open the class" from
+  the view into `HolidayChangeReview`. Each change was tested sent twice: a second set is refused, a second
+  change with the same dates changes nothing, a second remove is not found. The Account row adds `api_path`;
+  `web_url` stays until the screens ship. Not tried on the test site yet. Choices are in the spec under
+  "Student holidays in the app's API".

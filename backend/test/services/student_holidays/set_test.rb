@@ -130,6 +130,29 @@ module StudentHolidays
       assert_equal 1, set(from: "2027-01-10", to: "2027-01-20").size
     end
 
+    # The second of two identical requests at once: its first check ran before the first holiday was saved,
+    # so only the check inside the lock can see it.
+    def checked_before_the_first_was_saved(&)
+      real = Plan.method(:new)
+      built = 0
+      first_check_passes = lambda do |*args, **options|
+        real.call(*args, **options).tap { |plan| plan.define_singleton_method(:validate!) { nil } if (built += 1) == 1 }
+      end
+      Plan.stub(:new, first_check_passes, &)
+    end
+
+    test "the same holiday set twice at once is refused the second time, with lessons in the dates or none" do
+      # Nothing is booked from Mon 11 to Fri 15 Jan, so there is no coach to lock.
+      assert_empty plan(from: "2027-01-11", to: "2027-01-15").coaches
+      [ %w[2026-12-19 2027-01-09], %w[2027-01-11 2027-01-15] ].each do |from, to|
+        set(from: from, to: to)
+        assert_no_difference([ "StudentHoliday.count", "Cancellation.count", "SeriesWeek.count", "Notification.count" ]) do
+          error = checked_before_the_first_was_saved { refusal(from: from, to: to) }
+          assert_equal [ "holiday_overlaps", "Chloe already has a holiday in those dates." ], [ error.code, error.message ]
+        end
+      end
+    end
+
     test "the other parent sets Chloe's holiday: Lisa still pays, and is told with Daniel" do
       tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
       ParentLinks.accept(ParentLinks.create(lisa, chloe, now: now), tom, now: now)

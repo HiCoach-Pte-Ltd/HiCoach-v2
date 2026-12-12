@@ -26,10 +26,12 @@ module Student
       end
 
       # The next holiday's dates, "Sat 19 Dec – Sat 2 Jan", or "No holidays set.", as hicoach.app's page says them.
+      # api_path: the app's own screen reads it. shortcut: web_url stays until the app's holiday screens ship
+      # (A9, 3's screens); then it goes.
       def holidays
         holiday = StudentHolidays.upcoming(@user, now: @now).first
         line = holiday ? HolidaysPage.dates(holiday.starts_on, holiday.ends_on) : HolidaysPage.new(@user, now: @now).none_line
-        { label: "Holidays", line: line, web_url: WebAddress.url(HolidaysPage::PATH.delete_prefix("/")) }
+        { label: "Holidays", line: line, api_path: "/api/v1/student/holidays", web_url: WebAddress.url(HolidaysPage::PATH.delete_prefix("/")) }
       end
 
       # Left out while Google Calendar is switched off on the server (GoogleCalendar.on?), since nothing can be
