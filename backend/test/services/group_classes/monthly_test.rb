@@ -249,6 +249,19 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
+  test "changing to monthly is refused while the coach's account is switched off: nothing is paid and the hold stays" do
+    with_payments do |fake|
+      join(monthly: false)
+      users(:daniel).update_columns(switched_off_at: now)
+
+      code = travel_to(now) { refusal { GroupClasses::Subscribe.new(@class, users(:marcus), now: now).switch(marcus.id) } }
+
+      assert_equal "coach_off", code
+      assert_equal [ [ 6000 ], [] ], [ fake.held.map(&:last), fake.captured ]
+      assert_not member.pays_monthly
+    end
+  end
+
   test "a class with both: the subscriber counts towards the size, and only the other is charged for it" do
     give_card(users(:priya))
     with_payments do |fake|
