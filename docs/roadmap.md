@@ -153,6 +153,10 @@ Smaller, found while building:
 - A holiday's dates have no limit, so one ending in a far year (9999) makes setting, previewing or changing it
   walk every week and day and can stall the server, on hicoach.app and in the app's API. Needs Joshua's ruling
   (a cap such as the last day within 1 year), since the spec says a holiday has no maximum. Found 12 Dec.
+- When someone who doesn't pay (Tom, Chloe's second parent, with Lisa paying) books for Chloe or asks for
+  another time for her skipped week, and the bank wants Lisa to approve the card hold, the app's answer
+  sends Tom to the approval page for Lisa's card, with no line saying whose card it is
+  (`LessonPage#approve_booking_line` is empty for someone who isn't the payer). Not tested yet. Found 12 Dec.
 - Fixed 12 Dec: one app test failed now and then when the whole suite ran
   (`mobile/test/features/lesson/disagreement_files_test.dart`, "a photo goes as a JPEG"). It stopped waiting
   once the photo's upload was asked for, but the photo's row appears only after the upload finishes, and it
