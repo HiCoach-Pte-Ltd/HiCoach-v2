@@ -73,7 +73,7 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
   test "an accepted request still reads, as Booked, and can't be taken back" do
     asked.update!(status: "active")
     get path, headers: auth(:lisa)
-    assert_equal [ "Booked", true, "Daniel accepted. The lessons are on Your lessons." ], response.parsed_body.values_at("status", "booked").push(response.parsed_body.dig("lines", 0))
+    assert_equal [ "Booked", true, "Daniel accepted. The lessons are on the Lessons tab." ], response.parsed_body.values_at("status", "booked").push(response.parsed_body.dig("lines", 0))
     post path(asked, "take_back"), headers: auth(:lisa), as: :json
     assert_response :conflict
     assert_equal "not_waiting", response.parsed_body.dig("error", "code")

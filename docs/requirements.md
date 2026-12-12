@@ -1875,7 +1875,7 @@ The phone app's booking screens (built 12 Dec 2026; Recommended: Claude's choice
 
 The phone app's weekly request page (the server's part built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 
-- The app is given a weekly request's page by the API, with the same words as hicoach.app's page, and taking the request back works the same. Only the person who asked, or a parent of the child it is for, can open it.
+- The app is given a weekly request's page by the API, with the same words as hicoach.app's page (where that page says "Your lessons", the app says "the Lessons tab"), and taking the request back works the same. Only the person who asked, or a parent of the child it is for, can open it.
 - The page is laid out like a lesson's page, so the app can show it the same way: the day and length are at the top and not said again below. One that is answered or taken back still opens, saying "Booked" or "Not booked", with no button.
 - A request that became a group class is not found in the app, as a lesson that did.
 
