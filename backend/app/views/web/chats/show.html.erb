@@ -3,6 +3,7 @@
 <% first = Copy.first_name(name) %>
 <% content_for :title, "Chat with #{name} · HiCoach" %>
 
+<% if person? %><p class="web-back"><a href="/messages">Messages</a></p><% end %>
 <section class="web-card web-chat">
   <div class="web-coach web-chat-head">
     <%= render "web/shared/avatar", photo: @coach.photo_link, name: name %>

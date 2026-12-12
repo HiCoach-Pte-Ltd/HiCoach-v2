@@ -404,6 +404,10 @@ Rails.application.routes.draw do
     post "parent/:code/join", to: "parent_links#join"
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").
     get "home", to: "home#show", as: :student_home_page
+    # The other three tabs, as in the app (Joshua, 12 Dec 2026). Lessons' history stays at home/history.
+    get "lessons", to: "home#lessons", as: :student_lessons_page
+    get "messages", to: "home#messages", as: :student_messages_page
+    get "account", to: "home#account", as: :student_account_page
     get "home/history", to: "home#history", as: :student_history_page
     get "home/lessons/:id", to: "home#lesson", as: :student_lesson_page
     get "home/lessons/:id/cancel", to: "home#cancel", as: :student_cancel_page

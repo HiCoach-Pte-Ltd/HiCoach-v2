@@ -1,0 +1,38 @@
+<% content_for :title, "Lessons · HiCoach" %>
+
+<% if @lessons.nil? %>
+  <section class="web-card">
+    <h1 class="web-title">Lessons</h1>
+    <p class="web-intro">Sign in to see your lessons.</p>
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/lessons" %>
+  </section>
+<% else %>
+  <% content_for :main_class, "web-main-tab" %>
+  <%= render "web/home/lessons_switch", current: :coming_up %>
+
+  <% if @lessons.empty? %>
+    <section class="web-empty">
+      <h2 class="web-empty-title"><%= Student::App::ComingUp::NONE_TITLE %></h2>
+      <p class="web-empty-text"><%= Student::App::ComingUp::NONE_LINE %></p>
+    </section>
+  <% else %>
+    <%# What needs their answer first, then everything else by date, as the app's Lessons tab has it. The
+        first card is the next lesson only when it is booked. %>
+    <% asks, rest = @lessons.partition { _1[:state] == "waiting_for_you" } %>
+    <% [ [ "Waiting for you", asks ], [ ("By date" if asks.any?), rest ] ].each_with_index do |(heading, cards), index| %>
+      <% next if cards.empty? %>
+      <section class="web-section"<% if heading %> aria-labelledby="lessons-<%= index %>"<% end %>>
+        <% if heading %><h2 class="web-section-label" id="lessons-<%= index %>"><%= heading %></h2><% end %>
+        <% cards.each do |card| %>
+          <% tone = if card.equal?(@lessons.first) && card[:state] == "booked" then :next
+                    elsif card[:state] == "waiting_for_you" then :ask
+                    elsif card[:state] == "booked" then :booked
+                    end %>
+          <%= render "web/home/agenda", path: card[:path], tone: tone, day: card[:day], time: card[:time], length: card[:length],
+                     title: card[:title], lines: [ [ :person, card[:who] ], card[:line] ? [ nil, card[:line] ] : [ :place, card[:place] ] ],
+                     status: card[:status] %>
+        <% end %>
+      </section>
+    <% end %>
+  <% end %>
+<% end %>

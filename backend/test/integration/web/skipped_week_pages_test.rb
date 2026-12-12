@@ -20,7 +20,8 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       sign_in(lisa)
       get "/home"
       assert_includes response.body, "Skipped weeks"
-      assert_includes response.body, "Sat 26 Dec, 11:00 am"
+      assert_includes response.body, "Sat 26 Dec"
+      assert_includes response.body, "11:00 am"
       assert_includes response.body, "No lesson: Daniel is away. Pick another time by Sat 23 Jan."
       assert_includes response.body, %(href="#{page_path}")
 

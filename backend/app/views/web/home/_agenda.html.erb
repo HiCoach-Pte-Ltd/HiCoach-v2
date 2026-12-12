@@ -1,0 +1,22 @@
+<%# A lesson or class as the app draws it (design/student, Home and Lessons): its time block, then what it
+    is and the lines under it. tone: :next (Emerald 500, the next lesson only), :ask (amber, it waits for
+    an answer from them), :booked (Emerald 50) or nil (Paper 2: waiting, skipped or on a waiting list).
+    lines: [icon name or nil, words]. status: a chip under the lines ("Waiting for Daniel"), or nil. %>
+<% tone = local_assigns[:tone] %>
+<%= content_tag(path ? :a : :div, class: [ "web-agenda", ("web-agenda-#{tone}" if tone) ], href: path) do %>
+  <span class="web-agenda-time">
+    <span class="web-agenda-day"><%= day %></span>
+    <span class="web-agenda-clock"><%= time %></span>
+    <span class="web-agenda-length"><%= length %></span>
+  </span>
+  <span class="web-agenda-body">
+    <span class="web-agenda-title"><%= title %></span>
+    <% lines.each do |icon_name, words| %>
+      <% next if words.blank? %>
+      <span class="web-agenda-line"><%= icon(icon_name) if icon_name %><span><%= words %></span></span>
+    <% end %>
+    <% if local_assigns[:status] %>
+      <span class="web-chip web-chip-waiting"><%= icon(:waiting) %><%= status %></span>
+    <% end %>
+  </span>
+<% end %>

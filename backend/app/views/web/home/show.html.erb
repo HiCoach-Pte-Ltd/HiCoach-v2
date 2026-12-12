@@ -7,89 +7,94 @@
     <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/home" %>
   </section>
 <% else %>
-  <section class="web-card">
-    <% if flash[:notice].present? %>
-      <p class="web-notice" role="status"><%= flash[:notice] %></p>
-    <% end %>
-    <% if flash[:error].present? %>
-      <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
-    <% end %>
-    <p class="web-label-strong">Next lesson</p>
+  <% content_for :main_class, "web-main-home" %>
+  <%# The one dark area (docs/brand.md, "The app's look"): the greeting and the next lesson. %>
+  <section class="web-band" aria-labelledby="home-hi">
+    <div class="web-band-hi">
+      <h1 class="web-band-title" id="home-hi">Hi <%= @home.first_name %></h1>
+      <span class="web-band-soft"><%= @home.today %></span>
+    </div>
+    <%# A card's lines, as on the Lessons tab: whose it is, then what the time block can't say, then what is
+        asked or waited for, or else the place. %>
+    <% lines = ->(item) { [ [ :person, item.who ], [ nil, item.when_line ], item.detail ? [ nil, item.detail ] : [ :place, item.place ] ] } %>
     <% if (item = @home.next_lesson) %>
-      <a class="web-next" href="<%= item.path %>">
-        <span class="web-next-when"><%= item.when_line %></span>
-        <span class="web-next-title"><%= item.title %></span>
-        <% if item.detail %><span class="web-item-detail"><%= item.detail %></span><% end %>
-      </a>
-    <% elsif @home.empty? %>
-      <h1 class="web-title">Hi <%= @home.first_name %></h1>
-      <p class="web-intro">You have no lessons yet. Open the link your coach sent you, or ask them for their HiCoach booking page.</p>
-    <% else %>
-      <p class="web-intro">Nothing booked in the next <%= Student::Agenda::WEEKS_AHEAD %> weeks.</p>
+      <section class="web-band-next" aria-labelledby="home-next">
+        <h2 class="web-band-label" id="home-next">Next lesson</h2>
+        <%= render "web/home/agenda", path: item.path, tone: :next, **item.block.to_h, title: item.title, lines: lines.(item) %>
+      </section>
+    <% elsif !@home.empty? %>
+      <p class="web-band-soft"><%= @home.nothing_soon_line %></p>
     <% end %>
   </section>
 
-  <% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
+  <% if flash[:notice].present? %>
+    <p class="web-notice" role="status"><%= flash[:notice] %></p>
+  <% end %>
+  <% if flash[:error].present? %>
+    <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
+  <% end %>
 
-  <% [ [ "Waiting for you", @home.waiting_for_you ], [ "Waiting for your coach", @home.waiting_for_coach ],
-       [ "Waiting lists", @home.waiting_lists ], [ "Skipped weeks", @home.skipped_weeks ], [ "Coming up", @home.later_lessons ] ].each do |heading, items| %>
-    <% next if items.empty? %>
-    <section class="web-card web-card-list">
-      <h2 class="web-subtitle"><%= heading %></h2>
-      <ul class="web-items">
-        <% items.each do |item| %>
-          <li>
-            <%= content_tag(item.path ? :a : :div, class: "web-item", href: item.path) do %>
-              <span class="web-item-when"><%= item.when_line %></span>
-              <span class="web-item-title"><%= item.title %></span>
-              <% if item.detail %><span class="web-item-detail"><%= item.detail %></span><% end %>
-            <% end %>
-          </li>
-        <% end %>
-      </ul>
+  <% if @home.empty? %>
+    <section class="web-empty">
+      <h2 class="web-empty-title"><%= Student::Home::NEW_TITLE %></h2>
+      <p class="web-empty-text"><%= Student::Home::NEW_LINE %></p>
     </section>
   <% end %>
 
-  <% unless @home.coaches.empty? %>
-    <section class="web-card web-card-list">
-      <h2 class="web-subtitle"><%= @home.coaches.one? ? "Your coach" : "Your coaches" %></h2>
-      <% @home.coaches.each do |coach| %>
-        <div class="web-coach-card">
-          <div class="web-coach">
-            <%= render "web/shared/avatar", photo: coach.photo_url, name: coach.name %>
-            <div>
-              <span class="web-coach-name"><%= coach.name %></span>
-              <% coach.credit_lines.each do |line| %>
-                <p class="web-hint"><%= line %></p>
-              <% end %>
-              <% coach.renewals.each do |renewal| %>
-                <div class="web-renewal">
-                  <p class="web-hint"><%= renewal.line %></p>
-                  <% if renewal.post %>
-                    <%= form_with url: renewal.path, method: :post do %>
-                      <button type="submit" class="web-link-button"><%= renewal.button %></button>
-                    <% end %>
-                  <% else %>
-                    <a class="web-change-link" href="<%= renewal.path %>"><%= renewal.button %></a>
-                  <% end %>
-                </div>
-              <% end %>
-            </div>
-          </div>
-          <% if coach.closed_line %>
-            <p class="web-hint"><%= coach.closed_line %></p>
-          <% else %>
-            <div class="web-coach-actions">
-              <a class="web-button" href="<%= coach.booking_path %>">Book</a>
-              <a class="web-button web-button-secondary" href="<%= coach.chat_path %>">Message</a>
-            </div>
+  <div class="web-home-columns">
+    <div class="web-stack">
+      <% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
+      <%# What needs their answer is amber; what is booked later is Emerald 50; the rest waits, in Paper 2. %>
+      <% [ [ "Waiting for you", @home.waiting_for_you, :ask ], [ "Waiting for your coach", @home.waiting_for_coach, nil ],
+           [ "Waiting lists", @home.waiting_lists, nil ], [ "Skipped weeks", @home.skipped_weeks, nil ],
+           [ "Coming up", @home.later_lessons, :booked ] ].each_with_index do |(heading, items, tone), index| %>
+        <% next if items.empty? %>
+        <section class="web-section" aria-labelledby="home-list-<%= index %>">
+          <h2 class="web-section-label" id="home-list-<%= index %>"><%= heading %></h2>
+          <% items.each do |item| %>
+            <%= render "web/home/agenda", path: item.path, tone: tone, **item.block.to_h, title: item.title, lines: lines.(item) %>
           <% end %>
-        </div>
+        </section>
       <% end %>
-    </section>
-  <% end %>
-  <p class="web-center"><a class="web-change-link" href="<%= Student::History::PATH %>">Lesson history</a></p>
-  <p class="web-center"><a class="web-change-link" href="<%= Student::HolidaysPage::PATH %>">Holidays</a></p>
-  <p class="web-center"><a class="web-change-link" href="<%= Student::CalendarPage::PATH %>">Google Calendar</a></p>
-  <p class="web-center"><a class="web-change-link" href="<%= Student::ChildrenPage::PATH %>">Your children</a></p>
+    </div>
+
+    <% unless @home.coaches.empty? %>
+      <section class="web-section" aria-labelledby="home-coaches">
+        <h2 class="web-section-label" id="home-coaches"><%= @home.coaches.one? ? "Your coach" : "Your coaches" %></h2>
+        <% @home.coaches.each do |coach| %>
+          <div class="web-coach-card">
+            <div class="web-person">
+              <%= render "web/shared/avatar", photo: coach.photo_url, name: coach.name %>
+              <div class="web-person-words">
+                <span class="web-coach-name"><%= coach.name %></span>
+                <% coach.credit_lines.each do |line| %>
+                  <span class="web-person-line"><%= line %></span>
+                <% end %>
+              </div>
+            </div>
+            <% coach.renewals.each do |renewal| %>
+              <div class="web-renewal">
+                <p class="web-person-line"><%= renewal.line %></p>
+                <% if renewal.post %>
+                  <%= form_with url: renewal.path, method: :post do %>
+                    <button type="submit" class="web-link-button"><%= renewal.button %></button>
+                  <% end %>
+                <% else %>
+                  <a class="web-change-link" href="<%= renewal.path %>"><%= renewal.button %></a>
+                <% end %>
+              </div>
+            <% end %>
+            <% if coach.closed_line %>
+              <p class="web-person-line"><%= coach.closed_line %></p>
+            <% else %>
+              <div class="web-pair">
+                <a class="web-button" href="<%= coach.booking_path %>">Book</a>
+                <a class="web-button web-button-secondary" href="<%= coach.chat_path %>">Message</a>
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+      </section>
+    <% end %>
+  </div>
 <% end %>
