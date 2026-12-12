@@ -419,6 +419,11 @@ module SwitchedOff
         raise Admin::Refused, "That #{what} isn't waiting to be charged any more."
       end
 
+      # The charging job waits for it too: if the coach didn't show up, nobody is paid for the lesson.
+      if !place && subject.no_show_report&.waiting?
+        raise Admin::Refused, "A report that the coach didn't show up is waiting for an answer on that lesson. HiCoach can pay the coach once it is settled."
+      end
+
       charge = if place
         Payments::Unpaid.record_class(subject, nil, now: now, reason: REASON)
       else

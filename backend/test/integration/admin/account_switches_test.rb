@@ -267,6 +267,29 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     taught
   end
 
+  test "a lesson with a report that the coach didn't show up still waiting has no button, and says why" do
+    with_payments do
+      give_card(lisa)
+      travel_to t("2026-12-12 06:30")
+      taught = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-12 07:00"), ends_at: t("2026-12-12 08:00"))
+      CardHoldsJob.perform_now
+      travel_to t("2026-12-12 07:40")
+      NoShows::Report.new(lisa, taught, now: Time.current).call
+      travel_to t("2026-12-12 08:05")
+      sign_in_approver
+      post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
+
+      get admin_student_path(lisa)
+      assert_select "table#not-charged td", text: /Waiting on a report that the coach didn't show up/
+      assert_select "table#not-charged button", count: 0
+
+      post cover_admin_account_switch_path(lisa), params: { lesson_id: taught.id }
+      follow_redirect!
+      assert_includes page, "A report that the coach didn't show up is waiting for an answer on that lesson."
+      assert_empty CoachEarning.where(lesson: taught)
+    end
+  end
+
   test "staff named to approve payouts have HiCoach pay Daniel from the list; then the lesson leaves it" do
     with_payments do
       taught = taught_for_chloe(:sign_in_approver)

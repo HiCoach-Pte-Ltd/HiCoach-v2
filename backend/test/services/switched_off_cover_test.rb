@@ -172,6 +172,26 @@ class SwitchedOffCoverTest < ActiveJob::TestCase
     end
   end
 
+  test "refused while Lisa's report that Daniel didn't show up waits for an answer: nobody is paid for it yet" do
+    give_card(lisa)
+    with_payments do
+      travel_to t("2026-12-12 06:30")
+      lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-12 07:00"), ends_at: t("2026-12-12 08:00"))
+      run_jobs
+      travel_to t("2026-12-12 07:40")
+      NoShows::Report.new(lisa, lesson, now: Time.current).call
+      travel_to t("2026-12-12 08:05")
+      switch_off(lisa)
+      run_jobs
+
+      error = assert_raises(Admin::Refused) { cover(lesson) }
+      assert_match(/didn't show up/, error.message)
+      assert_equal "confirmed", lesson.reload.status
+      assert_empty earnings(lesson)
+      assert_nil lesson.unpaid_charge
+    end
+  end
+
   test "refused when credit Lisa got since the last charging run pays for the whole lesson: nothing is owed and nobody is paid by HiCoach" do
     give_card(lisa)
     with_payments do

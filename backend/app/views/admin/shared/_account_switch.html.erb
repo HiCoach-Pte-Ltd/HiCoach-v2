@@ -36,10 +36,14 @@
                   <% pays = "Pay #{coach} #{Copy.money(Fees.coach_receives_cents(row[:cents]))} from HiCoach for this #{row[:lesson] ? 'lesson' : 'class'}? " \
                             "#{user.name} still owes the full #{Copy.money(row[:cents])}." %>
                   <td class="admin-actions">
-                    <%= button_to "HiCoach pays #{Copy.first_name(coach)}", cover_admin_account_switch_path(user),
-                                  params: row[:lesson] ? { lesson_id: row[:lesson].id } : { place_id: row[:subject].id },
-                                  class: "admin-button admin-button-secondary", form_class: "admin-row-form",
-                                  form: { onsubmit: "return confirm('#{j pays}')" } %>
+                    <% if row[:lesson]&.no_show_report&.waiting? %>
+                      Waiting on a report that the coach didn't show up
+                    <% else %>
+                      <%= button_to "HiCoach pays #{Copy.first_name(coach)}", cover_admin_account_switch_path(user),
+                                    params: row[:lesson] ? { lesson_id: row[:lesson].id } : { place_id: row[:subject].id },
+                                    class: "admin-button admin-button-secondary", form_class: "admin-row-form",
+                                    form: { onsubmit: "return confirm('#{j pays}')" } %>
+                    <% end %>
                   </td>
                 <% end %>
               </tr>
