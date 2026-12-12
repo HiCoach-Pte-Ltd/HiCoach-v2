@@ -95,8 +95,8 @@ The copy is made on AWS first: `docs/migration/rehearsal-aws-steps.md`. Then, in
 bash rehearsal.sh load
 ```
 
-It asks for the download addresses Claude gave you. Paste them all at once and press Enter until it
-moves on. They don't show. If the file was sent by hand with an upload link, press Enter without pasting.
+It asks for the block of download addresses Claude gave you (short lines of letters and digits).
+Paste all of it at once and press Enter until it moves on. It doesn't show, but each line is counted. If the file was sent by hand with an upload link, press Enter without pasting.
 
 What `load` does, in order:
 

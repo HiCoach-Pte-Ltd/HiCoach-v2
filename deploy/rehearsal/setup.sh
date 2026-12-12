@@ -491,13 +491,53 @@ download() {
     gcloud storage cp - "$2" --quiet 2> /dev/null
 }
 
+# The download addresses out of what was pasted, into PICKED. The paste doesn't show, and a copy out
+# of a chat can change a long web address on the way (on 12 Dec 2026 two tries arrived changed), so
+# Claude gives the addresses as a block of short lines of letters and digits (base64), which a copy
+# doesn't touch. Plain addresses are read too. Either way each address is taken from "https://" up
+# to the 64 characters of its signature, anything else is dropped, and an address whose end is
+# missing stops the load here, before Amazon is asked for anything.
+pick_addresses() {
+  local text started amp='&' decoded
+  # Only characters that show are kept: a copy can carry ones that don't.
+  text=$(LC_ALL=C tr -cd '\041-\176' <<< "$1")
+  if [[ $text != *https://* ]]; then
+    decoded=$(tr -cd 'A-Za-z0-9+/=' <<< "$text" | base64 -d 2> /dev/null | LC_ALL=C tr -cd '\041-\176' || true)
+    [[ $decoded != *https://* ]] || text=$decoded
+  fi
+  # "&amp;" and "&" are how some copies write "&". The plain "&" is kept in a variable because
+  # bash reads a bare one in a replacement as "what was matched".
+  text=${text//&amp;/"$amp"}
+  text=${text//\\u0026/"$amp"}
+  PICKED=()
+  mapfile -t PICKED < <(grep -oE 'https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+\?[A-Za-z0-9%&=._/-]*X-Amz-Signature=[0-9a-f]{64}' <<< "$text" || true)
+  started=$(grep -o 'https://' <<< "$text" | wc -l || true)
+  [ "$started" -gt 0 ] ||
+    halt "What was pasted holds no download address. Nothing was done. Copy the whole block Claude gave you with the copy button and run load again. Send Claude this line. $(what_arrived "$1")"
+  [ "${#PICKED[@]}" -eq "$started" ] ||
+    halt "$started address(es) were pasted but only ${#PICKED[@]} came through whole: part of one is missing or changed. Nothing was done. Copy the whole block again with the copy button and run load again. Send Claude this line. $(what_arrived "$1")"
+}
+
+# What a paste was made of, in numbers only, so Claude can tell how it was changed on the way.
+# Nothing of the paste itself is shown.
+what_arrived() {
+  local shown
+  shown=$(LC_ALL=C tr -cd '\041-\176' <<< "$1")
+  printf 'What arrived: %s characters, %s that do not show, %s address start(s), %s signature(s), %s "&", %s "%%", %s "?", %s dots in a row.' \
+    "${#1}" "$((${#1} - ${#shown}))" \
+    "$(grep -o 'https://' <<< "$shown" | wc -l || true)" \
+    "$(grep -oE 'X-Amz-Signature=[0-9a-f]{64}' <<< "$shown" | wc -l || true)" \
+    "$(tr -cd '&' <<< "$shown" | wc -c)" "$(tr -cd '%' <<< "$shown" | wc -c)" "$(tr -cd '?' <<< "$shown" | wc -c)" \
+    "$(grep -o '\.\.\.' <<< "$shown" | wc -l || true)"
+}
+
 # The encrypted file arrives in parts, each with its own one-hour download address, and a small
 # status file that lists every part's size and fingerprint (sha256). The lines read from it:
 #   exit <step> <code>              every code must be 0: the copy finished cleanly on AWS
 #   part <file name> <bytes> <sha256>
 # Any other line is ignored. Every part is checked against its line before anything is opened.
 fetch_parts() {
-  local address path name status_address="" entry bytes sum got number=0
+  local address path name status_address="" entry bytes sum got number=0 code why
   local -A part_address=()
   local -a listed=()
   for address in "$@"; do
@@ -510,9 +550,21 @@ fetch_parts() {
   done
   [ -n "$status_address" ] || halt "The address of status.txt is missing. Paste every line Claude gave you."
 
-  curl --fail --silent --show-error --proto '=https' --tlsv1.2 --max-filesize 100000 \
-    "$status_address" -o "$WORK/status.txt" ||
-    halt "Couldn't download the status file. The addresses work for one hour: ask Claude for new ones."
+  # Without --fail, so Amazon's reason for a refusal can be read: the name of the error, never data.
+  code=$(curl --silent --show-error --proto '=https' --tlsv1.2 --max-filesize 100000 \
+    -o "$WORK/status.txt" -w '%{http_code}' "$status_address") || code=000
+  if [ "$code" != 200 ]; then
+    why=$(grep -oE '<Code>[A-Za-z]+</Code>' "$WORK/status.txt" 2> /dev/null | head -1 | sed 's/<[^>]*>//g' || true)
+    rm -f "$WORK/status.txt"
+    case "$why" in
+      SignatureDoesNotMatch)
+        halt "Amazon says an address changed on the way here: a character was added or went missing in the paste. Nothing was done. Copy the lines again with the copy button and run load again." ;;
+      AccessDenied | ExpiredToken)
+        halt "Amazon refused the status file: the addresses have most likely run out (they work for one hour). Nothing was done. Ask Claude for new ones." ;;
+      *)
+        halt "Couldn't download the status file (Amazon answered ${code}${why:+, $why}). Nothing was done. Send Claude this line." ;;
+    esac
+  fi
   grep -q '^exit ' "$WORK/status.txt" || halt "The status file doesn't say how the copy ended. Tell Claude."
   if grep '^exit ' "$WORK/status.txt" | grep -qv ' 0$'; then
     halt "The status file says the copy did not finish cleanly on AWS. Nothing was loaded. Tell Claude."
@@ -603,7 +655,7 @@ load_copy() {
   need_running
   secret_exists rehearsal-copy-private-key || halt "There is no key pair yet. Run: bash rehearsal.sh setup"
   local plain="gs://$BUCKET/decrypted/v1.sql.gz" by_hand="gs://$BUCKET/incoming/v1.dump.gpg"
-  local line part size=0 started=$SECONDS operation ended problem
+  local line part size=0 started=$SECONDS operation ended problem pasted="" lines=0
   local -a addresses=()
   PARTS=()
   work_folder
@@ -613,18 +665,24 @@ load_copy() {
   gcloud storage rm "$plain" --quiet > /dev/null 2>&1 || true
 
   step "The encrypted backup file"
-  say "If Claude gave you download addresses: paste all the lines at once (they don't show),"
-  say "then press Enter until this moves on."
+  say "If Claude gave you a block of download addresses: paste all of it at once (it doesn't show,"
+  say "but each line is counted as it lands), then press Enter until this moves on."
   say "If the file was uploaded by hand with an upload link: just press Enter."
   while IFS= read -r -s line; do
     line=${line//[[:space:]]/}
     [ -n "$line" ] || break
-    addresses+=("$line")
+    pasted+=$line
+    lines=$((lines + 1))
+    printf '\r  %s line(s) received. Press Enter once more after the last one. ' "$lines"
   done
-  if [ "${#addresses[@]}" -gt 0 ]; then
-    say "Got ${#addresses[@]} line(s). Copying the encrypted parts into the private bucket..."
+  [ "$lines" -eq 0 ] || say ""
+  if [ -n "$pasted" ]; then
+    pick_addresses "$pasted"
+    unset pasted
+    addresses=("${PICKED[@]}")
+    say "Got ${#addresses[@]} address(es). Copying the encrypted parts into the private bucket..."
     fetch_parts "${addresses[@]}"
-    unset addresses
+    unset addresses PICKED
   else
     [ -n "$(object_size "$by_hand")" ] || halt "There is no encrypted file in the bucket. Nothing was loaded."
     PARTS=("$by_hand")
