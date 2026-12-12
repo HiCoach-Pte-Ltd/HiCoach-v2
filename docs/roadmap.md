@@ -134,6 +134,9 @@ Smaller, found while building:
 - Fixed 12 Dec: the import's test that no email is sent failed now and then, when a package renewal test
   had run before it in the same process and left its email behind. It now starts with no emails kept.
 - The student app's tab bar cuts its labels with very large text ("Messag", "Accoun" at 200%). Found 12 Dec.
+- The coach app's Home with very large text: the earnings row (Month to date beside Wallet) overflows by
+  29px at 200%, the greeting breaks mid-word ("Evenin / g, Daniel") and the tab bar cuts its labels ("Sche",
+  "Stude"). Found 12 Dec.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
   "Couldn't load this class." instead, so nobody reads it today. Found 12 Dec.
 - One app test fails now and then when the whole suite runs
