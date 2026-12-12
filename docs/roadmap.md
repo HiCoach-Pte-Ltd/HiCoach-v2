@@ -150,6 +150,9 @@ Smaller, found while building:
   "Stude"). Found 12 Dec.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
   "Couldn't load this class." instead, so nobody reads it today. Found 12 Dec.
+- A holiday's dates have no limit, so one ending in a far year (9999) makes setting, previewing or changing it
+  walk every week and day and can stall the server, on hicoach.app and in the app's API. Needs Joshua's ruling
+  (a cap such as the last day within 1 year), since the spec says a holiday has no maximum. Found 12 Dec.
 - One app test fails now and then when the whole suite runs
   (`mobile/test/features/lesson/disagreement_files_test.dart`, "a photo goes as a JPEG"). It passes alone.
   Found 12 Dec.
@@ -235,6 +238,9 @@ Smaller, found while building:
 - Should there be a "Student didn't show up" button? Without one, no-shows can't be counted (spec, Coach
   Insights).
 - Which of the student pages' other 17 design findings should be fixed?
+- May a holiday's last day be capped? The spec says a holiday has no maximum, but a last day in a far year
+  (9999) makes setting, previewing or changing it walk every week and day and can stall the server, on
+  hicoach.app and in the app's API. Recommended: the last day within 1 year of the first (see "To fix").
 - On a computer, which menu item is lit while New lesson (or Invite) is open? Today it is the tab the coach
   came from, so Home stays lit when New lesson is opened from Home; a tester read that as a mistake (issue
   #263). Recommended: light none, since New lesson and Invite belong to no tab.

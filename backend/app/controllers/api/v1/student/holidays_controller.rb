@@ -56,6 +56,11 @@ module Api
         def make_change(new_dates)
           change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: new_dates).call
           answer(::Student::HolidaysPage.changed_notice(change))
+        rescue ActiveRecord::RecordNotFound => e
+          # Removed by another request after it was found here (the same remove sent twice at once).
+          raise unless e.model == "StudentHoliday"
+
+          holiday_not_found
         end
 
         # Both days, also when one is empty or not sent: the refusal then says what to pick, as hicoach.app's
@@ -75,8 +80,10 @@ module Api
         # A holiday of the login's or a child's, also one a coach set; anyone else's is a 404.
         def find_holiday
           @holiday = ::StudentHolidays.find(current_user, params[:id])
-          render_error(:not_found, "not_found", Copy.refusal("holiday_not_found")) unless @holiday
+          holiday_not_found unless @holiday
         end
+
+        def holiday_not_found = render_error(:not_found, "not_found", Copy.refusal("holiday_not_found"))
 
         def screen = ::Student::App::HolidaysScreen.new(current_user, now: Time.current)
 

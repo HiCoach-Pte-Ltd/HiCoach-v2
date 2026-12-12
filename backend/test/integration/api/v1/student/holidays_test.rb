@@ -1,29 +1,66 @@
 require "test_helper"
 
 # "Holidays" in the app (piece A9, 3, server part): hicoach.app/account/holidays as JSON, through the same
-# services (StudentHolidays::Plan, Set and Change) and sentences. Sat 12 Dec 2026, 8:45 am: Lisa Moh pays with
-# credit for her daughter Chloe's Saturday 11:00 am lessons with Daniel: today, Sat 19 Dec and Sat 2 Jan are
-# made, Sat 26 Dec is skipped for Daniel's own holiday, and Sat 9 Jan isn't made yet. Tom Lee is Chloe's
-# father; Marcus Tan is from another family.
+# services (StudentHolidays::Plan, Set and Change) and sentences. Sat 12 Dec 2026, 8:45 am: Lisa Moh pays for
+# her daughter Chloe's Saturday 11:00 am lessons with Daniel: today, Sat 19 Dec and Sat 2 Jan are made, Sat 26
+# Dec is skipped for Daniel's own holiday, and Sat 9 Jan isn't made yet. In the fixtures those lessons carry
+# credit written straight on, with no package behind it; the tests "with money" give Lisa a real package, a
+# lesson paid by card with its hold, and a class place (with_money). Tom Lee is Chloe's father; Marcus Tan is
+# from another family.
 class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
   HOLIDAYS = "/api/v1/student/holidays".freeze
   AWAY = { starts_on: "2026-12-19", ends_on: "2027-01-09" }.freeze
 
   def lisa = users(:lisa)
   def chloe = learners(:chloe)
+  def daniel = coach_profiles(:daniel)
   def body = response.parsed_body
   def error = body["error"].values_at("code", "message")
   def statuses = %i[chloe_today chloe_dec_19 chloe_jan_2].map { lessons(_1).reload.status }
+  def places = GroupClassPlace.where(learner: chloe).joins(:group_class).order("group_classes.starts_at").map(&:status)
+  def credit_left = Credits.balance(payer_id: lisa.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: Time.current).minutes
 
-  # Everything a holiday can change about lessons and money: cancellations, skipped weeks, credit reserved
-  # or used, card payments, and who was told.
+  # Everything a holiday can change about lessons and money: cancellations, skipped weeks, each of Chloe's
+  # lessons with the credit it reserves, credit batches with what is left in them, credit reserved or used,
+  # card payments, class places, who was told, and the holidays.
   def booked
-    [ Cancellation.order(:id).pluck(:lesson_id, :inside_window, :waived_minutes), SeriesWeek.order(:id).pluck(:id, :status, :reason), statuses,
-      CreditUse.order(:id).pluck(:lesson_id, :minutes, :status), CardPayment.order(:id).pluck(:id, :status, :charged_cents),
-      Notification.count, StudentHoliday.order(:id).pluck(:id, :starts_on, :ends_on) ]
+    [ Cancellation.order(:id).pluck(:lesson_id, :inside_window, :waived_minutes), SeriesWeek.order(:id).pluck(:id, :status, :reason),
+      Lesson.where(learner: chloe).order(:id).pluck(:id, :status, :reserved_credit_minutes),
+      CreditBatch.order(:id).map { [ _1.id, _1.minutes, _1.left_minutes ] }, credit_left,
+      CreditUse.order(:id).pluck(:id, :lesson_id, :minutes, :status),
+      CardPayment.order(:id).pluck(:id, :lesson_id, :status, :amount_cents, :charged_cents),
+      GroupClassPlace.order(:id).pluck(:id, :status, :cancelled_at), Notification.order(:id).pluck(:id, :kind),
+      StudentHoliday.order(:id).pluck(:id, :starts_on, :ends_on) ]
   end
 
   setup { travel_to t("2026-12-12 08:45") }
+
+  # Real money behind Chloe's lessons, with payments on (Payments::Fake) for the block: a package of 3 h with
+  # Daniel that pays for today, Sat 19 Dec and Sat 2 Jan (reserved by Credits::Settle, as booking does), a
+  # lesson on Mon 14 Dec at 10:00 am paid by card with its hold placed (CardHoldsJob), and Chloe's place in
+  # Daniel's weekly Wednesday 8:00 am class (16, 23 and 30 Dec, 6 Jan).
+  def with_money
+    give_credit(lisa, 180)
+    %i[chloe_today chloe_dec_19 chloe_jan_2].each do |name|
+      lessons(name).update_columns(reserved_credit_minutes: 0)
+      Credits::Settle.new(lessons(name), now: Time.current).call
+    end
+    give_card(lisa)
+    @card_lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
+    CoachSport.find_or_create_by!(coach_profile: daniel, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, repeats: true, location_name: "Kallang Tennis Centre",
+               capacity: 4, min_students: 2, title: "Beginners' clinic",
+               rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }
+    first = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    GroupClasses::Join.new(first, lisa, now: Time.current, child_names: [ "Chloe" ]).call
+    with_payments do |fake|
+      CardHoldsJob.perform_now
+      assert_equal [ [ 60 ] * 3, 0, [ "held" ], %w[confirmed] * 4 ],
+                   [ %i[chloe_today chloe_dec_19 chloe_jan_2].map { lessons(_1).reload.reserved_credit_minutes }, credit_left,
+                     @card_lesson.card_payments.map(&:status), places ]
+      yield fake
+    end
+  end
 
   # A GET sends its params in the address, as the app does; the others send JSON.
   def ask(verb, path, params, headers = {})
@@ -80,7 +117,7 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "2026-12-19", "2027-01-09", [ chloe.id ] ], body.values_at("starts_on", "ends_on", "learner_ids")
   end
 
-  test "Lisa sets it: the lessons are cancelled, and the answer has the notice and the screen; sent again, nothing happens twice" do
+  test "Lisa sets it: the lessons are cancelled, and the answer has the notice and the screen; sent again, it is refused and no lesson changes" do
     post HOLIDAYS, params: AWAY, headers: auth(:lisa), as: :json
     assert_response :created
     assert_equal "Your holiday, Sat 19 Dec – Sat 9 Jan, is set. Daniel has been told.", body["notice"]
@@ -99,24 +136,98 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "holiday_overlaps", "Chloe already has a holiday in those dates." ], error
   end
 
-  test "a holiday from today: the preview says the late lesson's credit is used; set twice, it is used once" do
-    dates = { starts_on: "2026-12-12", ends_on: "2026-12-13" }
-    get "#{HOLIDAYS}/preview", params: dates, headers: auth(:lisa)
+  test "a holiday from today: the preview says the late lesson's credit is used" do
+    get "#{HOLIDAYS}/preview", params: { starts_on: "2026-12-12", ends_on: "2026-12-13" }, headers: auth(:lisa)
     assert_equal [ [ "Sat 12 Dec, 11:00 am with Daniel, for Chloe",
                      "Cancelled. It's less than 24 hours before the lesson, so your 1 h of credit for the lesson is used and doesn't come back.", true ] ],
                  body["lines"].map { _1.values_at("title", "detail", "charged") }
-
-    post HOLIDAYS, params: dates, headers: auth(:lisa), as: :json
-    assert_response :created
-    assert_equal "cancelled", lessons(:chloe_today).reload.status
-    assert lessons(:chloe_today).cancellation.charged?
-    assert_no_changes -> { booked } do
-      post HOLIDAYS, params: dates, headers: auth(:lisa), as: :json
-    end
-    assert_response :conflict
   end
 
-  test "changing the dates: the preview says what comes back, and the change is made once when sent twice" do
+  test "with money: setting uses the late lesson's credit, lets the card hold go and gives up the class place; sent again, none of it happens twice" do
+    with_money do |fake|
+      dates = { starts_on: "2026-12-12", ends_on: "2026-12-16" }
+      post HOLIDAYS, params: dates, headers: auth(:lisa), as: :json
+      assert_response :created
+      CardHoldsJob.perform_now
+      today = lessons(:chloe_today).reload
+      assert_equal [ "cancelled", true, 60, %w[used] ], [ today.status, today.cancellation.charged?, today.reserved_credit_minutes, today.credit_uses.map(&:status) ]
+      assert_equal [ "cancelled", false, %w[released] ], [ @card_lesson.reload.status, @card_lesson.cancellation.charged?, @card_lesson.card_payments.map(&:status) ]
+      assert_equal [ %w[cancelled confirmed confirmed confirmed], 0, [ "skipped" ] ],
+                   [ places, credit_left, SeriesWeek.where(reason: "student_holiday").map(&:status) ]
+      released = fake.released.size
+
+      assert_no_changes -> { booked } do
+        post HOLIDAYS, params: dates, headers: auth(:lisa), as: :json
+        assert_response :conflict
+        CardHoldsJob.perform_now
+      end
+      assert_equal [ "holiday_overlaps", "Chloe already has a holiday in those dates." ], error
+      assert_equal released, fake.released.size
+    end
+  end
+
+  test "with money: changing the dates gives the days removed back their credit and class places; sent twice, the second changes nothing" do
+    with_money do |fake|
+      post HOLIDAYS, params: AWAY, headers: auth(:lisa), as: :json
+      CardHoldsJob.perform_now
+      holiday = StudentHoliday.sole
+      assert_equal [ %w[confirmed cancelled cancelled], %w[confirmed cancelled cancelled cancelled] ], [ statuses, places ]
+
+      patch "#{HOLIDAYS}/#{holiday.id}", params: { starts_on: "2026-12-19", ends_on: "2026-12-26" }, headers: auth(:lisa), as: :json
+      assert_response :ok
+      CardHoldsJob.perform_now
+      assert_equal [ %w[confirmed cancelled confirmed], %w[confirmed cancelled confirmed confirmed] ], [ statuses, places ]
+      after_change = booked
+      released = fake.released.size
+
+      assert_no_changes -> { booked } do
+        patch "#{HOLIDAYS}/#{holiday.id}", params: { starts_on: "2026-12-19", ends_on: "2026-12-26" }, headers: auth(:lisa), as: :json
+        assert_response :ok
+        CardHoldsJob.perform_now
+      end
+      assert_equal "The holiday is now Sat 19 – Sat 26 Dec.", body["notice"]
+      assert_equal [ after_change, released ], [ booked, fake.released.size ]
+    end
+  end
+
+  test "with money: removing gives every week back its credit and class place; sent again, it is not found and nothing changes" do
+    with_money do |fake|
+      post HOLIDAYS, params: AWAY, headers: auth(:lisa), as: :json
+      CardHoldsJob.perform_now
+      holiday = StudentHoliday.sole
+      delete "#{HOLIDAYS}/#{holiday.id}", headers: auth(:lisa)
+      assert_response :ok
+      CardHoldsJob.perform_now
+      assert_equal [ %w[confirmed confirmed confirmed], %w[confirmed confirmed confirmed confirmed] ], [ statuses, places ]
+      released = fake.released.size
+
+      assert_no_changes -> { booked } do
+        delete "#{HOLIDAYS}/#{holiday.id}", headers: auth(:lisa)
+        assert_response :not_found
+        CardHoldsJob.perform_now
+      end
+      assert_equal released, fake.released.size
+    end
+  end
+
+  test "a remove or change that loses the race to the same remove answers not found" do
+    holiday = lisa_sets_it
+    found_before = StudentHoliday.find(holiday.id)
+    delete "#{HOLIDAYS}/#{holiday.id}", headers: auth(:lisa)
+    assert_response :ok
+    # The second request found the holiday before the first removed it.
+    StudentHolidays.stub(:find, found_before) do
+      assert_no_changes -> { booked } do
+        [ [ :delete, {} ], [ :patch, { starts_on: "2026-12-19", ends_on: "2026-12-26" } ] ].each do |verb, params|
+          ask(verb, "#{HOLIDAYS}/#{holiday.id}", params, auth(:lisa))
+          assert_response :not_found
+          assert_equal [ "not_found", "That holiday isn't in your schedule." ], error
+        end
+      end
+    end
+  end
+
+  test "changing the dates: the preview says what comes back; sent twice, the second changes no lesson" do
     holiday = lisa_sets_it
     shorter = { starts_on: "2026-12-19", ends_on: "2026-12-26" }
     assert_no_changes -> { booked } do
@@ -144,7 +255,7 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal "The holiday is now Sat 19 – Sat 26 Dec.", body["notice"]
   end
 
-  test "removing: the preview asks first, the lessons come back once, and sent again it is not found" do
+  test "removing: the preview asks first, the lessons come back, and sent again it is not found" do
     holiday = lisa_sets_it
     get "#{HOLIDAYS}/#{holiday.id}/change_preview", headers: auth(:lisa)
     assert_response :ok
