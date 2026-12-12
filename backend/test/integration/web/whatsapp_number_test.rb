@@ -60,7 +60,20 @@ class WebWhatsappNumberTest < ActionDispatch::IntegrationTest
     end
     assert_includes response.body, "Type your WhatsApp number"
     assert_includes response.body, 'value="12345"'
+    assert_select "#whatsapp-number[aria-invalid=true][aria-describedby~=whatsapp-number-error]"
+    assert_select "#whatsapp-number-error", /Type your WhatsApp number/
     assert_nil users(:lisa).reload.whatsapp_number
+  end
+
+  test "the page that asks for the number has a way to sign out" do
+    at_sample_time do
+      sign_in_on_the_page
+      get path
+      assert_select "form[action='/auth'] button", "Sign out"
+      delete "/auth", params: { return_to: "/home" }
+      get path
+    end
+    assert_includes response.body, "Sign in to accept"
   end
 
   test "the number can't be set signed out, and only this site's pages are returned to" do

@@ -1,20 +1,29 @@
-<%# Asked once, right after the first sign-in, before the page the person came for (spec, "Chat, 8 Dec 2026"). %>
+<%# Asked once, right after the first sign-in, before the page the person came for (spec, "Chat, 8 Dec 2026").
+    Every page asks it, so the band has no way back; signing out under the form is the way out. %>
 <% content_for :title, "Your WhatsApp number · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<section class="web-card">
-  <h1 class="web-title">Your WhatsApp number</h1>
-  <p class="web-intro">Your coach uses it to reach you about your lessons, and to send photos and videos on WhatsApp.</p>
-  <p class="web-hint">Only coaches you have a lesson or a chat with, and HiCoach, can see it.</p>
-  <% if flash[:number_error] %>
-    <p class="web-error" role="alert"><%= flash[:number_error] %></p>
-  <% end %>
-  <%= form_with url: "/account/whatsapp_number", method: :post, class: "web-form" do %>
+<%= render "web/shared/head", title: "Your WhatsApp number", sheet: false,
+      line: "Your coach uses it to reach you about your lessons, and to send photos and videos on WhatsApp." %>
+
+<div class="web-detail">
+  <%= form_with url: "/account/whatsapp_number", method: :post, class: "web-box" do %>
     <%= hidden_field_tag :return_to, return_to %>
-    <label class="web-field">
-      <span class="web-label">WhatsApp number</span>
-      <input type="tel" name="whatsapp_number" required autocomplete="tel" inputmode="tel"
-             placeholder="9123 4567" value="<%= flash[:number_typed] %>">
-    </label>
+    <% error = flash[:number_error] %>
+    <div class="web-field">
+      <label class="web-label" for="whatsapp-number">WhatsApp number</label>
+      <input id="whatsapp-number" type="tel" name="whatsapp_number" required autocomplete="tel" inputmode="tel"
+             placeholder="9123 4567" value="<%= flash[:number_typed] %>"
+             aria-describedby="whatsapp-number-who<%= " whatsapp-number-error" if error %>"<%= %( aria-invalid="true").html_safe if error %>>
+      <% if error %>
+        <p class="web-field-error" id="whatsapp-number-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
+      <% end %>
+      <p class="web-hint" id="whatsapp-number-who">Only coaches you have a lesson or a chat with, and HiCoach, can see it.</p>
+    </div>
     <button type="submit" class="web-button">Continue</button>
   <% end %>
-</section>
+  <%= form_with url: "/auth", method: :delete, class: "web-keep-form" do %>
+    <%= hidden_field_tag :return_to, "/home" %>
+    <button type="submit" class="web-keep">Sign out</button>
+  <% end %>
+</div>

@@ -1,0 +1,15 @@
+<%# The first and last day away, for a new holiday and for changing one. A refusal about the dates is said
+    under them and tied to both (aria-describedby). A holiday that has started keeps its first day.
+    Locals: id, start_min, end_min, starts_on, ends_on, first_day_stays, error. %>
+<% tied = error.present? ? %( aria-invalid="true" aria-describedby="#{id}-error").html_safe : "" %>
+<div class="web-field">
+  <label class="web-label" for="<%= id %>-starts"><%= @page.first_day_label %></label>
+  <input id="<%= id %>-starts" type="date" name="starts_on"<% if start_min %> min="<%= start_min %>"<% end %> required value="<%= starts_on %>" <%= "readonly" if first_day_stays %><%= tied %>>
+</div>
+<div class="web-field">
+  <label class="web-label" for="<%= id %>-ends"><%= @page.last_day_label %></label>
+  <input id="<%= id %>-ends" type="date" name="ends_on" min="<%= end_min %>" required value="<%= ends_on %>"<%= tied %>>
+  <% if error.present? %>
+    <p class="web-field-error" id="<%= id %>-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
+  <% end %>
+</div>

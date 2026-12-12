@@ -109,6 +109,49 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     assert_equal "Marcus Tan", learners(:marcus).reload.name
   end
 
+  test "each child is a row that opens on the change; removing asks first and says what happens" do
+    at_sample_time do
+      sign_in_as_lisa
+      post PAGE, params: { name: "Ethan", birth_year: "2019" }
+      get PAGE
+    end
+    assert_select "ul.web-rows-list > li > details.web-kid", 2
+    assert_select "details.web-kid summary .web-kid-name", text: /Chloe/
+    assert_select "details.web-kid label", text: "Name"
+    assert_select "div[popover] h2", "Remove Ethan?"
+    assert_select "div[popover] p", "Ethan comes off your list."
+    assert_select "div[popover] button[popovertargetaction=hide]", "Keep it"
+    assert_select "div[popover] form button.web-button-danger", "Remove Ethan"
+  end
+
+  test "a refused name is said under its field, which keeps what was typed and opens its row" do
+    at_sample_time do
+      sign_in_as_lisa
+      post PAGE, params: { name: "chloe", birth_year: "2018" }
+      follow_redirect!
+      assert_select "#new-child-name[aria-invalid=true][aria-describedby=new-child-error][value=chloe]"
+      assert_select "#new-child-error", "You already have a child called Chloe."
+
+      post "#{PAGE}/#{chloe.id}", params: { name: "", birth_year: "2015" }
+      follow_redirect!
+    end
+    id = "child-#{chloe.id}"
+    assert_select "details.web-kid[open] ##{id}-name[aria-describedby=#{id}-error]"
+    assert_select "##{id}-error", "Type your child's name, up to 80 characters."
+    assert_select "##{id}-year option[selected]", "2015"
+  end
+
+  test "with no children yet, the page says so and how to add one" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse", whatsapp_number: "+6591239999")
+    at_sample_time do
+      post "/auth/password", params: { email: tom.email, password: "correct-horse", return_to: PAGE }
+      get PAGE
+    end
+    assert_select ".web-empty", text: /You haven't added a child yet\./
+    assert_select ".web-empty", text: /Add one below, and you can then book lessons for them\./
+    assert_select "#new-child-name"
+  end
+
   test "a child added before birth years were asked shows that it is missing" do
     chloe.update!(birth_year: nil)
     at_sample_time do

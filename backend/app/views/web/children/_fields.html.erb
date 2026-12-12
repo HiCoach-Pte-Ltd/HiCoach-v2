@@ -1,0 +1,23 @@
+<%# A child's name and birth year, on a child's row and in "Add a child". A refusal about one of them is
+    said under that field and tied to it (aria-describedby). Locals: id (unique on the page), name_label,
+    name, years, year (the one picked), error and field (ChildrenPage.field of the refusal, or nil). %>
+<% said = ->(which) { error.present? && field == which } %>
+<div class="web-field">
+  <label class="web-label" for="<%= id %>-name"><%= name_label %></label>
+  <input id="<%= id %>-name" type="text" name="name" maxlength="<%= @page.name_max %>" required autocomplete="off" value="<%= name %>"<% if said.("name") %> aria-invalid="true" aria-describedby="<%= id %>-error"<% end %>>
+  <% if said.("name") %>
+    <p class="web-field-error" id="<%= id %>-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
+  <% end %>
+</div>
+<div class="web-field">
+  <label class="web-label" for="<%= id %>-year"><%= @page.year_label %></label>
+  <select id="<%= id %>-year" name="birth_year" required<% if said.("birth_year") %> aria-invalid="true" aria-describedby="<%= id %>-error"<% end %>>
+    <option value=""><%= @page.year_prompt %></option>
+    <% years.each do |each_year| %>
+      <option value="<%= each_year %>" <%= "selected" if each_year.to_s == year.to_s %>><%= each_year %></option>
+    <% end %>
+  </select>
+  <% if said.("birth_year") %>
+    <p class="web-field-error" id="<%= id %>-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
+  <% end %>
+</div>

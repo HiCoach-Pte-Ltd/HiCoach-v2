@@ -386,14 +386,9 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 
 .web-field .web-hint { margin: 0; }
 
-/* "Your children": each child with their own small form. */
-.web-child { padding: var(--space-4) 0; border-top: 1px solid var(--line); }
-.web-intro + .web-child, .web-notice + .web-child { margin-top: var(--space-4); }
-.web-child-name { margin: 0 0 var(--space-2); font-weight: 600; }
-.web-holiday-change summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
-.web-holiday-change .web-form { margin: var(--space-2) 0 var(--space-3); }
+/* "Your children": a child's age beside the name, and the link for another parent. The rows are at the end
+   of this file. */
 .web-child-age { margin-left: var(--space-2); font-weight: 400; font-size: 14px; color: var(--grey); }
-.web-child-parents { margin: var(--space-3) 0 0; font-size: 14px; }
 .web-child-link { margin: var(--space-1) 0 var(--space-2); font-weight: 600; overflow-wrap: anywhere; }
 
 /* The place a student chooses on a lesson link: the place picked, the search box and Google's suggestions. */
@@ -985,7 +980,7 @@ div.web-row-link { padding-right: var(--space-4); }
 .web-book-none .web-empty-text { font-size: 16px; line-height: 24px; }
 .web-book-none .web-button { margin-top: 0; background: var(--paper); }
 .web-book-policy { padding: var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 14px; line-height: 20px; }
-.web-book-sign-in .web-sign-in { margin-top: 0; padding: var(--space-5) var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.web-book-sign-in .web-sign-in, .web-sign-in-box .web-sign-in { margin-top: 0; padding: var(--space-5) var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .web-book-custom-picked .web-book-price { margin: 0; }
 .web-book-custom-picked .web-book-custom-change { align-self: flex-start; color: var(--emerald-700); }
 
@@ -1002,3 +997,55 @@ div.web-row-link { padding-right: var(--space-4); }
 .web-custom-foot .web-custom-sum { flex: 1 1 180px; min-width: 0; }
 .web-custom-foot .web-button { flex: 0 0 auto; width: auto; min-width: 120px; margin-top: 0; }
 .web-custom .web-button-secondary { margin-top: 0; }
+
+/* =============================================================================
+   The pages Account opens (Your children, Holidays, Google Calendar), the page a second parent's link
+   opens and the WhatsApp number (the app's Account tab and children screen): the Ink band with the way
+   back and the page's name, the list as the app's rows in one Paper group, each opening in place, and the
+   form to add in a Paper box under it.
+   ============================================================================= */
+/* A band with no way back (the WhatsApp number, a link opened from a message) starts with its heading. */
+.web-head > .web-head-title:first-child { margin-top: var(--space-4); }
+
+/* A row that opens in place: the name in Ink, the line under it in Grey, the chevron turning down. */
+.web-kid summary { align-items: center; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-radius: 0; }
+.web-kid summary:active { background: var(--emerald-50); }
+.web-kid summary:focus-visible { outline-offset: -2px; }
+.web-kid-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.web-kid-name { font-weight: 600; overflow-wrap: anywhere; }
+.web-kid-name .web-child-age { margin-left: var(--space-1); white-space: nowrap; }
+/* A holiday's dates lead its row, in Sora as the app's times are (brand, "Numbers lead"). */
+.web-holiday-dates { font: 600 16px/24px var(--font-display); letter-spacing: -0.01em; }
+.web-kid-line { color: var(--grey); font: 500 14px/20px var(--font-body); overflow-wrap: anywhere; }
+.web-kid-body { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-4); padding-top: var(--space-3); }
+.web-kid-body > :not([popover]) { margin: 0; }
+.web-kid-form { display: flex; flex-direction: column; gap: var(--space-4); }
+.web-kid-body .web-danger-link { align-self: flex-start; padding-left: 0; }
+.web-link-button.web-danger-link:hover { color: var(--danger); }
+/* The other parents part sits a step further down, so it reads as its own part of the row. */
+.web-kid-parent { display: flex; flex-direction: column; gap: var(--space-2); }
+.web-kid-body > .web-kid-parent { margin-top: var(--space-2); }
+.web-kid-parent p { margin: 0; }
+.web-kid-parent .web-child-link { display: flex; align-items: center; align-self: flex-start; min-height: 44px; margin: 0; }
+.web-kid-send { gap: var(--space-2); }
+.web-kid-send .web-icon { width: 20px; height: 20px; }
+
+/* A refusal under the field it is about: the icon and the words say it, not the red alone. */
+.web-field-error { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--danger); font: 600 14px/20px var(--font-body); }
+.web-field-error .web-icon { width: 18px; height: 18px; margin-top: 1px; }
+.web-field input[aria-invalid="true"], .web-field select[aria-invalid="true"] { border-color: var(--danger); }
+.web-box .web-who > legend { margin-bottom: 0; }
+
+/* "Remove Ethan?": what it does, the Danger button, then "Keep it". */
+.web-sure p { margin: 0 0 var(--space-2); }
+
+/* Google Calendar: connected says so with a tick; switched off, the empty card leads on to Lessons. */
+.web-calendar-state { display: flex; align-items: flex-start; gap: var(--space-2); overflow-wrap: anywhere; }
+.web-calendar-state .web-icon { margin-top: 1px; color: var(--emerald-700); }
+.web-calendar-off { gap: var(--space-2); }
+.web-calendar-off .web-button { margin-top: var(--space-2); background: var(--paper); }
+
+/* Signing out under the WhatsApp number's form looks like the quiet way back on other pages. */
+.web-detail .web-keep-form { margin-top: calc(-1 * var(--space-2)); }
+button.web-keep { width: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--emerald-700); font: 600 14px var(--font-body); }
+button.web-keep:hover { text-decoration: underline; }
