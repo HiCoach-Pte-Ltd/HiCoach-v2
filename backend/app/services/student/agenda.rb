@@ -77,6 +77,8 @@ module Student
     end
 
     # Every coach the login has a lesson, a weekly request, a lesson link or a class place with, by name.
+    # One whose account is switched off stays only while the login has credit with them, so the credit
+    # and when it runs out stay in sight; Home then offers no booking or chat with them.
     def coaches
       ids = CoachStudent.where(payer_id: @user.id).pluck(:coach_profile_id) +
             Family.series(@user).where(status: "waiting_for_coach").pluck(:coach_profile_id) +
@@ -84,7 +86,8 @@ module Student
             Family.places(@user).confirmed.joins(:group_class).distinct.pluck("group_classes.coach_profile_id") +
             CreditBatch.where(payer_id: @user.id).distinct.pluck(:coach_profile_id) +
             open_links.map(&:coach_profile_id)
-      CoachProfile.where(id: ids.uniq).includes(:user).sort_by { _1.user.name }
+      CoachProfile.where(id: ids.uniq).includes(:user).select { Identity::Access.bookable?(_1) || credit(_1).any? }
+                  .sort_by { _1.user.name }
     end
 
     # The login's credit with a coach: [sport name, Credits::Balance] for each sport they have some in.

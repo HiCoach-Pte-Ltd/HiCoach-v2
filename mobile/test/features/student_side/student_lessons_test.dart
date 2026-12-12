@@ -186,6 +186,29 @@ void main() {
       expect(find.text('Aisha Rahman'), findsOneWidget);
     });
 
+    testPhone('a coach who can\'t be booked now keeps their credit line, with '
+        'the API\'s words in place of Book', (t) async {
+      final home = _example('home');
+      final coach = (home['coaches'] as List).first as Map<String, dynamic>;
+      const closed = "This coach isn't taking bookings on HiCoach right now.";
+      final app = _app(
+        reply: _only(_homePath, {
+          ...home,
+          'coaches': [
+            {...coach, 'closed_line': closed},
+            {...coach, 'name': 'Aisha Rahman', 'credit_lines': <String>[]},
+          ],
+        }),
+      );
+      await app.pump(t);
+      expect(find.text('3 h of credit until 1 Oct 2027'), findsOneWidget);
+      expect(find.text(closed), findsOneWidget);
+      // Only the coach who can be booked has the button.
+      expect(find.widgetWithText(FilledButton, 'Book'), findsOneWidget);
+      expect(find.bySemanticsLabel('Book Aisha Rahman'), findsOneWidget);
+      expect(find.bySemanticsLabel('Book Daniel Reyes'), findsNothing);
+    });
+
     testPhone('can try again, and keeps what it had when a refresh fails', (
       t,
     ) async {

@@ -60,7 +60,7 @@ module LessonLinks
       link = make_link
       with_payments do |fake|
         assert page(link).card_needed?
-        assert_equal "This lesson uses 30 min of your credit with Daniel. S$40 is held on your card when you confirm. " \
+        assert_equal "This lesson uses 30 min of your credit with Daniel. S$40 is held on your card when you accept. " \
                      "It is charged when the lesson ends. This test site only takes test cards.", page(link).payment_line
 
         assert_equal :confirmed, confirm(link).status
@@ -75,7 +75,7 @@ module LessonLinks
       credit(120)
       link = make_link
       with_payments do
-        assert_includes page(link, nil).payment_line, "S$80 is held on your card when you confirm."
+        assert_includes page(link, nil).payment_line, "S$80 is held on your card when you accept."
         assert page(link, nil).card_needed?
       end
     end
@@ -106,7 +106,7 @@ module LessonLinks
       credit(60)
       link = make_link
       assert_equal "This lesson uses 1 h of your credit with Daniel.", page(link).payment_line
-      assert_equal "Payment comes in a later update: on this test site you confirm without paying.", page(link, nil).payment_line
+      assert_equal "Payment comes in a later update: on this test site you accept without paying.", page(link, nil).payment_line
     end
   end
 end

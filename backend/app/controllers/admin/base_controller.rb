@@ -1,8 +1,10 @@
 module Admin
   # The admin panel for HiCoach staff, at admin.hicoach.app/admin (spec, "Admin panel sign-in").
   # Signed in with its own session cookie entry, separate from the student pages' sign-in. Every
-  # page checks the staff list again, so someone removed is out at their next click. Laid out for a
-  # computer; kept out of search engines.
+  # page checks the staff list again, so someone removed is out at their next click, and so is a
+  # staff member whose own account was switched off (Identity::Access), for good: switched on again,
+  # they sign in afresh. Laid out for a computer;
+  # kept out of search engines.
   class BaseController < ActionController::Base
     layout "admin"
 
@@ -28,7 +30,7 @@ module Admin
       return @current_staff if defined?(@current_staff)
 
       user = session[:staff_user_id] && User.find_by(id: session[:staff_user_id])
-      @current_staff = StaffMember.active_user?(user) ? user : nil
+      @current_staff = StaffMember.active_user?(user) && !::Identity::Access.refused?(user) && current_sign_in?(user) ? user : nil
     end
 
     def require_staff
@@ -38,9 +40,13 @@ module Admin
       redirect_to admin_sign_in_path
     end
 
+    # Not a sign-in from before the account was switched off and on again: that one ended for good.
+    def current_sign_in?(user) = session[:staff_access_stamp] == ::Identity::Access.stamp(user)
+
     def sign_in_staff(user)
       reset_session
       session[:staff_user_id] = user.id
+      session[:staff_access_stamp] = ::Identity::Access.stamp(user)
       @current_staff = user
     end
 

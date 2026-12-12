@@ -129,12 +129,14 @@ module Web
       @coach.booking_page_views.create!(visitor: visitor, viewed_at: Time.current)
     end
 
+    # A coach whose account is switched off is not found, like one who doesn't exist (Identity::Access).
     def find_coach
       @coach = CoachProfile.find_by(slug: params[:slug])
+      old = CoachProfileOldSlug.find_by(slug: params[:slug])&.coach_profile unless @coach
+      # A coach whose account is switched off is not found, by any address and before any forwarding.
+      return not_found unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
       return if @coach
-
-      old = CoachProfileOldSlug.find_by(slug: params[:slug])
-      return redirect_to("/#{old.coach_profile.slug}", status: :moved_permanently) if old && request.get?
+      return redirect_to("/#{old.slug}", status: :moved_permanently) if request.get? || request.head?
 
       not_found
     end

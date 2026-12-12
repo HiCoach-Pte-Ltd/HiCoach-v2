@@ -51,8 +51,9 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     tokens: ref.watch(tokenStoreProvider),
     dio: ref.watch(dioProvider),
     // Read lazily: the session controller itself uses this client.
-    onUnauthorized: (sent) =>
-        ref.read(sessionControllerProvider.notifier).onUnauthorized(sent),
+    onUnauthorized: (sent, error) => ref
+        .read(sessionControllerProvider.notifier)
+        .onUnauthorized(sent, error),
   );
 });
 

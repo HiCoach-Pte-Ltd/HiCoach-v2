@@ -52,6 +52,10 @@ Rails.application.routes.draw do
         resources :weekly_requests, only: :show, format: false do
           post :take_back, on: :member
         end
+        # A lesson the coach sent, by its link's code, and declining it (Api::V1::Student::LessonLinksController).
+        resources :lesson_links, only: :show, param: :code, format: false do
+          post :decline, on: :member
+        end
         # Booking a coach by their address, as on hicoach.app/daniel-reyes (Api::V1::Student::BookingsController).
         resources :coaches, only: [], param: :slug, format: false do
           resource :booking, only: %i[show create], format: false do
@@ -265,6 +269,10 @@ Rails.application.routes.draw do
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end
+      # Switching a whole account off and on again, from a coach's or a student's page.
+      resources :accounts, only: [] do
+        resource :switch, only: %i[create destroy], controller: "account_switches"
+      end
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"
       end
@@ -307,6 +315,8 @@ Rails.application.routes.draw do
     get "calendar/class", to: "lesson_calendar_files#show", kind: "class"
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
+    get "l/:code/decline", to: "lesson_links#decline_sheet"
+    post "l/:code/decline", to: "lesson_links#decline"
     post "l/:code/place", to: "lesson_links#place"
     # Place search for a place the student chooses (a POST: what was typed stays out of the address).
     post "account/places", to: "places#index"

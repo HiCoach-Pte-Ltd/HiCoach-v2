@@ -38,7 +38,7 @@ ResponseBody json(int status, Object? body) => ResponseBody.fromString(
 ApiClient client(
   FakeAdapter adapter,
   TokenStore tokens, {
-  void Function(String? sentToken)? onUnauthorized,
+  void Function(String? sentToken, ApiError error)? onUnauthorized,
 }) {
   final dio = Dio()..httpClientAdapter = adapter;
   return ApiClient(
@@ -130,7 +130,7 @@ void main() {
     final c = client(
       adapter,
       InMemoryTokenStore(),
-      onUnauthorized: (_) => called++,
+      onUnauthorized: (_, _) => called++,
     );
     await expectLater(
       c.get('/api/v1/me'),
@@ -154,7 +154,7 @@ void main() {
       final c = client(
         adapter,
         InMemoryTokenStore(),
-        onUnauthorized: (_) => called++,
+        onUnauthorized: (_, _) => called++,
       );
       await expectLater(
         c.post('/api/v1/sessions', body: {}),

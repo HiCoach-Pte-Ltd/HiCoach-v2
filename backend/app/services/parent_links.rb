@@ -7,8 +7,8 @@
 # removes Tom), and each parent themself (Children.remove). Tom can't remove Lisa.
 #
 # Refused (Requests::Refused): parent_limit (the child has 4 parents), parent_link_closed (a link
-# that is used, has ended, is the login's own, or whose child is full), parent_remove (removing a
-# parent the login didn't add).
+# that is used, has ended, is the login's own, whose child is full, or whose sender's account has
+# been switched off), parent_remove (removing a parent the login didn't add).
 module ParentLinks
   MAX_PARENTS = 4
   DAYS = 7
@@ -40,6 +40,7 @@ module ParentLinks
   #   :already  they are a parent of the child
   #   :used     the link has been used
   #   :expired  its 7 days are over
+  #   :closed   the parent who sent it has had their account switched off since (Identity::Access)
   #   :own      it is the link they sent
   #   :full     the child has 4 parents
   #   :open     they can join
@@ -48,6 +49,7 @@ module ParentLinks
     return :already if user && !own && GuardianLink.exists?(parent_id: user.id, learner_id: invite.learner_id)
     return :used if invite.used_at
     return :expired if invite.expires_at <= now
+    return :closed if Identity::Access.refused?(invite.invited_by)
     return :own if own
     return :full if full?(invite.learner)
 
@@ -78,6 +80,7 @@ module ParentLinks
     case state
     when :used then "This link has already been used. Ask #{sender} for a new one."
     when :expired then "This link ended on #{Copy.day(invite.expires_at)}. Ask #{sender} for a new one."
+    when :closed then "This link has ended. Ask #{sender} for a new one."
     when :own then "This is your own link. Send it to the other parent: it works once, until #{Copy.day(invite.expires_at)}."
     when :full then Copy.parent_limit(invite.learner.name)
     end

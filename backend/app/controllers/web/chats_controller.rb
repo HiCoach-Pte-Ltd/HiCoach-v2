@@ -92,14 +92,14 @@ module Web
     private
 
     # The coach by their booking page address; one they used before forwards to the current one.
+    # A coach whose account is switched off is not found, as on their booking page: by any address,
+    # before any forwarding, signed in or not.
     def find_coach
       @coach = CoachProfile.find_by(slug: params[:slug])
-      return if @coach
+      old = CoachProfileOldSlug.find_by(slug: params[:slug])&.coach_profile unless @coach
+      return not_found unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
 
-      old = CoachProfileOldSlug.find_by(slug: params[:slug])
-      return redirect_to("/chat/#{old.coach_profile.slug}", status: :moved_permanently) if old
-
-      not_found
+      redirect_to("/chat/#{old.slug}", status: :moved_permanently) unless @coach
     end
 
     # Signed in, and not the coach themself (a coach answers in the coach app).

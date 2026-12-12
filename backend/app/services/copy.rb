@@ -132,7 +132,7 @@ module Copy
     "invite_mobile" => "Type a mobile number with 8 to 15 digits.",
     "invite_not_found" => "That student isn't on your invite list.",
     # The student's link page
-    "link_closed" => "This link can't be confirmed any more.",
+    "link_closed" => "This link has closed: it can't be accepted or declined any more.",
     "link_other_account" => "This link is for another HiCoach account.",
     "link_name" => "Type the name of the student the lesson is for.",
     "link_place_needed" => "Type where you'd like the lesson.",
@@ -170,6 +170,8 @@ module Copy
     "parent_remove" => "You can only remove a parent you added.",
     "book_card_declined" => "Your card was declined, so nothing is booked. Change your card, then book again.",
     "account_stopped" => "Your account can't book right now. Message HiCoach on WhatsApp.",
+    # The coach's account is switched off (Identity::Access). The student is told no more than this.
+    "coach_off" => "This coach isn't taking bookings on HiCoach right now.",
     "book_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then book.",
     "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
     "payment_not_taken" => "That payment didn't go through. Try a different card.",

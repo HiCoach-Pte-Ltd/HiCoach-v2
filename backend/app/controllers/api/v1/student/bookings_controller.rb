@@ -2,9 +2,10 @@ module Api
   module V1
     module Student
       # Booking a coach from the app (piece A6): the same services and words as hicoach.app's booking page
-      # (Web::BookingPagesController). The coach is found by their address; an unknown one, or the login's
-      # own, is "not found". Trying custom times and asking for the details step are each counted on their
-      # own, as on the website, so neither stops the booking itself.
+      # (Web::BookingPagesController). The coach is found by their address; an unknown one, the login's
+      # own, or one whose account is switched off (Identity::Access) is "not found". Trying custom times and
+      # asking for the details step are each counted on their own, as on the website, so neither stops
+      # the booking itself.
       class BookingsController < StudentController
         before_action :find_coach
         before_action -> { ::Student::App::Booking.check_open!(page) }, only: %i[custom details place]
@@ -48,7 +49,7 @@ module Api
 
         def find_coach
           @coach = CoachProfile.find_by(slug: params[:coach_slug]) || CoachProfileOldSlug.find_by(slug: params[:coach_slug])&.coach_profile
-          not_found if @coach.nil? || @coach.user_id == current_user.id
+          not_found if @coach.nil? || @coach.user_id == current_user.id || !::Identity::Access.bookable?(@coach)
         end
 
         def page = @page ||= ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])

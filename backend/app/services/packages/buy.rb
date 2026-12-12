@@ -177,6 +177,7 @@ module Packages
     def check!
       refuse(LINK_CLOSED) unless PackageLinks::Page.open?(@link)
       refuse("link_other_account") unless PackageLinks::Page.for_user?(@link, @user)
+      refuse("coach_off") unless Identity::Access.bookable?(@link.coach_profile)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("package_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
     end

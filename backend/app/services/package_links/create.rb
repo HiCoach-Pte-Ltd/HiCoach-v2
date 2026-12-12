@@ -8,7 +8,7 @@ module PackageLinks
       @params = params
     end
 
-    # The PackageLink. Raises Requests::Refused (not_found, package_paused, link_student).
+    # The PackageLink. Raises Requests::Refused (not_found, package_paused, link_student, person_switched_off).
     def call
       package = @coach.packages.kept.find_by(id: @params[:package_id].to_s) ||
                 raise(Requests::Refused.new("not_found", "That isn't one of your packages."))
@@ -25,8 +25,9 @@ module PackageLinks
       given = @params[:student] || {}
       return nil if ActiveModel::Type::Boolean.new.cast(given[:new])
 
-      @coach.coach_students.includes(:payer, :learner).find_by(learner_id: given[:learner_id].to_s, payer_id: given[:payer_id].to_s) ||
-        refuse("link_student")
+      pair = @coach.coach_students.includes(:payer, :learner).find_by(learner_id: given[:learner_id].to_s, payer_id: given[:payer_id].to_s) ||
+             refuse("link_student")
+      pair.tap { Identity::Access.check_student!(_1) }
     end
 
     def refuse(code)

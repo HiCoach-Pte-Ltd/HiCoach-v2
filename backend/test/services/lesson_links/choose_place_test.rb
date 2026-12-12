@@ -63,7 +63,7 @@ module LessonLinks
       link = make_link
       with_google do |_places, trips|
         assert page(link, users(:lisa)).place_search?
-        assert_equal "Daniel adds a distance charge for a place 5 km or more away. You'll see the price before you confirm.",
+        assert_equal "Daniel adds a distance charge for a place 5 km or more away. You'll see the price before you accept.",
                      page(link, users(:lisa)).place_hint
         assert_equal "S$80", page(link, users(:lisa)).price_line
 
