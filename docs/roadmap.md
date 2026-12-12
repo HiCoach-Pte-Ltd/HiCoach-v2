@@ -417,13 +417,17 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 ### Not tried for real yet
 
-- The import from v1 has only run on a made-up v1 database. No copy of the real one has been read, and no
-  real v1 password has been tried in v2.
-- The rehearsal copy: Joshua ran the Google Cloud set-up on 12 Dec and it finished (the copy's home exists,
-  with no data in it). The AWS steps and the loading step have not been run for real. They were tried
-  against stand-ins and a made-up database on a developer machine. Loading needs `pg_restore` 17, which
-  Cloud Shell doesn't come with (it has 16; v1 runs PostgreSQL 17): the script now installs it by itself,
-  and that install has only been tried against a stand-in for Cloud Shell.
+- The import from v1 has only run on a made-up v1 database. The copy of the real one (below) has been
+  loaded and counted, not imported, and no real v1 password has been tried in v2.
+- The rehearsal copy was made and loaded for real on 12 Dec 2026. On AWS, Claude's helper session made a
+  temporary copy of v1's database from a snapshot, wrote the encrypted file and deleted the copy, the
+  helper machine, the firewall group and, after the load, the bucket; it found nothing named
+  `hicoach-rehearsal` left and v1 as it was (as that session reports; Claude's own check: the download
+  addresses answered before the load and lead nowhere after the bucket was deleted). On Google Cloud,
+  Joshua ran `bash rehearsal.sh load` in Cloud Shell: 52 tables, 47,157 rows, 5 min 32 s, the fingerprint
+  matched, and the script's install of `pg_restore` 17 worked there. The counts are in
+  `docs/migration/v1-findings.md`, section 8. Not done yet on the copy: any import, any question beyond
+  row counts, and the step that replaces every email address and phone number.
 - Anything on a real phone: no try of a Codemagic build of v2 is recorded.
 - Forgotten password has sent its email only to a mail server on the developer's machine that delivers
   nowhere. No real email has gone out through Amazon SES.
@@ -632,9 +636,9 @@ The plan for the import is `docs/superpowers/plans/2026-12-12-v1-import.md`; its
 part of piece 2 (Google and Apple sign-in for moved accounts) are built.
 
 The rehearsal copy of v1 is agreed (Joshua, 12 Dec 2026): `docs/migration/rehearsal-copy-plan.md`. Its
-AWS steps (`docs/migration/rehearsal-aws-steps.md`) are written and have not been run. Its Google Cloud
-set-up (`docs/deploy/rehearsal.md`) was run by Joshua on 12 Dec 2026 and finished; loading a copy has not
-been run.
+AWS steps (`docs/migration/rehearsal-aws-steps.md`) were run by Claude with the limited login on 12 Dec
+2026, and Joshua loaded the copy on Google Cloud the same day (`docs/deploy/rehearsal.md`): 52 tables,
+47,157 rows. No import has been run on it.
 
 The import script and its rehearsals on a copy of the live data; the Stripe card export to Airwallex;
 cards that don't transfer; coaches setting up payout accounts; account closing and the data retention

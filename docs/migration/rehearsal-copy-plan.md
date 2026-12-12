@@ -1,9 +1,10 @@
 # The rehearsal copy of v1: the agreed plan
 
-Written 12 Dec 2026 and agreed by Joshua the same day. Nothing has been copied yet, and nothing has been
-made on AWS. On Google Cloud, Joshua ran the set-up on 12 Dec 2026 and it finished: the copy's home exists
-and holds no data. The AWS steps and the loading step have not been run:
-`docs/migration/rehearsal-aws-steps.md` and `docs/deploy/rehearsal.md`.
+Written 12 Dec 2026 and agreed by Joshua the same day. The first copy was made and loaded on 12 Dec
+2026: Claude ran the AWS steps with the limited login (`docs/migration/rehearsal-aws-steps.md`) and
+Joshua ran the loading step in Cloud Shell (`docs/deploy/rehearsal.md`). The copy's home on Google Cloud
+now holds v1's 52 tables. Everything made on AWS for it was deleted afterwards. No import has been run on
+the copy.
 
 ## The decision
 
