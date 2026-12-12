@@ -79,6 +79,9 @@ class HcTextField extends StatelessWidget {
           decoration: InputDecoration(
             isDense: false,
             errorText: errorText,
+            // A server's sentence is longer than one line on a phone, and
+            // longer still with large text: never cut short.
+            errorMaxLines: 10,
             errorStyle: HiCoachText.caption.copyWith(
               color: c.danger,
               fontWeight: FontWeight.w600,

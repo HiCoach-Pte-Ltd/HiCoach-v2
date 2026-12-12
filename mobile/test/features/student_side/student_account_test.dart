@@ -1,0 +1,901 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+import '../links/links_test.dart' show FakeSharing;
+
+// The Account tab and "Your children" (piece A9, 2), on the API's example
+// answers (docs/api/examples/student_account.json and student_children.json):
+// Lisa, her daughter Chloe (who has had lessons, and Tom as a second parent)
+// and Ethan (with a link open for another parent). The app says only the
+// API's words.
+
+const _accountPath = '/api/v1/student/account';
+const _childrenPath = '/api/v1/student/children';
+const _chloe = '00000000-0000-4000-8000-000000000104';
+const _ethan = '00000000-0000-4000-8000-000000000105';
+const _tom = '00000000-0000-4000-8000-000000000031';
+const _inviteUrl = 'https://hicoach.app/parent/K7QM4-XP2RD';
+
+Map<String, dynamic> _example(String name) =>
+    readExample('student_$name')! as Map<String, dynamic>;
+
+Map<String, dynamic> _account([Map<String, dynamic> changes = const {}]) => {
+  ..._example('account'),
+  ...changes,
+};
+
+/// The account with the children's line as [line].
+Map<String, dynamic> _accountWith(String? line) => _account({
+  'children': {
+    ...(_example('account')['children'] as Map<String, dynamic>),
+    'line': line,
+  },
+});
+
+Map<String, dynamic> get _screen => _example('children');
+
+List<Map<String, dynamic>> get _kids =>
+    (_screen['children'] as List).cast<Map<String, dynamic>>();
+
+Map<String, dynamic> _kid(
+  String id, [
+  Map<String, dynamic> changes = const {},
+]) => {..._kids.firstWhere((k) => k['id'] == id), ...changes};
+
+/// The screen with [children] instead.
+Map<String, dynamic> _screenWith(List<Map<String, dynamic>> children) => {
+  ..._screen,
+  'children': children,
+  'none_line': children.isEmpty ? "You haven't added a child yet." : null,
+};
+
+Map<String, dynamic> get _mia => _kid(_ethan, {
+  'id': 'mia',
+  'name': 'Mia',
+  'birth_year': 2020,
+  'age_line': '6 this year',
+  'remove_label': 'Remove Mia',
+  'invite': null,
+  'add_parent': {
+    'label': 'Add another parent',
+    'hint': 'Makes a link to send to the other parent.',
+  },
+});
+
+ResponseBody _refused(int status, String code, String message) =>
+    jsonReply(status, {
+      'error': {'code': code, 'message': message},
+    });
+
+/// Lisa's phone, signed in, on the student side. [reply] answers first;
+/// [account] is what the Account tab reads each time.
+TestApp _app({
+  ResponseBody? Function(RequestOptions)? reply,
+  Map<String, dynamic> Function()? account,
+  Sharing? sharing,
+}) => TestApp(
+  token: 'tok',
+  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
+  reply: (o) =>
+      reply?.call(o) ??
+      switch ((o.method, o.path)) {
+        ('GET', '/api/v1/me') => jsonReply(200, {
+          'user': userJson(sides: ['student']),
+        }),
+        ('GET', '/api/v1/student/home') => jsonReply(200, _example('home')),
+        ('GET', _accountPath) => jsonReply(200, account?.call() ?? _account()),
+        ('GET', _childrenPath) => jsonReply(200, _screen),
+        _ => errorReply(404, 'not_found'),
+      },
+);
+
+void testPhone(String name, Future<void> Function(WidgetTester t) body) =>
+    testWidgets(name, (t) async {
+      t.view.physicalSize = const Size(390, 3200);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await body(t);
+    });
+
+GoRouter _router(TestApp app) => app.container.read(routerProvider);
+
+String _at(TestApp app) => _router(app).state.uri.path;
+
+Future<TestApp> _onAccount(WidgetTester t, TestApp app) async {
+  await app.pump(t);
+  _router(app).go(Routes.studentAccount);
+  await t.pumpAndSettle();
+  return app;
+}
+
+/// "Your children", opened over Account as its row does.
+Future<TestApp> _onChildren(WidgetTester t, TestApp app) async {
+  await _onAccount(t, app);
+  _router(app).push(Routes.studentChildren);
+  await t.pumpAndSettle();
+  return app;
+}
+
+/// The row of Account named [name].
+Finder _row(String name) => find.ancestor(
+  of: find.text(name),
+  matching: find.byWidgetPredicate((w) => w is MergeSemantics),
+);
+
+Finder _card(String id) => find.byKey(ValueKey('child-$id'));
+
+Finder _inCard(String id, Finder f) =>
+    find.descendant(of: _card(id), matching: f);
+
+Finder _nameField(String id) => _inCard(id, find.byType(TextField));
+
+/// The birth year list of child [id], or of "Add a child".
+Finder _years([String? id]) => id == null
+    ? find.byType(DropdownButtonFormField<int?>).last
+    : _inCard(id, find.byType(DropdownButtonFormField<int?>));
+
+Finder get _addName => find.byType(TextField).last;
+
+Finder _button(String label) => find.ancestor(
+  of: find.text(label),
+  matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+);
+
+Future<void> _pickYear(WidgetTester t, Finder list, String year) async {
+  await t.tap(list);
+  await t.pumpAndSettle();
+  await t.tap(find.text(year).last);
+  await t.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester t, Finder f) async {
+  await t.tap(f);
+  await t.pumpAndSettle();
+}
+
+void main() {
+  group('the Account tab', () {
+    testPhone("shows Lisa's rows in the API's words, in the drawing's order", (
+      t,
+    ) async {
+      await _onAccount(t, _app());
+      expect(find.text('Lisa Moh'), findsOneWidget);
+      final rows = [
+        ('Your children', 'Chloe'),
+        ('Holidays', 'No holidays set.'),
+        ('Google Calendar', 'Connected to lisa.moh@gmail.example'),
+        ('WhatsApp', '+65 9123 4567'),
+        ('Start coaching on HiCoach', null),
+      ];
+      double? above;
+      for (final (name, line) in rows) {
+        expect(_row(name), findsOneWidget, reason: name);
+        if (line != null) {
+          expect(
+            find.descendant(of: _row(name), matching: find.text(line)),
+            findsOneWidget,
+            reason: line,
+          );
+        }
+        final top = t.getTopLeft(_row(name)).dy;
+        if (above != null) expect(top, greaterThan(above), reason: name);
+        above = top;
+      }
+      expect(find.text('Sign out'), findsOneWidget);
+      expect(find.text('Your card'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testPhone('leaves Google Calendar out while it is switched off', (t) async {
+      await _onAccount(
+        t,
+        _app(account: () => _account({'google_calendar': null})),
+      );
+      expect(find.text('Google Calendar'), findsNothing);
+      expect(find.text('Holidays'), findsOneWidget);
+      expect(find.text('WhatsApp'), findsOneWidget);
+    });
+
+    testPhone('with no child or number, the rows have no line or ask for one', (
+      t,
+    ) async {
+      await _onAccount(
+        t,
+        _app(
+          account: () => {
+            ..._accountWith(null),
+            'whatsapp': {'label': 'WhatsApp', 'line': null},
+          },
+        ),
+      );
+      expect(_row('Your children'), findsOneWidget);
+      expect(find.text('Chloe'), findsNothing);
+      expect(
+        find.descendant(
+          of: _row('WhatsApp'),
+          matching: find.text('Add your number'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('shows the wait, and Sign out meanwhile', (t) async {
+      final answer = Completer<void>();
+      final app = _app();
+      await app.pump(t);
+      app.adapter.hold = answer.future;
+      _router(app).go(Routes.studentAccount);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+      expect(find.text('Sign out'), findsOneWidget);
+      answer.complete();
+      app.adapter.hold = null;
+      await t.pumpAndSettle();
+      expect(find.text('No holidays set.'), findsOneWidget);
+    });
+
+    testPhone('says when it could not load, and tries again', (t) async {
+      var fail = true;
+      final app = await _onAccount(
+        t,
+        _app(
+          reply: (o) => o.path == _accountPath && fail
+              ? errorReply(500, 'server_error')
+              : null,
+        ),
+      );
+      expect(find.text("Couldn't load your account."), findsOneWidget);
+      expect(find.text('Sign out'), findsOneWidget);
+      fail = false;
+      await _tap(t, find.text('Try again'));
+      expect(find.text("Couldn't load your account."), findsNothing);
+      expect(find.text('No holidays set.'), findsOneWidget);
+      expect(app.requestsTo('GET', _accountPath), hasLength(2));
+    });
+
+    testPhone('reads again when pulled down', (t) async {
+      var line = 'Chloe';
+      final app = await _onAccount(t, _app(account: () => _accountWith(line)));
+      line = 'Chloe and Ethan';
+      // A pull of a quarter of the screen's height reads again.
+      await t.fling(find.text('Holidays'), const Offset(0, 1200), 1500);
+      await t.pumpAndSettle();
+      expect(find.text('Chloe and Ethan'), findsOneWidget);
+      expect(app.requestsTo('GET', _accountPath), hasLength(2));
+    });
+
+    testPhone('Holidays and Google Calendar open their pages on hicoach.app', (
+      t,
+    ) async {
+      final sharing = FakeSharing();
+      final app = await _onAccount(t, _app(sharing: sharing));
+      await _tap(t, _row('Holidays'));
+      await _tap(t, _row('Google Calendar'));
+      expect(sharing.opened, [
+        Uri.parse('https://hicoach.app/account/holidays'),
+        Uri.parse('https://hicoach.app/account/calendar'),
+      ]);
+      expect(_at(app), Routes.studentAccount);
+    });
+
+    testPhone('"Your children" opens the app\'s own screen', (t) async {
+      final app = await _onAccount(t, _app());
+      await _tap(t, _row('Your children'));
+      expect(_at(app), Routes.studentChildren);
+      expect(find.text(_screen['intro'] as String), findsOneWidget);
+      // Back returns to Account.
+      await _tap(t, find.byTooltip('Back'));
+      expect(_at(app), Routes.studentAccount);
+    });
+  });
+
+  group('the WhatsApp number', () {
+    testPhone('is changed, and the row shows the new number', (t) async {
+      var line = '+65 9123 4567';
+      final app = await _onAccount(
+        t,
+        _app(
+          account: () => _account({
+            'whatsapp': {'label': 'WhatsApp', 'line': line},
+          }),
+          reply: (o) {
+            if (o.method != 'PATCH' || o.path != '/api/v1/me') return null;
+            line = '+65 8000 0001';
+            return jsonReply(200, {
+              'user': userJson(
+                sides: ['student'],
+                whatsappNumber: '+6580000001',
+              ),
+            });
+          },
+        ),
+      );
+      await _tap(t, _row('WhatsApp'));
+      expect(_at(app), Routes.studentNumber);
+      expect(find.textContaining('Your coach uses it'), findsOneWidget);
+      await t.enterText(find.byType(TextField), '8000 0001');
+      await _tap(t, find.text('Save'));
+      expect(app.requestsTo('PATCH', '/api/v1/me').single.data, {
+        'whatsapp_number': '8000 0001',
+      });
+      expect(_at(app), Routes.studentAccount);
+      expect(
+        find.descendant(
+          of: _row('WhatsApp'),
+          matching: find.text('+65 8000 0001'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('a refusal says why and keeps what was typed', (t) async {
+      final app = await _onAccount(
+        t,
+        _app(
+          reply: (o) => o.method == 'PATCH'
+              ? _refused(
+                  422,
+                  'invalid_number',
+                  "That doesn't look like a phone number.",
+                )
+              : null,
+        ),
+      );
+      await _tap(t, _row('WhatsApp'));
+      await t.enterText(find.byType(TextField), '12');
+      await _tap(t, find.text('Save'));
+      expect(
+        find.text("That doesn't look like a phone number."),
+        findsOneWidget,
+      );
+      expect(find.text('12'), findsOneWidget);
+      expect(_at(app), Routes.studentNumber);
+    });
+  });
+
+  group('"Your children"', () {
+    testPhone(
+      'shows Chloe, kept on the list, with Tom and "Add another parent"',
+      (t) async {
+        await _onChildren(t, _app());
+        for (final text in [
+          'Your children',
+          _screen['intro'] as String,
+          'Chloe',
+          '9 this year',
+          'Chloe has had a lesson or class booked, so Chloe stays on your list.',
+          'Parents: you and Tom Lee.',
+          'Remove Tom Lee as a parent',
+          'Add another parent',
+          'Makes a link to send to the other parent. They sign in, and can then '
+              "book for Chloe and see and change Chloe's lessons.",
+        ]) {
+          expect(find.text(text), findsWidgets, reason: text);
+        }
+        expect(find.text('Remove Chloe'), findsNothing);
+        // The form to change the name and year, filled in.
+        expect(
+          t.widget<TextField>(_nameField(_chloe)).controller!.text,
+          'Chloe',
+        );
+        expect(_inCard(_chloe, find.text('2017')), findsOneWidget);
+        // "Add a child", at the end.
+        expect(find.text('Add a child'), findsOneWidget);
+        expect(find.text("Child's name"), findsOneWidget);
+        expect(_button('Add child'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      },
+    );
+
+    testPhone(
+      'a child with an open link shows it, to copy or send on WhatsApp',
+      (t) async {
+        final sharing = FakeSharing();
+        await _onChildren(t, _app(sharing: sharing));
+        expect(
+          _inCard(
+            _ethan,
+            find.text(
+              'Send this link to the other parent. It works once, until Sat 19 Dec.',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          _inCard(_ethan, find.text('hicoach.app/parent/K7QM4-XP2RD')),
+          findsOneWidget,
+        );
+        expect(_inCard(_ethan, find.text('Add another parent')), findsNothing);
+        expect(_inCard(_ethan, find.text('Remove Ethan')), findsOneWidget);
+        await _tap(t, _inCard(_ethan, find.text('Copy')));
+        expect(sharing.copied, [_inviteUrl]);
+        expect(find.text('Link copied'), findsOneWidget);
+        await _tap(t, _inCard(_ethan, find.text('Send on WhatsApp')));
+        expect(sharing.opened.single.host, 'wa.me');
+        expect(
+          sharing.opened.single.toString(),
+          (_kid(_ethan)['invite'] as Map)['whatsapp_url'],
+        );
+      },
+    );
+
+    testPhone('Tom, as a second parent with his own link open, sees it', (
+      t,
+    ) async {
+      final invite = _kid(_ethan)['invite'];
+      await _onChildren(
+        t,
+        _app(
+          reply: (o) => o.method == 'GET' && o.path == _childrenPath
+              ? jsonReply(
+                  200,
+                  _screenWith([
+                    _kid(_chloe, {
+                      'parents_line': 'Parents: you and Lisa Moh.',
+                      'parents': [
+                        {
+                          'id': 'lisa',
+                          'name': 'Lisa Moh',
+                          'removable': false,
+                          'remove_label': null,
+                        },
+                      ],
+                      'add_parent': null,
+                      'invite': invite,
+                    }),
+                  ]),
+                )
+              : null,
+        ),
+      );
+      expect(find.text('Parents: you and Lisa Moh.'), findsOneWidget);
+      expect(find.textContaining('Remove Lisa'), findsNothing);
+      expect(find.text('Send on WhatsApp'), findsOneWidget);
+      expect(find.text('Add another parent'), findsNothing);
+    });
+
+    testPhone('a child with 4 parents says so, with no "Add another parent"', (
+      t,
+    ) async {
+      const full = 'Chloe already has 4 parents, the most a child can have.';
+      await _onChildren(
+        t,
+        _app(
+          reply: (o) => o.method == 'GET' && o.path == _childrenPath
+              ? jsonReply(
+                  200,
+                  _screenWith([
+                    _kid(_chloe, {'add_parent': null, 'full_line': full}),
+                  ]),
+                )
+              : null,
+        ),
+      );
+      expect(find.text(full), findsOneWidget);
+      expect(find.text('Add another parent'), findsNothing);
+    });
+
+    testPhone('with no child, says so and offers "Add a child"', (t) async {
+      await _onChildren(
+        t,
+        _app(
+          reply: (o) => o.method == 'GET' && o.path == _childrenPath
+              ? jsonReply(200, _screenWith([]))
+              : null,
+        ),
+      );
+      expect(find.text("You haven't added a child yet."), findsOneWidget);
+      expect(find.text('Add a child'), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+    });
+
+    testPhone('says when it could not load, and tries again', (t) async {
+      var fail = true;
+      await _onChildren(
+        t,
+        _app(
+          reply: (o) => o.path == _childrenPath && fail
+              ? errorReply(500, 'server_error')
+              : null,
+        ),
+      );
+      expect(find.text("Couldn't load your children."), findsOneWidget);
+      fail = false;
+      await _tap(t, find.text('Try again'));
+      expect(find.text('9 this year'), findsOneWidget);
+    });
+
+    testPhone('adds a child, shows the notice and the screen it answers with, '
+        'and the Account line is up to date on going back', (t) async {
+      var line = 'Chloe and Ethan';
+      final app = await _onChildren(
+        t,
+        _app(
+          account: () => _accountWith(line),
+          reply: (o) {
+            if (o.method != 'POST' || o.path != _childrenPath) return null;
+            line = 'Chloe, Ethan and Mia';
+            return jsonReply(201, {
+              'notice': 'Mia is added.',
+              'screen': _screenWith([..._kids, _mia]),
+            });
+          },
+        ),
+      );
+      final reads = app.requestsTo('GET', _childrenPath).length;
+      await t.enterText(_addName, 'Mia ');
+      await _pickYear(t, _years(), '2020');
+      await _tap(t, _button('Add child'));
+      expect(app.requestsTo('POST', _childrenPath).single.data, {
+        'name': 'Mia',
+        'birth_year': 2020,
+      });
+      expect(find.text('Mia is added.'), findsOneWidget);
+      expect(_card('mia'), findsOneWidget);
+      expect(find.text('6 this year'), findsOneWidget);
+      // Redrawn from the answer, with no second request.
+      expect(app.requestsTo('GET', _childrenPath), hasLength(reads));
+      // The form is empty again.
+      expect(t.widget<TextField>(_addName).controller!.text, isEmpty);
+      await _tap(t, find.byTooltip('Back'));
+      expect(
+        find.descendant(
+          of: _row('Your children'),
+          matching: find.text('Chloe, Ethan and Mia'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('changes a child\'s name and birth year', (t) async {
+      final app = await _onChildren(
+        t,
+        _app(
+          reply: (o) =>
+              o.method == 'PATCH' && o.path == '$_childrenPath/$_ethan'
+              ? jsonReply(200, {
+                  'notice': 'Ethan M is saved.',
+                  'screen': _screenWith([
+                    _kids.first,
+                    _kid(_ethan, {
+                      'name': 'Ethan M',
+                      'birth_year': 2018,
+                      'age_line': '8 this year',
+                    }),
+                  ]),
+                })
+              : null,
+        ),
+      );
+      await t.enterText(_nameField(_ethan), 'Ethan M');
+      await _pickYear(t, _years(_ethan), '2018');
+      await _tap(t, _inCard(_ethan, _button('Save')));
+      expect(app.requestsTo('PATCH', '$_childrenPath/$_ethan').single.data, {
+        'name': 'Ethan M',
+        'birth_year': 2018,
+      });
+      expect(find.text('Ethan M is saved.'), findsOneWidget);
+      expect(_inCard(_ethan, find.text('8 this year')), findsOneWidget);
+      expect(
+        t.widget<TextField>(_nameField(_ethan)).controller!.text,
+        'Ethan M',
+      );
+    });
+
+    testPhone('removes a child after asking, and "Keep it" changes nothing', (
+      t,
+    ) async {
+      final app = await _onChildren(
+        t,
+        _app(
+          reply: (o) =>
+              o.method == 'DELETE' && o.path == '$_childrenPath/$_ethan'
+              ? jsonReply(200, {
+                  'notice': 'Ethan is removed.',
+                  'screen': _screenWith([_kids.first]),
+                })
+              : null,
+        ),
+      );
+      await _tap(t, find.text('Remove Ethan'));
+      expect(find.text('Remove Ethan?'), findsOneWidget);
+      await _tap(t, find.text('Keep it'));
+      expect(app.requestsTo('DELETE', '$_childrenPath/$_ethan'), isEmpty);
+      expect(_card(_ethan), findsOneWidget);
+
+      await _tap(t, find.text('Remove Ethan'));
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Remove Ethan').last);
+      expect(app.requestsTo('DELETE', '$_childrenPath/$_ethan'), hasLength(1));
+      expect(find.text('Ethan is removed.'), findsOneWidget);
+      expect(_card(_ethan), findsNothing);
+      expect(_card(_chloe), findsOneWidget);
+    });
+
+    testPhone('removes Tom as a parent after asking', (t) async {
+      final app = await _onChildren(
+        t,
+        _app(
+          reply: (o) =>
+              o.method == 'DELETE' &&
+                  o.path == '$_childrenPath/$_chloe/parents/$_tom'
+              ? jsonReply(200, {
+                  'notice': 'Tom Lee is no longer a parent of Chloe.',
+                  'screen': _screenWith([
+                    _kid(_chloe, {'parents_line': null, 'parents': <Object>[]}),
+                    _kids.last,
+                  ]),
+                })
+              : null,
+        ),
+      );
+      await _tap(t, find.text('Remove Tom Lee as a parent'));
+      expect(find.text('Remove Tom Lee as a parent?'), findsOneWidget);
+      await _tap(
+        t,
+        find.widgetWithText(OutlinedButton, 'Remove Tom Lee as a parent').last,
+      );
+      expect(
+        app.requestsTo('DELETE', '$_childrenPath/$_chloe/parents/$_tom'),
+        hasLength(1),
+      );
+      expect(
+        find.text('Tom Lee is no longer a parent of Chloe.'),
+        findsOneWidget,
+      );
+      expect(find.text('Parents: you and Tom Lee.'), findsNothing);
+    });
+
+    testPhone('"Add another parent" shows the link it answers with', (t) async {
+      final invite = _kid(_ethan)['invite'];
+      final app = await _onChildren(
+        t,
+        _app(
+          reply: (o) =>
+              o.method == 'POST' &&
+                  o.path == '$_childrenPath/$_chloe/parent_link'
+              ? jsonReply(200, {
+                  'link': invite,
+                  'screen': _screenWith([
+                    _kid(_chloe, {'add_parent': null, 'invite': invite}),
+                    _kids.last,
+                  ]),
+                })
+              : null,
+        ),
+      );
+      await _tap(t, _inCard(_chloe, _button('Add another parent')));
+      expect(
+        app.requestsTo('POST', '$_childrenPath/$_chloe/parent_link'),
+        hasLength(1),
+      );
+      expect(_inCard(_chloe, find.text('Send on WhatsApp')), findsOneWidget);
+      expect(_inCard(_chloe, find.text('Add another parent')), findsNothing);
+    });
+
+    testPhone('a second tap while saving sends once', (t) async {
+      final answer = Completer<void>();
+      final app = await _onChildren(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _childrenPath
+              ? jsonReply(201, {
+                  'notice': 'Mia is added.',
+                  'screen': _screenWith([..._kids, _mia]),
+                })
+              : null,
+        ),
+      );
+      await t.enterText(_addName, 'Mia');
+      await _pickYear(t, _years(), '2020');
+      app.adapter.hold = answer.future;
+      await t.tap(_button('Add child'));
+      await t.pump();
+      await t.tap(_button('Add child'), warnIfMissed: false);
+      await t.tap(_inCard(_ethan, _button('Save')), warnIfMissed: false);
+      await t.pump();
+      answer.complete();
+      app.adapter.hold = null;
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', _childrenPath), hasLength(1));
+      expect(app.requestsTo('PATCH', '$_childrenPath/$_ethan'), isEmpty);
+    });
+
+    group('a refusal says the server\'s sentence, keeps what was typed and '
+        'changes nothing', () {
+      Future<void> refusedAdd(
+        WidgetTester t, {
+        required String typed,
+        required String? year,
+        required ResponseBody answer,
+        required String message,
+      }) async {
+        final app = await _onChildren(
+          t,
+          _app(
+            reply: (o) =>
+                o.method == 'POST' && o.path == _childrenPath ? answer : null,
+          ),
+        );
+        await t.enterText(_addName, typed);
+        if (year != null) await _pickYear(t, _years(), year);
+        await _tap(t, _button('Add child'));
+        expect(find.text(message), findsOneWidget);
+        expect(t.widget<TextField>(_addName).controller!.text, typed);
+        if (year != null) {
+          expect(
+            find.descendant(of: _years(), matching: find.text(year)),
+            findsOneWidget,
+          );
+        }
+        expect(_card(_chloe), findsOneWidget);
+        expect(_card(_ethan), findsOneWidget);
+        expect(app.requestsTo('GET', _childrenPath), hasLength(1));
+      }
+
+      testPhone('the same name twice', (t) async {
+        const said = 'You already have a child called Ethan.';
+        await refusedAdd(
+          t,
+          typed: 'Ethan',
+          year: '2019',
+          answer: _refused(422, 'child_twice', said),
+          message: said,
+        );
+      });
+
+      testPhone('no name', (t) async {
+        const said = "Type your child's name, up to 80 characters.";
+        await refusedAdd(
+          t,
+          typed: '',
+          year: '2019',
+          answer: _refused(422, 'child_name', said),
+          message: said,
+        );
+      });
+
+      testPhone('no birth year', (t) async {
+        const said = "Choose Mia's birth year.";
+        await refusedAdd(
+          t,
+          typed: 'Mia',
+          year: null,
+          answer: _refused(422, 'child_birth_year', said),
+          message: said,
+        );
+      });
+
+      testPhone('a child who has had lessons, under that child', (t) async {
+        const said =
+            "Ethan has had a lesson or class booked, so Ethan can't be removed.";
+        await _onChildren(
+          t,
+          _app(
+            reply: (o) => o.method == 'DELETE'
+                ? _refused(409, 'child_in_use', said)
+                : null,
+          ),
+        );
+        await _tap(t, find.text('Remove Ethan'));
+        await _tap(t, find.widgetWithText(OutlinedButton, 'Remove Ethan').last);
+        expect(_inCard(_ethan, find.text(said)), findsOneWidget);
+        expect(_card(_ethan), findsOneWidget);
+      });
+
+      testPhone('another family\'s child, keeping the name typed', (t) async {
+        const said = "That child isn't on your list.";
+        await _onChildren(
+          t,
+          _app(
+            reply: (o) =>
+                o.method == 'PATCH' ? _refused(404, 'not_found', said) : null,
+          ),
+        );
+        await t.enterText(_nameField(_ethan), 'Ethan M');
+        await _tap(t, _inCard(_ethan, _button('Save')));
+        expect(_inCard(_ethan, find.text(said)), findsOneWidget);
+        expect(
+          t.widget<TextField>(_nameField(_ethan)).controller!.text,
+          'Ethan M',
+        );
+        expect(_inCard(_ethan, find.text('Ethan')), findsOneWidget);
+      });
+
+      testPhone('a fifth parent', (t) async {
+        const said = 'Chloe already has 4 parents, the most a child can have.';
+        await _onChildren(
+          t,
+          _app(
+            reply: (o) => o.path.endsWith('/parent_link')
+                ? _refused(409, 'parent_limit', said)
+                : null,
+          ),
+        );
+        await _tap(t, _inCard(_chloe, _button('Add another parent')));
+        expect(_inCard(_chloe, find.text(said)), findsOneWidget);
+        expect(
+          _inCard(_chloe, find.text('Add another parent')),
+          findsOneWidget,
+        );
+      });
+
+      testPhone('a parent this login did not add', (t) async {
+        const said = 'Only the parent who sent the link can remove Tom Lee.';
+        await _onChildren(
+          t,
+          _app(
+            reply: (o) => o.method == 'DELETE'
+                ? _refused(409, 'parent_remove', said)
+                : null,
+          ),
+        );
+        await _tap(t, find.text('Remove Tom Lee as a parent'));
+        await _tap(
+          t,
+          find
+              .widgetWithText(OutlinedButton, 'Remove Tom Lee as a parent')
+              .last,
+        );
+        expect(_inCard(_chloe, find.text(said)), findsOneWidget);
+        expect(find.text('Parents: you and Tom Lee.'), findsOneWidget);
+      });
+    });
+
+    testPhone('fits large text', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = await _onAccount(t, _app());
+      expect(t.takeException(), isNull);
+      _router(app).push(Routes.studentChildren);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await t.ensureVisible(find.text('Remove Ethan'));
+      await _tap(t, find.text('Remove Ethan'));
+      expect(t.takeException(), isNull);
+    });
+  });
+
+  testWidgets('the number screen scrolls to Save with large text on a phone', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = await _onAccount(
+      t,
+      _app(
+        reply: (o) => o.method == 'PATCH'
+            ? _refused(
+                422,
+                'invalid_number',
+                'Type your WhatsApp number, like 9123 4567, or with its '
+                    'country code, like +60 12 345 6789.',
+              )
+            : null,
+      ),
+    );
+    _router(app).push(Routes.studentNumber);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '12');
+    await t.ensureVisible(find.text('Save'));
+    await _tap(t, find.text('Save'));
+    expect(t.takeException(), isNull);
+    expect(app.requestsTo('PATCH', '/api/v1/me'), hasLength(1));
+    // The whole sentence, not cut short.
+    final said = find.textContaining('like +60 12 345 6789.');
+    expect(said, findsOneWidget);
+    expect(t.renderObject<RenderParagraph>(said).didExceedMaxLines, isFalse);
+  });
+}

@@ -1711,6 +1711,17 @@ The app's Account tab and "Your children", their server part built 12 Dec 2026 (
 - The Account tab's rows, in the drawing's order: "Your children" with the children's names on one line ("Chloe and Ethan"); "Holidays" with the next holiday's dates as hicoach.app's holidays page writes them ("Sat 19 Dec – Sat 2 Jan"), or "No holidays set." (the drawing leaves the line empty); "Google Calendar" with "Connected to" and the Google account, "Access lost. Connect again" or "Not connected", and no row at all while Google Calendar is switched off on the server; "WhatsApp" with the number as shown, "+65 9123 4567".
 - Holidays and Google Calendar open hicoach.app's pages from the app until their own pieces (A9, 3 and 5).
 
+Their screens in the app, built 12 Dec 2026 (piece A9, 2; Recommended: Claude's choice, 12 Dec 2026, where the rules above, the API and the drawing are silent):
+
+- "Your children" is a screen of its own, opened from the Account tab's row, at the app's address `/my/account/children`. Each child is a card with the name and "9 this year", then the name and birth year to change with "Save" under them, as on hicoach.app's page. There is no separate Edit step, because the API gives no word for one.
+- Removing a child, or another parent, asks first in a sheet: "Remove Ethan?" with the API's label ("Remove Ethan") as the button and "Keep it" to go back. hicoach.app removes at once; the app asks because the button sits close to "Save".
+- The notice ("Ethan is added.") shows in the bar at the bottom of the screen, as the app's other notices do. A refusal shows in red under the child it is about, or under "Add a child", and stays until the next change or a pull to refresh.
+- The app checks nothing itself: an empty name or no birth year is sent, and the server's sentence comes back. Typing stops at the API's `name_max`.
+- The open link shows its address with "Copy" (which says "Link copied") and "Send on WhatsApp", as the coach's share sheet does.
+- The WhatsApp row opens the app's "Your WhatsApp number" screen, the one Settings uses, with the student's sentence about who sees the number. Saved, it says "WhatsApp number saved" and goes back to Account, which reads its rows again. With no number the row says "Add your number" (the API gives no line then); in practice the app asks for a number before anything else.
+- While the rows load or can't be read, the Account tab still shows the coach row and "Sign out", so a person can always sign out.
+- Coming back from hicoach.app's holidays or calendar page doesn't read the Account tab again; pulling it down does.
+
 Student holidays and skipped weeks (Joshua's answers of 9 Dec 2026, before piece 5 was built; the rules themselves are in "Recurring lessons": "Holiday periods" and "A skipped week"):
 
 - Group classes in a holiday (Decided): the holiday gives up the student's place in each group class inside its dates, so another student can take it. A member of a weekly class keeps their place in the weeks after the holiday. The coach is told once, with the lessons.

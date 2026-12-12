@@ -93,9 +93,9 @@ class LinkDropdown<T> extends StatelessWidget {
             for (final e in items.entries)
               DropdownMenuItem(value: e.key, child: Text(e.value)),
           ],
-          onChanged: (v) {
-            if (v != null) onChanged(v);
-          },
+          // A null value is a choice of its own ("Choose a year") when T
+          // allows it.
+          onChanged: (v) => onChanged(v as T),
         ),
       ],
     );
