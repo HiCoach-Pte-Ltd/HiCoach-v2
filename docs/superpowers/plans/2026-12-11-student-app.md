@@ -187,3 +187,10 @@ goes back to Joshua, with the website's page as the way out.
   answers the same request sent twice as the first, with one booking and one hold. A card, or a payment
   the bank wants approved, opens hicoach.app until A5. Not yet: the weekly request's own page in the
   app, and the app's booking screens.
+- 12 Dec 2026: A6's booking screens in the app, without the custom time: "Book" on a coach's card on
+  Home, the times (length, 4 weeks of days, Morning, Afternoon and Evening, taken starts that say why,
+  "Busy for you"), the details step (sport, class, who it's for with a new child, "Repeat every week",
+  the three rows with the place's suggestions and distance charge, the money line read again as the
+  request changes), the weekly question, sending and each refusal where it belongs. A card, a lesson
+  unpaid or a bank approval opens hicoach.app until A5. Choices are in the spec under "Simpler booking
+  screens". Next: the custom time in the app.

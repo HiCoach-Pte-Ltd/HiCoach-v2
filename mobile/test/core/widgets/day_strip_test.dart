@@ -29,6 +29,32 @@ void main() {
     expect(picked, [1]);
   });
 
+  testWidgets('a day off can say nothing under it, and why in its label', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    await t.pumpWidget(
+      wrap(
+        HcDayStrip(
+          days: const [
+            HcDayStripDay(
+              name: 'Tue',
+              date: '15',
+              label: 'Tue 15 Dec, no times',
+              off: true,
+              offNote: null,
+            ),
+          ],
+          selectedIndex: null,
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    expect(find.text('Day off'), findsNothing);
+    expect(find.bySemanticsLabel('Tue 15 Dec, no times'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('screen readers hear the date, today and day off', (t) async {
     final handle = t.ensureSemantics();
     await t.pumpWidget(

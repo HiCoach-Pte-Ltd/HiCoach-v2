@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -125,8 +127,8 @@ class _Band extends StatelessWidget {
   }
 }
 
-/// A coach, with the credit the student has left with them. Book and Message
-/// come with pieces A6 and A8 of the student app plan.
+/// A coach, with the credit the student has left with them, and Book. Message
+/// comes with piece A8 of the student app plan.
 class _Coach extends StatelessWidget {
   const _Coach(this.coach);
 
@@ -135,36 +137,46 @@ class _Coach extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return MergeSemantics(
-      child: Container(
-        padding: const EdgeInsets.all(HiCoachShape.space16),
-        decoration: BoxDecoration(
-          color: c.paper,
-          border: Border.all(color: c.line),
-          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-        ),
-        child: Row(
-          spacing: HiCoachShape.space12,
-          children: [
-            HcAvatar(name: coach.name, photoUrl: coach.photoUrl, size: 56),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    coach.name,
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+    return Container(
+      padding: const EdgeInsets.all(HiCoachShape.space16),
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space12,
+        children: [
+          MergeSemantics(
+            child: Row(
+              spacing: HiCoachShape.space12,
+              children: [
+                HcAvatar(name: coach.name, photoUrl: coach.photoUrl, size: 56),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        coach.name,
+                        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                      ),
+                      for (final line in coach.creditLines)
+                        Text(
+                          line,
+                          style: HiCoachText.label.copyWith(color: c.grey),
+                        ),
+                    ],
                   ),
-                  for (final line in coach.creditLines)
-                    Text(
-                      line,
-                      style: HiCoachText.label.copyWith(color: c.grey),
-                    ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          FilledButton(
+            onPressed: () => context.push(Routes.studentBook(coach.slug)),
+            child: Text('Book', semanticsLabel: 'Book ${coach.name}'),
+          ),
+        ],
       ),
     );
   }

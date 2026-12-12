@@ -99,10 +99,18 @@ class HcPlaceField extends ConsumerStatefulWidget {
     this.label = 'Place',
     this.withDetail = true,
     this.withRecent = true,
+    this.onPick,
   });
 
   final PlaceFieldController controller;
   final String label;
+
+  /// Takes the suggestion picked in [session] in place of saving it with
+  /// `POST /api/v1/places`, and answers the id the controller keeps for it
+  /// (a student's booking asks the coach's distance charge for its ticket).
+  /// Throws an [ApiError] to say why it isn't taken.
+  final Future<String> Function(PlaceSuggestion suggestion, String session)?
+  onPick;
 
   /// The "Court or meeting point" line under the box. Off for a place that
   /// is no lesson's, such as where the coach's trips start.
@@ -233,21 +241,29 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
       _note = null;
     });
     try {
-      final json = await ref
-          .read(apiClientProvider)
-          .post(
-            '/api/v1/places',
-            body: {
-              'google_place_id': suggestion.googlePlaceId,
-              'session': _session,
-            },
-          );
-      final saved = jsonMap(json, 'place');
-      _place.pick(
-        placeId: jsonString(saved, 'id'),
-        name: suggestion.name,
-        address: jsonOptString(saved, 'address') ?? suggestion.address,
-      );
+      if (widget.onPick case final onPick?) {
+        _place.pick(
+          placeId: await onPick(suggestion, _session),
+          name: suggestion.name,
+          address: suggestion.address,
+        );
+      } else {
+        final json = await ref
+            .read(apiClientProvider)
+            .post(
+              '/api/v1/places',
+              body: {
+                'google_place_id': suggestion.googlePlaceId,
+                'session': _session,
+              },
+            );
+        final saved = jsonMap(json, 'place');
+        _place.pick(
+          placeId: jsonString(saved, 'id'),
+          name: suggestion.name,
+          address: jsonOptString(saved, 'address') ?? suggestion.address,
+        );
+      }
       if (!mounted) return;
       setState(() {
         _suggestions = const [];

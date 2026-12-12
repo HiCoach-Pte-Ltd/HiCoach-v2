@@ -1859,6 +1859,21 @@ The phone app's booking (the server's part built 12 Dec 2026; Recommended: Claud
 - The details step's heading: one lesson is "Wed 16 Dec, 7:30 pm" with "1 h of tennis with Daniel, S$80", as drawn; several are "3 lessons" with "1 h of tennis with Daniel, S$80 each"; a group class says "a group class of up to 4" in place of the price.
 - The weekly question for several times: "Make these weekly lessons?", one line for each time ("Every Wednesday, 7:30 to 8:30 pm, with Daniel, at S$80 a lesson."), the cancelling line once, and "Just these lessons". A group class's lines leave out the price. A custom time isn't asked, as it is never weekly.
 
+The phone app's booking screens (built 12 Dec 2026, without the custom time; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
+
+- "Book" is a button on each coach's card on Home. The screen's header is the coach's photo, "Book Daniel Reyes" and the price lines.
+- The custom time isn't on the screens yet, and there is no button for it. It comes in the next pull request.
+- Two steps, as drawn: the times, then the details. Who it's for, "Repeat every week", the sport and the class size are on the details step, where the drawing puts "Who is it for?" and the repeat switch. Back on the details step returns to the times with the starts still picked.
+- The days are the next 4 weeks in rows of seven, as on hicoach.app, rather than one week with arrows. A day with no free start is greyed and can't be tapped.
+- Three starts to a row (the drawing has four), so "Busy for you" and "Chosen" fit under a start on a small phone and with large text. A start that overlaps one already picked, or any start once `max_times` are picked, is greyed, not crossed out; only a start the coach isn't free for is crossed out.
+- The starts picked are listed above "Next", with the price lines for the length.
+- The three rows open in place, one at a time, rather than as sheets. "A new child" is a word in the "Who is it for?" choice, not an icon. Its birth year is a list that starts at "Choose a year". A choice of two to four is a row of buttons; more is a list.
+- The first sport is picked to start with, and the class size starts at the first the server sends.
+- If the price can't be loaded, the line says "Couldn't load the price." with "Try again", and the button to send waits until it loads.
+- Closing the weekly question without an answer sends nothing.
+- After sending: the server's sentence shows at the bottom of the screen, and the app opens Lessons, then the lesson's page when the answer names one lesson.
+- A refusal that needs a card, or a lesson paid, and a bank that wants to approve the hold, open hicoach.app straight away. When the screen says a card is needed, it is read again when the student comes back to the app, and pulling down reads it again.
+
 ### Simpler student screens, 11 Dec 2026
 
 Joshua agreed the same day to the same style on the other student screens (Decided, 11 Dec 2026). Three rules: show only what is needed for the next tap; put what is optional behind a row that opens; keep explanations to one short line, and only about money or cancelling.

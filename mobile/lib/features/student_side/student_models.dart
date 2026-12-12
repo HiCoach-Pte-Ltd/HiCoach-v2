@@ -91,10 +91,13 @@ class StudentHome {
 
 class StudentCoach {
   StudentCoach.fromJson(Map<String, dynamic> j)
-    : name = jsonString(j, 'name'),
+    : slug = jsonString(j, 'slug'),
+      name = jsonString(j, 'name'),
       photoUrl = jsonOptString(j, 'photo_url'),
       creditLines = jsonStrings(j, 'credit_lines');
 
+  /// Their address, which opens their booking screen.
+  final String slug;
   final String name;
   final String? photoUrl;
 

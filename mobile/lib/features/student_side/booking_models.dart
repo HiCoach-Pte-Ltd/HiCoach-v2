@@ -1,0 +1,327 @@
+import '../../core/models/json_fields.dart';
+
+// What /api/v1/student/coaches/:slug/booking answers (docs/api/README.md,
+// "Booking"). Every word and amount is the backend's and is shown as it is.
+
+/// A value to send and the words for it: a sport, a class size, who books
+/// the court.
+typedef BookingChoice = ({String value, String label});
+
+BookingChoice _choice(Map<String, dynamic> j, String key) =>
+    (value: jsonString(j, key), label: jsonString(j, 'label'));
+
+/// The booking screen for one coach at one length.
+class BookingScreen {
+  BookingScreen.fromJson(Map<String, dynamic> j)
+    : coachName = jsonString(jsonMap(j, 'coach'), 'name'),
+      coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
+      priceLines = jsonStrings(j, 'price_lines'),
+      state = jsonString(j, 'state'),
+      stateLine = jsonOptString(j, 'state_line'),
+      webLabel = jsonOptString(j, 'web_label'),
+      webUrl = jsonOptString(j, 'web_url'),
+      lengthLabel = jsonString(j, 'length_label'),
+      lengths = jsonList(
+        j,
+        'lengths',
+        (l) => (
+          minutes: jsonInt(l, 'minutes'),
+          label: jsonString(l, 'label'),
+          current: jsonBool(l, 'current'),
+        ),
+      ),
+      lengthPriceLines = jsonStrings(j, 'length_price_lines'),
+      days = jsonList(j, 'days', BookingDay.fromJson),
+      noneLine = jsonOptString(j, 'none_line'),
+      busyLabel = jsonString(j, 'busy_label'),
+      busyLine = jsonOptString(j, 'busy_line'),
+      maxTimes = jsonInt(j, 'max_times'),
+      sports = jsonList(j, 'sports', (s) => _choice(s, 'id')),
+      classLabel = jsonOptString(j, 'class_label'),
+      classChoices = jsonList(j, 'class_choices', (s) => _choice(s, 'value')),
+      classLines = jsonStrings(j, 'class_lines'),
+      whoLabel = jsonString(j, 'who_label'),
+      people = jsonList(
+        j,
+        'people',
+        (p) => (value: jsonString(p, 'id'), label: jsonString(p, 'name')),
+      ),
+      newChild = NewChildField.fromJson(jsonMap(j, 'new_child')),
+      repeatLabel = jsonString(j, 'repeat_label'),
+      placeRow = jsonString(jsonMap(j, 'rows'), 'place'),
+      courtRow = jsonString(jsonMap(j, 'rows'), 'court'),
+      noteRow = jsonString(jsonMap(j, 'rows'), 'note'),
+      place = PlaceRow.fromJson(jsonMap(j, 'place')),
+      courtUnset = jsonString(jsonMap(j, 'court'), 'unset'),
+      courtQuestion = jsonString(jsonMap(j, 'court'), 'question'),
+      courtChoices = jsonList(
+        jsonMap(j, 'court'),
+        'choices',
+        (c) => _choice(c, 'value'),
+      ),
+      noteUnset = jsonString(jsonMap(j, 'note'), 'unset'),
+      noteLabel = jsonString(jsonMap(j, 'note'), 'label'),
+      noteMax = jsonInt(jsonMap(j, 'note'), 'max'),
+      moneyLine = jsonString(j, 'money_line'),
+      button = jsonString(j, 'button');
+
+  final String coachName;
+  final String? coachPhotoUrl;
+
+  /// "Tennis · S$80 an hour".
+  final List<String> priceLines;
+
+  /// `open`, or `closed`, `stopped`, `owes` or `card`: then [stateLine]
+  /// stands in place of the form.
+  final String state;
+  final String? stateLine;
+
+  /// For `owes` and `card`: hicoach.app's card page, until the app has one.
+  final String? webLabel;
+  final String? webUrl;
+
+  bool get open => state == 'open';
+
+  final String lengthLabel;
+  final List<({int minutes, String label, bool current})> lengths;
+
+  /// "1 h 30 min, S$120", one for each sport.
+  final List<String> lengthPriceLines;
+
+  /// The next 4 weeks.
+  final List<BookingDay> days;
+
+  /// No free start at this length.
+  final String? noneLine;
+
+  /// "Busy for you", under a start the login's calendar has something at.
+  final String busyLabel;
+  final String? busyLine;
+  final int maxTimes;
+
+  /// Empty unless the coach teaches several: then one is sent as `sport_id`.
+  final List<BookingChoice> sports;
+  final String? classLabel;
+
+  /// Sent as `class_size`; empty without group class rates.
+  final List<BookingChoice> classChoices;
+  final List<String> classLines;
+
+  final String whoLabel;
+
+  /// Sent as `learner_id`: `""` for the login, a child's id, or [newChildId].
+  final List<BookingChoice> people;
+  static const newChildId = 'new';
+  final NewChildField newChild;
+  final String repeatLabel;
+
+  /// The names of the three rows: "Place", "Court booking", "Note".
+  final String placeRow;
+  final String courtRow;
+  final String noteRow;
+  final PlaceRow place;
+
+  /// "Not sure yet".
+  final String courtUnset;
+  final String courtQuestion;
+  final List<BookingChoice> courtChoices;
+
+  /// "Add".
+  final String noteUnset;
+  final String noteLabel;
+  final int noteMax;
+
+  /// The general one, before a start is picked.
+  final String moneyLine;
+
+  /// "Ask Daniel".
+  final String button;
+}
+
+class BookingDay {
+  BookingDay.fromJson(Map<String, dynamic> j)
+    : name = jsonString(j, 'name'),
+      number = jsonString(j, 'number'),
+      label = jsonString(j, 'label'),
+      free = jsonBool(j, 'free'),
+      parts = jsonList(
+        j,
+        'parts',
+        (p) => (
+          name: jsonString(p, 'name'),
+          starts: jsonList(p, 'starts', BookingStart.fromJson),
+        ),
+      );
+
+  /// "Sun", "13", "Sun 13 Dec".
+  final String name;
+  final String number;
+  final String label;
+
+  /// Whether any start can be picked.
+  final bool free;
+
+  /// "Morning", "Afternoon", "Evening".
+  final List<({String name, List<BookingStart> starts})> parts;
+}
+
+class BookingStart {
+  BookingStart.fromJson(Map<String, dynamic> j)
+    : label = jsonString(j, 'label'),
+      startsAt = jsonString(j, 'starts_at'),
+      from = jsonInstant(j, 'starts_at'),
+      to = jsonInstant(j, 'ends_at'),
+      free = jsonBool(j, 'free'),
+      span = jsonString(j, 'span'),
+      takenLine = jsonOptString(j, 'taken_line'),
+      busy = jsonBool(j, 'busy');
+
+  /// "7:00 am".
+  final String label;
+
+  /// Sent in `times`, exactly as given.
+  final String startsAt;
+  final DateTime from;
+  final DateTime to;
+  final bool free;
+
+  /// "Sun 13 Dec, 7:00 to 8:00 am": listed once picked.
+  final String span;
+
+  /// "Daniel isn't free 7:30 to 8:30 am.", said when a taken start is tapped.
+  final String? takenLine;
+  final bool busy;
+
+  /// The two lessons would overlap, so both can't be asked for.
+  bool overlaps(BookingStart other) =>
+      from.isBefore(other.to) && other.from.isBefore(to);
+}
+
+class NewChildField {
+  NewChildField.fromJson(Map<String, dynamic> j)
+    : nameLabel = jsonString(j, 'name_label'),
+      nameMax = jsonInt(j, 'name_max'),
+      yearLabel = jsonString(j, 'year_label'),
+      years = switch (j['years']) {
+        final List<dynamic> v when v.every((y) => y is int) => v.cast<int>(),
+        final v => throw FormatException('"years" must be whole numbers: $v'),
+      };
+
+  final String nameLabel;
+  final int nameMax;
+  final String yearLabel;
+  final List<int> years;
+}
+
+/// The "Place" row's words and limits.
+class PlaceRow {
+  PlaceRow.fromJson(Map<String, dynamic> j)
+    : unset = jsonString(j, 'unset'),
+      needed = jsonString(j, 'needed'),
+      label = jsonString(j, 'label'),
+      hint = jsonString(j, 'hint'),
+      search = jsonBool(j, 'search'),
+      chargeHint = jsonOptString(j, 'charge_hint'),
+      max = jsonInt(j, 'max'),
+      detailLabel = jsonString(j, 'detail_label'),
+      detailMax = jsonInt(j, 'detail_max');
+
+  /// "Agree with Daniel".
+  final String unset;
+
+  /// "Needed for a class": the row's words while a group class is picked.
+  final String needed;
+  final String label;
+  final String hint;
+
+  /// Picked from Google's suggestions; otherwise typed as `location_name`.
+  final bool search;
+  final String? chargeHint;
+  final int max;
+  final String detailLabel;
+  final int detailMax;
+}
+
+/// The details step for the request as it stands.
+class BookingDetails {
+  BookingDetails.fromJson(Map<String, dynamic> j)
+    : moneyLine = jsonString(j, 'money_line'),
+      title = jsonOptString(j, 'title'),
+      line = jsonOptString(j, 'line'),
+      weekly = switch (jsonOptMap(j, 'weekly')) {
+        final w? => (
+          question: jsonString(w, 'question'),
+          lines: jsonStrings(w, 'lines'),
+          yesLabel: jsonString(w, 'yes_label'),
+          noLabel: jsonString(w, 'no_label'),
+        ),
+        null => null,
+      };
+
+  /// "S$80 is held on your card, not taken. Free to cancel until 24 hours
+  /// before."
+  final String moneyLine;
+
+  /// "Wed 16 Dec, 7:00 am" and "1 h of tennis with Daniel, S$80"; null while
+  /// the request would be refused.
+  final String? title;
+  final String? line;
+
+  /// Asked before sending while "Repeat every week" is off.
+  final ({
+    String question,
+    List<String> lines,
+    String yesLabel,
+    String noLabel,
+  })?
+  weekly;
+}
+
+/// The place picked from the suggestions, with the coach's distance charge.
+class PickedPlace {
+  PickedPlace.fromJson(
+    Map<String, dynamic> j, {
+    required this.ticket,
+    required this.session,
+  }) : name = jsonString(j, 'name'),
+       address = jsonOptString(j, 'address'),
+       chargeCents = jsonInt(j, 'charge_cents'),
+       chargeLine = jsonOptString(j, 'charge_line');
+
+  final String ticket;
+
+  /// The search it was picked in, sent as `place_session`.
+  final String session;
+  final String name;
+  final String? address;
+
+  /// Sent back as `place_charge_cents`; never shown or added up here.
+  final int chargeCents;
+  final String? chargeLine;
+}
+
+/// What sending answers.
+class BookingSent {
+  BookingSent.fromJson(Map<String, dynamic> j)
+    : notice = jsonString(j, 'notice'),
+      lessonId = switch (jsonOptMap(j, 'lesson')) {
+        final lesson? => jsonString(lesson, 'id'),
+        null => null,
+      },
+      approve = switch (jsonOptMap(j, 'approve')) {
+        final a? => (
+          line: jsonString(a, 'line'),
+          webUrl: jsonString(a, 'web_url'),
+        ),
+        null => null,
+      };
+
+  /// "Daniel has your request. You'll be told when Daniel answers."
+  final String notice;
+
+  /// The lesson's page to open, when one lesson was asked for; else Lessons.
+  final String? lessonId;
+
+  /// The bank wants to approve the hold: hicoach.app's page for it.
+  final ({String line, String webUrl})? approve;
+}

@@ -29,7 +29,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
 | Slice 5: packages and credits | Mostly built | PayNow; auto-renew (on a branch); buying from the booking page; a coach who leaves |
 | Slice 6: coach set-up | Built | The six coach tags, with slice 11 |
-| Slice 7: student and parent core | Website built; app being built | The student app's pieces A5 to A10, then links that open the app |
+| Slice 7: student and parent core | Website built; app being built. Booking in the app built 12 Dec, without the custom time | The custom time in the app; the student app's pieces A5 and A7 to A10, then links that open the app |
 | Slice 8: notifications | Part built | Built: the pop-up inside the app, urgent reminders by email, price rises by email. Left: everything that reaches a closed phone |
 | Slice 9: calendars | Google built | Apple Calendar through the phone |
 | Slice 10: chat | Built for coaches and on hicoach.app | The student's chat in the app (A8) |
@@ -131,6 +131,7 @@ Smaller, found while building:
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
+- The app's booking screens, 12 Dec 2026: where the spec and the drawings are silent (who it's for and the repeat switch on the details step, the 4 weeks of days in rows of seven, three starts to a row, greyed starts for overlaps and the most allowed, the rows opening in place, "A new child" as a word, the first sport picked to start with, the price that can't load holding the send button, after sending opening Lessons then the lesson, a card or a bank approval opening hicoach.app at once; the custom time comes in the next pull request), Claude chose; each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "Simpler booking screens".
 - The app's booking API, 12 Dec 2026: where the spec is silent (the same request sent twice is answered as the first, a card is added on hicoach.app until the app's card screens, the heading of several lessons, and the weekly question for several times), Claude chose; each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "Simpler booking screens".
 
 - The booking page's money line, 12 Dec 2026: where the spec is silent (several lessons added up, credit paying for the earliest first, weekly saying only the cancelling, a class naming the most a place costs, the line before a start is picked), Claude chose; each is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "Simpler booking screens".
