@@ -257,7 +257,7 @@ What you should see: "If Claude gave you download addresses: paste all the lines
 
 **8.2** Paste all the lines Claude gave you. They don't show. Press Enter until it moves on.
 
-What you should see: "Got 4 line(s)", with your own number, then one line for each part: "Part 1 of 3 arrived and matches its fingerprint."
+What you should see: "Line 1 received" for each line as it lands, then "Got 4 address(es)", with your own number, then one line for each part: "Part 1 of 3 arrived and matches its fingerprint." The script takes each address out of what was pasted and drops anything else, so a stray key does no harm. If the end of an address is missing it stops and says so before Amazon is asked for anything.
 
 **8.3** Wait. Keep the window open.
 
@@ -266,6 +266,7 @@ What you should see: "Cloud SQL is loading it. A big copy can take an hour." Pre
 **Stop if** a line starts `STOPPED:`. It says what to do. Send Claude that one line and nothing else on the screen. The line holds only the kind of error. Google keeps Cloud SQL's full message inside the project, where it can quote a row; who can read it is in `docs/deploy/rehearsal.md`, "Loading a copy of v1".
 
 - If it says the addresses ran out, ask Claude for new ones.
+- If it says an address changed on the way, copy the lines again with the copy button and run `load` again. On 12 Dec 2026 the first real try stopped this way with Amazon's 403: the addresses worked from Claude's side, and the paste, which doesn't show, had not arrived whole.
 - If it says Cloud SQL couldn't load the file, the copy may be half filled. Don't use it. Running `load` again empties it and starts over.
 - If it says Cloud SQL is still loading from an earlier load, or the window closed while it was loading, wait 10 minutes and run `load` again.
 

@@ -491,13 +491,31 @@ download() {
     gcloud storage cp - "$2" --quiet 2> /dev/null
 }
 
+# The download addresses out of what was pasted, into PICKED. The paste doesn't show, so a stray key
+# or a cut-off copy can't be seen: each address is taken from "https://" up to the 64 characters of
+# its signature, and anything before, between or after is dropped. An address whose end is missing
+# stops the load here, with which one, before Amazon is asked for anything.
+pick_addresses() {
+  local text started amp='&'
+  # "&amp;" is how some copies write "&". The plain "&" is kept in a variable because bash reads a
+  # bare one in a replacement as "what was matched".
+  text=${1//&amp;/"$amp"}
+  PICKED=()
+  mapfile -t PICKED < <(grep -oE 'https://[A-Za-z0-9.-]+/[A-Za-z0-9._/-]+\?[A-Za-z0-9%&=._-]*X-Amz-Signature=[0-9a-f]{64}' <<< "$text" || true)
+  started=$(grep -o 'https://' <<< "$text" | wc -l || true)
+  [ "$started" -gt 0 ] ||
+    halt "What was pasted holds no download address (https://...). Nothing was done. Copy the lines Claude gave you with the copy button and run load again."
+  [ "${#PICKED[@]}" -eq "$started" ] ||
+    halt "$started address(es) were pasted but only ${#PICKED[@]} came through whole: the end of one is missing or changed. Nothing was done. Copy the lines again with the copy button and run load again."
+}
+
 # The encrypted file arrives in parts, each with its own one-hour download address, and a small
 # status file that lists every part's size and fingerprint (sha256). The lines read from it:
 #   exit <step> <code>              every code must be 0: the copy finished cleanly on AWS
 #   part <file name> <bytes> <sha256>
 # Any other line is ignored. Every part is checked against its line before anything is opened.
 fetch_parts() {
-  local address path name status_address="" entry bytes sum got number=0
+  local address path name status_address="" entry bytes sum got number=0 code why
   local -A part_address=()
   local -a listed=()
   for address in "$@"; do
@@ -510,9 +528,21 @@ fetch_parts() {
   done
   [ -n "$status_address" ] || halt "The address of status.txt is missing. Paste every line Claude gave you."
 
-  curl --fail --silent --show-error --proto '=https' --tlsv1.2 --max-filesize 100000 \
-    "$status_address" -o "$WORK/status.txt" ||
-    halt "Couldn't download the status file. The addresses work for one hour: ask Claude for new ones."
+  # Without --fail, so Amazon's reason for a refusal can be read: the name of the error, never data.
+  code=$(curl --silent --show-error --proto '=https' --tlsv1.2 --max-filesize 100000 \
+    -o "$WORK/status.txt" -w '%{http_code}' "$status_address") || code=000
+  if [ "$code" != 200 ]; then
+    why=$(grep -oE '<Code>[A-Za-z]+</Code>' "$WORK/status.txt" 2> /dev/null | head -1 | sed 's/<[^>]*>//g' || true)
+    rm -f "$WORK/status.txt"
+    case "$why" in
+      SignatureDoesNotMatch)
+        halt "Amazon says an address changed on the way here: a character was added or went missing in the paste. Nothing was done. Copy the lines again with the copy button and run load again." ;;
+      AccessDenied | ExpiredToken)
+        halt "Amazon refused the status file: the addresses have most likely run out (they work for one hour). Nothing was done. Ask Claude for new ones." ;;
+      *)
+        halt "Couldn't download the status file (Amazon answered ${code}${why:+, $why}). Nothing was done. Send Claude this line." ;;
+    esac
+  fi
   grep -q '^exit ' "$WORK/status.txt" || halt "The status file doesn't say how the copy ended. Tell Claude."
   if grep '^exit ' "$WORK/status.txt" | grep -qv ' 0$'; then
     halt "The status file says the copy did not finish cleanly on AWS. Nothing was loaded. Tell Claude."
@@ -603,7 +633,7 @@ load_copy() {
   need_running
   secret_exists rehearsal-copy-private-key || halt "There is no key pair yet. Run: bash rehearsal.sh setup"
   local plain="gs://$BUCKET/decrypted/v1.sql.gz" by_hand="gs://$BUCKET/incoming/v1.dump.gpg"
-  local line part size=0 started=$SECONDS operation ended problem
+  local line part size=0 started=$SECONDS operation ended problem pasted="" lines=0
   local -a addresses=()
   PARTS=()
   work_folder
@@ -619,12 +649,17 @@ load_copy() {
   while IFS= read -r -s line; do
     line=${line//[[:space:]]/}
     [ -n "$line" ] || break
-    addresses+=("$line")
+    pasted+=$line
+    lines=$((lines + 1))
+    say "  Line $lines received. Press Enter once more if this was the last one."
   done
-  if [ "${#addresses[@]}" -gt 0 ]; then
-    say "Got ${#addresses[@]} line(s). Copying the encrypted parts into the private bucket..."
+  if [ -n "$pasted" ]; then
+    pick_addresses "$pasted"
+    unset pasted
+    addresses=("${PICKED[@]}")
+    say "Got ${#addresses[@]} address(es). Copying the encrypted parts into the private bucket..."
     fetch_parts "${addresses[@]}"
-    unset addresses
+    unset addresses PICKED
   else
     [ -n "$(object_size "$by_hand")" ] || halt "There is no encrypted file in the bucket. Nothing was loaded."
     PARTS=("$by_hand")
