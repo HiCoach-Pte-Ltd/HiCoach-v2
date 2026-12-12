@@ -52,6 +52,10 @@ Rails.application.routes.draw do
         resources :weekly_requests, only: :show, format: false do
           post :take_back, on: :member
         end
+        # A lesson the coach sent, by its link's code, and declining it (Api::V1::Student::LessonLinksController).
+        resources :lesson_links, only: :show, param: :code, format: false do
+          post :decline, on: :member
+        end
         # Booking a coach by their address, as on hicoach.app/daniel-reyes (Api::V1::Student::BookingsController).
         resources :coaches, only: [], param: :slug, format: false do
           resource :booking, only: %i[show create], format: false do

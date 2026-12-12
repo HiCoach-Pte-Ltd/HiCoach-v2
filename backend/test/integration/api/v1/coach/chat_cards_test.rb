@@ -81,6 +81,12 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "closed", "No longer open" ], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
   end
 
+  test "a card the student declined says so to both sides" do
+    post_at("/lesson_card", **lesson_form)
+    LessonLinks::Decline.new(LessonLink.sole, users(:lisa), now: t(NOW)).call
+    assert_equal [ "closed", "Declined" ], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
+  end
+
   test "a card whose lesson was deleted stays, closed" do
     post_at("/lesson_card", **lesson_form)
     @chat.messages.sole.update_columns(lesson_link_id: nil)

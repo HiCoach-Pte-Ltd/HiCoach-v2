@@ -1,0 +1,21 @@
+<% content_for :title, "#{@page.decline_question} · HiCoach" %>
+
+<section class="web-card">
+  <div class="web-coach">
+    <%= render "web/shared/avatar", photo: @page.coach_photo_url, name: @page.coach_name %>
+    <span class="web-coach-name"><%= @page.coach_name %></span>
+  </div>
+
+  <h1 class="web-title"><%= @page.decline_question %></h1>
+  <p class="web-intro"><%= @page.decline_summary %></p>
+  <p class="web-intro"><%= @page.decline_line %></p>
+
+  <% if current_user %>
+    <%= form_with url: @page.decline_path, method: :post, class: "web-form" do %>
+      <button type="submit" class="web-button web-button-danger"><%= LessonLinks::Page::DECLINE_BUTTON %></button>
+    <% end %>
+  <% else %>
+    <%= render "web/shared/sign_in", heading: @page.decline_sign_in_heading, return_to: request.path %>
+  <% end %>
+  <a class="web-keep" href="/l/<%= @link.display_code %>"><%= LessonLinks::Page::KEEP_BUTTON %></a>
+</section>

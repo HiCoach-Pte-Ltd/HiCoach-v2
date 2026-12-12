@@ -234,6 +234,8 @@ module LessonLinks
 
     def decline_path = "/l/#{@link.display_code}/decline"
     def decline_question = "Decline this #{noun}?"
+    # Which lesson, on the page that asks: "Chloe's serve with Daniel Reyes, Wed 16 Dec, 8:00 am."
+    def decline_summary = "#{heading}, #{when_line}."
     def decline_sign_in_heading = "Sign in to decline"
 
     # Under the question: it can't be undone, and what follows.
@@ -263,6 +265,7 @@ module LessonLinks
 
     # The one who declined it, the coach who sent it, or anyone else (who learns no more than that it closed).
     def declined_title
+      return unless state == :declined
       return "You declined this #{noun}" if declined_by_viewer?
       return "#{Copy.first_name(@lesson.cancellation.cancelled_by&.name)} declined this #{noun}" if @user && @user.id == @coach.user_id
 
@@ -270,6 +273,7 @@ module LessonLinks
     end
 
     def declined_intro
+      return unless state == :declined
       return "Nothing is charged. If another time suits you better, message #{coach_first_name}." if declined_by_viewer?
       return "You can send a new lesson for another time." if @user && @user.id == @coach.user_id
 

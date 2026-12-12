@@ -1,0 +1,41 @@
+{
+  "code": "K7QM4-XP2RD",
+  "state": "waiting",
+  "weekly": false,
+  "title": "Chloe's serve with Daniel Reyes",
+  "when": "Wed 16 Dec, 8:00 am",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "lines": [
+    "Others can still book this time until you accept."
+  ],
+  "rows": [
+    { "label": "When", "value": "Wed 16 Dec, 8:00 am", "maps_url": null },
+    { "label": "Length", "value": "1 h", "maps_url": null },
+    { "label": "Place", "value": "Condo court, East Coast", "maps_url": null },
+    { "label": "Court", "value": "You book the court", "maps_url": null },
+    { "label": "For", "value": "Chloe", "maps_url": null },
+    { "label": "Price", "value": "S$80", "maps_url": null }
+  ],
+  "notes": [
+    { "label": "From Daniel", "text": "Bring water." }
+  ],
+  "payment_line": null,
+  "buttons": {
+    "accept": "Accept",
+    "decline": "Decline",
+    "message": "Message Daniel"
+  },
+  "decline": {
+    "question": "Decline this lesson?",
+    "line": "You can't undo this. Nothing is charged, and Daniel is told.",
+    "button": "Decline",
+    "keep": "Keep it"
+  },
+  "web_url": "https://hicoach.app/l/K7QM4-XP2RD"
+}
