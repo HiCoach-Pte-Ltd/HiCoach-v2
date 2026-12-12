@@ -21,8 +21,9 @@ made-up data in the meantime (`docs/superpowers/plans/2026-12-12-v1-import.md`).
    locked with a key only Google Cloud can open and put in a private Google Cloud bucket.
 2. It is loaded into a new, private database on Google Cloud that only the import can read.
 3. The import writes into a separate "rehearsal" copy of v2 that has no keys for email, payments or
-   calendars and no way out to the internet, so it cannot reach anyone. Every email address and phone
-   number is to be replaced with a made-up one straight after the import (not built yet).
+   calendars and no way out to the internet, so it cannot reach anyone. Every email address is
+   replaced with a made-up one and every phone number is blanked by the import itself, in the same
+   step that writes the rows (built 12 Dec 2026, not yet run on Google Cloud).
 4. Only Joshua can open the rehearsal site. The test site with the sample people stays as it is and
    never holds real data.
 5. Cost: about US$15 to US$25 a month while it exists. It is deleted after cutover.
@@ -117,11 +118,32 @@ of them. Each line below was checked in v2's code on 12 Dec 2026; the file and l
 | Anything else on the internet | The site's network has no way out. It reaches its database and nothing else. A rehearsal step that needs Airwallex's test system needs that opened first, as a change to the set-up script. |
 | The import itself | It is built so that it cannot queue a job, send mail or call a payment service, and a test fails if it ever does. |
 
-One more safeguard, on top of the switches: straight after each import, every email address in the
-rehearsal v2 is replaced with a made-up one that cannot receive mail (ending `.invalid`), and every
-phone number is blanked. If a key were ever added by mistake, there would still be nobody real to
-reach. Joshua's own v1 account is left as it is, so he can check that an existing login still works.
-This step is not built yet. No import is run on a real copy before it is.
+One more safeguard, on top of the switches: every email address in the rehearsal v2 is replaced with a
+made-up one that cannot receive mail (ending `.invalid`), and every phone number is blanked. If a key
+were ever added by mistake, there would still be nobody real to reach. Joshua's own v1 account is left
+as it is, so he can check that an existing login still works.
+
+Built 12 Dec 2026, and not yet run on Google Cloud. How it is run, what it prints, when it refuses and
+what becomes of each column are in `docs/deploy/rehearsal.md`, "The import replaces every contact". In
+short:
+
+- This page first said "straight after each import". It is built closer than that. The import does the
+  replacing itself, as its last step, in the same database transaction that writes the rows. The
+  rehearsal v2 never holds a real address, not even between two commands.
+- It happens only where the site names its own database in `HICOACH_REHEARSAL_DATABASE`, which only the
+  rehearsal site is given. It refuses the test site, any place where payments are live, a database
+  with no import, and any deployed database whose name does not have "rehearsal" in it. The live v2 is imported without it, and nothing can run it there afterwards.
+- The addresses to keep are given when the import is run (`V1_KEEP_EMAILS`), from a secret: at most 5,
+  never written in the repository and never printed. A kept login keeps its email, name and WhatsApp
+  number.
+- It goes further than email and phone. The references that would let v2 place a hold on a person's
+  saved card, send a payout to a coach's bank account or open a person's Google Calendar are replaced
+  too, for everyone. With live Airwallex keys added by mistake, a rehearsal could otherwise hold a real
+  card for a moved lesson.
+- It leaves what people typed: chat messages, notes, names. Someone may have typed a number or an
+  address there. v2 never sends to anything inside such text.
+- A test fails when v2's database gains a column that could hold a contact and nobody has decided what
+  a rehearsal does with it.
 
 ## 5. What it costs
 
@@ -169,7 +191,8 @@ moving data from AWS to Google Cloud. Both are in Singapore. That is legal wordi
 
 1. A fresh copy is made and loaded (sections 1 and 2).
 2. The import runs once as a dry run, which only counts, then for real. It is timed.
-3. Contact details are replaced (section 4).
+3. Contact details are replaced by that same run, before anything is kept (section 4). Its counts are
+   read: how many rows changed in each column, and that the keep list was found.
 4. The checks from the cutover's go or no-go list are run: a coach's next 4 weeks match v1, a sample
    of credit balances and expiry dates match, weekly lessons are all there, and the counts add up.
 5. What didn't match is fixed in the import, and the rehearsal is run again. Rehearsals repeat until
@@ -184,3 +207,8 @@ moving data from AWS to Google Cloud. Both are in Singapore. That is legal wordi
   Cloud; the first copy. Then three pieces that are not built: the GitHub button "Run the rehearsal import", the
   step that replaces every email address and phone number after an import, and putting new code on
   the rehearsal site from GitHub.
+- 12 Dec 2026: replacing every email address and phone number is built, inside the import (section 4).
+  Tried on a made-up v1 and made-up people on a developer machine. Not run on Google Cloud. Before the
+  first import on the real copy: `bash rehearsal.sh site` once, so the site has its new setting; the
+  import button, which must carry that setting and the keep list; and Joshua's address for the keep
+  list, stored as a secret and never in the repository.

@@ -6,6 +6,10 @@ were tried on a developer machine against a stand-in for Google Cloud and a made
 `gcloud` command in it has been run for real. Running it is Joshua's step, because it creates things
 that are billed.
 
+Added 12 Dec 2026: the import replaces every email address and phone number on the rehearsal site
+("The import replaces every contact", below). That was tried on a developer machine with made-up
+people. It has not run on Google Cloud, and the one setting it adds to the site has not been set there.
+
 The plan is `docs/migration/rehearsal-copy-plan.md`. The AWS side is
 `docs/migration/rehearsal-aws-steps.md`. The script is `deploy/rehearsal/setup.sh`.
 
@@ -141,6 +145,133 @@ For the by-hand AWS steps, `bash rehearsal.sh link` prints the one-time upload l
 earlier upload is still in the bucket, it says so and asks before deleting it. Type `replace` to delete
 that file and get a new line. Anything else keeps the file, and no line is made.
 
+## The import replaces every contact
+
+Built 12 Dec 2026. Tried by the tests and on a developer machine, with a made-up v1 and made-up
+people. **Not run on Google Cloud.**
+
+A rehearsal's import leaves no real email address and no real phone number in the rehearsal v2. If a
+key were ever added to the site by mistake, there would still be nobody real to reach. The code is
+`backend/app/services/import/v1/contact_scrub.rb`.
+
+**How it is run.** There is no separate command, and nothing to remember to run afterwards. On the
+rehearsal site the import itself (`bin/rails v1:import`) replaces the contacts as its last step, inside
+the same database transaction that writes the imported rows. Both are kept or neither is. So the
+rehearsal v2 never holds a real address, not even for a second, and a failure half way leaves it as it
+was. A dry run counts what would be changed and changes nothing.
+
+**How the import knows it is on the rehearsal site.** The site has one setting for it,
+`HICOACH_REHEARSAL_DATABASE`, which holds the name of the site's own database (`v2_rehearsal`).
+`bash rehearsal.sh site` sets it. Run that once before the first import, because the site was made
+before this setting existed. Whatever runs the import (the GitHub button, not built yet) must carry the
+same setting. Nothing on the command line turns the replacing on or off.
+
+**The keep list.** `V1_KEEP_EMAILS` holds the addresses to leave as they are, separated by commas:
+Joshua's own, so he can check that an existing login still works. It takes at most 5 whole addresses.
+It is given when the import is run, from a secret. It is not in this repository, and the import never
+prints it. A login on the list keeps its whole row: email, name and WhatsApp number. Any other row
+that holds a listed address keeps it too (the staff list, for one). A kept login's saved card, bank
+account and calendar connection are still replaced, like everyone's.
+
+**What it prints.** Columns and counts. Never an address, a number or a name. This is from a made-up
+database on a developer machine:
+
+```
+contact scrub: every email and phone number not on the keep list was replaced or blanked.
+  users.name: 1 changed
+  users.email: 17 changed, 2 kept
+  users.whatsapp_number: 9 changed
+  users.airwallex_customer_id: 1 changed
+  staff_members.email: 1 changed, 0 kept
+  email_codes.email: 1 changed, 0 kept
+  invited_students.mobile: 1 changed
+  calendar_connections.google_account: 5 changed, 0 kept
+  calendar_connections.access_token: 0 changed
+  calendar_connections.refresh_token: 0 changed
+  calendar_connections.hicoach_calendar_id: 0 changed
+  calendar_connections.calendars: 0 changed
+  calendar_connections.blocking_ids: 0 changed
+  payment_cards.consent_id: 1 changed
+  payment_cards.payment_method_id: 1 changed
+  coach_bank_accounts.recipient_id: 1 changed
+  payouts.recipient_id: 0 changed
+  keep list: 2 given, 2 found among the logins
+```
+
+It comes after the import's own counts. "kept" counts the rows whose address is on the keep list. The
+last line says how many addresses were given and how many of them are a login in v2. If the second
+number is smaller, an address was mistyped or that account was not moved.
+
+**When it refuses.** Each of these stops the import with one plain line, and nothing is written:
+
+| What it finds | Why it stops |
+| --- | --- |
+| `HICOACH_REHEARSAL_DATABASE` names another database than the one it is connected to | The setting was copied to another site, or the database address is wrong. |
+| It runs on a deployed site (the live site, the test site and the rehearsal site all run the same way) and the database's name does not have "rehearsal" in it | No setting, right or wrong, can make it replace contacts in a deployed database that is not a rehearsal. |
+| `AIRWALLEX_LIVE` is set, to anything | Payments are live only where real people sign in. |
+| `HICOACH_STAGING` is set | That is the test site. Its sample logins must keep their addresses. |
+| The database holds no import | There is nothing to replace. This is checked after the import's rows are written, inside the same transaction. |
+| `V1_KEEP_EMAILS` is set and `HICOACH_REHEARSAL_DATABASE` is not | Someone expects contacts to be replaced where they would not be. |
+| The keep list has more than 5 entries, or an entry that is not one whole address | A long list, or an entry such as "@gmail.com", would keep many real people. The line says which entry, not what it was. |
+| The database's name has "rehearsal" in it and `HICOACH_REHEARSAL_DATABASE` is not set | A rehearsal is never written with its contacts left in. |
+| After the replacing, an address that is not on the keep list still does not end `.invalid` | The import checks its own work before it keeps anything. |
+
+Where `HICOACH_REHEARSAL_DATABASE` is not set, the import replaces nothing. That is the live v2, the
+test site and a developer's machine, and it is the plain import of cutover night. Once the live v2 holds
+its import, a second import is refused, and no command replaces contacts on its own. So nothing can
+replace the live site's contacts after cutover.
+
+**What becomes of each column.** Every column of v2's database that can hold an email address, a phone
+number, or a reference that reaches a person or their account outside v2:
+
+| Column | What it holds | On the rehearsal site |
+| --- | --- | --- |
+| `users.email` | A login's email | Replaced with `user-` and the row's id, at `rehearsal.invalid`. Kept for a login on the keep list. |
+| `users.name` | A login's name | Only where the name was made from the start of the email, which the import does for a v1 account with no name: replaced with `user-` and the row's id. Other names stay. |
+| `users.whatsapp_number` | A person's WhatsApp number | Emptied. Kept for a login on the keep list. |
+| `users.airwallex_customer_id` | The person's customer record at Airwallex, which holds their real details | Emptied. Kept for a login on the keep list. |
+| `staff_members.email` | The staff list of the admin panel | Replaced with `staff-` and the row's id. An address on the keep list stays. |
+| `email_codes.email` | An address a sign-in or password code was emailed to, for 15 minutes | Replaced with `code-` and the row's id. The code no longer works. |
+| `invited_students.mobile` | The number of someone a coach meant to invite by WhatsApp | Emptied. |
+| `calendar_connections.google_account` | The Google account a calendar is connected with, an address | Replaced with `calendar-` and the row's id. |
+| `calendar_connections.access_token`, `refresh_token` | The keys to a person's Google Calendar | Emptied. v2 can then neither read nor write that calendar. |
+| `calendar_connections.hicoach_calendar_id`, `calendars`, `blocking_ids` | The ids of the person's calendars. A calendar's id is often its owner's address. | Emptied. |
+| `payment_cards.consent_id`, `payment_method_id` | The saved card at Airwallex: what a hold or a charge is placed with | The first becomes `scrubbed-` and the row's id, the second is emptied. Airwallex knows neither. The card's brand, last 4 digits and expiry stay. |
+| `coach_bank_accounts.recipient_id`, `payouts.recipient_id` | The coach's bank account at Airwallex: where a payout is sent | Replaced with `scrubbed-` and the row's id. The bank's name and last 4 digits stay. |
+
+Left as they are, each for its reason:
+
+| Column | Why it is left |
+| --- | --- |
+| `users.google_uid`, `apple_uid`, `v1_google_uid`, `v1_apple_uid` | An id Google or Apple gives at sign-in. Nothing can be sent to it, and a rehearsal checks that a moved login is found by it. |
+| `card_payments.intent_id`, `class_months.intent_id`, `package_purchases.intent_id`, `card_refunds.airwallex_id`, `card_disputes.airwallex_id`, `payouts.airwallex_id` | The record of a past payment, refund, dispute or payout at Airwallex. It is not a way to start a new one, and v1 took its payments elsewhere, so the import writes none. |
+| `calendar_events.google_event_id`, `written` | An event v2 wrote into a calendar. Without the connection's keys, which are emptied, v2 cannot open it. |
+| `allowlisted_jwts.jti` | A sign-in v2 gave out itself. |
+| `places.google_place_id`, `address` | A place on Google Maps: a court, or where a coach sets out from. Nothing is sent to a street address. |
+| The JSON columns for prices, a lesson's history, notices and the weather forecast | v2 puts no address or number in them. |
+
+Lesson links, package links and second-parent invitations hold a code and the ids of logins, and no
+address or number of their own.
+
+A test fails when v2's database gains a column that could hold a contact and nobody has decided about
+it (`backend/test/services/import/v1/contact_columns_test.rb`). It looks at every column's name for words
+such as "email", "phone", "token" or "account", and at every JSON column. The new column must then be
+added to one of the two lists in the code, and to the tables above.
+
+**What it does not do.**
+
+- Words people typed are left: chat messages, notes, reasons, the name of an uploaded file. Someone may
+  have typed a number or an address there. v2 never sends anything to what is inside such text.
+- Names stay real, and so do a learner's birth year, photos and the place a coach sets out from. A
+  rehearsal's checks compare them with v1.
+- A column that holds a contact under a name the test's word list does not know, and that is not JSON,
+  would be missed. The word list is in the test.
+- The three small databases beside the rehearsal v2 (cache, queue, cable) are not touched. The import
+  writes nothing to them. They can hold what someone typed into the rehearsal site itself.
+- The v1 copy (`v1_copy`) holds the real contacts, as it must. The site has no address for it.
+- After the replacing, a student has no WhatsApp number, so the student pages ask for one first. A
+  coach's invite list shows its invited people with no number.
+
 ## Opening the rehearsal site
 
 Today there is little to see. The rehearsal v2 is empty until an import has run, and the button that
@@ -208,6 +339,7 @@ Given, and nothing else:
 | `DATABASE_URL`, `CACHE_DATABASE_URL`, `QUEUE_DATABASE_URL`, `CABLE_DATABASE_URL` | Where the site's four databases are, on the private network. No password is in them. |
 | `HICOACH_DATABASE_PASSWORD` | The site login's password, from Secret Manager (`backend/config/database.yml:92`). |
 | `SECRET_KEY_BASE`, `DEVISE_JWT_SECRET_KEY`, and the three `ACTIVE_RECORD_ENCRYPTION_` keys | The site's own keys, made new for the rehearsal. They are not the test site's and not v1's. |
+| `HICOACH_REHEARSAL_DATABASE` | The name of the site's own database, `v2_rehearsal`. It is how the import knows to replace every contact here, and it reaches no outside service (`backend/app/services/import/v1/contact_scrub.rb`). Added to the script on 12 Dec 2026; the site has it once `bash rehearsal.sh site` has run. |
 
 Not given:
 
@@ -252,8 +384,8 @@ could read a table there has not been tried on Cloud SQL.
 
 These come in the next pull requests. The script marks the place of each with the word `PLACEHOLDER`.
 
-1. The GitHub button "Run the rehearsal import". The account that runs it will be given the secret `rehearsal-v1-database-url`.
-2. The step that replaces every email address and phone number in the rehearsal v2 straight after an import.
+1. The GitHub button "Run the rehearsal import". The account that runs it will be given the secret `rehearsal-v1-database-url`. It must also carry `HICOACH_REHEARSAL_DATABASE`, and take the keep list (`V1_KEEP_EMAILS`) from a secret of its own.
+2. Built 12 Dec 2026: replacing every email address and phone number in the rehearsal v2. The import does it itself ("The import replaces every contact", above). Not run on Google Cloud.
 3. Putting new code on the rehearsal site from GitHub. Until then, `bash rehearsal.sh site` copies the test site's.
 4. Signing in to the rehearsal site, for Joshua and for staff.
 
@@ -278,3 +410,5 @@ checked against the help text built into `gcloud` 570.0.0.
 14. The words of Cloud SQL's error when a load fails. The script cuts them down to the error's kind and the start of PostgreSQL's error line, up to the first quote mark or bracket. Whether what is left is enough to find the cause has not been tried on the real thing.
 15. Whether Cloud SQL for PostgreSQL takes the database setting `log_error_verbosity=terse`, which would keep the row's line and value (the CONTEXT and DETAIL lines) out of Cloud SQL's log. The script does not set it: Google's own list of settings could not be opened from where this was written, and a setting Cloud SQL refuses would stop the database machine from being made. Other sites that check Cloud SQL set-ups name it as a Cloud SQL setting, which is not Google saying so. Even with it, the error line itself can hold a value.
 16. That Cloud Logging keeps Cloud SQL's database log for 30 days in this project, and who in the project can read it.
+17. That the site carries `HICOACH_REHEARSAL_DATABASE` after `bash rehearsal.sh site`, and that the database the import is connected to there calls itself `v2_rehearsal`. If the two differ, the import stops and says so, and nothing is written.
+18. What Cloud SQL's own log writes when one of the import's database commands fails. v2 switches its own log of those commands off for the whole import. The keep list is sent beside the commands, not inside their text, and PostgreSQL by default logs only the text of a failed command. The import's own commands that write people do carry their details in the text; that is the same case as the failed load above.

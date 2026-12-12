@@ -9,6 +9,9 @@ module Import
     # - A dry run does the same work and then undoes it, so its counts are exactly what a real run
     #   would write, and it finds the rows v2's database would refuse.
     # - Quiet is on throughout: nothing reaches a person and no money or credit moves.
+    # - Given a scrub (a rehearsal: ContactScrub), every contact is replaced as the last step, inside
+    #   the same transaction, so what is written never holds a real address. Without one nothing is
+    #   replaced, and a database named as a rehearsal is refused.
     module Run
       class AlreadyImported < StandardError; end
       # A v1 row was recorded both as written and as left out.
@@ -25,8 +28,10 @@ module Import
       end
 
       # steps: what a test puts in place of the real ones.
-      def self.call(write: false, test_accounts: People::TEST_ACCOUNTS, steps: [ People.new(test_accounts:) ])
+      def self.call(write: false, test_accounts: People::TEST_ACCOUNTS, steps: [ People.new(test_accounts:) ], scrub: nil)
         raise AlreadyImported, "v2 already holds an import from v1. Empty v2's database before importing again." if V1Import.exists?
+
+        scrub ? scrub.check_site! : ContactScrub.check_plain_import!
 
         report = Report.new(wrote: write)
         Quiet.during do
@@ -34,25 +39,26 @@ module Import
             ApplicationRecord.transaction(requires_new: true) do
               steps.each { _1.call(report) }
               raise WrittenAndLeftOut if V1Import.group(:v1_table, :v1_id).having("count(*) > 1 AND bool_or(v2_table IS NULL)").exists?
+              report.contacts = scrub.call if scrub
               raise ActiveRecord::Rollback unless write
             end
           end
         end
         report
-      rescue AlreadyImported
+      rescue AlreadyImported, ContactScrub::Refused
         raise
       rescue StandardError => error
         raise Stopped.new(error), cause: nil
       end
 
-      # The SQL log would hold every email and password hash the import reads and writes.
+      # The SQL log would hold every email and password hash the import reads and writes, and the
+      # scrub's keep list.
       def self.without_sql_log
         logger, ActiveRecord::Base.logger = ActiveRecord::Base.logger, nil
         yield
       ensure
         ActiveRecord::Base.logger = logger
       end
-      private_class_method :without_sql_log
     end
   end
 end
