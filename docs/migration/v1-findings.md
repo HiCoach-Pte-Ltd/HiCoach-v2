@@ -907,6 +907,79 @@ free text. Three columns that are free text in v1 (phone country code, two time-
 grouped so that an unexpected value shows as "other". Query 8.50 returns four settings that are numbers
 or a schedule word.
 
+### Row counts from the first copy (12 Dec 2026)
+
+The first rehearsal copy was loaded on Google Cloud on 12 Dec 2026 from a snapshot of v1 taken that day.
+The loading script printed these counts and nothing else: 52 tables, 47,157 rows in all. The 52 are the
+50 tables of v1's schema plus Rails's own two (`schema_migrations`, with 79 rows for the 79 migrations,
+and `ar_internal_metadata`). None of the queries below has been run on the copy yet.
+
+| Table | Rows |
+|---|---|
+| achievements | 17 |
+| action_text_rich_texts | 0 |
+| active_storage_attachments | 1,039 |
+| active_storage_blobs | 1,039 |
+| active_storage_variant_records | 0 |
+| allowlisted_jwts | 66 |
+| ar_internal_metadata | 2 |
+| booking_items | 960 |
+| bookings | 920 |
+| cancellation_reason_translations | 5 |
+| cancellation_reasons | 3 |
+| cancellation_requests | 14 |
+| categories | 6 |
+| categorizations | 163 |
+| coaches | 58 |
+| conversations | 514 |
+| daily_availabilities | 129 |
+| demerits | 4 |
+| dispute_actions | 0 |
+| dispute_messages | 0 |
+| disputes | 0 |
+| experiences | 182 |
+| favorites | 240 |
+| hot_slots | 0 |
+| lesson_packages | 26 |
+| lesson_sessions | 14,019 |
+| locations | 1,738 |
+| message_reads | 8,780 |
+| messages | 4,390 |
+| notification_tokens | 739 |
+| notifications | 6,904 |
+| participants | 1,028 |
+| payment_methods | 57 |
+| payment_transactions | 300 |
+| platform_settings | 6 |
+| promotion_banners | 2 |
+| promotion_usages | 0 |
+| promotions | 0 |
+| recurring_lesson_items | 332 |
+| recurring_lessons | 38 |
+| reviews | 5 |
+| roles | 3 |
+| schedules | 58 |
+| schema_migrations | 79 |
+| specific_date_availabilities | 66 |
+| specific_date_availability_slots | 82 |
+| stripe_credentials | 112 |
+| students | 714 |
+| users | 944 |
+| users_roles | 774 |
+| wallets | 30 |
+| weekly_availabilities | 570 |
+
+What the counts already settle:
+
+- `disputes`, `dispute_messages` and `dispute_actions` are empty, as the code suggested (8.49).
+- `promotions` and `promotion_usages` are empty: no promo code exists to move.
+- `hot_slots` is empty.
+- `reviews` has 5 rows and `favorites` 240, for the review and favourite features Joshua asked to be
+  built in v2 (9.1).
+- `wallets` has 30 rows: at most 30 credit balances to move (expired ones are deleted hourly in v1).
+- `recurring_lessons` has 38 rows; how many are still running is query work, not a count.
+- `users` has 944 rows against 58 coaches and 714 students; who is active is query work too.
+
 How to run them safely: use a login that can only read (a role with SELECT only, or start the session
 with `SET default_transaction_read_only = on;`). Run them on a read replica if one exists, or on a
 copy restored from a snapshot, not on the live database at a busy time; v1 takes a snapshot before
