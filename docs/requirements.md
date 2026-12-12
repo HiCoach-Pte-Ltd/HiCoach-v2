@@ -1702,6 +1702,15 @@ Details of parents and children (Confirmed by Joshua, 11 Dec 2026; were Claude's
 - What stays with the parent who pays: approving a payment with the bank, confirming a lesson link the coach sent them, their card and their credits. Only they see the bank's warning on the lesson's page.
 - A parent who is removed, or who takes the child off their list, stops seeing the lessons the other parent booked. Lessons they booked themselves stay theirs.
 
+The app's Account tab and "Your children", their server part built 12 Dec 2026 (piece A9, 1; Recommended: Claude's choice, 12 Dec 2026, where the rules above and the drawing are silent):
+
+- "Your children" in the app is hicoach.app's page, through the same rules and in the same words: who may change or remove a child, the sentence when a child stays, who else is a parent and who may be removed, "Add another parent" and the link still open. The page's labels ("Add a child", "Save", "Remove Chloe", "Send on WhatsApp" and the rest) moved from hicoach.app's view into its service, so both say the same.
+- Each change in the app answers with hicoach.app's notice ("Ethan is added.") and the whole screen again.
+- Another family's child is "not found", with a sentence of its own: "That child isn't on your list."
+- Joining as a parent stays on hicoach.app: the link is sent on WhatsApp and opened in a browser, as before. So the app's API has no answer for a link that is used or has ended; hicoach.app's link page says why.
+- The Account tab's rows, in the drawing's order: "Your children" with the children's names on one line ("Chloe and Ethan"); "Holidays" with the next holiday's dates as hicoach.app's holidays page writes them ("Sat 19 Dec – Sat 2 Jan"), or "No holidays set." (the drawing leaves the line empty); "Google Calendar" with "Connected to" and the Google account, "Access lost. Connect again" or "Not connected", and no row at all while Google Calendar is switched off on the server; "WhatsApp" with the number as shown, "+65 9123 4567".
+- Holidays and Google Calendar open hicoach.app's pages from the app until their own pieces (A9, 3 and 5).
+
 Student holidays and skipped weeks (Joshua's answers of 9 Dec 2026, before piece 5 was built; the rules themselves are in "Recurring lessons": "Holiday periods" and "A skipped week"):
 
 - Group classes in a holiday (Decided): the holiday gives up the student's place in each group class inside its dates, so another student can take it. A member of a weekly class keeps their place in the weeks after the holiday. The coach is told once, with the lessons.

@@ -1,0 +1,67 @@
+module Api
+  module V1
+    module Student
+      # "Your children" in the app (piece A9; spec, "Parents and children"): the services and sentences of
+      # hicoach.app/account/children (Web::ChildrenController). A login sees and changes only its own children
+      # (Children.of); any other id is "not found". Each change answers with hicoach.app's notice and the whole
+      # screen again, so the app redraws from one answer.
+      class ChildrenController < StudentController
+        before_action :find_child, except: %i[index create]
+        rescue_from(::Requests::Refused) { |e| render_error e.http_status, e.code, e.message }
+
+        # GET /api/v1/student/children
+        def index
+          render json: screen.call
+        end
+
+        # POST /api/v1/student/children {name, birth_year}
+        def create
+          child = ::Children.add(current_user, name: params[:name], birth_year: params[:birth_year], now: Time.current)
+          answer(::Student::ChildrenPage.added_notice(child), :created)
+        end
+
+        # PATCH /api/v1/student/children/:id {name, birth_year}
+        def update
+          ::Children.change(current_user, @child, name: params[:name], birth_year: params[:birth_year], now: Time.current)
+          answer(::Student::ChildrenPage.changed_notice(@child))
+        end
+
+        # DELETE /api/v1/student/children/:id
+        def destroy
+          ::Children.remove(current_user, @child)
+          answer(::Student::ChildrenPage.removed_notice(@child))
+        end
+
+        # POST /api/v1/student/children/:id/parent_link: "Add another parent", the link to send (the one still
+        # open, or a new one).
+        def parent_link
+          ::ParentLinks.create(current_user, @child, now: Time.current)
+          screen = self.screen
+          render json: { link: screen.link(@child.id), screen: screen.call }
+        end
+
+        # DELETE /api/v1/student/children/:id/parents/:parent_id: removes a parent who joined through the
+        # login's link.
+        def remove_parent
+          parent = ::ParentLinks.remove(current_user, @child, params[:parent_id])
+          answer(::Student::ChildrenPage.parent_removed_notice(parent, @child))
+        end
+
+        private
+
+        def find_child
+          @child = ::Student::ChildrenPage.find(current_user, params[:id])
+          not_found unless @child
+        end
+
+        def screen = ::Student::App::ChildrenScreen.new(current_user, now: Time.current)
+
+        def answer(notice, status = :ok)
+          render json: { notice: notice, screen: screen.call }, status: status
+        end
+
+        def not_found = render_error(:not_found, "not_found", Copy.refusal("child_not_found"))
+      end
+    end
+  end
+end

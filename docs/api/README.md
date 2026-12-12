@@ -101,6 +101,12 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `chat_blocked` | Sending a message or a card in a chat where either side has blocked the other |
 | 409 | `number_needed` | The student's chat: writing, reporting or blocking before the person has given a WhatsApp number. `error` also has `web_url`, the chat on hicoach.app, which asks for it |
 | 409 | `coach_off` | The student's chat: a message sent just as the coach's account was switched off ("This coach isn't taking bookings on HiCoach right now.") |
+| 422 | `child_name` | "Your children": a child's name is empty or over 80 characters |
+| 422 | `child_birth_year` | "Your children": no birth year, or not one of the years offered (this year back 17 years) |
+| 422 | `child_twice` | "Your children": the login already has a child of that name |
+| 409 | `child_in_use` | "Your children": removing a child who has had a lesson or class booked, or, with another parent, one the login pays for |
+| 409 | `parent_limit` | "Add another parent": the child already has 4 parents |
+| 409 | `parent_remove` | "Your children": removing a parent the login didn't add |
 | 422 | `invalid_number` | Setting the WhatsApp number: not 8 digits, and not a `+` with a country code and 8 to 15 digits in all |
 | 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
 | 422 | `package_sport` | A package: `sport_id` isn't one of the coach's sports (needed only when the coach teaches more than one) |
@@ -365,6 +371,32 @@ The person's chats with their coaches (piece A8; spec, "Chat, 8 Dec 2026"), with
 - `POST` and `DELETE /api/v1/student/chats/:slug/block`: the person blocks the coach, or lifts their own block. `200` with the chat screen. Only the one who blocked can lift it: a `DELETE` while the coach has blocked changes nothing. `404 not_found` before there is a chat. The coach's open screen gets `{"event": "block", "by": "student"}`.
 - Writing, reporting and blocking need the person's WhatsApp number, as on hicoach.app. Without it these four answer `409 number_needed` with `message` and `web_url` (the chat on hicoach.app, which asks for the number), and the screen has `can_write` false with `write_line`.
 - Live updates: as for the coach (below). `POST /api/v1/live_ticket` with the person's token, then subscribe with the chat's `conversation_id`; on a signal, ask for the chat again. The screen and `read` are counted on their own 120 requests a minute, as hicoach.app's open page is, so a busy chat doesn't use up the 30 of everything else.
+
+### The Account tab: GET /api/v1/student/account
+
+What the app's Account tab shows (piece A9; drawing `design/student/project/Account.dc.html`), in the drawing's order, each line written by the server from the services behind hicoach.app's pages. Show every word as given. Signed out is `401`. A coach with no student side gets their name and empty rows. "Your card" waits for piece A5; the coach row comes from `sides` on `GET /api/v1/me`.
+
+`200` with:
+
+- `name`: "Lisa Moh".
+- `children`: `label` "Your children", `line` (the names, "Chloe" or "Chloe and Ethan"; `null` with none), `count`, and `children` (`id`, `name`, `age_line` "9 this year" or "Birth year not given yet", as "Your children" says it beside the name).
+- `holidays`: `label` "Holidays", `line` (the next holiday's dates as hicoach.app's holidays page writes them, "Sat 19 Dec – Sat 2 Jan", or "No holidays set.") and `web_url`, hicoach.app's holidays page, until the app has its own screens.
+- `google_calendar`: `label` "Google Calendar", `state` (`connected`, `access_lost` or `not_connected`), `line` ("Connected to lisa.moh@gmail.com", "Access lost. Connect again", "Not connected") and `web_url`, hicoach.app's calendar page. `null` while Google Calendar is switched off on the server: leave the row out.
+- `whatsapp`: `label` "WhatsApp" and `line`, the number as shown ("+65 9123 4567"), or `null` without one. It is changed with `PATCH /api/v1/me`.
+
+Example (Sat 12 Dec 2026, 8:45 am): [`examples/student_account.json`](examples/student_account.json).
+
+### Your children: /api/v1/student/children
+
+"Your children" in the app (piece A9; spec, "Parents and children"), with the services and words of hicoach.app/account/children (`Children`, `ParentLinks`, `Student::ChildrenPage`). A login sees and changes only its own children: those it is a parent of or pays a coach for. Any other id, another family's child included, is `404 not_found` ("That child isn't on your list."); signed out is `401`. A second parent (Tom, who joined through Lisa's link) has what hicoach.app gives him: he changes Chloe's name and birth year, makes a link of his own, takes Chloe off his own list, and removes only the parents who joined through his links. Show every word as given.
+
+- `GET /api/v1/student/children`: `200` with `title`, `intro`, `none_line` ("You haven't added a child yet.", only when there is no child), `children`, `years` (the birth years to offer for a new child, this year back 17 years), `name_max` (80), `words` (the labels: `name`, `birth_year`, `year_prompt`, `save`, `add_title`, `new_name`, `add`) and `web_url`. Each child has `id`, `name`, `birth_year` (`null` for a child added before birth years were asked), `age_line`, `years` (to offer when changing it, with the child's own), `removable` with `remove_label` "Remove Chloe", or `kept_line` when it can't be removed ("Chloe has had a lesson or class booked, so Chloe stays on your list."), `parents_line` ("Parents: you and Tom Lee.", `null` with no other parent), `parents` (the other parents: `id`, `name`, `removable` and `remove_label` "Remove Tom Lee as a parent" for one who joined through this login's link), `add_parent` (`label` "Add another parent" and `hint`; `null` while a link is open or once the child has 4 parents), `full_line` ("Chloe already has 4 parents, the most a child can have.") and `invite`, the login's link still open: `line` ("Send this link to the other parent. It works once, until Sat 19 Dec."), `url`, `shown` (without `https://`), `expires_at`, `whatsapp_url` (WhatsApp with the message ready) and `send_label` "Send on WhatsApp". Example: [`examples/student_children.json`](examples/student_children.json).
+- `POST /api/v1/student/children` `{"name": "Ethan", "birth_year": 2019}`: adds a child. `201` `{"notice": "Ethan is added.", "screen": {the screen}}`.
+- `PATCH /api/v1/student/children/:id` `{"name", "birth_year"}`: changes both (send both, as the form shows them). `200` `{"notice": "Ethan is saved.", "screen": {...}}`. The year the child already has stays allowed.
+- `DELETE /api/v1/student/children/:id`: takes the child off the login's list. An only parent's child is deleted; with another parent, the child stays theirs. `200` `{"notice": "Ethan is removed.", "screen": {...}}`.
+- `POST /api/v1/student/children/:id/parent_link`: "Add another parent". Makes the link, or gives the one still open. `200` `{"link": {as invite above}, "screen": {...}}`. The link works once and for 7 days; the other parent opens it on hicoach.app and joins there.
+- `DELETE /api/v1/student/children/:id/parents/:parent_id`: removes a parent who joined through the login's link, who is told (`parent_removed`). `200` `{"notice": "Tom Lee is no longer a parent of Chloe.", "screen": {...}}`.
+- Refusals, changing nothing, with hicoach.app's sentence: `422 child_name` (no name, or over 80 characters), `422 child_birth_year` ("Choose Ethan's birth year.": none, or not one of the years offered), `422 child_twice` ("You already have a child called Chloe."), `409 child_in_use` (a child who has had a lesson or class booked, or, with another parent, one this login pays for), `409 parent_limit` (the child has 4 parents), `409 parent_remove` (a parent this login didn't add).
 
 ### GET /api/v1/coach/conversations
 

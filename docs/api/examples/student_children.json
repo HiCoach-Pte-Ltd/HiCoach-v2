@@ -1,0 +1,61 @@
+{
+  "title": "Your children",
+  "intro": "Add each child you book lessons for. A coach sees the child's name and the age they reach this year.",
+  "none_line": null,
+  "children": [
+    {
+      "id": "00000000-0000-4000-8000-000000000104",
+      "name": "Chloe",
+      "birth_year": 2017,
+      "age_line": "9 this year",
+      "years": [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012, 2011, 2010, 2009],
+      "removable": false,
+      "remove_label": null,
+      "kept_line": "Chloe has had a lesson or class booked, so Chloe stays on your list.",
+      "parents_line": "Parents: you and Tom Lee.",
+      "parents": [
+        { "id": "00000000-0000-4000-8000-000000000031", "name": "Tom Lee", "removable": true, "remove_label": "Remove Tom Lee as a parent" }
+      ],
+      "add_parent": {
+        "label": "Add another parent",
+        "hint": "Makes a link to send to the other parent. They sign in, and can then book for Chloe and see and change Chloe's lessons."
+      },
+      "full_line": null,
+      "invite": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000105",
+      "name": "Ethan",
+      "birth_year": 2019,
+      "age_line": "7 this year",
+      "years": [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012, 2011, 2010, 2009],
+      "removable": true,
+      "remove_label": "Remove Ethan",
+      "kept_line": null,
+      "parents_line": null,
+      "parents": [],
+      "add_parent": null,
+      "full_line": null,
+      "invite": {
+        "line": "Send this link to the other parent. It works once, until Sat 19 Dec.",
+        "url": "https://hicoach.app/parent/K7QM4-XP2RD",
+        "shown": "hicoach.app/parent/K7QM4-XP2RD",
+        "expires_at": "2026-12-19T08:45:00+08:00",
+        "whatsapp_url": "https://wa.me/?text=Join%20me%20as%20Ethan%27s%20parent%20on%20HiCoach%2C%20so%20you%20can%20book%20and%20change%20Ethan%27s%20lessons%20too%3A%20hicoach.app%2Fparent%2FK7QM4-XP2RD",
+        "send_label": "Send on WhatsApp"
+      }
+    }
+  ],
+  "years": [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012, 2011, 2010, 2009],
+  "name_max": 80,
+  "words": {
+    "name": "Name",
+    "birth_year": "Birth year",
+    "year_prompt": "Choose a year",
+    "save": "Save",
+    "add_title": "Add a child",
+    "new_name": "Child's name",
+    "add": "Add child"
+  },
+  "web_url": "https://hicoach.app/account/children"
+}
