@@ -194,3 +194,20 @@ goes back to Joshua, with the website's page as the way out.
   request changes), the weekly question, sending and each refusal where it belongs. A card, a lesson
   unpaid or a bank approval opens hicoach.app until A5. Choices are in the spec under "Simpler booking
   screens". Next: the custom time in the app.
+- 12 Dec 2026: the custom time in the app: "Custom time" under the starts while the API gives
+  `custom_label`, then Day, Starts and Ends as three rows that each open their list, the API asked again
+  as the time changes (a late answer dropped), its answer and price, and "Next" only while the coach is
+  free. The details step is the same, without "Repeat every week", and sends `day`, `starts` and
+  `minutes`. Custom times switched off meanwhile goes back to the times, read again; a time gone or
+  unreadable when sending goes back to the custom time. Choices are in the spec under "Simpler booking
+  screens". Next: the weekly request's own page, then A5.
+- 12 Dec 2026: the weekly request's page: the API. `GET /api/v1/student/weekly_requests/:id` gives hicoach.app's
+  page (same words) shaped like a lesson's page, and `POST .../take_back` takes the whole request back, as
+  hicoach.app does. Only the person who asked or a parent of the child can read it. Not yet: the screen in
+  the app (the Home card of kind `weekly_request` already carries the id).
+- 12 Dec 2026: the weekly request's page in the app, at `/my/requests/:id`, shown with the lesson page's
+  screen: the status, when, what and who, the first line, the rows, the note and "Take back request". Its
+  card on Home and Lessons opens it, and a booking that made only weekly requests opens the first one.
+  Taking it back sends once, shows the server's sentence, and Home and Lessons are read again; "not
+  waiting" shows the server's sentence and reads the page again. Choices are in the spec under "The phone
+  app's weekly request page". Next: A5 when Joshua's test build exists, then A7.

@@ -88,6 +88,10 @@ abstract final class Routes {
   /// Lessons.
   static String studentLesson(String id) => '/my/lessons/$id';
 
+  /// A weekly request's page, which has no lesson until the coach accepts.
+  /// Opened with `push`, as a lesson's.
+  static String studentWeeklyRequest(String id) => '/my/requests/$id';
+
   /// Asking the coach to move a lesson, from its page.
   static String studentMove(String id) => '/my/lessons/$id/move';
 
@@ -403,6 +407,11 @@ GoRouter buildRouter({
           id: state.pathParameters['id']!,
           fromWaiting: state.extra == CardState.waitingForYou,
         ),
+      ),
+      GoRoute(
+        path: '/my/requests/:id',
+        builder: (_, state) =>
+            StudentLessonScreen.weeklyRequest(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/my/lessons/:id/move',

@@ -35,13 +35,13 @@ module Student
       end
     end
 
-    # The sentence under the title.
-    def intro
+    # The sentence under the title. `lessons` is what the place that lists lessons is called where this is read.
+    def intro(lessons: "Your lessons")
       case @series.status
       when "waiting_for_coach"
         "#{coach_first_name} hasn't confirmed yet. If someone else is confirmed for this time first, " \
         "you'll be told and can pick another time."
-      when "active", "ended" then "#{coach_first_name} accepted. The lessons are on Your lessons."
+      when "active", "ended" then "#{coach_first_name} accepted. The lessons are on #{lessons}."
       when "declined" then "#{coach_first_name} couldn't take this time."
       else "This request is no longer waiting."
       end
