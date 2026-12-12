@@ -57,13 +57,10 @@ module Api
           conversation = find_conversation
           return chat_not_found unless conversation
 
-          reason = params[:reason].to_s.strip
-          unless reason.present? && reason.length <= ChatReport::REASON_MAX
-            return render_error(:unprocessable_entity, "invalid_report", Copy.refusal("report_reason"))
-          end
-
-          conversation.reports.create!(reporter: current_user, reported_by: "coach", reason: reason)
+          ::Chat::Report.call(conversation, reporter: current_user, side: "coach", reason: params[:reason])
           render json: { reported: true }, status: :created
+        rescue ::Requests::Refused => e
+          render_error e.http_status, e.code, e.message
         end
 
         # POST /api/v1/coach/conversations/:id/block: the coach blocks the person in the chat. The

@@ -1,0 +1,39 @@
+{
+  "chats": [
+    {
+      "id": "5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a01",
+      "coach": {
+        "id": "00000000-0000-4000-8000-000000000020",
+        "slug": "daniel-reyes",
+        "name": "Daniel Reyes",
+        "first_name": "Daniel",
+        "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+      },
+      "unread": 2,
+      "last_message": {
+        "text": "Court 3 today.",
+        "sent_by": "staff",
+        "when": "8:40 am",
+        "preview": "HiCoach: Court 3 today."
+      }
+    },
+    {
+      "id": "5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a02",
+      "coach": {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "slug": "mei-tan",
+        "name": "Mei Tan",
+        "first_name": "Mei",
+        "photo_url": null
+      },
+      "unread": 0,
+      "last_message": {
+        "text": "Thanks.",
+        "sent_by": "student",
+        "when": "Thu",
+        "preview": "You: Thanks."
+      }
+    }
+  ],
+  "unread": 2
+}

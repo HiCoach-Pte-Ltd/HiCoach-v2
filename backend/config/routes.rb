@@ -63,6 +63,17 @@ Rails.application.routes.draw do
             post :stop_waiting
           end
         end
+        # The person's chats, by the coach's address, as on hicoach.app/chat/daniel-reyes (Api::V1::Student::ChatsController).
+        resources :chats, only: %i[index show], param: :slug, format: false do
+          get :unread, on: :collection
+          member do
+            post :read
+            post :messages, action: :create
+            post :report
+            post :block
+            delete :block, action: :unblock
+          end
+        end
         # Booking a coach by their address, as on hicoach.app/daniel-reyes (Api::V1::Student::BookingsController).
         resources :coaches, only: [], param: :slug, format: false do
           resource :booking, only: %i[show create], format: false do

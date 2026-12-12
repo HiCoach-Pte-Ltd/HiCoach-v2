@@ -127,6 +127,8 @@ module Copy
     "card_unknown" => "That card can't be sent.",
     "card_student" => "Pick a student this person books for.",
     "report_reason" => "Say what happened, in up to 500 characters.",
+    # The student app, until it asks for the WhatsApp number itself
+    "number_needed" => "Add your WhatsApp number on hicoach.app to send messages.",
     # The Invite list
     "invite_name" => "Type the student's name.",
     "invite_mobile" => "Type a mobile number with 8 to 15 digits.",

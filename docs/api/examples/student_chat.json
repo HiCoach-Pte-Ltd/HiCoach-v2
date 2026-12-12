@@ -1,0 +1,95 @@
+{
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "reply_line": null,
+  "conversation_id": "5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a01",
+  "messages": [
+    {
+      "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c10",
+      "text": "Hi both, HiCoach here.",
+      "sent_by": "staff",
+      "mine": false,
+      "from": "HiCoach",
+      "sent_at": "2026-12-12T08:00:00+08:00",
+      "time": "8:00 am",
+      "day": "Today",
+      "seen": false,
+      "card": null
+    },
+    {
+      "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c11",
+      "text": "Great, see you at 11.",
+      "sent_by": "student",
+      "mine": true,
+      "from": null,
+      "sent_at": "2026-12-12T08:30:00+08:00",
+      "time": "8:30 am",
+      "day": "Today",
+      "seen": true,
+      "card": null
+    },
+    {
+      "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c12",
+      "text": "Booking page",
+      "sent_by": "coach",
+      "mine": false,
+      "from": null,
+      "sent_at": "2026-12-12T08:35:00+08:00",
+      "time": "8:35 am",
+      "day": "Today",
+      "seen": false,
+      "card": {
+        "kind": "booking_page",
+        "title": "Book a lesson with Daniel",
+        "lines": [
+          "hicoach.app/daniel-reyes"
+        ],
+        "status": null,
+        "status_line": null,
+        "lesson_id": null,
+        "url": "https://hicoach.app/daniel-reyes",
+        "code": null,
+        "web_url": "https://hicoach.app/daniel-reyes"
+      }
+    },
+    {
+      "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c13",
+      "text": "Lesson: Wed 16 Dec, 8:00 am",
+      "sent_by": "coach",
+      "mine": false,
+      "from": null,
+      "sent_at": "2026-12-12T08:40:00+08:00",
+      "time": "8:40 am",
+      "day": "Today",
+      "seen": false,
+      "card": {
+        "kind": "lesson",
+        "title": "Chloe's serve",
+        "lines": [
+          "Wed 16 Dec, 8:00 am",
+          "Condo court, East Coast",
+          "S$80"
+        ],
+        "status": "open",
+        "status_line": null,
+        "lesson_id": null,
+        "url": "https://hicoach.app/l/K7QM4-XP2RD",
+        "code": "K7QM4-XP2RD",
+        "web_url": "https://hicoach.app/l/K7QM4-XP2RD"
+      }
+    }
+  ],
+  "earlier": null,
+  "empty_line": null,
+  "blocked": null,
+  "blocked_line": null,
+  "can_write": true,
+  "write_line": null,
+  "whatsapp_url": "https://wa.me/6591230001",
+  "web_url": "https://hicoach.app/chat/daniel-reyes"
+}

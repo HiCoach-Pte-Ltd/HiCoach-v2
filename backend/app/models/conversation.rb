@@ -15,6 +15,9 @@ class Conversation < ApplicationRecord
   # coach hasn't answered. A message from HiCoach staff doesn't clear it.
   scope :not_answered, ->(now) { where(waiting_since: ..(now - NOT_ANSWERED_AFTER)) }
 
+  # The chats whose coach's account isn't switched off (Identity::Access): the ones a person can open.
+  scope :coach_on, -> { where.not(coach_profile_id: CoachProfile.where(user_id: Identity::Access.shut.select(:id)).select(:id)) }
+
   # A block by either side stops both from sending (spec, "Chat, 8 Dec 2026").
   def blocked? = blocked_by_coach_at.present? || blocked_by_person_at.present?
 

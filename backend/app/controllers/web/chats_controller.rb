@@ -37,11 +37,7 @@ module Web
 
     # POST /chat/:slug/messages {text}
     def create
-      ApplicationRecord.transaction do
-        conversation = @coach.conversations.find_by(person: current_user) ||
-                       @coach.conversations.create_or_find_by!(person: current_user)
-        ::Chat::Post.new(conversation, sender: current_user, as: "student", text: params[:text]).call
-      end
+      ::Chat::StudentChat.send!(@coach, current_user, params[:text])
       redirect_to page_path
     rescue Requests::Refused => e
       # Nothing was made. The page comes back with what was typed.
@@ -56,13 +52,10 @@ module Web
       conversation = find_conversation
       return redirect_to(page_path) unless conversation
 
-      reason = params[:reason].to_s.strip
-      if reason.present? && reason.length <= ChatReport::REASON_MAX
-        conversation.reports.create!(reporter: current_user, reported_by: "student", reason: reason)
-        flash[:chat_notice] = "Sent to HiCoach. We'll look at this chat."
-      else
-        flash[:chat_error] = Copy.refusal("report_reason")
-      end
+      flash[:chat_notice] = ::Chat::Report.call(conversation, reporter: current_user, side: "student", reason: params[:reason])
+      redirect_to page_path
+    rescue Requests::Refused => e
+      flash[:chat_error] = e.message
       redirect_to page_path
     end
 
@@ -93,21 +86,18 @@ module Web
 
     # The coach by their booking page address; one they used before forwards to the current one.
     # A coach whose account is switched off is not found, as on their booking page: by any address,
-    # before any forwarding, signed in or not.
+    # before any forwarding, signed in or not (Chat::StudentChat.coach).
     def find_coach
-      @coach = CoachProfile.find_by(slug: params[:slug])
-      old = CoachProfileOldSlug.find_by(slug: params[:slug])&.coach_profile unless @coach
-      return not_found unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
+      @coach = ::Chat::StudentChat.coach(params[:slug])
+      return not_found unless @coach
 
-      redirect_to("/chat/#{old.slug}", status: :moved_permanently) unless @coach
+      redirect_to("/chat/#{@coach.slug}", status: :moved_permanently) if @coach.slug != params[:slug]
     end
 
-    # Signed in, and not the coach themself (a coach answers in the coach app).
-    def person? = current_user.present? && current_user.id != @coach.user_id
+    def person? = ::Chat::StudentChat.person?(@coach, current_user)
     helper_method :person?
 
-    # They can use the chat once their WhatsApp number is given (it is part of signing up).
-    def writer? = person? && current_user.whatsapp_number.present?
+    def writer? = ::Chat::StudentChat.writer?(@coach, current_user)
 
     def find_conversation = @coach.conversations.find_by(person: current_user)
 
