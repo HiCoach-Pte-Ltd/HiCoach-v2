@@ -36,6 +36,22 @@ module Student
     def button = before_start? ? "Ask to cancel" : "Report weather"
     def keep_label = "Back to the lesson"
 
+    # Refuses (not_reportable, as Weather::StudentReport does) unless weather can be reported on the lesson now.
+    # hicoach.app's page goes back to the lesson instead; the app's API says why.
+    def self.check_open!(lesson, now:)
+      return if Weather::StudentReport.open?(lesson, now: now)
+
+      raise Requests::Refused.new("not_reportable", Copy.refusal("student_not_reportable"))
+    end
+
+    # The time picked, as sent (ISO 8601); nil when none was sent, it isn't text or it can't be read. NUL
+    # characters are taken out first.
+    def self.stopped_at_sent(value)
+      Time.zone.iso8601(value.delete("\u0000")) if value.is_a?(String)
+    rescue ArgumentError
+      nil
+    end
+
     # After the report is made.
     def self.done_notice(lesson)
       coach = Copy.first_name(lesson.coach_profile.user.name)

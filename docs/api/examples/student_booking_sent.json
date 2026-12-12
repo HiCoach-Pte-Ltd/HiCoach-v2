@@ -25,7 +25,8 @@
     "notes": [{ "label": "From you", "text": "Backhand" }],
     "buttons": { "move": null, "cancel": null, "take_back": "Take back request", "no_moves_line": null },
     "coach_request": null,
-    "own_request": null
+    "own_request": null,
+    "report_weather": null
   },
   "approve": null
 }

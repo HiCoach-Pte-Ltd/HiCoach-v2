@@ -1,0 +1,29 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "when": "Today, 11:00 am",
+  "about": "Chloe's backhand with Daniel",
+  "who": "Chloe, 1 h",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "title": "When did weather stop play?",
+  "before_start": false,
+  "intro_lines": [
+    "The lesson is still charged, and the time not played comes back as credit to book with Daniel again.",
+    "Daniel can agree or say no until 1:00 pm. If Daniel doesn't answer by then, your report is accepted."
+  ],
+  "choices": [
+    { "value": "2026-12-12T11:00:00+08:00", "label": "11:00 am · 1 h back" },
+    { "value": "2026-12-12T11:05:00+08:00", "label": "11:05 am · 45 min back" },
+    { "value": "2026-12-12T11:10:00+08:00", "label": "11:10 am · 45 min back" },
+    { "value": "2026-12-12T11:15:00+08:00", "label": "11:15 am · 45 min back" },
+    { "value": "2026-12-12T11:20:00+08:00", "label": "11:20 am · 30 min back" },
+    { "value": "2026-12-12T11:25:00+08:00", "label": "11:25 am · 30 min back" }
+  ],
+  "button": "Report weather",
+  "back_label": "Back to the lesson"
+}

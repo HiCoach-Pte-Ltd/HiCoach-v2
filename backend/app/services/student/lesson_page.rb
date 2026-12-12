@@ -7,6 +7,7 @@ module Student
     MOVE_LABEL = "Move lesson".freeze
     CANCEL_LABEL = "Cancel lesson".freeze
     TAKE_BACK_LABEL = "Take back request".freeze
+    WEATHER_LABEL = "Report weather".freeze
     # The first of the lesson's buttons, as the app's lesson screen has it; the coach's first name follows
     # for screen readers. The buttons together are "Change this lesson".
     MESSAGE_LABEL = "Message".freeze

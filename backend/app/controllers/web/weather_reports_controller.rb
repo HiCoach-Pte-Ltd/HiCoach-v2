@@ -18,7 +18,8 @@ module Web
 
     # POST /home/lessons/:id/weather {stopped_at: ISO 8601, during the lesson}
     def create
-      ::Weather::StudentReport.new(current_user, @lesson, stopped_at: stopped_at_param, now: Time.current).call
+      stopped_at = ::Student::WeatherPage.stopped_at_sent(params[:stopped_at])
+      ::Weather::StudentReport.new(current_user, @lesson, stopped_at: stopped_at, now: Time.current).call
       flash[:notice] = ::Student::WeatherPage.done_notice(@lesson)
       redirect_to lesson_path
     rescue Requests::Refused => e
@@ -33,14 +34,6 @@ module Web
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
       not_found unless @lesson
-    end
-
-    # The time picked; nil when none was sent or it can't be read.
-    def stopped_at_param
-      value = params[:stopped_at]
-      Time.zone.iso8601(value) if value.is_a?(String)
-    rescue ArgumentError
-      nil
     end
 
     def lesson_path = "/home/lessons/#{params[:id]}"

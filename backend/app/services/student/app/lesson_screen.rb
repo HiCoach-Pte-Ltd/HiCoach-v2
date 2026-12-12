@@ -18,13 +18,19 @@ module Student
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
           rows: rows.map { |label, value, maps_url| { label: label, value: value, maps_url: maps_url } },
           notes: notes, buttons: Changes.buttons(@page), coach_request: Changes.coach_request(@page.request_card),
-          own_request: Changes.own_request(@page.own_request_card) }
+          own_request: Changes.own_request(@page.own_request_card), report_weather: report_weather }
       end
 
       private
 
       def coach = @page.coach
       def offers_several? = @page.offers_several?
+
+      # "Report weather" while hicoach.app's lesson page shows it (from 1.5 hours before the lesson until it
+      # ends, once), with the screen it opens (WeatherScreen); else nil.
+      def report_weather
+        { label: LessonPage::WEATHER_LABEL, api_path: "/api/v1/student/lessons/#{@lesson.id}/weather" } if @page.weather_path
+      end
 
       # [label, value, the address that opens the map].
       def rows
