@@ -380,7 +380,7 @@ What the app's Account tab shows (piece A9; drawing `design/student/project/Acco
 
 - `name`: "Lisa Moh".
 - `children`: `label` "Your children", `line` (the names, "Chloe" or "Chloe and Ethan"; `null` with none), `count`, and `children` (`id`, `name`, `age_line` "9 this year" or "Birth year not given yet", as "Your children" says it beside the name).
-- `holidays`: `label` "Holidays", `line` (the next holiday's dates as hicoach.app's holidays page writes them, "Sat 19 Dec – Sat 2 Jan", or "No holidays set."), `api_path` (`/api/v1/student/holidays`, which the app's own Holidays screen reads) and `web_url`, hicoach.app's holidays page. `web_url` goes when the app's holiday screens ship (the piece after A9, 3's server part).
+- `holidays`: `label` "Holidays", `line` (the next holiday's dates as hicoach.app's holidays page writes them, "Sat 19 Dec – Sat 2 Jan", or "No holidays set."), `api_path` (`/api/v1/student/holidays`, which the app's own Holidays screen reads) and `web_url`, hicoach.app's holidays page. Since the app's holiday screens (12 Dec 2026) the app no longer reads `web_url`; it is still sent for older app builds.
 - `google_calendar`: `label` "Google Calendar", `state` (`connected`, `access_lost` or `not_connected`), `line` ("Connected to lisa.moh@gmail.com", "Access lost. Connect again", "Not connected") and `web_url`, hicoach.app's calendar page. `null` while Google Calendar is switched off on the server: leave the row out.
 - `whatsapp`: `label` "WhatsApp" and `line`, the number as shown ("+65 9123 4567"), or `null` without one. It is changed with `PATCH /api/v1/me`.
 

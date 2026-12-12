@@ -8,6 +8,7 @@ import '../features/students/students_screen.dart';
 import '../features/student_side/student_booking_screen.dart';
 import '../features/student_side/student_chat_screen.dart';
 import '../features/student_side/student_children_screen.dart';
+import '../features/student_side/student_holidays_screen.dart';
 import '../features/student_side/student_home_screen.dart';
 import '../features/student_side/student_lesson_screen.dart';
 import '../features/student_side/student_class_screen.dart';
@@ -121,6 +122,12 @@ abstract final class Routes {
   /// them with `push`, so Back returns to Account.
   static const studentChildren = '/my/account/children';
   static const studentNumber = '/my/account/whatsapp-number';
+
+  /// "Holidays", from Account (push), and new dates for one of them (push,
+  /// from Holidays).
+  static const studentHolidays = '/my/account/holidays';
+  static String studentHolidayChange(String id) =>
+      '/my/account/holidays/$id/dates';
 
   /// "Your WhatsApp number": asked right after sign-in from a login that has
   /// none, before anything else.
@@ -476,6 +483,15 @@ GoRouter buildRouter({
         path: Routes.studentNumber,
         builder: (_, _) =>
             const WhatsappNumberScreen(edit: true, back: Routes.studentAccount),
+      ),
+      GoRoute(
+        path: Routes.studentHolidays,
+        builder: (_, _) => const StudentHolidaysScreen(),
+      ),
+      GoRoute(
+        path: '/my/account/holidays/:id/dates',
+        builder: (_, state) =>
+            StudentHolidayChangeScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: Routes.yourNumber,

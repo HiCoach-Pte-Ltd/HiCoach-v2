@@ -137,9 +137,9 @@ class StudentMessagesScreen extends ConsumerWidget {
 class StudentAccountScreen extends ConsumerWidget {
   const StudentAccountScreen({super.key});
 
-  // shortcut: Holidays and Google Calendar open hicoach.app, and the tab
-  // isn't read again on coming back (pulling down reads it), until their own
-  // screens (A9, pieces 3 and 5).
+  // shortcut: Google Calendar opens hicoach.app, and the tab isn't read again
+  // on coming back from it (pulling down reads it), until its own screen (A9,
+  // piece 5).
   void _open(WidgetRef ref, String? url) {
     final uri = url == null ? null : Uri.tryParse(url);
     if (uri != null) ref.read(sharingProvider).open(uri);
@@ -191,7 +191,7 @@ class StudentAccountScreen extends ConsumerWidget {
                         icon: Symbols.event_busy_rounded,
                         name: account.holidays.label,
                         value: account.holidays.line,
-                        onTap: () => _open(ref, account.holidays.webUrl),
+                        onTap: () => context.push(Routes.studentHolidays),
                       ),
                       if (account.googleCalendar case final calendar?)
                         _Row(

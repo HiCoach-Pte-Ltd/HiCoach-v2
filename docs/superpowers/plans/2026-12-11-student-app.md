@@ -314,3 +314,16 @@ goes back to Joshua, with the website's page as the way out.
   change with the same dates changes nothing, a second remove is not found. The Account row adds `api_path`;
   `web_url` stays until the screens ship. Not tried on the test site yet. Choices are in the spec under
   "Student holidays in the app's API".
+- 12 Dec 2026: A9, 3 holidays: the screens done. The Account tab's Holidays row opens the app's own screen
+  (`/my/account/holidays`) instead of hicoach.app; the app no longer reads the row's `web_url`. The screen
+  shows the server's intro, each holiday with its dates, who is away and who set it, "Change dates" and
+  "Remove holiday" where the server allows them, the empty state's words, and the add form: the coach's
+  date grid (nothing before the earliest day), "Who is away?" ticks when the server asks, and "See what it
+  changes". The review opens in a sheet with the server's lines and its own button and keep label; each
+  change shows the server's notice and redraws from its answer. "Change dates" is
+  `/my/account/holidays/:id/dates`, with a started holiday's first day kept. A refusal shows the server's
+  sentence under the dates, under "Who is away?" or on the holiday, and keeps what was picked. Loading, a
+  failed state with "Try again" and pull to refresh. The coach's review lines are shared as
+  `HolidayReviewLines`; the coach's date grid no longer clips at 200% text. Widget tests only; not tried on
+  the test site yet. Choices are in the spec under "The app's Holidays screens". Next: A9, 4, another time
+  for a skipped week.

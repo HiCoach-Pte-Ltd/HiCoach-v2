@@ -274,17 +274,37 @@ void main() {
       expect(app.requestsTo('GET', _accountPath), hasLength(2));
     });
 
-    testPhone('Holidays and Google Calendar open their pages on hicoach.app', (
+    testPhone('Google Calendar opens its page on hicoach.app', (t) async {
+      final sharing = FakeSharing();
+      final app = await _onAccount(t, _app(sharing: sharing));
+      await _tap(t, _row('Google Calendar'));
+      expect(sharing.opened, [
+        Uri.parse('https://hicoach.app/account/calendar'),
+      ]);
+      expect(_at(app), Routes.studentAccount);
+    });
+
+    testPhone('Holidays opens the app\'s own screen, not hicoach.app', (
       t,
     ) async {
       final sharing = FakeSharing();
-      final app = await _onAccount(t, _app(sharing: sharing));
+      final app = await _onAccount(
+        t,
+        _app(
+          sharing: sharing,
+          reply: (o) =>
+              o.method == 'GET' && o.path == '/api/v1/student/holidays'
+              ? jsonReply(200, readExample('student_holidays'))
+              : null,
+        ),
+      );
       await _tap(t, _row('Holidays'));
-      await _tap(t, _row('Google Calendar'));
-      expect(sharing.opened, [
-        Uri.parse('https://hicoach.app/account/holidays'),
-        Uri.parse('https://hicoach.app/account/calendar'),
-      ]);
+      expect(_at(app), Routes.studentHolidays);
+      expect(sharing.opened, isEmpty);
+      expect(app.requestsTo('GET', '/api/v1/student/holidays'), hasLength(1));
+      expect(find.text('Add a holiday'), findsOneWidget);
+      // Back returns to Account.
+      await _tap(t, find.byTooltip('Back'));
       expect(_at(app), Routes.studentAccount);
     });
 

@@ -12,7 +12,9 @@ class StudentAccount {
   StudentAccount.fromJson(Map<String, dynamic> j)
     : name = jsonString(j, 'name'),
       children = _row(jsonMap(j, 'children')),
-      holidays = _row(jsonMap(j, 'holidays'), web: true),
+      // Its `web_url` stays for older app builds; this one opens its own
+      // screen.
+      holidays = _row(jsonMap(j, 'holidays')),
       googleCalendar = switch (jsonOptMap(j, 'google_calendar')) {
         final row? => _row(row, web: true),
         null => null,
@@ -30,7 +32,7 @@ class StudentAccount {
   /// "Chloe and Ethan"; no line without a child.
   final AccountRow children;
 
-  /// "Sat 19 Dec – Sat 2 Jan" or "No holidays set.", on hicoach.app.
+  /// "Sat 19 Dec – Sat 2 Jan" or "No holidays set.".
   final AccountRow holidays;
 
   /// Null while Google Calendar is switched off on the server: no row.
