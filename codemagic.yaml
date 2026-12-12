@@ -79,6 +79,7 @@ workflows:
     environment:
       # Tool versions are pinned so every build is reproducible.
       flutter: 3.50.1               # same version the project was created with
+      java: 21                      # Android Gradle plugin 9's lint needs Java 21; the default 17 crashes it
       xcode: latest
       cocoapods: default
 
