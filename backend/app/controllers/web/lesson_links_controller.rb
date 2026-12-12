@@ -1,6 +1,6 @@
 module Web
   # The student's lesson link page, hicoach.app/l/CODE (spec, "Payment links"): the lesson and its
-  # price, signing in, and confirming; once answered, the booking details or why it closed.
+  # price, signing in, and accepting or declining; once answered, the booking details or why it closed.
   class LessonLinksController < BaseController
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
 
@@ -45,6 +45,24 @@ module Web
       # The bank wants to approve the hold with the student: that page, then back here to confirm.
       return redirect_to(payment_page_path(@link.first_lesson.id, return_to: page_path)) if e.code == "card_needs_approval"
 
+      redirect_to page_path
+    end
+
+    # GET /l/:code/decline: asks once, "Decline this lesson?". Someone signed out signs in first; a
+    # link no longer open goes back to its page.
+    def decline_sheet
+      @page = LessonLinks::Page.new(@link, current_user, now: Time.current)
+      redirect_to page_path unless @page.state == :waiting
+    end
+
+    # POST /l/:code/decline
+    def decline
+      return redirect_to(page_path) unless current_user
+
+      LessonLinks::Decline.new(@link, current_user, now: Time.current).call
+      redirect_to page_path
+    rescue Requests::Refused => e
+      flash[:confirm_error] = e.message
       redirect_to page_path
     end
 

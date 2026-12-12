@@ -1,13 +1,14 @@
 module LessonLinks
   # What the student's link page (hicoach.app/l/CODE) shows, and to whom (spec, "Payment links",
   # "New students" and "Lesson links and Invite: answers of 7 Dec 2026"). States:
-  #   waiting        open: the lesson and its price; sign in, then confirm
+  #   waiting        open: the lesson and its price; sign in, then accept (Confirm) or decline (Decline)
   #   yours          open, seen by the coach who sent it (who can't confirm it: issue #250)
   #   other_account  open, but for another account (the coach picked another student, or someone
   #                  else claimed it); sign out to switch
   #   confirmed      booked: the booking details, for the account it's for
   #   booked         booked, seen by anyone else (no details)
   #   taken          another booking took the time: the coach's booking page, to pick a new time
+  #   declined       the student declined it: Message for another time
   #   expired        nobody confirmed it by the end of the lesson
   #   cancelled      the coach withdrew or cancelled it
   # Every sentence is written here; the view shows it as given.
@@ -64,6 +65,7 @@ module LessonLinks
         confirmed: @link.recurring_series ? "Your weekly lesson is booked" : "Your lesson is booked",
         booked: "This lesson is booked",
         taken: "This time has been taken",
+        declined: declined_title,
         expired: "This link has closed",
         cancelled: "#{coach_first_name} cancelled this lesson"
       }.fetch(state)
@@ -72,13 +74,14 @@ module LessonLinks
     # The sentence under the title, or nil.
     def intro
       {
-        yours: "This is what your student sees. They sign in and confirm it here.",
+        yours: "This is what your student sees. They sign in and accept or decline it here.",
         other_account: "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with " \
                        "the account it was sent to.",
         booked: "Sign in with the account that booked it to see the details.",
         taken: "Someone else booked this time before it was confirmed. Pick a new time on #{coach_first_name}'s " \
                "booking page.",
         expired: "It wasn't confirmed before the lesson's end. Ask #{coach_first_name} for a new link.",
+        declined: declined_intro,
         cancelled: "Ask #{coach_first_name} for a new link if you'd like another lesson."
       }[state]
     end
@@ -200,12 +203,12 @@ module LessonLinks
     def types_place? = needs_place? && !place_search? && picked_place.nil?
 
     # Under the search box when the coach charges for far places: "Daniel adds a distance charge for
-    # a place 5 km or more away. You'll see the price before you confirm." nil when there is none.
+    # a place 5 km or more away. You'll see the price before you accept." nil when there is none.
     def place_hint
       nearest = @lesson.surcharge_tiers.map { _1["km"] }.min
       return if nearest.nil? || @coach.trips_start_place.nil?
 
-      "#{coach_first_name} adds a distance charge for a place #{nearest} km or more away. You'll see the price before you confirm."
+      "#{coach_first_name} adds a distance charge for a place #{nearest} km or more away. You'll see the price before you accept."
     end
 
     def name_label = child? ? "Your child's name" : "Your name"
@@ -218,9 +221,30 @@ module LessonLinks
       child? ? nil : @user&.name
     end
 
-    def confirm_button
-      @link.recurring_series ? "Confirm weekly lesson" : "Confirm lesson"
-    end
+    # The website and the app use the same words (spec, "A lesson the coach sends, 11 Dec 2026").
+    def confirm_button = "Accept"
+    def sign_in_heading = "Sign in to accept"
+    def add_card_button = "Add a card to accept"
+
+    # A lesson the coach sent doesn't hold its time (Decided, 5 Dec 2026).
+    def hold_line = "Others can still book this time until you accept."
+
+    DECLINE_BUTTON = "Decline".freeze
+    KEEP_BUTTON = "Keep it".freeze
+
+    def decline_path = "/l/#{@link.display_code}/decline"
+    def decline_question = "Decline this #{noun}?"
+    def decline_sign_in_heading = "Sign in to decline"
+
+    # Under the question: it can't be undone, and what follows.
+    def decline_line = "You can't undo this. Nothing is charged, and #{coach_first_name} is told."
+
+    # Said once the person declined it, on the page and in the app.
+    def declined_notice = "You declined this #{noun}. Nothing is charged."
+    def message_label = "Message #{coach_first_name}"
+    def chat_path = "/chat/#{@coach.slug}"
+
+    def declined_by_viewer? = !@user.nil? && @lesson.cancellation&.cancelled_by_id == @user.id
 
     # The line under the confirmed page's title.
     def confirmed_line
@@ -234,6 +258,23 @@ module LessonLinks
     private
 
     def payment = @payment ||= Lessons::Payment.new(@lesson, now: @now, confirming: @user)
+
+    def noun = @link.recurring_series ? "weekly lesson" : "lesson"
+
+    # The one who declined it, the coach who sent it, or anyone else (who learns no more than that it closed).
+    def declined_title
+      return "You declined this #{noun}" if declined_by_viewer?
+      return "#{Copy.first_name(@lesson.cancellation.cancelled_by&.name)} declined this #{noun}" if @user && @user.id == @coach.user_id
+
+      "This link has closed"
+    end
+
+    def declined_intro
+      return "Nothing is charged. If another time suits you better, message #{coach_first_name}." if declined_by_viewer?
+      return "You can send a new lesson for another time." if @user && @user.id == @coach.user_id
+
+      "Ask #{coach_first_name} for a new link if you'd like a lesson."
+    end
 
     # "This lesson uses 1 h of your credit with Daniel."; nil with no credit to use.
     def credit_sentence
@@ -252,10 +293,10 @@ module LessonLinks
 
         return "Lessons your credit doesn't cover are held on your card 6 days before they start and charged when they end.#{test_site}"
       end
-      return "Payment comes in a later update: on this test site you confirm without paying." unless Payments.on? && cents.positive?
+      return "Payment comes in a later update: on this test site you accept without paying." unless Payments.on? && cents.positive?
 
       amount = Copy.money(cents)
-      held = if Payments::PlaceHold.due?(@lesson, @now, confirming: @user) then "#{amount} is held on your card when you confirm."
+      held = if Payments::PlaceHold.due?(@lesson, @now, confirming: @user) then "#{amount} is held on your card when you accept."
       else "#{amount} is held on your card 6 days before the lesson."
       end
       "#{held} It is charged when the lesson ends.#{test_site}"
@@ -278,6 +319,8 @@ module LessonLinks
         self.class.for_user?(@link, @lesson, @user) || @user.nil? ? :waiting : :other_account
       elsif booked?
         self.class.for_user?(@link, @lesson, @user) ? :confirmed : :booked
+      elsif @lesson.cancellation&.reason == "link_declined"
+        :declined
       elsif @link.closed_reason == "taken"
         :taken
       elsif expired?

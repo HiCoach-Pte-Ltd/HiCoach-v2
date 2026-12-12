@@ -108,7 +108,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
         post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
         get path
         assert_includes response.body, "Paying with Visa ending 4242"
-        assert_includes response.body, "S$80 is held on your card when you confirm."
+        assert_includes response.body, "S$80 is held on your card when you accept."
         assert_includes response.body, "It is charged when the lesson ends. This test site only takes test cards."
         assert_not_includes response.body, "Add a card to confirm"
 

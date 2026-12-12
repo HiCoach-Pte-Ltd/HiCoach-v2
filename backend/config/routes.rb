@@ -307,6 +307,8 @@ Rails.application.routes.draw do
     get "calendar/class", to: "lesson_calendar_files#show", kind: "class"
     get "l/:code", to: "lesson_links#show", as: :lesson_link_page
     post "l/:code/confirm", to: "lesson_links#confirm", as: :confirm_lesson_link_page
+    get "l/:code/decline", to: "lesson_links#decline_sheet"
+    post "l/:code/decline", to: "lesson_links#decline"
     post "l/:code/place", to: "lesson_links#place"
     # Place search for a place the student chooses (a POST: what was typed stays out of the address).
     post "account/places", to: "places#index"
