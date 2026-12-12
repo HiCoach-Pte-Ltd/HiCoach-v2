@@ -37,12 +37,15 @@ module GoogleCalendar
   # Where the coach is then sent: the coach app's calendar screen (the app's addresses follow a #).
   APP_PATH = "#/settings/calendar".freeze
   COACH_APP = "https://coach.hicoach.app".freeze
-  # A coach who started in the phone app goes to this page, which opens the app again. The app answers
-  # addresses starting PHONE_APP (AndroidManifest.xml and Info.plist) and opens only its calendar
-  # screen from them; they carry the result and nothing else.
+  # A coach who started in the phone app goes to this page, which opens the app again at the coach's
+  # calendar screen (PHONE_APP); a student goes to it with ?for=student, which opens the student's
+  # (STUDENT_PHONE_APP). The app answers addresses starting com.app.hicoach://app (AndroidManifest.xml
+  # and Info.plist) and opens only a calendar screen from them; they carry the result and nothing else.
   PHONE_PATH = "calendar/google/phone".freeze
   PHONE_APP = "com.app.hicoach://app/settings/calendar".freeze
+  STUDENT_PHONE_APP = "com.app.hicoach://app/my/account/calendar".freeze
   PHONE_STATE = "phone.".freeze
+  STUDENT_PHONE_STATE = "phone.student.".freeze
   RESULTS = %w[connected cancelled not_allowed expired unavailable].freeze
 
   # Google couldn't be reached, or refused the request.
@@ -95,8 +98,18 @@ module GoogleCalendar
   # COACH_APP_URL is the coach app's address; coach.hicoach.app without it.
   def self.app_url(result) = "#{app_link(APP_PATH.delete_prefix('#/'))}?calendar=#{result}"
 
-  # The same screen in the phone app.
-  def self.phone_url(result) = "#{PHONE_APP}?calendar=#{result}"
+  # The same screen in the phone app, or the student's.
+  def self.phone_url(result, student: false) = "#{student ? STUDENT_PHONE_APP : PHONE_APP}?calendar=#{result}"
+
+  # The page that opens the phone app again, for a note made there (from_phone?).
+  def self.phone_page(result, state) = "/#{PHONE_PATH}?calendar=#{result}#{'&for=student' if state.to_s.start_with?(STUDENT_PHONE_STATE)}"
+
+  # Who goes back to a student's screen: anyone without a coach profile. A coach goes to the coach's,
+  # wherever they started.
+  def self.student?(user) = user.coach_profile.nil?
+
+  # Google's page where the person says yes; Google then sends them to return_url with the note.
+  def self.connect_url(user, phone: false) = client.auth_url(state: state_for(user, phone: phone), redirect_uri: return_url)
 
   # A screen of the coach app, such as "lessons/ID": https://coach.hicoach.app/#/lessons/ID.
   def self.app_link(path)
@@ -106,16 +119,18 @@ module GoogleCalendar
 
   # The signed note that goes to Google and comes back: who is connecting, and the sign-in they did
   # it in (Identity::Access.stamp). It lasts 15 minutes.
-  # "phone." in front says they started in the phone app; it stays outside the signature, so a note
-  # that has run out still leads back there.
+  # "phone." in front says they started in the phone app ("phone.student." for a student, whose own
+  # screen opens there); it stays outside the signature, so a note that has run out still leads back
+  # there. Changing it changes only which of the two screens opens.
   def self.state_for(user, phone: false)
-    "#{PHONE_STATE if phone}#{verifier.generate([ user.id, Identity::Access.stamp(user) ], purpose: :connect, expires_in: 15.minutes)}"
+    prefix = (student?(user) ? STUDENT_PHONE_STATE : PHONE_STATE) if phone
+    "#{prefix}#{verifier.generate([ user.id, Identity::Access.stamp(user) ], purpose: :connect, expires_in: 15.minutes)}"
   end
 
   # Nobody for a note that has run out, or whose account has been switched off since
   # (Identity::Access), even if it is switched on again by now.
   def self.user_for(state)
-    id, stamp = verifier.verified(state.to_s.delete_prefix(PHONE_STATE), purpose: :connect)
+    id, stamp = verifier.verified(state.to_s.delete_prefix(STUDENT_PHONE_STATE).delete_prefix(PHONE_STATE), purpose: :connect)
     user = id && User.find_by(id: id)
     user unless user.nil? || Identity::Access.refused?(user) || Identity::Access.stamp(user) != stamp
   end

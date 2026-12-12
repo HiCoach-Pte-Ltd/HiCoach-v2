@@ -17,8 +17,7 @@ module Api
             return render_error(:service_unavailable, "calendar_off", Copy.refusal("calendar_off"))
           end
 
-          render json: { url: GoogleCalendar.client.auth_url(state: GoogleCalendar.state_for(current_user, phone: params[:from] == "phone"),
-                                                             redirect_uri: GoogleCalendar.return_url) }
+          render json: { url: GoogleCalendar.connect_url(current_user, phone: params[:from] == "phone") }
         end
 
         # PATCH /api/v1/coach/calendar {blocking_ids}: the calendars whose busy times block lesson

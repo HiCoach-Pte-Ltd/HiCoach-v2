@@ -358,3 +358,20 @@ goes back to Joshua, with the website's page as the way out.
   with "Try again", one request for a double tap, and 200% text at phone size. Widget tests only; not tried
   on the test site yet. Choices are in the spec under "The app's screen for it". Next: A9, 5, Google
   Calendar.
+- 12 Dec 2026: A9, 4 another time for a skipped week: the screen tried on the test site 12 Dec in the published
+  app as Lisa at 390 wide, with Daniel declining through the coach API (see the roadmap's Slice 7 row).
+- 12 Dec 2026: A9, 5 Google Calendar: the server done; next: its screen. `/api/v1/student/calendar` is hicoach.app's
+  "Google Calendar" (`Student::App::CalendarScreen`, on `Student::CalendarPage`, same words): the state, the
+  status line, the account, the result the app was opened with in the page's words, and one of the page's three
+  parts (connected with Disconnect, the connect button with the lost-access alert, or the switched-off lines with
+  "See your lessons"), which part now chosen by `Student::CalendarPage#shown` for the page and the API.
+  `POST .../connect {from}` answers Google's page (`GoogleCalendar.connect_url`, now used by hicoach.app and both
+  APIs), or `503 calendar_off`. From the phone, the note says a student started there (`phone.student.`, outside
+  the signature as `phone.` is), and Google's return sends them to `/calendar/google/phone?for=student`, which
+  opens `com.app.hicoach://app/my/account/calendar`; a coach still gets the coach's screen. The return's checks
+  are unchanged and tested for a student: a switched-off account's note, a note for one person with another
+  signed in, a changed note. `DELETE` disconnects through `GoogleCalendar::Disconnect` and answers hicoach.app's
+  notice (now `Student::CalendarPage::DISCONNECTED`) and the screen. The Account row adds `api_path`; `web_url`
+  stays for older builds. Not tried on the test site yet. Choices are in the spec under "The student's Google
+  Calendar in the app's API". Next: the screen, with `/my/account/calendar` added to the app's addresses from
+  outside it (`_fromAppLink` in `mobile/lib/app/router.dart`).

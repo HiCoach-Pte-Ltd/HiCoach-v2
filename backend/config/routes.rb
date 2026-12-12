@@ -90,6 +90,10 @@ Rails.application.routes.draw do
         # Another time for a skipped week, as on hicoach.app/home/weeks/:id (Api::V1::Student::SkippedWeeksController).
         get "skipped_weeks/:id", to: "skipped_weeks#show", format: false
         post "skipped_weeks/:id", to: "skipped_weeks#create", format: false
+        # "Google Calendar" as on hicoach.app/account/calendar (Api::V1::Student::CalendarsController).
+        resource :calendar, only: %i[show destroy], format: false do
+          post :connect
+        end
         # Booking a coach by their address, as on hicoach.app/daniel-reyes (Api::V1::Student::BookingsController).
         resources :coaches, only: [], param: :slug, format: false do
           resource :booking, only: %i[show create], format: false do

@@ -20,14 +20,13 @@ module Web
     def connect
       return redirect_to("#{PATH}?calendar=unavailable") unless GoogleCalendar.on?
 
-      url = GoogleCalendar.client.auth_url(state: GoogleCalendar.state_for(current_user), redirect_uri: GoogleCalendar.return_url)
-      redirect_to url, allow_other_host: true
+      redirect_to GoogleCalendar.connect_url(current_user), allow_other_host: true
     end
 
     # POST /account/calendar/disconnect
     def disconnect
       GoogleCalendar::Disconnect.new(current_user).call
-      flash[:notice] = "Google Calendar disconnected."
+      flash[:notice] = ::Student::CalendarPage::DISCONNECTED
       redirect_to PATH
     end
   end
