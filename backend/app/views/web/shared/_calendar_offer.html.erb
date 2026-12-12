@@ -1,8 +1,8 @@
-<%# After a student's first booking (Student::CalendarPage.offer?): connecting Google Calendar, once. %>
-<section class="web-card">
-  <p class="web-label-strong"><%= Student::CalendarPage::OFFER_TITLE %></p>
-  <p class="web-hint"><%= Student::CalendarPage::OFFER_LINE %></p>
-  <%= form_with url: Student::CalendarPage::CONNECT_PATH, method: :post, class: "web-form" do %>
+<%# After a student's first booking (Student::CalendarPage.offer?): connecting Google Calendar, once, in a Paper box. %>
+<section class="web-box" aria-labelledby="calendar-offer">
+  <h2 class="web-box-title" id="calendar-offer"><%= Student::CalendarPage::OFFER_TITLE %></h2>
+  <p class="web-money"><%= Student::CalendarPage::OFFER_LINE %></p>
+  <%= form_with url: Student::CalendarPage::CONNECT_PATH, method: :post do %>
     <button type="submit" class="web-button">Connect Google Calendar</button>
   <% end %>
 </section>

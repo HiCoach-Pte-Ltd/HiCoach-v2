@@ -97,13 +97,8 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-3); font-size: 14px; font-weight: 600;
 }
 
-.web-card {
-  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
-  padding: var(--space-6) var(--space-5); box-shadow: var(--shadow-card);
-}
 .web-center { text-align: center; }
 
-.web-coach { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-5); }
 .web-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
 .web-avatar-large { width: 88px; height: 88px; margin: 0 auto var(--space-4); display: block; }
 .web-avatar-initial {
@@ -115,12 +110,6 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 .web-avatar[hidden] { display: none; }
 .web-coach-name { font-weight: 600; }
 
-/* A status or section label above a title ("Next lesson", "Booked"), in sentence case
-   (docs/brand.md, "Design rules"). Emerald 700 when it says something is done. */
-.web-label-strong { margin: 0 0 var(--space-2); font-size: 14px; line-height: 20px; font-weight: 600; color: var(--grey); }
-.web-label-done { color: var(--emerald-700); }
-.web-title { margin: 0; font-size: 26px; line-height: 32px; font-weight: 700; }
-.web-subtitle { margin: 0 0 var(--space-1); font: 600 20px/26px var(--font-display); letter-spacing: -0.01em; }
 .web-intro { margin: var(--space-3) 0 0; color: var(--ink); }
 
 .web-rows { margin: var(--space-5) 0 0; padding: 0; border-top: 1px solid var(--line); }
@@ -173,21 +162,40 @@ p.web-label { margin: 0; }
 .web-button-secondary { background: var(--paper-2); border: 1px solid var(--line); }
 .web-button-secondary:active { background: var(--line); }
 
-.web-sign-in { margin-top: var(--space-6); padding-top: var(--space-5); border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--space-3); }
+/* Signing in (web/shared/_sign_in): a Paper box. Google, Apple and the email row are the three ways in, one
+   under the other at Google's width, as the choices are drawn in design/student (Welcome); the email row has
+   the Grey edge of a control and opens the form under it. */
+.web-sign-in {
+  display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-4);
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.web-sign-in > .web-hint { font-size: 14px; line-height: 20px; }
 .web-provider { display: flex; justify-content: center; min-height: 44px; }
 .web-apple {
   align-items: center; gap: var(--space-2); width: 100%; max-width: 320px; margin: 0 auto; border: 0; border-radius: 4px;
   background: var(--ink); color: var(--paper); font: 500 15px var(--font-body); cursor: pointer;
 }
+.web-apple:hover { background: var(--ink-2); }
 .web-apple svg { width: 15px; height: 18px; }
-.web-email summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
-.web-email .web-form { margin-top: var(--space-2); }
-/* "Forgot password?" under the email sign-in form, and the note on the page it leads to. */
+.web-email { width: 100%; max-width: 320px; margin: 0 auto; }
+.web-email > summary {
+  display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 48px; padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper); color: var(--ink);
+  font: 600 15px/20px var(--font-body); text-align: center; list-style: none;
+}
+.web-email > summary::-webkit-details-marker { display: none; }
+.web-email > summary:hover { background: var(--paper-2); }
+.web-email > summary .web-icon { width: 20px; height: 20px; }
+.web-email[open] > summary .web-icon { transform: rotate(180deg); }
+.web-email .web-form { margin-top: var(--space-5); }
+/* Wider than Google's button, the ways in keep the heading's left edge rather than floating in the middle. */
+@media (min-width: 720px) {
+  .web-provider.g_id_signin { justify-content: flex-start; }
+  .web-apple, .web-email { margin: 0; }
+}
+/* "Forgot password?" under the email sign-in form. */
 .web-forgot { align-self: center; min-height: 44px; display: inline-flex; align-items: center; padding: 0 var(--space-2); font-size: 14px; font-weight: 600; color: var(--emerald-700); }
 .web-forgot:hover, .web-forgot:active { color: var(--emerald-800); }
-.web-reset-hint { margin-top: var(--space-2); }
-/* A long email address breaks where it must, so a narrow phone doesn't scroll sideways. */
-.web-intro strong { overflow-wrap: anywhere; }
 
 /* A notice (the chat's "Sent to HiCoach"); the class pages' rule further down sets its box. */
 .web-notice {
@@ -231,20 +239,10 @@ p.web-label { margin: 0; }
 .web-pay-card { margin-bottom: var(--space-2); }
 
 /* The student's home (hicoach.app/home): the next lesson, lists of lessons, the coach cards. */
-.web-card + .web-card { margin-top: var(--space-4); }
-.web-home-link {
-  display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--ink);
-  text-decoration: none; margin-right: var(--space-3);
-}
-.web-back { margin: 0 0 var(--space-3); font-size: 14px; }
-.web-back a, .web-back button { color: var(--grey); text-decoration: none; }
-.web-back a::before, .web-back button::before { content: "\2039\00a0"; }
-/* "Back" as a button (the page for a sign-in code: going back also ends the waiting sign-in) looks like the link. */
-.web-back button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
-/* Small text links ("Your lessons", "Not now", "Change") are tapped on a 44px area around the words,
-   so the words stay where they are (docs/brand.md, tapTarget). */
-.web-back a, .web-back button, .web-card-back a, .web-pay-card a { position: relative; }
-.web-back a::after, .web-back button::after, .web-card-back a::after, .web-pay-card a::after {
+/* A small text link ("Change") is tapped on a 44px area around the words, so the words stay where they are
+   (docs/brand.md, tapTarget). */
+.web-pay-card a { position: relative; }
+.web-pay-card a::after {
   content: ""; position: absolute; top: 50%; left: calc(-1 * var(--space-2)); right: calc(-1 * var(--space-2));
   height: 44px; transform: translateY(-50%);
 }
@@ -264,7 +262,6 @@ p.web-label { margin: 0; }
 .web-history-pages { display: flex; justify-content: space-between; gap: var(--space-4); margin: var(--space-4) 0 0; }
 .web-history-older { margin-left: auto; }
 .web-coach-card { margin-top: var(--space-4); }
-.web-coach-card .web-coach { margin-bottom: var(--space-3); }
 /* A package's auto-renew line, with its switch underneath, lined up with the text. */
 .web-renewal { margin-top: var(--space-2); }
 .web-renewal .web-link-button { padding-left: 0; }
@@ -441,11 +438,7 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-field .web-hint, .web-form > .web-hint { margin-top: calc(var(--space-1) * -1); }
 .web-field select { min-height: 48px; }
 .web-hint { line-height: 18px; }
-.web-intro + .web-hint, .web-intro + .web-label-strong, .web-hint + .web-hint { margin-top: var(--space-2); }
-* + .web-subtitle { margin-top: var(--space-6); }
-.web-title + .web-intro { margin-top: var(--space-2); }
-.web-card .web-form + .web-hint, .web-card .web-hint + .web-form { margin-top: var(--space-3); }
-.web-back { margin-bottom: var(--space-4); }
+.web-intro + .web-hint, .web-hint + .web-hint { margin-top: var(--space-2); }
 
 /* =============================================================================
    The four tabs' pages (design/student, Home, Lessons, Messages, Account).
@@ -626,7 +619,9 @@ div.web-row-link { padding-right: var(--space-4); }
   border-radius: var(--radius-md); color: var(--paper); font: 600 14px/20px var(--font-body); text-decoration: none;
 }
 .web-head-back:hover { background: var(--ink-2); }
-.web-head a:focus-visible { outline-color: var(--emerald-400); outline-offset: 0; }
+/* Back as a button (the page for a sign-in code: going back also ends the waiting sign-in) looks like the link. */
+button.web-head-back { background: none; border: 0; }
+.web-head a:focus-visible, .web-head button:focus-visible { outline-color: var(--emerald-400); outline-offset: 0; }
 .web-head .web-chip { margin-top: 0; }
 .web-head-title { margin: 0; font: 700 26px/32px var(--font-display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .web-head-title-sheet { font: 600 20px/26px var(--font-display); letter-spacing: -0.01em; }
@@ -980,7 +975,6 @@ div.web-row-link { padding-right: var(--space-4); }
 .web-book-none .web-empty-text { font-size: 16px; line-height: 24px; }
 .web-book-none .web-button { margin-top: 0; background: var(--paper); }
 .web-book-policy { padding: var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 14px; line-height: 20px; }
-.web-book-sign-in .web-sign-in, .web-sign-in-box .web-sign-in { margin-top: 0; padding: var(--space-5) var(--space-4); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); }
 .web-book-custom-picked .web-book-price { margin: 0; }
 .web-book-custom-picked .web-book-custom-change { align-self: flex-start; color: var(--emerald-700); }
 
@@ -1006,6 +1000,19 @@ div.web-row-link { padding-right: var(--space-4); }
    ============================================================================= */
 /* A band with no way back (the WhatsApp number, a link opened from a message) starts with its heading. */
 .web-head > .web-head-title:first-child { margin-top: var(--space-4); }
+
+/* Home for someone signed out (design/student, Welcome): a tall band with the heading in display type at its
+   foot, the way the app greets a person, then the sign-in box. */
+.web-welcome { justify-content: flex-end; min-height: 220px; padding-bottom: var(--space-8); }
+.web-welcome .web-head-title { font-size: 34px; line-height: 40px; letter-spacing: -0.03em; }
+.web-welcome .web-head-line { margin-top: calc(-1 * var(--space-2)); }
+@media (min-width: 720px) {
+  .web-welcome { min-height: 260px; padding: var(--space-8); }
+}
+/* A chat page for someone signed out: the coach leads the band, with no way back above. */
+.web-head-coach { padding-top: var(--space-6); }
+/* The Google Calendar offer on Home sits in its column, not in a page's boxes, so its button needs no room above. */
+.web-box .web-button { margin-top: 0; }
 
 /* A row that opens in place: the name in Ink, the line under it in Grey, the chevron turning down. */
 .web-kid summary { align-items: center; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-radius: 0; }

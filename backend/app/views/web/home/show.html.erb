@@ -1,11 +1,14 @@
 <% content_for :title, "Your lessons · HiCoach" %>
 
 <% if @home.nil? %>
-  <section class="web-card">
-    <h1 class="web-title">Your lessons</h1>
-    <p class="web-intro">Sign in to see your lessons and your coach.</p>
-    <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/home" %>
-  </section>
+  <%# Signed out, as design/student draws a person's first screen (Welcome): a tall Ink band with the heading
+      at its foot, then the ways in under it. %>
+  <% content_for :main_class, "web-main-detail" %>
+  <header class="web-head web-welcome">
+    <h1 class="web-head-title">Your lessons</h1>
+    <p class="web-head-line">Sign in to see your lessons and your coach.</p>
+  </header>
+  <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/home" %>
 <% else %>
   <% content_for :main_class, "web-main-home" %>
   <%# The one dark area (docs/brand.md, "The app's look"): the greeting and the next lesson. %>

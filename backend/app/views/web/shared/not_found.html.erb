@@ -1,6 +1,8 @@
 <% content_for :title, "Link not found · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<section class="web-card">
-  <h1 class="web-title">This link isn't right</h1>
-  <p class="web-intro">Check it was copied in full, or ask your coach to send it again.</p>
-</section>
+<%= render "web/shared/head", title: "This link isn't right", sheet: false,
+      line: "Check it was copied in full, or ask your coach to send it again." %>
+
+<%# A way on, so the page is no dead end (signed out, Home asks to sign in). %>
+<a class="web-button" href="/home">Go to your lessons</a>

@@ -80,21 +80,30 @@
     <% end %>
   </div>
 <% else %>
-  <section class="web-card">
-    <div class="web-coach">
+  <%# Signed out, or the coach on their own chat page: the coach in the Ink band, as the booking page has them,
+      then what the page is for and the sign-in box. %>
+  <% content_for :main_class, "web-main-detail" %>
+  <header class="web-head web-head-coach">
+    <div class="web-person web-book-coach">
       <%= render "web/shared/avatar", photo: @coach.photo_link, name: name %>
-      <div class="web-chat-who">
-        <h1 class="web-chat-name"><%= name %></h1>
-        <% if reply_line %><p class="web-chat-reply"><%= reply_line %></p><% end %>
+      <div class="web-person-words">
+        <h1 class="web-book-title"><%= name %></h1>
+        <% if reply_line %><p class="web-book-coach-line"><%= reply_line %></p><% end %>
       </div>
     </div>
+  </header>
+  <div class="web-detail">
+    <div class="web-lines">
+      <% if current_user.nil? %>
+        <p>Ask <%= first %> a question, or message about a lesson.</p>
+      <% else %>
+        <p>This is where students message you. You read and answer in the HiCoach coach app, under Messages.</p>
+      <% end %>
+    </div>
     <% if current_user.nil? %>
-      <p class="web-intro">Ask <%= first %> a question, or message about a lesson.</p>
       <%= render "web/shared/sign_in", heading: "Sign in to message #{first}", return_to: page_path %>
-    <% else %>
-      <p class="web-intro">This is where students message you. You read and answer in the HiCoach coach app, under Messages.</p>
     <% end %>
-  </section>
+  </div>
 <% end %>
 
 <% if person? && @chat %>

@@ -14,6 +14,8 @@ module Web
         sign_in(user)
       else
         flash[:sign_in_error] = "Email or password is not right."
+        # The form shows the email again, so only the password is typed twice.
+        flash[:sign_in_email] = params[:email].first(254) if params[:email].is_a?(String)
       end
       redirect_to return_path
     end

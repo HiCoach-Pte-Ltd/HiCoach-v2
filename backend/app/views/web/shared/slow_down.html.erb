@@ -1,6 +1,5 @@
 <% content_for :title, "Try again shortly · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
 
-<section class="web-card">
-  <h1 class="web-title">Try again in a minute</h1>
-  <p class="web-intro">Too many tries from this connection. Wait a minute, then open the link again.</p>
-</section>
+<%= render "web/shared/head", title: "Try again in a minute", sheet: false,
+      line: "Too many tries from this connection. Wait a minute, then open the link again." %>
