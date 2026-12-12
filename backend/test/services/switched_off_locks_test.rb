@@ -208,13 +208,14 @@ class SwitchedOffLocksTest < ActiveSupport::TestCase
     inside = Queue.new
     go = gate
     with_payments do
-      # The cover stops just before it pays Mei, with everything else of it done.
-      paying = lambda do |charge, **|
+      # The cover stops once it has read that the account is off, before it records anything.
+      record = Payments::Unpaid.method(:record)
+      paused = lambda do |*args, **options|
         inside << true
         go.pop
-        charge
+        record.call(*args, **options)
       end
-      Payments::Unpaid.stub(:cover, paying) do
+      Payments::Unpaid.stub(:record, paused) do
         covering = on_its_own_connection { SwitchedOff.cover(Lesson.find(lesson.id), by: users(:nina), now: now) }
         assert inside.pop(timeout: 5), "the cover never got that far"
         switching_on = on_its_own_connection { Admin::AccountSwitches.on(User.find(@user.id), by: users(:nina), now: now) }
@@ -229,8 +230,15 @@ class SwitchedOffLocksTest < ActiveSupport::TestCase
     end
     assert_not Identity::Access.refused_now?(@user)
     assert_equal "completed", lesson.reload.status
+    assert UnpaidCharge.find_by!(lesson_id: lesson.id).covered?
   ensure
-    UnpaidCharge.where(lesson_id: lesson.id).delete_all if lesson
+    # Whatever failed, the cover finishes before what it wrote is deleted.
+    @gates.each(&:close)
+    @threads.each { _1.join(15) }
+    if lesson
+      CoachEarning.where(lesson_id: lesson.id).delete_all
+      UnpaidCharge.where(lesson_id: lesson.id).delete_all
+    end
     staff&.delete
   end
 end

@@ -161,10 +161,10 @@ class SwitchedOffCoverTest < ActiveJob::TestCase
   test "refused for a lesson that isn't in the list: one cancelled free when the account was switched off" do
     give_card(lisa)
     with_payments do
+      travel_to t("2026-12-12 06:30")
+      free = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-13 10:00"), ends_at: t("2026-12-13 11:00"))
       taught_while_off
-      # Chloe's Saturday lesson at 11 am was still to come, so switching off cancelled it free.
-      free = lessons(:chloe_today)
-      assert_equal "cancelled", free.reload.status
+      assert_equal [ "cancelled", false ], [ free.reload.status, free.cancellation.charged? ]
 
       assert_raises(Admin::Refused) { cover(free) }
       assert_empty earnings(free)
