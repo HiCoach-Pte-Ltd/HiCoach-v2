@@ -55,6 +55,7 @@ module SkippedWeeks
       limit = self.class.limit(@coach)
       refuse("too_many_times", Copy.too_many_times(limit)) if @times.size > limit
       refuse("text_too_long") if @note && @note.length > NOTE_MAX
+      Identity::Access.check_coach!(@coach)
       payer = @series.payer
       refuse("payment_owed", Copy.refusal("book_payment_owed")) if Payments.on? && UnpaidCharge.owing_by?(payer)
       refuse("card_needed", Copy.refusal("book_card_needed")) if Payments.on? && payer.usable_card(@now.in_time_zone.to_date).nil?

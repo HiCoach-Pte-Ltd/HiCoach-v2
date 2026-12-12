@@ -87,6 +87,8 @@ module GroupClasses
     def self.take(month, intent, now)
       refusal = why_gone(month, now) if month.joining
       refusal ||= NOT_SINGAPORE unless card_taken?(month, intent)
+      # Switched off since they approved it: the hold is let go, as for a place that went meanwhile.
+      refusal ||= Identity::Access::CODE if Identity::Access.refused?(month.payer)
       if refusal.nil?
         Payments.gateway.capture(month.intent_id, month.amount_cents)
         grant(month, now)
@@ -167,11 +169,13 @@ module GroupClasses
     # Takes it from the payer's saved card. The month is then paid, or:
     # - joining: "starting" while the bank wants to approve it, else failed;
     # - on the 1st: "unpaid". failure_code says why ("approval", "no_card" or the bank's own).
-    # Raises Payments::Unavailable.
+    # Raises Payments::Unavailable; for a payer whose account is switched off too (AccountOff), whose
+    # card is never held or charged.
     def call
       return CoachLock.with(@month.coach_profile) { self.class.send(:grant, @month, @now) } if @month.amount_cents.zero?
 
       payer = @month.payer
+      Identity::Access.check_payer!(payer)
       card = payer.usable_card(@now.in_time_zone.to_date)
       return not_paid("no_card") unless card && payer.airwallex_customer_id
 

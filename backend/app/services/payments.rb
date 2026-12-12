@@ -60,6 +60,14 @@ module Payments
     end
   end
 
+  # HiCoach won't ask Airwallex: the payer's account is switched off, and no card of a switched-off
+  # account is held or charged (Joshua, 12 Dec 2026; Identity::Access.check_payer!). It is an
+  # Unavailable, so everything that leaves a hold or a charge for its next run when Airwallex can't be
+  # reached leaves this one too: nothing is taken, and nothing is cancelled as a failed hold.
+  class AccountOff < Unavailable
+    def initialize(message = "the payer's account is switched off") = super
+  end
+
   # Airwallex won't save a bank account as given: the details aren't a real account's.
   class BankAccountRefused < StandardError; end
   # Airwallex won't make a transfer as asked.

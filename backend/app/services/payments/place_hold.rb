@@ -33,8 +33,10 @@ module Payments
     # The CardPayment: held, needs_action or failed. Nil when the payer has never saved a card (a
     # lesson booked before payments were on). A card that has expired since is still tried, so the
     # bank's answer decides. Raises Unavailable when Airwallex can't be reached or answers something
-    # unexpected; the record stays "starting" and the next call carries on from it.
+    # unexpected; the record stays "starting" and the next call carries on from it. Raises AccountOff
+    # (an Unavailable) for a payer whose account is switched off: their card is never held.
     def call
+      Identity::Access.check_payer!(@payer)
       payment = open_payment || start
       return payment if payment.nil? || payment.status != "starting"
 

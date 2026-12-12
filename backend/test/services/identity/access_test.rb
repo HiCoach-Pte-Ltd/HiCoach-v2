@@ -150,4 +150,17 @@ class Identity::AccessTest < ActiveSupport::TestCase
     assert_nil Chat::Live.user_for(ticket)
     assert_nil GoogleCalendar.user_for(state)
   end
+
+  test "a ticket or a note made before the account was switched off stays dead once it is switched on again" do
+    lisa = users(:lisa)
+    ticket = Chat::Live.ticket_for(lisa)
+    state = GoogleCalendar.state_for(lisa)
+
+    Admin::AccountSwitches.off(lisa, reason: "Asked to be shut out", by: users(:marcus), now: Time.current)
+    Admin::AccountSwitches.on(lisa, by: users(:marcus), now: Time.current)
+
+    assert_nil Chat::Live.user_for(ticket)
+    assert_nil GoogleCalendar.user_for(state)
+    assert_equal [ lisa, lisa ], [ Chat::Live.user_for(Chat::Live.ticket_for(lisa)), GoogleCalendar.user_for(GoogleCalendar.state_for(lisa)) ]
+  end
 end

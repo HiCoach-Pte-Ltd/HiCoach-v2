@@ -5,7 +5,9 @@ module GroupClasses
   # (Payments::Unpaid). A student who joined before payments were on, and has never saved a card,
   # isn't charged, and neither is one who pays monthly (Subscriptions). For a class that the student who
   # started it cancelled late, only they are charged (GiveUp). Safe to call again: a place already
-  # charged or owed for is left alone.
+  # charged or owed for is left alone. A place whose payer's account is switched off isn't charged
+  # (Identity::Access.check_payer!): the others are, and the class is settled, that place with it,
+  # once the account is switched on again.
   class Settle
     def initialize(group_class, now:)
       @class = group_class
@@ -16,14 +18,20 @@ module GroupClasses
     # the next call carries on.
     def call
       places = @class.status == "cancelled" ? @class.places.late : @class.places.paid_for
-      places.where(monthly: false).includes(:payer).order(:created_at, :id).each { charge(_1) }
-      @class.update!(settled_at: @now)
+      off, open = places.where(monthly: false).includes(:payer).order(:created_at, :id).partition { Identity::Access.refused?(_1.payer) }
+      open.each { charge(_1) }
+      @class.update!(settled_at: @now) if off.all? { settled?(_1) }
     end
 
     private
 
+    # Nothing more to do for it: never set up to pay by card, owed for, or charged.
+    def settled?(place)
+      place.payer.airwallex_customer_id.nil? || place.unpaid_charge.present? || place.card_payments.exists?(status: "charged")
+    end
+
     def charge(place)
-      return if place.payer.airwallex_customer_id.nil? || place.unpaid_charge || place.card_payments.exists?(status: "charged")
+      return if settled?(place)
 
       # Weather stopped it before anything was played.
       return let_go(place) if Price.place_cents(place).zero?

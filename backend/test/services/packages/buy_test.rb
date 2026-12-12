@@ -107,5 +107,20 @@ module Packages
       error = assert_raises(Requests::Refused) { buy.start }
       assert_equal "card_unavailable", error.code
     end
+
+    # Joshua, 12 Dec 2026: no card of a switched-off account is charged.
+    test "an account switched off after its bank approved the payment isn't charged: the hold is let go" do
+      with_payments do |fake|
+        intent_id = buy.start[:intent_id]
+        fake.approve(intent_id)
+        sarah.update_columns(switched_off_at: now)
+
+        Buy.sweep(now: now + 11.minutes)
+        assert_equal [ intent_id ], fake.released
+        assert_empty fake.captured
+        assert_empty credit
+        assert_equal [ "failed", "account_switched_off" ], PackagePurchase.sole.attributes.values_at("status", "failure_code")
+      end
+    end
   end
 end

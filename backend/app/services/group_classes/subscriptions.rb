@@ -10,6 +10,8 @@ module GroupClasses
   #   the student came and whatever the weather did.
   # - A class the coach cancelled comes off the student's next month (PayMonth.open). With no next month
   #   it goes back to the card.
+  # - A student whose account is switched off isn't charged (Identity::Access.check_payer!). They left
+  #   the class when it was switched off; one who didn't leaves here the same way (SwitchedOff::Close).
   #
   # What Airwallex can't be reached for is left for the next run.
   class Subscriptions
@@ -79,6 +81,9 @@ module GroupClasses
     def charge_the_month
       to_open.each { |member| open(member) }
       ClassMonth.where(status: "starting", joining: false).includes(:payer).find_each do |month|
+        # Got past the switching off: they leave the class now, as they would have then.
+        next SwitchedOff::Close.new(month.payer, now: @now).call if Identity::Access.refused?(month.payer)
+
         trying("month #{month.id} not charged for yet") { PayMonth.new(month, now: @now).call }
         tell_unpaid(month) if month.status == "unpaid"
       end

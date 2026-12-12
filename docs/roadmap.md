@@ -37,7 +37,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 12: coach insights | Built | One question for Joshua (student no-shows) |
 | Slice 13: admin panel | Mostly built | Promo codes, banners and settings (with slice 11); removing a coach |
 | Slice 14: group classes | Built | Two changes decided on 11 Dec (see To build) |
-| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. Tried on a made-up v1 and made-up people only | The live counts (the findings' section 8 needs read-only access to v1's database), Joshua's answers to its section 9, the rest of piece 2 (asking for a real name), what a switched-off account's lessons and money should do (the plan's open point 13), closed accounts (with closing an account) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night |
+| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. No holds or charges for a switched-off account is built too (12 Dec): switching off cancels what the account has booked, free, and its card is never held or charged while it is off. Tried on a made-up v1 and made-up people only | The live counts (the findings' section 8 needs read-only access to v1's database), Joshua's answers to its section 9, the rest of piece 2 (asking for a real name), closed accounts (with closing an account) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night |
 
 ### To fix
 
@@ -73,15 +73,21 @@ Smaller, found while building:
   it when opened with nowhere to return to. Found 12 Dec.
 - On the app's booking times, a screen reader says the last day twice ('Sat 9 Jan Sat 9 Jan') when the last
   row holds one day. Found 12 Dec.
-- A switched-off student's lesson that is already booked can still be held and charged, and their package can
-  still renew. Joshua decided on 12 Dec 2026 that charges must no longer be possible. Open until the piece "No
-  holds, charges or renewals for a switched-off account" is built ("Next, in order").
-- A student can still ask to move or skip a lesson with a switched-off coach, and a coach can still propose a
-  new time to a switched-off student. The other side can't sign in to answer. To settle in that same piece,
-  which decides what happens to lessons already booked. Found in review, 12 Dec.
-- A chat connection ticket (good for 1 minute) or a Google Calendar connect note (good for 15 minutes) made
-  before an account is switched off works again if staff switch the account on inside that time. Small:
-  compare the note's time with when the sign-ins were ended. Found in review, 12 Dec.
+- Fixed 12 Dec: a switched-off student's lesson that was already booked could still be held and charged, and
+  their package could still renew. Switching off now cancels what the account has booked, free, and no card
+  of a switched-off account is held or charged (spec, "Accounts that are switched off").
+- Fixed 12 Dec: a student could ask to move a lesson, or ask for another time for a skipped week, with a
+  switched-off coach, and a coach could propose a new time to a switched-off student. All three are refused
+  now, and switching off closes the requests that were waiting.
+- Fixed 12 Dec: a chat connection ticket or a Google Calendar connect note made before an account was
+  switched off worked again if staff switched the account on inside its 1 or 15 minutes. Each now carries
+  the sign-in it was made in, which switching off ends.
+- A lesson or a class place whose card is already held, and that the switching off missed, is not cancelled
+  by the 5-minute jobs. It is only never charged while the account is off. Switching off closes everything
+  in one step, so this needs a lesson made for a switched-off account by some other route. Found 12 Dec.
+- One test fails when it runs alone (`test/integration/api/v1/live_test.rb`, "a signal that can't be sent
+  doesn't lose the message": "A rack application must be specified"). It passes in the whole suite. Found
+  12 Dec, not caused by the switched-off work.
 - Fixed 12 Dec: some tests failed once the real date passed the sample time of 12 Dec 2026, 8:45 am, which turned GitHub's Tests check red on main. They now set their own time, and the whole suite was run with the clock moved back and forward.
 
 ### To build: changes already decided
@@ -184,10 +190,27 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - A coach can't accept an earlier booking request or weekly request from a person who is now switched off. Declining still works.
   - An "Add another parent" link from a person who is now switched off is closed, and its page says only that the link has ended.
   - A moved account that signs in with Google or Apple under another email (a kept v1 id) and is switched off is told the sentence at once, and no code is sent. The other choice was to send the code first and say it after the code.
-  - Lessons, credit and money that exist are not touched in this piece: lessons go ahead and are charged, weekly lessons keep booking, packages renew. Joshua decided on 12 Dec 2026 that a switched-off account must not be held or charged. That is the next piece ("Next, in order"); what else switching off should stop is the plan's open point 13.
+  - Joshua decided on 12 Dec 2026 that a switched-off account must not be held or charged. How that is built is the next list.
   - Staff switch an account off with a reason and a confirm step, and on again, on the student page or the coach page of the admin panel. They can't switch off their own account. HiCoach tells nobody.
   - The import: a switched-off account that is also in a left-out group stays left out for that reason. One whose email v2 already has is left out and counted on its own, whether v2's login is open or switched off. Where a switched-off and an open account share an email apart from capital letters, the open one is moved.
   - When v1 kept no day for the switching off, the day of the import is used.
+- No holds or charges for a switched-off account, 12 Dec 2026 (Joshua decided the rule; each line below is marked "Recommended: Claude's choice, 12 Dec 2026" in the spec under "Accounts that are switched off"):
+  - Switching off cancels every lesson of the account that hasn't started, ends its weekly lessons, closes requests, lesson links and requests to move a lesson that were waiting, gives up its class places and stops its packages renewing. For a coach, the same on the coach's side.
+  - Nothing is charged for any of it, inside the cancellation window too. Holds are let go, reserved credit goes back with its expiry, and there is no new credit, no penalty point and no strike against a weekly lesson.
+  - The cancellation has its own reason, `account_switched_off`, with its own words on every screen that shows a reason. A student is not told that it was their coach's account: they read "Daniel isn't taking bookings on HiCoach right now".
+  - The other side gets one notice in the app for each lesson and one for each weekly lesson. No email, WhatsApp or push.
+  - A lesson already taught and not yet charged is not charged while the account is off. Staff see it on the "Account" section with its amount and have no "charge now" button. Switched on again, it is charged within 5 minutes by the usual rules.
+  - The code that holds, charges, renews a package or takes a month of a class refuses a switched-off account by itself. A lesson that got past the switching off is cancelled the same way when its hold falls due, not as a failed hold.
+  - Before staff confirm, the "Account" section says in counts what switching off cancels.
+  - Switching on again brings nothing back.
+  - Payouts are not changed. A student is still charged for a lesson a coach taught before being switched off.
+  - A month of a weekly class already paid is not refunded when the student is switched off, and the coach is still paid for its classes. The other choice was to send the rest of the month back to the card.
+  - A group class that a switched-off student started is cancelled for everyone, as when that student leaves it.
+  - A group class that ends with a switched-off student's place charges the others and waits for that place.
+  - A package or a month of a class whose payment the bank approved after the account was switched off is not taken.
+  - A student can't ask a switched-off coach to move a lesson or for another time for a skipped week, and a coach can't propose a new time to a switched-off student.
+  - Lost lessons count these under a reason of their own, "Account switched off", for the coach.
+  - The import leaves out the upcoming lessons and weekly lessons of an account it writes switched off, and counts them. The other choice was to bring them in already cancelled.
 - 12 Dec 2026: when two live v1 accounts have the same email apart from capital letters, neither is moved until a person has settled it in v1.
 - 12 Dec 2026: a v1 account whose email v2 already has (a staff member who signed in to v2 before the import and is also a v1 coach) is joined to that login and counted. Nothing on the login is changed; later pieces attach the coach profile, credit and lessons to it.
 - 12 Dec 2026: the Google and Apple ids v1 holds are kept beside the login and not trusted. v2 checks every sign-in itself; a kept id only says which account a checked sign-in may belong to (9.12).
@@ -237,6 +260,13 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   through in headless Chrome on the developer's machine (switch off, cancel the confirm, switch on again
   by mouse and by keyboard), and so was a switched-off person's sign-in on hicoach.app. The app's sign-in
   screen with the sentence was only run in its tests, not on a phone or as a browser build.
+- No holds or charges for a switched-off account has only met made-up people, with a stand-in for Airwallex.
+  The "Account" section's counts, its confirm step and its list of lessons taught and not charged were
+  clicked through in headless Chrome on the developer's machine. The 5-minute jobs were only run in tests.
+  Nothing has been tried in Airwallex's test environment: a hold let go, and a kept hold taken after the
+  account is switched on again. A hold kept for more than about 7 days may have been dropped by the bank.
+  The charge then follows the rules there already are for a lost hold, and that has not been tried for
+  an account switched on again.
 - A code sent to one of Apple's private addresses relies on Apple passing HiCoach's email on. Apple only
   does that for a sending address registered with it (Apple Developer, "Sign in with Apple for Email
   Communication"). Check that hicoach.app's sending address is registered before the cutover, and try one.
@@ -250,13 +280,9 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 ## Next, in order
 
-1. Right after switched-off accounts (the import plan's piece 2, part 2): no holds, charges or renewals for a
-   switched-off account. Decided by Joshua on 12 Dec 2026: "Charges should no longer be possible". No card of a
-   switched-off account is held or charged, by a lesson, a package renewal or a class. It is money rules, so it
-   is its own piece.
-2. The student app, A5 to A10, one piece at a time, each on Joshua's go-ahead.
-3. Before A5 (the card): a Codemagic test build on Joshua's phone, so the card can be tried on a real phone.
-4. The order decided on 7 Dec 2026 for the slices that are left: 8 (notifications), 9 (Apple Calendar), then
+1. The student app, A5 to A10, one piece at a time, each on Joshua's go-ahead.
+2. Before A5 (the card): a Codemagic test build on Joshua's phone, so the card can be tried on a real phone.
+3. The order decided on 7 Dec 2026 for the slices that are left: 8 (notifications), 9 (Apple Calendar), then
    11 (find a coach) and 15 (the move from v1). The fixes and the two group class changes above don't depend
    on any of these and can be done at any time.
 

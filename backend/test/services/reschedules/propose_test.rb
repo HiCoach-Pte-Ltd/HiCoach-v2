@@ -93,5 +93,12 @@ module Reschedules
       Answer.new(r, by: users(:lisa), accept: true, now: now).call
       assert_equal t("2026-12-13 09:00"), lessons(:chloe_today).reload.starts_at
     end
+
+    test "a student whose account is switched off isn't sent a new time" do
+      users(:lisa).update_columns(switched_off_at: now)
+      assert_equal "person_switched_off", refusal(:chloe_today, t("2026-12-13 09:00")).code
+      assert_empty RescheduleRequest.where(lesson: lessons(:chloe_today))
+      assert_empty Notification.where(kind: "reschedule_proposed")
+    end
   end
 end

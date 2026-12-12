@@ -173,4 +173,55 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     get "/api/v1/me", headers: { "Authorization" => "Bearer #{token}" }
     assert_equal [ 401, "unauthorized" ], [ response.status, response.parsed_body.dig("error", "code") ]
   end
+
+  test "before staff confirm, the card says in counts what switching off cancels, and afterwards that nothing comes back" do
+    # Sat 12 Dec 2026, 8:45 am: Lisa pays for Chloe's Saturday lessons, 3 of them still to come.
+    travel_to t("2026-12-12 08:45")
+    sign_in_staff
+    get admin_student_path(lisa)
+    assert_select "section#account #switch-off-does", "This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged."
+    assert_select "section#account form[onsubmit*='This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged.']", count: 1
+    assert_not_includes page, "charged as usual"
+    get admin_student_path(users(:james_wong))
+    assert_select "section#account #switch-off-does", "Nothing is booked, so nothing is cancelled."
+
+    post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" }
+    assert_equal [ "cancelled" ], Lesson.where(payer: lisa).where("starts_at > ?", Time.current).pluck(:status).uniq
+    assert_equal "cancelled", recurring_series(:chloe_saturdays).reload.status
+
+    get admin_student_path(lisa)
+    assert_includes page.squish, "Switching on again brings nothing back: cancelled lessons stay cancelled, weekly lessons stay ended"
+    assert_includes page.squish, "no card of this account is held or charged while it is off"
+    assert_select "section#account #switch-off-does", count: 0
+    assert_select "table#not-charged", count: 0
+
+    delete admin_account_switch_path(lisa)
+    assert_equal "cancelled", recurring_series(:chloe_saturdays).reload.status, "switching on brings nothing back"
+    get admin_student_path(lisa)
+    assert_select "section#account #switch-off-does", "Nothing is booked, so nothing is cancelled."
+  end
+
+  test "a lesson taught and not charged is listed with its amount while the account is off" do
+    travel_to t("2026-12-12 08:45")
+    sign_in_staff
+    sarah = users(:sarah_koh)
+    give_card(sarah)
+    taught = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-12 07:00"), ends_at: t("2026-12-12 08:00"))
+    with_payments do
+      post admin_account_switch_path(sarah), params: { reason: "Card fraud reported by her bank" }
+      CardChargesJob.perform_now
+      get admin_student_path(sarah)
+      assert_select "h3#not-charged-title", "Taught, or cancelled late, and not charged"
+      assert_select "table#not-charged[aria-labelledby=not-charged-title]", count: 1
+      assert_select "table#not-charged tbody tr", count: 1
+      assert_select "table#not-charged tbody td", "Lesson taught"
+      assert_select "table#not-charged tbody td", "S$80"
+      assert_select "table#not-charged a[href='#{admin_lesson_path(taught)}']", count: 1
+      assert_includes page.squish, "Once it is switched on again, HiCoach charges them by itself within a few minutes."
+
+      delete admin_account_switch_path(sarah)
+      CardChargesJob.perform_now
+      assert_equal "completed", taught.reload.status
+    end
+  end
 end

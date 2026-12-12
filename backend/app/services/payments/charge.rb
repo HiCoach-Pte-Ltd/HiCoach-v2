@@ -37,7 +37,9 @@ module Payments
     # charged, or the payer has never saved a card. A card that is declined now, or whose bank wants
     # the student's approval, is returned as it is, with no earning: the lesson is then unpaid
     # (Payments::Unpaid) and the earning is recorded when it is paid. Raises Unavailable when Airwallex
-    # can't be reached; nothing is recorded and the next call tries again.
+    # can't be reached; nothing is recorded and the next call tries again. So it is for a payer whose
+    # account is switched off (AccountOff): nothing is taken, not from a hold placed earlier either,
+    # until the account is switched on again.
     def call
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
@@ -53,6 +55,7 @@ module Payments
     def hold_now = PlaceHold.new(@lesson, now: @now).call
 
     def take(payment)
+      Identity::Access.check_payer!(payment.payer)
       payment.with_lock do
         next payment unless payment.held?
 

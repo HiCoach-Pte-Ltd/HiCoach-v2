@@ -2,7 +2,7 @@ module Coach
   # A student's finished lessons on their page (docs/superpowers/specs/2026-12-10-student-page-design.md),
   # newest first, 20 at a time, each with what happened in the words the app shows: "S$76.28 earned",
   # "Taught", "S$76.28 late cancel", "Rained off", "Cancelled by Lisa", "Cancelled by you",
-  # "Cancelled" or "Declined". A lesson's money is its CoachEarnings after HiCoach's fee, a chargeback
+  # "Cancelled, account switched off", "Cancelled" or "Declined". A lesson's money is its CoachEarnings after HiCoach's fee, a chargeback
   # taking its amount off.
   class StudentHistory
     PER_PAGE = 20
@@ -51,6 +51,7 @@ module Coach
       when "student", "student_holiday" then "Cancelled by #{Copy.first_name(asked_by(cancellation, lesson)&.name)}"
       when "coach", "coach_holiday" then "Cancelled by you"
       when "link_declined" then "Declined"
+      when SwitchedOff::REASON then "Cancelled, account switched off"
       else "Cancelled"
       end
     end

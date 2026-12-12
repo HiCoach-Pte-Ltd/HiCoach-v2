@@ -592,7 +592,7 @@ module GroupClasses
     def cancelled_title
       case @group_class.cancelled_reason
       when "too_few" then "This class isn't going ahead"
-      when "starter" then "This class is cancelled"
+      when "starter", SwitchedOff::REASON then "This class is cancelled"
       else "#{coach_first_name} cancelled this class"
       end
     end
@@ -616,6 +616,7 @@ module GroupClasses
         "#{too_few_intro}, so it was cancelled. Nobody is charged. #{ask}"
       when "holiday" then "#{coach_first_name} is away then. Nobody is charged. #{ask}"
       when "weather" then "It was cancelled for the weather. Nobody is charged. #{ask}"
+      when SwitchedOff::REASON then "#{month_back_line}Nobody is charged."
       else
         why = "#{coach_first_name}'s reason: #{@group_class.cancelled_why}. " if @group_class.cancelled_why
         "#{why}Nobody is charged. #{ask}"

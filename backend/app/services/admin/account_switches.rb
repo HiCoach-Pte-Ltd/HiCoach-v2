@@ -1,9 +1,11 @@
 module Admin
   # Staff switch a whole account off, and on again (spec, "Accounts that are switched off"). While it
   # is off, Identity::Access refuses it at every door, and every sign-in it had is ended for good:
-  # switched on again, the person signs in afresh. Nothing else the account has is touched: lessons,
-  # credit and money stay as they are. Switching off needs a typed reason; switching on doesn't.
-  # Each is recorded (AccountSwitch). Nobody is sent a notification.
+  # switched on again, the person signs in afresh. Switching off also cancels what the account has
+  # booked, free, and nothing is charged while it is off (SwitchedOff); the people on the other side
+  # of those lessons are told in the app. Credit and money it already has stay. Switching on again
+  # brings none of it back. Switching off needs a typed reason; switching on doesn't. Each is
+  # recorded (AccountSwitch). The person whose account it is gets no notification.
   module AccountSwitches
     def self.off(user, reason:, by:, now:)
       reason = reason.to_s.strip
@@ -11,7 +13,12 @@ module Admin
       raise Refused, "Write why #{user.name}'s account is switched off." if reason.empty?
       raise Refused, "Keep the reason under #{AccountSwitch::NOTE_MAX} characters." if reason.length > AccountSwitch::NOTE_MAX
 
-      user.with_lock do
+      User.transaction do
+        # The coaches' locks before the login's row, the order a booking takes them in. The other way
+        # round, a booking holding a coach's lock and waiting for this row would deadlock with this.
+        close = SwitchedOff::Close.new(user, now: now)
+        close.lock_coaches
+        user.lock!
         raise Refused, "#{user.name}'s account is already switched off." if Identity::Access.refused?(user)
 
         # Not `update!`: an account moved from v1 that breaks some newer rule can still be switched off.
@@ -21,6 +28,8 @@ module Admin
         # again revives none of them.
         user.allowlisted_jwts.delete_all
         AccountSwitch.create!(user: user, staff: by, action: "switched_off", note: reason, created_at: now)
+        # In the same transaction: the account is never off with its lessons still to be charged.
+        close.call
       end
       # An app that has a chat open is cut off now; everything else is refused at its next request.
       Chat::Live.cut(user)

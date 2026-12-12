@@ -48,6 +48,8 @@ module Reschedules
       refuse("one_time_for_series") if series_change? && @times.size > 1
       limit = @coach.reschedule_times_for_coach
       raise Requests::Refused.new("too_many_times", Copy.too_many_times(limit)) if limit && @times.size > limit
+      # Nobody could answer it while the account of the payer, or of the learner, is switched off.
+      Identity::Access.check_people!(@lesson.payer, @lesson.learner&.user)
 
       CoachLock.with(@coach) do
         @lesson.reload

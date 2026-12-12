@@ -39,6 +39,15 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   `Identity::Access.stamp` when it starts and compare it at each request, as the web and admin
   sessions do. A service that makes something new for two people (a booking, a message, a link)
   asks `check_people!`, `check_coach!` or `check_chat!` there.
+- `app/services/switched_off.rb` – what switching an account off does to what it has booked
+  (Joshua, 12 Dec 2026: "Charges should no longer be possible"). `SwitchedOff::Close` cancels its
+  upcoming lessons free (reason `account_switched_off`), ends its weekly lessons, gives up its class
+  places and stops its packages renewing. `Admin::AccountSwitches.off` runs it in the same
+  transaction. No card of a switched-off account is held or charged: code that places a hold, takes
+  a charge or renews something with the payer absent must ask `Identity::Access.check_payer!`
+  first (it raises `Payments::AccountOff`, a `Payments::Unavailable`, so a job leaves it for its
+  next run). A new kind of booking that a switched-off account could be left holding must be
+  closed in `SwitchedOff::Close` and counted in `SwitchedOff::Booked`.
 
 ## Stack
 

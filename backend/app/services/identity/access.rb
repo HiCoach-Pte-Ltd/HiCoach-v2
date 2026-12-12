@@ -4,7 +4,8 @@ module Identity
   # cookie handed out earlier, the live connection, and whether another person can book or be booked
   # with the account. Nothing else reads the columns below.
   #
-  # Switching an account off touches nothing it already has: its lessons, credit and money stay.
+  # What switching off does to the lessons the account has booked is SwitchedOff's; credit and money
+  # it already has stay.
   module Access
     # The columns that shut an account while they hold a time. A "closed" account (built with account
     # closing) is one more name here.
@@ -51,6 +52,13 @@ module Identity
     # account is shut.
     def self.check_coach!(coach_profile)
       raise Requests::Refused.new("coach_off", Copy.refusal("coach_off")) unless bookable?(coach_profile)
+    end
+
+    # No card of a shut account is held or charged (Joshua, 12 Dec 2026: "Charges should no longer be
+    # possible"). Everything that holds a card or takes money while the payer is away asks here first:
+    # Payments::AccountOff while the payer's account is shut. Nothing for a lesson with no payer yet.
+    def self.check_payer!(user)
+      raise Payments::AccountOff if user && refused?(user)
     end
 
     # A new message or card in a chat, from side "coach" or "student": refused while the account on

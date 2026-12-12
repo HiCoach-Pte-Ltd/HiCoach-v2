@@ -118,6 +118,8 @@ module Packages
       still_open = link.nil? || (PackageLinks::Page.open?(link) && PackageLinks::Page.for_user?(link, purchase.payer))
       refusal = LINK_CLOSED unless still_open
       refusal ||= NOT_SINGAPORE unless card_taken?(purchase, intent)
+      # Switched off since they approved it: no card of a switched-off account is charged.
+      refusal ||= Identity::Access::CODE if Identity::Access.refused?(purchase.payer)
       if refusal
         purchase.update!(status: "failed", failure_code: refusal)
         Payments.gateway.release(purchase.intent_id)

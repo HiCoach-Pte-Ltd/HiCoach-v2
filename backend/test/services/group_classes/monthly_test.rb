@@ -279,4 +279,20 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     @series.update!(monthly_price_cents: nil)
     with_payments { assert_equal "class_not_monthly", refusal { join } }
   end
+
+  # Joshua, 12 Dec 2026: no card of a switched-off account is charged.
+  test "an account switched off after its bank approved the month isn't charged, and gets no place" do
+    with_payments do |fake|
+      fake.needs_action = true
+      result = join
+      intent = travel_to(now + 1.minute) { Payments::MonthApproval.new(result.month, users(:marcus), now: Time.current).start.fetch(:intent_id) }
+      fake.approve(intent)
+      users(:marcus).update_columns(switched_off_at: now)
+
+      run_job(now + 5.minutes)
+      assert_empty fake.captured
+      assert_empty fake.held
+      assert_equal [ 0, "failed", "account_switched_off" ], [ @class.joined, month("2026-12-01").status, month("2026-12-01").failure_code ]
+    end
+  end
 end

@@ -57,6 +57,8 @@ module Admin
     end
 
     def cancelled_words(data)
+      return SwitchedOff::SENTENCE if data["reason"] == SwitchedOff::REASON
+
       why = [ data["reason"].to_s.tr("_", " "), (data["detail"].to_s.tr("_", " ") if data["detail"]) ].compact.join(": ")
       "Cancelled (#{why})"
     end
