@@ -6,15 +6,16 @@ module Import
     #
     # It runs only as the last step of the import, inside the import's own transaction
     # (Import::V1::Run): the rehearsal v2 never holds a real address, not even for a moment, and a
-    # dry run counts what a real run would change. There is no command that runs it alone. The live
-    # v2 refuses a second import once it holds one, so no command can scrub it after cutover.
+    # dry run counts what a real run would change. It refuses to run alone: Run must have checked it
+    # while the database held no import, and the import's transaction must be open. The live v2
+    # refuses a second import once it holds one, so no command can scrub it after cutover.
     #
     # It refuses, and changes nothing, unless all of these hold:
     #   - HICOACH_REHEARSAL_DATABASE is set and names the very database this is connected to. Only the
     #     rehearsal site is given it (deploy/rehearsal/setup.sh). A copy of the setting on another
     #     site names the wrong database there.
     #   - on a deployed site (Rails runs as production on the live site, the test site and the
-    #     rehearsal site alike), that database has "rehearsal" in its name. No setting changes this.
+    #     rehearsal site alike), that database is named exactly DATABASE. No setting changes this.
     #   - AIRWALLEX_LIVE is not set at all: where payments are live, real people sign in.
     #   - HICOACH_STAGING is not set: the test site's sample logins must keep their addresses.
     #   - the database holds an import (v1_imports has rows).
@@ -57,11 +58,11 @@ module Import
         # the row would be spared.
         def kept = "coalesce(lower(btrim(#{keep_by})) = ANY (string_to_array($1, ',')), FALSE)"
 
-        def change
-          where = [ "#{column} IS DISTINCT FROM #{to}", only, ("NOT #{kept}" if keep_by) ].compact
-          "UPDATE #{table} SET #{column} = #{to} WHERE #{where.join(' AND ')}"
-        end
+        # The rows this rule changes. After the scrub there must be none left.
+        def left = [ "#{column} IS DISTINCT FROM #{to}", only, ("NOT #{kept}" if keep_by) ].compact.join(" AND ")
 
+        def change = "UPDATE #{table} SET #{column} = #{to} WHERE #{left}"
+        def count_left = "SELECT count(*) FROM #{table} WHERE #{left}"
         def count_kept = "SELECT count(*) FROM #{table} WHERE #{kept}"
         def count_real = "SELECT count(*) FROM #{table} WHERE #{column} NOT LIKE '%.invalid' AND NOT #{kept}"
       end
@@ -141,8 +142,11 @@ module Import
         raise Refused, "#{KEEP} is set but #{SITE} is not, so no contact would be replaced. Nothing was done." if env[KEEP].present?
       end
 
-      # A rehearsal's database says what it is by its name (deploy/rehearsal/setup.sh, V2_DATABASE).
-      def self.rehearsal?(database) = database.include?("rehearsal")
+      # The rehearsal's database, by its whole name (deploy/rehearsal/setup.sh, V2_DATABASE). A name that
+      # only contains the word, such as a copy of the live database, is not it.
+      DATABASE = "v2_rehearsal".freeze
+
+      def self.rehearsal?(database) = database == DATABASE
 
       # An import with no scrub must never write into a rehearsal.
       def self.check_plain_import!(database = ApplicationRecord.connection.current_database)
@@ -157,8 +161,38 @@ module Import
         @keep = keep_list(env[KEEP])
       end
 
-      # What the environment says, before anything is read or written.
+      # What the environment says, before anything is read or written. Run calls it first, while the
+      # database holds no import yet; the scrub then runs only as that import's last step.
       def check_site!
+        check_env!
+        @before_import = !V1Import.exists?
+      end
+
+      def call
+        check_env!
+        unless @before_import && connection.transaction_open?
+          refuse "The contact scrub only runs as the last step of an import into an empty v2, inside it."
+        end
+
+        Quiet.during do
+          Run.without_sql_log do
+            ApplicationRecord.transaction do
+              refuse "This database holds no import from v1, so there is nothing to scrub." unless V1Import.exists?
+
+              columns = RULES.to_h do |rule|
+                [ rule.name, { changed: connection.exec_update(*with_keep(rule.change)), kept: (count(rule.count_kept) if rule.address?) } ]
+              end
+              RULES.each { raise StillReal, _1.name if count(_1.count_left).positive? }
+              RULES.select(&:address?).each { raise StillReal, _1.name if count(_1.count_real).positive? }
+              Counts.new(columns:, keep_given: @keep.size, keep_found: count(FOUND))
+            end
+          end
+        end
+      end
+
+      private
+
+      def check_env!
         refuse "The contact scrub only runs on the rehearsal site, and #{SITE} is not set." if @env[SITE].blank?
         database = connection.current_database
         refuse "#{SITE} names another database than the one this is connected to." unless @env[SITE] == database
@@ -168,25 +202,6 @@ module Import
         refuse "AIRWALLEX_LIVE is set, and the contact scrub never runs where payments are live." if @env["AIRWALLEX_LIVE"].present?
         refuse "HICOACH_STAGING is set: this is the test site, whose sample logins must keep their addresses." if @env["HICOACH_STAGING"].present?
       end
-
-      def call
-        check_site!
-        Quiet.during do
-          Run.without_sql_log do
-            ApplicationRecord.transaction do
-              refuse "This database holds no import from v1, so there is nothing to scrub." unless V1Import.exists?
-
-              columns = RULES.to_h do |rule|
-                [ rule.name, { changed: connection.exec_update(*with_keep(rule.change)), kept: (count(rule.count_kept) if rule.address?) } ]
-              end
-              RULES.select(&:address?).each { raise StillReal, _1.name if count(_1.count_real).positive? }
-              Counts.new(columns:, keep_given: @keep.size, keep_found: count(FOUND))
-            end
-          end
-        end
-      end
-
-      private
 
       def connection = ApplicationRecord.connection
 

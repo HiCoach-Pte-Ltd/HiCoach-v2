@@ -54,8 +54,8 @@ SUBNET_RANGE=10.80.0.0/24
 SQL_RANGE=hicoach-rehearsal-sql
 V1_DATABASE=v1_copy
 V1_ROLE=v1_reader
-# Keep "rehearsal" in this name: the import refuses to write into a database so named unless it
-# also replaces every contact, and it replaces contacts only in the database this setting names.
+# Keep this name exactly (Import::V1::ContactScrub::DATABASE): the import refuses to write into a
+# database so named unless it also replaces every contact, and it replaces contacts only in the database this setting names.
 V2_DATABASE=v2_rehearsal
 V2_ROLE=v2_rehearsal
 # v1's PostgreSQL must not be newer than this. The AWS steps check it before a copy is made.

@@ -110,14 +110,19 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
     assert_nil calendar_connections(:daniel).reload.refresh_token
   end
 
-  test "a second run changes nothing" do
-    import
-    after_first = contacts
+  test "once a database holds an import, the scrub alone is refused and changes nothing, as on the live v2 after cutover" do
+    import(keep: "daniel@example.sg")
+    users(:daniel).update_columns(email: "daniel.new@example.sg", whatsapp_number: "+6591234567")
+    after_import = contacts
 
-    again = scrub.call
+    alone = scrub
+    error = assert_raises(Scrub::Refused) { alone.call }
+    checked_first = scrub.tap(&:check_site!)
+    again = assert_raises(Scrub::Refused) { checked_first.call }
 
-    assert_equal after_first, contacts
-    assert_equal [ 0 ], again.columns.values.pluck(:changed).uniq
+    assert_match "only runs as the last step of an import", error.message
+    assert_match "only runs as the last step of an import", again.message
+    assert_equal after_import, contacts
   end
 
   test "a dry run counts what the scrub would change, and changes nothing" do
@@ -158,6 +163,21 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
 
     assert_match "ContactScrub::StillReal", error.message
     assert_no_match(/priya/, error.message)
+    assert_equal before, contacts
+  end
+
+  test "a run that would leave a phone number in place stops, and nothing is written" do
+    ApplicationRecord.connection.execute(<<~SQL)
+      CREATE FUNCTION keep_old_number() RETURNS trigger AS $$ BEGIN NEW.whatsapp_number := OLD.whatsapp_number; RETURN NEW; END $$ LANGUAGE plpgsql;
+      CREATE TRIGGER keep_old_number BEFORE UPDATE ON users FOR EACH ROW WHEN (OLD.whatsapp_number IS NOT NULL) EXECUTE FUNCTION keep_old_number();
+    SQL
+    users(:lisa).update_columns(whatsapp_number: "+6598765432")
+    before = contacts
+
+    error = assert_raises(Run::Stopped) { import }
+
+    assert_match "ContactScrub::StillReal", error.message
+    assert_no_match(/98765432/, error.message)
     assert_equal before, contacts
   end
 
@@ -249,6 +269,16 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
     end
   end
 
+  test "on a deployed site a name that only contains the word rehearsal is not the rehearsal" do
+    Rails.env.stub(:production?, true) do
+      %w[rehearsal_copy_of_live hicoach_production_prerehearsal v2_rehearsal_old].each do |name|
+        ApplicationRecord.connection.stub(:current_database, name) do
+          assert_refused "not named as a rehearsal", { Scrub::SITE => name }
+        end
+      end
+    end
+  end
+
   test "on a deployed site it runs in the database that is named as the rehearsal and that the setting names" do
     Rails.env.stub(:production?, true) do
       ApplicationRecord.connection.stub(:current_database, "v2_rehearsal") do
@@ -271,7 +301,7 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
   test "it refuses a database that holds no import, whatever the environment says" do
     before = contacts
 
-    error = assert_raises(Scrub::Refused) { scrub.call }
+    error = assert_raises(Scrub::Refused) { Run.call(write: true, steps: [], scrub: scrub) }
 
     assert_match "holds no import from v1", error.message
     assert_equal before, contacts

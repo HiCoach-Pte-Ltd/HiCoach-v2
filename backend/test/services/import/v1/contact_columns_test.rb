@@ -9,9 +9,21 @@ class Import::V1::ContactColumnsTest < ActiveSupport::TestCase
   # person or their account outside v2. Any JSON column could too, whatever it is called.
   SUSPECT = Regexp.union(%w[mail phone mobile whatsapp telegram wechat instagram facebook handle sms fax number contact
                             token uid account customer consent payment_method recipient beneficiary device push fcm apns
-                            google apple airwallex stripe intent address jti])
+                            google apple airwallex stripe intent address jti login username invitee msisdn])
+  # Shorter words, which would match inside other words, count only as a whole part of the name:
+  # "hp_no" and "tel" do, "accepted_at" does not.
+  SUSPECT_PARTS = %w[tel hp cell cc bcc].freeze
 
+  # v2's own tables, then the job queue, the cache and the live connection's tables, which v2 writes
+  # but the import never does.
   SCHEMA = Rails.root.join("db/schema.rb").read
+  OTHER_SCHEMAS = %w[queue cache cable].to_h { [ _1, Rails.root.join("db/#{_1}_schema.rb").read ] }
+
+  # A text column a model keeps JSON in (serialize or store) could hold a contact like a JSON one.
+  SERIALIZED = Rails.root.glob("app/models/**/*.rb").flat_map do |file|
+    model = file.basename(".rb").to_s
+    file.read.scan(/^\s*(?:serialize|store)\s+:(\w+)/).map { "#{model.pluralize}.#{_1.first}" }
+  end
 
   # "table.column" => the column's type, for every column a schema file defines.
   def columns(schema)
@@ -24,9 +36,14 @@ class Import::V1::ContactColumnsTest < ActiveSupport::TestCase
 
   def decided = Scrub::RULES.map(&:name) + Scrub::LEFT.values.flatten
 
+  def suspect_name?(name)
+    column = name.split(".").last
+    column.match?(SUSPECT) || column.split("_").intersect?(SUSPECT_PARTS)
+  end
+
   # The columns nobody has decided about.
   def undecided(schema)
-    columns(schema).select { |name, type| type.start_with?("json") || name.split(".").last.match?(SUSPECT) }.keys - decided
+    columns(schema).select { |name, type| type.start_with?("json") || suspect_name?(name) || SERIALIZED.include?(name) }.keys - decided
   end
 
   test "every column that could hold a contact is replaced by the scrub or listed as left, with the reason" do
@@ -38,6 +55,12 @@ class Import::V1::ContactColumnsTest < ActiveSupport::TestCase
     WHAT
   end
 
+  test "the job queue, the cache and the live connection's tables hold no column nobody decided about" do
+    OTHER_SCHEMAS.each do |name, schema|
+      assert_empty undecided(schema), "db/#{name}_schema.rb: decide in ContactScrub::LEFT, with the reason"
+    end
+  end
+
   test "a new column that could hold a contact fails the guard until someone decides" do
     grown = SCHEMA + <<~RUBY
       create_table "devices", id: :uuid, force: :cascade do |t|
@@ -46,14 +69,19 @@ class Import::V1::ContactColumnsTest < ActiveSupport::TestCase
         t.string "parent_phone"
         t.jsonb "extras", default: {}, null: false
         t.string "model"
+        t.string "hp_no"
+        t.string "tel"
+        t.string "username"
+        t.string "accepted_at"
       end
     RUBY
 
-    assert_equal %w[devices.push_token devices.parent_phone devices.extras], undecided(grown)
+    assert_equal %w[devices.push_token devices.parent_phone devices.extras devices.hp_no devices.tel devices.username],
+                 undecided(grown)
   end
 
   test "the scrub's two lists name only columns the schema has, each once" do
-    assert_empty decided - columns(SCHEMA).keys
+    assert_empty decided - ([ SCHEMA ] + OTHER_SCHEMAS.values).flat_map { columns(_1).keys }
     assert_equal decided.uniq, decided
     assert(Scrub::LEFT.keys.all? { _1.length > 20 })
   end

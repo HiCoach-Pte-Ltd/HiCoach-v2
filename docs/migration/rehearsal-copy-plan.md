@@ -132,7 +132,7 @@ short:
   rehearsal v2 never holds a real address, not even between two commands.
 - It happens only where the site names its own database in `HICOACH_REHEARSAL_DATABASE`, which only the
   rehearsal site is given. It refuses the test site, any place where payments are live, a database
-  with no import, and any deployed database whose name does not have "rehearsal" in it. The live v2 is imported without it, and nothing can run it there afterwards.
+  with no import, and any deployed database not named exactly `v2_rehearsal`. The live v2 is imported without it, and nothing can run it there afterwards.
 - The addresses to keep are given when the import is run (`V1_KEEP_EMAILS`), from a secret: at most 5,
   never written in the repository and never printed. A kept login keeps its email, name and WhatsApp
   number.
