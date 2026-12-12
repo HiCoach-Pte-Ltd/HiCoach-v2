@@ -12,7 +12,9 @@ module Web
       response.headers["Referrer-Policy"] = "no-referrer"
       @user = GoogleCalendar.on? ? GoogleCalendar.user_for(params[:state]) : nil
       return redirect_to(GoogleCalendar.phone_page(result, params[:state])) if GoogleCalendar.from_phone?(params[:state])
-      return redirect_to("#{::Student::CalendarPage::PATH}?calendar=#{result}") if @user && GoogleCalendar.student?(@user)
+      # A note that has run out names nobody; the browser's own sign-in still says who is back.
+      back = @user || current_user
+      return redirect_to("#{::Student::CalendarPage::PATH}?calendar=#{result}") if back && GoogleCalendar.student?(back)
 
       redirect_to GoogleCalendar.app_url(result), allow_other_host: true
     end
