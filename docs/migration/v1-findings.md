@@ -909,7 +909,7 @@ or a schedule word.
 
 ### Row counts from the first copy (12 Dec 2026)
 
-The first rehearsal copy was loaded on Google Cloud on 12 Dec 2026 from a snapshot of v1 taken that day.
+The first rehearsal copy was loaded on Google Cloud on 12 Dec 2026 from one of v1's own snapshots.
 The loading script printed these counts and nothing else: 52 tables, 47,157 rows in all. The 52 are the
 50 tables of v1's schema plus Rails's own two (`schema_migrations`, with 79 rows for the 79 migrations,
 and `ar_internal_metadata`). None of the queries below has been run on the copy yet.
