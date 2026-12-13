@@ -498,3 +498,19 @@ At cutover the live server's service account gets the same role as step 1. That 
   still listed, now reported through `Rails.error`. Offset pages stay, with a `shortcut:` comment. In the app, a page
   that answers after the list was read again is dropped; a mark-read the server didn't take reads the list and the
   number again, so the row shows unread again; coming back to the front reads an open list again too.
+- 13 Dec 2026: piece 12 merged in #384 and tried on the test site (13 Dec 2026, 16:36 UTC, 00:36 on 14 Dec Singapore
+  time). Through the API: Daniel's unread number was 62, Lisa asked for a lesson on Mon 11 Jan at 8:00 pm and it went
+  to 63. Daniel's list had 30 rows and a next page, newest first; the top row read "Booking request: Chloe asked for a
+  lesson on Mon 11 Jan, 8:00 pm.", on the coach side, opening `/schedule?show=requests`. Daniel declined, and Lisa's
+  list showed "Lesson not booked: Daniel couldn't take Chloe's lesson on Mon 11 Jan, 8:00 pm. Pick another time on
+  Daniel's booking page.", on the student side. Daniel opening the row brought the number to 62, and opening it again
+  kept it at 62; Lisa trying to mark Daniel's row got 404. Pages `99999999999999999999`, `page[]=1` and `abc` all
+  answered 200; signed out got 401. In the browser (coach.hicoach.app, 390px): the bell shows on Daniel's Home in the
+  dark header ("Notifications, 62 unread") and on Lisa's Home ("Notifications, 29 unread"); each opens
+  "Notifications" with unread dots and the right words; tapping Lisa's unread row opened Daniel's booking page and took
+  her number to 28; tapping Daniel's opened Schedule on Requests. The only console errors were the known CORS errors
+  on the sample photos. Not tried: a push arriving with the app open, a phone, VoiceOver or TalkBack.
+- 13 Dec 2026: slice 8 is built. All 12 pieces are merged. What is left is Joshua's (the Codemagic test build,
+  the Firebase values, the APNs key, the App ID capabilities, the Google Play declaration and step 12 in
+  `docs/deploy/staging.md`) and the first real try on a phone. The hand-over is
+  `docs/handover/2026-12-13-slice-8-handover.md`.

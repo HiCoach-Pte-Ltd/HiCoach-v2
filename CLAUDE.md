@@ -7,6 +7,9 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
 
 ## Current work
 
+- Slice 8 (notifications) is built and merged. Read `docs/handover/2026-12-13-slice-8-handover.md`: what was
+  built, how it was checked, what only tests cover, what waits on Joshua before notices reach real phones,
+  and what later slices must carry.
 - Slice 2 (the four coach journeys) is built on `feature/slice-2-coach-journeys`. Read
   `docs/handover/2026-12-06-slice-2-handover.md` before continuing: what is done, how it was checked, the
   rulings, Joshua's open questions and what later slices must carry out. Slice 1 is merged; its hand-over
