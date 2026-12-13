@@ -87,8 +87,10 @@ class Push::WordsTest < ActiveSupport::TestCase
       Words.sides(kind).each do |side|
         user = side == :coach ? daniel : lisa
         series = saturdays if kind.start_with?("price_", "series_", "week_")
-        message = Words.listed(Notify.record(user: user, kind: kind, lesson: lesson, series: series, holiday: holiday,
-                                             data: data.merge(only.fetch(kind, {})).merge(to_coach: side == :coach)))
+        notification = Notify.record(user: user, kind: kind, lesson: lesson, series: series, holiday: holiday,
+                                     data: data.merge(only.fetch(kind, {})).merge(to_coach: side == :coach))
+        assert_equal side.to_s, notification.side, "#{kind} recorded on the wrong side"
+        message = Words.new(notification).message
         assert message, "#{kind} has no words for the #{side}"
         assert message.title.present? && message.body.present?, "#{kind}, #{side}: #{message.inspect}"
         assert_match %r{\A(/|https://)}, message.address, "#{kind}, #{side}"
@@ -627,9 +629,9 @@ class Push::WordsTest < ActiveSupport::TestCase
     coach, family = [ daniel, lisa ].map { Notify.record(user: _1, kind: SwitchedOff::NOTICE, series: saturdays, data: data) }
 
     assert_equal [ "Weekly lessons cancelled", "HiCoach cancelled the weekly lessons with Chloe from Sat 19 Dec. Nothing is charged.",
-                   "/schedule", false ], said(Words.listed(coach))
+                   "/schedule", false ], said(Words.new(coach).message)
     assert_equal [ "Weekly lessons cancelled", "HiCoach cancelled Chloe's weekly lessons with Daniel from Sat 19 Dec. Nothing is charged.",
-                   "/my/lessons", false ], said(Words.listed(family))
+                   "/my/lessons", false ], said(Words.new(family).message)
     assert_equal %w[coach student], [ coach, family ].map { Words.new(_1).side }
     assert_nil Words.for(coach)
   end

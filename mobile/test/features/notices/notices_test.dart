@@ -51,9 +51,10 @@ TestApp _app({
   Side? last,
   bool web = false,
   FakePushPhone? phone,
-  FutureOr<ResponseBody> Function()? list,
+  FutureOr<ResponseBody> Function(String? page)? list,
   int Function()? unread,
   int left = 2,
+  bool readFails = false,
   Map<String, dynamic>? home,
 }) => TestApp(
   token: 'tok',
@@ -86,10 +87,12 @@ TestApp _app({
       readExample('student_lesson'),
     ),
     ('GET', _unread) => jsonReply(200, {'unread': unread?.call() ?? 3}),
-    ('GET', _list) => list?.call() ?? jsonReply(200, _notices()),
+    ('GET', _list) =>
+      list?.call(o.queryParameters['page'] as String?) ??
+          jsonReply(200, _notices()),
     ('POST', final path)
         when path.startsWith(_list) && path.endsWith('/read') =>
-      jsonReply(200, {'unread': left}),
+      readFails ? _failed() : jsonReply(200, {'unread': left}),
     _ => errorReply(404, 'not_found'),
   },
 );
@@ -263,7 +266,7 @@ void main() {
     testPhone('says when it failed, and Try again reads it again', (t) async {
       var fail = true;
       final app = _app(
-        list: () => fail ? _failed() : jsonReply(200, _notices()),
+        list: (_) => fail ? _failed() : jsonReply(200, _notices()),
       );
       await _openList(t, app);
       expect(find.text("Couldn't load your notifications."), findsOneWidget);
@@ -277,7 +280,7 @@ void main() {
 
     testPhone('with nothing in 90 days says so', (t) async {
       final app = _app(
-        list: () => jsonReply(200, {
+        list: (_) => jsonReply(200, {
           'notifications': <Object?>[],
           'next_page': null,
           'unread': 0,
@@ -331,6 +334,86 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('An older one'), findsOneWidget);
       expect(find.text('Show more'), findsNothing);
+    });
+
+    testPhone('a next page asked for before the list was read again is '
+        'dropped, not put under the newer list', (t) async {
+      // Page 2 answers only when told to, after the list was read again.
+      final second = Completer<void>();
+      Future<ResponseBody> page2() async {
+        await second.future;
+        return jsonReply(200, {
+          'notifications': [
+            {
+              ...(_notices()['notifications'] as List).first
+                  as Map<String, dynamic>,
+              'id': 'older',
+              'title': 'An older one',
+            },
+          ],
+          'next_page': null,
+          'unread': 3,
+        });
+      }
+
+      final app = _app(
+        list: (page) => page == '2'
+            ? page2()
+            : jsonReply(200, {..._notices(), 'next_page': 2}),
+      );
+      await _openList(t, app);
+      await t.tap(find.text('Show more'));
+      await t.pump();
+      // The app comes back to the front while page 2 is on its way, and the
+      // list is read again before page 2 answers.
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      second.complete();
+      await t.pumpAndSettle();
+
+      expect(
+        app
+            .requestsTo('GET', _list)
+            .where((o) => o.queryParameters['page'] == '2'),
+        hasLength(1),
+      );
+      expect(find.text('An older one'), findsNothing);
+      expect(find.text('Show more'), findsOneWidget);
+    });
+
+    testPhone('is read again when the app comes back to the front', (t) async {
+      final app = _app();
+      await _openList(t, app);
+      final asked = app.requestsTo('GET', _list).length;
+
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _list), hasLength(asked + 1));
+      expect(_dots, findsNWidgets(3));
+    });
+
+    testPhone('a row the server didn\'t mark read shows unread again, and the '
+        'bell asks for its number again', (t) async {
+      final app = _app(readFails: true);
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      final lists = app.requestsTo('GET', _list).length;
+      final bells = app.requestsTo('GET', _unread).length;
+
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+      expect(t.takeException(), isNull);
+      expect(app.requestsTo('GET', _list), hasLength(lists + 1));
+      expect(app.requestsTo('GET', _unread), hasLength(bells + 1));
+
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.descendant(of: _row(id), matching: _dots), findsOneWidget);
+      expect(_dots, findsNWidgets(3));
+      expect(app.container.read(unreadNoticesProvider), 3);
     });
 
     testPhone('a row of the side in use opens its screen over the list, is '

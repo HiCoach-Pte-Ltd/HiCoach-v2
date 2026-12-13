@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
-import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
 
@@ -85,14 +84,13 @@ class UnreadNotices extends Notifier<int> {
     if (ref.mounted && count >= 0) state = count;
   }
 
-  /// Asks the API again. A failure keeps the last number.
+  /// Asks the API again. A failure keeps the last number. Called without
+  /// waiting (resume, a push), so it lets no error out.
   Future<void> refresh() async {
     try {
       final answer = await ref.read(apiClientProvider).get('$_notices/unread');
       set(jsonInt(answer, 'unread'));
-    } on ApiError {
-      // Keep the last number.
-    } on FormatException {
+    } on Object {
       // Keep the last number.
     }
   }
@@ -108,8 +106,14 @@ final noticesProvider =
     );
 
 class NoticesController extends AsyncNotifier<NoticeList> {
+  /// Counts the loads from page 1, so a page asked for before the list was
+  /// loaded again (pulled down, a push, the app back at the front) is dropped
+  /// rather than put under the newer list.
+  int _loads = 0;
+
   @override
   Future<NoticeList> build() async {
+    _loads++;
     final list = NoticeList.fromJson(
       await ref.watch(apiClientProvider).get(_notices),
     );
@@ -117,19 +121,27 @@ class NoticesController extends AsyncNotifier<NoticeList> {
     return list;
   }
 
-  /// Adds the next page under the notices shown.
+  /// Adds the next page under the notices shown, leaving out any already
+  /// there (a notice recorded since moves the pages along by one).
   Future<void> loadMore() async {
-    final shown = state.value;
-    final page = shown?.nextPage;
-    if (shown == null || page == null) return;
+    final page = state.value?.nextPage;
+    if (page == null) return;
+    final loads = _loads;
     final more = NoticeList.fromJson(
       await ref.read(apiClientProvider).get(_notices, query: {'page': '$page'}),
     );
-    if (!ref.mounted) return;
+    if (!ref.mounted || loads != _loads) return;
+    // Read again after the wait: a row may have been opened meanwhile.
+    final shown = state.value;
+    if (shown == null) return;
     ref.read(unreadNoticesProvider.notifier).set(more.unread);
+    final ids = {for (final n in shown.notices) n.id};
     state = AsyncData(
       NoticeList(
-        notices: [...shown.notices, ...more.notices],
+        notices: [
+          ...shown.notices,
+          ...more.notices.where((n) => !ids.contains(n.id)),
+        ],
         nextPage: more.nextPage,
         unread: more.unread,
       ),
@@ -139,6 +151,9 @@ class NoticesController extends AsyncNotifier<NoticeList> {
   /// A row was opened: it shows read at once, and the server is told. The
   /// screen may be gone by the time it answers (the row opened the other
   /// side), so the bell's number is set through what was read beforehand.
+  /// If the server didn't take it, the list (while it is shown) and the
+  /// number are asked for again, so the row shows unread again. Called
+  /// without waiting, so it lets no error out.
   Future<void> markRead(Notice notice) async {
     if (notice.read) return;
     final shown = state.value;
@@ -158,10 +173,9 @@ class NoticesController extends AsyncNotifier<NoticeList> {
     try {
       final answer = await api.post('$_notices/${notice.id}/read');
       unread.set(jsonInt(answer, 'unread'));
-    } on ApiError {
-      // The next list or bell read says how it stands.
-    } on FormatException {
-      // As above.
+    } on Object {
+      if (ref.mounted) ref.invalidateSelf();
+      await unread.refresh();
     }
   }
 }

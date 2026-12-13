@@ -478,7 +478,7 @@ At cutover the live server's service account gets the same role as step 1. That 
 - 13 Dec 2026: piece 12 built (`feature/notices-list`), server and app on one branch, not tried on the test site or a
   phone yet. `GET /api/v1/notifications` lists the login's notices of the last 90 days, newest first, 30 a page
   (`NoticeList`, with `next_page` and `unread`); each row has its words and address from `Push::Words` on the side it
-  was recorded for (`Push::Words.listed`, written when the list is read), the side, a `when` in the chat list's labels,
+  was recorded for (written when the list is read), the side, a `when` in the chat list's labels,
   and whether it is read. `GET /api/v1/notifications/unread` answers the bell's number; `POST
   /api/v1/notifications/:id/read` marks one read (again is fine) and answers the number; a notice that isn't the
   login's, or is older than 90 days, is 404 `not_found`. A notice whose words have gone (what it was about is no longer
@@ -490,3 +490,11 @@ At cutover the live server's service account gets the same role as step 1. That 
   number is asked for when Home opens, when the app comes back to the front and when a push other than a chat message
   arrives in front. At large text the coach's header puts the greeting under the photo, bell and Invite. Choices are in
   the spec under "Slice 8's choices", "As built in slice 8's piece 12".
+  In review: `Notify.record` now keeps each notice's side in the new `notifications.side` (`Push::Words#side`, worked
+  out while the lesson or series is still there), so a coach's notice whose lesson was deleted since stays on the coach
+  side; an older row without it, its lesson gone, is the coach's only for someone with no student side. A `page` that
+  isn't a whole number reads as 1 and one past 1,000 as 1,000 (they were 500s). The page loads the lesson's and series'
+  child and coach with it, so its queries don't grow with its rows (a test counts them). A notice whose words fail is
+  still listed, now reported through `Rails.error`. Offset pages stay, with a `shortcut:` comment. In the app, a page
+  that answers after the list was read again is dropped; a mark-read the server didn't take reads the list and the
+  number again, so the row shows unread again; coming back to the front reads an open list again too.

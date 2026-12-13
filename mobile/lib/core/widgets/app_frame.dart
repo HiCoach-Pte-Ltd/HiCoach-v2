@@ -58,8 +58,8 @@ class _AppFrameState extends ConsumerState<AppFrame>
 
   /// Back at the front: a signed-in coach's or student's unread counts (the
   /// Messages tab's, docs/requirements.md, "Chat, 8 Dec 2026", and the
-  /// bell's) are asked for again, and the server hears about this phone
-  /// again.
+  /// bell's, with the list of notices) are asked for again, and the server
+  /// hears about this phone again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
@@ -68,6 +68,8 @@ class _AppFrameState extends ConsumerState<AppFrame>
     if (session is SignedIn && session.side != null) {
       ref.read(unreadMessagesProvider.notifier).refresh();
       ref.read(unreadNoticesProvider.notifier).refresh();
+      // And the list of notices, if it is open.
+      ref.invalidate(noticesProvider);
     }
   }
 

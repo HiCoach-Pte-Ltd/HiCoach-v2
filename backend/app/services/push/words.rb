@@ -84,9 +84,6 @@ module Push
       new(notification).message
     end
 
-    # The list of notices' words: every kind, the one never pushed too. nil when what it is about is gone.
-    def self.listed(notification) = new(notification).message
-
     def initialize(notification)
       @notification = notification
       @kind = notification.kind
@@ -142,15 +139,23 @@ module Push
       "other"
     end
 
-    # Whether the notice is the coach's, not the student's or parent's.
+    # Whether the notice is the coach's, not the student's or parent's: the side Notify recorded, or for
+    # a row from before that, worked out from what the notice is about.
     def coach?
       return @coach if defined?(@coach)
 
       sides = Words.sides(@kind)
-      @coach = if sides.one? then sides.first == :coach
+      @coach = if @notification.side then @notification.side == "coach"
+      elsif sides.one? then sides.first == :coach
       elsif STUDENT_HOLIDAYS.include?(@kind) then @data["to_coach"] == true
-      else coach_profile.present? && coach_profile.user_id == @notification.user_id
+      elsif coach_profile then coach_profile.user_id == @notification.user_id
+      else only_a_coach?
       end
+    end
+
+    # An older row whose lesson or series is gone: the coach's when the person has no student side.
+    def only_a_coach?
+      user.coach_profile.present? && !user.learners.exists? && !user.guardian_links.exists?
     end
 
     def user = @notification.user

@@ -28,15 +28,27 @@ class NoticeList
     notification
   end
 
+  # 90 days at 30 a page is far less than this; a larger page, or one that isn't a whole number
+  # ("abc", page[]=1), reads as the nearest page there is, never a fault.
+  MAX_PAGE = 1000
+
+  # What the words read on every row, loaded for the page at once. A class (by the id in a notice's
+  # data) and the few records one kind reads (a report, a request to move) are still read row by row.
+  PRELOAD = [ :user, { lesson: [ :learner, :booking_times, { coach_profile: :user } ] },
+              { recurring_series: [ :learner, { coach_profile: :user } ] }, { coach_holiday: { coach_profile: :user } } ].freeze
+
   def initialize(user, page: 1, now: Time.current)
     @user = user
-    @page = [ page.to_i, 1 ].max
+    @page = (Integer(page.to_s, exception: false) || 1).clamp(1, MAX_PAGE)
     @now = now
   end
 
   def call
     # One more than a page, to know whether there is a next page.
-    found = self.class.recent(@user, now: @now).includes(:user, :lesson, :recurring_series, :coach_holiday)
+    # shortcut: offset pages, so a notice recorded between two pages repeats a row on the next one, and
+    # one passing 90 days in between skips one; move to a cursor (created_at and id of the last row
+    # shown) if people page far enough for that to matter.
+    found = self.class.recent(@user, now: @now).includes(*PRELOAD)
                 .order(created_at: :desc, id: :desc).offset((@page - 1) * PER_PAGE).limit(PER_PAGE + 1).to_a
     { notifications: found.first(PER_PAGE).map { item(_1) }, next_page: (@page + 1 if found.size > PER_PAGE),
       unread: self.class.unread(@user, now: @now) }
@@ -57,8 +69,8 @@ class NoticeList
     side = words.side
     [ side, words.message ]
   rescue StandardError => e
-    # One notice whose words fail must not take the whole list down.
-    Rails.logger.error("Notice #{notification.id} not worded for the list: #{e.class}: #{e.message}")
-    [ side || "student", nil ]
+    # One notice whose words fail must not take the whole list down, but the fault is still reported.
+    Rails.error.report(e, handled: true, context: { notification_id: notification.id, kind: notification.kind })
+    [ side || notification.side || "student", nil ]
   end
 end

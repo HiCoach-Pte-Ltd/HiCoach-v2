@@ -98,6 +98,35 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
     assert_equal 31, second["unread"]
   end
 
+  test "a page that isn't a whole number, or is far too large, is answered, not a fault" do
+    paid
+    assert_equal({ "notifications" => [], "next_page" => nil, "unread" => 1 }, list(page: "99999999999999999999"))
+    assert_response :ok
+    assert_equal 1, list(page: [ "1" ])["notifications"].size
+    assert_response :ok
+    assert_equal 1, list(page: "abc")["notifications"].size
+    assert_equal 1, list(page: "-3")["notifications"].size
+  end
+
+  test "the queries for a page don't grow with its rows" do
+    counts = [ 3, 6 ].map do |n|
+      Notification.where(user: lisa).delete_all
+      n.times do |i|
+        lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-19 09:00") + i.days,
+                                  ends_at: t("2026-12-19 10:00") + i.days)
+        Notification.create!(user: lisa, kind: i.even? ? "booking_accepted" : "booking_declined", lesson: lesson, created_at: now - i.minutes)
+      end
+      list(as: :lisa) # once first, so what is read once per process isn't counted
+      queries = 0
+      # Cached ones too: each lesson has the same coach and child, which the query cache would hide.
+      count = ->(*, payload) { queries += 1 unless payload[:name] == "SCHEMA" }
+      ActiveSupport::Notifications.subscribed(count, "sql.active_record") { list(as: :lisa) }
+      assert_equal n, response.parsed_body["notifications"].size
+      queries
+    end
+    assert_equal counts.first, counts.last
+  end
+
   test "opening a row marks it read, and sending it twice changes nothing" do
     notice = paid
     paid
@@ -132,11 +161,31 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
   test "a notice whose words are gone keeps its row, with a plain line that opens Home on its side" do
     # A no-show report that is gone (taken back and deleted, say): its words are nil.
     gone = Notification.create!(user: daniel, kind: "no_show_reported", lesson: today, created_at: now)
-    assert_nil Push::Words.listed(gone)
+    assert_nil Push::Words.new(gone).message
 
     item = list["notifications"].sole
     assert_equal [ NoticeList::GONE_TITLE, NoticeList::GONE_BODY, "/home", "coach" ], item.values_at("title", "body", "address", "side")
     assert_equal 1, unread
+  end
+
+  test "a coach's notice for both sides keeps the coach side when its lesson is deleted" do
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    notice = travel_to(now - 1.minute) { Notify.record(user: daniel, kind: "lesson_hold_failed", lesson: lesson) }
+    assert_equal "coach", notice.side
+    lesson.destroy!
+    assert_nil notice.reload.lesson_id
+
+    item = list["notifications"].sole
+    assert_equal [ NoticeList::GONE_TITLE, "/home", "coach" ], item.values_at("title", "address", "side")
+  end
+
+  test "an older row with no side and its lesson gone is the coach's only for a person with no student side" do
+    older = Notification.create!(user: daniel, kind: "lesson_hold_failed", created_at: now)
+    assert_equal [ "/home", "coach" ], list["notifications"].sole.values_at("address", "side")
+
+    daniel.update!(roles: %w[coach parent])
+    GuardianLink.create!(parent: daniel, learner: Learner.create!(name: "Leo"))
+    assert_equal [ older.id, "/my/home", "student" ], list["notifications"].sole.values_at("id", "address", "side")
   end
 
   test "a lesson cancelled because an account was switched off is listed, though never pushed, without saying whose account" do
