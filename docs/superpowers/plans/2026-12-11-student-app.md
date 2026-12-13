@@ -75,7 +75,8 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
    Google Calendar, and the WhatsApp number.
 10. **A10, when something goes wrong.** Weather, "My coach didn't show up", and Disagree with its
     photos and PDFs. Three pairs, each a server piece then its screen: (1) weather, (2) "My coach
-    didn't show up", (3) Disagree with photos and PDFs. (1)'s server built 12 Dec 2026, its screen 13 Dec 2026.
+    didn't show up", (3) Disagree with photos and PDFs. (1)'s server built 12 Dec 2026, its screen 13 Dec 2026;
+    (2)'s server built 13 Dec 2026.
 
 Then piece 7 of slice 7, links that open the app.
 
@@ -426,3 +427,25 @@ goes back to Joshua, with the website's page as the way out.
   refusal, loading, 404 and 401, Semantics of the times (picked or not) and the button, reduce motion and 200%
   text at phone size. Widget tests only; not tried on the test site yet. Choices are in the spec under "The
   app's weather report screen". Next: A10, 2, "My coach didn't show up", the server.
+- 13 Dec 2026: A10, 1 weather: the screen tried on the test site 13 Dec in the published app as Lisa at phone
+  width, before the lesson's start, with Daniel saying no (see the roadmap's Slice 7 row). A10, 1 is built and
+  tried.
+- 13 Dec 2026: A10, 2 "My coach didn't show up": the server done; next: its screen.
+  `/api/v1/student/lessons/:id/no_show` is hicoach.app's no-show page (`Student::App::NoShowScreen`, on
+  `Student::NoShowPage`, same words) with the top of the lesson's screen: "Daniel didn't show up?", the intro
+  lines (until when Daniel can answer, the charge if he says the lesson went ahead, taking it back) and
+  "Yes, report it". `POST` reports through `NoShows::Report`, `POST .../no_show/take_back` takes back through
+  `NoShows::TakeBack`, both unchanged, and each answers hicoach.app's notice and the lesson's screen. The lesson's
+  screen adds `report_no_show` ("My coach didn't show up", from 10 minutes into the lesson until it ends) and
+  `take_back_no_show` ("Daniel is here now", "Daniel did come" after the end, while Daniel hasn't answered), each
+  `label` and `api_path` or `null`; the lines after a report were already there. Refusals: `409 not_reportable`
+  with the report's sentence (too early, ended, already reported, a weather report waiting, weather that stopped
+  play; the check is `Student::NoShowPage.check_open!`), `409 not_waiting` to take back when none waits (none
+  made, answered, taken back already); another family's lesson, a class made from the booking and a coach's
+  login are `404`; no new code. The "My coach didn't show up" label is `Student::LessonPage::NO_SHOW_LABEL` for
+  the app; hicoach.app's view keeps writing the words itself, as its test reads them unescaped. Sent twice, a
+  report or a take-back changes nothing the second time (tested with Lisa's credit reserved: the credit, the
+  card payments and who was told stay the same). Tested also: Daniel's coach API seeing the report, agreeing
+  (Lisa's lesson cancelled, the reserved hour returned, nothing on the card) and saying no ("Daniel says the
+  lesson went ahead, so it is charged in full."), and Tom reporting and taking back. Not tried on the test site
+  yet. Choices are in the spec under "A student's no-show report in the app's API".

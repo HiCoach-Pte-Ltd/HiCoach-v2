@@ -1,0 +1,21 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "when": "Today, 11:00 am",
+  "about": "Chloe's backhand with Daniel",
+  "who": "Chloe, 1 h",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "title": "Daniel didn't show up?",
+  "intro_lines": [
+    "Daniel is asked whether this is right, and can answer until midnight. If Daniel agrees or doesn't answer, the lesson is cancelled and nothing is charged.",
+    "If Daniel says the lesson went ahead, it is charged in full.",
+    "If Daniel turns out to be late, you can take this back."
+  ],
+  "button": "Yes, report it",
+  "back_label": "Back to the lesson"
+}
