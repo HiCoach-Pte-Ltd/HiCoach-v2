@@ -225,6 +225,19 @@ final weatherScreenProvider = FutureProvider.autoDispose
       ),
     );
 
+/// Reporting that the coach of lesson [id] didn't show up: the address its
+/// `report_no_show.api_path` names. Read here; reported through
+/// [StudentLessonController.change], so the lesson's page shows the answer.
+String noShowPath(String id) => '$_lessons/$id/no_show';
+
+final noShowScreenProvider = FutureProvider.autoDispose
+    .family<LessonReportScreen, String>(
+      retry: (_, _) => null,
+      (ref, id) async => LessonReportScreen.fromJson(
+        await ref.watch(apiClientProvider).get(noShowPath(id)),
+      ),
+    );
+
 /// Another time for skipped week [id]: read, and asked for with a POST.
 String skippedWeekPath(String id) => '/api/v1/student/skipped_weeks/$id';
 

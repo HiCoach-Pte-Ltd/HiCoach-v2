@@ -228,6 +228,14 @@ class StudentLesson {
       reportWeather = switch (jsonOptMap(j, 'report_weather')) {
         final r? => jsonString(r, 'label'),
         null => null,
+      },
+      reportNoShow = switch (jsonOptMap(j, 'report_no_show')) {
+        final r? => jsonString(r, 'label'),
+        null => null,
+      },
+      takeBackNoShow = switch (jsonOptMap(j, 'take_back_no_show')) {
+        final r? => jsonString(r, 'label'),
+        null => null,
       };
 
   /// A change's answer: `{"notice", "lesson"}`.
@@ -248,6 +256,8 @@ class StudentLesson {
         'coach_request': null,
         'own_request': null,
         'report_weather': null,
+        'report_no_show': null,
+        'take_back_no_show': null,
       }, notice: notice);
 
   /// Taking a weekly request back answers `{"notice", "weekly_request"}`.
@@ -284,26 +294,28 @@ class StudentLesson {
   /// "Report weather", while weather can be reported on the lesson; it opens
   /// the screen at its `api_path` (`weatherPath`).
   final String? reportWeather;
+
+  /// "My coach didn't show up", while a no-show can be reported; it opens the
+  /// screen at its `api_path` (`noShowPath`).
+  final String? reportNoShow;
+
+  /// "Daniel is here now" ("Daniel did come" after the end), while a no-show
+  /// report waits for the coach; it takes the report back at once.
+  final String? takeBackNoShow;
 }
 
-/// GET /api/v1/student/lessons/:id/weather: hicoach.app's "Report weather"
-/// page with the top of the lesson's. Before the start it asks the coach to
-/// cancel and has no [choices]; during the lesson one of [choices] is picked.
-class WeatherScreen {
-  WeatherScreen.fromJson(Map<String, dynamic> j)
+/// A report on a lesson, read before it is sent (`GET .../no_show`, and
+/// `.../weather` as [WeatherScreen]): the top of the lesson's page, the
+/// question, what follows from it, the button and the way back.
+class LessonReportScreen {
+  LessonReportScreen.fromJson(Map<String, dynamic> j)
     : when = jsonString(j, 'when'),
       about = jsonString(j, 'about'),
       who = jsonString(j, 'who'),
       coachName = jsonString(jsonMap(j, 'coach'), 'name'),
       coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
       title = jsonString(j, 'title'),
-      beforeStart = jsonBool(j, 'before_start'),
       introLines = jsonStrings(j, 'intro_lines'),
-      choices = jsonList(
-        j,
-        'choices',
-        (c) => (value: jsonString(c, 'value'), label: jsonString(c, 'label')),
-      ),
       button = jsonString(j, 'button'),
       backLabel = jsonString(j, 'back_label');
 
@@ -318,19 +330,38 @@ class WeatherScreen {
   final String coachName;
   final String? coachPhotoUrl;
 
-  /// "When did weather stop play?", or before the start "Ask Daniel to cancel
-  /// for the weather?".
+  /// "Daniel didn't show up?".
   final String title;
-  final bool beforeStart;
   final List<String> introLines;
+
+  /// "Yes, report it".
+  final String button;
+
+  /// "Back to the lesson".
+  final String backLabel;
+}
+
+/// GET /api/v1/student/lessons/:id/weather: hicoach.app's "Report weather"
+/// page with the top of the lesson's. Before the start it asks the coach to
+/// cancel and has no [choices]; during the lesson one of [choices] is picked.
+class WeatherScreen extends LessonReportScreen {
+  // Its title is "When did weather stop play?", or before the start "Ask
+  // Daniel to cancel for the weather?"; its button "Report weather", or "Ask
+  // to cancel".
+  WeatherScreen.fromJson(super.j)
+    : beforeStart = jsonBool(j, 'before_start'),
+      choices = jsonList(
+        j,
+        'choices',
+        (c) => (value: jsonString(c, 'value'), label: jsonString(c, 'label')),
+      ),
+      super.fromJson();
+
+  final bool beforeStart;
 
   /// The times play could have stopped: "11:20 am · 30 min back", with the
   /// [value] sent back as `stopped_at`.
   final List<({String value, String label})> choices;
-
-  /// "Report weather", or "Ask to cancel".
-  final String button;
-  final String backLabel;
 }
 
 /// A lesson, or a weekly lesson, the coach sent

@@ -17,6 +17,7 @@ import '../features/student_side/student_link_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_models.dart' show CardState;
 import '../features/student_side/student_move_screen.dart';
+import '../features/student_side/student_no_show_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/student_side/student_weather_screen.dart';
@@ -113,6 +114,9 @@ abstract final class Routes {
 
   /// Reporting weather on a lesson, from its page.
   static String studentWeather(String id) => '/my/lessons/$id/weather';
+
+  /// Reporting that the coach didn't show up, from the lesson's page.
+  static String studentNoShow(String id) => '/my/lessons/$id/no_show';
 
   /// Another time for a skipped week, from its card on Lessons. Opened with
   /// `push`, as a lesson's.
@@ -497,6 +501,11 @@ GoRouter buildRouter({
         path: '/my/lessons/:id/weather',
         builder: (_, state) =>
             StudentWeatherScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/my/lessons/:id/no_show',
+        builder: (_, state) =>
+            StudentNoShowScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/my/weeks/:id',
