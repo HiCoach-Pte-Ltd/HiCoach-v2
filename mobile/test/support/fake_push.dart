@@ -24,6 +24,10 @@ class FakePushPhone implements PushPhone {
   int asks = 0;
   int deletes = 0;
 
+  /// Firebase never answers when asked to delete the token (a bad
+  /// connection).
+  bool stuck = false;
+
   final _changes = StreamController<String>.broadcast();
 
   @override
@@ -59,6 +63,7 @@ class FakePushPhone implements PushPhone {
   @override
   Future<void> deleteToken() async {
     deletes++;
+    if (stuck) return Completer<void>().future;
     currentToken = 'push-token-after-delete';
   }
 }

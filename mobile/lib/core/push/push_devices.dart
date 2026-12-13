@@ -62,6 +62,7 @@ class PushDevices {
 
   /// Sends this phone's token and what it allows, when signed in.
   Future<void> tell() async {
+    if (_ref.read(sessionControllerProvider) is! SignedIn) return;
     if (!await _start()) return;
     try {
       final token = await _phone.token();
@@ -75,6 +76,7 @@ class PushDevices {
     if (_leaving || _ref.read(sessionControllerProvider) is! SignedIn) return;
     try {
       final allows = await _phone.permission();
+      if (_leaving) return; // Signing out began while the phone answered.
       await _ref
           .read(apiClientProvider)
           .post(
@@ -116,14 +118,23 @@ class PushDevices {
   }
 
   /// Signing out: removes this phone from the sign-in (best effort), then
-  /// throws its token away. Each step gives up after [_wait], so signing out
-  /// is never held up.
+  /// throws its token away. The whole of it gives up after [_wait], so a bad
+  /// connection never holds signing out up for long; the server drops the
+  /// phone with the sign-in anyway.
   Future<void> forget() async {
     _leaving = true;
+    try {
+      await _forget().timeout(_wait);
+    } on Object {
+      // Too slow or failed: signing out goes on.
+    }
+  }
+
+  Future<void> _forget() async {
     if (!await _start()) return;
     String? token;
     try {
-      token = await _phone.token().timeout(_wait);
+      token = await _phone.token();
     } on Object {
       // No token: nothing to remove.
     }
@@ -137,13 +148,13 @@ class PushDevices {
       }
     }
     try {
-      await _phone.deleteToken().timeout(_wait);
+      await _phone.deleteToken();
     } on Object {
       // Firebase replaces it on its own later.
     }
   }
 
-  static const _wait = Duration(seconds: 10);
+  static const _wait = Duration(seconds: 8);
 
   void _dispose() => _changes?.cancel();
 }

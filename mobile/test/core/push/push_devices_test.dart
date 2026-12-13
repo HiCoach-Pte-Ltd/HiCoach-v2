@@ -320,8 +320,38 @@ void main() {
         phone.changeToken('push-token-3');
         await _backToTheFront(t);
         expect(_sent(app), hasLength(1));
+
+        // Signing in again sends the new token.
+        await _signIn(t, app);
+        expect(_sent(app).last['token'], 'push-token-3');
       },
     );
+
+    testPhone('a signed-out phone coming to the front leaves Firebase '
+        'alone', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      await _backToTheFront(t);
+      expect(phone.starts, 0);
+      expect(_sent(app), isEmpty);
+    });
+
+    testPhone('a phone that never answers holds signing out up for 8 seconds '
+        'at most', (t) async {
+      final phone = FakePushPhone(asked: true)..stuck = true;
+      final app = _app(phone, token: 'saved');
+      await app.pump(t);
+      unawaited(
+        app.container.read(sessionControllerProvider.notifier).signOut(),
+      );
+      await t.pump(const Duration(seconds: 7));
+      expect(app.requestsTo('DELETE', '/api/v1/session'), isEmpty);
+      await t.pump(const Duration(seconds: 2));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));
+      expect(find.text('Continue with Google'), findsOneWidget);
+    });
 
     testPhone('still signs out when removing the phone fails', (t) async {
       final phone = FakePushPhone(asked: true);

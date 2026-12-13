@@ -41,6 +41,9 @@ class _AskForNotificationsState extends ConsumerState<AskForNotifications> {
       context,
       (_) => _NotificationsSheet(side: widget.side),
     );
+    // Home is gone (signed out meanwhile): the phone's question waits for
+    // the next time.
+    if (!mounted) return;
     await devices.ask();
   }
 
