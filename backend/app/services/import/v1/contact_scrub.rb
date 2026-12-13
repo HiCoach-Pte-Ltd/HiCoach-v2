@@ -104,7 +104,10 @@ module Import
         gone("payment_cards", "payment_method_id"),
         # Where a payout is sent: the coach's bank account at Airwallex, and the copy a payout keeps of it.
         gone("coach_bank_accounts", "recipient_id", to: MADE_UP),
-        gone("payouts", "recipient_id", to: MADE_UP)
+        gone("payouts", "recipient_id", to: MADE_UP),
+        # A phone's push token at Firebase, which reaches that phone. The import writes none (v1's
+        # tokens are not moved), so this only makes sure.
+        gone("push_devices", "token", to: MADE_UP)
       ].freeze
 
       # Columns the guard test asks about that the scrub leaves as they are: the reason, then the columns.

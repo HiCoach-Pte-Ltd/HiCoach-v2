@@ -30,6 +30,8 @@ Rails.application.routes.draw do
       end
       resource :me, only: %i[show update], controller: "me", format: false
       resource :live_ticket, only: :create, format: false
+      # The token goes in the body (POST and DELETE), never in the address, which is logged.
+      resource :devices, only: %i[create destroy], format: false
       resources :places, only: %i[index create], format: false
       namespace :student do
         resource :profile, only: :create, format: false

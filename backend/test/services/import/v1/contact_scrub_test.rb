@@ -22,6 +22,9 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
                                           blocking_ids: [ "daniel.reyes@gmail.example" ])
     Payout.create!(withdrawal: withdrawals(:daniel_last_sunday), staff: users(:sarah_chen), amount_cents: 503_456,
                    recipient_id: "ben_fixture_daniel", bank: "dbs", last4: "4321", request_id: "made-up-request")
+    sign_in = users(:lisa).allowlisted_jwts.create!(jti: "made-up-jti", exp: 30.days.from_now)
+    PushDevices.record(sign_in, token: "made-up-push-token", platform: "android", allows_notifications: true,
+                                allows_alarm: false, app_version: "2.0.0")
   end
 
   def database = ApplicationRecord.connection.current_database
@@ -40,7 +43,7 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
     [ User.order(:id).pluck(:id, :email, :name, :whatsapp_number, :airwallex_customer_id), StaffMember.order(:id).pluck(:email),
       EmailCode.pluck(:email), InvitedStudent.pluck(:mobile), PaymentCard.pluck(:consent_id, :payment_method_id),
       CalendarConnection.order(:id).map { [ _1.google_account, _1.access_token, _1.refresh_token, _1.hicoach_calendar_id, _1.calendars, _1.blocking_ids ] },
-      CoachBankAccount.pluck(:recipient_id), Payout.pluck(:recipient_id), V1Import.count ]
+      CoachBankAccount.pluck(:recipient_id), Payout.pluck(:recipient_id), PushDevice.pluck(:token), V1Import.count ]
   end
 
   test "an import on the rehearsal leaves every email a made-up one that ends .invalid, each different" do
@@ -63,7 +66,7 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
     assert_equal [ "" ], InvitedStudent.pluck(:mobile)
   end
 
-  test "what a card is charged with, where a payout goes and how a calendar is opened are replaced too" do
+  test "what a card is charged with, where a payout goes, how a calendar is opened and a phone's push token are replaced too" do
     import
 
     lisa = users(:lisa).reload
@@ -71,6 +74,7 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
     assert_equal [ [ "scrubbed-#{lisa.payment_cards.sole.id}", nil ] ], PaymentCard.pluck(:consent_id, :payment_method_id)
     assert_equal "scrubbed-#{coach_bank_accounts(:daniel).id}", coach_bank_accounts(:daniel).reload.recipient_id
     assert_equal [ "scrubbed-#{Payout.sole.id}" ], Payout.pluck(:recipient_id)
+    assert_equal [ "scrubbed-#{PushDevice.sole.id}" ], PushDevice.pluck(:token)
 
     calendar = calendar_connections(:daniel).reload
     assert_equal [ nil, nil, nil, [], [] ], [ calendar.access_token, calendar.refresh_token, calendar.hicoach_calendar_id, calendar.calendars, calendar.blocking_ids ]
