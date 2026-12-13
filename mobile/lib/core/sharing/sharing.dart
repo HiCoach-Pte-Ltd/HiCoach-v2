@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -34,9 +35,24 @@ class PluginSharing implements Sharing {
   Future<void> copy(String text) =>
       Clipboard.setData(ClipboardData(text: text));
 
+  /// On an iPhone a hicoach.app page opens in Safari's view inside the app,
+  /// which never hands a link to an app: every hicoach.app address opens this
+  /// app (Runner.entitlements), so the page the app sends someone to (the
+  /// card, paying, accepting a lesson) could otherwise open the app again.
+  /// Android opens only the paths in AndroidManifest.xml in the app, and
+  /// those leave out the pages the app sends people to.
   @override
-  Future<bool> open(Uri uri) =>
-      launchUrl(uri, mode: LaunchMode.externalApplication);
+  Future<bool> open(Uri uri) {
+    // The same host as webHost in app/web_links.dart.
+    final ownPage = uri.host == 'hicoach.app';
+    final iPhone = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    return launchUrl(
+      uri,
+      mode: iPhone && ownPage
+          ? LaunchMode.inAppBrowserView
+          : LaunchMode.externalApplication,
+    );
+  }
 
   @override
   Future<void> share(String text, {String? subject}) async {

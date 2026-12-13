@@ -528,3 +528,19 @@ goes back to Joshua, with the website's page as the way out.
   sending and on an upload link, loading with "Try again", 404 for GET and POST, 401, Semantics, reduce motion and
   200% text at 390x844 for the screen and the lesson. The coach's disagreement tests are unchanged and pass.
   Widget tests only; not tried on the test site yet. Choices are in the spec under "The app's Report screen".
+- 13 Dec 2026: A10, 3 Report (Disagree) with photos and PDFs: the screen tried on the test site 13 Dec after the
+  merge, in the published app as Lisa at phone width, with words only (see the roadmap's Slice 7 row). A10 is
+  built and tried.
+- 13 Dec 2026: piece 7 of slice 7, links that open the app and Android's install referrer, built; not tried on a
+  phone yet. `appScreenFor` (`lib/app/web_links.dart`) maps a hicoach.app address to the app's screen, or null
+  for the browser; the router's redirect opens it, keeps it through sign-in (and the side, for someone new) and
+  opens it once; on the coach side it opens the coach's Home. `/home/history` opens Lessons on History
+  (`StudentLessonsScreen(history:)`). An unmapped page opens in the browser on an iPhone (Safari's view inside the
+  app, `PluginSharing.open`) and stays out of the app on Android. Android: an `autoVerify` filter for the paths
+  the app shows, without `/l/` and `/chat/`; `coachFromInstall` (`lib/app/install_referrer.dart`, package
+  `play_install_referrer`) reads Google Play's referrer once after a fresh install and opens the coach it names
+  after sign-in, once. iOS: `applinks:hicoach.app` in `Runner.entitlements`. Tests: `web_links_test.dart` (every
+  mapped path, unmapped and wrong shapes to the browser, signed out then in, once, a cold start, someone new, the
+  coach side), `install_referrer_test.dart` (the coach named once, nothing named, read once and again only after
+  a failure, never on an iPhone or in the browser). Choices are in the spec under "How the deep links were
+  built". The hicoach.app side is in the slice 7 student-side plan.

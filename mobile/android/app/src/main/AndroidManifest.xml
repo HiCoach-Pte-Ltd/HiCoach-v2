@@ -39,6 +39,30 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="com.app.hicoach" android:host="app"/>
             </intent-filter>
+            <!-- hicoach.app links that open the app (App Links, verified by
+                 hicoach.app/.well-known/assetlinks.json): only the pages the
+                 app shows (appScreenFor in web_links.dart), so everything else,
+                 and the pages the app itself sends people to on hicoach.app
+                 (accepting a lesson at /l/, the chat page's number at /chat/,
+                 the card, paying), stays in the browser. A coach's booking page
+                 is a name with a hyphen ("daniel-reyes"); Android 11 and older
+                 skip pathAdvancedPattern and open booking pages in the browser. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="hicoach.app"/>
+                <data android:pathPrefix="/home"/>
+                <data android:path="/lessons"/>
+                <data android:path="/messages"/>
+                <data android:path="/account"/>
+                <data android:path="/account/children"/>
+                <data android:path="/account/holidays"/>
+                <data android:path="/account/calendar"/>
+                <data android:pathAdvancedPattern="/[a-z0-9]+-[-a-z0-9]+"/>
+                <data android:pathAdvancedPattern="/[a-z0-9]+-[-a-z0-9]+/custom"/>
+            </intent-filter>
         </activity>
         <!-- Sign in with Apple on Android: the backend redirects Apple's web
              sign-in result to signinwithapple://callback, which this activity

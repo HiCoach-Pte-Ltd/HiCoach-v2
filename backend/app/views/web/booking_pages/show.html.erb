@@ -316,4 +316,8 @@
       <%= render "starts_script" %>
     <% end %>
   <% end %>
+
+  <% unless state == :own %>
+    <%= render "web/shared/app_offer", offer: Student::AppOffer.booking_page(@page.coach.slug) %>
+  <% end %>
 </div>

@@ -1,0 +1,14 @@
+<%# The phone app (Student::AppOffer), last on the page, after everything the page is for: a Grey label and a
+    Paper box, the two stores as secondary buttons so the page's one main button stays its own, and what to
+    do once it is installed. In a new tab, as the footer's links, so a half-filled form stays as it is. %>
+<section class="web-app-offer" aria-labelledby="app-offer">
+  <h2 class="web-section-label" id="app-offer"><%= Student::AppOffer::TITLE %></h2>
+  <div class="web-box">
+    <p><%= offer.line %></p>
+    <div class="web-box-buttons">
+      <a class="web-button web-button-secondary" href="<%= offer.app_store_url %>" target="_blank" rel="noopener"><%= Student::AppOffer::APP_STORE_LABEL %></a>
+      <a class="web-button web-button-secondary" href="<%= offer.play_url %>" target="_blank" rel="noopener"><%= Student::AppOffer::PLAY_LABEL %></a>
+    </div>
+    <p class="web-hint"><%= offer.again_line %></p>
+  </div>
+</section>

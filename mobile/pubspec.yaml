@@ -57,6 +57,7 @@ dependencies:
   material_symbols_icons: ^4.2960.0
   # Picking a PDF to show what happened in a lesson somebody disagrees about.
   file_selector: ^1.1.0
+  play_install_referrer: ^0.6.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

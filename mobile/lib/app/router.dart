@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/auth/session_controller.dart';
+import '../core/sharing/sharing.dart';
 import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
 import '../features/student_side/student_booking_screen.dart';
@@ -67,6 +68,8 @@ import '../features/setup/photo_step_screen.dart';
 import '../features/setup/rate_step_screen.dart';
 import '../features/setup/setup_path_screen.dart';
 import '../features/setup/sport_step_screen.dart';
+import 'install_referrer.dart';
+import 'web_links.dart';
 
 abstract final class Routes {
   static const starting = '/starting';
@@ -92,6 +95,9 @@ abstract final class Routes {
   static const studentSide = '/my/';
   static const studentHome = '/my/home';
   static const studentLessons = '/my/lessons';
+
+  /// The Lessons tab, open on History.
+  static const studentHistory = '/my/lessons?show=history';
 
   /// One lesson's page. Open it with `push`, so Back returns to Home or
   /// Lessons.
@@ -348,6 +354,14 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = buildRouter(
     session: () => ref.read(sessionControllerProvider),
     refresh: changes,
+    openInBrowser: ref.read(isAndroidProvider)
+        ? null
+        : (uri) => ref.read(sharingProvider).open(uri),
+    installCoach: coachFromInstall(
+      android: ref.read(isAndroidProvider),
+      referrer: ref.read(installReferrerProvider),
+      readBefore: ref.read(installReferrerReadProvider),
+    ),
   );
   ref.onDispose(router.dispose);
   return router;
@@ -393,32 +407,55 @@ GoRouter buildRouter({
   required SessionState Function() session,
   required Listenable refresh,
   String initialLocation = Routes.home,
+  void Function(Uri link)? openInBrowser,
+  Future<String?>? installCoach,
 }) {
-  // Google sends the person back to a calendar screen in a fresh page load
-  // (or the phone had closed the app, and it starts again), while the app is
-  // still signing back in: it is remembered and opened once signed in,
-  // instead of Home.
+  // A screen to open once the person is signed in, instead of Home: a
+  // hicoach.app link's, the coach's page after an install from it, or a
+  // calendar screen Google sends the person back to while the app is still
+  // signing back in (a fresh page load, or the phone had closed the app).
   String? afterSignIn;
-  return GoRouter(
+  late final GoRouter router;
+
+  // A hicoach.app page the app doesn't show opens in the browser, and the
+  // person stays where they were (Home when the link started the app).
+  // Without [openInBrowser] (Android, which sends the app only the paths it
+  // shows) an address in the wrong shape opens Home.
+  String inBrowser(Uri link) {
+    if (openInBrowser != null) Future(() => openInBrowser(link));
+    final here = router.routerDelegate.currentConfiguration;
+    return here.isEmpty ? Routes.home : here.uri.toString();
+  }
+
+  router = GoRouter(
     initialLocation: initialLocation,
     refreshListenable: refresh,
     redirect: (context, state) {
-      if (state.uri.scheme == appLinkScheme) return _fromAppLink(state.uri);
+      final uri = state.uri;
+      if (uri.scheme == appLinkScheme) return _fromAppLink(uri);
       final s = session();
-      final path = state.uri.path;
-      if ((s is Restoring || s is RestoreFailed) &&
-          _calendarScreens.contains(path)) {
-        afterSignIn = state.uri.toString();
+      final link = isWebLink(uri);
+      if (link) {
+        final screen = appScreenFor(uri);
+        if (screen == null) return inBrowser(uri);
+        afterSignIn = screen;
+      } else if ((s is Restoring || s is RestoreFailed) &&
+          _calendarScreens.contains(uri.path)) {
+        afterSignIn = uri.toString();
       }
-      final to = _redirect(s, path);
-      if (s is SignedIn &&
-          (to == Routes.home || to == Routes.studentHome) &&
-          afterSignIn != null) {
-        final back = afterSignIn;
+      final waiting = afterSignIn;
+      if (s is SignedIn && waiting != null) {
+        final to = _redirect(s, Uri.parse(waiting).path);
+        // Signing up isn't finished: the screen waits for the number and
+        // the side.
+        if (to == Routes.yourNumber || to == Routes.welcome) {
+          return uri.path == to ? null : to;
+        }
         afterSignIn = null;
-        return back;
+        // A screen of the other side opens the login's own Home.
+        return to ?? waiting;
       }
-      return to;
+      return _redirect(s, link ? Routes.home : uri.path);
     },
     routes: [
       GoRoute(path: Routes.starting, builder: (_, _) => const RestoreScreen()),
@@ -472,7 +509,9 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.studentLessons,
-        builder: (_, _) => const StudentLessonsScreen(),
+        builder: (_, state) => StudentLessonsScreen(
+          history: state.uri.queryParameters['show'] == 'history',
+        ),
       ),
       GoRoute(
         path: '/my/lessons/:id',
@@ -780,6 +819,15 @@ GoRouter buildRouter({
       ),
     ],
   );
+
+  // Installed from a coach's booking page (Android): that page, once signed
+  // in, unless a link already waits.
+  installCoach?.then((coach) {
+    if (coach == null || afterSignIn != null) return;
+    afterSignIn = Routes.studentBook(coach);
+    router.refresh();
+  });
+  return router;
 }
 
 /// The scope named by `?scope=` (this lesson when it is missing), or null when
