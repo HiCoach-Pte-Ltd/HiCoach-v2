@@ -475,10 +475,10 @@ void main() {
             : null,
       ),
     );
-    expect(find.text("Couldn't load your Google Calendar."), findsOneWidget);
+    expect(find.text("Couldn't load your calendar."), findsOneWidget);
     fail = false;
     await _tap(t, find.text('Try again'));
-    expect(find.text("Couldn't load your Google Calendar."), findsNothing);
+    expect(find.text("Couldn't load your calendar."), findsNothing);
     expect(_disconnect, findsOneWidget);
     expect(app.requestsTo('GET', _path), hasLength(2));
   });
@@ -494,7 +494,7 @@ void main() {
             : null,
       ),
     );
-    expect(find.text("Couldn't load your Google Calendar."), findsNothing);
+    expect(find.text("Couldn't load your calendar."), findsNothing);
     expect(find.text('Continue with Google'), findsOneWidget);
   });
 
