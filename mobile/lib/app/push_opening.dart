@@ -157,7 +157,7 @@ class PushOpening {
       if (uri.hasAuthority || !notice.address.startsWith('/')) {
         router.go(Routes.home);
       } else {
-        _openScreen(notice.address, session);
+        _openScreen(notice.address, session, body: notice.body);
       }
     } else if (!isOwnPage(uri, serverHost: _ref.read(serverHostProvider))) {
       router.go(Routes.home);
@@ -172,11 +172,14 @@ class PushOpening {
     }
   }
 
-  void _openScreen(String screen, SignedIn session) {
+  /// [body], the notice's words, goes to the daily briefing, which shows them
+  /// while its list can't load.
+  void _openScreen(String screen, SignedIn session, {String? body}) {
     final router = _ref.read(routerProvider);
+    final uri = Uri.parse(screen);
     // An address of no screen (an older app, say) opens Home, not the
     // router's error.
-    if (router.configuration.findMatch(Uri.parse(screen)).isError) {
+    if (router.configuration.findMatch(uri).isError) {
       router.go(Routes.home);
       return;
     }
@@ -190,7 +193,7 @@ class PushOpening {
       }
       _ref.read(sessionControllerProvider.notifier).useSide(side);
     }
-    router.go(screen);
+    router.go(screen, extra: uri.path == Routes.briefing ? body : null);
   }
 
   /// A push while the app is in front: what it is about is read again now.

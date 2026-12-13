@@ -128,6 +128,9 @@ PushNotice? noticeFromPayload(String? payload) {
   }
 }
 
+PushNotice? _noticeOf(RemoteMessage m) =>
+    PushNotice.fromData(m.data, body: m.notification?.body);
+
 /// Firebase Cloud Messaging. The token is never logged or shown.
 class FirebasePushPhone implements PushPhone {
   FirebasePushPhone(this._options, {required this.platform});
@@ -155,7 +158,7 @@ class FirebasePushPhone implements PushPhone {
   Future<void> start() async {
     await Firebase.initializeApp(options: _options);
     FirebaseMessaging.onMessageOpenedApp.listen(
-      (m) => _tapped(PushNotice.fromData(m.data)),
+      (m) => _tapped(_noticeOf(m)),
       onError: (Object _) {},
     );
     // With the app in front the app loads again what a push is about, and
@@ -252,7 +255,7 @@ class FirebasePushPhone implements PushPhone {
 
   @override
   Stream<PushNotice> get arrivals => FirebaseMessaging.onMessage
-      .map((m) => PushNotice.fromData(m.data))
+      .map(_noticeOf)
       .where((n) => n != null)
       .cast<PushNotice>();
 
@@ -264,7 +267,7 @@ class FirebasePushPhone implements PushPhone {
   @override
   Future<PushNotice?> opening() async {
     final message = await _messaging.getInitialMessage();
-    if (message != null) return PushNotice.fromData(message.data);
+    if (message != null) return _noticeOf(message);
     if (!_android) return null;
     final launch = await _local?.getNotificationAppLaunchDetails();
     if (launch == null || !launch.didNotificationLaunchApp) return null;

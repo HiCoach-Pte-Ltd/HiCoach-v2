@@ -13,9 +13,14 @@ import '../push/lock_screen.dart';
 /// unlocks. Reads the phone when the app starts and each time it comes to
 /// the front.
 class LockScreenCover extends ConsumerStatefulWidget {
-  const LockScreenCover({super.key, required this.child});
+  const LockScreenCover({super.key, required this.child, this.alarm = false});
 
   final Widget child;
+
+  /// The screen showing is an alarm of its own (the daily briefing): it
+  /// shows over the lock screen as the pop-up does, and asks to unlock
+  /// before it opens anything.
+  final bool alarm;
 
   @override
   ConsumerState<LockScreenCover> createState() => _LockScreenCoverState();
@@ -45,7 +50,7 @@ class _LockScreenCoverState extends ConsumerState<LockScreenCover>
 
   @override
   Widget build(BuildContext context) {
-    final over = ref.watch(overLockScreenProvider);
+    final over = ref.watch(overLockScreenProvider) && !widget.alarm;
     final c = context.colors;
     return Stack(
       fit: StackFit.expand,

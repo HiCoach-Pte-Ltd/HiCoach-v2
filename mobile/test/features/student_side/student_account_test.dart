@@ -244,6 +244,24 @@ void main() {
       expect(find.text('No holidays set.'), findsOneWidget);
     });
 
+    testPhone('Sign out goes to Sign in without reading the account again', (
+      t,
+    ) async {
+      final app = await _onAccount(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('DELETE', '/api/v1/session') => ResponseBody.fromString('', 204),
+            _ => null,
+          },
+        ),
+      );
+      expect(app.requestsTo('GET', _accountPath), hasLength(1));
+      await _tap(t, find.text('Sign out'));
+      expect(_at(app), Routes.signIn);
+      expect(app.requestsTo('GET', _accountPath), hasLength(1));
+    });
+
     testPhone('says when it could not load, and tries again', (t) async {
       var fail = true;
       final app = await _onAccount(

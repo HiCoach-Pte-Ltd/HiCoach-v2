@@ -23,6 +23,7 @@ import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/student_side/student_weather_screen.dart';
 import '../features/auth/email_sign_in_screen.dart';
+import '../features/briefing/briefing_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
@@ -70,6 +71,7 @@ import '../features/setup/rate_step_screen.dart';
 import '../features/setup/setup_path_screen.dart';
 import '../features/setup/sport_step_screen.dart';
 import 'install_referrer.dart';
+import 'providers.dart' show isWebProvider;
 import 'web_links.dart';
 
 abstract final class Routes {
@@ -232,6 +234,11 @@ abstract final class Routes {
   static String chatLesson(String id) => '/messages/chat/$id/lesson';
   static const wallet = '/wallet';
 
+  /// The daily briefing, which the 8 pm push opens with `?date=2026-12-14`
+  /// and the push's words as `extra` (a String). Phone app only: the
+  /// browser shows Home.
+  static const briefing = '/briefing';
+
   /// Wallet, open on Earnings.
   static const earnings = '/wallet?show=earnings';
 
@@ -356,6 +363,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     session: () => ref.read(sessionControllerProvider),
     refresh: changes,
     openInBrowser: ref.read(openInBrowserProvider),
+    web: ref.read(isWebProvider),
     installCoach: coachFromInstall(
       android: ref.read(isAndroidProvider),
       referrer: ref.read(installReferrerProvider),
@@ -421,6 +429,7 @@ GoRouter buildRouter({
   required Listenable refresh,
   String initialLocation = Routes.home,
   void Function(Uri link)? openInBrowser,
+  bool web = false,
   Future<String?>? installCoach,
 }) {
   // A screen to open once the person is signed in, instead of Home: a
@@ -843,6 +852,15 @@ GoRouter buildRouter({
         builder: (_, state) => ComingLaterScreen(
           tabIndex: 1,
           message: lessonLaterMessage(state.pathParameters['action']!),
+        ),
+      ),
+      GoRoute(
+        path: Routes.briefing,
+        // The web app has no daily briefing (spec, "Notifications").
+        redirect: (_, _) => web ? Routes.home : null,
+        builder: (_, state) => BriefingScreen(
+          date: state.uri.queryParameters['date'],
+          line: state.extra is String ? state.extra! as String : null,
         ),
       ),
       GoRoute(

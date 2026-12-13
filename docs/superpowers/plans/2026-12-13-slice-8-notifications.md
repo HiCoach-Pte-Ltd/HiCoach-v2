@@ -415,3 +415,25 @@ At cutover the live server's service account gets the same role as step 1. That 
   "Unlock"; the pop-up shows above it. Snooze and Close work as they are; an answer, or the cover's button, first
   calls `unlock` (`requestDismissKeyguard`) and goes on only once it succeeds. What the coach picks in the phone's
   full-screen setting reaches the server when the app comes back to the front (AppFrame's `tell`), now tested.
+- 13 Dec 2026: piece 8 merged in #380 (13 Dec 2026). Not tried on a phone yet (it needs the Codemagic test build). The
+  web build was checked on the test site: Daniel and Lisa signed in, no notification or full-screen sheet showed in
+  the browser, no Firebase or devices calls were made, and Lisa signed out to the sign-in screen.
+- 13 Dec 2026: piece 9 built (`feature/briefing-screen`), app only, not tried on a phone yet (it needs the Codemagic
+  test build). `BriefingScreen` (`mobile/lib/features/briefing/briefing_screen.dart`) at `Routes.briefing`
+  (`/briefing?date=…`, the address `Reminders::Briefing` gives the push) reads `GET /api/v1/coach/briefing` with the
+  push's date, or with none when the address has no real `YYYY-MM-DD` day, so the server gives tomorrow. An Ink band
+  holds "Daily briefing" and the server's `line`; each item shows its `time` (Sora), `name` ("Group class" under a
+  class) and `place`, and opens `Routes.lesson` or `Routes.groupClass` with `push`. It goes with a swipe up (a
+  `GestureDetector` with an `AnimatedSlide` that follows the finger and springs back in 150 ms, at once with
+  reduce-motion on), Done, Escape or the screen reader's dismiss action, and then shows Home. The band and list
+  scroll together only when longer than the screen (`ClampingScrollPhysics`), so a swipe on a short day dismisses;
+  the foot with Done stays put. `PushNotice` gained `body` (the Android alarm's `data.body`, else the
+  `notification`'s body on Firebase's messages), and `PushOpening` passes it as the route's `extra` to the briefing
+  only; the screen shows it while loading and when the list fails. Over the lock screen, `LockScreenCover` takes
+  `alarm: true` from AppFrame on `/briefing` and shows the screen instead of the cover; an item first calls
+  `overLockScreenProvider`'s `unlock`, Done doesn't. `/briefing` is left out of AppFrame's menu screens, so no side
+  menu, request pop-up or rain card covers it. In the browser the route redirects to Home (`buildRouter(web:)`).
+  Also fixed: signing out of the student side made one `GET /api/v1/student/account` (401) because the Account tab
+  watched the WhatsApp number, which signing out set to none; it now listens and reads again only for a new number
+  while signed in. Choices are in the spec under "Slice 8's choices", "As built in slice 8's piece 9". Next: piece
+  10, on Joshua's go-ahead.
