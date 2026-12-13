@@ -290,6 +290,16 @@ A phone belongs to one sign-in (spec, Notifications, "Slice 8's choices"). The a
 - The phone goes by itself when its sign-in ends: signing out, HiCoach switching the account off, a new password, or the 30 days running out (removed in the night after).
 - `401 unauthorized` when signed out.
 
+#### What a push carries
+
+Each push (`Push::Fcm`) has the words as a Firebase `notification` (`title`, `body`), which the phone shows, and `data` the app reads (`PushNotice` in `mobile/lib/core/push/push_phone.dart`); every value is text:
+
+- `kind`: the notice's kind (`booking_requested`).
+- `address`: what a tap opens. A path is a screen of the app (`/schedule?show=requests`; the student's side is under `/my/`, `/my/lessons/<id>`); a whole address is a hicoach.app page (the test site's own address before cutover), opened on the app's screen for it when there is one, else in the browser.
+- `alarm`: `"true"` or `"false"`.
+- `channel`: `requests`, `reminders`, `messages` or `other` (`Push::Words::CHANNELS`). It is also Android's notice channel (`android.notification.channel_id`), and tells the app what to read again when the push comes while it is open.
+- `user`: the id of the login it was sent to. A notice for another login than the one signed in opens only Home.
+
 ### POST /api/v1/student/profile
 
 A new person answered "I'm a student or parent" (slice 7). No body. `200` `{"user": {as everywhere}}`, now with `student` in `sides`, so the question isn't asked again on another phone. Sending it twice, or for someone who is already a student or parent, changes nothing. `401 unauthorized` without a valid token.

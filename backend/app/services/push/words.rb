@@ -17,12 +17,24 @@ module Push
   #
   # Alarm: a coach's request or report (the briefing joins them in piece 7). Everything else, and
   # anything a student is sent, is an ordinary notice.
+  #
+  # Channel: the Android notice channel the push shows in (the app makes the four at start,
+  # mobile/lib/core/push/push_phone.dart), so a person can quiet one kind on the phone; the app also
+  # reads it to know what to load again when a push comes in while it is open:
+  #   "requests"   Requests and alarms: the coach's alarms, and whatever waits on this person's answer
+  #                (a disagreement, the coach's request to move a lesson, a student's urgent kinds)
+  #   "reminders"  Reminders: the reminder schedule, the lesson reminder, the briefing (pieces 6 and 7)
+  #   "messages"   Messages: chat messages (piece 5)
+  #   "other"      Other: everything else (the rain notice, a coach told of a lost payment)
   class Words
     NEVER = %w[lesson_cancelled_account_off].freeze
     COACH_ALARMS = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
                       lesson_hold_lost].freeze
     URGENT = (Emails::Urgent::KINDS + Emails::UrgentClass::KINDS + Emails::Urgent::PACKAGE_KINDS).freeze
-    KINDS = (COACH_ALARMS + %w[lesson_disagreed reschedule_proposed rain_before_lesson] + URGENT).uniq.freeze
+    # Not alarms, but each asks this person for an answer.
+    ANSWER = %w[lesson_disagreed reschedule_proposed].freeze
+    KINDS = (COACH_ALARMS + ANSWER + %w[rain_before_lesson] + URGENT).uniq.freeze
+    CHANNELS = %w[requests reminders messages other].freeze
 
     REQUESTS = "/schedule?show=requests".freeze
 
@@ -47,10 +59,17 @@ module Push
       return unless words
 
       title, body, address = words
-      Message.new(kind: @kind, title: title, body: body, address: address, alarm: coach? && COACH_ALARMS.include?(@kind))
+      alarm = coach? && COACH_ALARMS.include?(@kind)
+      Message.new(kind: @kind, title: title, body: body, address: address, alarm: alarm, channel: channel(alarm))
     end
 
     private
+
+    def channel(alarm)
+      return "requests" if alarm || ANSWER.include?(@kind) || (URGENT.include?(@kind) && !coach?)
+
+      "other"
+    end
 
     # Whether the notice is the coach's, not the student's or parent's.
     def coach?

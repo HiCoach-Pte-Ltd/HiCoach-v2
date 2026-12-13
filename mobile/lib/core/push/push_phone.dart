@@ -24,6 +24,65 @@ class PhonePermission {
   final bool alarm;
 }
 
+/// One push, as the server sends it (`Push::Fcm`'s `data`, docs/api/README.md,
+/// "What a push carries"). The words are the server's and the phone shows
+/// them itself; the app reads only these.
+class PushNotice {
+  const PushNotice({
+    required this.kind,
+    required this.address,
+    this.alarm = false,
+    this.channel = 'other',
+    this.login,
+  });
+
+  /// Null when the push has no address: nothing to open.
+  static PushNotice? fromData(Map<String, dynamic> data) {
+    final address = data['address'];
+    if (address is! String || address.isEmpty) return null;
+    final kind = data['kind'];
+    final channel = data['channel'];
+    final login = data['user'];
+    return PushNotice(
+      kind: kind is String ? kind : '',
+      address: address,
+      alarm: data['alarm'] == 'true',
+      channel: channel is String ? channel : 'other',
+      login: login is String && login.isNotEmpty ? login : null,
+    );
+  }
+
+  /// The notice's kind ("booking_requested").
+  final String kind;
+
+  /// What it opens: a screen of the app's router (`/schedule?show=requests`,
+  /// `/my/lessons/<id>`) or a whole address of a hicoach.app page.
+  final String address;
+
+  final bool alarm;
+
+  /// One of [noticeChannels]' ids.
+  final String channel;
+
+  /// The id of the login it was sent to.
+  final String? login;
+}
+
+/// An Android notice channel: a kind of notice the person can quiet on its
+/// own in the phone's settings.
+typedef NoticeChannel = ({String id, String name, bool loud});
+
+/// Android's notice channels, the ones the server names for each push
+/// (`Push::Words::CHANNELS`). Each plays the phone's notification sound, so
+/// silent mode silences it; [NoticeChannel.loud] ones also show over the
+/// screen in use.
+const noticeChannels = <NoticeChannel>[
+  (id: 'requests', name: 'Requests and alarms', loud: true),
+  (id: 'reminders', name: 'Reminders', loud: true),
+  (id: 'messages', name: 'Messages', loud: true),
+  (id: 'other', name: 'Other', loud: false),
+];
+
 /// The phone's push service, the one place the app reaches Firebase.
 /// [FirebasePushPhone] is the real one; [NoPushPhone] stands in for the
 /// browser build, a build without the Firebase settings, and tests.
@@ -47,6 +106,20 @@ abstract class PushPhone {
 
   /// Throws the token away on the phone; the next one is a new token.
   Future<void> deleteToken();
+
+  /// Pushes that come while the app is in front. The phone shows no notice
+  /// for them.
+  Stream<PushNotice> get arrivals;
+
+  /// Taps on a notice while the app was in the background.
+  Stream<PushNotice> get taps;
+
+  /// The notice whose tap started the app from closed; null when it started
+  /// any other way.
+  Future<PushNotice?> opening();
+
+  /// Makes Android's notice channels. Making one again changes nothing.
+  Future<void> makeChannels(List<NoticeChannel> channels);
 }
 
 /// No push: [start] always fails, so nothing else is ever asked of it.
@@ -74,6 +147,18 @@ class NoPushPhone implements PushPhone {
 
   @override
   Future<void> deleteToken() async {}
+
+  @override
+  Stream<PushNotice> get arrivals => const Stream.empty();
+
+  @override
+  Stream<PushNotice> get taps => const Stream.empty();
+
+  @override
+  Future<PushNotice?> opening() async => null;
+
+  @override
+  Future<void> makeChannels(List<NoticeChannel> channels) async {}
 }
 
 /// The app's Firebase settings, set at build time with `--dart-define` (from

@@ -39,9 +39,9 @@ class Push::FcmTest < ActiveSupport::TestCase
   end
 
   def push_message(alarm:) = Push::Message.new(kind: "booking_requested", title: "Booking request", body: "Marcus Tan asked for a lesson.",
-                                          address: "/schedule?show=requests", alarm: alarm)
+                                          address: "/schedule?show=requests", alarm: alarm, channel: "requests")
 
-  test "one message to the phone's token, signed in as the server, with the words, the address and the notification sound" do
+  test "one message to the phone's token, signed in as the server, with the words, the address, the login, the channel and the notification sound" do
     @replies.push(reply(200, name: "projects/hicoach-test/messages/0:1"))
 
     result = @fcm.deliver(@phone, push_message(alarm: false))
@@ -52,11 +52,13 @@ class Push::FcmTest < ActiveSupport::TestCase
     assert_equal "Bearer access-1", request["Authorization"]
     assert_equal({ "message" => { "token" => @phone.token,
                                   "notification" => { "title" => "Booking request", "body" => "Marcus Tan asked for a lesson." },
-                                  "data" => { "kind" => "booking_requested", "address" => "/schedule?show=requests", "alarm" => "false" },
+                                  "data" => { "kind" => "booking_requested", "address" => "/schedule?show=requests", "alarm" => "false",
+                                              "channel" => "requests", "user" => users(:daniel).id },
+                                  "android" => { "notification" => { "channel_id" => "requests" } },
                                   "apns" => { "payload" => { "aps" => { "sound" => "default" } } } } }, JSON.parse(request.body))
   end
 
-  test "an alarm is time-sensitive on an iPhone; Android gets the same ordinary notification" do
+  test "an alarm is time-sensitive on an iPhone; Android gets an ordinary notification in its channel" do
     @replies.push(reply(200, name: "projects/hicoach-test/messages/0:2"))
 
     @fcm.deliver(@phone, push_message(alarm: true))
@@ -64,7 +66,7 @@ class Push::FcmTest < ActiveSupport::TestCase
     sent = JSON.parse(@requests.sole.body).fetch("message")
     assert_equal({ "sound" => "default", "interruption-level" => "time-sensitive" }, sent.dig("apns", "payload", "aps"))
     assert_equal "true", sent.dig("data", "alarm")
-    assert_nil sent["android"]
+    assert_equal({ "notification" => { "channel_id" => "requests" } }, sent["android"])
   end
 
   test "a phone Firebase calls unregistered, or whose token it calls invalid, is gone" do

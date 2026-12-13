@@ -1,0 +1,196 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../core/auth/session_controller.dart';
+import '../core/push/push_devices.dart';
+import '../core/push/push_phone.dart';
+import '../features/chat/chat_controller.dart';
+import '../features/home/home_controller.dart';
+import '../features/lesson/lesson_controller.dart';
+import '../features/schedule/schedule_controller.dart';
+import '../features/student_side/student_chat_controller.dart';
+import '../features/student_side/student_providers.dart';
+import 'providers.dart';
+import 'router.dart';
+import 'web_links.dart';
+
+/// What a push is about, for what the app loads again when one comes while
+/// it is open (spec, Notifications, "Slice 8's choices").
+enum PushFamily {
+  /// The coach's requests: the Requests list and the pop-up.
+  requests,
+
+  /// The rain card over the coach app.
+  rain,
+
+  /// A chat, and the Messages tab's number.
+  chat,
+
+  /// Anything else: the lesson lists and Home of the notice's side.
+  lessons,
+}
+
+PushFamily familyOf(PushNotice notice) => switch (notice) {
+  PushNotice(channel: 'messages') => PushFamily.chat,
+  PushNotice(kind: 'rain_before_lesson') => PushFamily.rain,
+  PushNotice(channel: 'requests') when !_studentNotice(notice) =>
+    PushFamily.requests,
+  _ => PushFamily.lessons,
+};
+
+/// The student's side: its screens are under `/my/`, and a hicoach.app page
+/// is one of the student's pages.
+bool _studentNotice(PushNotice notice) =>
+    notice.address.startsWith(Routes.studentSide) ||
+    !notice.address.startsWith('/');
+
+/// Pushes while the app runs (slice 8, piece 4). In front, the phone shows
+/// no notice and the app loads again at once what the push is about, instead
+/// of waiting for its one-minute checks. A tap on a notice, in the
+/// background or from closed, opens its address: an app screen (switching to
+/// the coach or student side first when it is the other's), or a hicoach.app
+/// page through web_links.dart (its app screen, or the browser). Signed out,
+/// the notice waits for the sign-in. A notice for another login than the one
+/// signed in (it stayed on the phone after that login signed out here) opens
+/// Home and nothing else: the server says which login each push is for.
+///
+/// Starts with each sign-in (AppFrame calls [signedIn]), after
+/// [PushDevices] has started Firebase; nothing happens on a build without
+/// push. On Android it makes the notice channels the server names.
+final pushOpeningProvider = Provider<PushOpening>((ref) {
+  final opening = PushOpening(ref);
+  ref.onDispose(opening._dispose);
+  return opening;
+});
+
+class PushOpening {
+  PushOpening(this._ref);
+
+  final Ref _ref;
+
+  bool _listening = false;
+  StreamSubscription<PushNotice>? _arrivals;
+  StreamSubscription<PushNotice>? _taps;
+
+  /// A notice tapped while signed out, or the one that started the app,
+  /// until a sign-in can open it.
+  PushNotice? _waiting;
+
+  /// A sign-in has started (signing in, or the app opening signed in).
+  Future<void> signedIn() async {
+    if (!await _ref.read(pushDevicesProvider).started()) return;
+    if (!_listening) {
+      _listening = true;
+      final phone = _ref.read(pushPhoneProvider);
+      if (phone.platform == 'android') {
+        try {
+          await phone.makeChannels(noticeChannels);
+        } on Object {
+          // Firebase's own channel takes the notices meanwhile.
+        }
+      }
+      _arrivals = phone.arrivals.listen(_arrived, onError: (Object _) {});
+      _taps = phone.taps.listen(_open, onError: (Object _) {});
+      try {
+        // Read once a run: the notice that started the app opens once.
+        _waiting ??= await phone.opening();
+      } on Object {
+        // Started some other way, as far as can be told.
+      }
+    }
+    final waiting = _waiting;
+    _waiting = null;
+    if (waiting != null) _open(waiting);
+  }
+
+  SignedIn? get _signedIn {
+    final session = _ref.read(sessionControllerProvider);
+    return session is SignedIn && session.side != null ? session : null;
+  }
+
+  bool _otherLogin(PushNotice notice, SignedIn session) =>
+      notice.login != null && notice.login != session.user.id;
+
+  void _open(PushNotice notice) {
+    final session = _signedIn;
+    if (session == null) {
+      _waiting = notice;
+      return;
+    }
+    final router = _ref.read(routerProvider);
+    if (_otherLogin(notice, session)) {
+      router.go(Routes.home);
+      return;
+    }
+    final uri = Uri.tryParse(notice.address);
+    if (uri == null) {
+      router.go(Routes.home);
+      return;
+    }
+    if (uri.hasScheme) {
+      final screen = isWebLink(uri) ? appScreenFor(uri) : null;
+      if (screen != null) {
+        _openScreen(screen, session);
+      } else if (uri.isScheme('https') || uri.isScheme('http')) {
+        // A page the app doesn't show, or the test site's own address.
+        _ref.read(openInBrowserProvider)(uri);
+      } else {
+        router.go(Routes.home);
+      }
+      return;
+    }
+    _openScreen(notice.address, session);
+  }
+
+  void _openScreen(String screen, SignedIn session) {
+    final side = screen.startsWith(Routes.studentSide)
+        ? Side.student
+        : Side.coach;
+    if (session.side != side) {
+      if (!session.user.sides.contains(side)) {
+        _ref.read(routerProvider).go(Routes.home);
+        return;
+      }
+      _ref.read(sessionControllerProvider.notifier).useSide(side);
+    }
+    _ref.read(routerProvider).go(screen);
+  }
+
+  /// A push while the app is in front: what it is about is read again now.
+  void _arrived(PushNotice notice) {
+    final session = _signedIn;
+    if (session == null || _otherLogin(notice, session)) return;
+    final student = _studentNotice(notice);
+    switch (familyOf(notice)) {
+      case PushFamily.requests || PushFamily.rain:
+        // The rain card comes with the requests.
+        _ref
+          ..invalidate(requestsProvider)
+          ..invalidate(homeControllerProvider);
+      case PushFamily.chat:
+        _ref.read(unreadMessagesProvider.notifier).refresh();
+        _ref
+          ..invalidate(chatListProvider)
+          ..invalidate(studentChatListProvider);
+      case PushFamily.lessons when student:
+        _ref
+          ..invalidate(studentHomeProvider)
+          ..invalidate(comingUpProvider)
+          ..invalidate(pastLessonsProvider)
+          ..invalidate(studentLessonProvider);
+      case PushFamily.lessons:
+        _ref
+          ..invalidate(homeControllerProvider)
+          ..invalidate(scheduleProvider)
+          ..invalidate(requestsProvider)
+          ..invalidate(lessonListProvider)
+          ..invalidate(lessonDetailsProvider);
+    }
+  }
+
+  void _dispose() {
+    _arrivals?.cancel();
+    _taps?.cancel();
+  }
+}

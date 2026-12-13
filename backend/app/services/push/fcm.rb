@@ -11,7 +11,12 @@ module Push
   # "Firebase Cloud Messaging API Admin" in the Firebase project; no key file exists.
   #
   # An alarm carries the iPhone's time-sensitive interruption level. On Android it is an ordinary
-  # notification until piece 8 makes the alarm a full-screen notice.
+  # notification until piece 8 makes the alarm a full-screen notice. On Android every push names its
+  # notice channel (Push::Words), which the app makes at start with the phone's notification sound.
+  #
+  # data is what the app reads (mobile/lib/core/push/push_phone.dart, PushNotice): the kind, the
+  # address it opens, the alarm, the channel, and the login it is for, so a notice still on a phone
+  # that another login has signed in on since opens only Home.
   class Fcm
     SCOPE = "https://www.googleapis.com/auth/firebase.messaging".freeze
 
@@ -30,7 +35,7 @@ module Push
       request = Net::HTTP::Post.new(URI("https://fcm.googleapis.com/v1/projects/#{@project}/messages:send"))
       request["Authorization"] = authorization
       request["Content-Type"] = "application/json"
-      request.body = { message: payload(device.token, message) }.to_json
+      request.body = { message: payload(device, message) }.to_json
       read(@http.call(request), device.token)
     rescue Unreachable => e
       Result.failed(e.message, again: true)
@@ -40,12 +45,14 @@ module Push
 
     private
 
-    def payload(token, message)
+    def payload(device, message)
       aps = { sound: "default" }
       aps["interruption-level"] = "time-sensitive" if message.alarm
-      { token: token,
+      { token: device.token,
         notification: { title: message.title, body: message.body },
-        data: { kind: message.kind, address: message.address, alarm: message.alarm.to_s },
+        data: { kind: message.kind, address: message.address, alarm: message.alarm.to_s, channel: message.channel,
+                user: device.user_id },
+        android: { notification: { channel_id: message.channel } },
         apns: { payload: { aps: aps } } }
     end
 

@@ -1,0 +1,474 @@
+import 'dart:async';
+import 'dart:ui' show Size;
+
+import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/push_opening.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/core/push/push_phone.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:material_ui/material_ui.dart' show SnackBar;
+
+import '../features/links/links_test.dart' show FakeSharing;
+import '../support/fake_api.dart';
+import '../support/fake_push.dart';
+import '../support/parse_example.dart';
+
+// Opening a push (slice 8, piece 4). In front, the app reads again what the
+// push is about; a tap on a notice opens its address. Firebase is never
+// reached: the phone is FakePushPhone, and a notice is the `data` the server
+// sends (Push::Fcm). The signed-in login is 'u1' (userJson).
+
+const _lesson = '00000000-0000-4000-8000-000000000001';
+const _coachLesson = 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885';
+
+PushNotice _notice(
+  String address, {
+  String kind = 'booking_requested',
+  String channel = 'requests',
+  String? login = 'u1',
+}) => PushNotice(kind: kind, address: address, channel: channel, login: login);
+
+final _bookingRequest = _notice('/schedule?show=requests');
+
+ResponseBody _reply(RequestOptions o, List<String> sides) => switch ((
+  o.method,
+  o.path,
+)) {
+  ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson(sides: sides)}),
+  ('POST', '/api/v1/sessions') => jsonReply(201, sessionJson(sides: sides)),
+  ('DELETE', '/api/v1/session') => ResponseBody.fromString('', 204),
+  ('POST', '/api/v1/devices') => jsonReply(200, {
+    'device': {'platform': 'android'},
+  }),
+  ('DELETE', '/api/v1/devices') => ResponseBody.fromString('', 204),
+  ('GET', '/api/v1/coach/home') => jsonReply(200, readExample('coach_home')),
+  ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+    'requests': <Object?>[],
+  }),
+  ('GET', '/api/v1/coach/schedule') => jsonReply(
+    200,
+    readExample('coach_schedule'),
+  ),
+  ('GET', '/api/v1/coach/lessons/$_coachLesson') => jsonReply(
+    200,
+    readExample('coach_lesson'),
+  ),
+  ('GET', '/api/v1/coach/earnings_trend') => jsonReply(
+    200,
+    readExample('coach_earnings_trend'),
+  ),
+  ('GET', '/api/v1/coach/conversations/unread') => jsonReply(200, {
+    'unread': 2,
+  }),
+  ('GET', '/api/v1/student/home') => jsonReply(
+    200,
+    readExample('student_home'),
+  ),
+  ('GET', '/api/v1/student/lessons/$_lesson') => jsonReply(
+    200,
+    readExample('student_lesson'),
+  ),
+  _ => errorReply(404, 'not_found'),
+};
+
+/// The phone, with [token] saved (signed in) or not, for a login with
+/// [sides], on the side it used [last].
+TestApp _app(
+  FakePushPhone phone, {
+  String? token = 'saved',
+  List<String> sides = const ['coach'],
+  Side? last,
+  FakeSharing? sharing,
+  bool android = false,
+  List<Uri>? webView,
+}) => TestApp(
+  token: token,
+  android: android,
+  // The pop-up reads the coach's requests while the app is open.
+  alarm: true,
+  lastSide: InMemoryTokenStore()..write(last?.name ?? sides.first),
+  reply: (o) => _reply(o, sides),
+  overrides: [
+    pushPhoneProvider.overrideWithValue(phone),
+    if (sharing != null) sharingProvider.overrideWithValue(sharing),
+    if (webView != null)
+      webViewProvider.overrideWithValue((uri) async {
+        webView.add(uri);
+        return true;
+      }),
+  ],
+);
+
+void testPhone(String name, Future<void> Function(WidgetTester t) body) =>
+    testWidgets(name, (t) async {
+      t.view.physicalSize = const Size(390, 2400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await body(t);
+    });
+
+String _at(TestApp app) =>
+    app.container.read(routerProvider).state.uri.toString();
+
+Side? _side(TestApp app) =>
+    switch (app.container.read(sessionControllerProvider)) {
+      SignedIn(:final side) => side,
+      _ => null,
+    };
+
+Future<void> _signIn(WidgetTester t, TestApp app) async {
+  unawaited(
+    app.container
+        .read(sessionControllerProvider.notifier)
+        .signInWithEmail('mei@example.com', 'a password'),
+  );
+  await t.pumpAndSettle();
+}
+
+Future<void> _signOut(WidgetTester t, TestApp app) async {
+  unawaited(app.container.read(sessionControllerProvider.notifier).signOut());
+  await t.pumpAndSettle();
+}
+
+int _asked(TestApp app, String path) => app.requestsTo('GET', path).length;
+
+void main() {
+  group('a push while the app is in front', () {
+    testPhone('a booking request reads the requests and the pop-up again at '
+        'once, and the app shows nothing of its own', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      final requests = _asked(app, '/api/v1/coach/requests');
+      final home = _asked(app, '/api/v1/coach/home');
+
+      phone.arrive(_bookingRequest);
+      await t.pumpAndSettle();
+      expect(_asked(app, '/api/v1/coach/requests'), requests + 1);
+      expect(_asked(app, '/api/v1/coach/home'), home + 1);
+      expect(_at(app), Routes.home);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testPhone('the rain notice reads the rain card again', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      final requests = _asked(app, '/api/v1/coach/requests');
+
+      phone.arrive(
+        _notice(
+          '/lessons/$_coachLesson',
+          kind: 'rain_before_lesson',
+          channel: 'other',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(_asked(app, '/api/v1/coach/requests'), requests + 1);
+      expect(_at(app), Routes.home);
+    });
+
+    testPhone('a chat message reads the unread number again', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      final unread = _asked(app, '/api/v1/coach/conversations/unread');
+
+      phone.arrive(
+        _notice('/messages', kind: 'chat_message', channel: 'messages'),
+      );
+      await t.pumpAndSettle();
+      expect(_asked(app, '/api/v1/coach/conversations/unread'), unread + 1);
+    });
+
+    testPhone("anything else reads the side's Home again", (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, sides: const ['student']);
+      await app.pump(t);
+      expect(_at(app), Routes.studentHome);
+      final home = _asked(app, '/api/v1/student/home');
+
+      phone.arrive(
+        _notice(
+          '/my/lessons/$_lesson',
+          kind: 'reschedule_proposed',
+          channel: 'requests',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(_asked(app, '/api/v1/student/home'), home + 1);
+      expect(_at(app), Routes.studentHome);
+    });
+
+    testPhone("another login's push reads nothing", (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      final before = app.adapter.requests.length;
+
+      phone.arrive(_notice('/schedule?show=requests', login: 'u2'));
+      await t.pumpAndSettle();
+      expect(app.adapter.requests.length, before);
+    });
+  });
+
+  group('a tap on a notice while the app was in the background', () {
+    testPhone('opens its app screen', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+
+      phone.tap(_bookingRequest);
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.scheduleRequests);
+
+      phone.tap(_notice('/lessons/$_coachLesson', channel: 'other'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+    });
+
+    testPhone("a coach's screen while on the student side switches sides "
+        'first', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(
+        phone,
+        sides: const ['coach', 'student'],
+        last: Side.student,
+      );
+      await app.pump(t);
+      expect(_at(app), Routes.studentHome);
+
+      phone.tap(_bookingRequest);
+      await t.pumpAndSettle();
+      expect(_side(app), Side.coach);
+      expect(_at(app), Routes.scheduleRequests);
+
+      // And back, for the student's screen.
+      phone.tap(_notice('/my/lessons/$_lesson'));
+      await t.pumpAndSettle();
+      expect(_side(app), Side.student);
+      expect(_at(app), Routes.studentLesson(_lesson));
+    });
+
+    testPhone('a screen of a side the login does not have opens Home', (
+      t,
+    ) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, sides: const ['student']);
+      await app.pump(t);
+      unawaited(
+        app.container.read(routerProvider).push(Routes.studentMessages),
+      );
+      await t.pumpAndSettle();
+
+      phone.tap(_bookingRequest);
+      await t.pumpAndSettle();
+      expect(_side(app), Side.student);
+      expect(_at(app), Routes.studentHome);
+    });
+
+    testPhone('a hicoach.app page the app shows opens its screen, on the '
+        'student side', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, sides: const ['coach', 'student']);
+      await app.pump(t);
+      expect(_at(app), Routes.home);
+
+      phone.tap(_notice('https://hicoach.app/home/lessons/$_lesson'));
+      await t.pumpAndSettle();
+      expect(_side(app), Side.student);
+      expect(_at(app), Routes.studentLesson(_lesson));
+    });
+
+    testPhone('a page the app does not show opens in the browser, and the '
+        'app stays where it was', (t) async {
+      final sharing = FakeSharing();
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, sides: const ['student'], sharing: sharing);
+      await app.pump(t);
+
+      phone.tap(_notice('https://hicoach.app/account/card'));
+      // The test site's own address, before cutover.
+      phone.tap(_notice('https://staging.example.run.app/account/card'));
+      await t.pumpAndSettle();
+      expect(sharing.opened, [
+        Uri.parse('https://hicoach.app/account/card'),
+        Uri.parse('https://staging.example.run.app/account/card'),
+      ]);
+      expect(_at(app), Routes.studentHome);
+    });
+
+    testPhone('on Android that page opens in a web view inside the app', (
+      t,
+    ) async {
+      final sharing = FakeSharing();
+      final shown = <Uri>[];
+      final phone = FakePushPhone(asked: true);
+      final app = _app(
+        phone,
+        sides: const ['student'],
+        sharing: sharing,
+        android: true,
+        webView: shown,
+      );
+      await app.pump(t);
+
+      phone.tap(_notice('https://hicoach.app/account/pay/$_lesson'));
+      await t.pumpAndSettle();
+      expect(shown, [Uri.parse('https://hicoach.app/account/pay/$_lesson')]);
+      expect(sharing.opened, isEmpty);
+    });
+
+    testPhone("another login's notice opens Home and nothing else", (t) async {
+      final sharing = FakeSharing();
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, sharing: sharing);
+      await app.pump(t);
+      unawaited(app.container.read(routerProvider).push(Routes.messages));
+      await t.pumpAndSettle();
+
+      phone.tap(_notice('/lessons/$_coachLesson', login: 'u2'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.home);
+      phone.tap(_notice('https://hicoach.app/account/card', login: 'u2'));
+      await t.pumpAndSettle();
+      expect(sharing.opened, isEmpty);
+    });
+
+    testPhone('signed out, the notice waits for the sign-in', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      await _signOut(t, app);
+
+      phone.tap(_bookingRequest);
+      await t.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+
+      await _signIn(t, app);
+      expect(_at(app), Routes.scheduleRequests);
+    });
+  });
+
+  group('the notice that started the app from closed', () {
+    testPhone('opens its screen once', (t) async {
+      final phone = FakePushPhone(asked: true, openedBy: _bookingRequest);
+      final app = _app(phone);
+      await app.pump(t);
+      expect(_at(app), Routes.scheduleRequests);
+
+      await _signOut(t, app);
+      await _signIn(t, app);
+      expect(_at(app), Routes.home);
+      expect(phone.openingReads, 1);
+    });
+
+    testPhone('signed out: sign-in first, then its screen', (t) async {
+      final phone = FakePushPhone(
+        asked: true,
+        openedBy: _notice('/lessons/$_coachLesson', channel: 'other'),
+      );
+      final app = _app(phone, token: null);
+      await app.pump(t);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(phone.starts, 0, reason: 'a signed-out phone leaves Firebase');
+
+      await _signIn(t, app);
+      expect(_at(app), Routes.lesson(_coachLesson));
+    });
+  });
+
+  group("Android's notice channels", () {
+    testPhone('are made once, with their names', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      await _signOut(t, app);
+      await _signIn(t, app);
+
+      expect(phone.channelsMade, hasLength(1));
+      expect(
+        [for (final c in phone.channelsMade.single) (c.id, c.name)],
+        [
+          ('requests', 'Requests and alarms'),
+          ('reminders', 'Reminders'),
+          ('messages', 'Messages'),
+          ('other', 'Other'),
+        ],
+      );
+    });
+
+    testPhone('are not made on an iPhone', (t) async {
+      final phone = FakePushPhone(asked: true, platform: 'ios');
+      final app = _app(phone);
+      await app.pump(t);
+      expect(phone.starts, 1);
+      expect(phone.channelsMade, isEmpty);
+    });
+  });
+
+  group('what a push carries', () {
+    test('is read from the data the server sends', () {
+      final notice = PushNotice.fromData({
+        'kind': 'booking_requested',
+        'address': '/schedule?show=requests',
+        'alarm': 'true',
+        'channel': 'requests',
+        'user': 'u1',
+      })!;
+      expect(
+        (
+          notice.kind,
+          notice.address,
+          notice.alarm,
+          notice.channel,
+          notice.login,
+        ),
+        (
+          'booking_requested',
+          '/schedule?show=requests',
+          true,
+          'requests',
+          'u1',
+        ),
+      );
+      // From a server before the channel and the login.
+      final older = PushNotice.fromData({
+        'kind': 'rain_before_lesson',
+        'address': '/lessons/1',
+        'alarm': 'false',
+      })!;
+      expect((older.alarm, older.channel, older.login), (false, 'other', null));
+      expect(PushNotice.fromData({'kind': 'booking_requested'}), isNull);
+    });
+
+    test('says what is read again in front', () {
+      expect(familyOf(_bookingRequest), PushFamily.requests);
+      expect(
+        familyOf(_notice('/lessons/1', kind: 'rain_before_lesson')),
+        PushFamily.rain,
+      );
+      expect(
+        familyOf(_notice('/messages', kind: 'chat', channel: 'messages')),
+        PushFamily.chat,
+      );
+      expect(
+        familyOf(
+          _notice('/lessons/1', kind: 'lesson_hold_failed', channel: 'other'),
+        ),
+        PushFamily.lessons,
+      );
+      expect(
+        familyOf(_notice('/my/lessons/1', kind: 'reschedule_proposed')),
+        PushFamily.lessons,
+      );
+      expect(
+        familyOf(_notice('https://hicoach.app/account/card')),
+        PushFamily.lessons,
+      );
+    });
+  });
+}

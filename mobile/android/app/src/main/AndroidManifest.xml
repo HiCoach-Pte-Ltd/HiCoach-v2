@@ -101,6 +101,12 @@
                 <data android:path="callback" />
             </intent-filter>
         </activity>
+        <!-- A push that names no notice channel shows in "Other", one of the
+             four the app makes at start (noticeChannels in push_phone.dart).
+             Before the app has made them, Firebase uses its own. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="other" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

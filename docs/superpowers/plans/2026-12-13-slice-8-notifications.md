@@ -284,3 +284,19 @@ At cutover the live server's service account gets the same role as step 1. That 
   `.github/workflows/staging.yml` passes `FCM_PROJECT` from `STAGING_FCM_PROJECT`. Choices made while
   building are in the spec under "Slice 8's choices" (the words of a push). Next: piece 4, on Joshua's
   go-ahead.
+- 13 Dec 2026: piece 4 built (`feature/push-opening`), not tried on a phone yet. `PushPhone` gained
+  `arrivals` (`onMessage`), `taps` (`onMessageOpenedApp`), `opening()` (`getInitialMessage`, read once a
+  run) and `makeChannels`; each push is a `PushNotice` (kind, address, alarm, channel, login).
+  `PushOpening` (`mobile/lib/app/push_opening.dart`) starts with each sign-in once `PushDevices` has
+  started Firebase. In front it invalidates the providers the one-minute checks already use, by family:
+  requests and rain read `GET /api/v1/coach/requests` (the pop-up and the rain card) and the coach's
+  Home; chat the unread number and the chat lists; anything else that side's Home and lesson lists. A tap
+  opens the address through the router, switching side with `useSide` first; a whole address goes
+  through `appScreenFor` or the browser (`openInBrowserProvider`, now shared with the router). Signed out
+  the notice waits for the sign-in. The server adds `data.channel`, `data.user` (the login's id, so a
+  notice for another login opens Home only) and `android.notification.channel_id`; `Push::Words`
+  chooses the channel. iOS's foreground presentation options are set to none; Android's four channels
+  are made with `flutter_local_notifications` 22.3.3, never initialised (23 needs compileSdk 37), which
+  needs core library desugaring in `android/app/build.gradle.kts`; the manifest names "other" as
+  Firebase's default channel. Choices are in the spec under "Slice 8's choices", "Opening a push". Next:
+  piece 5, on Joshua's go-ahead.
