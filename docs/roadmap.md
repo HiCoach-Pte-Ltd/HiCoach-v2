@@ -151,6 +151,8 @@ Smaller, found while building:
 - The coach app's Home with very large text: the earnings row (Month to date beside Wallet) overflows by
   29px at 200%, the greeting breaks mid-word ("Evenin / g, Daniel") and the tab bar cuts its labels ("Sche",
   "Stude"). Found 12 Dec.
+- The app's sign-in screen with very large text on a small phone (320 by 640 at 200%) runs off the bottom of
+  the screen instead of scrolling. Found 13 Dec in a test while building slice 8 piece 2.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
   "Couldn't load this class." instead, so nobody reads it today. Found 12 Dec.
 - A holiday's dates have no limit, so one ending in a far year (9999) makes setting, previewing or changing it
