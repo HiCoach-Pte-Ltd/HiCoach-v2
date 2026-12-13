@@ -210,7 +210,10 @@ module Student
     def weather_line
       report = @lesson.student_weather_report
       return waiting_weather_line(report) if report&.answerable?
-      return "#{coach_first_name} said no to the weather report, so the lesson is charged in full." if report&.status == "declined"
+      # A lesson cancelled after the coach's no (a no-show, say) is charged as its cancellation says, not in full.
+      if report&.status == "declined"
+        return @lesson.status == "cancelled" ? nil : "#{coach_first_name} said no to the weather report, so the lesson is charged in full."
+      end
 
       stopped_line(@lesson.weather_report) if @lesson.weather_report
     end

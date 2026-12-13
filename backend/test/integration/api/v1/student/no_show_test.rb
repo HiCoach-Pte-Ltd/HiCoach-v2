@@ -284,6 +284,21 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, NoShowReport.count
   end
 
+  # Seen on the test site, 13 Dec 2026: the cancelled lesson said both "Nothing is charged" and "charged in full".
+  test "after Daniel says no to the weather and then agrees he didn't show up, Lisa's lesson only says nothing is charged" do
+    travel_to t("2026-12-12 10:00")
+    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: Time.current).call
+    Weather::AnswerStudentReport.new(lesson, agree: false, now: Time.current, by: users(:daniel)).call
+    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson is charged in full."
+
+    travel_to t("2026-12-12 11:12")
+    report
+    travel_to t("2026-12-12 11:20")
+    answer("agree")
+    assert_equal "Cancelled", lesson_screen["status"]
+    assert_equal [ "This lesson was cancelled because Daniel didn't show up. Nothing is charged." ], body["lines"]
+  end
+
   test "another family's lesson, a booking that became a group class, a coach's login and an id that is no lesson are not found; signed out is 401" do
     marcus = lessons(:marcus_today)
     travel_to marcus.starts_at + 15.minutes
