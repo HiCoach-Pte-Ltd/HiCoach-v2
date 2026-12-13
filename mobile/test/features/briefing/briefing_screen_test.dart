@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/push/lock_screen.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:hi_coach/features/briefing/briefing_screen.dart'
@@ -52,6 +53,9 @@ TestApp _app({
     ('POST', '/api/v1/devices') => jsonReply(200, {
       'device': {'platform': 'android'},
     }),
+    ('DELETE', '/api/v1/devices' || '/api/v1/session') =>
+      ResponseBody.fromString('', 204),
+    ('POST', '/api/v1/sessions') => jsonReply(201, sessionJson()),
     (_, _path) =>
       answer?.call(o) ?? jsonReply(200, briefing ?? example('coach_briefing')),
     _ => errorReply(404, 'not_found'),
@@ -80,6 +84,27 @@ Iterable<RequestOptions> _asked(TestApp app) => app.requestsTo('GET', _path);
 Finder get _done => find.byKey(const ValueKey('briefing-done'));
 Finder get _line => find.byKey(const ValueKey('briefing-line'));
 Finder _item(String id) => find.byKey(ValueKey('briefing-$id'));
+
+PushNotice _briefingNotice({String? login = 'u1'}) => PushNotice(
+  kind: 'briefing',
+  address: '${Routes.briefing}?date=$_date',
+  alarm: true,
+  channel: 'reminders',
+  login: login,
+  body: _pushLine,
+);
+
+/// A locked phone that answers "is it locked?" only once [gate] opens, as on
+/// a cold start before the cover's first check is back.
+class _SlowLock extends FakeLockScreen {
+  final gate = Completer<void>();
+
+  @override
+  Future<bool> locked() async {
+    await gate.future;
+    return isLocked;
+  }
+}
 
 Map<String, dynamic> get _empty => {
   'date': _date,
@@ -239,6 +264,9 @@ void main() {
     for (final address in [
       '${Routes.briefing}?date=2026-02-30',
       '${Routes.briefing}?date=tomorrow',
+      '${Routes.briefing}?date=%202026-12-13',
+      '${Routes.briefing}?date=2026-12-13%20',
+      '${Routes.briefing}?date=2026-12-13T08:00:00%2B08:00',
       Routes.briefing,
     ]) {
       testPhone(address, (t) async {
@@ -322,6 +350,111 @@ void main() {
     expect(_at(app), Routes.briefing);
     expect(_asked(app).single.queryParameters, {'date': _date});
     expect(find.text(_pushLine), findsOneWidget);
+  });
+
+  testPhone("a cold start from the briefing's notice carries its words", (
+    t,
+  ) async {
+    final push = FakePushPhone(asked: true, openedBy: _briefingNotice());
+    final app = _app(push: push, answer: offline);
+    await app.pump(t);
+    expect(_at(app), Routes.briefing);
+    expect(find.text(_pushLine), findsOneWidget);
+  });
+
+  testPhone("a briefing for another login opens Home, without the words", (
+    t,
+  ) async {
+    final push = FakePushPhone(asked: true);
+    final app = _app(push: push);
+    await app.pump(t);
+    push.tap(_briefingNotice(login: 'u2'));
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.home);
+    expect(_router(app).state.extra, isNull);
+    expect(_asked(app), isEmpty);
+  });
+
+  testPhone('a briefing that names no login and waited for a sign-in opens '
+      'Home, without the words', (t) async {
+    final push = FakePushPhone(asked: true);
+    final app = _app(push: push);
+    await app.pump(t);
+    unawaited(app.container.read(sessionControllerProvider.notifier).signOut());
+    await t.pumpAndSettle();
+    push.tap(_briefingNotice(login: null));
+    await t.pumpAndSettle();
+    unawaited(
+      app.container
+          .read(sessionControllerProvider.notifier)
+          .signInWithEmail('mei@example.com', 'a password'),
+    );
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.home);
+    expect(_router(app).state.extra, isNull);
+    expect(_asked(app), isEmpty);
+  });
+
+  testPhone("another screen's push never gets the words as its extra", (
+    t,
+  ) async {
+    final push = FakePushPhone(asked: true);
+    final app = _app(push: push);
+    await app.pump(t);
+    push.tap(
+      const PushNotice(
+        kind: 'booking_requested',
+        address: Routes.scheduleRequests,
+        channel: 'requests',
+        login: 'u1',
+        body: 'Marcus Tan asked for a lesson.',
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(_router(app).state.uri.toString(), Routes.scheduleRequests);
+    expect(_router(app).state.extra, isNull);
+  });
+
+  testPhone("Android's Back dismisses it to Home, as Done does", (t) async {
+    final app = await _open(t, _app());
+    final handled = await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(handled, isTrue);
+    expect(_at(app), Routes.home);
+  });
+
+  testPhone('Back from a lesson reads the list again, so a lesson cancelled '
+      'there leaves it', (t) async {
+    var briefing = example('coach_briefing');
+    final app = await _open(t, _app(answer: (_) => jsonReply(200, briefing)));
+    expect(find.text('Priya Lim'), findsOneWidget);
+    await t.tap(_item(_priya));
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.lesson(_priya));
+    // Cancelled on its page.
+    briefing = example('coach_briefing');
+    (briefing['items'] as List).removeAt(0);
+    _router(app).pop();
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.briefing);
+    expect(_asked(app), hasLength(2));
+    expect(find.text('Priya Lim'), findsNothing);
+    expect(find.text('Alex Tan'), findsOneWidget);
+  });
+
+  testPhone('a tap before the first lock check has answered still asks the '
+      'phone, and waits for it', (t) async {
+    final phone = _SlowLock()..lets = false;
+    final app = await _open(t, _app(phone: phone));
+    // The cover's first check hasn't answered: the app thinks it is unlocked.
+    await t.tap(_item(_priya));
+    await t.pump();
+    expect(_at(app), Routes.briefing);
+    expect(phone.asked, 0);
+    phone.gate.complete();
+    await t.pumpAndSettle();
+    expect(phone.asked, 1);
+    expect(_at(app), Routes.briefing);
   });
 
   testPhone('fits a small phone at twice the text size', (t) async {

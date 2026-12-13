@@ -159,13 +159,18 @@ class _BriefingScreenState extends ConsumerState<BriefingScreen> {
     if (_opening) return;
     _opening = true;
     // Over the lock screen, the phone is unlocked first; cancelled, nothing
-    // opens.
-    final go = await ref.read(overLockScreenProvider.notifier).unlock();
+    // opens. The phone is asked afresh: on a cold start the cover's own first
+    // check may not have answered yet.
+    final lock = ref.read(overLockScreenProvider.notifier);
+    await lock.check();
+    final go = await lock.unlock();
     _opening = false;
     if (!go || !mounted) return;
     await context.push(
       item.groupClass ? Routes.groupClass(item.id) : Routes.lesson(item.id),
     );
+    // Back from the page: a lesson cancelled or moved there leaves the list.
+    if (mounted) ref.invalidate(briefingProvider);
   }
 
   @override
@@ -174,55 +179,63 @@ class _BriefingScreenState extends ConsumerState<BriefingScreen> {
     final state = ref.watch(briefingProvider(briefingDate(widget.date)));
     final line = state.value?.line ?? widget.line;
     final still = MediaQuery.disableAnimationsOf(context);
-    return Scaffold(
-      backgroundColor: c.paper2,
-      body: CallbackShortcuts(
-        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _done},
-        child: Focus(
-          autofocus: true,
-          child: Semantics(
-            scopesRoute: true,
-            namesRoute: true,
-            explicitChildNodes: true,
-            label: 'Daily briefing',
-            hint: 'Swipe up to dismiss',
-            onDismiss: _done,
-            child: GestureDetector(
-              // Screen readers dismiss through the action above.
-              excludeFromSemantics: true,
-              onVerticalDragUpdate: _dragUpdate,
-              onVerticalDragEnd: _dragEnd,
-              child: AnimatedSlide(
-                offset: Offset(0, -_pulled),
-                duration: _dragging || still
-                    ? Duration.zero
-                    : const Duration(milliseconds: 150),
-                curve: Curves.easeOut,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // It scrolls only when longer than its room (large
-                    // text, a long day), so a swipe on a short day
-                    // dismisses; a swipe on the foot always does.
-                    Expanded(
-                      child: SingleChildScrollView(
-                        physics: const ClampingScrollPhysics(),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _Band(line: line),
-                            Padding(
-                              padding: const EdgeInsets.all(
-                                HiCoachShape.space20,
+    // Android's Back and the iPhone's edge swipe dismiss it as Done does,
+    // rather than closing the app.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _done();
+      },
+      child: Scaffold(
+        backgroundColor: c.paper2,
+        body: CallbackShortcuts(
+          bindings: {const SingleActivator(LogicalKeyboardKey.escape): _done},
+          child: Focus(
+            autofocus: true,
+            child: Semantics(
+              scopesRoute: true,
+              namesRoute: true,
+              explicitChildNodes: true,
+              label: 'Daily briefing',
+              hint: 'Swipe up to dismiss',
+              onDismiss: _done,
+              child: GestureDetector(
+                // Screen readers dismiss through the action above.
+                excludeFromSemantics: true,
+                onVerticalDragUpdate: _dragUpdate,
+                onVerticalDragEnd: _dragEnd,
+                child: AnimatedSlide(
+                  offset: Offset(0, -_pulled),
+                  duration: _dragging || still
+                      ? Duration.zero
+                      : const Duration(milliseconds: 150),
+                  curve: Curves.easeOut,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // It scrolls only when longer than its room (large
+                      // text, a long day), so a swipe on a short day
+                      // dismisses; a swipe on the foot always does.
+                      Expanded(
+                        child: SingleChildScrollView(
+                          physics: const ClampingScrollPhysics(),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _Band(line: line),
+                              Padding(
+                                padding: const EdgeInsets.all(
+                                  HiCoachShape.space20,
+                                ),
+                                child: _body(context, state),
                               ),
-                              child: _body(context, state),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    _Foot(onDone: _done),
-                  ],
+                      _Foot(onDone: _done),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -41,7 +41,8 @@ class PushNotice {
 
   /// Null when the push has no address: nothing to open. [body] is the
   /// notice's own when [data] has none: an Android alarm carries it in
-  /// `data`, every other push in its `notification`.
+  /// `data` (and so in its own notice's payload, [localNoticeFor]), every
+  /// other push in its `notification`.
   static PushNotice? fromData(Map<String, dynamic> data, {String? body}) {
     final address = data['address'];
     if (address is! String || address.isEmpty) return null;
@@ -134,6 +135,10 @@ LocalNotice? localNoticeFor(
     data: {
       for (final key in const ['kind', 'address', 'alarm', 'channel', 'user'])
         if (data[key] is String) key: data[key] as String,
+      // The daily briefing shows its words while its list can't load. They
+      // name no one ("Tomorrow: 2 lessons, the first at 7:30 am"); other
+      // notices' words stay out of the payload.
+      if (data['kind'] == 'briefing') 'body': body,
     },
   );
 }

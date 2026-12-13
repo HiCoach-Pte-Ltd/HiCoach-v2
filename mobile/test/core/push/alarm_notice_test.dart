@@ -153,7 +153,27 @@ void main() {
     expect(opened.channel, 'requests');
     expect(opened.login, 'u1');
 
+    expect(opened.body, isNull);
+
     expect(noticeFromPayload(null), isNull);
     expect(noticeFromPayload('not json'), isNull);
+  });
+
+  test("the daily briefing's words survive its own notice, for the screen "
+      'to show while offline', () {
+    const line = 'Tomorrow: 2 lessons, the first at 7:30 am';
+    final briefingData = {
+      'kind': 'briefing',
+      'address': '/briefing?date=2026-12-14',
+      'alarm': 'true',
+      'channel': 'reminders',
+      'user': 'u1',
+      'title': 'Daily briefing',
+      'body': line,
+    };
+    final notice = localNoticeFor(briefingData, shownByPhone: false)!;
+    final opened = noticeFromPayload(jsonEncode(notice.data))!;
+    expect(opened.body, line);
+    expect(opened.address, '/briefing?date=2026-12-14');
   });
 }
