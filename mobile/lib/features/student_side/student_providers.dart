@@ -63,11 +63,17 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
   /// Sends a change to the lesson (`/cancel`, `/move`, `/take_back`,
   /// `/requests/:id/accept`...) and shows its answer: the API's notice and the
   /// lesson as it now is. Home and Lessons are read again. Throws the API's
-  /// refusal; the lesson stays as it was.
-  Future<void> change(String path, {Map<String, dynamic>? body}) async {
-    final json = await ref
-        .read(apiClientProvider)
-        .post('$_path/$path', body: body);
+  /// refusal; the lesson stays as it was. [put] sends a PUT (adding files to
+  /// a disagreement).
+  Future<void> change(
+    String path, {
+    Map<String, dynamic>? body,
+    bool put = false,
+  }) async {
+    final api = ref.read(apiClientProvider);
+    final json = put
+        ? await api.put('$_path/$path', body: body)
+        : await api.post('$_path/$path', body: body);
     final lesson = _changed(json);
     if (!ref.mounted) return;
     state = AsyncData(lesson);
@@ -235,6 +241,20 @@ final noShowScreenProvider = FutureProvider.autoDispose
       retry: (_, _) => null,
       (ref, id) async => LessonReportScreen.fromJson(
         await ref.watch(apiClientProvider).get(noShowPath(id)),
+      ),
+    );
+
+/// Reporting a problem with lesson [id] (a disagreement), and adding files to
+/// what was sent: the address its `report_disagreement.api_path` and
+/// `add_disagreement_files.api_path` name. Read here; sent through
+/// [StudentLessonController.change], so the lesson's page shows the answer.
+String disagreementPath(String id) => '$_lessons/$id/disagreement';
+
+final disagreementScreenProvider = FutureProvider.autoDispose
+    .family<DisagreementScreen, String>(
+      retry: (_, _) => null,
+      (ref, id) async => DisagreementScreen.fromJson(
+        await ref.watch(apiClientProvider).get(disagreementPath(id)),
       ),
     );
 

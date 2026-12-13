@@ -644,8 +644,9 @@ class DisagreementMessage {
   final String label;
   final String text;
 
-  /// Each with what it is called: "Photo 1", or a PDF's own name.
-  final List<({String id, String label})> files;
+  /// Each with what it is called: "Photo 1", or a PDF's own name. The
+  /// student's API names where it opens ([apiPath]); the coach's doesn't.
+  final List<({String id, String label, String? apiPath})> files;
 
   factory DisagreementMessage.fromJson(Map<String, dynamic> json) =>
       DisagreementMessage(
@@ -656,7 +657,13 @@ class DisagreementMessage {
             ? jsonList(
                 json,
                 'files',
-                (f) => (id: jsonString(f, 'id'), label: jsonString(f, 'label')),
+                (f) => (
+                  id: jsonString(f, 'id'),
+                  label: jsonString(f, 'label'),
+                  apiPath: f.containsKey('api_path')
+                      ? jsonString(f, 'api_path')
+                      : null,
+                ),
               )
             : const [],
       );

@@ -13,8 +13,9 @@ import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 
-// Where to do what the app can't do yet. Pieces A5 and A10 of the student app
-// plan take these lines away.
+// Where to do what the app can't do yet. Piece A10 of the student app plan
+// took the line off a lesson opened from "Waiting for you" (a disagreement is
+// answered on the lesson now); piece A5 takes the rest away.
 const answerOnTheWebsite = 'Answer on hicoach.app for now.';
 const fixOnTheWebsite = 'Do this on hicoach.app for now.';
 

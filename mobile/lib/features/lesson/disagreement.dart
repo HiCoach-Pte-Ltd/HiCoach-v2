@@ -38,55 +38,15 @@ class DisagreementSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
-    final asked = form != null;
     return Column(
       key: const ValueKey('disagreement'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
       children: [
-        Container(
-          padding: const EdgeInsets.all(HiCoachShape.space16),
-          decoration: BoxDecoration(
-            color: asked ? c.amberSoft : c.paper2,
-            border: Border.all(color: asked ? c.amber : c.line),
-            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: HiCoachShape.space8,
-            children: [
-              HcSectionLabel(disagreement.title),
-              Text(
-                disagreement.line,
-                style: HiCoachText.label.copyWith(
-                  color: c.ink,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              for (final message in disagreement.messages)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      message.label,
-                      style: HiCoachText.caption.copyWith(color: c.ink),
-                    ),
-                    Text(
-                      message.text,
-                      style: HiCoachText.label.copyWith(color: c.ink),
-                    ),
-                    for (final file in message.files)
-                      SentFileLink(
-                        lessonId: lessonId,
-                        id: file.id,
-                        label: file.label,
-                      ),
-                  ],
-                ),
-            ],
-          ),
+        DisagreementBox(
+          lessonId: lessonId,
+          disagreement: disagreement,
+          asked: form != null,
         ),
         if (form case final form?)
           FilledButton(
@@ -102,6 +62,75 @@ class DisagreementSection extends StatelessWidget {
             child: Text(files.label),
           ),
       ],
+    );
+  }
+}
+
+/// The disagreement's title, where it stands, and what each side wrote with
+/// the files each sent, each opening when tapped. Amber while the reader is
+/// [asked] for their side; quiet otherwise. Shown on the coach's lesson and
+/// on the student's lesson and Report screen. Without [titled] the title is
+/// left to the screen's own heading.
+class DisagreementBox extends StatelessWidget {
+  const DisagreementBox({
+    super.key,
+    required this.lessonId,
+    required this.disagreement,
+    required this.asked,
+    this.titled = true,
+  });
+
+  final String lessonId;
+  final DisagreementInfo disagreement;
+  final bool asked;
+  final bool titled;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(HiCoachShape.space16),
+      decoration: BoxDecoration(
+        color: asked ? c.amberSoft : c.paper2,
+        border: Border.all(color: asked ? c.amber : c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [
+          if (titled) HcSectionLabel(disagreement.title),
+          Text(
+            disagreement.line,
+            style: HiCoachText.label.copyWith(
+              color: c.ink,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          for (final message in disagreement.messages)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(
+                  message.label,
+                  style: HiCoachText.caption.copyWith(color: c.ink),
+                ),
+                Text(
+                  message.text,
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
+                for (final file in message.files)
+                  SentFileLink(
+                    lessonId: lessonId,
+                    id: file.id,
+                    label: file.label,
+                    apiPath: file.apiPath,
+                  ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }

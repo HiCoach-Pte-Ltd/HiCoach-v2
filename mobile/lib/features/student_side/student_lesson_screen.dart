@@ -13,6 +13,7 @@ import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
+import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../places/open_in_maps.dart';
 import 'student_cancel_sheet.dart';
 import 'student_models.dart';
@@ -26,30 +27,21 @@ enum _At { coachRequest, ownRequest, takeBack, takeBackNoShow }
 /// (design/student, Lesson and Lesson-request). It offers the changes the API
 /// says are open now, in the API's words: the coach's request to move it,
 /// the family's own request, Move, Report weather, "My coach didn't show up",
-/// Cancel, taking a booking back and taking a no-show report back, beside
-/// Message, which opens the chat with the coach. A weekly request's page is
-/// shown the same way.
+/// Report (a disagreement, with what each side wrote), Cancel, taking a
+/// booking back and taking a no-show report back, beside Message, which opens
+/// the chat with the coach. A weekly request's page is shown the same way.
 class StudentLessonScreen extends ConsumerStatefulWidget {
-  const StudentLessonScreen({
-    super.key,
-    required this.id,
-    this.fromWaiting = false,
-  }) : weeklyRequest = false;
+  const StudentLessonScreen({super.key, required this.id})
+    : weeklyRequest = false;
 
   /// A weekly request's page (piece A6): it has no lesson until the coach
   /// accepts, so it offers only "Take back request" while the coach hasn't
   /// answered.
   const StudentLessonScreen.weeklyRequest({super.key, required this.id})
-    : fromWaiting = false,
-      weeklyRequest = true;
+    : weeklyRequest = true;
 
   final String id;
   final bool weeklyRequest;
-
-  /// Opened from "Waiting for you". What waits there and isn't the coach's
-  /// request to move it (a disagreement, piece A10) is answered on hicoach.app
-  /// for now.
-  final bool fromWaiting;
 
   @override
   ConsumerState<StudentLessonScreen> createState() =>
@@ -60,9 +52,6 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
   /// A change is on its way: every button that writes is off until it lands,
   /// so a double tap sends once.
   bool _sending = false;
-
-  /// Something was changed here, so what waited has been answered.
-  bool _changed = false;
 
   ({String message, _At at})? _refusal;
 
@@ -75,7 +64,6 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
     if (_sending) return;
     setState(() {
       _sending = true;
-      _changed = true;
       _refusal = null;
     });
     try {
@@ -112,6 +100,12 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
   void _reportNoShow() {
     setState(() => _refusal = null);
     context.push(Routes.studentNoShow(widget.id));
+  }
+
+  /// Report, "Send your side" and "Add photos or PDFs" open the same screen.
+  void _disagree() {
+    setState(() => _refusal = null);
+    context.push(Routes.studentDisagreement(widget.id));
   }
 
   @override
@@ -170,6 +164,25 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
                     ?refusalAt(_At.takeBackNoShow),
                   ],
                 ),
+              // As on the coach's lesson: the family's own button sits
+              // under what was written.
+              if (lesson.disagreement case final disagreement?)
+                Column(
+                  key: const ValueKey('disagreement'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    DisagreementBox(
+                      lessonId: widget.id,
+                      disagreement: disagreement,
+                      asked: lesson.reportDisagreement != null,
+                    ),
+                    if (lesson.reportDisagreement case final label?)
+                      FilledButton(onPressed: _disagree, child: Text(label))
+                    else if (lesson.addDisagreementFiles case final label?)
+                      OutlinedButton(onPressed: _disagree, child: Text(label)),
+                  ],
+                ),
               if (lesson.coachRequest case final request?)
                 _CoachRequestBox(
                   request,
@@ -182,11 +195,6 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
                   ),
                   onDecline: () =>
                       _send('requests/${request.id}/decline', _At.coachRequest),
-                )
-              else if (widget.fromWaiting && !_changed)
-                Text(
-                  answerOnTheWebsite,
-                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               if (lesson.ownRequest case final own?)
                 _OwnRequestBox(
@@ -224,6 +232,15 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
                         icon: Symbols.person_off_rounded,
                         label: label,
                         onTap: _reportNoShow,
+                      ),
+                    // The coach app's Report has the same flag. Once
+                    // something is written, the button sits under it.
+                    if (lesson.reportDisagreement case final label?
+                        when lesson.disagreement == null)
+                      HcLessonAction(
+                        icon: disagreementIcon,
+                        label: label,
+                        onTap: _disagree,
                       ),
                     if (buttons.cancel case final label?)
                       HcLessonAction(

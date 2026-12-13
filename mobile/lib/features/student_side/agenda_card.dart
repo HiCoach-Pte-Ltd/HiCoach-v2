@@ -54,7 +54,6 @@ class AgendaCardView extends StatelessWidget {
                   : card.isSkippedWeek
                   ? Routes.studentSkippedWeek(card.id)
                   : Routes.studentLesson(card.id),
-              extra: card.state,
             )
           : null,
       radius: radius,

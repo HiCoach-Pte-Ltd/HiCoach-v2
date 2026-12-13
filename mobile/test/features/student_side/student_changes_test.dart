@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
-import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:hi_coach/features/student_side/student_page.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -788,18 +787,15 @@ void main() {
       expect(find.text(answerOnTheWebsite), findsNothing);
     });
 
-    testPhone('a lesson waiting for something other than a move says where', (
-      t,
-    ) async {
-      // A disagreement (piece A10) waits for the student, but the page has
-      // no coach's request to answer.
+    testPhone('a lesson opened from it says nothing of hicoach.app', (t) async {
+      // A disagreement (piece A10) is answered on the lesson's page now
+      // (student_disagreement_test.dart).
       final app = _app();
       await app.pump(t);
-      app.container
-          .read(routerProvider)
-          .push(Routes.studentLesson(_id), extra: CardState.waitingForYou);
+      app.container.read(routerProvider).push(Routes.studentLesson(_id));
       await t.pumpAndSettle();
-      expect(find.text(answerOnTheWebsite), findsOneWidget);
+      expect(find.text('Move lesson'), findsOneWidget);
+      expect(find.text(answerOnTheWebsite), findsNothing);
     });
   });
 
