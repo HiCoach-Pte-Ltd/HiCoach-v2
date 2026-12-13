@@ -63,6 +63,24 @@ module ActiveSupport
       Rain.nea = nil
     end
 
+    # Sends push for the block through a new Push::Fake, which lists what it was handed.
+    def with_push
+      was = Push.current
+      fake = Push::Fake.new
+      Push.current = fake
+      yield fake
+    ensure
+      Push.current = was
+    end
+
+    # A phone signed in for a fixture user, as POST /api/v1/devices records it (PushDevices), on a
+    # sign-in that runs out at exp.
+    def give_phone(user, platform: "ios", allows_notifications: true, exp: 30.days.from_now)
+      sign_in = AllowlistedJwt.create!(user: user, jti: SecureRandom.uuid, aud: "app", exp: exp)
+      PushDevices.record(sign_in, token: "fcm-#{SecureRandom.hex(8)}", platform: platform, allows_notifications: allows_notifications,
+                                  allows_alarm: false, app_version: "2.0.0 (41)")
+    end
+
     # A saved card for a fixture user: Visa ending 4242, good until the end of 2030. Saving a card
     # makes the login a customer at Airwallex, so the user gets that id too.
     def give_card(user, **attributes)

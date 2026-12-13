@@ -44,7 +44,7 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Chat reports and blocks | With the chat's messages: 2 years from the chat's last message | Deleted | A report is part of a dispute's evidence; a block has no use once the chat is gone |
 | Chat photos and videos | None. v2 chat stores none (spec, Chat, 8 Dec 2026), and v1's are not carried over (decision 20, 11 Dec 2026) | Nothing to delete | The largest growing cost, so none is kept |
 | Coach profile picture and showcase video | While the account is open; a replaced file is deleted at once | Deleted | Only the current one is shown |
-| Notifications (in-app list, push and email records) | 90 days | Deleted | Only recent ones are shown |
+| Notifications (in-app list, push and email records: `notifications`, `push_messages`) | 90 days | Deleted (slice 15's clean-up job; until then nothing deletes them) | Only recent ones are shown |
 | Sign-in tokens | Until they expire or the person signs out | Deleted daily | Security; housekeeping |
 | Password reset codes | Until used or 15 minutes | Deleted daily | Security |
 | Google Calendar connection tokens | Until disconnected or the account closes | Deleted at once | Not needed after |

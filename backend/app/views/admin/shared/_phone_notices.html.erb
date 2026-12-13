@@ -1,0 +1,52 @@
+<%# The phones a login has the app signed in on, and the last pushes sent to them (Push, slice 8), on a
+    coach's and on a student's page. A push token is never shown. user: the login the page is about. %>
+<% phones = PushDevice.where(user: user).order(last_seen_at: :desc).to_a %>
+<% pushes = PushMessage.where(user: user).order(created_at: :desc, id: :desc).limit(Admin::PhoneNotices::SHOWN).to_a %>
+<section class="admin-card" id="phone-notices">
+  <h2 class="admin-subtitle">Phone notices</h2>
+  <% if phones.any? %>
+    <h3 class="admin-table-title" id="phones-title">Phones signed in</h3>
+    <div class="admin-table-scroll">
+      <table class="admin-table" id="phones" aria-labelledby="phones-title">
+        <thead><tr><th scope="col">Phone</th><th scope="col">App version</th><th scope="col">Notifications</th><th scope="col">Last seen</th></tr></thead>
+        <tbody>
+          <% phones.each do |phone| %>
+            <tr>
+              <td><%= Admin::PhoneNotices.platform(phone) %></td>
+              <td><%= phone.app_version %></td>
+              <td><%= phone.allows_notifications ? "Allowed" : "Turned off on the phone" %></td>
+              <td><%= sg_time(phone.last_seen_at) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% else %>
+    <p class="admin-muted">No phone has the app signed in.</p>
+  <% end %>
+
+  <% if pushes.any? %>
+    <h3 class="admin-table-title" id="pushes-title">Last pushes</h3>
+    <div class="admin-table-scroll">
+      <table class="admin-table" id="pushes" aria-labelledby="pushes-title">
+        <thead><tr><th scope="col">When</th><th scope="col">Notice</th><th scope="col">What it said</th><th scope="col">What happened</th></tr></thead>
+        <tbody>
+          <% pushes.each do |push| %>
+            <tr>
+              <td><%= sg_time(push.created_at) %></td>
+              <td><%= push.kind.tr("_", " ").capitalize %><% if push.alarm %><br><span class="admin-muted">Alarm</span><% end %></td>
+              <td><strong><%= push.title %></strong><br><%= push.body %></td>
+              <td><%= Admin::PhoneNotices.outcome(push) %><% if push.answer %><br><span class="admin-muted admin-text"><%= push.answer %></span><% end %>
+                <% unless push.push_device_id %><br><span class="admin-muted">That phone is no longer signed in.</span><% end %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <% if pushes.size == Admin::PhoneNotices::SHOWN %>
+      <p class="admin-hint">The last <%= Admin::PhoneNotices::SHOWN %> are shown.</p>
+    <% end %>
+  <% else %>
+    <p class="admin-muted">No pushes yet.</p>
+  <% end %>
+</section>

@@ -1,0 +1,140 @@
+require "test_helper"
+
+# Which phones a notice is pushed to, when, and what is recorded (slice 8, piece 3). Push::Fake
+# stands in for Firebase; nothing leaves the test.
+class PushTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
+  def daniel = users(:daniel)
+  def request = lessons(:priya_request)
+
+  def booking_requested
+    Notify.record(user: daniel, kind: "booking_requested", lesson: request,
+                  data: { starts_at: request.starts_at.iso8601, ends_at: request.ends_at.iso8601, learner_name: "Priya Lim" })
+  end
+
+  test "a booking request goes to each of the coach's phones as an alarm, and each push is recorded" do
+    iphone = give_phone(daniel, platform: "ios")
+    android = give_phone(daniel, platform: "android")
+    give_phone(users(:priya))
+
+    with_push do |fake|
+      notification = perform_enqueued_jobs { booking_requested }
+
+      assert_equal [ iphone, android ].map(&:id).sort, fake.sent.map { _1.first.id }.sort
+      message = fake.sent.first.last
+      assert_equal [ "booking_requested", "Booking request", "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true ],
+                   [ message.kind, message.title, message.body, message.address, message.alarm ]
+
+      rows = PushMessage.where(notification: notification).order(:created_at).to_a
+      assert_equal [ iphone, android ].map(&:id).sort, rows.map(&:push_device_id).sort
+      assert rows.all? { _1.user == daniel && _1.outcome == "sent" && _1.alarm && _1.title == "Booking request" }
+      assert_equal "/schedule?show=requests", rows.first.address
+    end
+  end
+
+  test "a kind with no words yet is not pushed, and a switched-off account's cancelled lesson never is" do
+    give_phone(users(:priya))
+
+    with_push do |fake|
+      perform_enqueued_jobs do
+        Notify.record(user: users(:priya), kind: "time_taken", lesson: request)
+        Notify.record(user: users(:priya), kind: "lesson_cancelled_account_off", lesson: request)
+      end
+
+      assert_empty fake.sent
+      assert_equal 0, PushMessage.count
+    end
+  end
+
+  test "nothing is queued for a notice whose transaction rolls back" do
+    give_phone(daniel)
+
+    ApplicationRecord.transaction(requires_new: true) do
+      booking_requested
+      raise ActiveRecord::Rollback
+    end
+
+    assert_no_enqueued_jobs(only: PushJob)
+  end
+
+  test "a sign-in whose 30 days have run out, and a phone that doesn't allow notifications, get nothing" do
+    allowed = give_phone(daniel)
+    give_phone(daniel, exp: 1.minute.ago)
+    give_phone(daniel, allows_notifications: false)
+
+    with_push do |fake|
+      perform_enqueued_jobs { booking_requested }
+
+      assert_equal [ allowed.id ], fake.sent.map { _1.first.id }
+    end
+  end
+
+  test "a phone that turns notifications off, or whose sign-in runs out, before its push goes gets nothing" do
+    turned_off = give_phone(daniel)
+    running_out = give_phone(daniel, exp: 10.minutes.from_now)
+
+    with_push do |fake|
+      booking_requested
+      turned_off.update!(allows_notifications: false)
+      travel(20.minutes) { perform_enqueued_jobs(only: PushJob) }
+
+      assert_empty fake.sent
+      assert PushDevice.exists?(running_out.id)
+    end
+  end
+
+  test "with no Firebase project, a push is recorded only" do
+    phone = give_phone(daniel)
+    notification = booking_requested
+    was = Push.current
+
+    Push.current = Push::Recorder.new
+    Push.deliver(notification, phone)
+
+    row = PushMessage.find_by!(notification: notification)
+    assert_equal [ "recorded_only", nil, phone.id ], [ row.outcome, row.answer, row.push_device_id ]
+  ensure
+    Push.current = was
+  end
+
+  test "a phone Firebase no longer knows is removed; its push is kept, without it" do
+    phone = give_phone(daniel)
+    notification = booking_requested
+
+    with_push do |fake|
+      fake.answer(Push::Result.failed("404 UNREGISTERED Requested entity was not found.", gone: true))
+      Push.deliver(notification, phone)
+    end
+
+    assert_not PushDevice.exists?(phone.id)
+    row = PushMessage.find_by!(notification: notification)
+    assert_equal [ "failed", "404 UNREGISTERED Requested entity was not found.", nil ], [ row.outcome, row.answer, row.push_device_id ]
+  end
+
+  test "a busy Firebase is tried again later, and each try is recorded" do
+    phone = give_phone(daniel)
+    notification = booking_requested
+    clear_enqueued_jobs
+
+    with_push do |fake|
+      fake.answer(Push::Result.failed("503 UNAVAILABLE", again: true))
+      assert_enqueued_with(job: PushJob, args: [ notification.id, phone.id ]) { PushJob.perform_now(notification.id, phone.id) }
+      perform_enqueued_jobs(only: PushJob)
+
+      assert_equal 2, fake.sent.size
+    end
+    assert_equal %w[failed sent], PushMessage.where(notification: notification).order(:created_at, :outcome).pluck(:outcome)
+    assert PushDevice.exists?(phone.id)
+  end
+
+  test "the sender is Firebase when FCM_PROJECT is set, the recorder outside tests when it isn't, and the fake in tests" do
+    ENV["FCM_PROJECT"] = "hicoach-test"
+    assert_instance_of Push::Fcm, Push.build
+    ENV.delete("FCM_PROJECT")
+    assert_instance_of Push::Fake, Push.build
+    Rails.stub(:env, ActiveSupport::EnvironmentInquirer.new("production")) { assert_instance_of Push::Recorder, Push.build }
+  ensure
+    ENV.delete("FCM_PROJECT")
+  end
+end

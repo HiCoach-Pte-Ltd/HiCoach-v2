@@ -47,6 +47,18 @@ class Import::V1::QuietTest < ActiveSupport::TestCase
     assert_raises(Reached) { quietly { airwallex.create_customer(users(:lisa)) } }
   end
 
+  test "a push to a phone is stopped, queued or sent" do
+    phone = give_phone(users(:daniel))
+    notification = Notification.create!(user: users(:daniel), kind: "booking_requested", lesson: lessons(:priya_request))
+    signed = Struct.new(:token) { def apply(headers) = headers.merge(authorization: "Bearer made-up") }.new
+    fcm = Push::Fcm.new(project: "hicoach-test", credentials: signed)
+    message = Push::Words.for(notification)
+
+    assert_raises(Reached) { quietly { Push.send_for(notification) } }
+    assert_raises(Reached) { quietly { fcm.deliver(phone, message) } }
+    assert_no_enqueued_jobs
+  end
+
   test "any other web request is stopped" do
     assert_raises(Reached) { quietly { Net::HTTP.get(URI("https://hicoach.app/")) } }
   end

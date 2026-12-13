@@ -269,3 +269,18 @@ At cutover the live server's service account gets the same role as step 1. That 
   (`getToken`, `onTokenRefresh`, `deleteToken`) deprecated in favour of Firebase Installation IDs; the
   app keeps the token, which piece 3 sends to with the HTTP v1 API (a `shortcut:` comment in
   `firebase_push_phone.dart`). Next: piece 3, on Joshua's go-ahead.
+- 13 Dec 2026: piece 3 built (`feature/push-sending`), not tried on the test site yet. `Notify.record` hands
+  each notice to `Push.send_for`, which, after the notice is committed, queues one `PushJob` for each phone
+  that allows notifications on a sign-in whose `exp` is still ahead. `Push.current` is `Push::Fcm` with
+  `FCM_PROJECT`, `Push::Recorder` without it, `Push::Fake` in tests. `Push::Fcm` uses `googleauth`'s
+  application default credentials (already used by `MediaStore::Gcs`); a 404, `UNREGISTERED`, or a 400 about
+  `message.token` removes the phone; 429, 5xx, no connection and a failed sign-in raise `Push::Busy`, which
+  the job tries 4 times in all. Every try is a `push_messages` row (token scrubbed from Firebase's answer).
+  `Push::Words` has words for 21 kinds: the six coach requests and reports (alarms), the disagreement, the
+  coach's request to move a lesson, the rain notice and the 13 urgent kinds, one of them (the lost hold)
+  also among the six (the student gets the urgent
+  email's words; the coach gets its own for a failed or lost hold and a lost class place). The admin panel's
+  coach and student pages have "Phone notices". `docs/deploy/staging.md` step 12 is Joshua's, and
+  `.github/workflows/staging.yml` passes `FCM_PROJECT` from `STAGING_FCM_PROJECT`. Choices made while
+  building are in the spec under "Slice 8's choices" (the words of a push). Next: piece 4, on Joshua's
+  go-ahead.

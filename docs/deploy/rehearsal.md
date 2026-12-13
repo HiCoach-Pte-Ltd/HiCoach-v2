@@ -252,6 +252,7 @@ Left as they are, each for its reason:
 | `calendar_events.google_event_id`, `written` | An event v2 wrote into a calendar. Without the connection's keys, which are emptied, v2 cannot open it. |
 | `allowlisted_jwts.jti` | A sign-in v2 gave out itself. |
 | `places.google_place_id`, `address` | A place on Google Maps: a court, or where a coach sets out from. Nothing is sent to a street address. |
+| `push_messages.push_device_id`, `address` | A push v2 tried to send: the phone's row, whose token is replaced, and the app screen the push opens. The import writes none. |
 | The JSON columns for prices, a lesson's history, notices and the weather forecast | v2 puts no address or number in them. |
 
 Lesson links, package links and second-parent invitations hold a code and the ids of logins, and no
