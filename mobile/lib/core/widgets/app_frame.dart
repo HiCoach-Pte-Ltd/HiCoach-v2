@@ -113,12 +113,14 @@ class _AppFrameState extends ConsumerState<AppFrame>
         MediaQuery.sizeOf(context).width >= wideLayoutMinWidth &&
         _hasMenu(uri.path);
     final signedIn = _hasMenu(uri.path);
+    final briefing = uri.path == Routes.briefing;
     if (!wide) {
       return HcLayout(
         wide: false,
         child: RequestsAlarm(
           active: signedIn,
           child: LockScreenCover(
+            alarm: briefing,
             child: PhoneFrame(
               enabled: widget.phoneFrame,
               child: RainNoticeFrame(active: signedIn, child: widget.child),
@@ -132,6 +134,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
       child: RequestsAlarm(
         active: signedIn,
         child: LockScreenCover(
+          alarm: briefing,
           child: RainNoticeFrame(
             active: signedIn,
             child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
@@ -143,9 +146,11 @@ class _AppFrameState extends ConsumerState<AppFrame>
 }
 
 /// The coach's screens: not sign-in, the start-up check, the questions after
-/// it, or the student side.
+/// it, the student side, or the daily briefing, which is an alarm of its own
+/// and takes the whole screen.
 bool _hasMenu(String path) =>
     path.isNotEmpty &&
+    path != Routes.briefing &&
     path != Routes.starting &&
     path != Routes.holding &&
     path != Routes.yourNumber &&

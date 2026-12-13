@@ -316,14 +316,18 @@ class PastLessonsController extends AsyncNotifier<PastLessons> {
 }
 
 /// The Account tab. A new WhatsApp number reads it again, so its row shows
-/// the number as the server now writes it.
+/// the number as the server now writes it. Signing out doesn't: the sign-in
+/// is gone, and the request would only be refused.
 final studentAccountProvider = FutureProvider.autoDispose<StudentAccount>(
   retry: (_, _) => null,
   (ref) async {
-    ref.watch(
+    ref.listen(
       sessionControllerProvider.select(
         (s) => s is SignedIn ? s.user.whatsappNumber : null,
       ),
+      (_, number) {
+        if (number != null) ref.invalidateSelf();
+      },
     );
     return StudentAccount.fromJson(
       await ref.watch(apiClientProvider).get('/api/v1/student/account'),

@@ -27,7 +27,8 @@ class PhonePermission {
 
 /// One push, as the server sends it (`Push::Fcm`'s `data`, docs/api/README.md,
 /// "What a push carries"). The words are the server's and the phone shows
-/// them itself; the app reads only these.
+/// them itself; the app reads only these, and [body] for the screen it opens
+/// to show while offline (the daily briefing).
 class PushNotice {
   const PushNotice({
     required this.kind,
@@ -35,21 +36,27 @@ class PushNotice {
     this.alarm = false,
     this.channel = 'other',
     this.login,
+    this.body,
   });
 
-  /// Null when the push has no address: nothing to open.
-  static PushNotice? fromData(Map<String, dynamic> data) {
+  /// Null when the push has no address: nothing to open. [body] is the
+  /// notice's own when [data] has none: an Android alarm carries it in
+  /// `data` (and so in its own notice's payload, [localNoticeFor]), every
+  /// other push in its `notification`.
+  static PushNotice? fromData(Map<String, dynamic> data, {String? body}) {
     final address = data['address'];
     if (address is! String || address.isEmpty) return null;
     final kind = data['kind'];
     final channel = data['channel'];
     final login = data['user'];
+    final words = data['body'];
     return PushNotice(
       kind: kind is String ? kind : '',
       address: address,
       alarm: data['alarm'] == 'true',
       channel: channel is String ? channel : 'other',
       login: login is String && login.isNotEmpty ? login : null,
+      body: words is String && words.isNotEmpty ? words : body,
     );
   }
 
@@ -67,6 +74,9 @@ class PushNotice {
 
   /// The id of the login it was sent to.
   final String? login;
+
+  /// What the notice said ("Tomorrow: 2 lessons, the first at 7:30 am").
+  final String? body;
 }
 
 /// A notice the app shows itself on Android: an alarm push comes data-only
@@ -125,6 +135,10 @@ LocalNotice? localNoticeFor(
     data: {
       for (final key in const ['kind', 'address', 'alarm', 'channel', 'user'])
         if (data[key] is String) key: data[key] as String,
+      // The daily briefing shows its words while its list can't load. They
+      // name no one ("Tomorrow: 2 lessons, the first at 7:30 am"); other
+      // notices' words stay out of the payload.
+      if (data['kind'] == 'briefing') 'body': body,
     },
   );
 }
