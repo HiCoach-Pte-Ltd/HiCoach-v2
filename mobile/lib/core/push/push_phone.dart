@@ -206,6 +206,12 @@ abstract class PushPhone {
   /// and told to the server, when the app comes back to the front
   /// (AppFrame calls `PushDevices.tell` then).
   Future<void> askFullScreen();
+
+  /// Opens HiCoach's notification settings in the phone's settings (where
+  /// an iPhone also allows time-sensitive notices). Like [askFullScreen], it
+  /// only opens the page; the Notifications screen reads again when the app
+  /// comes back to the front.
+  Future<void> openNotificationSettings();
 }
 
 /// No push: [start] always fails, so nothing else is ever asked of it.
@@ -251,6 +257,9 @@ class NoPushPhone implements PushPhone {
 
   @override
   Future<void> askFullScreen() async {}
+
+  @override
+  Future<void> openNotificationSettings() async {}
 }
 
 /// The app's Firebase settings, set at build time with `--dart-define` (from

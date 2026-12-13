@@ -160,9 +160,16 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(height: HiCoachShape.space24),
                   const HcSectionLabel('Account'),
                   const SizedBox(height: HiCoachShape.space8),
-                  if (both) ...[
-                    HcList(
-                      children: [
+                  HcList(
+                    children: [
+                      HcListRow(
+                        key: const ValueKey('settings-notifications'),
+                        icon: Symbols.notifications_rounded,
+                        title: 'Notifications',
+                        sub: 'This phone, the alarm and the daily briefing',
+                        onTap: () => context.push(Routes.settingsNotifications),
+                      ),
+                      if (both)
                         HcListRow(
                           key: const ValueKey('settings-student-side'),
                           icon: Symbols.swap_horiz_rounded,
@@ -172,10 +179,9 @@ class SettingsScreen extends ConsumerWidget {
                               .read(sessionControllerProvider.notifier)
                               .useSide(Side.student),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: HiCoachShape.space12),
-                  ],
+                    ],
+                  ),
+                  const SizedBox(height: HiCoachShape.space12),
                   OutlinedButton.icon(
                     key: const ValueKey('settings-sign-out'),
                     onPressed: () =>

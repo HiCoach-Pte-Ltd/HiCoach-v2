@@ -38,6 +38,12 @@ class FakePushPhone implements PushPhone {
     fullScreen = allowsFullScreenWhenAsked;
   }
 
+  /// How many times the app opened the phone's notification settings.
+  int settingsOpens = 0;
+
+  @override
+  Future<void> openNotificationSettings() async => settingsOpens++;
+
   @override
   final String platform;
 

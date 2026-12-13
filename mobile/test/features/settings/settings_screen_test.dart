@@ -3,7 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/settings/settings_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show CheckboxListTile, Size, SwitchListTile, TextField, ValueKey;
+    show
+        CheckboxListTile,
+        Scrollable,
+        Size,
+        SwitchListTile,
+        TextField,
+        ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -73,6 +79,17 @@ void testPhone(String name, Future<void> Function(WidgetTester t) body) {
   });
 }
 
+/// Scrolls Settings until [target], at the foot of the list, is built and
+/// on screen.
+Future<void> scrollTo(WidgetTester t, Finder target) async {
+  await t.scrollUntilVisible(
+    target,
+    300,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await t.pumpAndSettle();
+}
+
 Map<String, dynamic>? patchSent(TestApp app) =>
     app.requestsTo('PATCH', '/api/v1/coach/settings').lastOrNull?.data
         as Map<String, dynamic>?;
@@ -133,6 +150,7 @@ void main() {
         if (tile.value ?? false) (tile.key! as ValueKey<String>).value,
     ];
     expect(ticked, ['tag-balls_provided', 'tag-kid_friendly']);
+    await scrollTo(t, find.text('Sign out'));
     expect(find.text('Sign out'), findsOneWidget);
   });
 
@@ -575,6 +593,7 @@ void main() {
   testPhone('Sign out signs out', (t) async {
     final app = settingsApp();
     await openSettings(t, app);
+    await scrollTo(t, find.byKey(const ValueKey('settings-sign-out')));
     await t.tap(find.byKey(const ValueKey('settings-sign-out')));
     await t.pumpAndSettle();
     expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));

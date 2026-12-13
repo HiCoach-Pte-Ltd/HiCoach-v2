@@ -437,3 +437,22 @@ At cutover the live server's service account gets the same role as step 1. That 
   watched the WhatsApp number, which signing out set to none; it now listens and reads again only for a new number
   while signed in. Choices are in the spec under "Slice 8's choices", "As built in slice 8's piece 9". Next: piece
   10, on Joshua's go-ahead.
+- 13 Dec 2026: piece 9 merged in #381 (13 Dec 2026). Not tried on a phone yet. The web build was checked on the test
+  site: Daniel opening `/#/briefing?date=2026-12-14` in the browser lands on Home, still signed in, and Lisa now signs
+  out with no 401 (the Account tab fix).
+- 13 Dec 2026: piece 10 built (`feature/notification-settings`), server and app on one branch, not tried on a phone
+  yet (it needs the Codemagic test build). Server: `GET` and `PATCH /api/v1/me/notifications`
+  (`NotificationSettingsController`) answer `{coach, daily_briefing}` for any login; only a coach with a profile may
+  set `daily_briefing` (`403` otherwise, `422 invalid_daily_briefing` for anything but `true` or `false`). That a
+  coach with it off gets no briefing was already tested in `test/services/reminders/briefing_test.rb`. App:
+  `NotificationSettingsScreen` (`mobile/lib/features/settings/notification_settings_screen.dart`) at
+  `Routes.settingsNotifications` (a row in Settings' Account part) and `Routes.studentNotifications` (a row in the
+  student's Account tab). "This phone" reads `PushDevices.read` (the same `PushPhone.permission` that `tell` sends);
+  its button asks the phone's question when it has never asked, else opens HiCoach's notification settings through
+  `PushPhone.openNotificationSettings` (flutter_local_notifications' `openAppNotificationSettings`, already in the
+  app, on both phones; no new plugin). A coach's alarm row opens piece 8's full-screen setting on Android and the
+  notification settings on an iPhone. The screen reads the phone again when the app comes back to the front (an
+  `AppLifecycleListener`; AppFrame's `tell` reports it to the server as before). The briefing switch moves at once
+  and goes back if the `PATCH` fails. In the browser the screen says notices come through the phone app and shows
+  no switch. Choices are in the spec under "Slice 8's choices", "As built in slice 8's piece 10". Next: piece 11, on
+  Joshua's go-ahead.

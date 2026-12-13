@@ -210,6 +210,12 @@ class StudentAccountScreen extends ConsumerWidget {
                 HcList(
                   children: [
                     _Row(
+                      key: const ValueKey('account-notifications'),
+                      icon: Symbols.notifications_rounded,
+                      name: 'Notifications',
+                      onTap: () => context.push(Routes.studentNotifications),
+                    ),
+                    _Row(
                       icon: Symbols.sports_tennis_rounded,
                       name: coaches
                           ? 'Go to your coach screens'

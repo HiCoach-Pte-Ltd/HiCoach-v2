@@ -28,7 +28,10 @@ Rails.application.routes.draw do
       resources :sign_in_codes, only: :create, format: false do
         post :finish, on: :collection
       end
-      resource :me, only: %i[show update], controller: "me", format: false
+      resource :me, only: %i[show update], controller: "me", format: false do
+        # The notification settings screen (slice 8, piece 10): the coach's daily briefing switch.
+        resource :notifications, only: %i[show update], controller: "notification_settings", format: false
+      end
       resource :live_ticket, only: :create, format: false
       # The token goes in the body (POST and DELETE), never in the address, which is logged.
       resource :devices, only: %i[create destroy], format: false
