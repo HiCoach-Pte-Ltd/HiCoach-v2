@@ -61,6 +61,7 @@ Future<void> useAppleCalendar(
   var replacing = replace;
   if (googleConnected && !replacing) {
     if (!await askFirst(context, apple.replaceGoogle)) return;
+    if (!context.mounted) return;
     replacing = true;
   }
   final phone = ref.read(phoneCalendarProvider);

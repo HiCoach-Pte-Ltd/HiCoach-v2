@@ -357,6 +357,18 @@ void main() {
       expect(_text(useLabel), findsOneWidget);
     });
 
+    testPhone('Account\'s Calendar row, missing while the calendar screen '
+        'failed to load, comes back when Account is pulled down', (t) async {
+      final server = _Server(googleOn: false)..fails = true;
+      final app = _app(server, phone: _Phone());
+      await _onAccount(t, app);
+      expect(_key('account-calendar'), findsNothing);
+      server.fails = false;
+      await t.fling(_key('account-children'), const Offset(0, 1200), 1500);
+      await t.pumpAndSettle();
+      expect(_key('account-calendar'), findsOneWidget);
+    });
+
     testPhone('Account\'s row names the calendar connected', (t) async {
       final app = _app(
         _Server(googleOn: false, here: true),

@@ -160,7 +160,12 @@ class StudentAccountScreen extends ConsumerWidget {
           _Title('Account', sub: account?.name ?? user?.name),
           Expanded(
             child: StudentList(
-              onRefresh: () => ref.refresh(studentAccountProvider.future),
+              onRefresh: () {
+                // On an iPhone the calendar row's name is read from the
+                // calendar screen, so a pull reads that again too.
+                ref.invalidate(studentCalendarProvider(null));
+                return ref.refresh(studentAccountProvider.future);
+              },
               padding: const EdgeInsets.fromLTRB(
                 HiCoachShape.space20,
                 HiCoachShape.space16,
