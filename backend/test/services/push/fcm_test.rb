@@ -58,15 +58,33 @@ class Push::FcmTest < ActiveSupport::TestCase
                                   "apns" => { "payload" => { "aps" => { "sound" => "default" } } } } }, JSON.parse(request.body))
   end
 
-  test "an alarm is time-sensitive on an iPhone; Android gets an ordinary notification in its channel" do
+  test "an alarm is a time-sensitive notification on an iPhone" do
     @replies.push(reply(200, name: "projects/hicoach-test/messages/0:2"))
 
     @fcm.deliver(@phone, push_message(alarm: true))
 
     sent = JSON.parse(@requests.sole.body).fetch("message")
+    assert_equal({ "title" => "Booking request", "body" => "Marcus Tan asked for a lesson." }, sent["notification"])
     assert_equal({ "sound" => "default", "interruption-level" => "time-sensitive" }, sent.dig("apns", "payload", "aps"))
     assert_equal "true", sent.dig("data", "alarm")
-    assert_equal({ "notification" => { "channel_id" => "requests" } }, sent["android"])
+  end
+
+  test "on Android an alarm is data-only, high priority and kept an hour, with everything the app shows in data; an ordinary push stays a notification" do
+    android = give_phone(users(:daniel), platform: "android")
+    @replies.push(reply(200, name: "projects/hicoach-test/messages/0:5"), reply(200, name: "projects/hicoach-test/messages/0:6"))
+
+    @fcm.deliver(android, push_message(alarm: true))
+    @fcm.deliver(android, push_message(alarm: false))
+
+    alarm, ordinary = @requests.map { JSON.parse(_1.body).fetch("message") }
+    assert_equal({ "token" => android.token,
+                   "data" => { "kind" => "booking_requested", "address" => "/schedule?show=requests", "alarm" => "true",
+                               "channel" => "requests", "user" => users(:daniel).id, "title" => "Booking request",
+                               "body" => "Marcus Tan asked for a lesson." },
+                   "android" => { "priority" => "high", "ttl" => "3600s" } }, alarm)
+    assert_equal({ "title" => "Booking request", "body" => "Marcus Tan asked for a lesson." }, ordinary["notification"])
+    assert_equal({ "notification" => { "channel_id" => "requests" } }, ordinary["android"])
+    assert_equal "false", ordinary.dig("data", "alarm")
   end
 
   test "a chat message keeps one notice for its chat on the phone, and says which chat it is; a notice's push doesn't" do

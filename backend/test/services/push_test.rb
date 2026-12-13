@@ -14,6 +14,7 @@ class PushTest < ActiveSupport::TestCase
   end
 
   test "a booking request goes to each of the coach's phones as an alarm, and each push is recorded" do
+    travel_to t("2026-12-12 08:45")
     iphone = give_phone(daniel, platform: "ios")
     android = give_phone(daniel, platform: "android")
     give_phone(users(:priya))

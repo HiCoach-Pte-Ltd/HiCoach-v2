@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/firebase_push_phone.dart';
 import 'package:hi_coach/core/push/push_devices.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
@@ -198,6 +199,177 @@ void main() {
       },
     );
   });
+
+  group(
+    'asking a coach to allow full-screen notices (Android 14 and later)',
+    () {
+      const title = 'Show requests over the lock screen';
+
+      testPhone(
+        "after notifications, once, with a button to the phone's setting; the "
+        'server hears the alarm can show',
+        (t) async {
+          final phone = FakePushPhone(fullScreen: false);
+          final app = _app(phone);
+          await app.pump(t);
+          await _signIn(t, app);
+          expect(find.text(title), findsNothing, reason: 'notifications first');
+
+          await t.tap(find.text('Continue'));
+          await t.pumpAndSettle();
+          expect(find.text(title), findsOneWidget);
+          expect(
+            find.bySemanticsLabel(title),
+            findsOneWidget,
+            reason: 'the title is read out',
+          );
+          expect(phone.fullScreenAsks, 0);
+
+          await t.tap(find.text('Open settings'));
+          await t.pumpAndSettle();
+          expect(phone.fullScreenAsks, 1);
+          expect(find.text(title), findsNothing);
+          expect(_sent(app).last['allows_alarm'], isTrue);
+
+          // Not on the next Home, nor after signing in again.
+          app.container.read(routerProvider).go(Routes.schedule);
+          await t.pumpAndSettle();
+          app.container.read(routerProvider).go(Routes.home);
+          await t.pumpAndSettle();
+          await _signOut(t, app);
+          await _signIn(t, app);
+          expect(find.text('Home'), findsWidgets);
+          expect(find.text(title), findsNothing);
+          expect(phone.fullScreenAsks, 1);
+        },
+      );
+
+      testPhone(
+        '"Not now" closes it, and it is not asked again on this phone',
+        (t) async {
+          final phone = FakePushPhone(
+            asked: true,
+            notifications: true,
+            fullScreen: false,
+          );
+          final asked = InMemoryTokenStore();
+          var app = TestApp(
+            token: 'saved',
+            reply: _server(),
+            fullScreenAsked: asked,
+            overrides: [pushPhoneProvider.overrideWithValue(phone)],
+          );
+          await app.pump(t);
+          expect(find.text(title), findsOneWidget);
+          await t.tap(find.text('Not now'));
+          await t.pumpAndSettle();
+          expect(find.text(title), findsNothing);
+          expect(phone.fullScreenAsks, 0);
+          expect(_sent(app).last['allows_alarm'], isFalse);
+
+          // The app opened again later: the phone remembers it asked.
+          app = TestApp(
+            token: 'saved',
+            reply: _server(),
+            fullScreenAsked: asked,
+            overrides: [pushPhoneProvider.overrideWithValue(phone)],
+          );
+          await app.pump(t);
+          expect(find.text('Home'), findsWidgets);
+          expect(find.text(title), findsNothing);
+        },
+      );
+
+      testPhone(
+        "what the coach chose in the phone's setting reaches the server when "
+        'the app comes back to the front',
+        (t) async {
+          final phone = FakePushPhone(
+            asked: true,
+            notifications: true,
+            fullScreen: false,
+          );
+          final app = _app(phone, token: 'saved');
+          await app.pump(t);
+          await t.tap(find.text('Not now'));
+          await t.pumpAndSettle();
+          expect(_sent(app).last['allows_alarm'], isFalse);
+
+          // Switched on in the phone's settings later, with the app away.
+          phone.fullScreen = true;
+          await _backToTheFront(t);
+          expect(_sent(app).last['allows_alarm'], isTrue);
+        },
+      );
+
+      testPhone('at twice the text size the sheet still fits and works', (
+        t,
+      ) async {
+        t.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        t.view.physicalSize = const Size(390, 844);
+        final phone = FakePushPhone(
+          asked: true,
+          notifications: true,
+          fullScreen: false,
+        );
+        await _app(phone, token: 'saved').pump(t);
+        expect(find.text(title), findsOneWidget);
+        // The coach's Home under it overflows at twice the text size already
+        // (its money band); only the sheet is checked here: all of it can be
+        // reached on the screen.
+        t.takeException();
+        for (final words in ['Not now', 'Open settings']) {
+          await t.ensureVisible(find.text(words));
+          await t.pumpAndSettle();
+          expect(
+            (Offset.zero & t.view.physicalSize).contains(
+              t.getRect(find.text(words)).center,
+            ),
+            isTrue,
+            reason: words,
+          );
+        }
+        await t.tap(find.text('Open settings'));
+        await t.pumpAndSettle();
+        expect(phone.fullScreenAsks, 1);
+      });
+
+      final notAsked = <String, (FakePushPhone, List<String>)>{
+        'a student': (
+          FakePushPhone(asked: true, notifications: true, fullScreen: false),
+          ['student'],
+        ),
+        'a coach on an iPhone': (
+          FakePushPhone(
+            asked: true,
+            notifications: true,
+            fullScreen: false,
+            platform: 'ios',
+          ),
+          ['coach'],
+        ),
+        'a coach whose phone allows it already (or is older than Android 14)': (
+          FakePushPhone(asked: true, notifications: true),
+          ['coach'],
+        ),
+        'a coach with notifications off': (
+          FakePushPhone(asked: true, fullScreen: false),
+          ['coach'],
+        ),
+      };
+      for (final MapEntry(key: who, value: (phone, sides))
+          in notAsked.entries) {
+        testPhone('$who is not asked', (t) async {
+          final app = _app(phone, token: 'saved', sides: sides);
+          await app.pump(t);
+          expect(find.text('Home'), findsWidgets);
+          expect(find.text(title), findsNothing);
+          expect(phone.fullScreenAsks, 0);
+        });
+      }
+    },
+  );
 
   group('telling the server about the phone', () {
     testPhone(

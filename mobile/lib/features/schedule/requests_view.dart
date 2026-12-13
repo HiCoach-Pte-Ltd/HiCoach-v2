@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/push/lock_screen.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/lesson_card.dart';
@@ -88,6 +89,12 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     if (_sending) return;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
+    // Over the lock screen (the alarm opened the app), the phone is unlocked
+    // first; if the coach cancels, nothing is sent.
+    if (!await ref.read(overLockScreenProvider.notifier).unlock()) {
+      if (mounted) setState(() => _sending = false);
+      return;
+    }
     final result = await ref
         .read(requestsProvider.notifier)
         .answer(request, accept: accept, startsAt: _picked[request.id]);

@@ -19,8 +19,9 @@ class PhonePermission {
 
   final bool notifications;
 
-  /// Whether a coach's alarm can show: time-sensitive on an iPhone. Android's
-  /// full-screen notice comes with slice 8's piece 8; until then it is false.
+  /// Whether a coach's alarm can show: notifications on, and time-sensitive
+  /// notices allowed on an iPhone, or full-screen notices allowed on Android
+  /// (always below Android 14).
   final bool alarm;
 }
 
@@ -66,6 +67,66 @@ class PushNotice {
 
   /// The id of the login it was sent to.
   final String? login;
+}
+
+/// A notice the app shows itself on Android: an alarm push comes data-only
+/// (`Push::Fcm`), so the phone shows nothing until the app's background
+/// handler shows this, full-screen over the lock screen.
+class LocalNotice {
+  const LocalNotice({
+    required this.title,
+    required this.body,
+    required this.channel,
+    required this.fullScreen,
+    required this.data,
+  });
+
+  final String title;
+  final String body;
+
+  /// One of [noticeChannels]' ids.
+  final String channel;
+
+  /// Opens the app over the lock screen, as the phone's own alarm does (a
+  /// heads-up notice when the phone is in use, or without the permission).
+  final bool fullScreen;
+
+  /// The push's `data`, handed back when the notice is tapped, for
+  /// [PushNotice.fromData].
+  final Map<String, String> data;
+}
+
+/// What a push that reaches the app in the background becomes on Android
+/// (slice 8, piece 8): a notice of the app's own when the push is data-only
+/// and says what to show, full-screen when the server made it an alarm. Null
+/// when the phone shows the push itself ([shownByPhone]: it came with a
+/// notification) or it carries nothing to show. In front no notice shows at
+/// all: `PushOpening` reads again what the push is about.
+LocalNotice? localNoticeFor(
+  Map<String, dynamic> data, {
+  required bool shownByPhone,
+}) {
+  if (shownByPhone) return null;
+  final title = data['title'];
+  final body = data['body'];
+  if (title is! String || title.isEmpty || body is! String) return null;
+  if (PushNotice.fromData(data) == null) return null;
+  final channel = data['channel'];
+  final alarm = data['alarm'] == 'true';
+  return LocalNotice(
+    title: title,
+    body: body,
+    channel: noticeChannels.any((c) => c.id == channel)
+        ? channel as String
+        : alarm
+        ? 'requests'
+        : 'other',
+    fullScreen: alarm,
+    data: {
+      for (final key in const ['kind', 'address', 'alarm', 'channel', 'user'])
+        if (data[key] is String) key: data[key] as String,
+    },
+  );
 }
 
 /// An Android notice channel: a kind of notice the person can quiet on its
@@ -120,6 +181,17 @@ abstract class PushPhone {
 
   /// Makes Android's notice channels. Making one again changes nothing.
   Future<void> makeChannels(List<NoticeChannel> channels);
+
+  /// Whether Android lets the app show a notice full-screen over the lock
+  /// screen: always below Android 14; from 14 only once the person allows
+  /// it in the phone's settings. False on an iPhone, which has none.
+  Future<bool> fullScreenAllowed();
+
+  /// Opens the phone's setting for full-screen notices (Android 14 and
+  /// later). It only opens the page: what the person chose is read again,
+  /// and told to the server, when the app comes back to the front
+  /// (AppFrame calls `PushDevices.tell` then).
+  Future<void> askFullScreen();
 }
 
 /// No push: [start] always fails, so nothing else is ever asked of it.
@@ -159,6 +231,12 @@ class NoPushPhone implements PushPhone {
 
   @override
   Future<void> makeChannels(List<NoticeChannel> channels) async {}
+
+  @override
+  Future<bool> fullScreenAllowed() async => false;
+
+  @override
+  Future<void> askFullScreen() async {}
 }
 
 /// The app's Firebase settings, set at build time with `--dart-define` (from

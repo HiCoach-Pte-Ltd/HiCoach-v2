@@ -13,6 +13,7 @@ import '../../features/schedule/requests_alarm.dart';
 import '../auth/session_controller.dart';
 import '../layout/wide_layout.dart';
 import '../push/push_devices.dart';
+import 'lock_screen_cover.dart';
 import 'phone_frame.dart';
 import 'side_menu.dart';
 
@@ -117,9 +118,11 @@ class _AppFrameState extends ConsumerState<AppFrame>
         wide: false,
         child: RequestsAlarm(
           active: signedIn,
-          child: PhoneFrame(
-            enabled: widget.phoneFrame,
-            child: RainNoticeFrame(active: signedIn, child: widget.child),
+          child: LockScreenCover(
+            child: PhoneFrame(
+              enabled: widget.phoneFrame,
+              child: RainNoticeFrame(active: signedIn, child: widget.child),
+            ),
           ),
         ),
       );
@@ -128,9 +131,11 @@ class _AppFrameState extends ConsumerState<AppFrame>
       wide: true,
       child: RequestsAlarm(
         active: signedIn,
-        child: RainNoticeFrame(
-          active: signedIn,
-          child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
+        child: LockScreenCover(
+          child: RainNoticeFrame(
+            active: signedIn,
+            child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
+          ),
         ),
       ),
     );

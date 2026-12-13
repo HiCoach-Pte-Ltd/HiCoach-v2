@@ -9,6 +9,8 @@ import 'package:hi_coach/app/install_referrer.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/core/auth/social_sign_in.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/core/push/push_devices.dart'
+    show fullScreenAskedProvider;
 import 'package:hi_coach/features/auth/court_rally.dart';
 import 'package:hi_coach/features/chat/chat_live.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -142,8 +144,10 @@ class TestApp {
     this.android = false,
     InstallReferrer? referrer,
     TokenStore? referrerRead,
+    TokenStore? fullScreenAsked,
     this.overrides = const [],
   }) : tokens = store ?? InMemoryTokenStore(),
+       fullScreenAsked = fullScreenAsked ?? InMemoryTokenStore(),
        lastSide = lastSide ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
        social = social ?? FakeSocialSignIn(),
@@ -163,6 +167,9 @@ class TestApp {
 
   /// Whether this phone has read the install referrer already.
   final TokenStore referrerRead;
+
+  /// Whether this phone has asked a coach to allow full-screen notices.
+  final TokenStore fullScreenAsked;
 
   /// The side used last on this phone, as the app keeps it.
   final TokenStore lastSide;
@@ -201,6 +208,7 @@ class TestApp {
       isAndroidProvider.overrideWithValue(android),
       installReferrerProvider.overrideWithValue(referrer),
       installReferrerReadProvider.overrideWithValue(referrerRead),
+      fullScreenAskedProvider.overrideWithValue(fullScreenAsked),
       chatLiveProvider.overrideWithValue(live),
       studentChatLiveProvider.overrideWithValue(live),
       requestsAlarmProvider.overrideWithValue(alarm),

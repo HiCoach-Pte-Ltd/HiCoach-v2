@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../auth/session_controller.dart';
+import '../auth/token_store.dart';
 import 'push_phone.dart';
 
 /// "2.0.0 (41)": the app's version and build number, as the build set them.
@@ -12,6 +13,12 @@ String get appVersion {
   final name = appBuildName ?? 'unknown';
   return appBuildNumber == null ? name : '$name ($appBuildNumber)';
 }
+
+/// Set once a coach has been asked to allow full-screen notices on this
+/// phone. Android clears it when the app is uninstalled.
+final fullScreenAskedProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_full_screen_asked'),
+);
 
 /// Tells the server which phone this sign-in uses, for push
 /// (`POST /api/v1/devices`, docs/api/README.md): after signing in, when
@@ -117,6 +124,36 @@ class PushDevices {
       await _phone.ask();
     } on Object {
       // The person can still turn them on in the phone's settings.
+    }
+    await tell();
+  }
+
+  /// Whether a coach's first Home should ask to allow full-screen notices
+  /// (slice 8, piece 8): an Android phone (14 or later, as older ones allow
+  /// them) that shows notifications but not full-screen ones, and has never
+  /// been asked. Kept on the phone, so it is once per install.
+  Future<bool> shouldAskFullScreen() async {
+    if (!await _start() || _phone.platform != 'android') return false;
+    final store = _ref.read(fullScreenAskedProvider);
+    try {
+      if (await store.read() != null) return false;
+      if (!(await _phone.permission()).notifications) return false;
+      if (await _phone.fullScreenAllowed()) return false;
+      await store.write('asked');
+    } on Object {
+      return false;
+    }
+    return true;
+  }
+
+  /// Opens the phone's setting for full-screen notices. What the coach
+  /// chose there reaches the server when the app comes back to the front
+  /// (AppFrame calls [tell] then); it is also told once the plugin answers.
+  Future<void> askFullScreen() async {
+    try {
+      await _phone.askFullScreen();
+    } on Object {
+      // The phone's settings can't be opened: the alarm shows as a heads-up.
     }
     await tell();
   }
