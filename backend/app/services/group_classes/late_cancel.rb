@@ -81,10 +81,13 @@ module GroupClasses
     end
 
     # The same for every class of a coach, the soonest class first.
-    def self.waiting_for(coach_profile, now:)
+    def self.waiting_for(coach_profile, now:) = waiting_in(coach_profile.group_classes, now: now)
+
+    # The same for every class among classes (Reminders::Waiting asks for every coach's at once).
+    def self.waiting_in(classes, now:)
       places = GroupClassPlace.late.where(still_counts: nil).select(:group_class_id)
-      coach_profile.group_classes.where(id: places, status: "open").where("starts_at > ?", now)
-                   .includes(:sport).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
+      classes.where(id: places, status: "open").where("starts_at > ?", now)
+             .includes(:sport).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
     end
 
     # What the coach reads about one student who cancelled late:

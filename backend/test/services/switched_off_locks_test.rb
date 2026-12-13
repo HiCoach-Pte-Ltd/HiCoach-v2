@@ -30,6 +30,8 @@ class SwitchedOffLocksTest < ActiveSupport::TestCase
     lessons.delete_all
     weekly.delete_all
     AccountSwitch.where(user_id: @user.id).delete_all
+    # The job's reminders about the fixtures' requests (Reminders::Run), which a transaction would undo.
+    Reminder.where(reminded_at: now).delete_all
     @learner.delete
     @user.delete
   end

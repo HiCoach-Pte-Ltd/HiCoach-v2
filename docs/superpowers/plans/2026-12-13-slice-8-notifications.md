@@ -330,3 +330,22 @@ At cutover the live server's service account gets the same role as step 1. That 
   and "Phone notices" shows the writer and a link to the chat. The app needed no change: a chat push in front
   reads the unread number and the chat lists again and nothing else, and a tap opens the chat; tests now
   show both. Choices are in the spec under "Slice 8's choices". Next: piece 6, on Joshua's go-ahead.
+- 13 Dec 2026: piece 5b merged in #377 (13 Dec 2026), and tried on the test site: Daniel and Lisa each recorded
+  a made-up phone, Lisa wrote, Daniel read and replied, and Lisa's unread number went from 1 to 0. The pushes
+  themselves are recorded only there, as the test site has no FCM.
+- 13 Dec 2026: piece 6 built (`feature/push-reminders`), server only, not tried on the test site yet.
+  `LapseRequestsJob` runs `Reminders::Run` last, every minute: `config/recurring.yml` has no minute with room
+  for one more every-minute job (at most 3 a minute). `Reminders::Waiting` builds a `Reminders::Thing` (kind,
+  record, person, when asked, the lesson's start, when reminders stop) for everything waiting, from the same
+  selections as the coach's Requests and the student's Home, for all coaches at once
+  (`GroupClasses::LateCancel.waiting_in` was split out of `waiting_for` for that), leaving out
+  disagreements. `Reminders::Schedule.next_at(thing, last_at:, now:)` is the pure rule (due when it is
+  `now`): the latest moment passed, not yet reminded and at least 30 minutes (10 for weather) after the last
+  reminder or the first notice, sent once the night allows it. A `reminders` row per thing and person keeps
+  when it was last reminded; each person's due things are claimed in one transaction (`update_all` from
+  the time read, or `insert` on the unique key), so two overlapping runs send once. A snoozed coach's
+  things are skipped until the snooze ends. One `ReminderPushJob` a phone goes through `Push` with kind
+  `reminder` (`Reminders::Words`); `PushMessage` accepts a reminder with no notice or message. Rows older
+  than 7 days are deleted by the run. "Phone notices" lists the person's waiting things with their last and
+  next reminder. Nothing runs under `Import::V1::Quiet`. Choices are in the spec under "Slice 8's choices",
+  "The reminder schedule as built in slice 8's piece 6". Next: piece 7, on Joshua's go-ahead.

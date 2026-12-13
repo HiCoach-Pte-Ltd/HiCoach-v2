@@ -45,6 +45,7 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Chat photos and videos | None. v2 chat stores none (spec, Chat, 8 Dec 2026), and v1's are not carried over (decision 20, 11 Dec 2026) | Nothing to delete | The largest growing cost, so none is kept |
 | Coach profile picture and showcase video | While the account is open; a replaced file is deleted at once | Deleted | Only the current one is shown |
 | Notifications (in-app list, push and email records: `notifications`, `push_messages`) | 90 days | Deleted (slice 15's clean-up job; until then nothing deletes them) | Only recent ones are shown |
+| When each thing waiting on an answer was last reminded (`reminders`) | 7 days after its last reminder | Deleted (by the reminder run, every minute) | Only needed while the thing waits, and anything waiting is reminded at least daily |
 | Sign-in tokens | Until they expire or the person signs out | Deleted daily | Security; housekeeping |
 | Password reset codes | Until used or 15 minutes | Deleted daily | Security |
 | Google Calendar connection tokens | Until disconnected or the account closes | Deleted at once | Not needed after |

@@ -294,7 +294,7 @@ A phone belongs to one sign-in (spec, Notifications, "Slice 8's choices"). The a
 
 Each push (`Push::Fcm`) has the words as a Firebase `notification` (`title`, `body`), which the phone shows, and `data` the app reads (`PushNotice` in `mobile/lib/core/push/push_phone.dart`); every value is text:
 
-- `kind`: the notice's kind (`booking_requested`).
+- `kind`: the notice's kind (`booking_requested`), `chat_message` or `reminder`.
 - `address`: what a tap opens. A path is a screen of the app (`/schedule?show=requests`; the student's side is under `/my/`, `/my/lessons/<id>`); a whole address is an https page on hicoach.app (or the test site's own address before cutover), opened on the app's screen for it when there is one, else in the browser. The app opens no other site and no plain http address, and a path with no screen opens Home.
 - `alarm`: `"true"` or `"false"`.
 - `channel`: `requests`, `reminders`, `messages` or `other` (`Push::Words::CHANNELS`). It is also Android's notice channel (`android.notification.channel_id`), and tells the app what to read again when the push comes while it is open.
@@ -302,6 +302,8 @@ Each push (`Push::Fcm`) has the words as a Firebase `notification` (`title`, `bo
 - `conversation`: on a chat message's push only, the chat's id.
 
 A new chat message (slice 8, piece 5b) is pushed to the other side of the chat, and to both sides when HiCoach staff wrote it, never to whoever wrote it. It is not a notice, so it is in no list of notices. `kind` is `chat_message`, `channel` `messages`, `alarm` `"false"`. The title is who wrote it as the chat shows them to that reader (the person's name to the coach, the coach's to the person, "HiCoach" for staff); the body is the start of the message, cut at a word near 100 characters with "…" (a card's is the line the chat list shows for it, "Booking page"). `address` is the chat on the reader's side: `/messages/chat/<conversation id>` for the coach, `/my/chat/<coach's booking page address>` for the person. The phone keeps one notice for each chat, the newest: Android's `android.notification.tag`, and the iPhone's `apns-collapse-id` header and `thread-id`, are `chat-<conversation id>`. The push goes 5 seconds after the message, and not at all to someone who has read the chat by then: a chat open on their screen reads each message as it comes.
+
+A reminder about things waiting on the person's answer (slice 8, piece 6; spec, "Slice 8's choices") is one push for everything due to them at that minute. It is not a notice either. `kind` is `reminder`. The title is "A request is waiting for your answer" or "3 requests are waiting for your answer"; the body names the soonest ("Booking request for Priya Lim's lesson on Tue 15 Dec, 6:00 pm.", or "The soonest: …"). A coach's has `alarm` `"true"`, `channel` `requests` and `address` `/schedule?show=requests`; a student's or parent's has `alarm` `"false"`, `channel` `reminders` and opens the soonest one: `/my/lessons/<id>` for the coach's request to move a lesson, the link's hicoach.app page (`https://hicoach.app/l/<code>`) for a lesson link.
 
 ### POST /api/v1/student/profile
 

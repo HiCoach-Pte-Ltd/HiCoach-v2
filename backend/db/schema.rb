@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1086,6 +1086,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_160000) do
     t.index ["group_class_series_id"], name: "index_recurring_series_on_group_class_series_id"
   end
 
+  create_table "reminders", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "kind", null: false
+    t.uuid "record_id", null: false
+    t.uuid "user_id", null: false
+    t.datetime "reminded_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["kind", "record_id", "user_id"], name: "index_reminders_on_kind_and_record_id_and_user_id", unique: true
+    t.index ["reminded_at"], name: "index_reminders_on_reminded_at"
+    t.index ["user_id"], name: "index_reminders_on_user_id"
+  end
+
   create_table "reschedule_request_times", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "reschedule_request_id", null: false
     t.datetime "starts_at", null: false
@@ -1514,6 +1526,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_160000) do
   add_foreign_key "recurring_series", "sports"
   add_foreign_key "recurring_series", "users", column: "payer_id"
   add_foreign_key "recurring_series", "group_class_series"
+  add_foreign_key "reminders", "users", on_delete: :cascade
   add_foreign_key "reschedule_request_times", "reschedule_requests"
   add_foreign_key "reschedule_request_weeks", "reschedule_requests"
   add_foreign_key "reschedule_requests", "lessons"

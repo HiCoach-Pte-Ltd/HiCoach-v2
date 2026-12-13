@@ -10,6 +10,17 @@ class LapseRequestsJobTest < ActiveJob::TestCase
     assert_equal "waiting_for_coach", recurring_series(:sarah_koh_wednesdays).reload.status
   end
 
+  test "reminds of what still waits after the lapses, never of a request that just lapsed" do
+    give_phone(users(:daniel))
+
+    with_push do |fake|
+      travel_to(t("2026-12-15 17:00")) { perform_enqueued_jobs(only: ReminderPushJob) { LapseRequestsJob.perform_now } }
+
+      assert_equal [ "A request is waiting for your answer", "Weekly lesson request from Sarah Koh, from Wed 16 Dec, 7:00 pm." ],
+                   fake.sent.sole.last.then { [ _1.title, _1.body ] }
+    end
+  end
+
   test "a minute earlier nothing has lapsed for the 6:00 pm booking" do
     travel_to(t("2026-12-15 16:59")) { LapseRequestsJob.perform_now }
     assert_equal "waiting_for_coach", lessons(:james_wu_request).reload.status
