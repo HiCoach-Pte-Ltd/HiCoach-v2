@@ -448,3 +448,17 @@ cutover's plan.
 - Deleting busy times and calendar rows when an account closes: slice 15's clean-up jobs.
 
 ## Progress
+
+- Piece 1, the iPhone's calendar connection and its busy times (server): built 13 Dec 2026, in review.
+  `PUT /api/v1/calendar/phone`, `PUT /api/v1/calendar/phone/busy` and `DELETE /api/v1/calendar/phone`
+  (`PhoneCalendars`, `Api::V1::CalendarPhonesController`); migration `20261213220000`. Choices 1, 2, 3, 6, 8 and 9
+  are in the spec under "Slice 9's choices"; 6, 8 and 9 only for the server's part, the phone's is piece 4's.
+  Choice 10's behaviour (the busy times go at once) is built; its words are left to pieces 3, 5 and 6. Connecting
+  Google Calendar now turns Apple Calendar off too (choice 3, the other way round). A span may start up to a day
+  before now and end up to a day after the 12 weeks, so an event going on now and a phone's clock a little ahead
+  aren't refused. The try on the test site through the API (as Daniel and Lisa) is not run: this session can't
+  reach the test site. It replaces the two sample Google connections; load the sample world again afterwards if
+  they are wanted back.
+  For piece 2: `calendar_events.calendar_connection_id` has no `on_delete: :cascade`, so once an iPhone's
+  connection has `CalendarEvent` rows, the database would refuse to delete it with its sign-in, and signing out
+  would fail. Piece 2 adds the cascade to that foreign key with its first event rows.

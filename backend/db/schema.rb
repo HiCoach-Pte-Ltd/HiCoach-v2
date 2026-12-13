@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_220000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -73,13 +73,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_210000) do
     t.datetime "ends_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "calendar_connection_id", null: false
+    t.index ["calendar_connection_id"], name: "index_calendar_busy_blocks_on_calendar_connection_id"
     t.index ["user_id", "starts_at"], name: "index_calendar_busy_blocks_on_user_id_and_starts_at"
     t.index ["user_id"], name: "index_calendar_busy_blocks_on_user_id"
   end
 
   create_table "calendar_connections", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
-    t.string "google_account", null: false
+    t.string "google_account"
     t.text "access_token"
     t.text "refresh_token"
     t.datetime "token_expires_at"
@@ -90,8 +92,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_210000) do
     t.string "hicoach_calendar_id"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "provider", default: "google", null: false
+    t.string "phone_id"
+    t.uuid "allowlisted_jwt_id"
+    t.index ["allowlisted_jwt_id"], name: "index_calendar_connections_on_allowlisted_jwt_id", unique: true
     t.index ["user_id", "google_account"], name: "index_calendar_connections_on_user_id_and_google_account", unique: true
     t.index ["user_id"], name: "index_calendar_connections_on_user_id"
+    t.index ["user_id"], name: "index_calendar_connections_one_iphone", unique: true, where: "((provider)::text = 'iphone'::text)"
+    t.check_constraint "provider::text <> 'google'::text OR google_account IS NOT NULL", name: "calendar_connections_google"
+    t.check_constraint "provider::text <> 'iphone'::text OR phone_id IS NOT NULL AND allowlisted_jwt_id IS NOT NULL", name: "calendar_connections_iphone"
+    t.check_constraint "provider::text = ANY (ARRAY['google'::character varying, 'iphone'::character varying]::text[])", name: "calendar_connections_provider"
   end
 
   create_table "calendar_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1371,7 +1381,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_210000) do
   add_foreign_key "booking_stops", "users", column: "lifted_by_id"
   add_foreign_key "booking_stops", "users", column: "stopped_by_id"
   add_foreign_key "booking_times", "lessons"
+  add_foreign_key "calendar_busy_blocks", "calendar_connections", on_delete: :cascade
   add_foreign_key "calendar_busy_blocks", "users"
+  add_foreign_key "calendar_connections", "allowlisted_jwts", on_delete: :cascade
   add_foreign_key "calendar_connections", "users"
   add_foreign_key "calendar_events", "calendar_connections"
   add_foreign_key "cancellations", "coach_holidays"

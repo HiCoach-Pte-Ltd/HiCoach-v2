@@ -15,7 +15,9 @@ Rails.application.config.filter_parameters += [
   # A coach's bank account (it goes to Airwallex and is kept nowhere in HiCoach).
   :account_number, :account_name,
   # What someone typed to search for a place: it can be a home address.
-  /\Aq\z/
+  /\Aq\z/,
+  # The times an iPhone says its person is busy (PhoneCalendars): only times are taken, and none is logged.
+  /\Aspans\z/
 ]
 
 # The Apple callback redirects to an intent URL that repeats those values in its query.

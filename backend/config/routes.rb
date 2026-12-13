@@ -35,6 +35,10 @@ Rails.application.routes.draw do
       resource :live_ticket, only: :create, format: false
       # The token goes in the body (POST and DELETE), never in the address, which is logged.
       resource :devices, only: %i[create destroy], format: false
+      # Apple Calendar on the iPhone (PhoneCalendars), for coaches and students alike.
+      put "calendar/phone", to: "calendar_phones#update", format: false
+      put "calendar/phone/busy", to: "calendar_phones#busy", format: false
+      delete "calendar/phone", to: "calendar_phones#destroy", format: false
       # The list of notices and the bell's number (slice 8, piece 12).
       resources :notifications, only: :index, format: false do
         get :unread, on: :collection

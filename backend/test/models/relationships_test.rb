@@ -21,7 +21,7 @@ class RelationshipsTest < ActiveSupport::TestCase
   end
 
   test "busy blocks end after they start" do
-    assert_not CalendarBusyBlock.new(user: users(:daniel), starts_at: 1.hour.from_now, ends_at: Time.current).valid?
-    assert CalendarBusyBlock.new(user: users(:daniel), starts_at: Time.current, ends_at: 1.hour.from_now).valid?
+    assert_not CalendarBusyBlock.new(calendar_connection: calendar_connections(:daniel), starts_at: 1.hour.from_now, ends_at: Time.current).valid?
+    assert CalendarBusyBlock.new(calendar_connection: calendar_connections(:daniel), starts_at: Time.current, ends_at: 1.hour.from_now).valid?
   end
 end

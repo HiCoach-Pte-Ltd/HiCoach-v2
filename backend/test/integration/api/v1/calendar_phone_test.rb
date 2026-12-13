@@ -1,0 +1,314 @@
+require "test_helper"
+
+# Apple Calendar on the iPhone (slice 9, piece 1; spec, "Google Calendar sync", "Slice 9's choices"):
+# turning it on for a sign-in's phone, the busy times the phone sends, and turning it off.
+# Sat 12 Dec 2026, 8:45 am. Daniel and Lisa have the sample Google connections (no tokens); the new
+# coach has none, and Marcus books. Google's keys are not set: nothing here needs them.
+class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
+  PHONE = "iphone-7f3c2a91-made-up".freeze
+  OTHER_PHONE = "iphone-0b5d44e2-made-up".freeze
+
+  def now = t("2026-12-12 08:45")
+  def at_sample_time(&) = travel_to(now, &)
+  def coach = coach_profiles(:daniel)
+  def body = response.parsed_body
+
+  setup { CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000) }
+
+  def turn_on(token, phone_id: PHONE, replace: nil)
+    put "/api/v1/calendar/phone", params: { phone_id: phone_id, replace: replace }.compact, headers: bearer(token), as: :json
+  end
+
+  def send_busy(token, spans, phone_id: PHONE)
+    at_sample_time { put "/api/v1/calendar/phone/busy", params: { phone_id: phone_id, spans: spans }, headers: bearer(token), as: :json }
+  end
+
+  def turn_off(token)
+    delete "/api/v1/calendar/phone", headers: bearer(token)
+  end
+
+  def span(from, to) = { starts_at: t(from).iso8601, ends_at: t(to).iso8601 }
+  def busy_of(name) = users(name).calendar_busy_blocks.order(:starts_at).pluck(:starts_at, :ends_at)
+
+  def assert_error(status, code)
+    assert_equal [ status, code ], [ response.status, body.dig("error", "code") ]
+  end
+
+  # Daniel, signed in on his iPhone, with Apple Calendar on in place of his Google Calendar.
+  def daniel_on_iphone
+    token = sign_in(:daniel)
+    turn_on(token, replace: true)
+    assert_response :ok
+    token
+  end
+
+  def book(time) = Requests::Book.new(users(:marcus), coach, times: [ t(time) ], now: now).call
+
+  test "turning it on for a login with nothing connected: one row, for this sign-in, with no busy times yet" do
+    token = sign_in(:new_coach)
+    turn_on(token)
+
+    assert_response :ok
+    assert_equal({ "phone_calendar" => { "busy_read_at" => nil } }, body)
+    connection = users(:new_coach).calendar_connections.sole
+    assert_equal [ "iphone", PHONE, users(:new_coach).allowlisted_jwts.sole.id, nil ],
+                 [ connection.provider, connection.phone_id, connection.allowlisted_jwt_id, connection.google_account ]
+  end
+
+  test "sent twice, it keeps one row and the busy times already sent" do
+    token = sign_in(:new_coach)
+    turn_on(token)
+    send_busy(token, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+    turn_on(token)
+
+    assert_response :ok
+    assert_equal 1, users(:new_coach).calendar_connections.count
+    assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 11:00") ] ], busy_of(:new_coach)
+  end
+
+  test "with Google Calendar connected it is refused, and with replace Google is disconnected first" do
+    token = sign_in(:daniel)
+    turn_on(token)
+
+    assert_error 409, "calendar_other_on"
+    assert_equal PhoneCalendars::GOOGLE_ON, body.dig("error", "message")
+    assert_equal [ "google" ], users(:daniel).calendar_connections.pluck(:provider)
+    assert_equal 1, busy_of(:daniel).size
+
+    turn_on(token, replace: true)
+
+    assert_response :ok
+    assert_equal [ "iphone" ], users(:daniel).calendar_connections.pluck(:provider)
+    assert_empty busy_of(:daniel), "Google's busy times went with Google"
+  end
+
+  test "another iPhone of the same person takes it over only with replace, and the first one's busy times go" do
+    first = sign_in(:new_coach)
+    turn_on(first)
+    send_busy(first, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+    second = sign_in(:new_coach)
+
+    turn_on(second, phone_id: OTHER_PHONE)
+    assert_error 409, "calendar_other_on"
+    assert_equal PhoneCalendars::OTHER_IPHONE, body.dig("error", "message")
+    assert_equal [ PHONE ], users(:new_coach).calendar_connections.pluck(:phone_id)
+
+    turn_on(second, phone_id: OTHER_PHONE, replace: true)
+    assert_response :ok
+    connection = users(:new_coach).calendar_connections.sole
+    assert_equal [ OTHER_PHONE, users(:new_coach).allowlisted_jwts.find_by!(jti: JWT.decode(second, nil, false).first["jti"]).id ],
+                 [ connection.phone_id, connection.allowlisted_jwt_id ]
+    assert_empty busy_of(:new_coach)
+  end
+
+  test "busy times replace the ones sent before, from now on, and the same request twice gives the same rows" do
+    token = sign_in(:new_coach)
+    turn_on(token)
+    send_busy(token, [ span("2026-12-14 10:00", "2026-12-14 11:00"), span("2026-12-15 10:00", "2026-12-15 11:00") ])
+    2.times do
+      send_busy(token, [ span("2026-12-12 08:00", "2026-12-12 09:30"), span("2026-12-16 18:00", "2026-12-16 19:00") ])
+      assert_response :ok
+      assert_equal({ "phone_calendar" => { "busy_read_at" => now.iso8601 } }, body)
+    end
+
+    assert_equal [ [ t("2026-12-12 08:00"), t("2026-12-12 09:30") ], [ t("2026-12-16 18:00"), t("2026-12-16 19:00") ] ], busy_of(:new_coach)
+    assert_equal now, users(:new_coach).calendar_connections.sole.busy_read_at
+  end
+
+  test "a span that has ended is not kept, and an empty list clears the busy times to come" do
+    token = sign_in(:new_coach)
+    turn_on(token)
+    send_busy(token, [ span("2026-12-12 07:00", "2026-12-12 08:00"), span("2026-12-14 10:00", "2026-12-14 11:00") ])
+    assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 11:00") ] ], busy_of(:new_coach)
+
+    send_busy(token, [])
+    assert_response :ok
+    assert_empty busy_of(:new_coach)
+  end
+
+  test "Daniel's iPhone busy times block a booking and show on Schedule, and turning it off frees the time" do
+    token = daniel_on_iphone
+    send_busy(token, [ span("2026-12-15 19:00", "2026-12-15 20:00") ])
+
+    at_sample_time { get "/api/v1/coach/schedule", params: { from: "2026-12-14", to: "2026-12-20" }, headers: bearer(token) }
+    assert_equal [ { "starts_at" => "2026-12-15T19:00:00+08:00", "ends_at" => "2026-12-15T20:00:00+08:00" } ], body["busy"]
+    assert_equal "slot_not_offered", assert_raises(Requests::Refused) { book("2026-12-15 19:00") }.code
+
+    turn_off(token)
+    assert_response :no_content
+    assert_equal 1, book("2026-12-15 19:00").lessons.size
+  end
+
+  test "Daniel's iPhone busy times warn on a lesson link" do
+    token = daniel_on_iphone
+    send_busy(token, [ span("2026-12-16 08:00", "2026-12-16 09:00") ])
+
+    at_sample_time do
+      get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60 }, headers: bearer(token)
+    end
+    assert_response :ok
+    assert_equal [ "Your Google Calendar is busy then." ], body["warnings"]
+  end
+
+  test "Lisa's iPhone busy times show as Busy for you on Daniel's booking page, in the app and on hicoach.app" do
+    token = sign_in(:lisa)
+    turn_on(token, replace: true)
+    send_busy(token, [ span("2026-12-13 09:15", "2026-12-13 09:45") ])
+
+    at_sample_time { get "/api/v1/student/coaches/daniel-reyes/booking", headers: bearer(token) }
+    assert_response :ok
+    starts = body["days"].flat_map { |day| day["parts"].flat_map { _1["starts"] } }
+    assert_equal [ "2026-12-13T09:00:00+08:00" ], starts.select { _1["busy"] }.pluck("starts_at")
+    assert body["busy_line"].present?
+
+    at_sample_time do
+      post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/daniel-reyes" }
+      get "/daniel-reyes"
+    end
+    assert_equal 1, response.body.scan("web-time web-time-busy").size
+  end
+
+  test "turning it off removes the busy times at once, from any sign-in of the login; a second time is not found" do
+    turn_on(phone = sign_in(:new_coach))
+    send_busy(phone, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+
+    turn_off(sign_in(:new_coach))
+    assert_response :no_content
+    assert_empty users(:new_coach).calendar_connections
+    assert_empty CalendarBusyBlock.where(user: users(:new_coach))
+
+    turn_off(phone)
+    assert_error 404, "not_found"
+  end
+
+  test "a stranger can't turn it off or send busy times for it" do
+    turn_on(sign_in(:new_coach))
+    daniel = sign_in(:daniel)
+
+    turn_off(daniel)
+    assert_error 404, "not_found"
+    send_busy(daniel, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+    assert_error 404, "not_found"
+
+    assert_equal [ PHONE ], users(:new_coach).calendar_connections.pluck(:phone_id)
+    assert_empty busy_of(:new_coach)
+    assert_equal 1, busy_of(:daniel).size, "only the fixture's Google busy time"
+  end
+
+  test "busy times for a phone that isn't on are not found" do
+    token = sign_in(:new_coach)
+    send_busy(token, [])
+    assert_error 404, "not_found"
+  end
+
+  test "signing out ends it, and its busy times with it" do
+    token = sign_in(:new_coach)
+    turn_on(token)
+    send_busy(token, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+
+    delete "/api/v1/session", headers: bearer(token)
+
+    assert_response :no_content
+    assert_empty users(:new_coach).calendar_connections
+    assert_empty CalendarBusyBlock.where(user: users(:new_coach))
+  end
+
+  test "switching the account off ends it, and its busy times with it" do
+    token = sign_in(:new_coach)
+    turn_on(token)
+    send_busy(token, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+
+    Admin::AccountSwitches.off(users(:new_coach), reason: "Asked to be shut out", by: users(:nina), now: Time.current)
+
+    assert_empty users(:new_coach).calendar_connections
+    assert_empty CalendarBusyBlock.where(user: users(:new_coach))
+    turn_on(token)
+    assert_error 401, "account_switched_off"
+  end
+
+  test "the sweep of sign-ins whose 30 days have run out ends it" do
+    travel_to(t("2026-11-10 09:00")) { turn_on(sign_in(:new_coach)) }
+
+    travel_to(t("2026-12-10 09:01")) { AllowlistedJwt.sweep }
+
+    assert_empty users(:new_coach).calendar_connections
+  end
+
+  test "input the app should never send is refused, says what is wrong, and changes nothing" do
+    token = sign_in(:new_coach)
+    {
+      { phone_id: nil } => "phone_id",
+      { phone_id: "short" } => "phone_id",
+      { phone_id: "has a space in it" } => "phone_id",
+      { phone_id: "x" * 101 } => "phone_id",
+      { phone_id: { "a" => "b" } } => "phone_id",
+      { replace: "yes" } => "replace"
+    }.each do |bad, field|
+      put "/api/v1/calendar/phone", params: { phone_id: PHONE }.merge(bad), headers: bearer(token), as: :json
+      assert_error 422, "invalid_phone_calendar"
+      assert_match(/#{field}/, body.dig("error", "message"), bad.inspect)
+    end
+    assert_empty users(:new_coach).calendar_connections
+
+    turn_on(token)
+    send_busy(token, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+    good = span("2026-12-15 10:00", "2026-12-15 11:00")
+    {
+      nil => "spans",
+      "2026-12-15T10:00:00+08:00" => "spans",
+      [ good ] * 2_001 => "2,000",
+      [ good, good.merge(title: "Dentist") ] => "nothing else",
+      [ { starts_at: good[:starts_at] } ] => "nothing else",
+      [ "10:00" ] => "nothing else",
+      [ good.merge(ends_at: "tomorrow") ] => "ISO 8601",
+      [ good.merge(ends_at: 1_765_800_000) ] => "ISO 8601",
+      [ span("2026-12-15 11:00", "2026-12-15 10:00") ] => "24 hours",
+      [ span("2026-12-15 10:00", "2026-12-16 10:01") ] => "24 hours",
+      [ span("2026-12-10 10:00", "2026-12-10 11:00") ] => "12 weeks",
+      [ span("2027-03-07 10:00", "2027-03-07 11:00") ] => "12 weeks"
+    }.each do |spans, words|
+      send_busy(token, spans)
+      assert_error 422, "invalid_phone_calendar"
+      assert_includes body.dig("error", "message"), words, spans.inspect.first(80)
+      assert_not_includes response.body, "Dentist"
+    end
+    assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 11:00") ] ], busy_of(:new_coach)
+  end
+
+  test "a day either side of the 12 weeks is allowed: an event going on now, and one just inside the last week" do
+    token = sign_in(:new_coach)
+    turn_on(token)
+    send_busy(token, [ span("2026-12-11 20:00", "2026-12-12 10:00"), span("2027-03-06 08:00", "2027-03-06 09:00"),
+                       span("2026-12-13 09:00", "2026-12-14 09:00") ])
+
+    assert_response :ok
+    assert_equal 3, busy_of(:new_coach).size
+  end
+
+  test "signed out, every one is refused" do
+    turn_on("not-a-token")
+    assert_error 401, "unauthorized"
+    send_busy("not-a-token", [])
+    assert_error 401, "unauthorized"
+    turn_off("not-a-token")
+    assert_error 401, "unauthorized"
+  end
+
+  test "a sign-in that ends while it is being turned on is told to sign in, and nothing is kept" do
+    token = sign_in(:new_coach)
+    real = PhoneCalendars.method(:turn_on)
+    signed_out_meanwhile = lambda do |sign_in, **rest|
+      AllowlistedJwt.where(id: sign_in.id).delete_all
+      real.call(sign_in, **rest)
+    end
+    PhoneCalendars.stub(:turn_on, signed_out_meanwhile) { turn_on(token) }
+
+    assert_error 401, "unauthorized"
+    assert_empty users(:new_coach).calendar_connections
+  end
+
+  test "the logs hide the busy times" do
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    assert_equal({ "spans" => "[FILTERED]", "phone_id" => PHONE }, filter.filter("spans" => [ { "starts_at" => "x" } ], "phone_id" => PHONE))
+  end
+end

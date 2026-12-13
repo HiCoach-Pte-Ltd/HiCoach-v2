@@ -1,14 +1,31 @@
+# A person's calendar: their Google account (GoogleCalendar), or Apple Calendar on one iPhone
+# (PhoneCalendars). An iPhone's belongs to the sign-in it was turned on in, and the database removes
+# it with that allowlisted_jwts row, as it does a push phone. A connection's busy times go with it.
 class CalendarConnection < ApplicationRecord
+  PROVIDERS = %w[google iphone].freeze
+
   belongs_to :user
+  belongs_to :allowlisted_jwt, optional: true
   has_many :calendar_events, dependent: :delete_all
+  has_many :calendar_busy_blocks
 
   # Keys come from environment variables (set in config/application.rb).
   encrypts :access_token, :refresh_token
 
-  validates :google_account, presence: true
+  validates :provider, inclusion: { in: PROVIDERS }
+  validates :google_account, presence: true, if: :google?
+  validates :phone_id, :allowlisted_jwt, presence: true, if: :iphone?
 
-  # Connections HiCoach can still read busy times for.
-  scope :readable, -> { where(access_lost_at: nil).where.not(refresh_token: nil) }
+  scope :google, -> { where(provider: "google") }
+  scope :iphone, -> { where(provider: "iphone") }
+  # Google connections HiCoach can still read busy times for.
+  scope :readable, -> { google.where(access_lost_at: nil).where.not(refresh_token: nil) }
+  # Connections whose busy times are kept up to date: Google's that can be read, and iPhones', whose
+  # times the phone sends.
+  scope :with_busy_times, -> { readable.or(iphone) }
+
+  def google? = provider == "google"
+  def iphone? = provider == "iphone"
 
   def access_lost? = access_lost_at.present?
 
@@ -16,7 +33,7 @@ class CalendarConnection < ApplicationRecord
   # can no longer be kept up to date. The coach is asked to connect again.
   def lose_access!(now)
     update!(access_lost_at: now, access_token: nil, refresh_token: nil, token_expires_at: nil)
-    user.calendar_busy_blocks.where("ends_at > ?", now).delete_all
+    calendar_busy_blocks.where("ends_at > ?", now).delete_all
   end
 
   # The calendar ids that block lesson times, among the calendars the account still has.

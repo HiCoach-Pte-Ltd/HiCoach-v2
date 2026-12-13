@@ -1,14 +1,15 @@
 module GoogleCalendar
   # The coach disconnects: their lessons still to come leave the "HiCoach" calendar, HiCoach gives up
   # its access at Google (when Google answers; the access is forgotten here either way) and its busy
-  # times stop blocking lesson times.
+  # times stop blocking lesson times (they go with the connection). Apple Calendar on an iPhone is
+  # left as it is (PhoneCalendars).
   class Disconnect
     def initialize(user)
       @user = user
     end
 
     def call(now: Time.current)
-      @user.calendar_connections.to_a.each do |connection|
+      @user.calendar_connections.google.to_a.each do |connection|
         take_lessons_away(connection, now)
         token = connection.refresh_token.presence || connection.access_token.presence
         begin
@@ -18,7 +19,6 @@ module GoogleCalendar
         end
         connection.destroy!
       end
-      @user.calendar_busy_blocks.delete_all
     end
 
     private

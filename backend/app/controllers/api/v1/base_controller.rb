@@ -54,6 +54,13 @@ module Api
         render_error :unauthorized, "unauthorized", "Sign in to continue."
       end
 
+      # This request's own sign-in: the allowlisted_jwts row of the bearer token. Call after
+      # authenticate_user!, which has already checked it; nil when it ended meanwhile.
+      def current_sign_in
+        payload = Warden::JWTAuth::TokenDecoder.new.call(Warden::JWTAuth::HeaderParser.from_env(request.env))
+        current_user.allowlisted_jwts.find_by(payload.slice("jti", "aud"))
+      end
+
       # Call after authenticate_user!. Renders 403 (and halts the action) unless the user has the role.
       def require_role!(role)
         return if current_user&.has_role?(role)

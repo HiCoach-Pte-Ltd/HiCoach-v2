@@ -2,6 +2,11 @@ daniel:
   user: daniel
   google_account: daniel.reyes@gmail.example
 
+# Mei's, whose busy block Daniel never sees.
+mei:
+  user: other_coach
+  google_account: mei.tan@gmail.example
+
 # Students who have connected Google Calendar (the design draws them as connected).
 priya:
   user: priya

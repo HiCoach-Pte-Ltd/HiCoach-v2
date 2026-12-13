@@ -2,8 +2,9 @@ module GoogleCalendar
   # The coach said yes on Google's page and Google sent back a code: HiCoach trades it for tokens,
   # reads the coach's calendars and their busy times, and writes their lessons into the "HiCoach"
   # calendar (CalendarEventsJob). One Google account per coach (Recommended, 9
-  # Dec 2026): connecting another replaces the first. The main calendar blocks lesson times to begin
-  # with; connecting the same account again keeps the coach's choice.
+  # Dec 2026): connecting another replaces the first, and so does connecting Google while Apple
+  # Calendar is on (spec, "Slice 9's choices": one calendar at a time). The main calendar blocks
+  # lesson times to begin with; connecting the same account again keeps the coach's choice.
   #
   # Returns the result the coach app shows: "connected", "not_allowed" (the coach unticked a box on
   # Google's page) or "unavailable".
@@ -47,9 +48,9 @@ module GoogleCalendar
       account = main&.id || "Google account"
       ids = calendars.map(&:id)
       CalendarConnection.transaction do
-        others = @user.calendar_connections.where.not(google_account: account)
-        @user.calendar_busy_blocks.delete_all if others.exists?
-        others.destroy_all
+        # Any other connection goes, Apple Calendar's too, and its busy times with it (the database's cascade).
+        mine = @user.calendar_connections
+        mine.where.not(provider: "google").or(mine.where.not(google_account: account)).destroy_all
         connection = @user.calendar_connections.find_or_initialize_by(google_account: account)
         kept = connection.persisted? && !connection.access_lost? ? connection.blocking_ids & ids : []
         connection.update!(access_token: tokens.access_token, token_expires_at: tokens.expires_at,
