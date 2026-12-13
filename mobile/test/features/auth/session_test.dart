@@ -160,6 +160,8 @@ void main() {
           200,
           readExample('coach_earnings_trend'),
         ),
+        // And the bell's number.
+        '/api/v1/notifications/unread' => jsonReply(200, {'unread': 0}),
         _ => errorReply(401, 'unauthorized'),
       },
     );

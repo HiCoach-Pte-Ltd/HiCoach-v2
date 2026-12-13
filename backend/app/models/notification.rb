@@ -21,6 +21,8 @@ class Notification < ApplicationRecord
     lesson_cancelled_account_off
   ].freeze
   CHANNELS = %w[in_app push email].freeze
+  # The side of the app it is for, set by Notify.record (Push::Words#side); empty on older rows.
+  SIDES = %w[coach student].freeze
 
   belongs_to :user
   belongs_to :lesson, optional: true
@@ -29,4 +31,5 @@ class Notification < ApplicationRecord
 
   validates :kind, inclusion: { in: KINDS }
   validates :channel, inclusion: { in: CHANNELS }
+  validates :side, inclusion: { in: SIDES }, allow_nil: true
 end

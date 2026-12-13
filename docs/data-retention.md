@@ -44,7 +44,7 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Chat reports and blocks | With the chat's messages: 2 years from the chat's last message | Deleted | A report is part of a dispute's evidence; a block has no use once the chat is gone |
 | Chat photos and videos | None. v2 chat stores none (spec, Chat, 8 Dec 2026), and v1's are not carried over (decision 20, 11 Dec 2026) | Nothing to delete | The largest growing cost, so none is kept |
 | Coach profile picture and showcase video | While the account is open; a replaced file is deleted at once | Deleted | Only the current one is shown |
-| Notifications (in-app list, push and email records: `notifications`, `push_messages`) | 90 days | Deleted (slice 15's clean-up job; until then nothing deletes them) | Only recent ones are shown |
+| Notifications (in-app list, push and email records: `notifications`, `push_messages`) | 90 days | Deleted (slice 15's clean-up job; until then nothing deletes them) | Only recent ones are shown: the app's list of notices shows the last 90 days |
 | When each thing waiting on an answer was last reminded, each lesson reminder went and each coach was last briefed (`reminders`) | 7 days after the reminder's time | Deleted (by the reminder run, every minute) | Only needed while the thing waits (anything waiting is reminded at least daily), until the lesson (its reminder goes at most about 4 days before), or for one evening |
 | Sign-in tokens | Until they expire or the person signs out | Deleted daily | Security; housekeeping |
 | Password reset codes | Until used or 15 minutes | Deleted daily | Security |

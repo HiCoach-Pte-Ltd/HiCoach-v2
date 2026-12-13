@@ -8,6 +8,7 @@ import '../core/push/push_phone.dart';
 import '../features/chat/chat_controller.dart';
 import '../features/home/home_controller.dart';
 import '../features/lesson/lesson_controller.dart';
+import '../features/notices/notices.dart';
 import '../features/schedule/schedule_controller.dart';
 import '../features/student_side/student_chat_controller.dart';
 import '../features/student_side/student_providers.dart';
@@ -135,7 +136,13 @@ class PushOpening {
   bool _otherLogin(PushNotice notice, SignedIn session) =>
       notice.login != null && notice.login != session.user.id;
 
-  void _open(PushNotice notice, {bool waited = false}) {
+  /// A row of the list of notices (slice 8, piece 12): its address opens as
+  /// a tapped push's does, side switch included. A screen of the side in
+  /// use opens over the list, so Back returns to it.
+  void openAddress(String address) =>
+      _open(PushNotice(kind: '', address: address), overList: true);
+
+  void _open(PushNotice notice, {bool waited = false, bool overList = false}) {
     final session = _ref.read(sessionControllerProvider);
     if (session is! SignedIn) {
       _waiting = notice;
@@ -157,14 +164,19 @@ class PushOpening {
       if (uri.hasAuthority || !notice.address.startsWith('/')) {
         router.go(Routes.home);
       } else {
-        _openScreen(notice.address, session, body: notice.body);
+        _openScreen(
+          notice.address,
+          session,
+          body: notice.body,
+          overList: overList,
+        );
       }
     } else if (!isOwnPage(uri, serverHost: _ref.read(serverHostProvider))) {
       router.go(Routes.home);
     } else {
       final screen = uri.host == webHost ? appScreenFor(uri) : null;
       if (screen != null) {
-        _openScreen(screen, session);
+        _openScreen(screen, session, overList: overList);
       } else {
         // A page the app doesn't show, or the test site's own address.
         _ref.read(openInBrowserProvider)(uri);
@@ -174,7 +186,12 @@ class PushOpening {
 
   /// [body], the notice's words, goes to the daily briefing, which shows them
   /// while its list can't load.
-  void _openScreen(String screen, SignedIn session, {String? body}) {
+  void _openScreen(
+    String screen,
+    SignedIn session, {
+    String? body,
+    bool overList = false,
+  }) {
     final router = _ref.read(routerProvider);
     final uri = Uri.parse(screen);
     // An address of no screen (an older app, say) opens Home, not the
@@ -192,6 +209,9 @@ class PushOpening {
         return;
       }
       _ref.read(sessionControllerProvider.notifier).useSide(side);
+    } else if (overList) {
+      router.push(screen);
+      return;
     }
     router.go(screen, extra: uri.path == Routes.briefing ? body : null);
   }
@@ -201,7 +221,14 @@ class PushOpening {
     final session = _signedIn;
     if (session == null || _otherLogin(notice, session)) return;
     final student = _studentNotice(notice);
-    switch (familyOf(notice)) {
+    final family = familyOf(notice);
+    // Every push but a chat message's is a notice: the bell's number and
+    // the list read again.
+    if (family != PushFamily.chat) {
+      _ref.read(unreadNoticesProvider.notifier).refresh();
+      _ref.invalidate(noticesProvider);
+    }
+    switch (family) {
       case PushFamily.requests || PushFamily.rain:
         // The rain card comes with the requests.
         _ref

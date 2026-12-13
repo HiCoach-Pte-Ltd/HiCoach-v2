@@ -167,6 +167,8 @@ void main() {
   testPhone('touching the graph shows that point', (t) async {
     await appWithTrend().pump(t);
     final chart = find.byKey(const ValueKey('trend-chart'));
+    await t.ensureVisible(chart);
+    await t.pumpAndSettle();
     // The first point sits at the left of the plot.
     await t.tapAt(t.getTopLeft(chart) + const Offset(50, 60));
     await t.pump();

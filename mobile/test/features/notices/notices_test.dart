@@ -1,0 +1,527 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/core/push/push_phone.dart';
+import 'package:hi_coach/features/notices/notices.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/fake_push.dart';
+import '../../support/parse_example.dart';
+
+// The bell on Home and the list of notices (slice 8, piece 12). Every word
+// is the server's (docs/api/examples/notifications.json); the phone is
+// FakePushPhone, so a push arriving in front can be faked.
+
+const _list = '/api/v1/notifications';
+const _unread = '/api/v1/notifications/unread';
+const _coachLesson = 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885';
+const _studentLesson = '00000000-0000-4000-8000-000000000001';
+
+/// The example list, with the second row opening the coach's lesson of the
+/// coach_lesson example, and a fourth row on the student side.
+Map<String, dynamic> _notices() {
+  final json = readExample('notifications')! as Map<String, dynamic>;
+  final rows = [
+    for (final row in json['notifications'] as List)
+      Map<String, dynamic>.from(row as Map),
+  ];
+  rows[1]['address'] = '/lessons/$_coachLesson';
+  rows.add({
+    'id': 'student-row',
+    'recorded_at': '2026-12-10T09:00:00+08:00',
+    'when': 'Thu',
+    'title': "Leo's lesson is booked",
+    'body': "Mei accepted Leo's lesson on Sat 19 Dec, 9:00 am.",
+    'address': '/my/lessons/$_studentLesson',
+    'side': 'student',
+    'read': false,
+  });
+  return {...json, 'notifications': rows, 'unread': 3};
+}
+
+/// A signed-in login with [sides], on the side used [last]. [list] answers
+/// the list, [unread] the bell; a row marked read leaves [left] unread.
+TestApp _app({
+  List<String> sides = const ['coach'],
+  Side? last,
+  bool web = false,
+  FakePushPhone? phone,
+  FutureOr<ResponseBody> Function(String? page)? list,
+  int Function()? unread,
+  int left = 2,
+  bool readFails = false,
+  Map<String, dynamic>? home,
+}) => TestApp(
+  token: 'tok',
+  web: web,
+  lastSide: InMemoryTokenStore()..write((last ?? Side.coach).name),
+  fullScreenAsked: InMemoryTokenStore()..write('asked'),
+  overrides: [
+    pushPhoneProvider.overrideWithValue(phone ?? FakePushPhone(asked: true)),
+  ],
+  reply: (o) => switch ((o.method, o.path)) {
+    ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson(sides: sides)}),
+    ('POST', '/api/v1/devices') => jsonReply(200, {'device': {}}),
+    ('GET', '/api/v1/coach/home') => jsonReply(
+      200,
+      home ?? readExample('coach_home'),
+    ),
+    ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+      'requests': <Object?>[],
+    }),
+    ('GET', '/api/v1/coach/lessons/$_coachLesson') => jsonReply(
+      200,
+      readExample('coach_lesson'),
+    ),
+    ('GET', '/api/v1/student/home') => jsonReply(
+      200,
+      readExample('student_home'),
+    ),
+    ('GET', '/api/v1/student/lessons/$_studentLesson') => jsonReply(
+      200,
+      readExample('student_lesson'),
+    ),
+    ('GET', _unread) => jsonReply(200, {'unread': unread?.call() ?? 3}),
+    ('GET', _list) =>
+      list?.call(o.queryParameters['page'] as String?) ??
+          jsonReply(200, _notices()),
+    ('POST', final path)
+        when path.startsWith(_list) && path.endsWith('/read') =>
+      readFails ? _failed() : jsonReply(200, {'unread': left}),
+    _ => errorReply(404, 'not_found'),
+  },
+);
+
+void testPhone(String name, Future<void> Function(WidgetTester t) body) =>
+    testWidgets(name, (t) async {
+      t.view.physicalSize = const Size(390, 2400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await body(t);
+    });
+
+String _at(TestApp app) =>
+    app.container.read(routerProvider).state.uri.toString();
+
+Side? _side(TestApp app) =>
+    switch (app.container.read(sessionControllerProvider)) {
+      SignedIn(:final side) => side,
+      _ => null,
+    };
+
+Finder get _bell => find.byKey(const ValueKey('notice-bell'));
+Finder _row(String id) => find.byKey(ValueKey('notice-$id'));
+Finder get _dots => find.byKey(const ValueKey('notice-unread-dot'));
+
+Future<void> _openList(WidgetTester t, TestApp app) async {
+  await app.pump(t);
+  await t.tap(_bell);
+  await t.pumpAndSettle();
+}
+
+ResponseBody _failed() => jsonReply(500, {
+  'error': {'code': 'server_error', 'message': 'Something went wrong.'},
+});
+
+void main() {
+  group('the bell', () {
+    testPhone('on the coach Home says how many are unread, to screen readers '
+        'too, and opens the list', (t) async {
+      final app = _app();
+      await app.pump(t);
+      expect(find.bySemanticsLabel('Notifications, 3 unread'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('notice-bell-count')),
+          matching: find.text('3'),
+        ),
+        findsOneWidget,
+      );
+
+      await t.tap(_bell);
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.notices);
+      expect(find.text('Notifications'), findsOneWidget);
+    });
+
+    testPhone('shows no number with nothing unread', (t) async {
+      final app = _app(unread: () => 0);
+      await app.pump(t);
+      expect(find.bySemanticsLabel('Notifications'), findsOneWidget);
+      expect(find.byKey(const ValueKey('notice-bell-count')), findsNothing);
+    });
+
+    testPhone('on the student Home opens the same list on the student side', (
+      t,
+    ) async {
+      final app = _app(sides: const ['student']);
+      await app.pump(t);
+      expect(_at(app), Routes.studentHome);
+      expect(find.bySemanticsLabel('Notifications, 3 unread'), findsOneWidget);
+
+      await t.tap(_bell);
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentNotices);
+      expect(_row('student-row'), findsOneWidget);
+    });
+
+    testPhone('asks again when the app comes back to the front', (t) async {
+      var count = 3;
+      final app = _app(unread: () => count);
+      await app.pump(t);
+      final asked = app.requestsTo('GET', _unread).length;
+
+      count = 5;
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _unread).length, asked + 1);
+      expect(find.bySemanticsLabel('Notifications, 5 unread'), findsOneWidget);
+    });
+
+    testPhone('asks again when a notice is pushed while the app is open, and '
+        'not for a chat message, which is no notice', (t) async {
+      var count = 3;
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone: phone, unread: () => count);
+      await app.pump(t);
+      final asked = app.requestsTo('GET', _unread).length;
+
+      phone.arrive(
+        const PushNotice(
+          kind: 'chat_message',
+          address: '/messages/chat/c1',
+          channel: 'messages',
+          login: 'u1',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _unread).length, asked);
+
+      count = 4;
+      phone.arrive(
+        const PushNotice(kind: 'payout_paid', address: '/wallet', login: 'u1'),
+      );
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _unread).length, asked + 1);
+      expect(find.bySemanticsLabel('Notifications, 4 unread'), findsOneWidget);
+    });
+  });
+
+  group('the list', () {
+    testPhone('shows the server\'s rows newest first, each with its title, '
+        'when and words, unread ones marked by a dot and to screen readers', (
+      t,
+    ) async {
+      final app = _app();
+      await _openList(t, app);
+      final rows = (_notices()['notifications'] as List)
+          .cast<Map<String, dynamic>>();
+      final tops = [
+        for (final row in rows) t.getTopLeft(_row(row['id'] as String)).dy,
+      ];
+      expect(tops, [...tops]..sort());
+      for (final row in rows) {
+        final words = find.descendant(
+          of: _row(row['id'] as String),
+          matching: find.byType(Text),
+        );
+        expect(words.evaluate().map((e) => (e.widget as Text).data).toList(), [
+          row['title'],
+          row['when'],
+          row['body'],
+        ]);
+      }
+      // Three unread: the two coach rows at the top and the student row.
+      expect(_dots, findsNWidgets(3));
+      expect(
+        find.descendant(of: _row(rows[2]['id'] as String), matching: _dots),
+        findsNothing,
+      );
+      expect(find.bySemanticsLabel(RegExp('^Unread')), findsNWidgets(3));
+    });
+
+    testPhone('shows loading, then the rows', (t) async {
+      final app = _app();
+      await app.pump(t);
+      final answer = Completer<void>();
+      app.adapter.hold = answer.future;
+      await t.tap(_bell);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.bySemanticsLabel('Loading notifications'), findsOneWidget);
+
+      answer.complete();
+      app.adapter.hold = null;
+      await t.pumpAndSettle();
+      expect(find.bySemanticsLabel('Loading notifications'), findsNothing);
+      expect(_dots, findsNWidgets(3));
+    });
+
+    testPhone('says when it failed, and Try again reads it again', (t) async {
+      var fail = true;
+      final app = _app(
+        list: (_) => fail ? _failed() : jsonReply(200, _notices()),
+      );
+      await _openList(t, app);
+      expect(find.text("Couldn't load your notifications."), findsOneWidget);
+
+      fail = false;
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.text("Couldn't load your notifications."), findsNothing);
+      expect(_dots, findsNWidgets(3));
+    });
+
+    testPhone('with nothing in 90 days says so', (t) async {
+      final app = _app(
+        list: (_) => jsonReply(200, {
+          'notifications': <Object?>[],
+          'next_page': null,
+          'unread': 0,
+        }),
+      );
+      await _openList(t, app);
+      expect(find.text('No notifications in the last 90 days'), findsOneWidget);
+      expect(
+        find.text(
+          'Changes to your lessons, and anything waiting for your answer, '
+          'show here.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('shows the next page under the first with Show more', (t) async {
+      final app = TestApp(
+        token: 'tok',
+        fullScreenAsked: InMemoryTokenStore()..write('asked'),
+        overrides: [
+          pushPhoneProvider.overrideWithValue(FakePushPhone(asked: true)),
+        ],
+        reply: (o) => switch ((o.method, o.path)) {
+          ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+          ('GET', '/api/v1/coach/home') => jsonReply(
+            200,
+            readExample('coach_home'),
+          ),
+          ('GET', _list) when o.queryParameters['page'] == '2' => jsonReply(
+            200,
+            {
+              'notifications': [
+                {
+                  ...(_notices()['notifications'] as List).first
+                      as Map<String, dynamic>,
+                  'id': 'older',
+                  'title': 'An older one',
+                },
+              ],
+              'next_page': null,
+              'unread': 3,
+            },
+          ),
+          ('GET', _list) => jsonReply(200, {..._notices(), 'next_page': 2}),
+          _ => errorReply(404, 'not_found'),
+        },
+      );
+      await _openList(t, app);
+      await t.tap(find.text('Show more'));
+      await t.pumpAndSettle();
+      expect(find.text('An older one'), findsOneWidget);
+      expect(find.text('Show more'), findsNothing);
+    });
+
+    testPhone('a next page asked for before the list was read again is '
+        'dropped, not put under the newer list', (t) async {
+      // Page 2 answers only when told to, after the list was read again.
+      final second = Completer<void>();
+      Future<ResponseBody> page2() async {
+        await second.future;
+        return jsonReply(200, {
+          'notifications': [
+            {
+              ...(_notices()['notifications'] as List).first
+                  as Map<String, dynamic>,
+              'id': 'older',
+              'title': 'An older one',
+            },
+          ],
+          'next_page': null,
+          'unread': 3,
+        });
+      }
+
+      final app = _app(
+        list: (page) => page == '2'
+            ? page2()
+            : jsonReply(200, {..._notices(), 'next_page': 2}),
+      );
+      await _openList(t, app);
+      await t.tap(find.text('Show more'));
+      await t.pump();
+      // The app comes back to the front while page 2 is on its way, and the
+      // list is read again before page 2 answers.
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      second.complete();
+      await t.pumpAndSettle();
+
+      expect(
+        app
+            .requestsTo('GET', _list)
+            .where((o) => o.queryParameters['page'] == '2'),
+        hasLength(1),
+      );
+      expect(find.text('An older one'), findsNothing);
+      expect(find.text('Show more'), findsOneWidget);
+    });
+
+    testPhone('is read again when the app comes back to the front', (t) async {
+      final app = _app();
+      await _openList(t, app);
+      final asked = app.requestsTo('GET', _list).length;
+
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _list), hasLength(asked + 1));
+      expect(_dots, findsNWidgets(3));
+    });
+
+    testPhone('a row the server didn\'t mark read shows unread again, and the '
+        'bell asks for its number again', (t) async {
+      final app = _app(readFails: true);
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      final lists = app.requestsTo('GET', _list).length;
+      final bells = app.requestsTo('GET', _unread).length;
+
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+      expect(t.takeException(), isNull);
+      expect(app.requestsTo('GET', _list), hasLength(lists + 1));
+      expect(app.requestsTo('GET', _unread), hasLength(bells + 1));
+
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.descendant(of: _row(id), matching: _dots), findsOneWidget);
+      expect(_dots, findsNWidgets(3));
+      expect(app.container.read(unreadNoticesProvider), 3);
+    });
+
+    testPhone('a row of the side in use opens its screen over the list, is '
+        'marked read, and the bell takes the server\'s new number', (t) async {
+      final app = _app();
+      await _openList(t, app);
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+      expect(app.requestsTo('POST', '$_list/$id/read'), hasLength(1));
+
+      // Back returns to the list, where the row shows read.
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.notices);
+      expect(find.descendant(of: _row(id), matching: _dots), findsNothing);
+      expect(_dots, findsNWidgets(2));
+      expect(app.container.read(unreadNoticesProvider), 2);
+
+      // A read row opens again without telling the server twice.
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '$_list/$id/read'), hasLength(1));
+    });
+
+    testPhone('a row of the other side switches side first, then opens it', (
+      t,
+    ) async {
+      final app = _app(sides: const ['coach', 'student']);
+      await _openList(t, app);
+      expect(_side(app), Side.coach);
+
+      await t.tap(_row('student-row'));
+      await t.pumpAndSettle();
+      expect(_side(app), Side.student);
+      expect(_at(app), Routes.studentLesson(_studentLesson));
+      expect(app.requestsTo('POST', '$_list/student-row/read'), hasLength(1));
+    });
+
+    testPhone('works in the browser, which has no push', (t) async {
+      final app = _app(web: true);
+      await _openList(t, app);
+      expect(_dots, findsNWidgets(3));
+      final id = (_notices()['notifications'] as List)[1]['id'] as String;
+      await t.tap(_row(id));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+    });
+  });
+
+  testWidgets('at twice the text size the coach header, with the greeting '
+      'under the bell, and the list still fit, and the bell is 48 square', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+
+    // A new coach's Home, so only the header and the empty cards show: the
+    // money band's and the lesson cards' own fit at 2x is not this piece's.
+    final home = readExample('coach_home')! as Map<String, dynamic>;
+    final coach = _app(
+      home: {
+        ...home,
+        'today': {
+          ...home['today'] as Map<String, dynamic>,
+          'lessons': <Object?>[],
+          'group_classes': <Object?>[],
+          'next_lesson': null,
+          'next_class': null,
+        },
+        'students': null,
+        'money': {
+          ...home['money'] as Map<String, dynamic>,
+          'wallet_cents': 0,
+          'pending_cents': 0,
+        },
+        'month': {
+          ...home['month'] as Map<String, dynamic>,
+          'earned_cents': null,
+        },
+      },
+    );
+    await coach.pump(t);
+    expect(t.takeException(), isNull);
+    expect(t.getSize(_bell), const Size(48, 48));
+    final greeting = find.textContaining('Daniel');
+    expect(t.getTopLeft(greeting).dy, greaterThan(t.getBottomLeft(_bell).dy));
+    await t.tap(_bell);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(_dots, findsWidgets);
+  });
+
+  testWidgets('at twice the text size the student Home still fits', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final student = _app(sides: const ['student']);
+    await student.pump(t);
+    expect(t.takeException(), isNull);
+    expect(_bell, findsOneWidget);
+  });
+}

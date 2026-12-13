@@ -10,8 +10,9 @@ module Push
   #                    opens (WebAddress: the test site's own address until cutover). The app opens it
   #                    through mobile/lib/app/web_links.dart, or hands it to the browser.
   #
-  # Every kind has words but one: lesson_cancelled_account_off is never pushed, because the spec keeps
-  # it to the app ("Accounts that are switched off"). This file has the words for what waits on an
+  # Every kind is pushed but one: lesson_cancelled_account_off, because the spec keeps it to the app
+  # ("Accounts that are switched off"). It has words all the same, for the list of notices (piece 12,
+  # NoticeList), which shows every kind with these words. This file has the words for what waits on an
   # answer, the urgent kinds and the rain notice (piece 3); the rest are in words/, by family (piece 5a).
   # A kind whose lesson, class or report is gone by the time the words are built gives nil: nothing to push.
   #
@@ -60,7 +61,7 @@ module Push
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
-                    student_holiday_set student_holiday_changed student_holiday_removed].freeze
+                    student_holiday_set student_holiday_changed student_holiday_removed lesson_cancelled_account_off].freeze
     # Told to the coach and the family alike, and about no one lesson: the coach's own says to_coach.
     STUDENT_HOLIDAYS = %w[student_holiday_set student_holiday_changed student_holiday_removed].freeze
 
@@ -100,6 +101,9 @@ module Push
       Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request))
     end
 
+    # "coach" or "student": the side of the app the notice is for, as its address is.
+    def side = coach? ? "coach" : "student"
+
     private
 
     # Whether a coach's first notice rings, judged at the moment it was recorded: not while the coach has
@@ -135,15 +139,23 @@ module Push
       "other"
     end
 
-    # Whether the notice is the coach's, not the student's or parent's.
+    # Whether the notice is the coach's, not the student's or parent's: the side Notify recorded, or for
+    # a row from before that, worked out from what the notice is about.
     def coach?
       return @coach if defined?(@coach)
 
       sides = Words.sides(@kind)
-      @coach = if sides.one? then sides.first == :coach
+      @coach = if @notification.side then @notification.side == "coach"
+      elsif sides.one? then sides.first == :coach
       elsif STUDENT_HOLIDAYS.include?(@kind) then @data["to_coach"] == true
-      else coach_profile.present? && coach_profile.user_id == @notification.user_id
+      elsif coach_profile then coach_profile.user_id == @notification.user_id
+      else only_a_coach?
       end
+    end
+
+    # An older row whose lesson or series is gone: the coach's when the person has no student side.
+    def only_a_coach?
+      user.coach_profile.present? && !user.learners.exists? && !user.guardian_links.exists?
     end
 
     def user = @notification.user
