@@ -139,10 +139,13 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
     Import::V1::Quiet.during do
       assert_raises(Import::V1::Quiet::Reached) { PhoneCalendars.turn_on(sign_in, phone_id: PHONE, replace: true) }
       assert_raises(Import::V1::Quiet::Reached) { PhoneCalendars.busy(sign_in, phone_id: PHONE, spans: spans, now: now) }
+      synced = assert_raises(Import::V1::Quiet::Reached) { PhoneCalendars.sync(sign_in, phone_id: PHONE, calendar_found: false, events: [], now: now) }
+      assert_includes synced.message, "HiCoach calendar", "refused before anything is read"
       assert_raises(Import::V1::Quiet::Reached) { PhoneCalendars.turn_off(users(:new_coach)) }
     end
 
     connection = users(:new_coach).calendar_connections.sole
-    assert_equal [ nil, [] ], [ connection.busy_read_at, times(connection) ]
+    assert_equal [ nil, [], nil ], [ connection.busy_read_at, times(connection), connection.hicoach_calendar_id ]
+    assert_empty connection.calendar_events
   end
 end

@@ -38,6 +38,7 @@ Rails.application.routes.draw do
       # Apple Calendar on the iPhone (PhoneCalendars), for coaches and students alike.
       put "calendar/phone", to: "calendar_phones#update", format: false
       put "calendar/phone/busy", to: "calendar_phones#busy", format: false
+      post "calendar/phone/sync", to: "calendar_phones#sync", format: false
       delete "calendar/phone", to: "calendar_phones#destroy", format: false
       # The list of notices and the bell's number (slice 8, piece 12).
       resources :notifications, only: :index, format: false do

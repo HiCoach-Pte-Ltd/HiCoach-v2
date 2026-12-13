@@ -251,7 +251,7 @@ Left as they are, each for its reason:
 | --- | --- |
 | `users.google_uid`, `apple_uid`, `v1_google_uid`, `v1_apple_uid` | An id Google or Apple gives at sign-in. Nothing can be sent to it, and a rehearsal checks that a moved login is found by it. |
 | `card_payments.intent_id`, `class_months.intent_id`, `package_purchases.intent_id`, `card_refunds.airwallex_id`, `card_disputes.airwallex_id`, `payouts.airwallex_id` | The record of a past payment, refund, dispute or payout at Airwallex. It is not a way to start a new one, and v1 took its payments elsewhere, so the import writes none. |
-| `calendar_events.google_event_id`, `written` | An event v2 wrote into a calendar. Without the connection's keys, which are emptied, v2 cannot open it. |
+| `calendar_events.google_event_id`, `written` | An event v2 wrote into a calendar. Without the connection's keys, which are emptied, v2 cannot open it at Google; an iPhone's is known by a key v2 made, which reaches nobody. |
 | `allowlisted_jwts.jti` | A sign-in v2 gave out itself. |
 | `places.google_place_id`, `address` | A place on Google Maps: a court, or where a coach sets out from. Nothing is sent to a street address. |
 | `push_messages.push_device_id`, `address` | A push v2 tried to send: the phone's row, whose token is replaced, and the app screen the push opens. The import writes none. |

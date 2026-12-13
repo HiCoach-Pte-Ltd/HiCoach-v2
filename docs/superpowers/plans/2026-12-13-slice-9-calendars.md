@@ -474,3 +474,28 @@ cutover's plan.
   neither calendar and turns one on again. The try on the test site through the API (as Daniel and Lisa) is not
   run: this session can't reach the test site. It replaces the two sample Google connections; load the sample
   world again afterwards if they are wanted back.
+- 13 Dec 2026: piece 1 merged in #387 and tried on the test site, through the API as Daniel and Lisa. Daniel's
+  turn-on without `replace` got `409 calendar_other_on` (his sample Google connection); with `replace` it got
+  `200`, and the same again was `200`. His one busy hour (Tue 15 Dec, 5:00 to 6:00 pm) showed in Schedule's
+  `busy` and made that start not free on Lisa's booking page; a bad span got `422`. Lisa's busy hour showed as
+  busy for her and still free. Lisa sending to Daniel's phone got `404`. Turning off gave `204`, then `404`, and
+  Daniel's hour was free again after. Signed out got `401`. The booking page's busy line still says "your Google
+  Calendar"; that is piece 3. The sample Google connections of Daniel and Lisa were replaced by the trial.
+- Piece 2, what the iPhone's HiCoach calendar holds (server): built 13 Dec 2026, in review.
+  `POST /api/v1/calendar/phone/sync` (`PhoneCalendars.sync`, `Api::V1::CalendarPhonesController#sync`). The rules
+  are `GoogleCalendar::WriteLessons`, which now takes its client: `PhoneCalendars::Phone` stands in for Google's,
+  answering with the events the phone sent and turning inserts, updates, deletes and a new calendar into `put`,
+  `remove` and `make_calendar`. An iPhone's connection has no token, so `WriteLessons` asks `Access` only for
+  Google's. The key is made from the connection and the lesson or class (32 hex characters), so the same request
+  twice gets the same answer, also for a calendar made again; `CalendarEvent#google_event_id` holds it. Migration
+  `20261213230000` adds `calendar_events.unseen`: an event told to the phone and not yet seen there as written is
+  shown to `WriteLessons` as written and put again, so a phone that stopped half-way gets no notice and no
+  student deletion. `put` is in time order. Up to 2,000 events; a title, place or notes over 1,000, 1,000 or
+  10,000 characters is cut (so it counts as changed), not refused, so one odd edit doesn't leave the phone stuck;
+  the logs hide `events`. `make_calendar: true` means the phone deletes any HiCoach calendar it has and makes a new
+  one, so events of an earlier connection don't stay behind. Choices 4 (the server's part: made again with every
+  event) and 5 are in the spec under "Slice 9's choices". Left as it is: a first sync whose answer is lost while
+  the phone already had an old HiCoach calendar (`calendar_found: true`) answers `make_calendar: false` the second
+  time, so events of an earlier connection can stay in it; an event the person changes on the phone after HiCoach
+  wrote it but before the next sync is written again as HiCoach had it, without a notice (for a student too,
+  once). The try on the test site is not run.
