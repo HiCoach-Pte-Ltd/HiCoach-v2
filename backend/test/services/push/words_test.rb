@@ -286,6 +286,8 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(daniel, "calendar_event_restored", lesson: today, data: put_back))
     assert_equal "/my/lessons/#{today.id}", words(marcus, "calendar_event_restored", lesson: today, data: put_back).address
     assert_nil words(daniel, "calendar_event_restored", data: put_back.merge(record_type: "GroupClass", record_id: SecureRandom.uuid)), "class gone"
+    assert_equal "Back in your Google Calendar", words(daniel, "calendar_event_restored", lesson: today, data: put_back.merge(calendar: "google")).title
+    assert_equal "Back in your Apple Calendar", words(daniel, "calendar_event_restored", lesson: today, data: put_back.merge(calendar: "iphone")).title
   end
 
   test "group classes: the coach hears who joined or left, the family that a class or a place is cancelled" do

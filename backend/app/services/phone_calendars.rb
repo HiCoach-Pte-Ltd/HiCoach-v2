@@ -158,7 +158,7 @@ module PhoneCalendars
     end
   end
 
-  # { key => GoogleCalendar::Event } from what the phone sent, or refused as a whole when its shape is
+  # { key => Phone::Event } from what the phone sent, or refused as a whole when its shape is
   # wrong.
   # shortcut: two events with one key (copied on the phone): the last is compared and the other left
   # alone; have the answer remove copies if iPhones turn out to copy HiCoach's events.
@@ -178,8 +178,8 @@ module PhoneCalendars
       starts_at, ends_at = event.values_at("starts_at", "ends_at").map { time(_1) }
       refuse "starts_at and ends_at are ISO 8601 times." unless starts_at && ends_at
 
-      [ texts["key"], GoogleCalendar::Event.new(id: texts["key"], status: "confirmed", summary: texts["title"], location: texts["location"],
-                                                description: texts["notes"], starts_at: starts_at, ends_at: ends_at) ]
+      [ texts["key"], Phone::Event.from_phone(id: texts["key"], status: "confirmed", summary: texts["title"], location: texts["location"],
+                                              description: texts["notes"], starts_at: starts_at, ends_at: ends_at) ]
     end
   end
 

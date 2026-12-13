@@ -222,6 +222,10 @@ coach and "Lisa" the sample parent, as on the test site.
      tapped. One run at a time. A failed run waits for the next.
    - Busy spans: only start and end, from events in the ticked calendars that aren't marked free, aren't all-day
      and aren't declined, never from the HiCoach calendar; touching spans merged. Nothing else leaves the phone.
+   - Syncing the HiCoach calendar (piece 2's `POST /api/v1/calendar/phone/sync`): after applying an answer that had
+     anything in `put`, the app syncs again at once, sending back what it wrote, so the server sees the events as
+     written within seconds; until then a deletion or change on the phone is put back without a notice. On
+     `make_calendar` it deletes every HiCoach calendar it finds before making the new one.
    - Signing out takes the HiCoach calendar off the phone. The phone remembers that Apple Calendar was on for this
      person, so the same person signing in again on it is put back on without asking.
    - Tests with `FakePhoneCalendar` and a fake API: what is sent and when; the server's answer applied; a refused
@@ -499,3 +503,10 @@ cutover's plan.
   time, so events of an earlier connection can stay in it; an event the person changes on the phone after HiCoach
   wrote it but before the next sync is written again as HiCoach had it, without a notice (for a student too,
   once). The try on the test site is not run.
+  After review (13 Dec 2026): a lesson cancelled before the phone had written it came back in both `put` and
+  `remove` (the answer read the rows `WriteLessons` had already loaded); the rows are now read again and a key in
+  `remove` is never put. The app syncs a second time right after writing an answer with `put` entries (piece 4's
+  notes), so the gap in which a deletion is put back silently is seconds. The phone's title, place and notes are
+  compared with line endings made the same and trailing spaces left out; Google's comparison is unchanged. The
+  put-back notice says "Back in your Apple Calendar" for an iPhone (`data.calendar`), and older notices without it
+  stay Google's.

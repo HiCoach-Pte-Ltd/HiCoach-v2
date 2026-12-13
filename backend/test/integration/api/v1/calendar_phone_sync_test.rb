@@ -185,6 +185,88 @@ class Api::V1::CalendarPhoneSyncTest < ActionDispatch::IntegrationTest
     assert_not connection_of(:lisa).calendar_events.exists?(written: GoogleCalendar::WriteLessons::DELETED)
   end
 
+  test "a lesson cancelled before the phone wrote it is only removed, never put again" do
+    token = on_iphone(:daniel)
+    sync(token, found: false)
+    alex = key_of(apply({}), "[HiCoach] Tennis Lesson with Alex")
+    lessons(:alex_next_sunday).update!(status: "cancelled")
+
+    sync(token, events: [])
+
+    assert_equal [ alex ], body["remove"]
+    assert_not_includes body["put"].pluck("key"), alex
+    assert_not connection_of(:daniel).calendar_events.exists?(record_id: lessons(:alex_next_sunday).id)
+  end
+
+  test "two syncs in a row, the second sending back what was put, clear unseen; a later deletion is then put back with a notice" do
+    token = on_iphone(:daniel)
+    sync(token, found: false)
+    assert connection_of(:daniel).calendar_events.all?(&:unseen)
+    held = apply({})
+    sync(token, events: held.values)
+    assert_equal nothing_to_do, body
+    assert_not connection_of(:daniel).calendar_events.exists?(unseen: true)
+
+    marcus = held.values.find { _1["title"] == "[HiCoach] Tennis Lesson with Marcus" }
+    sync(token, events: held.except(marcus["key"]).values)
+    assert_equal [ marcus ], body["put"]
+    assert_equal 1, notices(:daniel).count
+  end
+
+  test "turned off and on again, a sync with the old calendar makes a new one with every lesson, and takes no old key away" do
+    token = on_iphone(:daniel)
+    held = synced(token)
+    delete "/api/v1/calendar/phone", headers: bearer(token)
+    token = on_iphone(:daniel)
+
+    sync(token, events: held.values)
+
+    assert_equal true, body["make_calendar"]
+    assert_equal held.values.pluck("title").sort, body["put"].pluck("title").sort
+    assert_empty body["put"].pluck("key") & held.keys
+    assert_empty body["remove"]
+    assert_empty notices(:daniel)
+  end
+
+  test "text the iPhone gives back with other line endings or a trailing newline is as HiCoach wrote it" do
+    token = on_iphone(:daniel)
+    held = synced(token)
+    marcus = held.fetch(key_of(held, "[HiCoach] Tennis Lesson with Marcus"))
+    tidied = marcus.merge("notes" => "#{marcus['notes'].gsub("\n", "\r\n")}\n", "title" => "#{marcus['title']}  ")
+
+    sync(token, events: held.merge(marcus["key"] => tidied).values)
+
+    assert_equal nothing_to_do, body
+    assert_empty notices(:daniel)
+  end
+
+  test "the notice says Apple Calendar for an iPhone" do
+    token = on_iphone(:daniel)
+    held = synced(token)
+    sync(token, events: held.except(key_of(held, "[HiCoach] Tennis Lesson with Marcus")).values)
+
+    notice = notices(:daniel).sole
+    assert_equal "iphone", notice.data["calendar"]
+    assert_equal "Back in your Apple Calendar", Push::Words.new(notice).message.title
+    travel_to(now) { get "/api/v1/notifications", headers: bearer(token) }
+    listed = body["notifications"].find { _1["id"] == notice.id }
+    assert_equal [ "Back in your Apple Calendar", "Lessons can only be cancelled in HiCoach. We've put Tennis Lesson with Marcus back in your calendar." ],
+                 listed.values_at("title", "body")
+  end
+
+  test "Lisa sending Daniel's phone_id from her own sign-in is not found, and Daniel's calendar is as it was" do
+    daniel = on_iphone(:daniel)
+    synced(daniel)
+    before = connection_of(:daniel).calendar_events.order(:google_event_id).pluck(:google_event_id, :written, :unseen)
+    lisa = sign_in(:lisa)
+
+    sync(lisa, found: false)
+
+    assert_equal [ 404, "not_found" ], [ response.status, body.dig("error", "code") ]
+    assert_equal before, connection_of(:daniel).calendar_events.order(:google_event_id).pluck(:google_event_id, :written, :unseen)
+    assert_equal PhoneCalendars::Phone::CALENDAR, connection_of(:daniel).hicoach_calendar_id
+  end
+
   test "the calendar deleted on the iPhone is made again with every event, and nobody is told" do
     token = on_iphone(:daniel)
     held = synced(token)

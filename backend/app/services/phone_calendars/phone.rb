@@ -8,17 +8,33 @@ module PhoneCalendars
   #
   # An event HiCoach told the phone to write but hasn't seen there as written (its row is unseen) is
   # shown to WriteLessons as written, and put again in the answer: a phone that failed half-way is
-  # never taken for a coach who deleted or moved an event, nor for a student who deleted one.
+  # never taken for a coach who deleted or moved an event, nor for a student who deleted one. The app
+  # syncs again as soon as it has written an answer with events in put, which clears unseen.
+  # shortcut: an event the person deletes or changes in the seconds between those two syncs is put
+  # back as HiCoach wrote it, with no notice; keep the second sync right after the first.
   class Phone
     # The connection's hicoach_calendar_id: the phone has one HiCoach calendar.
     CALENDAR = "iphone".freeze
 
-    # events: { key => GoogleCalendar::Event } as the phone sent them.
+    # An event as the phone sent it. Apple's Calendar may give text back with other line endings or
+    # trailing spaces, so its words are compared with those tidied, on both sides; Google's
+    # comparison is unchanged.
+    class Event < GoogleCalendar::Event
+      TEXTS = %w[summary location description].freeze
+
+      def self.tidy(text) = text&.gsub(/\r\n?/, "\n")&.rstrip
+
+      def self.from_phone(**fields) = new(**fields.merge(TEXTS.to_h { [ _1.to_sym, tidy(fields[_1.to_sym]) ] }))
+
+      def same_as?(written) = super(written.merge(TEXTS.to_h { [ _1, self.class.tidy(written[_1]) ] }))
+    end
+
+    # events: { key => Event } as the phone sent them.
     def initialize(connection, calendar_found:, events:)
       @connection = connection
       @calendar = calendar_found
       @make_calendar = false
-      @unseen = connection.calendar_events.where(unseen: true).to_h { [ _1.google_event_id, _1.written ] }
+      @unseen = rows.where(unseen: true).to_h { [ _1.google_event_id, _1.written ] }
       @retry = @unseen.reject { |key, written| events[key]&.same_as?(written) }.keys
       @shown = events.merge(@retry.to_h { [ _1, event_from(_1, @unseen[_1]) ] })
       @put = {}
@@ -71,16 +87,20 @@ module PhoneCalendars
 
     # What the phone writes, with the unseen events it still hasn't got, for the connection's events
     # as WriteLessons left them. Each event put is unseen until a sync shows it on the phone as written.
+    # The rows are read again: WriteLessons has its own copies, and destroys the ones it takes away.
     def answer
-      rows = @connection.calendar_events.pluck(:google_event_id, :written).to_h
-      @retry.each { @put[_1] ||= rows[_1] if rows.key?(_1) }
-      @connection.calendar_events.update_all(unseen: false)
-      @connection.calendar_events.where(google_event_id: @put.keys).update_all(unseen: true)
+      written = rows.pluck(:google_event_id, :written).to_h
+      @retry.each { @put[_1] ||= written[_1] if written.key?(_1) }
+      @put.except!(*@remove)
+      rows.update_all(unseen: false)
+      rows.where(google_event_id: @put.keys).update_all(unseen: true)
       put = @put.sort_by { |key, written| [ written["starts_at"], key ] }.map { |key, written| entry(key, written) }
       { make_calendar: @make_calendar, put: put, remove: @remove.uniq.sort }
     end
 
     private
+
+    def rows = CalendarEvent.where(calendar_connection: @connection)
 
     def gone! = (raise GoogleCalendar::CalendarGone, "no HiCoach calendar on the iPhone" unless @calendar)
 

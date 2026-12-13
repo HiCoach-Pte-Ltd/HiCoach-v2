@@ -116,7 +116,8 @@ module GoogleCalendar
       end
       Notify.record(user: @connection.user, kind: "calendar_event_restored",
                     lesson: draft.group_class? ? nil : Lesson.find_by(id: draft.key.last),
-                    data: { title: draft.title, deleted: deleted, line: line, record_type: draft.key.first, record_id: draft.key.last })
+                    data: { title: draft.title, deleted: deleted, line: line, record_type: draft.key.first, record_id: draft.key.last,
+                            calendar: @connection.provider })
     end
   end
 end
