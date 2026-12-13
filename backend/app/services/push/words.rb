@@ -16,7 +16,11 @@ module Push
   # A kind whose lesson, class or report is gone by the time the words are built gives nil: nothing to push.
   #
   # Alarm: a coach's request or report (and the daily briefing, whose words are Reminders::Briefing's).
-  # Everything else, and anything a student is sent, is an ordinary notice.
+  # Everything else, and anything a student is sent, is an ordinary notice. A request's first notice
+  # comes without the alarm between 10 pm and 8 am, unless the lesson starts within 3 hours, and while
+  # the coach has snoozed (spec, "Slice 8's choices", At night and Snooze); the alarm then comes with
+  # the next reminder. It is the server that decides: on Android an alarm goes as a data-only message
+  # the app shows full-screen (Push::Fcm).
   #
   # Channel: the Android notice channel the push shows in (the app makes the four at start,
   # mobile/lib/core/push/push_phone.dart), so a person can quiet one kind on the phone; the app also
@@ -37,6 +41,10 @@ module Push
     NEVER = %w[lesson_cancelled_account_off].freeze
     COACH_ALARMS = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
                       lesson_hold_lost].freeze
+    # The reminder kind (Reminders::Thing) of each coach alarm, for the night rule.
+    REMINDER_KINDS = { "booking_requested" => "booking", "series_requested" => "series", "reschedule_requested" => "reschedule",
+                       "student_weather_reported" => "weather", "no_show_reported" => "no_show",
+                       "lesson_hold_lost" => "lost_hold" }.freeze
     URGENT = (Emails::Urgent::KINDS + Emails::UrgentClass::KINDS + Emails::Urgent::PACKAGE_KINDS).freeze
     # Not alarms, but each asks this person for an answer.
     ANSWER = %w[lesson_disagreed reschedule_proposed].freeze
@@ -87,14 +95,42 @@ module Push
       return unless words
 
       title, body, address = words
-      alarm = coach? && COACH_ALARMS.include?(@kind)
-      Message.new(kind: @kind, title: title, body: body, address: address, alarm: alarm, channel: channel(alarm))
+      request = coach? && COACH_ALARMS.include?(@kind)
+      # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
+      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request))
     end
 
     private
 
-    def channel(alarm)
-      return "requests" if alarm || ANSWER.include?(@kind) || (URGENT.include?(@kind) && !coach?)
+    # Whether a coach's first notice rings, judged at the moment it was recorded: not while the coach has
+    # snoozed, and at night only when a reminder could go then too (Reminders::Schedule.allowed?): in the
+    # last 3 hours before the lesson, or for a weather report, whose reminders come every 10 minutes at
+    # any hour. A no-show report has no lesson ahead, so it never rings at night.
+    def ring?
+      asked = @notification.created_at
+      snoozed = coach_profile.requests_snoozed_until
+      return false if snoozed && snoozed > asked
+
+      thing = Reminders::Thing.new(kind: REMINDER_KINDS.fetch(@kind), record: nil, user_id: @notification.user_id,
+                                   made_at: asked, lesson_at: lesson_at(asked), stop_at: nil)
+      Reminders::Schedule.allowed?(thing, asked)
+    end
+
+    # When the lesson a coach's request is about starts, as Reminders::Waiting counts it: a booking's
+    # soonest offered time still ahead, a weekly request's first lesson, a request to move's lesson or
+    # new time, whichever is sooner. nil for a no-show report.
+    def lesson_at(asked)
+      case @kind
+      when "booking_requested" then @lesson.times.map(&:starts_at).select { _1 > asked }.min || @lesson.starts_at
+      when "series_requested" then series.first_starts_at
+      when "reschedule_requested" then [ @lesson.starts_at, at("starts_at") ].min
+      when "no_show_reported" then nil
+      else @lesson.starts_at
+      end
+    end
+
+    def channel(request)
+      return "requests" if request || ANSWER.include?(@kind) || (URGENT.include?(@kind) && !coach?)
 
       "other"
     end

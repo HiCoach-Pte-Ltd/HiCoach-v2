@@ -3,6 +3,14 @@
     <!-- Android 13 and later ask before showing notifications (push, slice 8).
          firebase_messaging declares it too; kept here so it is visible. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- The coach's alarm opens over the lock screen as a full-screen notice
+         (slice 8, piece 8). On Android 14 and later it is off for apps that
+         aren't calling or alarm apps until the coach allows it, which the app
+         asks once; Google Play wants the use declared in the Play Console.
+         MainActivity shows over the lock screen and turns the screen on only
+         when the alarm opens it, not in the manifest, so the app never shows
+         over the lock screen otherwise. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <application
         android:label="hi_coach"
         android:name="${applicationName}"

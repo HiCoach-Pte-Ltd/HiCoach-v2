@@ -6,6 +6,7 @@ import 'package:hi_coach/core/push/push_phone.dart';
 /// Firebase starts, with [currentToken], that has never asked about
 /// notifications unless [asked], started by a tap on [openedBy] when given.
 /// Counts what the app asks of it; [arrive] and [tap] are pushes coming in.
+/// It allows full-screen notices unless [fullScreen] is false.
 class FakePushPhone implements PushPhone {
   FakePushPhone({
     this.currentToken = 'push-token-1',
@@ -14,7 +15,28 @@ class FakePushPhone implements PushPhone {
     this.allowsWhenAsked = true,
     this.platform = 'android',
     this.openedBy,
+    this.fullScreen = true,
+    this.allowsFullScreenWhenAsked = true,
   });
+
+  /// Whether Android lets the app show full-screen notices: always below
+  /// Android 14; set false for a phone on 14 or later that hasn't allowed it.
+  bool fullScreen;
+
+  /// What the person picks in the phone's full-screen setting.
+  final bool allowsFullScreenWhenAsked;
+
+  /// How many times the app opened the phone's full-screen setting.
+  int fullScreenAsks = 0;
+
+  @override
+  Future<bool> fullScreenAllowed() async => fullScreen;
+
+  @override
+  Future<void> askFullScreen() async {
+    fullScreenAsks++;
+    fullScreen = allowsFullScreenWhenAsked;
+  }
 
   @override
   final String platform;
@@ -74,8 +96,11 @@ class FakePushPhone implements PushPhone {
   Future<void> start() async => starts++;
 
   @override
-  Future<PhonePermission> permission() async =>
-      PhonePermission(asked: asked, notifications: notifications);
+  Future<PhonePermission> permission() async => PhonePermission(
+    asked: asked,
+    notifications: notifications,
+    alarm: notifications && fullScreen,
+  );
 
   @override
   Future<PhonePermission> ask() async {

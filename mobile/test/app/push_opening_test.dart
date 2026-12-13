@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' show Size;
 
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
@@ -8,6 +9,8 @@ import 'package:hi_coach/app/push_opening.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/core/push/firebase_push_phone.dart'
+    show noticeFromPayload;
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:material_ui/material_ui.dart' show SnackBar;
@@ -581,6 +584,57 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       expect(_at(app), Routes.home);
+    });
+  });
+
+  group("the coach's alarm, data-only on Android (slice 8, piece 8)", () {
+    /// A booking request as Push::Fcm sends it to an Android phone.
+    const data = <String, dynamic>{
+      'kind': 'booking_requested',
+      'address': '/schedule?show=requests',
+      'alarm': 'true',
+      'channel': 'requests',
+      'user': 'u1',
+      'title': 'Booking request',
+      'body': 'Marcus Tan asked for a lesson on Sat 19 Dec, 9:00 am.',
+    };
+
+    /// The app's own notice for it, as a tap hands it back.
+    PushNotice tapped() => noticeFromPayload(
+      jsonEncode(localNoticeFor(data, shownByPhone: false)!.data),
+    )!;
+
+    testPhone('in front it shows nothing and reads the requests and the '
+        'pop-up again', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      final requests = _asked(app, '/api/v1/coach/requests');
+
+      phone.arrive(PushNotice.fromData(data)!);
+      await t.pumpAndSettle();
+      expect(_asked(app, '/api/v1/coach/requests'), requests + 1);
+      expect(_at(app), Routes.home);
+      expect(find.text('Booking request'), findsNothing);
+    });
+
+    testPhone('a tap on its notice opens the requests', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+
+      phone.tap(tapped());
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.scheduleRequests);
+    });
+
+    testPhone('opening the app from closed (a tap, or full-screen over the '
+        'lock screen) opens the requests once', (t) async {
+      final phone = FakePushPhone(asked: true, openedBy: tapped());
+      final app = _app(phone);
+      await app.pump(t);
+      expect(_at(app), Routes.scheduleRequests);
+      expect(phone.openingReads, 1);
     });
   });
 

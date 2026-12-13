@@ -1,8 +1,83 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' show DartPluginRegistrant;
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'push_phone.dart';
+
+/// The notice icon: the launcher icon, as Firebase's own notices use.
+const _icon = '@mipmap/ic_launcher';
+
+/// Asks Android whether full-screen notices are allowed (MainActivity.kt):
+/// flutter_local_notifications 22 can only open the setting, not read it.
+const _alarmChannel = MethodChannel('com.app.hiCoach/alarm');
+
+/// A push that reaches the phone while the app is in the background or
+/// closed, on Android (registered in [FirebasePushPhone.start]). Firebase
+/// runs it on an isolate of its own. A data-only push (the server's alarms,
+/// `Push::Fcm`) is shown here as the app's own notice, full-screen over the
+/// lock screen; a push with a notification the phone has shown already.
+@pragma('vm:entry-point')
+Future<void> showPushInBackground(RemoteMessage message) async {
+  final notice = localNoticeFor(
+    message.data,
+    shownByPhone: message.notification != null,
+  );
+  if (notice == null) return;
+  // This isolate didn't run main(): the plugins' Dart halves register here.
+  DartPluginRegistrant.ensureInitialized();
+  final plugin = FlutterLocalNotificationsPlugin();
+  await plugin.initialize(
+    settings: const InitializationSettings(
+      android: AndroidInitializationSettings(_icon),
+    ),
+  );
+  await plugin.show(
+    // Each alarm its own notice, as each ordinary push is.
+    id: DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
+    title: notice.title,
+    body: notice.body,
+    notificationDetails: NotificationDetails(
+      android: androidDetailsFor(notice),
+    ),
+    payload: jsonEncode(notice.data),
+  );
+}
+
+/// How Android shows [notice]: in its channel, made as the app makes it
+/// (`makeChannels`) when it isn't there yet, with the phone's notification
+/// sound (no sound named, never the alarm sound), so silent mode silences
+/// it. An alarm is a full-screen notice of the alarm category.
+AndroidNotificationDetails androidDetailsFor(LocalNotice notice) {
+  final channel = noticeChannels.firstWhere(
+    (c) => c.id == notice.channel,
+    orElse: () => noticeChannels.last,
+  );
+  final loud = channel.loud || notice.fullScreen;
+  return AndroidNotificationDetails(
+    channel.id,
+    channel.name,
+    importance: loud ? Importance.high : Importance.defaultImportance,
+    priority: loud ? Priority.high : Priority.defaultPriority,
+    fullScreenIntent: notice.fullScreen,
+    category: notice.fullScreen ? AndroidNotificationCategory.alarm : null,
+  );
+}
+
+/// The push a tapped notice of the app's own was made from.
+PushNotice? noticeFromPayload(String? payload) {
+  if (payload == null) return null;
+  try {
+    final data = jsonDecode(payload);
+    return data is Map<String, dynamic> ? PushNotice.fromData(data) : null;
+  } on FormatException {
+    return null;
+  }
+}
 
 /// Firebase Cloud Messaging. The token is never logged or shown.
 class FirebasePushPhone implements PushPhone {
@@ -15,9 +90,25 @@ class FirebasePushPhone implements PushPhone {
 
   FirebaseMessaging get _messaging => FirebaseMessaging.instance;
 
+  bool get _android => platform == 'android';
+
+  /// Taps on a notice: Firebase's own, and on Android the app's own alarms
+  /// (a tap, or the full-screen notice opening the app while it runs).
+  final _taps = StreamController<PushNotice>.broadcast();
+
+  AndroidFlutterLocalNotificationsPlugin? get _local =>
+      FlutterLocalNotificationsPlugin()
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
+
   @override
   Future<void> start() async {
     await Firebase.initializeApp(options: _options);
+    FirebaseMessaging.onMessageOpenedApp.listen(
+      (m) => _tapped(PushNotice.fromData(m.data)),
+      onError: (Object _) {},
+    );
     // With the app in front the app loads again what a push is about, and
     // the phone shows no notice. This is iOS's default, set here so it
     // stays so; Android shows none in front anyway.
@@ -32,6 +123,24 @@ class FirebasePushPhone implements PushPhone {
         // Firebase started; iOS's default is the same.
       }
     }
+    if (_android) {
+      // Only on Android: on an iPhone the plugin would take Firebase's
+      // place in handling notices.
+      try {
+        FirebaseMessaging.onBackgroundMessage(showPushInBackground);
+        await _local?.initialize(
+          settings: const AndroidInitializationSettings(_icon),
+          onDidReceiveNotificationResponse: (r) =>
+              _tapped(noticeFromPayload(r.payload)),
+        );
+      } on Object {
+        // Alarms can't show until the next start; the rest still come.
+      }
+    }
+  }
+
+  void _tapped(PushNotice? notice) {
+    if (notice != null) _taps.add(notice);
   }
 
   @override
@@ -42,7 +151,7 @@ class FirebasePushPhone implements PushPhone {
   Future<PhonePermission> ask() async =>
       _read(await _messaging.requestPermission());
 
-  PhonePermission _read(NotificationSettings settings) {
+  Future<PhonePermission> _read(NotificationSettings settings) async {
     final status = settings.authorizationStatus;
     final notifications =
         status == AuthorizationStatus.authorized ||
@@ -50,11 +159,29 @@ class FirebasePushPhone implements PushPhone {
     return PhonePermission(
       asked: status != AuthorizationStatus.notDetermined,
       notifications: notifications,
-      // Android reports notSupported here.
       alarm:
           notifications &&
-          settings.timeSensitive == AppleNotificationSetting.enabled,
+          (_android
+              ? await fullScreenAllowed()
+              // Android reports notSupported here.
+              : settings.timeSensitive == AppleNotificationSetting.enabled),
     );
+  }
+
+  @override
+  Future<bool> fullScreenAllowed() async {
+    if (!_android) return false;
+    try {
+      return await _alarmChannel.invokeMethod<bool>('canUseFullScreenIntent') ??
+          false;
+    } on Object {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> askFullScreen() async {
+    await _local?.requestFullScreenIntentPermission();
   }
 
   // shortcut: the registration token, which firebase_messaging 17 marks
@@ -75,30 +202,31 @@ class FirebasePushPhone implements PushPhone {
   Future<void> deleteToken() => _messaging.deleteToken();
 
   @override
-  Stream<PushNotice> get arrivals => _notices(FirebaseMessaging.onMessage);
-
-  @override
-  Stream<PushNotice> get taps => _notices(FirebaseMessaging.onMessageOpenedApp);
-
-  @override
-  Future<PushNotice?> opening() async {
-    final message = await _messaging.getInitialMessage();
-    return message == null ? null : PushNotice.fromData(message.data);
-  }
-
-  Stream<PushNotice> _notices(Stream<RemoteMessage> messages) => messages
+  Stream<PushNotice> get arrivals => FirebaseMessaging.onMessage
       .map((m) => PushNotice.fromData(m.data))
       .where((n) => n != null)
       .cast<PushNotice>();
 
-  /// flutter_local_notifications only makes the channels here: it is never
-  /// initialised, so it shows nothing and asks nothing on either phone.
+  @override
+  Stream<PushNotice> get taps => _taps.stream;
+
+  /// Firebase's notice whose tap started the app, or on Android the app's
+  /// own alarm: tapped, or opened full-screen over the lock screen.
+  @override
+  Future<PushNotice?> opening() async {
+    final message = await _messaging.getInitialMessage();
+    if (message != null) return PushNotice.fromData(message.data);
+    if (!_android) return null;
+    final launch = await _local?.getNotificationAppLaunchDetails();
+    if (launch == null || !launch.didNotificationLaunchApp) return null;
+    return noticeFromPayload(launch.notificationResponse?.payload);
+  }
+
+  /// Makes the channels, which the alarms the app shows itself use too
+  /// ([showPushInBackground]).
   @override
   Future<void> makeChannels(List<NoticeChannel> channels) async {
-    final android = FlutterLocalNotificationsPlugin()
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
+    final android = _local;
     if (android == null) return;
     for (final channel in channels) {
       // The phone's own notification sound (no sound named), so silent mode

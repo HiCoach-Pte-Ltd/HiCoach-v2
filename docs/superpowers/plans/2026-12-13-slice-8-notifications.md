@@ -376,3 +376,30 @@ At cutover the live server's service account gets the same role as step 1. That 
   for someone with a phone, the next lesson reminder (from the next two weeks) and, for a coach, the next briefing.
   Choices are in the spec under "Slice 8's choices", the two "As built in slice 8's piece 7" points. Next: piece 8,
   on Joshua's go-ahead.
+- 13 Dec 2026: piece 7 merged in #379 (13 Dec 2026), and tried on the test site. Daniel's `GET /api/v1/coach/briefing`
+  answered 200 with "Tomorrow: 2 lessons, the first at 7:30 am" and his two lessons for Mon 14 Dec; `?date=2026-12-14`
+  gave the same; signed out 401, a bad date 422 `invalid_date`, Lisa 403. The 8 pm push itself is recorded only there
+  (no FCM on the test site), so its timing is covered by the tests.
+- 13 Dec 2026: piece 8 built (`feature/push-alarm`), not tried on a phone yet. Server: `Push::Fcm` sends an alarm to
+  an Android phone data-only (no `notification`, `android.priority` `high`, `title` and `body` in `data`); ordinary
+  pushes and every iPhone push are as before, an iPhone's alarm `time-sensitive`. The night and snooze rule wasn't
+  built: `Push::Words` now gives a coach's request no alarm when it is recorded while the coach has snoozed, or at
+  night unless a reminder could go then (`Reminders::Schedule.allowed?`: the last 3 hours before the lesson, or a
+  weather report), and keeps it in "requests" either way. App: `showPushInBackground`
+  (`mobile/lib/core/push/firebase_push_phone.dart`, registered with `FirebaseMessaging.onBackgroundMessage` on
+  Android) turns a data-only push into the app's own notice (`localNoticeFor`, `androidDetailsFor`): its channel,
+  `fullScreenIntent`, category alarm, the notification sound. `flutter_local_notifications` (still 22.3.3) is now
+  initialised, on Android only; its taps join `PushPhone.taps` and its launch details `opening()`, so piece 4's
+  `PushOpening` opens them, from a cold start too. In front nothing shows, as before. 22.3.3 has no
+  `canUseFullScreenIntent`, so `MainActivity.kt` answers it on the channel `com.app.hiCoach/alarm`; the button uses
+  the plugin's `requestFullScreenIntentPermission`. The manifest has `USE_FULL_SCREEN_INTENT`; `showWhenLocked` and
+  `turnScreenOn` are set by `MainActivity` only when the alarm opens it (action `SELECT_NOTIFICATION`) and cleared in
+  `onStop`, not in the manifest, which would have put the app over the lock screen whenever it was in front as the
+  phone locked. The coach's Home asks once (`fullScreenAskedProvider`, kept on the phone) after the notifications
+  question. `allows_alarm` on Android is notifications and full-screen allowed. `Runner.entitlements` has
+  `com.apple.developer.usernotifications.time-sensitive` (`CODE_SIGN_ENTITLEMENTS` was already set). No Codemagic
+  step changed. "Waiting on Joshua" items 4 (Time Sensitive Notifications on the App ID) and 5 (the Play Console's
+  full-screen declaration) now block the builds: without 4 Codemagic's iOS signing fails, and without 5 the Android
+  build can't go to Google Play. The Kotlin was not compiled here (no Android SDK in the session); the first
+  Codemagic Android build compiles it. Choices are in the spec under "Slice 8's choices", "As built in slice 8's
+  piece 8". Next: piece 9, on Joshua's go-ahead.

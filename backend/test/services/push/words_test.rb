@@ -437,6 +437,7 @@ class Push::WordsTest < ActiveSupport::TestCase
   end
 
   test "a booking request says who asked for which time, and opens the coach's requests as an alarm" do
+    travel_to now
     several = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
     several.booking_times.create!(starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
     several.booking_times.create!(starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"))
@@ -450,7 +451,45 @@ class Push::WordsTest < ActiveSupport::TestCase
                  words(daniel, "booking_requested", lesson: one, data: { skipped_date: "2026-12-12" }).body
   end
 
+  test "at night a request's first notice comes without the alarm, in its channel, unless the lesson starts within 3 hours" do
+    request = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    soon = create_request(learner: :marcus, starts_at: t("2026-12-13 01:00"), ends_at: t("2026-12-13 02:00"))
+    rings = ->(at, kind, lesson, data = {}) { travel_to(at) { words(daniel, kind, lesson: lesson, data: data) }.then { [ _1.alarm, _1.channel ] } }
+
+    assert_equal [ true, "requests" ], rings.(t("2026-12-12 08:00"), "booking_requested", request)
+    assert_equal [ true, "requests" ], rings.(t("2026-12-12 21:59"), "booking_requested", request)
+    assert_equal [ false, "requests" ], rings.(t("2026-12-12 22:00"), "booking_requested", request)
+    assert_equal [ false, "requests" ], rings.(t("2026-12-13 07:59"), "booking_requested", request)
+    # The lesson starts within 3 hours: it rings.
+    assert_equal [ true, "requests" ], rings.(t("2026-12-12 22:00"), "booking_requested", soon)
+    assert_equal [ false, "requests" ], rings.(t("2026-12-12 22:00"), "booking_requested",
+                                               create_request(learner: :marcus, starts_at: t("2026-12-13 01:01"), ends_at: t("2026-12-13 02:00")))
+
+    # A request to move counts from the new time when it is sooner.
+    lesson = chloe_lesson
+    RescheduleRequest.create!(lesson: lesson, requested_by: lisa, scope: "this_lesson", status: "waiting",
+                              new_starts_at: t("2026-12-13 01:30"), new_ends_at: t("2026-12-13 02:30"))
+    assert_equal [ true, "requests" ],
+                 rings.(t("2026-12-12 23:00"), "reschedule_requested", lesson, { starts_at: "2026-12-13T01:30:00+08:00", ends_at: "2026-12-13T02:30:00+08:00" })
+
+    # A weather report rings at any hour, as its reminders come every 10 minutes; a no-show report has no lesson ahead.
+    StudentWeatherReport.create!(lesson: lesson, reported_by: lisa, reported_at: t("2026-12-12 23:00"), status: "waiting")
+    assert_equal [ true, "requests" ], rings.(t("2026-12-12 23:00"), "student_weather_reported", lesson)
+    NoShowReport.create!(lesson: today, reported_by: marcus, reported_at: t("2026-12-12 23:00"), status: "waiting")
+    assert_equal [ false, "requests" ], rings.(t("2026-12-12 23:00"), "no_show_reported", today)
+  end
+
+  test "while the coach has snoozed, a request's first notice comes without the alarm, on every phone, until the snooze ends" do
+    request = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    coach.update!(requests_snoozed_until: t("2026-12-12 09:15"))
+    rings = ->(at) { travel_to(at) { words(daniel, "booking_requested", lesson: request) }.then { [ _1.alarm, _1.channel ] } }
+
+    assert_equal [ false, "requests" ], rings.(t("2026-12-12 09:00"))
+    assert_equal [ true, "requests" ], rings.(t("2026-12-12 09:15"))
+  end
+
   test "a weekly request says the day, the time and the first week" do
+    travel_to now
     message = words(daniel, "series_requested", series: recurring_series(:sarah_koh_wednesdays),
                                                 data: { starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00" })
 
@@ -459,6 +498,7 @@ class Push::WordsTest < ActiveSupport::TestCase
   end
 
   test "a request to move a lesson says who asked and the new time; the coach's to the student is ordinary and opens the lesson" do
+    travel_to now
     lesson = chloe_lesson
     RescheduleRequest.create!(lesson: lesson, requested_by: lisa, scope: "this_lesson", status: "waiting",
                               new_starts_at: t("2026-12-20 10:00"), new_ends_at: t("2026-12-20 11:00"))
@@ -477,6 +517,7 @@ class Push::WordsTest < ActiveSupport::TestCase
   end
 
   test "a student's weather report says what they asked and until when the coach can answer" do
+    travel_to now
     assert_nil words(daniel, "student_weather_reported", lesson: today), "no report, nothing to push"
 
     report = StudentWeatherReport.create!(lesson: today, reported_by: marcus, reported_at: t("2026-12-12 08:30"), status: "waiting")
@@ -490,6 +531,7 @@ class Push::WordsTest < ActiveSupport::TestCase
   end
 
   test "a no-show report says when the coach can answer until" do
+    travel_to now
     NoShowReport.create!(lesson: today, reported_by: marcus, reported_at: t("2026-12-12 09:15"), status: "waiting")
     message = words(daniel, "no_show_reported", lesson: today)
 
@@ -499,6 +541,7 @@ class Push::WordsTest < ActiveSupport::TestCase
   end
 
   test "a hold lost close to the lesson: the coach's alarm asks for an answer, the student gets the urgent email's words" do
+    travel_to now
     data = { amount_cents: 8000, coach_name: "Daniel Reyes", learner_name: "Marcus Tan" }
 
     assert_equal [ "Payment not held", "Marcus's card can't be held for the lesson on Sat 12 Dec, 9:00 am any more. " \

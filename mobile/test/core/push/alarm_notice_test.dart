@@ -1,0 +1,106 @@
+import 'dart:convert';
+
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/push/firebase_push_phone.dart';
+import 'package:hi_coach/core/push/push_phone.dart';
+
+// The alarm when the app is closed (slice 8, piece 8). On Android the
+// server sends an alarm data-only (Push::Fcm); the background handler turns
+// it into the app's own notice, which is what is checked here, without the
+// plugin or Firebase.
+
+/// A coach's booking request, as Push::Fcm sends it to an Android phone.
+Map<String, dynamic> _alarm({String channel = 'requests'}) => {
+  'kind': 'booking_requested',
+  'address': '/schedule?show=requests',
+  'alarm': 'true',
+  'channel': channel,
+  'user': 'u1',
+  'title': 'Booking request',
+  'body': 'Marcus Tan asked for a lesson on Sat 19 Dec, 9:00 am.',
+};
+
+void main() {
+  test('an alarm becomes a full-screen notice in Requests and alarms, of the '
+      'alarm category, with the notification sound', () {
+    final notice = localNoticeFor(_alarm(), shownByPhone: false)!;
+    expect(notice.title, 'Booking request');
+    expect(
+      notice.body,
+      'Marcus Tan asked for a lesson on Sat 19 Dec, 9:00 am.',
+    );
+    expect(notice.channel, 'requests');
+    expect(notice.fullScreen, isTrue);
+
+    final android = androidDetailsFor(notice);
+    expect(android.channelId, 'requests');
+    expect(android.channelName, 'Requests and alarms');
+    expect(android.fullScreenIntent, isTrue);
+    expect(android.category, AndroidNotificationCategory.alarm);
+    expect(android.importance, Importance.high);
+    expect(android.priority, Priority.high);
+    // The phone's notification sound, never the alarm sound or the alarm
+    // stream, so silent mode silences it.
+    expect(android.playSound, isTrue);
+    expect(android.sound, isNull);
+    expect(android.audioAttributesUsage, AudioAttributesUsage.notification);
+  });
+
+  test('the daily briefing goes in Reminders, still full-screen; a channel '
+      'the app has no channel for falls back to Requests and alarms', () {
+    final briefing = localNoticeFor(
+      _alarm(channel: 'reminders'),
+      shownByPhone: false,
+    )!;
+    expect([briefing.channel, briefing.fullScreen], ['reminders', true]);
+    expect(androidDetailsFor(briefing).channelName, 'Reminders');
+
+    final unknown = localNoticeFor(
+      _alarm(channel: 'later'),
+      shownByPhone: false,
+    )!;
+    expect(unknown.channel, 'requests');
+  });
+
+  test('a push the phone shows itself (it came with a notification), or one '
+      'with nothing to show or open, gets no notice of the app', () {
+    expect(localNoticeFor(_alarm(), shownByPhone: true), isNull);
+    expect(
+      localNoticeFor({..._alarm()}..remove('title'), shownByPhone: false),
+      isNull,
+    );
+    expect(
+      localNoticeFor({..._alarm()}..remove('address'), shownByPhone: false),
+      isNull,
+    );
+  });
+
+  test('a data-only push that is no alarm shows as an ordinary notice', () {
+    final notice = localNoticeFor({
+      ..._alarm(channel: 'other'),
+      'alarm': 'false',
+    }, shownByPhone: false)!;
+    expect([notice.channel, notice.fullScreen], ['other', false]);
+    final android = androidDetailsFor(notice);
+    expect(android.fullScreenIntent, isFalse);
+    expect(android.category, isNull);
+  });
+
+  test('tapping the notice, or its opening the app, opens what the push '
+      'names, for its login; nothing of the words is kept', () {
+    final notice = localNoticeFor(_alarm(), shownByPhone: false)!;
+    final payload = jsonEncode(notice.data);
+    expect(payload, isNot(contains('Marcus')));
+
+    final opened = noticeFromPayload(payload)!;
+    expect(opened.kind, 'booking_requested');
+    expect(opened.address, '/schedule?show=requests');
+    expect(opened.alarm, isTrue);
+    expect(opened.channel, 'requests');
+    expect(opened.login, 'u1');
+
+    expect(noticeFromPayload(null), isNull);
+    expect(noticeFromPayload('not json'), isNull);
+  });
+}

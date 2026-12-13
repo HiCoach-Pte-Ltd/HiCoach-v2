@@ -20,5 +20,12 @@
 	     Notifications capability in Apple's developer account. -->
 	<key>aps-environment</key>
 	<string>production</string>
+	<!-- The coach's alarm (slice 8, piece 8): a time-sensitive notice, which
+	     gets through Focus when the coach allows it and follows the silent
+	     switch. Not critical alerts, which ring through silent mode. The App
+	     ID needs the Time Sensitive Notifications capability in Apple's
+	     developer account. -->
+	<key>com.apple.developer.usernotifications.time-sensitive</key>
+	<true/>
 </dict>
 </plist>
