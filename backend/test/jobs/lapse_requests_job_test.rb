@@ -21,6 +21,14 @@ class LapseRequestsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "a fault in the reminders leaves the lapses done and the job not failed" do
+    Reminders::Run.stub(:new, ->(**) { raise ArgumentError }) do
+      assert_nothing_raised { travel_to(t("2026-12-15 17:00")) { LapseRequestsJob.perform_now } }
+    end
+
+    assert_equal "cancelled", lessons(:james_wu_request).reload.status
+  end
+
   test "a minute earlier nothing has lapsed for the 6:00 pm booking" do
     travel_to(t("2026-12-15 16:59")) { LapseRequestsJob.perform_now }
     assert_equal "waiting_for_coach", lessons(:james_wu_request).reload.status

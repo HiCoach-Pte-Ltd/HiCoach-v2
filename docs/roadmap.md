@@ -830,7 +830,7 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - 13 Dec: the reminder schedule (slice 8, piece 6; spec, "Slice 8's choices", "The reminder schedule as built"):
   - 10:00 pm itself is quiet: a reminder falling then waits until 8:00 am, and so does a 24-hour reminder that falls at night. A reminder missed while the server slept isn't made up at night (outside the last 3 hours).
   - One push covers what is due to the person in that run, in one form for one thing or several ("A request is waiting for your answer" or "3 requests are…", then the soonest), not the request's first notice again. A coach's opens Requests; a student's opens the soonest lesson or lesson link.
-  - The first notice counts for the 30 minutes between reminders. Reminders stop when the lesson starts (a weather report's when it ends, a no-show report's at midnight); with several times offered, the soonest one not started counts.
+  - The first notice counts for the 30 minutes between reminders, which are counted between the schedule's times, so a reminder made up late can be followed by the next one sooner. Reminders stop when the lesson starts (a weather report's when it ends, a no-show report's at midnight); with several times offered, the soonest one not started counts.
   - A student's reminder goes to whoever claimed the lesson link, else the payer the coach picked, and for the coach's request to move a lesson to the payer, who was told of it.
   - What falls due during a snooze comes when it ends, rather than being dropped.
   - The schedule runs inside the every-minute lapse job, after the lapses, because `config/recurring.yml` has no minute with room for another every-minute job.

@@ -1,5 +1,7 @@
 # Sends one reminder to one phone (Push.deliver_reminder), queued by Push.send_reminder. Its arguments
-# are ids and the reminder's words (Push::Message as a hash), never a push token.
+# are ids only: the person, the phone and the things as [kind, record id] pairs, never a push token or a
+# name. The words are written again here (Reminders::Words.again), so a thing answered since the run is
+# left out, and nothing goes once all of them are.
 class ReminderPushJob < ApplicationJob
   queue_as :default
 
@@ -8,10 +10,11 @@ class ReminderPushJob < ApplicationJob
     Rails.logger.warn("Reminder push for user #{job.arguments.first} given up after 4 tries: #{error.message}")
   end
 
-  def perform(user_id, device_id, message)
+  def perform(user_id, device_id, about)
     user = User.find_by(id: user_id) or return
     device = PushDevice.find_by(id: device_id) or return
+    message = Reminders::Words.again(user, about) or return
 
-    Push.deliver_reminder(user, device, Push::Message.new(**message.symbolize_keys))
+    Push.deliver_reminder(user, device, message)
   end
 end

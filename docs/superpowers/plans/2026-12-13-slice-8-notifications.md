@@ -342,10 +342,15 @@ At cutover the live server's service account gets the same role as step 1. That 
   disagreements. `Reminders::Schedule.next_at(thing, last_at:, now:)` is the pure rule (due when it is
   `now`): the latest moment passed, not yet reminded and at least 30 minutes (10 for weather) after the last
   reminder or the first notice, sent once the night allows it. A `reminders` row per thing and person keeps
-  when it was last reminded; each person's due things are claimed in one transaction (`update_all` from
-  the time read, or `insert` on the unique key), so two overlapping runs send once. A snoozed coach's
-  things are skipped until the snooze ends. One `ReminderPushJob` a phone goes through `Push` with kind
-  `reminder` (`Reminders::Words`); `PushMessage` accepts a reminder with no notice or message. Rows older
-  than 7 days are deleted by the run. "Phone notices" lists the person's waiting things with their last and
+  the moment of the schedule it was last reminded for (`reminded_at`, so a run a few seconds past the
+  minute doesn't halve the cadence) and when that push went (`updated_at`); each person's due things are
+  claimed in one transaction (`update_all` from the moment read, or `insert` on the unique key), after
+  their words are written, so two overlapping runs send once and a fault never uses a reminder up. A
+  snoozed coach's things are skipped until the snooze ends. One `ReminderPushJob` a phone, with ids only
+  (the person, the phone, each thing's kind and id), writes the words again when it goes and sends
+  nothing once all are answered; it goes through `Push` with kind `reminder` (`Reminders::Words`), and
+  `PushMessage` accepts a reminder with no notice or message. A record that can't be read, or a person
+  whose reminder fails, is logged by id and error class and skipped; a fault in the whole run is logged
+  and leaves the lapse job done. Rows older than 7 days are deleted by the run. "Phone notices" lists the person's waiting things with their last and
   next reminder. Nothing runs under `Import::V1::Quiet`. Choices are in the spec under "Slice 8's choices",
   "The reminder schedule as built in slice 8's piece 6". Next: piece 7, on Joshua's go-ahead.

@@ -20,6 +20,16 @@ class LapseRequestsJob < ApplicationJob
     LessonLinks::Expire.new(now: now).call
     Weather::AcceptUnanswered.new(now: now).call
     NoShows::AcceptUnanswered.new(now: now).call
+    remind(now)
+  end
+
+  private
+
+  # A fault in the reminders is logged (the time and the error's class, no words of anyone's) and
+  # doesn't mark the lapses failed: they are done by then, and the next minute tries the reminders again.
+  def remind(now)
     Reminders::Run.new(now: now).call
+  rescue StandardError => e
+    Rails.logger.error("Reminders run at #{now.iso8601} failed: #{e.class}")
   end
 end

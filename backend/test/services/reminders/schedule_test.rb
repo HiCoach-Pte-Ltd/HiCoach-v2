@@ -107,9 +107,9 @@ class RemindersScheduleTest < ActiveSupport::TestCase
   test "a sleep across several moments gives one reminder, and none once the lesson has started" do
     booking = thing(made: "2026-12-14 09:00", lesson: "2026-12-15 18:00")
 
-    assert due?(booking, "2026-12-14 17:30", last: "2026-12-14 09:00")
-    assert_not due?(booking, "2026-12-14 17:31", last: "2026-12-14 17:30"), "1:00 pm isn't sent as well"
-    assert_equal t("2026-12-14 18:00"), next_at(booking, "2026-12-14 17:31", last: "2026-12-14 17:30")
+    assert_equal t("2026-12-14 17:00"), Reminders::Schedule.due_moment(booking, last_at: t("2026-12-14 09:00"), now: t("2026-12-14 17:30"))
+    assert_not due?(booking, "2026-12-14 17:31", last: "2026-12-14 17:00"), "1:00 pm isn't sent as well"
+    assert_equal t("2026-12-14 18:00"), next_at(booking, "2026-12-14 17:31", last: "2026-12-14 17:00")
 
     assert_nil next_at(booking, "2026-12-15 18:05", last: "2026-12-15 17:00"), "the 5:30 pm one isn't made up after the start"
   end

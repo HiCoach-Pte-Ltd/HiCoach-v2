@@ -25,12 +25,14 @@ module Admin
       # shortcut: reads everyone's waiting things and keeps this person's; give Reminders::Waiting a
       # filter by person if the admin page gets slow.
       things = Reminders::Waiting.new(now: now).things.select { _1.user_id == user.id }.sort_by { [ _1.soonest_at, _1.made_at ] }
-      last = Reminder.where(user: user, record_id: things.map(&:record_id)).to_h { [ [ _1.kind, _1.record_id, _1.user_id ], _1.reminded_at ] }
+      rows = Reminder.where(user: user, record_id: things.map(&:record_id)).index_by { [ _1.kind, _1.record_id, _1.user_id ] }
       snoozed_until = user.coach_profile&.requests_snoozed_until
       things.map do |thing|
+        row = rows[thing.key]
         from = thing.coach? && snoozed_until && snoozed_until > now ? snoozed_until : now
-        at = Reminders::Schedule.next_at(thing, last_at: last[thing.key], now: from)
-        Waiting.new(label: Reminders::Words.label(thing, user).upcase_first, reminded_at: last[thing.key], next_at: at)
+        at = Reminders::Schedule.next_at(thing, last_at: row&.reminded_at, now: from)
+        # updated_at: when the last push went; reminded_at is the moment of the schedule it was for.
+        Waiting.new(label: Reminders::Words.label(thing, user).upcase_first, reminded_at: row&.updated_at, next_at: at)
       end
     end
   end

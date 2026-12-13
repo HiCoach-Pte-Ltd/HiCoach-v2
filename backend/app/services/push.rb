@@ -140,10 +140,11 @@ module Push
   end
 
   # A reminder about things waiting on an answer (Reminders::Run, slice 8, piece 6): one ReminderPushJob
-  # a phone, with the words already written, since a reminder is no notice. Queued at once: the run has
-  # already claimed it for good.
-  def self.send_reminder(user, message)
-    jobs = phones(user).pluck(:id).map { ReminderPushJob.new(user.id, _1, message.to_h) }
+  # a phone, with the things as [kind, record id] pairs; the job writes the words again when it sends, as
+  # PushJob does, so no name sits in the job queue. Queued at once: the run has already claimed them.
+  def self.send_reminder(user, things)
+    about = things.map { [ _1.kind, _1.record_id ] }
+    jobs = phones(user).pluck(:id).map { ReminderPushJob.new(user.id, _1, about) }
     ActiveJob.perform_all_later(jobs) if jobs.any?
   rescue StandardError => e
     Rails.logger.error("Reminder push for user #{user.id} not queued: #{e.class}: #{e.message}")

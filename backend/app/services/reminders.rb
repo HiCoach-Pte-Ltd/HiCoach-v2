@@ -32,10 +32,12 @@ module Reminders
   # When reminders are due (spec): every 4 hours from the request, between 8 am and 10 pm; 24 hours and
   # 3 hours before the lesson; every 30 minutes in the last 3 hours, at any hour; a weather report every
   # 10 minutes until the lesson ends. A moment that falls between 10 pm and 8 am waits until 8 am (or the
-  # last 3 hours, if they start sooner). No two reminders about one thing come within 30 minutes (10 for
-  # a weather report), the first notice included. A moment missed while the server slept is made up at
-  # its next run, while that is still before the next moment and the lesson: the latest moment passed is
-  # the one sent, so a sleep across several moments gives one reminder, not one for each.
+  # last 3 hours, if they start sooner). No two moments reminded about one thing are within 30 minutes
+  # of each other (10 for a weather report), the first notice included. A moment missed while the server
+  # slept (or while the coach snoozed) is made up at its next run, while that is still before the next
+  # moment and the lesson: the latest moment passed is the one sent, so a sleep across several moments
+  # gives one reminder, not one for each. Such a late one can be followed by the next moment sooner than
+  # 30 minutes after it went.
   module Schedule
     EVERY = 4.hours
     BEFORE = 24.hours
@@ -45,18 +47,29 @@ module Reminders
     # 8:00 am up to 10:00 pm, Singapore time. A moment at 10:00 pm exactly waits until 8:00 am.
     DAY_HOURS = (8...22)
 
-    # Whether a reminder about thing goes at now. last_at: when it was last reminded, or nil.
-    def self.due?(thing, last_at:, now:) = next_at(thing, last_at: last_at, now: now) == now
+    # The moment of thing's schedule that a reminder goes for at now, or nil when none is due.
+    # last_at: the moment it was last reminded for (Reminder#reminded_at), or nil.
+    def self.due_moment(thing, last_at:, now:)
+      at, moment = upcoming(thing, last_at, now)
+      moment if at == now
+    end
+
+    def self.due?(thing, last_at:, now:) = due_moment(thing, last_at: last_at, now: now).present?
 
     # When the next reminder about thing goes: now when one is due, else a later time, or nil when none
     # will before it stops (or the lesson starts).
-    def self.next_at(thing, last_at:, now:)
+    def self.next_at(thing, last_at:, now:) = upcoming(thing, last_at, now)&.first
+
+    # [when the next reminder goes, the moment it is for], or nil. The gap is counted between moments,
+    # not from when a run happened to send one, so a run a few seconds past the minute keeps the cadence.
+    def self.upcoming(thing, last_at, now)
       return if now >= thing.stop_at
 
       from = [ last_at, thing.made_at ].compact.max + (thing.weather? ? WEATHER_EVERY : LAST_EVERY)
       found = moments(thing, [ from, now - 1.day ].max, now + 1.day)
       passed = found.select { _1 <= now }.max
-      ([ passed ].compact + found.select { _1 > now }).map { goes_at(thing, [ _1, now ].max) }.select { _1 < thing.stop_at }.min
+      ([ passed ].compact + found.select { _1 > now }).map { [ goes_at(thing, [ _1, now ].max), _1 ] }
+                                                     .select { _1.first < thing.stop_at }.min_by(&:first)
     end
 
     # Every moment of thing's schedule from from to to, before it stops.
