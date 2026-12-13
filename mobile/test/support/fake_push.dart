@@ -2,16 +2,56 @@ import 'dart:async';
 
 import 'package:hi_coach/core/push/push_phone.dart';
 
-/// The phone's push service, faked: an Android phone whose Firebase starts,
-/// with [currentToken], that has never asked about notifications unless
-/// [asked]. Counts what the app asks of it.
+/// The phone's push service, faked: an Android phone (or [platform]) whose
+/// Firebase starts, with [currentToken], that has never asked about
+/// notifications unless [asked], started by a tap on [openedBy] when given.
+/// Counts what the app asks of it; [arrive] and [tap] are pushes coming in.
 class FakePushPhone implements PushPhone {
   FakePushPhone({
     this.currentToken = 'push-token-1',
     this.asked = false,
     this.notifications = false,
     this.allowsWhenAsked = true,
+    this.platform = 'android',
+    this.openedBy,
   });
+
+  @override
+  final String platform;
+
+  /// The notice whose tap started the app.
+  PushNotice? openedBy;
+
+  /// How many times the app asked which notice started it.
+  int openingReads = 0;
+
+  /// The channels made, each time the app made them.
+  final channelsMade = <List<NoticeChannel>>[];
+
+  final _arrivals = StreamController<PushNotice>.broadcast();
+  final _taps = StreamController<PushNotice>.broadcast();
+
+  /// A push while the app is in front.
+  void arrive(PushNotice notice) => _arrivals.add(notice);
+
+  /// A tap on a notice while the app was in the background.
+  void tap(PushNotice notice) => _taps.add(notice);
+
+  @override
+  Stream<PushNotice> get arrivals => _arrivals.stream;
+
+  @override
+  Stream<PushNotice> get taps => _taps.stream;
+
+  @override
+  Future<PushNotice?> opening() async {
+    openingReads++;
+    return openedBy;
+  }
+
+  @override
+  Future<void> makeChannels(List<NoticeChannel> channels) async =>
+      channelsMade.add(channels);
 
   String? currentToken;
   bool asked;
@@ -29,9 +69,6 @@ class FakePushPhone implements PushPhone {
   bool stuck = false;
 
   final _changes = StreamController<String>.broadcast();
-
-  @override
-  String get platform => 'android';
 
   @override
   Future<void> start() async => starts++;

@@ -10,8 +10,9 @@
 # What a notice says and opens is Push::Words; a kind with no words there isn't pushed. Every try is a
 # PushMessage row. A push token is never put in a message, an answer or a log line.
 module Push
-  # What a push says, the app address it opens and whether it is an alarm (Push::Words).
-  Message = Data.define(:kind, :title, :body, :address, :alarm)
+  # What a push says, the app address it opens, whether it is an alarm and the Android notice channel
+  # it shows in (Push::Words).
+  Message = Data.define(:kind, :title, :body, :address, :alarm, :channel)
 
   # What a sender says became of one push. gone: Firebase no longer knows the phone, so it is removed.
   # again: Firebase was busy or failing, so it is tried again later.

@@ -355,11 +355,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = buildRouter(
     session: () => ref.read(sessionControllerProvider),
     refresh: changes,
-    // Android hands the app only its App Links' addresses, and would hand
-    // them straight back from the browser.
-    openInBrowser: ref.read(isAndroidProvider)
-        ? (uri) => ref.read(webViewProvider)(uri)
-        : (uri) => ref.read(sharingProvider).open(uri),
+    openInBrowser: ref.read(openInBrowserProvider),
     installCoach: coachFromInstall(
       android: ref.read(isAndroidProvider),
       referrer: ref.read(installReferrerProvider),
@@ -369,6 +365,16 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(router.dispose);
   return router;
 });
+
+/// Opens a page the app doesn't show (a hicoach.app link's, a push's) in the
+/// browser. Android hands the app only its App Links' addresses, and would
+/// hand them straight back from the browser, so there it is a web view inside
+/// the app.
+final openInBrowserProvider = Provider<void Function(Uri)>(
+  (ref) => ref.read(isAndroidProvider)
+      ? (uri) => ref.read(webViewProvider)(uri)
+      : (uri) => ref.read(sharingProvider).open(uri),
+);
 
 /// Addresses that open the phone app from outside it (AndroidManifest.xml and
 /// Info.plist): `com.app.hicoach://app/settings/calendar?calendar=connected`.

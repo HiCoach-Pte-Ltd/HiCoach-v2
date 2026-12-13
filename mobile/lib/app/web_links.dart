@@ -9,6 +9,18 @@ const webHost = 'hicoach.app';
 bool isWebLink(Uri uri) =>
     (uri.scheme == 'https' || uri.scheme == 'http') && uri.host == webHost;
 
+/// Whether a push may open [uri] as a page: https on hicoach.app, or on
+/// [serverHost] (the test site's own address before cutover; providers.dart's
+/// `serverHostProvider`), with no name or port before the host. Anything else
+/// (another site, plain http, `https://hicoach.app@other.example/`) opens
+/// nothing.
+bool isOwnPage(Uri uri, {required String serverHost}) =>
+    uri.isScheme('https') &&
+    uri.userInfo.isEmpty &&
+    !uri.hasPort &&
+    uri.host.isNotEmpty &&
+    (uri.host == webHost || uri.host == serverHost);
+
 /// A coach's booking page name ("daniel-reyes"), as the server allows it
 /// (`CoachProfile::SLUG_FORMAT`), and not a name hicoach.app keeps for a page
 /// of its own (`Coach::BookingPage::RESERVED` and the website's pages).

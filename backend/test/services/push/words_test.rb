@@ -137,6 +137,30 @@ class Push::WordsTest < ActiveSupport::TestCase
                    "/my/lessons/#{lesson.id}/disagreement", false ], said(words(lisa, "lesson_disagreed", lesson: lesson, data: { by: "Daniel Reyes" }))
   end
 
+  test "each push names its Android channel: what waits on this person's answer in Requests and alarms, the rest in Other" do
+    lesson = chloe_lesson
+    NoShowReport.create!(lesson: today, reported_by: marcus, reported_at: t("2026-12-12 09:15"), status: "waiting")
+    channel = ->(user, kind, on = today, data = {}) { words(user, kind, lesson: on, data: data).channel }
+    hold = { amount_cents: 8000, coach_name: "Daniel Reyes", learner_name: "Marcus Tan" }
+
+    # The coach's alarms.
+    assert_equal "requests", channel.(daniel, "booking_requested", create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"),
+                                                                                                 ends_at: t("2026-12-19 10:00")))
+    assert_equal "requests", channel.(daniel, "no_show_reported")
+    assert_equal "requests", channel.(daniel, "lesson_hold_lost", today, hold)
+    # Not alarms, but each asks for an answer.
+    assert_equal "requests", channel.(daniel, "lesson_disagreed", lesson, { by: "Lisa Moh" })
+    assert_equal "requests", channel.(lisa, "lesson_disagreed", lesson, { by: "Daniel Reyes" })
+    assert_equal "requests", channel.(lisa, "reschedule_proposed", lesson, { starts_at: "2026-12-20T10:00:00+08:00" })
+    # A student's urgent kinds: a lesson is lost without them.
+    assert_equal "requests", channel.(marcus, "lesson_hold_lost", today, hold)
+    assert_equal "requests", channel.(marcus, "lesson_hold_failed", today, { card_failed: true })
+    # A coach told of a lost payment, and the rain notice, only tell.
+    assert_equal "other", channel.(daniel, "lesson_hold_failed", today, { card_failed: true })
+    assert_equal "other", channel.(daniel, "rain_before_lesson", today, { starts_at: today.starts_at.iso8601 })
+    assert_equal %w[requests reminders messages other], Words::CHANNELS
+  end
+
   test "the rain notice says the rain card's words and opens the lesson" do
     message = words(daniel, "rain_before_lesson", lesson: today, data: { starts_at: today.starts_at.iso8601 })
 

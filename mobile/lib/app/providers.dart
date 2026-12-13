@@ -11,6 +11,14 @@ import '../core/auth/token_store.dart';
 /// The API address, set at build time: `--dart-define=API_BASE_URL=https://...`.
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
+/// The host of [apiBaseUrl]. On a test build it is the test site, which
+/// serves the student's pages at its own address until cutover (the server's
+/// `WEB_BASE_URL`), so a push may open a page there (web_links.dart's
+/// `isOwnPage`). Empty when the address isn't set. Tests set it.
+final serverHostProvider = Provider<String>(
+  (_) => Uri.tryParse(apiBaseUrl)?.host ?? '',
+);
+
 /// True in the browser build (the coach app ships in the browser first,
 /// Decided 7 Dec 2026). Tests set it.
 final isWebProvider = Provider<bool>((_) => kIsWeb);

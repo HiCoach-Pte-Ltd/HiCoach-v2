@@ -54,6 +54,10 @@ class PushDevices {
     return true;
   }();
 
+  /// Starts Firebase, once, for whatever else reads pushes (PushOpening);
+  /// false on a build without push.
+  Future<bool> started() => _start();
+
   /// A sign-in has started (signing in, or the app opening signed in).
   void signedIn() {
     _leaving = false;

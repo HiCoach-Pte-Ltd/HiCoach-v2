@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/push_opening.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../features/rain/rain_notice.dart';
@@ -41,10 +42,14 @@ class _AppFrameState extends ConsumerState<AppFrame>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Each sign-in tells the server about this phone, for push.
+    // Each sign-in tells the server about this phone, for push, and opens a
+    // notice that is waiting for it.
     ref.listenManual(sessionControllerProvider, (before, now) {
       if (now is SignedIn && before is! SignedIn) {
         ref.read(pushDevicesProvider).signedIn();
+        ref.read(pushOpeningProvider).signedIn();
+      } else if (now is SignedOut) {
+        ref.read(pushOpeningProvider).signedOut();
       }
     }, fireImmediately: true);
   }
