@@ -22,9 +22,9 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
   end
 
   # A token for the person, with Apple Calendar turned on in that sign-in, in place of their Google Calendar.
-  def on_iphone(name)
+  def on_iphone(name, phone_id: PHONE)
     token = sign_in(name)
-    put "/api/v1/calendar/phone", params: { phone_id: PHONE, replace: true }, headers: bearer(token), as: :json
+    put "/api/v1/calendar/phone", params: { phone_id: phone_id, replace: true }, headers: bearer(token), as: :json
     assert_response :ok
     token
   end
@@ -93,6 +93,18 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     assert_equal [ false, nil ], body.values_at("calendar_connected", "calendar_label")
   end
 
+  test "a Google Calendar that lost its access has no label on Schedule, the coach's screen or the Account row" do
+    calendar_connections(:daniel).update!(access_lost_at: now)
+    at_sample_time { get "/api/v1/coach/schedule", params: { from: "2026-12-14", to: "2026-12-20" }, headers: auth(:daniel) }
+    assert_equal [ true, nil ], body.values_at("calendar_connected", "calendar_label")
+    get "/api/v1/coach/calendar", headers: auth(:daniel)
+    assert_equal [ true, nil ], body.values_at("access_lost", "calendar_label")
+
+    calendar_connections(:lisa).update!(access_lost_at: now)
+    with_google_calendar { get "/api/v1/student/account", headers: auth(:lisa) }
+    assert_equal [ "access_lost", "Access lost. Connect again", nil ], body["google_calendar"].values_at("state", "line", "calendar_label")
+  end
+
   test "the student's calendar screen: Apple Calendar on this iPhone, or on another, in the student's words" do
     token = on_iphone(:lisa)
     get "/api/v1/student/calendar", headers: bearer(token)
@@ -103,8 +115,9 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
                  "shows the times you're busy. Only when you're busy leaves your iPhone, never what your events are.", apple["line"]
     assert_equal "Your coming lessons leave Apple Calendar on this iPhone, and your coach's booking page stops showing when you're busy.",
                  apple.dig("turn_off", "line")
-    # Google's part is the switched-off one here (no Google keys), never the connected account.
-    assert_equal [ "not_connected", nil ], [ body["state"], body["connected"] ]
+    # Its state says Apple Calendar is on; Google's part is the switched-off one here (no Google keys).
+    assert_equal [ "apple", "Apple Calendar on", nil ], body.values_at("state", "status_line", "connected")
+    assert body["off"]
 
     get "/api/v1/student/calendar", headers: auth(:lisa)
     assert_equal [ true, false, "Apple Calendar is on, on another iPhone." ], [ *body["apple"].values_at("on", "on_this_iphone"), body.dig("apple", "other_iphone", "line") ]
@@ -151,14 +164,27 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
       get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
     end
     assert_equal [ "Your Google Calendar is busy then." ], body["warnings"]
+
+    token = on_iphone(:daniel)
+    send_busy(token, "2026-12-16 08:00", "2026-12-16 09:00")
+    at_sample_time do
+      get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60 }, headers: bearer(token)
+    end
+    assert_equal [ "Your calendar is busy then." ], body["warnings"]
   end
 
   test "hicoach.app's calendar page with Apple Calendar on: the line and Turn off, which turns it off" do
     on_iphone(:lisa)
     web_sign_in(users(:lisa))
     get PAGE
+    assert_select "title", "Apple Calendar · HiCoach"
+    assert_select "h1", "Apple Calendar"
+    assert_includes response.body, ERB::Util.html_escape(PhoneCalendars::Section::STUDENT_LINE)
+    assert_not_includes response.body, "in your Google Calendar"
     assert_select "#calendar-state", text: "Apple Calendar is on, on your iPhone."
     assert_includes response.body, "Your lessons go into it while the HiCoach app is open there."
+    assert_select "form[action='#{PAGE}/turn_off'] #calendar-turn-off",
+                  "Your coming lessons leave Apple Calendar on this iPhone, and your coach's booking page stops showing when you're busy."
     assert_select "form[action='#{PAGE}/turn_off'] button", "Turn off"
     assert_select "form[action='#{PAGE}/disconnect']", 0
     assert_select "form[action='#{PAGE}/connect']", 0
@@ -181,8 +207,10 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     get PAGE
     assert_includes response.body, "Connected to lisa.moh@gmail.example."
     assert_not_includes response.body, "Apple Calendar is on"
+    assert_select "title", "Google Calendar · HiCoach"
     calendar_connections(:lisa).destroy!
     get PAGE
+    assert_select "h1", "Google Calendar"
     assert_select ".web-empty", text: /Connecting Google Calendar isn't available yet\./
     assert_not_includes response.body, "Apple Calendar is on"
   end
@@ -199,6 +227,17 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     assert_select ".web-calendar-off" # signed in as Marcus, who has no calendar
     post "#{PAGE}/turn_off"
     assert_redirected_to PAGE
+    assert_equal [ "iphone" ], users(:lisa).calendar_connections.pluck(:provider)
+  end
+
+  test "Turn off with two people on iPhones: the signed-in one's goes and the other's stays" do
+    on_iphone(:lisa)
+    marcus
+    on_iphone(:marcus, phone_id: "iphone-marcus-made-up")
+    web_sign_in(users(:marcus))
+    post "#{PAGE}/turn_off"
+    assert_redirected_to PAGE
+    assert_empty users(:marcus).calendar_connections.reload
     assert_equal [ "iphone" ], users(:lisa).calendar_connections.pluck(:provider)
   end
 

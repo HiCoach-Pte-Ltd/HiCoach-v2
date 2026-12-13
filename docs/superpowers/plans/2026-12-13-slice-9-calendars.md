@@ -243,6 +243,12 @@ coach and "Lisa" the sample parent, as on the test site.
      the default calendar is ticked to start. Using one while the other is on asks first, in a sheet. A refused
      permission shows the sentence and "Open Settings"; "Add events only" access shows its sentence. Turning off
      asks first. Every word is the server's (piece 3).
+   - Strings in the app that still say Google and must switch to the server's fields (piece 3): `schedule_screen.dart`
+     ("Google Calendar connected", twice) reads Schedule's `calendar_label`; `week_view.dart` ("Busy · Google
+     Calendar") has no server field yet, so piece 5 adds one to Schedule (a busy block's label) rather than the app
+     choosing between Google and Apple; `settings_screen.dart` (the row's title "Google Calendar") uses
+     `apple.row_label` on an iPhone and `calendar_label` for its line; `calendar_models.dart` (`'connected' =>
+     'Google Calendar connected.'`) stays Google's result line.
    - Tests: the screen's states (off, on here, on another iPhone, permission refused, add-only), the sheet before
      replacing Google, turning off, the ticks, the browser and Android showing no Apple part; 48px tap targets,
      Semantics labels, 2x text.
@@ -256,6 +262,10 @@ coach and "Lisa" the sample parent, as on the test site.
      off), `account_models.dart`. The same states and sheets as piece 5, without ticks (her default calendar only,
      as Google's main calendar is for students).
    - Tests as piece 5.
+   - Strings in the app that still say Google and must switch to the server's fields (piece 3):
+     `student_calendar_screen.dart` (the failed state "Couldn't load your Google Calendar." and its Google-only
+     header comment) reads `state`/`status_line` (now `apple`, "Apple Calendar on") and the `apple` part; the Account
+     row in `student_tabs.dart` takes `apple.row_label` on an iPhone and its `line`/`calendar_label` from the server.
    - Can only be tried on an iPhone. In the browser as Lisa at 390: Account and its calendar screen unchanged.
 
 7. **The card after a first booking, in the app.** Two pull requests.
@@ -525,3 +535,9 @@ cutover's plan.
   Apple line with Turn off (`POST /account/calendar/turn_off`, `PhoneCalendars.turn_off`). The student's Account
   row now shows while Google Calendar is off here if Apple Calendar is on. Choices 11, 12, 14 and 16 are in the
   spec under "Slice 9's choices". The try on the test site is not run.
+  After review (13 Dec 2026): with Apple Calendar on, hicoach.app's page is titled "Apple Calendar" with the
+  student's sentence as its intro, and says what turning off does above Turn off (choice 16 amended in the spec);
+  `calendar_label` is `null` for a Google Calendar that lost its access; the student's screen sends `state`
+  `apple` and "Apple Calendar on" (the coach's screen has no state or status line, so nothing changed there);
+  `all_google?` is one query of ids and providers, and a Google Calendar that lost its access still counts as
+  Google's; `google:` is required on the calendar lines and the outcome lines.

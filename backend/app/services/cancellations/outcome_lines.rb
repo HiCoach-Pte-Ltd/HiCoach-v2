@@ -4,7 +4,7 @@ module Cancellations
   # ("Wording changes" and "Undrawn copy"); the app shows the lines as given.
   class OutcomeLines
     # google: every connected calendar is Google's (CalendarConnection.all_google?), so the line names it.
-    def self.for(lesson:, decision:, payment:, coach_connected:, student_connected:, google: true)
+    def self.for(lesson:, decision:, payment:, coach_connected:, student_connected:, google:)
       new(lesson, decision, payment).lines(coach_connected: coach_connected, student_connected: student_connected, google: google)
     end
 
@@ -15,7 +15,7 @@ module Cancellations
       @payer = payment.payer_first_name
     end
 
-    def lines(coach_connected:, student_connected:, google: true)
+    def lines(coach_connected:, student_connected:, google:)
       [ money_line, penalty_line,
         Copy.calendar_line(coach_connected: coach_connected, students: student_connected ? [ @payer ] : [], google: google) ].compact
         .map { Copy.sentences(_1) }

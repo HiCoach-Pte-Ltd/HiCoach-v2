@@ -56,8 +56,9 @@ module Student
         "shows the times you're busy. HiCoach sees only when you're busy, never what your events are."
     end
 
-    # The short line beside "Google Calendar" on the app's Account tab, with its state.
-    def state = (connected? && "connected") || (access_lost? && "access_lost") || "not_connected"
+    # The short line beside "Google Calendar" on the app's Account tab, with its state: "apple" with
+    # Apple Calendar on and no Google Calendar.
+    def state = (connected? && "connected") || (apple_on? && "apple") || (access_lost? && "access_lost") || "not_connected"
 
     # Which part the page shows: the connected account with Disconnect (also while connecting is
     # switched off, so it can still be disconnected), Apple Calendar on with Turn off, the
@@ -68,7 +69,8 @@ module Student
     def google_shown = (connected? && "connected") || (on? ? "connect" : "off")
 
     def status_line
-      { "connected" => "Connected to #{account}", "access_lost" => "Access lost. Connect again" }.fetch(state, "Not connected")
+      { "connected" => "Connected to #{account}", "apple" => "Apple Calendar on", "access_lost" => "Access lost. Connect again" }
+        .fetch(state, "Not connected")
     end
 
     def off_line = "Connecting Google Calendar isn't available yet."
@@ -76,6 +78,12 @@ module Student
     def off_next_line = "Until then, your lessons and their times are under Lessons."
     def off_next_label = "See your lessons"
     def off_next_path = "/lessons"
+
+    # The web page's heading and the line under it: Apple Calendar's while it is on, else Google's.
+    def heading = shown == "apple" ? PhoneCalendars::Section::TITLE : title
+    def heading_line = shown == "apple" ? PhoneCalendars::Section::STUDENT_LINE : intro
+    # What turning Apple Calendar off does, in the app's words (a coach's for a login that coaches).
+    def turn_off_line = @user.coach_profile ? PhoneCalendars::Section::COACH_OFF_LINE : PhoneCalendars::Section::STUDENT_OFF_LINE
 
     # The page's labels.
     def title = "Google Calendar"

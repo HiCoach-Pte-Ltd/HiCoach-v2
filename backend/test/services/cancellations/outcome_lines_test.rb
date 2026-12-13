@@ -17,7 +17,7 @@ module Cancellations
                                       decision: Cancellations::Rules.decide(lesson: lesson, kind: kind, now: now),
                                       payment: Lessons::Payment.new(lesson, now: now),
                                       coach_connected: connected?(lesson.coach_profile.user),
-                                      student_connected: connected?(lesson.payer))
+                                      student_connected: connected?(lesson.payer), google: true)
     end
 
     test "the cancel sheet's lines for Priya, Other" do
@@ -81,7 +81,7 @@ module Cancellations
 
     def lines_for(lesson, kind)
       Cancellations::OutcomeLines.for(lesson: lesson, decision: Cancellations::Rules.decide(lesson: lesson, kind: kind, now: now),
-                                      payment: Lessons::Payment.new(lesson, now: now), coach_connected: false, student_connected: false)
+                                      payment: Lessons::Payment.new(lesson, now: now), coach_connected: false, student_connected: false, google: true)
     end
 
     # Priya, Sun 13 Dec 12:00 - 1:30 pm: 1 credit reserved, S$40 on the card.
@@ -136,7 +136,7 @@ module Cancellations
       decision = Cancellations::Rules::Decision.new(reason: "student_holiday", inside_window: true, within_24_hours: false, charged: true,
                                                     reserved_credits_returned: false, credit_back_minutes: 0, penalty_reason: nil)
       assert_equal [ "Priya isn't charged." ], Cancellations::OutcomeLines.for(lesson: l, decision: decision, payment: Lessons::Payment.new(l, now: now),
-                                                                               coach_connected: false, student_connected: false)
+                                                                               coach_connected: false, student_connected: false, google: true)
     end
 
     # Marcus, Sun 13 Dec 12:00 - 1:30 pm, paid fully with 1 h 30 min of credit.
@@ -156,7 +156,7 @@ module Cancellations
     test "credits and card together" do
       l = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:30"), reserved_credit_minutes: 60)
       lines = Cancellations::OutcomeLines.for(lesson: l, decision: Cancellations::Rules.decide(lesson: l, kind: "coach_other", now: now),
-                                              payment: Lessons::Payment.new(l, now: now), coach_connected: false, student_connected: false)
+                                              payment: Lessons::Payment.new(l, now: now), coach_connected: false, student_connected: false, google: true)
       assert_equal [ "Marcus isn't charged. The S$40 hold on the card is released. 1 h of credit goes back to Marcus's credits.",
                      "You get 1 penalty point, because the lesson is less than 24 hours away." ], lines
     end

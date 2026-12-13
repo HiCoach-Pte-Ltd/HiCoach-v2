@@ -47,10 +47,10 @@ class CopyTest < ActiveSupport::TestCase
   end
 
   test "the calendar line for one lesson" do
-    assert_equal "The lesson leaves your Google Calendar and Priya's.", Copy.calendar_line(coach_connected: true, students: [ "Priya" ])
-    assert_equal "The lesson leaves your Google Calendar.", Copy.calendar_line(coach_connected: true, students: [])
-    assert_equal "The lesson leaves Priya's Google Calendar.", Copy.calendar_line(coach_connected: false, students: [ "Priya" ])
-    assert_nil Copy.calendar_line(coach_connected: false, students: [])
+    assert_equal "The lesson leaves your Google Calendar and Priya's.", Copy.calendar_line(coach_connected: true, students: [ "Priya" ], google: true)
+    assert_equal "The lesson leaves your Google Calendar.", Copy.calendar_line(coach_connected: true, students: [], google: true)
+    assert_equal "The lesson leaves Priya's Google Calendar.", Copy.calendar_line(coach_connected: false, students: [ "Priya" ], google: true)
+    assert_nil Copy.calendar_line(coach_connected: false, students: [], google: true)
   end
 
   test "the calendar lines when an iPhone's calendar is among them say calendar" do
@@ -63,17 +63,17 @@ class CopyTest < ActiveSupport::TestCase
   end
 
   test "the calendar line for several lessons" do
-    assert_equal "The lessons leave your Google Calendar and your students'.", Copy.calendar_line(coach_connected: true, students: [ "Priya" ], plural: true)
-    assert_equal "The lessons leave your Google Calendar.", Copy.calendar_line(coach_connected: true, students: [], plural: true)
-    assert_equal "The lessons leave your students' Google Calendars.", Copy.calendar_line(coach_connected: false, students: [ "Priya", "Lisa" ], plural: true)
-    assert_nil Copy.calendar_line(coach_connected: false, students: [], plural: true)
+    assert_equal "The lessons leave your Google Calendar and your students'.", Copy.calendar_line(coach_connected: true, students: [ "Priya" ], plural: true, google: true)
+    assert_equal "The lessons leave your Google Calendar.", Copy.calendar_line(coach_connected: true, students: [], plural: true, google: true)
+    assert_equal "The lessons leave your students' Google Calendars.", Copy.calendar_line(coach_connected: false, students: [ "Priya", "Lisa" ], plural: true, google: true)
+    assert_nil Copy.calendar_line(coach_connected: false, students: [], plural: true, google: true)
   end
 
   test "the calendar line for one student's lessons (a series cancelled from a lesson on)" do
-    assert_equal "The lessons leave your Google Calendar and Lisa's.", Copy.lessons_calendar_line(coach_connected: true, student: "Lisa")
-    assert_equal "The lessons leave your Google Calendar.", Copy.lessons_calendar_line(coach_connected: true, student: nil)
-    assert_equal "The lessons leave Lisa's Google Calendar.", Copy.lessons_calendar_line(coach_connected: false, student: "Lisa")
-    assert_nil Copy.lessons_calendar_line(coach_connected: false, student: nil)
+    assert_equal "The lessons leave your Google Calendar and Lisa's.", Copy.lessons_calendar_line(coach_connected: true, student: "Lisa", google: true)
+    assert_equal "The lessons leave your Google Calendar.", Copy.lessons_calendar_line(coach_connected: true, student: nil, google: true)
+    assert_equal "The lessons leave Lisa's Google Calendar.", Copy.lessons_calendar_line(coach_connected: false, student: "Lisa", google: true)
+    assert_nil Copy.lessons_calendar_line(coach_connected: false, student: nil, google: true)
   end
 
   test "refusal messages are worded here" do

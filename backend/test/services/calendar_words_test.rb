@@ -84,7 +84,25 @@ class CalendarWordsTest < ActiveSupport::TestCase
     assert LessonCalendarFile.offered?(lesson, now: now)
   end
 
+  test "all_google? reads everyone's providers in one query, never the tokens; a Google Calendar that lost its access is still Google's" do
+    people = [ users(:daniel), users(:priya), users(:lisa), nil, users(:marcus) ]
+    sql = []
+    counting = ->(*, payload) { sql << payload[:sql] unless payload[:name] == "SCHEMA" }
+    ActiveSupport::Notifications.subscribed(counting, "sql.active_record") { assert CalendarConnection.all_google?(people) }
+    assert_equal 1, sql.size
+    assert_no_match(/\*|token/, sql.first)
+
+    calendar_connections(:priya).update!(access_lost_at: now)
+    assert CalendarConnection.all_google?(people)
+    on_iphone(:lisa)
+    assert_not CalendarConnection.all_google?(people)
+    assert CalendarConnection.all_google?([ users(:marcus) ]), "nobody's calendar named: nothing says otherwise"
+  end
+
   test "the calendar labels" do
-    assert_equal [ "Google Calendar connected", "Apple Calendar connected", nil ], [ "google", "iphone", nil ].map { Copy.calendar_label(_1) }
+    google = calendar_connections(:daniel)
+    assert_equal [ "Google Calendar connected", "Apple Calendar connected", nil ], [ google, on_iphone(:lisa), nil ].map { Copy.calendar_label(_1) }
+    google.update!(access_lost_at: now)
+    assert_nil Copy.calendar_label(google)
   end
 end

@@ -893,7 +893,7 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - The words on the screens: the section is "Apple Calendar", with the coach's and the student's sentence, "Changes reach Apple Calendar while HiCoach is open on this iPhone." and "Use Apple Calendar"; Schedule says "Apple Calendar connected"; the Settings row is "Calendar" on an iPhone. The server sends every word.
   - Lines that name calendars say "Google Calendar" only when every calendar they name is Google's, else "calendar" ("The lesson leaves your calendar and Priya's."); the booking page says "your calendar has something then" for an iPhone's busy times.
   - "Add to calendar" is left out for a coach with Apple Calendar on, as for Google Calendar.
-  - hicoach.app's Google Calendar page, with Apple Calendar on: "Apple Calendar is on, on your iPhone. Your lessons go into it while the HiCoach app is open there." with "Turn off".
+  - hicoach.app's Google Calendar page, with Apple Calendar on: titled "Apple Calendar", with the student's sentence as its intro; "Apple Calendar is on, on your iPhone. Your lessons go into it while the HiCoach app is open there."; then what turning off does, in the app's words, with "Turn off" (no question first, as Disconnect).
 
 ### Not tried for real yet
 

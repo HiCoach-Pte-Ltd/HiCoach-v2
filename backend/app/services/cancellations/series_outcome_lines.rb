@@ -8,7 +8,7 @@ module Cancellations
     # cancellations: [[Lesson, Rules::Decision, Lessons::Payment]], one per lesson, earliest first,
     # all for the same reason and payer.
     # google: every connected calendar is Google's (CalendarConnection.all_google?), so the line names it.
-    def self.for(cancellations, coach_connected:, student_connected:, google: true)
+    def self.for(cancellations, coach_connected:, student_connected:, google:)
       new(cancellations).lines(coach_connected: coach_connected, student_connected: student_connected, google: google)
     end
 
@@ -18,7 +18,7 @@ module Cancellations
       @reason = cancellations.first[1].reason
     end
 
-    def lines(coach_connected:, student_connected:, google: true)
+    def lines(coach_connected:, student_connected:, google:)
       student = (@payer if student_connected)
       calendar = if @all.size == 1
         Copy.calendar_line(coach_connected: coach_connected, students: [ student ].compact, google: google)

@@ -19,7 +19,7 @@ module Coach
         calendars: (connection&.calendars || []).map do
           { id: _1["id"], name: _1["name"], main: _1["main"] == true, blocks: blocking.include?(_1["id"]) }
         end,
-        calendar_label: Copy.calendar_label(CalendarConnection.of(@user)&.provider),
+        calendar_label: Copy.calendar_label(CalendarConnection.of(@user)),
         apple: PhoneCalendars::Section.new(@user, sign_in: @sign_in, student: false).call }
     end
   end

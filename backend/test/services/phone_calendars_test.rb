@@ -79,7 +79,7 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
 
     page = Coach::CalendarPage.new(daniel, sign_in: nil).call
     assert_equal [ false, nil ], [ page[:connected], page[:google_account] ]
-    assert_equal "not_connected", Student::CalendarPage.new(users(:lisa)).state
+    assert_equal "apple", Student::CalendarPage.new(users(:lisa)).state
     assert_empty CalendarConnection.readable.where(user: [ daniel, users(:lisa) ])
     assert_equal [ lisa_phone.id ], CalendarConnection.with_busy_times.where(user: users(:lisa)).pluck(:id)
     with_google_calendar do

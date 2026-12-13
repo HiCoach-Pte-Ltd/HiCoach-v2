@@ -41,7 +41,7 @@ module Student
         page = CalendarPage.new(@user)
         return unless CalendarPage.on? || page.apple_on?
 
-        label = Copy.calendar_label(CalendarConnection.of(@user)&.provider)
+        label = Copy.calendar_label(CalendarConnection.of(@user))
         { label: "Google Calendar", state: page.apple_on? ? "connected" : page.state, line: page.apple_on? ? label : page.status_line,
           calendar_label: label, api_path: "/api/v1/student/calendar", web_url: WebAddress.url(CalendarPage::PATH.delete_prefix("/")) }
       end

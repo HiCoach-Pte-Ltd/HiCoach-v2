@@ -558,9 +558,10 @@ module Copy
   # calendar the line names is Google's, "calendar" when one of them is an iPhone's.
   def self.calendar_name(google) = google ? "Google Calendar" : "calendar"
 
-  # The Account row's line and the coach's Schedule label, from the connection's provider; nil for none.
+  # The Account row's line and the coach's Schedule label, from the person's connection (CalendarConnection.of);
+  # nil for none, and for a Google connection that lost its access, whose own "Access lost" line stands alone.
   CALENDAR_LABELS = { "google" => "Google Calendar connected", "iphone" => "Apple Calendar connected" }.freeze
-  def self.calendar_label(provider) = CALENDAR_LABELS[provider]
+  def self.calendar_label(connection) = (CALENDAR_LABELS[connection.provider] if connection && !connection.access_lost?)
 
   # The warning on New lesson when the coach's calendar is busy then.
   def self.calendar_busy(google:) = "Your #{calendar_name(google)} is busy then."
@@ -568,14 +569,14 @@ module Copy
   # The line saying which calendars the lesson leaves, or nil when nobody has connected one.
   # students: the first names of the students whose calendars are connected. google: every calendar
   # named is Google's (CalendarConnection.all_google?).
-  def self.calendar_line(coach_connected:, students:, plural: false, google: true)
+  def self.calendar_line(coach_connected:, students:, google:, plural: false)
     name = calendar_name(google)
     plural ? plural_calendar_line(coach_connected, students.any?, name) : single_calendar_line(coach_connected, students.first, name)
   end
 
   # The line for one student's lessons leaving the calendars (a series cancelled from a lesson on), or
   # nil when nobody has connected one. student: the student's first name when connected, else nil.
-  def self.lessons_calendar_line(coach_connected:, student:, google: true)
+  def self.lessons_calendar_line(coach_connected:, student:, google:)
     name = calendar_name(google)
     if coach_connected && student then "The lessons leave your #{name} and #{student}'s."
     elsif coach_connected then "The lessons leave your #{name}."
