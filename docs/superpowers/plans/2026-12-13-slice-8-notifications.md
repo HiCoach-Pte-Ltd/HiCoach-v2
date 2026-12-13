@@ -61,7 +61,8 @@ screen follows on a new branch from `main`. The order is Recommended, for Joshua
 1. **The phone a sign-in uses (server).** A table of push devices: the Firebase token, iPhone or Android, the
    sign-in it belongs to, whether the phone allows notifications and the alarm, the app's version, last seen.
    `POST /api/v1/devices` records or updates the phone (a token already held by another login moves to this
-   one); `DELETE /api/v1/devices/:token` removes it. The device row points at its `allowlisted_jwts` row with a
+   one); `DELETE /api/v1/devices` with the token in the body removes it (built 13 Dec with the token in the
+   body, not the address, so it never reaches a log). The device row points at its `allowlisted_jwts` row with a
    database-level cascade, so signing out, switching off, a password change and the 30 days running out all
    remove it, even through `delete_all`. Tests: a stranger can't remove someone else's phone; the same request
    twice keeps one row; signing out leaves no device.
@@ -239,3 +240,11 @@ At cutover the live server's service account gets the same role as step 1. That 
 
 - 13 Dec 2026: this plan written, with its choices in the spec and the roadmap. Next: piece 1, the server part
   of recording a phone, on Joshua's go-ahead.
+- 13 Dec 2026: piece 1 built (`feature/push-devices`). `push_devices` points at its `allowlisted_jwts` row
+  with `on_delete: :cascade`, and the request finds its own row from the bearer token's `jti` and `aud`.
+  Choices made while building (Recommended): the token goes in the body of `DELETE /api/v1/devices`, not
+  in the address, because Rails and Cloud Run write the address to their logs; each sign-in has one phone,
+  so a new token from it replaces the old one; all five fields are needed on every `POST`; a second removal
+  is `404 not_found`, as removing an invited student twice is. Nothing deleted sign-ins whose 30 days had
+  run out, so a daily sweep at 3:11 am (`AllowlistedJwt.sweep`) now does, which removes their phones. The
+  rehearsal's contact scrub replaces `push_devices.token`. Next: piece 2, on Joshua's go-ahead.

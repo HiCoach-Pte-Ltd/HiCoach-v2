@@ -195,6 +195,7 @@ contact scrub: every email and phone number not on the keep list was replaced or
   payment_cards.payment_method_id: 1 changed
   coach_bank_accounts.recipient_id: 1 changed
   payouts.recipient_id: 0 changed
+  push_devices.token: 0 changed
   keep list: 2 given, 2 found among the logins
 ```
 
@@ -240,6 +241,7 @@ number, or a reference that reaches a person or their account outside v2:
 | `calendar_connections.hicoach_calendar_id`, `calendars`, `blocking_ids` | The ids of the person's calendars. A calendar's id is often its owner's address. | Emptied. |
 | `payment_cards.consent_id`, `payment_method_id` | The saved card at Airwallex: what a hold or a charge is placed with | The first becomes `scrubbed-` and the row's id, the second is emptied. Airwallex knows neither. The card's brand, last 4 digits and expiry stay. |
 | `coach_bank_accounts.recipient_id`, `payouts.recipient_id` | The coach's bank account at Airwallex: where a payout is sent | Replaced with `scrubbed-` and the row's id. The bank's name and last 4 digits stay. |
+| `push_devices.token` | A phone's push token at Firebase, which reaches that phone | Replaced with `scrubbed-` and the row's id. The import writes none, since v1's tokens are not moved. |
 
 Left as they are, each for its reason:
 

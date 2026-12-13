@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_12_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_090000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1004,6 +1004,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_150000) do
     t.index ["sport_id"], name: "index_price_changes_on_sport_id"
   end
 
+  create_table "push_devices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "token", null: false
+    t.string "platform", null: false
+    t.uuid "allowlisted_jwt_id", null: false
+    t.uuid "user_id", null: false
+    t.boolean "allows_notifications", null: false
+    t.boolean "allows_alarm", null: false
+    t.string "app_version", null: false
+    t.datetime "last_seen_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["allowlisted_jwt_id"], name: "index_push_devices_on_allowlisted_jwt_id", unique: true
+    t.index ["token"], name: "index_push_devices_on_token", unique: true
+    t.index ["user_id"], name: "index_push_devices_on_user_id"
+    t.check_constraint "platform::text = ANY (ARRAY['ios'::character varying, 'android'::character varying]::text[])", name: "push_devices_platform"
+  end
+
   create_table "recurring_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "sport_id", null: false
@@ -1463,6 +1480,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_12_150000) do
   add_foreign_key "penalty_points", "users", column: "removed_by_id"
   add_foreign_key "price_changes", "coach_profiles"
   add_foreign_key "price_changes", "sports"
+  add_foreign_key "push_devices", "allowlisted_jwts", on_delete: :cascade
+  add_foreign_key "push_devices", "users", on_delete: :cascade
   add_foreign_key "recurring_series", "coach_profiles"
   add_foreign_key "recurring_series", "learners"
   add_foreign_key "recurring_series", "places"
