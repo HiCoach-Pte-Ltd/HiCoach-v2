@@ -72,8 +72,14 @@ class FakePhoneCalendar implements PhoneCalendar {
     return allows;
   });
 
+  /// While set, [ask] waits for it (iOS's question still showing).
+  Completer<void>? askHold;
+
   @override
-  Future<CalendarAccess> ask() => _call('ask', () => allows = answerWhenAsked);
+  Future<CalendarAccess> ask() => _call('ask', () async {
+    await askHold?.future;
+    return allows = answerWhenAsked;
+  });
 
   @override
   Future<List<PhoneCalendarInfo>> calendars() =>

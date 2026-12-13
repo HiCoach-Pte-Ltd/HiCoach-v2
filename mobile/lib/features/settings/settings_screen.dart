@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/calendar/phone_calendar.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -35,6 +36,9 @@ class SettingsScreen extends ConsumerWidget {
     final both = session is SignedIn && session.user.sides.length > 1;
     final number = session is SignedIn ? session.user.whatsappNumber : null;
     final calendar = ref.watch(calendarProvider).value;
+    final iphoneApple = ref.watch(phoneCalendarProvider).available
+        ? calendar?.apple
+        : null;
     // "DBS / POSB account ending 4321" once the coach has added one.
     final bankLine = ref.watch(bankAccountProvider).value?.currentLine;
     return Scaffold(
@@ -135,7 +139,20 @@ class SettingsScreen extends ConsumerWidget {
                           Routes.fromSettings(Routes.setupHours),
                         ),
                       ),
-                      if (calendar != null && calendar.shown)
+                      // On an iPhone the row is there for Apple Calendar too,
+                      // also while Google Calendar is off on the server, and
+                      // says which calendar is connected.
+                      if (calendar != null && iphoneApple != null)
+                        HcListRow(
+                          key: const ValueKey('settings-calendar'),
+                          icon: Symbols.event_available_rounded,
+                          title: iphoneApple.rowLabel,
+                          sub:
+                              calendar.calendarLabel ??
+                              (calendar.accessLost ? 'Connect again' : null),
+                          onTap: () => context.push(Routes.settingsCalendar),
+                        )
+                      else if (calendar != null && calendar.shown)
                         HcListRow(
                           key: const ValueKey('settings-calendar'),
                           icon: Symbols.event_available_rounded,

@@ -183,11 +183,24 @@ void main() {
   ) async {
     final schedule = example('coach_schedule')
       ..['calendar_connected'] = false
+      ..['calendar_label'] = null
+      ..['busy_label'] = null
       ..['busy'] = [];
     await openSchedule(t, scheduleApp(schedule: schedule));
     expect(find.text('Google Calendar connected'), findsNothing);
     expect(find.text('Busy · Google Calendar'), findsNothing);
     expect(find.text('Holiday · Thu 24 – Sun 27 Dec'), findsOneWidget);
+  });
+
+  testPhone('the connected line and busy rows say what the server says, as '
+      'for Apple Calendar', (t) async {
+    final schedule = example('coach_schedule')
+      ..['calendar_label'] = 'Apple Calendar connected'
+      ..['busy_label'] = 'Busy · Apple Calendar';
+    await openSchedule(t, scheduleApp(schedule: schedule));
+    expect(find.text('Apple Calendar connected'), findsOneWidget);
+    expect(find.text('Busy · Apple Calendar'), findsWidgets);
+    expect(find.textContaining('Google Calendar'), findsNothing);
   });
 
   testPhone('a failed load shows the error and Try again reloads', (t) async {

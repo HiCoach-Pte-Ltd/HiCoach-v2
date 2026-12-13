@@ -110,6 +110,7 @@ class _Phone {
   final push = FakePushPhone(platform: 'ios', asked: true);
   final ids = InMemoryTokenStore();
   final apple = InMemoryTokenStore();
+  final ticks = InMemoryTokenStore();
 }
 
 TestApp _app(_Server server, _Phone phone, {String? token = 'saved'}) {
@@ -122,6 +123,7 @@ TestApp _app(_Server server, _Phone phone, {String? token = 'saved'}) {
       phoneCalendarProvider.overrideWithValue(phone.calendar),
       phoneIdStoreProvider.overrideWithValue(phone.ids),
       appleCalendarMemoProvider.overrideWithValue(phone.apple),
+      appleCalendarTicksProvider.overrideWithValue((_) => phone.ticks),
       pushPhoneProvider.overrideWithValue(phone.push),
     ],
   );

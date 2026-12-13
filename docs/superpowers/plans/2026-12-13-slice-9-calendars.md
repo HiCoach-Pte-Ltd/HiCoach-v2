@@ -561,3 +561,28 @@ cutover's plan.
   again finds it off, and pieces 5 and 6 turn it on again in one tap. A removal that can't happen at signing out
   (no full access, or an error) leaves a `remove` note that the next run with full access acts on, signed in or
   not. Events are written in Singapore time, and an event its organiser cancelled isn't busy (choice 6 amended).
+- Piece 4 merged 13 Dec 2026 (#390); in the browser at coach.hicoach.app, Daniel and Lisa signed in with no call to
+  the iPhone calendar endpoints and no new errors (only the known photo CORS errors); the Swift is first compiled by
+  the Codemagic iOS build.
+- Piece 5 built 13 Dec 2026, Apple Calendar on the coach's calendar screen, in review; the iPhone parts not run (no
+  iPhone). `calendar_screen.dart` shows Google Calendar's part while it can be used, then, on an iPhone only, the
+  Apple Calendar part in the server's words: Use Apple Calendar (the `replace_google` sheet first with Google
+  connected, then iOS's question, then `PUT /api/v1/calendar/phone` and a run of the sync at once), on another
+  iPhone with Use this iPhone, refused and "Add events only" with Open Settings (url_launcher's `app-settings:`, so
+  no new Swift), the ticks with the busy line, and Turn off (the `turn_off` sheet, `DELETE`, the HiCoach calendar
+  taken off the phone, `done_line`). Connecting Google with Apple Calendar on asks first (`replace_apple`).
+  `PhoneCalendarSync` reads the ticks (`appleCalendarTicksProvider`, kept on the phone; the default calendar when
+  none), which replaces piece 4's default-only shortcut, and gained `turnOn`, `turnOff` and `choose`. Settings'
+  row is `apple.row_label` with `calendar_label` on an iPhone, also with Google off on the server. Schedule's label
+  reads `calendar_label`, and its busy rows a new server field, `busy_label` ("Busy · Google Calendar" or "Busy ·
+  Apple Calendar", `Copy.busy_label`). Two more server words: `replace_apple` gets `confirm_label` "Use Google
+  Calendar" and `keep_label` "Keep Apple Calendar", and `apple.blocks_label` ("Calendars that block lesson times",
+  `null` for a student) heads the ticks. Choices 7, 10 and 13 are in the spec under "Slice 9's choices", with the
+  screen's own choices. Not checked in a browser at 390 and 1280 (no local sign-in set up); the tests cover the
+  browser and Android showing no Apple part.
+- Piece 5 review fixes, 13 Dec 2026: a second tap while a step runs does nothing (one sheet, one iOS question, one
+  `PUT`); after any failure, also one after the `PUT` or `DELETE` went through, the screen reloads and shows
+  "Couldn’t load your calendar." with Try again; Turn off waits for a running sync, as signing out does; the ticks
+  are kept per login (`hicoach_apple_calendar_ticks_<login id>`), cleared by Turn off, and fall back to the default
+  calendar when none kept is still on the phone or the read fails or takes over 2 seconds. The `replace_apple`
+  sheet shows on every platform, and the spec's "One calendar at a time" choice now says so.

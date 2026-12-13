@@ -82,7 +82,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
       body: Column(
         children: [
           _Header(
-            calendarConnected: schedule.value?.calendarConnected ?? false,
+            calendarLabel: schedule.value?.calendarLabel,
             dayView: _dayView,
             show: _show.index,
             requestsWaiting: waiting,
@@ -231,7 +231,7 @@ class _Loaded<T> extends StatelessWidget {
 
 class _Header extends StatelessWidget {
   const _Header({
-    required this.calendarConnected,
+    required this.calendarLabel,
     required this.dayView,
     required this.show,
     required this.requestsWaiting,
@@ -239,7 +239,8 @@ class _Header extends StatelessWidget {
     required this.onShow,
   });
 
-  final bool calendarConnected;
+  /// The server's label for the calendar connected; null for none.
+  final String? calendarLabel;
   final bool dayView;
   final int show;
   final int requestsWaiting;
@@ -286,7 +287,7 @@ class _Header extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if (calendarConnected)
+                            if (calendarLabel case final label?)
                               Row(
                                 children: [
                                   Icon(
@@ -297,7 +298,7 @@ class _Header extends StatelessWidget {
                                   const SizedBox(width: HiCoachShape.space4),
                                   Flexible(
                                     child: Text(
-                                      'Google Calendar connected',
+                                      label,
                                       style: HiCoachText.caption.copyWith(
                                         color: c.greyOnDark,
                                       ),
@@ -358,7 +359,7 @@ class _Header extends StatelessWidget {
             style: HiCoachText.title1.copyWith(color: c.paper),
           ),
         ),
-        if (calendarConnected)
+        if (calendarLabel case final label?)
           Row(
             children: [
               Icon(
@@ -369,7 +370,7 @@ class _Header extends StatelessWidget {
               const SizedBox(width: HiCoachShape.space4),
               Flexible(
                 child: Text(
-                  'Google Calendar connected',
+                  label,
                   style: HiCoachText.caption.copyWith(color: c.greyOnDark),
                 ),
               ),

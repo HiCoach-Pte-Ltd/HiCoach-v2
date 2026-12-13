@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../api/api_error.dart';
 import '../auth/session_controller.dart';
 import '../auth/token_store.dart';
 import 'phone_calendar.dart';
@@ -37,6 +39,53 @@ final appleCalendarMemoProvider = Provider<TokenStore>(
 
 const appleCalendarOn = 'on';
 const hicoachCalendarToRemove = 'remove';
+
+/// The calendars the coach ticked to block lesson times (spec, "Slice 9's
+/// choices", which calendars), as a JSON list of the phone's calendar ids.
+/// Kept on the phone for each login (another person signing in on the same
+/// iPhone starts from the default calendar), never sent, and cleared when
+/// Apple Calendar is turned off here.
+final appleCalendarTicksProvider = Provider<TokenStore Function(String login)>(
+  (_) =>
+      (login) => SecureTokenStore('hicoach_apple_calendar_ticks_$login'),
+);
+
+/// How long reading the ticks may take before the default calendar is used,
+/// so a stuck read can't hold a run.
+const ticksReadWait = Duration(seconds: 2);
+
+/// The phone's calendars that can block lesson times (never a HiCoach one),
+/// and the ids of those ticked. The kept ticks, unless nothing is kept (or
+/// no login, [ticks] null), the kept list can't be read in [ticksReadWait]
+/// or isn't a list of ids, or none of the kept calendars is on the phone
+/// any more: then the default calendar. Ticks kept as an empty list stay
+/// empty: the coach unticked everything, and nothing blocks.
+Future<(List<PhoneCalendarInfo>, Set<String>)> tickedCalendars(
+  PhoneCalendar phone,
+  TokenStore? ticks,
+) async {
+  final own = [
+    for (final c in await phone.calendars())
+      if (!c.hicoach) c,
+  ];
+  final ids = {for (final c in own) c.id};
+  final byDefault = {
+    for (final c in own)
+      if (c.isDefault) c.id,
+  };
+  Set<String>? kept;
+  try {
+    final text = await ticks?.read().timeout(ticksReadWait);
+    if (text != null) {
+      kept = {for (final id in jsonDecode(text) as List) id as String};
+    }
+  } on Object {
+    kept = null;
+  }
+  if (kept == null) return (own, byDefault);
+  final still = kept.intersection(ids);
+  return (own, kept.isNotEmpty && still.isEmpty ? byDefault : still);
+}
 
 /// Keeps the phone's Apple Calendar and HiCoach in step (slice 9, piece 4;
 /// spec, "Slice 9's choices", when the phone and HiCoach catch up): while
@@ -160,6 +209,66 @@ class PhoneCalendarSync {
     return made;
   }
 
+  /// Turns Apple Calendar on for this sign-in on this phone (`PUT
+  /// /api/v1/calendar/phone`), [replace] taking it over from Google Calendar
+  /// or another iPhone, then brings the phone up to date at once. Throws
+  /// ApiError (`409 calendar_other_on` without [replace]). Asks nothing of
+  /// iOS: the screen has asked first.
+  Future<void> turnOn({required bool replace}) async {
+    await _ref
+        .read(apiClientProvider)
+        .put(
+          '/api/v1/calendar/phone',
+          body: {'phone_id': await phoneId(), 'replace': replace},
+        );
+    await _memo.write(appleCalendarOn);
+    unawaited(run());
+  }
+
+  /// Turns Apple Calendar off (`DELETE /api/v1/calendar/phone`; already off
+  /// is no error), waits for a run still going (as [signedOut] does), so it
+  /// can't make the HiCoach calendar again afterwards, and takes the HiCoach
+  /// calendar off this phone, or leaves the note for the next run with full
+  /// access when it can't now. The coach's ticks go too.
+  Future<void> turnOff() async {
+    try {
+      await _ref.read(apiClientProvider).delete('/api/v1/calendar/phone');
+    } on ApiError catch (e) {
+      if (e.status != 404) rethrow;
+    }
+    try {
+      await _running?.timeout(_wait);
+    } on Object {
+      // Too slow: the next run finds it off and takes the calendar away.
+    }
+    try {
+      if (await _phone.access() != CalendarAccess.full) {
+        throw StateError('no full access');
+      }
+      await _phone.removeHiCoachCalendar();
+      await _memo.clear();
+    } on Object {
+      await _memo.write(hicoachCalendarToRemove);
+    }
+    await _ticks?.clear();
+  }
+
+  /// Keeps the coach's ticks on the phone and sends the busy times of the
+  /// ticked calendars at once.
+  Future<void> choose(Set<String> ids) async {
+    final ticks = _ticks;
+    if (ticks == null) return;
+    await ticks.write(jsonEncode([...ids]..sort()));
+    unawaited(run());
+  }
+
+  /// The signed-in login's ticks; null signed out.
+  TokenStore? get _ticks => ticksOf(_login);
+
+  /// [login]'s ticks; null for none.
+  TokenStore? ticksOf(String? login) =>
+      login == null ? null : _ref.read(appleCalendarTicksProvider)(login);
+
   TokenStore get _memo => _ref.read(appleCalendarMemoProvider);
 
   String? get _login {
@@ -206,12 +315,9 @@ class PhoneCalendarSync {
 
   Future<void> _sendBusy(String login) async {
     final now = _ref.read(clockProvider)();
-    // shortcut: only the default calendar blocks; piece 5 adds the coach's
-    // ticks (kept on the phone) and reads them here.
-    final chosen = {
-      for (final c in await _phone.calendars())
-        if (c.isDefault && !c.hicoach) c.id,
-    };
+    // The coach's ticks; a student never ticks, so theirs is the default
+    // calendar (spec, "Slice 9's choices", which calendars).
+    final (_, chosen) = await tickedCalendars(_phone, ticksOf(login));
     final spans = await _phone.busySpans(
       chosen,
       from: now,
