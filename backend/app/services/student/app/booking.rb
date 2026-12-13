@@ -65,13 +65,15 @@ module Student
       end
 
       # What the app shows once the request is sent: the website's notice, what was made, the lesson's
-      # screen when it is one lesson, and the hold the bank wants approved (on hicoach.app until A5).
+      # screen when it is one lesson, the hold the bank wants approved (on hicoach.app until A5), and the
+      # calendar card after a first booking (slice 9, choice 15).
       def self.sent(result, coach_profile, user, now:)
         made = result.lessons + result.series
         lesson = (LessonPage.new(result.lessons.first, user, now: now) if result.lessons.one?)
         { notice: BookingPage.sent_notice(coach_profile, made, weekly: result.series.any?),
           lesson_ids: result.lessons.map(&:id), weekly_request_ids: result.series.map(&:id),
-          lesson: lesson && LessonScreen.new(lesson, user, now: now).call, approve: result.approve&.then { approve(_1, user, now: now) } }
+          lesson: lesson && LessonScreen.new(lesson, user, now: now).call, approve: result.approve&.then { approve(_1, user, now: now) },
+          calendar_offer: CalendarPage.app_offer(user, made) }
       end
 
       # The lesson whose hold the bank wants to approve with the person: its line, and hicoach.app's page for

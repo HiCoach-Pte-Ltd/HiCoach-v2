@@ -3,6 +3,6 @@
   <h2 class="web-box-title" id="calendar-offer"><%= Student::CalendarPage::OFFER_TITLE %></h2>
   <p class="web-money"><%= Student::CalendarPage::OFFER_LINE %></p>
   <%= form_with url: Student::CalendarPage::CONNECT_PATH, method: :post do %>
-    <button type="submit" class="web-button">Connect Google Calendar</button>
+    <button type="submit" class="web-button"><%= Student::CalendarPage::OFFER_BUTTON %></button>
   <% end %>
 </section>

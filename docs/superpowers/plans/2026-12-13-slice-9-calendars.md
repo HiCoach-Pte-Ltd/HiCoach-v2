@@ -590,8 +590,9 @@ cutover's plan.
   as before, with no call to the iPhone calendar endpoints and no new errors; the iPhone parts not run (no iPhone);
   on the test server Schedule's busy_label read "Busy · Apple Calendar" with Apple on and nothing with no calendar
   connected.
-- Piece 6 built 13 Dec 2026, Apple Calendar on the student's calendar screen, in review; the iPhone parts not run
-  (no iPhone). `student_calendar_screen.dart` on an iPhone is titled `apple.row_label`, shows Google Calendar's part
+- Piece 6 merged 13 Dec 2026 (#392); in the browser at coach.hicoach.app, Lisa's Account and calendar screen were
+  as before, with no call to the iPhone calendar endpoints and no new errors; the iPhone parts not run (no iPhone).
+  What it built: `student_calendar_screen.dart` on an iPhone is titled `apple.row_label`, shows Google Calendar's part
   (its title and intro as a section) unless connecting is switched off on the server, then the Apple Calendar part
   in the server's words: Use Apple Calendar (the `replace_google` sheet first with Google connected, also one that
   lost its access, then iOS's question, then `PUT /api/v1/calendar/phone` and a run of the sync at once), Use this
@@ -607,3 +608,9 @@ cutover's plan.
   iOS's access, Open Settings, the ask-first sheet, the Use button and the turn-on steps
   (`apple_calendar_widgets.dart`), which the coach's screen now uses too. The browser build at 390 not checked
   against a local server (no local sign-in set up); the tests cover the browser and Android being as before.
+- Piece 7a built 13 Dec 2026, the card after a first booking, the server's part, in review. `Student::App::Booking.sent`
+  adds `calendar_offer` (`Student::CalendarPage.app_offer`): null except on a first booking with no calendar connected
+  (Google or iPhone), then `{google, title, line, button_label, iphone: {title, line, button_label}}`. The rule is
+  `first_booking?`, shared with hicoach.app's `offer?`, which still needs Google on. Every word is a constant in
+  `Student::CalendarPage`, the web partial's button included. "Choose a calendar" is Claude's choice, recorded in the
+  spec and the roadmap. The app's part is piece 7b.

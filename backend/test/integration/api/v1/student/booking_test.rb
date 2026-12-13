@@ -125,6 +125,62 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, RecurringSeries.where(payer: lisa, status: "waiting_for_coach").count
   end
 
+  GOOGLE_OFFER = { "google" => true, "title" => "Add your lessons to Google Calendar",
+                   "line" => "Your lessons go into a calendar called HiCoach, and the booking page shows when you're busy.",
+                   "button_label" => "Connect Google Calendar" }.freeze
+  IPHONE_OFFER = { "title" => "Add your lessons to your calendar",
+                   "line" => "Your lessons go into a calendar called HiCoach, and the booking page shows when you're busy.",
+                   "button_label" => "Choose a calendar" }.freeze
+
+  test "a first booking with nothing connected carries the calendar card: Google's words while Google is on" do
+    headers = tom_headers
+    with_google_calendar do
+      assert_equal GOOGLE_OFFER.merge("iphone" => IPHONE_OFFER), send_it({ times: [ SUNDAY ] }, headers: headers)["calendar_offer"]
+    end
+  end
+
+  test "with Google off, the first booking's card has the iPhone's words only" do
+    body = send_it({ times: [ SUNDAY ] }, headers: tom_headers)
+    assert_equal({ "google" => false, "title" => nil, "line" => nil, "button_label" => nil, "iphone" => IPHONE_OFFER },
+                 body["calendar_offer"])
+  end
+
+  test "a second booking has no calendar card" do
+    headers = tom_headers
+    with_google_calendar do
+      assert send_it({ times: [ SUNDAY ] }, headers: headers)["calendar_offer"]
+      assert_nil send_it({ times: [ WEDNESDAY ] }, headers: headers)["calendar_offer"]
+    end
+  end
+
+  test "asking again for the same first booking gives the same card" do
+    headers = tom_headers
+    with_google_calendar do
+      first = send_it({ times: [ SUNDAY ] }, headers: headers)
+      assert_equal first, send_it({ times: [ SUNDAY ] }, headers: headers)
+    end
+  end
+
+  test "a first booking that is weekly counts like one lesson" do
+    with_google_calendar do
+      assert_equal true, send_it({ times: [ WEDNESDAY ], repeat: true }, headers: tom_headers).dig("calendar_offer", "google")
+    end
+  end
+
+  test "no calendar card for someone with Google connected" do
+    headers = tom_headers
+    CalendarConnection.create!(user: User.find_by!(email: "tom@example.sg"), provider: "google", google_account: "tom.lee@gmail.example")
+    with_google_calendar { assert_nil send_it({ times: [ SUNDAY ] }, headers: headers)["calendar_offer"] }
+  end
+
+  test "no calendar card for someone with Apple Calendar on, on an iPhone" do
+    headers = tom_headers
+    tom = User.find_by!(email: "tom@example.sg")
+    jwt = AllowlistedJwt.create!(user: tom, jti: SecureRandom.uuid, exp: 30.days.from_now)
+    CalendarConnection.create!(user: tom, provider: "iphone", phone_id: "phone-1", allowlisted_jwt: jwt)
+    with_google_calendar { assert_nil send_it({ times: [ SUNDAY ] }, headers: headers)["calendar_offer"] }
+  end
+
   test "with no card, the screen and the request send Lisa to hicoach.app's card page" do
     with_payments do
       screen = ask

@@ -100,4 +100,13 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
       end
     end
   end
+
+  test "after a first booking with Google off, the website offers nothing" do
+    at_sample_time do
+      sign_in_as(tom, return_to: BOOKING)
+      post "#{BOOKING}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+      follow_redirect!
+      assert_not_includes response.body, "Add your lessons to Google Calendar"
+    end
+  end
 end
