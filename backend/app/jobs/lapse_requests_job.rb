@@ -2,9 +2,11 @@
 # links nobody confirmed by the lesson's end close (LessonLinks::Expire), and a student's weather
 # report the coach hasn't answered an hour after the lesson is accepted (Weather::AcceptUnanswered),
 # as is a report that the coach didn't show up at the end of the lesson's day (NoShows::AcceptUnanswered).
-# Last, the reminders for whatever still waits (Reminders::Run), so nothing that just lapsed is reminded.
-# They run here, not as a job of their own, because config/recurring.yml has no minute left with room
-# for one more every-minute job (test/jobs/recurring_schedule_test.rb).
+# Last, the reminders for whatever still waits (Reminders::Run), so nothing that just lapsed is reminded,
+# then the student's lesson reminders (Reminders::Coming) and the coach's 8 pm briefing
+# (Reminders::Briefing), slice 8, piece 7. They run here, not as jobs of their own, because
+# config/recurring.yml has no minute left with room for one more every-minute job
+# (test/jobs/recurring_schedule_test.rb).
 #
 # First, whatever a switched-off account still has open is closed (SwitchedOff.sweep): a booking that
 # was going through as the account was switched off, or something that couldn't be closed then. It
@@ -25,11 +27,14 @@ class LapseRequestsJob < ApplicationJob
 
   private
 
-  # A fault in the reminders is logged (the time and the error's class, no words of anyone's) and
-  # doesn't mark the lapses failed: they are done by then, and the next minute tries the reminders again.
+  # A fault in one of the reminder runs is logged (the time and the error's class, no words of anyone's)
+  # and doesn't stop the others or mark the lapses failed: they are done by then, and the next minute
+  # tries again.
   def remind(now)
-    Reminders::Run.new(now: now).call
-  rescue StandardError => e
-    Rails.logger.error("Reminders run at #{now.iso8601} failed: #{e.class}")
+    [ Reminders::Run, Reminders::Coming, Reminders::Briefing ].each do |run|
+      run.new(now: now).call
+    rescue StandardError => e
+      Rails.logger.error("#{run.name} at #{now.iso8601} failed: #{e.class}")
+    end
   end
 end

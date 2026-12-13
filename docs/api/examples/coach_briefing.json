@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-13",
+  "line": "Tomorrow: 2 lessons, the first at 8:00 am",
+  "items": [
+    {
+      "kind": "lesson",
+      "id": "8c220c7a-bca5-5234-a39b-3259e3e0fd95",
+      "starts_at": "2026-12-13T08:00:00+08:00",
+      "ends_at": "2026-12-13T09:00:00+08:00",
+      "time": "8:00 to 9:00 am",
+      "name": "Priya Lim",
+      "place": "Kallang Tennis Centre"
+    },
+    {
+      "kind": "lesson",
+      "id": "df0841bf-69e3-525c-a312-a76dcf418ea5",
+      "starts_at": "2026-12-13T10:00:00+08:00",
+      "ends_at": "2026-12-13T11:00:00+08:00",
+      "time": "10:00 to 11:00 am",
+      "name": "Alex Tan",
+      "place": "Farrer Park Tennis Centre"
+    }
+  ]
+}

@@ -160,6 +160,7 @@ Rails.application.routes.draw do
         resources :requests, only: :index, format: false do
           post :snooze, on: :collection
         end
+        resource :briefing, only: :show, format: false
         resources :rain_notices, only: [], format: false do
           post :read, on: :member
         end
