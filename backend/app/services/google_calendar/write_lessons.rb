@@ -12,21 +12,25 @@ module GoogleCalendar
   # A student's own calendar is theirs (Joshua, 10 Dec 2026): an event they deleted stays deleted
   # (its row is kept, marked DELETED, so it isn't written again), and one they changed is left as
   # they made it until the lesson itself changes.
+  #
+  # An iPhone's HiCoach calendar runs the same rules (PhoneCalendars.sync): its client is
+  # PhoneCalendars::Phone, which answers with the events the phone sent and turns what would be
+  # written at Google into the answer to the phone. Its connection has no token.
   class WriteLessons
     NAME = "HiCoach".freeze
     # How HiCoach knows its own calendar again when a coach connects the same account again.
     ABOUT = "Lessons booked with HiCoach. HiCoach keeps this calendar up to date.".freeze
 
-    def initialize(connection, now:)
+    def initialize(connection, now:, client: GoogleCalendar.client)
       @connection = connection
       @now = now
-      @client = GoogleCalendar.client
+      @client = client
     end
 
     DELETED = { "deleted" => true }.freeze
 
     def call
-      @token = Access.new(@connection, now: @now).token
+      @token = Access.new(@connection, now: @now).token if @connection.google?
       write
     rescue CalendarGone
       # The coach deleted the whole calendar: it is made again, with every event, and nobody is told.
@@ -112,7 +116,8 @@ module GoogleCalendar
       end
       Notify.record(user: @connection.user, kind: "calendar_event_restored",
                     lesson: draft.group_class? ? nil : Lesson.find_by(id: draft.key.last),
-                    data: { title: draft.title, deleted: deleted, line: line, record_type: draft.key.first, record_id: draft.key.last })
+                    data: { title: draft.title, deleted: deleted, line: line, record_type: draft.key.first, record_id: draft.key.last,
+                            calendar: @connection.provider })
     end
   end
 end

@@ -187,14 +187,16 @@ module Push
         [ "Lesson changed by HiCoach", line, lesson_screen ]
       end
 
-      # A lesson or class moved or deleted in Google Calendar, put back: GoogleCalendar::WriteLessons's line.
+      # A lesson or class moved or deleted in Google Calendar, or in an iPhone's (data "calendar"
+      # "iphone"), put back: GoogleCalendar::WriteLessons's line. Older notices have no "calendar":
+      # they are Google's.
       def calendar_event_restored
         address = if @data["record_type"] == "GroupClass" then (class_screen if group_class)
         elsif @lesson then lesson_screen
         end
         return unless address
 
-        [ "Back in your Google Calendar", @data.fetch("line"), address ]
+        [ "Back in your #{@data['calendar'] == 'iphone' ? 'Apple' : 'Google'} Calendar", @data.fetch("line"), address ]
       end
 
       # The lesson page's sentence under the title, naming the lesson: "Daniel cancelled Chloe's lesson on

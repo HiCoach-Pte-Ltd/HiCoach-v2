@@ -1,5 +1,7 @@
-# A lesson or group class HiCoach wrote into the coach's "HiCoach" calendar at Google. written is
-# the event as HiCoach last wrote it: summary, location, description, starts_at and ends_at.
+# A lesson or group class HiCoach wrote into a person's "HiCoach" calendar, at Google or on an iPhone.
+# google_event_id is Google's id for the event, or on an iPhone the key HiCoach gave it
+# (PhoneCalendars::Phone). written is the event as HiCoach last wrote it: summary, location,
+# description, starts_at and ends_at. unseen: told to an iPhone, not yet seen there as written.
 class CalendarEvent < ApplicationRecord
   RECORD_TYPES = %w[Lesson GroupClass].freeze
 

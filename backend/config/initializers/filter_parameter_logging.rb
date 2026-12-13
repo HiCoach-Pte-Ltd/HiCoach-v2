@@ -17,7 +17,9 @@ Rails.application.config.filter_parameters += [
   # What someone typed to search for a place: it can be a home address.
   /\Aq\z/,
   # The times an iPhone says its person is busy (PhoneCalendars): only times are taken, and none is logged.
-  /\Aspans\z/
+  /\Aspans\z/,
+  # The events of an iPhone's HiCoach calendar (PhoneCalendars.sync): their titles, places and notes.
+  /\Aevents\z/
 ]
 
 # The Apple callback redirects to an intent URL that repeats those values in its query.

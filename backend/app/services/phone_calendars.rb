@@ -11,12 +11,24 @@
 # running out all end it. Only that sign-in sends its busy times. The busy times are kept as last sent;
 # nothing reads them again before a booking, since only the phone can.
 #
+# The phone's HiCoach calendar holds the person's lessons and group classes (sync): the rules are
+# GoogleCalendar::WriteLessons's, run against PhoneCalendars::Phone in place of Google's client. The
+# phone sends only the events HiCoach wrote there, and their words are compared, never kept or logged
+# (the logs filter `events`).
+#
 # Refused (Requests::Refused): invalid_phone_calendar (422) for input the app should never send, and
 # calendar_other_on (409) while Google Calendar or another iPhone has it and `replace` wasn't sent.
 module PhoneCalendars
   # The app makes the id (it is never the push token).
   PHONE_ID = /\A[A-Za-z0-9_-]{8,100}\z/
   MOST_SPANS = 2_000
+  # The HiCoach calendar from yesterday to 13 weeks ahead: a coach with 20 lessons a day has under 2,000.
+  MOST_EVENTS = 2_000
+  # What an event of the HiCoach calendar may carry, and how long each text may be (far more than
+  # HiCoach writes: a class's notes name up to 30 students). A longer text is cut, so it can't be as
+  # HiCoach wrote it and counts as changed.
+  EVENT_TEXTS = { "key" => 100, "title" => 1_000, "location" => 1_000, "notes" => 10_000 }.freeze
+  EVENT_FIELDS = (EVENT_TEXTS.keys + %w[starts_at ends_at]).freeze
   # A busy event longer than this (a camp of several days is fine) is taken as garbage.
   LONGEST = 14.days
   # Busy times are kept from a day ago (an event going on now) to a day past the 12 weeks (a phone whose
@@ -74,6 +86,31 @@ module PhoneCalendars
     nil # turned off, or signed out, while this was on its way
   end
 
+  # Brings this sign-in's iPhone's HiCoach calendar up to date. calendar_found: whether the phone has
+  # its HiCoach calendar; events: what that calendar holds now, [{key, title, location, notes,
+  # starts_at, ends_at}], only the events with a key HiCoach gave them. Answers {make_calendar, put,
+  # remove}: make a new, empty HiCoach calendar first; write these events (by key, a new one or in
+  # place of the one there); take these keys away. A key HiCoach never gave is left alone. nil when
+  # the sign-in has no such iPhone, as for busy.
+  def self.sync(sign_in, phone_id:, calendar_found:, events:, now: Time.current)
+    Import::V1::Quiet.refuse!("bring an iPhone's HiCoach calendar up to date")
+    check_phone_id!(phone_id)
+    refuse "calendar_found is true or false." unless [ true, false ].include?(calendar_found)
+    found = read_events(events)
+    connection = CalendarConnection.iphone.find_by(allowlisted_jwt_id: sign_in.id, phone_id: phone_id)
+    return unless connection
+
+    CalendarConnection.transaction do
+      # The same sync sent twice at once: the second waits, then answers from what the first left.
+      connection.lock!
+      phone = Phone.new(connection, calendar_found: calendar_found, events: found)
+      GoogleCalendar::WriteLessons.new(connection, now: now, client: phone).call
+      phone.answer
+    end
+  rescue ActiveRecord::RecordNotFound
+    nil # turned off, or signed out, while this was on its way
+  end
+
   # Turns Apple Calendar off for the login, whichever iPhone has it: its busy times go at once. False
   # when it isn't on.
   def self.turn_off(user)
@@ -121,6 +158,31 @@ module PhoneCalendars
     end
   end
 
+  # { key => Phone::Event } from what the phone sent, or refused as a whole when its shape is
+  # wrong.
+  # shortcut: two events with one key (copied on the phone): the last is compared and the other left
+  # alone; have the answer remove copies if iPhones turn out to copy HiCoach's events.
+  def self.read_events(events)
+    refuse "events is a list of up to #{MOST_EVENTS.to_fs(:delimited)} events." unless events.is_a?(Array) && events.size <= MOST_EVENTS
+
+    events.to_h do |event|
+      event = event.transform_keys(&:to_s) if event.is_a?(Hash)
+      unless event.is_a?(Hash) && %w[key starts_at ends_at].all? { event.key?(_1) } && (event.keys - EVENT_FIELDS).empty?
+        refuse "Each event has key, starts_at and ends_at, may have title, location and notes, and nothing else."
+      end
+      texts = EVENT_TEXTS.to_h do |field, longest|
+        value = event[field]
+        refuse "key is text, and title, location and notes are text or null." unless value.is_a?(String) || (value.nil? && field != "key")
+        [ field, value&.first(longest) ]
+      end
+      starts_at, ends_at = event.values_at("starts_at", "ends_at").map { time(_1) }
+      refuse "starts_at and ends_at are ISO 8601 times." unless starts_at && ends_at
+
+      [ texts["key"], Phone::Event.from_phone(id: texts["key"], status: "confirmed", summary: texts["title"], location: texts["location"],
+                                              description: texts["notes"], starts_at: starts_at, ends_at: ends_at) ]
+    end
+  end
+
   def self.time(value)
     Time.zone.iso8601(value) if value.is_a?(String)
   rescue ArgumentError
@@ -132,5 +194,5 @@ module PhoneCalendars
   end
 
   def self.refuse(message) = raise(Requests::Refused.new("invalid_phone_calendar", message))
-  private_class_method :decide_and_save, :save, :read_spans, :time, :check_phone_id!, :refuse
+  private_class_method :decide_and_save, :save, :read_spans, :read_events, :time, :check_phone_id!, :refuse
 end

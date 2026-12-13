@@ -121,7 +121,8 @@ module Import
         "and v1 took its payments elsewhere, so the import writes none." =>
           %w[card_payments.intent_id class_months.intent_id package_purchases.intent_id card_refunds.airwallex_id
              card_refunds.airwallex_status card_disputes.airwallex_id payouts.airwallex_id payouts.airwallex_status],
-        "An event v2 wrote into a calendar, and the words it wrote there. Without the connection's tokens, which the scrub removes, v2 cannot open it." =>
+        "An event v2 wrote into a calendar, and the words it wrote there. Without the connection's tokens, which the scrub removes, " \
+        "v2 cannot open it at Google; an iPhone's is known by a key v2 made, which reaches nobody." =>
           %w[calendar_events.google_event_id calendar_events.written],
         "A sign-in v2 gave out itself. It reaches nobody outside v2." => %w[allowlisted_jwts.jti],
         "A place on Google Maps: a court, or where a coach sets out from. Nothing is sent to a street address." =>
