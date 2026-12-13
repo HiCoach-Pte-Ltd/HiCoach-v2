@@ -1,5 +1,7 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/widgets.dart' show RouteInformation, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/install_referrer.dart';
 import 'package:hi_coach/app/router.dart';
@@ -156,6 +158,53 @@ void main() {
     await app.pump(t);
     await _signIn(t);
     expect(_at(app), Routes.studentHome);
+  });
+
+  group('a slow Play Store never moves someone who has gone on', () {
+    testPhone('its answer after sign-in leaves them where they are', (t) async {
+      final answer = Completer<void>();
+      final app = _installed(
+        null,
+        referrer: FakeInstallReferrer(
+          'coach=daniel-reyes',
+          until: answer.future,
+        ),
+      );
+      await app.pump(t);
+      await _signIn(t);
+      expect(_at(app), Routes.studentHome);
+
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentHome);
+    });
+
+    testPhone('a link opened at this start wins, even once it has opened', (
+      t,
+    ) async {
+      final answer = Completer<void>();
+      final app = _installed(
+        null,
+        referrer: FakeInstallReferrer(
+          'coach=daniel-reyes',
+          until: answer.future,
+        ),
+      );
+      await app.pump(t);
+      await app.container
+          .read(routerProvider)
+          .routeInformationProvider
+          .didPushRouteInformation(
+            RouteInformation(uri: Uri.parse('https://hicoach.app/home')),
+          );
+      await t.pumpAndSettle();
+      await _signIn(t);
+      expect(_at(app), Routes.studentHome);
+
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentHome);
+    });
   });
 
   // Already signed in, so the browser build (email sign-in only) starts the

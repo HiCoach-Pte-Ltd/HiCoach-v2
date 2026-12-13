@@ -40,28 +40,47 @@
                 <data android:scheme="com.app.hicoach" android:host="app"/>
             </intent-filter>
             <!-- hicoach.app links that open the app (App Links, verified by
-                 hicoach.app/.well-known/assetlinks.json): only the pages the
-                 app shows (appScreenFor in web_links.dart), so everything else,
-                 and the pages the app itself sends people to on hicoach.app
+                 hicoach.app/.well-known/assetlinks.json): only the addresses
+                 the app shows (appScreenFor in web_links.dart; web_links_test
+                 checks this list against it), so everything else, and the
+                 pages the app itself sends people to on hicoach.app
                  (accepting a lesson at /l/, the chat page's number at /chat/,
-                 the card, paying), stays in the browser. A coach's booking page
-                 is a name with a hyphen ("daniel-reyes"); Android 11 and older
-                 skip pathAdvancedPattern and open booking pages in the browser. -->
+                 the card, paying), stays in the browser. An id is a UUID. A
+                 coach's booking page is a name of two to five words joined by
+                 hyphens ("daniel-reyes"). Android 11 and older skip
+                 pathAdvancedPattern: there a lesson, a request, a skipped
+                 week and a booking page open in the browser. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https"/>
                 <data android:host="hicoach.app"/>
-                <data android:pathPrefix="/home"/>
+                <data android:path="/home"/>
+                <data android:path="/home/history"/>
                 <data android:path="/lessons"/>
                 <data android:path="/messages"/>
                 <data android:path="/account"/>
                 <data android:path="/account/children"/>
                 <data android:path="/account/holidays"/>
                 <data android:path="/account/calendar"/>
-                <data android:pathAdvancedPattern="/[a-z0-9]+-[-a-z0-9]+"/>
-                <data android:pathAdvancedPattern="/[a-z0-9]+-[-a-z0-9]+/custom"/>
+                <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"/>
+                <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/cancel"/>
+                <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/move"/>
+                <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/weather"/>
+                <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/no-show"/>
+                <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/disagree"/>
+                <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/disagree/files"/>
+                <data android:pathAdvancedPattern="/home/requests/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"/>
+                <data android:pathAdvancedPattern="/home/weeks/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"/>
+                <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+"/>
+                <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+-[a-z0-9]+"/>
+                <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+"/>
+                <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+"/>
+                <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+/custom"/>
+                <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+-[a-z0-9]+/custom"/>
+                <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+/custom"/>
+                <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+/custom"/>
             </intent-filter>
         </activity>
         <!-- Sign in with Apple on Android: the backend redirects Apple's web

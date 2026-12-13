@@ -354,8 +354,10 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = buildRouter(
     session: () => ref.read(sessionControllerProvider),
     refresh: changes,
+    // Android hands the app only its App Links' addresses, and would hand
+    // them straight back from the browser.
     openInBrowser: ref.read(isAndroidProvider)
-        ? null
+        ? (uri) => ref.read(webViewProvider)(uri)
         : (uri) => ref.read(sharingProvider).open(uri),
     installCoach: coachFromInstall(
       android: ref.read(isAndroidProvider),
@@ -374,6 +376,10 @@ const appLinkScheme = 'com.app.hicoach';
 /// The Google Calendar screens Google's return opens the phone app at: the
 /// coach's and the student's.
 const _calendarScreens = {Routes.settingsCalendar, Routes.studentCalendar};
+
+/// Where a hicoach.app link the app doesn't show "goes": no route matches it,
+/// so the router's onException keeps every screen as it was.
+const _stay = '/stays-where-it-was';
 
 /// What the server says happened on Google's page (`GoogleCalendar::RESULTS`).
 const _calendarResults = {
@@ -415,29 +421,38 @@ GoRouter buildRouter({
   // calendar screen Google sends the person back to while the app is still
   // signing back in (a fresh page load, or the phone had closed the app).
   String? afterSignIn;
+  // A hicoach.app link arrived since the app started.
+  var linkOpened = false;
   late final GoRouter router;
-
-  // A hicoach.app page the app doesn't show opens in the browser, and the
-  // person stays where they were (Home when the link started the app).
-  // Without [openInBrowser] (Android, which sends the app only the paths it
-  // shows) an address in the wrong shape opens Home.
-  String inBrowser(Uri link) {
-    if (openInBrowser != null) Future(() => openInBrowser(link));
-    final here = router.routerDelegate.currentConfiguration;
-    return here.isEmpty ? Routes.home : here.uri.toString();
-  }
 
   router = GoRouter(
     initialLocation: initialLocation,
     refreshListenable: refresh,
+    // Only _stay, which no route matches, lands here: nothing moves, so the
+    // screens open, and what was typed in them, stay as they were. Any
+    // other address the app has no screen for opens Home.
+    // (go_router's onEnter could block instead, but it makes every
+    // navigation wait a turn, and a `go` then `push` loses the `go`.)
+    onException: (context, state, router) {
+      if (state.uri.path != _stay) router.go(Routes.home);
+    },
     redirect: (context, state) {
       final uri = state.uri;
+      if (uri.path == _stay) return null;
       if (uri.scheme == appLinkScheme) return _fromAppLink(uri);
       final s = session();
       final link = isWebLink(uri);
       if (link) {
+        linkOpened = true;
         final screen = appScreenFor(uri);
-        if (screen == null) return inBrowser(uri);
+        if (screen == null) {
+          // A hicoach.app page the app doesn't show: the browser, and the app
+          // stays where it was (Home when the link started the app).
+          if (openInBrowser != null) Future(() => openInBrowser(uri));
+          return router.routerDelegate.currentConfiguration.isEmpty
+              ? Routes.home
+              : _stay;
+        }
         afterSignIn = screen;
       } else if ((s is Restoring || s is RestoreFailed) &&
           _calendarScreens.contains(uri.path)) {
@@ -446,14 +461,15 @@ GoRouter buildRouter({
       final waiting = afterSignIn;
       if (s is SignedIn && waiting != null) {
         final to = _redirect(s, Uri.parse(waiting).path);
-        // Signing up isn't finished: the screen waits for the number and
-        // the side.
-        if (to == Routes.yourNumber || to == Routes.welcome) {
-          return uri.path == to ? null : to;
+        if (to != Routes.yourNumber && to != Routes.welcome) {
+          afterSignIn = null;
+          // A screen of the other side opens the login's own Home.
+          return to ?? waiting;
         }
-        afterSignIn = null;
-        // A screen of the other side opens the login's own Home.
-        return to ?? waiting;
+        // Signing up isn't finished: the screen waits for the number and
+        // the side. Choosing the coach side drops it, as a coach's login
+        // opens its own Home.
+        if (uri.path == Routes.holding) afterSignIn = null;
       }
       return _redirect(s, link ? Routes.home : uri.path);
     },
@@ -821,9 +837,10 @@ GoRouter buildRouter({
   );
 
   // Installed from a coach's booking page (Android): that page, once signed
-  // in, unless a link already waits.
+  // in. Only while nobody has moved on: no link opened at this start, and
+  // not signed in yet (a slow Play Store never moves someone mid-use).
   installCoach?.then((coach) {
-    if (coach == null || afterSignIn != null) return;
+    if (coach == null || linkOpened || session() is SignedIn) return;
     afterSignIn = Routes.studentBook(coach);
     router.refresh();
   });

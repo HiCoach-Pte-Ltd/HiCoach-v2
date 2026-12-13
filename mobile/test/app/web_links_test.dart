@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show File;
 
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter/widgets.dart' show RouteInformation, Size;
@@ -10,6 +11,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/web_links.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:material_ui/material_ui.dart' show TextField;
 
 import '../features/links/links_test.dart' show FakeSharing;
 import '../support/fake_api.dart';
@@ -74,6 +76,36 @@ const _browser = [
 
 Uri _link(String path) => Uri.parse('https://hicoach.app$path');
 
+/// Whether the App Links filter in AndroidManifest.xml (the one with
+/// `autoVerify`) takes a hicoach.app path: its `path`s exactly, its
+/// `pathAdvancedPattern`s as whole-path patterns (their syntax is a regular
+/// expression's for what the filter uses). A `pathPrefix` or `pathPattern`
+/// fails, as either would take more than the app shows.
+bool Function(String path) _appLinksFilter() {
+  final manifest = File('android/app/src/main/AndroidManifest.xml')
+      .readAsStringSync();
+  final start = manifest.indexOf('android:autoVerify="true"');
+  final filter = manifest.substring(
+    start,
+    manifest.indexOf('</intent-filter>', start),
+  );
+  final attribute = RegExp(r'android:(\w+)="([^"]*)"');
+  final paths = <String>{};
+  final patterns = <RegExp>[];
+  for (final m in attribute.allMatches(filter)) {
+    switch (m[1]) {
+      case 'path':
+        paths.add(m[2]!);
+      case 'pathAdvancedPattern':
+        patterns.add(RegExp('^${m[2]}\$'));
+      case 'pathPrefix' || 'pathPattern' || 'pathSuffix':
+        fail('the filter has ${m[1]}="${m[2]}"');
+    }
+  }
+  return (path) =>
+      paths.contains(path) || patterns.any((p) => p.hasMatch(path));
+}
+
 Map<String, dynamic> _example(String name) =>
     readExample('student_$name')! as Map<String, dynamic>;
 
@@ -84,10 +116,18 @@ TestApp _app({
   List<String> sides = const ['student'],
   FakeSharing? sharing,
   bool android = false,
+  List<Uri>? webView,
 }) => TestApp(
   token: signedIn ? 'tok' : null,
   android: android,
-  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
+  overrides: [
+    if (sharing != null) sharingProvider.overrideWithValue(sharing),
+    if (webView != null)
+      webViewProvider.overrideWithValue((uri) async {
+        webView.add(uri);
+        return true;
+      }),
+  ],
   reply: (o) => _reply(o, sides),
 );
 
@@ -194,12 +234,18 @@ void main() {
       final sharing = FakeSharing();
       final app = _app(sharing: sharing);
       await app.pump(t);
-      app.container.read(routerProvider).go(Routes.studentMessages);
+      final router = app.container.read(routerProvider);
+      unawaited(router.push(Routes.studentMessages));
       await t.pumpAndSettle();
 
       await _tapLink(t, app, '/account/card');
       expect(sharing.opened, [_link('/account/card')]);
       expect(_at(app), Routes.studentMessages);
+      // The screens opened on top are all still there.
+      expect(router.canPop(), isTrue);
+      router.pop();
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentHome);
     });
 
     testPhone('a bad name or id opens hicoach.app, which says what is '
@@ -216,18 +262,42 @@ void main() {
       expect(_at(app), Routes.studentHome);
     });
 
-    testPhone('on Android, which only hands over the pages the app shows, an '
-        'address in the wrong shape opens Home and no browser', (t) async {
+    testPhone('on Android an address the app does not show opens in a web '
+        'view inside the app, and the app stays where it was', (t) async {
       final sharing = FakeSharing();
-      final app = _app(sharing: sharing, android: true);
+      final shown = <Uri>[];
+      final app = _app(sharing: sharing, android: true, webView: shown);
       await app.pump(t);
-      await _tapLink(t, app, '/home/lessons/42');
+      final router = app.container.read(routerProvider);
+      unawaited(router.push(Routes.studentMessages));
+      await t.pumpAndSettle();
+
+      await _tapLink(t, app, '/sign-in/custom');
+      // The browser would hand it straight back to the app.
       expect(sharing.opened, isEmpty);
-      expect(_at(app), Routes.studentHome);
+      expect(shown, [_link('/sign-in/custom')]);
+      expect(_at(app), Routes.studentMessages);
+      expect(router.canPop(), isTrue);
     });
   });
 
   group('signed out', () {
+    testPhone('a page the app does not show leaves the sign-in form as it '
+        'was, with what was typed', (t) async {
+      final sharing = FakeSharing();
+      final app = _app(signedIn: false, sharing: sharing);
+      await app.pump(t);
+      await t.tap(find.text('Sign in with email'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.signInEmail);
+      await t.enterText(find.byType(TextField).at(0), 'lisa@example.com');
+
+      await _tapLink(t, app, '/p/K7QM4-XP2RD');
+      expect(sharing.opened, [_link('/p/K7QM4-XP2RD')]);
+      expect(_at(app), Routes.signInEmail);
+      expect(find.text('lisa@example.com'), findsOneWidget);
+    });
+
     testPhone('the link asks to sign in, then opens its screen', (t) async {
       final app = _app(signedIn: false);
       await app.pump(t);
@@ -314,6 +384,88 @@ void main() {
     await t.tap(find.text("I'm a student or parent"));
     await t.pumpAndSettle();
     expect(_at(app), '/my/coaches/daniel-reyes/book');
+  });
+
+  for (final path in ['/sign-in', '/daniel-reyes']) {
+    testPhone('someone new can still choose the coach side after $path: '
+        'the link is dropped', (t) async {
+      final app = TestApp(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('POST', '/api/v1/coach/profile') => jsonReply(201, {
+            'user': userJson(sides: ['coach']),
+            'setup': readExample('coach_setup'),
+          }),
+          ('GET', '/api/v1/coach/setup') => jsonReply(
+            200,
+            readExample('coach_setup'),
+          ),
+          _ => _reply(o, const []),
+        },
+      );
+      await app.pump(t);
+      await _tapLink(t, app, path);
+      await _signInWithGoogle(t);
+      expect(_at(app), Routes.welcome);
+
+      await t.tap(find.text("I'm a coach"));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.setup);
+      expect(find.text('Welcome, Mei'), findsOneWidget);
+    });
+  }
+
+  // Android hands the app only the addresses in AndroidManifest.xml's App
+  // Links filter. Each must be one the app shows, so Android never opens the
+  // app on a page it then can't show (Home, or a coach page that isn't one).
+  group("Android's App Links filter", () {
+    late final filter = _appLinksFilter();
+    final corpus = {
+      ..._mapped.keys,
+      ..._browser,
+      '/homes/x',
+      '/homepage',
+      '/home/anything',
+      '/home/lessons',
+      '/home/lessons/$_lesson/',
+      '/lessons/x',
+      '/account/card',
+      '/account/x',
+      '/mary-jane-tan',
+      '/mary-jane-tan/custom',
+      '/a-b-c-d-e',
+      '/daniel-',
+      '/-daniel',
+      '/daniel-reyes/custom/x',
+      '/sign-up/custom',
+      '/sign-in/custom',
+    };
+
+    test('opens the app only on addresses the app shows', () {
+      // A booking page's custom time under a name hicoach.app keeps for
+      // itself: Android's patterns can't leave these two out. No page links
+      // to them; the app shows them in a web view.
+      const cannotBeLeftOut = {'/sign-in/custom', '/sign-up/custom'};
+      for (final path in corpus.difference(cannotBeLeftOut)) {
+        if (filter(path)) {
+          expect(appScreenFor(_link(path)), isNotNull, reason: path);
+        }
+      }
+      for (final path in cannotBeLeftOut) {
+        expect(filter(path), isTrue, reason: path);
+        expect(appScreenFor(_link(path)), isNull, reason: path);
+      }
+    });
+
+    test(
+      'takes every page the app shows, but the lesson link and the chat',
+      () {
+        for (final path in _mapped.keys) {
+          final kept = path.startsWith('/l/') || path.startsWith('/chat/');
+          expect(filter(path), !kept, reason: path);
+        }
+        expect(filter('/mary-jane-tan/custom'), isTrue);
+      },
+    );
   });
 
   testPhone('on the coach side a student page opens Home, not the browser', (

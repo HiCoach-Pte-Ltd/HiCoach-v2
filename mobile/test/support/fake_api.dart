@@ -245,15 +245,19 @@ class RecordingTokenStore extends InMemoryTokenStore {
 /// carried (null for none). Counts how often it is asked; [fails] makes the
 /// Play Store unreachable.
 class FakeInstallReferrer implements InstallReferrer {
-  FakeInstallReferrer(this.words, {this.fails = false});
+  FakeInstallReferrer(this.words, {this.fails = false, this.until});
 
   final String? words;
   final bool fails;
+
+  /// The Play Store answers once this completes (a slow answer).
+  final Future<void>? until;
   int reads = 0;
 
   @override
   Future<String?> read() async {
     reads++;
+    await until;
     if (fails) throw StateError('Play Store unreachable');
     return words;
   }

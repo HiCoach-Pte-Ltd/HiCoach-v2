@@ -765,10 +765,10 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - The app's Holidays screens (A9, 3), 12 Dec 2026, Recommended: Claude's choice: the review opens in a sheet over the form, "Change dates" is a screen of its own, removing is the red button, and the Account row no longer opens hicoach.app (the server still sends its address for older builds). The list is in the spec under "The app's Holidays screens".
 - 13 Dec 2026: links that open the app, and Android's install referrer (piece 7; spec, line 46, and "How the deep links were built" under it; each is Recommended: Claude's choice).
   - A hicoach.app page the app also shows opens on its screen (the list is in the spec); cancelling opens the lesson; the website's "Sign in" page opens the app's sign-in, or Home.
-  - Pages the app doesn't show (paying, the card, a package, a group class, a parent's invitation) and addresses in the wrong shape open in the browser; on an iPhone in Safari's view inside the app, so the link doesn't open the app again.
-  - Signed out, the app asks for sign-in (and the side, for someone new) and then opens the screen, once. On the coach side a student page opens the coach's own Home.
-  - On Android the lesson link and chat pages stay in the browser, as the app sends people there; booking pages open the app only for a name with a hyphen and on Android 12 or later.
-  - Google Play's install referrer is read once after a fresh install, and again at the next start only if the Play Store didn't answer. The coach it names opens after sign-in, once; a link tapped at that start wins.
+  - Pages the app doesn't show (paying, the card, a package, a group class, a parent's invitation) and addresses in the wrong shape open in the browser, and the app stays on the screen the person was on; on an iPhone in Safari's view inside the app, so the link doesn't open the app again.
+  - Signed out, the app asks for sign-in (and the side, for someone new) and then opens the screen, once. Choosing the coach side drops the link. On the coach side a student page opens the coach's own Home.
+  - On Android only the addresses the app shows open it (checked by a test); the lesson link and chat pages stay in the browser, as the app sends people there; booking pages need two to five hyphenated words; Android 11 and older open lessons, requests, skipped weeks and booking pages in the browser; `/sign-in/custom` and `/sign-up/custom`, which Android can't leave out, show in a web view inside the app.
+  - Google Play's install referrer is read once after a fresh install, and again at the next start only if the Play Store didn't answer. The coach it names opens after sign-in, once, and only if it answers before sign-in and before any link at that start.
   - The booking page and the lesson link page end with a box, "The HiCoach app", with "App Store" and "Google Play" as secondary buttons and "On an iPhone, tap the link again once the app is installed…". The coach's own page and link don't show it. Only the booking page's Google Play link names the coach.
   - The store buttons point at the live listings (website/build.py's addresses), on the test site too.
 
@@ -789,6 +789,10 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - Anything on a real phone: no try of a Codemagic build of v2 is recorded. That includes links that open the
   app and Android's install referrer (13 Dec): the phone handing the app a link, the Play Store's referrer and
   the `play_install_referrer` package have only met fakes in tests, and no Android build was made here.
+- On an iPhone, coming back from the card page in Safari's view inside the app may not read the booking
+  screen again, so a card just added may not show until the screen is opened again (13 Dec).
+- On an iPhone, Google Calendar's way back to the app after connecting is a hicoach.app address, and every
+  hicoach.app address now opens the app (13 Dec): connecting a calendar on an iPhone hasn't been tried since.
 - The chat's live connection on hicoach.app has only been seen working on the developer's machine (a coach's
   message on Lisa's open page within a tenth of a second, no reload). On the test site the browser logs an
   error for `/cable` because Claude's own network passes no web socket through: the test site answers
