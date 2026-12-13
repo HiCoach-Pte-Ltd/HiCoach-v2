@@ -7,6 +7,9 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
 
 ## Current work
 
+- Slice 9 (calendars: Apple Calendar through the iPhone) is built, apart from the privacy policy's Apple Calendar
+  section (draft pull request #395, for the lawyer). Read `docs/handover/2026-12-14-slice-9-handover.md`: what was
+  built, how it was checked, what only tests cover, what waits on Joshua, and what later slices must carry.
 - Slice 8 (notifications) is built and merged. Read `docs/handover/2026-12-13-slice-8-handover.md`: what was
   built, how it was checked, what only tests cover, what waits on Joshua before notices reach real phones,
   and what later slices must carry.
