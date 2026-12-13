@@ -32,7 +32,8 @@ module Reminders
       return [] if Import::V1::Quiet.on?
 
       Reminder.where(reminded_at: ...@now - KEEP).delete_all
-      deliver(plan)
+      # Past the query cache, as every job must read.
+      ActiveRecord::Base.uncached { deliver(plan) }
     end
 
     # What is due now, read and not yet claimed.
@@ -89,13 +90,7 @@ module Reminders
 
     def claim_one(thing, read_at, moment)
       kind, record_id, user_id = thing.key
-      if read_at
-        Reminder.where(kind: kind, record_id: record_id, user_id: user_id, reminded_at: read_at)
-                .update_all(reminded_at: moment, updated_at: @now) == 1
-      else
-        Reminder.insert({ kind: kind, record_id: record_id, user_id: user_id, reminded_at: moment, created_at: @now, updated_at: @now },
-                        unique_by: %i[kind record_id user_id]).rows.any?
-      end
+      Reminder.claim(kind: kind, record_id: record_id, user_id: user_id, read_at: read_at, moment: moment, now: @now)
     end
   end
 end

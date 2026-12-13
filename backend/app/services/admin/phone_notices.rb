@@ -35,5 +35,53 @@ module Admin
         Waiting.new(label: Reminders::Words.label(thing, user).upcase_first, reminded_at: row&.updated_at, next_at: at)
       end
     end
+
+    # The next lesson reminder (Reminders::Coming) going to the person: when, and the lesson or class
+    # it is about. nil when none is still to go.
+    Coming = Data.define(:at, :label)
+    # shortcut: reads the person's lessons and places of the next two weeks only, so a reminder for
+    # something further off isn't shown; widen it if staff need that.
+    COMING_AHEAD = 14.days
+
+    def self.next_lesson_reminder(user, now:)
+      soon = now...(now + COMING_AHEAD)
+      lessons = Family.lessons(user).where(status: "confirmed", starts_at: soon).includes(:learner, coach_profile: :user)
+      places = Family.places(user).confirmed.joins(:group_class).where(group_classes: { status: "open", starts_at: soon })
+                     .includes(:learner, group_class: [ :sport, { coach_profile: :user } ])
+      sent = Reminder.where(user: user, kind: [ Reminders::Coming::LESSON, Reminders::Coming::PLACE ]).to_h { [ _1.record_id, _1.reminded_at ] }
+      (lessons.to_a + places.to_a).filter_map do |record|
+        closes_at = Reminders::Coming.closes_at(record)
+        next if sent[record.id] == Reminders::Coming.moment(closes_at)
+
+        at = Reminders::Coming.goes_at(closes_at, booked_at: Reminders::Coming.booked_at(record), now: now)
+        Coming.new(at: at, label: coming_label(record)) if at
+      end.min_by(&:at)
+    end
+
+    # The coach's next daily briefing (Reminders::Briefing): tonight's, or tomorrow evening's once
+    # tonight's has gone or it is past 10 pm. at: when it goes; says: its words, nil when nothing is
+    # booked for the day after (date), so none goes; off: the coach turned it off.
+    NextBriefing = Data.define(:at, :date, :says, :off)
+
+    def self.next_briefing(coach_profile, now:)
+      tonight = now.in_time_zone.change(hour: Reminders::Briefing::AT)
+      sent = Reminder.find_by(kind: Reminders::Briefing::KIND, record_id: coach_profile.id)&.reminded_at
+      evening = now.in_time_zone.hour >= Reminders::Briefing::UNTIL || sent == tonight ? tonight + 1.day : tonight
+      date = evening.to_date + 1
+      items = Reminders::Briefing.items(coach_profile, date)
+      NextBriefing.new(at: [ evening, now ].max, date: date, says: (Reminders::Briefing.line(items, date, now: evening) if items.any?),
+                       off: !coach_profile.daily_briefing)
+    end
+
+    # "Chloe's lesson with Daniel on Sat 19 Dec, 11:00 am", "Beginners' clinic with Daniel on Tue 22 Dec, 9:00 am".
+    def self.coming_label(record)
+      if record.is_a?(GroupClassPlace)
+        group_class = record.group_class
+        "#{group_class.shown_title} with #{Copy.first_name(group_class.coach_profile.user.name)} on #{Copy.day_time(group_class.starts_at)}"
+      else
+        "#{record.learner.name}'s lesson with #{Copy.first_name(record.coach_profile.user.name)} on #{Copy.day_time(record.starts_at)}"
+      end
+    end
+    private_class_method :coming_label
   end
 end

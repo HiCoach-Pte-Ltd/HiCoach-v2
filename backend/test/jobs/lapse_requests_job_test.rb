@@ -29,6 +29,33 @@ class LapseRequestsJobTest < ActiveJob::TestCase
     assert_equal "cancelled", lessons(:james_wu_request).reload.status
   end
 
+  # Ravi Nair has a lesson with Daniel on Mon 14 Dec at 7:00 pm: his lesson reminder is due on Sat 12 Dec
+  # at 7:00 pm, Daniel's briefing on Sun 13 Dec at 8:00 pm.
+  test "sends the student's lesson reminder and the coach's 8 pm briefing, a few seconds past the minute" do
+    give_phone(users(:ravi_nair))
+    give_phone(users(:daniel))
+
+    with_push do |fake|
+      travel_to(t("2026-12-12 19:00:07")) { perform_enqueued_jobs(only: ScheduledPushJob) { LapseRequestsJob.perform_now } }
+      travel_to(t("2026-12-13 20:00:07")) { perform_enqueued_jobs(only: ScheduledPushJob) { LapseRequestsJob.perform_now } }
+
+      assert_equal [ [ users(:ravi_nair).id, "Lesson reminder" ], [ users(:daniel).id, "Daily briefing" ] ],
+                   fake.sent.map { [ _1.first.user_id, _1.last.title ] }
+    end
+  end
+
+  test "a fault in one reminder run leaves the others to run" do
+    give_phone(users(:daniel))
+
+    with_push do |fake|
+      Reminders::Coming.stub(:new, ->(**) { raise ArgumentError }) do
+        travel_to(t("2026-12-13 20:00")) { perform_enqueued_jobs(only: ScheduledPushJob) { LapseRequestsJob.perform_now } }
+      end
+
+      assert_equal [ "Daily briefing" ], fake.sent.map { _1.last.title }
+    end
+  end
+
   test "a minute earlier nothing has lapsed for the 6:00 pm booking" do
     travel_to(t("2026-12-15 16:59")) { LapseRequestsJob.perform_now }
     assert_equal "waiting_for_coach", lessons(:james_wu_request).reload.status

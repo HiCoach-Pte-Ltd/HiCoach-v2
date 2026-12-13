@@ -10,7 +10,9 @@
 # What a notice says and opens is Push::Words; a kind with no words there isn't pushed. A new chat
 # message is pushed too (send_for_chat, one ChatPushJob a phone, words from Push::ChatWords), though it is
 # no notice, and so is a reminder about things waiting on an answer (send_reminder, one ReminderPushJob a
-# phone, words from Reminders::Words). Every try is a PushMessage row. A push token is never put in a
+# phone, words from Reminders::Words), and the student's lesson reminder and the coach's daily briefing
+# (send_scheduled, one ScheduledPushJob a phone, words from Reminders::Coming and Reminders::Briefing).
+# Every try is a PushMessage row. A push token is never put in a
 # message, an answer or a log line.
 module Push
   # What a push says, the app address it opens, whether it is an alarm and the Android notice channel
@@ -150,8 +152,18 @@ module Push
     Rails.logger.error("Reminder push for user #{user.id} not queued: #{e.class}: #{e.message}")
   end
 
-  # Sends one reminder to one phone and records the try (ReminderPushJob), with the phones rule of
-  # deliver.
+  # The student's lesson reminder or the coach's daily briefing (Reminders::Coming, Reminders::Briefing,
+  # slice 8, piece 7), already claimed by the run: one ScheduledPushJob a phone, with ids only (the
+  # person, the phone, the reminders row's kind and record id). The job writes the words when it sends.
+  def self.send_scheduled(user, kind, record_id)
+    jobs = phones(user).pluck(:id).map { ScheduledPushJob.new(user.id, _1, kind, record_id) }
+    ActiveJob.perform_all_later(jobs) if jobs.any?
+  rescue StandardError => e
+    Rails.logger.error("Scheduled push for user #{user.id} not queued: #{e.class}: #{e.message}")
+  end
+
+  # Sends one reminder, lesson reminder or briefing to one phone and records the try (ReminderPushJob,
+  # ScheduledPushJob), with the phones rule of deliver.
   def self.deliver_reminder(user, device, message, now: Time.current)
     return unless phones(user, now: now).exists?(device.id)
 

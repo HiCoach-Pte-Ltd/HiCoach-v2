@@ -100,4 +100,39 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
     assert_equal [ "None yet" ] * 3, cells("#waiting-reminders").map(&:second)
     assert_equal "Snoozed until Mon 14 Dec 2026, 8:45 am: their reminders wait until then.", section.at_css(".admin-hint").text.squish
   end
+
+  # Slice 8, piece 7. Lisa pays for Chloe's lesson with Daniel on Sat 19 Dec at 11:00 am (a 24-hour window);
+  # Daniel has Ravi Nair at 7:00 pm on Mon 14 Dec and nothing confirmed on Tue 15 Dec.
+  test "a student's next lesson reminder, and a coach's next daily briefing" do
+    give_phone(users(:lisa))
+    give_phone(users(:daniel))
+
+    travel_to(t("2026-12-14 10:00")) { get "/admin/students/#{users(:lisa).id}" }
+    assert_equal "Next lesson reminder: Thu 17 Dec 2026, 11:00 am, about Chloe's lesson with Daniel on Sat 19 Dec, 11:00 am.",
+                 section.at_css("#next-lesson-reminder").text.squish
+
+    travel_to(t("2026-12-13 10:00")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }
+    assert_equal "Next daily briefing: Sun 13 Dec 2026, 8:00 pm, saying “Tomorrow: 1 lesson, at 7:00 pm”.", section.at_css("#next-briefing").text.squish
+
+    travel_to(t("2026-12-13 20:00")) { Reminders::Briefing.new(now: Time.current).call }
+    travel_to(t("2026-12-13 20:30")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }
+    assert_equal "Next daily briefing: none at Mon 14 Dec 2026, 8:00 pm, as nothing is booked for Tue 15 Dec.",
+                 section.at_css("#next-briefing").text.squish
+
+    coach_profiles(:daniel).update!(daily_briefing: false)
+    travel_to(t("2026-12-13 10:00")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }
+    assert_equal "Daily briefing: turned off by the coach.", section.at_css("#next-briefing").text.squish
+  end
+
+  test "once a lesson reminder has gone, the next one is shown" do
+    give_phone(users(:lisa))
+    travel_to(t("2026-12-17 11:00")) { Reminders::Coming.new(now: Time.current).call }
+
+    travel_to(t("2026-12-17 11:30")) { get "/admin/students/#{users(:lisa).id}" }
+
+    assert_nil section.at_css("#next-lesson-reminder")
+    travel_to(t("2026-12-29 10:00")) { get "/admin/students/#{users(:lisa).id}" }
+    assert_equal "Next lesson reminder: Thu 31 Dec 2026, 11:00 am, about Chloe's lesson with Daniel on Sat 2 Jan, 11:00 am.",
+                 section.at_css("#next-lesson-reminder").text.squish
+  end
 end

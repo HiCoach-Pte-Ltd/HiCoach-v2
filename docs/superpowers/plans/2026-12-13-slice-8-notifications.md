@@ -354,3 +354,25 @@ At cutover the live server's service account gets the same role as step 1. That 
   and leaves the lapse job done. Rows older than 7 days are deleted by the run. "Phone notices" lists the person's waiting things with their last and
   next reminder. Nothing runs under `Import::V1::Quiet`. Choices are in the spec under "Slice 8's choices",
   "The reminder schedule as built in slice 8's piece 6". Next: piece 7, on Joshua's go-ahead.
+- 13 Dec 2026: piece 6 merged in #378 (13 Dec 2026), and tried on the test site: Daniel recorded a made-up phone,
+  Lisa asked for a lesson for Chloe on Mon 14 Dec at 8:30 am, the request was left waiting for 2.5 minutes with the
+  server kept awake, then Daniel declined it. Every call answered 200 or 204, and the request left his list. No
+  reminder was due in that window (the lesson was about 21 hours away), so the reminder times are covered by the
+  tests. The admin panel's "Waiting for their answer" table couldn't be opened, because staff sign-in is Google only.
+- 13 Dec 2026: piece 7 built (`feature/push-briefing`), server only, not tried on the test site yet.
+  `LapseRequestsJob` runs `Reminders::Coming` (the student's lesson reminder) and `Reminders::Briefing` (the coach's
+  daily briefing) after `Reminders::Run`, each with its own rescue. Both claim `reminders` rows with
+  `Reminder.claim` (piece 6's claim, moved to the model), keep the moment of the schedule (a lesson's reminder moment,
+  the evening's 8 pm), queue one `ScheduledPushJob` a phone with ids only, and write the words again as it goes
+  (`Coming.again`, `Briefing.again`), so a lesson cancelled or moved since, or a day emptied since, sends nothing.
+  `Coming.moment` is a day before `cancellation_window_closes_at` (`CancellationWindow.closes_at` on plucked
+  columns), moved to 8 pm the evening the night starts; `Coming.goes_at` is the pure rule (due when it is `now`).
+  The run reads only confirmed lessons and places in open classes starting in the next 108 hours (`LOOKAHEAD`: the
+  72-hour window, the day, and 12 hours for the move to 8 pm), with new partial indexes on `lessons.starts_at`
+  (confirmed) and `group_classes.starts_at` (open), and reads their history (`LessonEvent`) only for those whose
+  moment has come. The briefing does anything only from 8 pm to 10 pm. `coach_profiles.daily_briefing` (default
+  on) is the switch piece 10 will change. `GET /api/v1/coach/briefing` (`date`, tomorrow by default) answers for the
+  signed-in coach. Push kinds `lesson_reminder` and `briefing` (`PushMessage::TIMED_KINDS`). "Phone notices" shows,
+  for someone with a phone, the next lesson reminder (from the next two weeks) and, for a coach, the next briefing.
+  Choices are in the spec under "Slice 8's choices", the two "As built in slice 8's piece 7" points. Next: piece 8,
+  on Joshua's go-ahead.

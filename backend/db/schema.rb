@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -321,6 +321,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_170000) do
     t.datetime "verified_at"
     t.datetime "requests_snoozed_until"
     t.boolean "custom_times", default: true, null: false
+    t.boolean "daily_briefing", default: true, null: false
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["trips_start_place_id"], name: "index_coach_profiles_on_trips_start_place_id"
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true
@@ -634,6 +635,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_170000) do
     t.index ["sport_id"], name: "index_group_classes_on_sport_id"
     t.index ["place_id"], name: "index_group_classes_on_place_id"
     t.index ["started_by_id"], name: "index_group_classes_on_started_by_id"
+    t.index ["starts_at"], name: "index_group_classes_on_starts_at_open", where: "((status)::text = 'open'::text)"
   end
 
   create_table "guardian_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -771,6 +773,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_170000) do
     t.index ["status"], name: "index_lessons_on_status"
     t.index ["place_id"], name: "index_lessons_on_place_id"
     t.index ["group_class_id"], name: "index_lessons_on_group_class_id"
+    t.index ["starts_at"], name: "index_lessons_on_starts_at_confirmed", where: "((status)::text = 'confirmed'::text)"
   end
 
   create_table "lost_holds", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

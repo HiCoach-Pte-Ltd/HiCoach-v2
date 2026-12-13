@@ -15,8 +15,8 @@ module Push
   # answer, the urgent kinds and the rain notice (piece 3); the rest are in words/, by family (piece 5a).
   # A kind whose lesson, class or report is gone by the time the words are built gives nil: nothing to push.
   #
-  # Alarm: a coach's request or report (the briefing joins them in piece 7). Everything else, and
-  # anything a student is sent, is an ordinary notice.
+  # Alarm: a coach's request or report (and the daily briefing, whose words are Reminders::Briefing's).
+  # Everything else, and anything a student is sent, is an ordinary notice.
   #
   # Channel: the Android notice channel the push shows in (the app makes the four at start,
   # mobile/lib/core/push/push_phone.dart), so a person can quiet one kind on the phone; the app also

@@ -294,7 +294,7 @@ A phone belongs to one sign-in (spec, Notifications, "Slice 8's choices"). The a
 
 Each push (`Push::Fcm`) has the words as a Firebase `notification` (`title`, `body`), which the phone shows, and `data` the app reads (`PushNotice` in `mobile/lib/core/push/push_phone.dart`); every value is text:
 
-- `kind`: the notice's kind (`booking_requested`), `chat_message` or `reminder`.
+- `kind`: the notice's kind (`booking_requested`), `chat_message`, `reminder`, `lesson_reminder` or `briefing`.
 - `address`: what a tap opens. A path is a screen of the app (`/schedule?show=requests`; the student's side is under `/my/`, `/my/lessons/<id>`); a whole address is an https page on hicoach.app (or the test site's own address before cutover), opened on the app's screen for it when there is one, else in the browser. The app opens no other site and no plain http address, and a path with no screen opens Home.
 - `alarm`: `"true"` or `"false"`.
 - `channel`: `requests`, `reminders`, `messages` or `other` (`Push::Words::CHANNELS`). It is also Android's notice channel (`android.notification.channel_id`), and tells the app what to read again when the push comes while it is open.
@@ -304,6 +304,10 @@ Each push (`Push::Fcm`) has the words as a Firebase `notification` (`title`, `bo
 A new chat message (slice 8, piece 5b) is pushed to the other side of the chat, and to both sides when HiCoach staff wrote it, never to whoever wrote it. It is not a notice, so it is in no list of notices. `kind` is `chat_message`, `channel` `messages`, `alarm` `"false"`. The title is who wrote it as the chat shows them to that reader (the person's name to the coach, the coach's to the person, "HiCoach" for staff); the body is the start of the message, cut at a word near 100 characters with "…" (a card's is the line the chat list shows for it, "Booking page"). `address` is the chat on the reader's side: `/messages/chat/<conversation id>` for the coach, `/my/chat/<coach's booking page address>` for the person. The phone keeps one notice for each chat, the newest: Android's `android.notification.tag`, and the iPhone's `apns-collapse-id` header and `thread-id`, are `chat-<conversation id>`. The push goes 5 seconds after the message, and not at all to someone who has read the chat by then: a chat open on their screen reads each message as it comes.
 
 A reminder about things waiting on the person's answer (slice 8, piece 6; spec, "Slice 8's choices") is one push for everything due to them at that minute. It is not a notice either. `kind` is `reminder`. The title is "A request is waiting for your answer" or "3 requests are waiting for your answer"; the body names the soonest ("Booking request for Priya Lim's lesson on Tue 15 Dec, 6:00 pm.", or "The soonest: …"). A coach's has `alarm` `"true"`, `channel` `requests` and `address` `/schedule?show=requests`; a student's or parent's has `alarm` `"false"`, `channel` `reminders` and opens the soonest one: `/my/lessons/<id>` for the coach's request to move a lesson, the link's hicoach.app page (`https://hicoach.app/l/<code>`) for a lesson link.
+
+The student's lesson reminder (slice 8, piece 7) goes a day before free cancelling ends to each person who can cancel the lesson or class place (the payer, each parent of a child), or at 8 pm the evening before when that falls between 10 pm and 8 am. It is not a notice. `kind` is `lesson_reminder`, `alarm` `"false"`, `channel` `reminders`. A lesson's title is "Lesson reminder", its body "Your lesson with Daniel is on Sat 19 Dec, 9:00 am. If you can't make it, cancel in the app by Fri 18 Dec, 9:00 am." ("Chloe's lesson…", "If Chloe can't make it" for a parent), and it opens `/my/lessons/<id>`. A class place's title is "Class reminder", its body "Beginners' clinic with Daniel is on Tue 22 Dec, 9:00 am. If you can't make it, cancel your place in the app by Mon 21 Dec, 9:00 am.", and it opens `/my/classes/<group class id>`.
+
+The coach's daily briefing (piece 7) goes at 8 pm to each coach with a confirmed lesson or a group class that will run tomorrow. It is not a notice. `kind` is `briefing`, `alarm` `"true"`, `channel` `reminders`, the title "Daily briefing" and the body "Tomorrow: 4 lessons, the first at 7:00 am" (or "Tomorrow: 2 lessons and 1 group class, the first at 7:00 am", "Tomorrow: 1 lesson, at 7:00 pm"). `address` is `/briefing?date=2026-12-14`, the day it is about, for the briefing screen (`GET /api/v1/coach/briefing` below); the app has no screen there until piece 9, so it opens Home.
 
 ### POST /api/v1/student/profile
 
@@ -822,6 +826,21 @@ Everything waiting for the coach's answer, oldest first (by when it was asked). 
 `disagreements` are students' disagreements about a lesson that wait for the coach's side (11 Dec 2026), oldest first: a list of its own, each `{"id", "lesson", "learner_photo_url", "line", "text"}`. `line` says whose it is ("Lisa disagrees about this lesson. Send your side, then HiCoach decides."); `text` is what they wrote. They count in `requests_waiting`, but the app's alarm-style pop-up leaves them out: they have no deadline. Each is answered on its lesson: `POST /api/v1/coach/lessons/:id/disagreement`.
 
 `late_class_cancels` are students who cancelled a group class late (11 Dec 2026), the soonest class first, while the coach can choose whether they still count towards its size: a list of its own, each as in a class's `late_cancels` (below) with `learner_photo_url` and `group_class` (`id`, `title`, `starts_at`, `ends_at`, `location_name`). They count in `requests_waiting`. Each is answered on its class: `POST /api/v1/coach/group_classes/:id/late_cancels/:place_id`.
+
+### GET /api/v1/coach/briefing
+
+The daily briefing's list (slice 8, piece 7; spec, "Slice 8's choices"): the signed-in coach's confirmed lessons and the group classes that will run on one day, earliest first, for the screen the 8 pm briefing opens. Needs the `coach` role (`403`; `404 not_found` without a coach profile; `401` signed out). Query: `date`, a Singapore date `YYYY-MM-DD`, as the briefing push's `address` carries it; tomorrow without it. A bad date is `422 invalid_date`. Example (Daniel, Sat 12 Dec 2026, 8:45 am): [`examples/coach_briefing.json`](examples/coach_briefing.json). It is exactly what the endpoint returns for the sample data, and a test checks that.
+
+`200` `{"date": "2026-12-13", "line": "Tomorrow: 2 lessons, the first at 8:00 am", "items": [...]}`. `line` is the briefing's words for that day, the day named from now ("Today", "Tomorrow", else "Fri 18 Dec"), and "Tomorrow: nothing booked" with no items. A group class is listed when it is open and has had its 8 pm check for too few students, or has enough students counted for it now. Each item:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `lesson` or `group_class` |
+| `id` | The lesson's or the class's id |
+| `starts_at`, `ends_at` | ISO 8601, Singapore time |
+| `time` | "8:00 to 9:00 am" |
+| `name` | The student's name for a lesson ("Priya Lim"), the class's title for a class ("Beginners' clinic", or "Tennis group class") |
+| `place` | Where, as typed or picked ("Kallang Tennis Centre") |
 
 ### POST /api/v1/coach/bookings/:id/accept, POST /api/v1/coach/bookings/:id/decline
 
