@@ -343,6 +343,10 @@ simplest for Daniel and Lisa. Each is "Recommended: Claude's choice, 13 Dec 2026
 piece named adds to `docs/requirements.md`, as a new list "Apple Calendar on the iPhone (slice 9)" under the build
 note at the end of "Google Calendar sync".
 
+These are the choices as planned. Choices 6, 9, 15 and 16 were amended while building, and the spec's "Slice 9's
+choices" holds their final words (cancelled events aren't busy; signing in again finds it off, and turning it on
+is one tap; the iPhone card's button says "Choose a calendar"; hicoach.app's page is titled "Apple Calendar").
+
 1. **Which phones** (piece 1). "Apple Calendar is offered in the iPhone app only. On an Android phone the calendars
    are Google accounts, which Google Calendar covers; the browser can't reach a phone's calendar."
 2. **What it does** (pieces 1 and 2). "It does what Google Calendar does: lessons and group classes go into a
@@ -632,6 +636,6 @@ cutover's plan.
   hicoach.app). `website/build.py` (and the built `privacy.html`): the Calendar line names both calendars, and a
   new "Apple Calendar" section follows "Google Calendar". Two words go beyond choice 17, from choices 9 and 10:
   if the app can't take the HiCoach calendar off the iPhone at once (for example, calendar access was taken away),
-  it does so the next time it can. The website's checks pass; the page was not rendered at 390 and 1280 wide (no
-  browser on the machine): not run.
+  it does so the next time it can. The website's checks pass; rendered locally at 390 and 1280 wide (the section
+  is there, with no sideways scroll), without the site's styles, so its look was not checked.
 - Hand-over: docs/handover/2026-12-14-slice-9-handover.md
