@@ -473,3 +473,20 @@ At cutover the live server's service account gets the same role as step 1. That 
   code and password emails are unchanged. "Phone notices" says "Email not sent: the push reached their phone." under
   that push. Nothing runs under `Import::V1::Quiet`. Choices are in the spec under "Slice 8's choices", "As built in
   slice 8's piece 11". Next: piece 12, on Joshua's go-ahead.
+- 13 Dec 2026: piece 11 merged in #383 (13 Dec 2026). Tried on the test site: Lisa booked, Daniel saw and declined the
+  request, nothing broke.
+- 13 Dec 2026: piece 12 built (`feature/notices-list`), server and app on one branch, not tried on the test site or a
+  phone yet. `GET /api/v1/notifications` lists the login's notices of the last 90 days, newest first, 30 a page
+  (`NoticeList`, with `next_page` and `unread`); each row has its words and address from `Push::Words` on the side it
+  was recorded for (`Push::Words.listed`, written when the list is read), the side, a `when` in the chat list's labels,
+  and whether it is read. `GET /api/v1/notifications/unread` answers the bell's number; `POST
+  /api/v1/notifications/:id/read` marks one read (again is fine) and answers the number; a notice that isn't the
+  login's, or is older than 90 days, is 404 `not_found`. A notice whose words have gone (what it was about is no longer
+  there) shows "This has changed" and opens that side's Home, so the bell never counts a row nobody can see.
+  `lesson_cancelled_account_off` now has words, for the list only: it is still never pushed. A new index on
+  `notifications (user_id, created_at)`. In the app a bell on the coach's Home (in the header, by Invite) and the
+  student's Home (in the band, by the greeting) shows the unread number and opens "Notifications"; a row opens its
+  address through `PushOpening` (over the list on the same side, switching side otherwise) and is marked read. The
+  number is asked for when Home opens, when the app comes back to the front and when a push other than a chat message
+  arrives in front. At large text the coach's header puts the greeting under the photo, bell and Invite. Choices are in
+  the spec under "Slice 8's choices", "As built in slice 8's piece 12".

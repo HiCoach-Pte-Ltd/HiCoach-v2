@@ -61,6 +61,7 @@ import '../features/packages/package_form_screen.dart';
 import '../features/packages/packages_screen.dart';
 import '../features/packages/send_package_form.dart';
 import '../features/settings/class_rates_screen.dart';
+import '../features/notices/notices_screen.dart';
 import '../features/settings/notification_settings_screen.dart';
 import '../features/settings/price_change_screen.dart';
 import '../features/settings/rates_screen.dart';
@@ -164,6 +165,10 @@ abstract final class Routes {
 
   /// "Notifications", from Account (push).
   static const studentNotifications = '/my/account/notifications';
+
+  /// The list of notices, from the bell on Home (push), on each side.
+  static const notices = '/notifications';
+  static const studentNotices = '/my/notifications';
 
   /// "Your WhatsApp number": asked right after sign-in from a login that has
   /// none, before anything else.
@@ -559,6 +564,10 @@ GoRouter buildRouter({
         ),
       ),
       GoRoute(
+        path: Routes.studentNotices,
+        builder: (_, _) => const NoticesScreen(back: Routes.studentHome),
+      ),
+      GoRoute(
         path: Routes.studentLessons,
         builder: (_, state) => StudentLessonsScreen(
           history: state.uri.queryParameters['show'] == 'history',
@@ -738,6 +747,10 @@ GoRouter buildRouter({
         path: Routes.home,
         builder: (_, _) =>
             const AskForNotifications(side: Side.coach, child: HomeScreen()),
+      ),
+      GoRoute(
+        path: Routes.notices,
+        builder: (_, _) => const NoticesScreen(back: Routes.home),
       ),
       GoRoute(
         path: Routes.schedule,

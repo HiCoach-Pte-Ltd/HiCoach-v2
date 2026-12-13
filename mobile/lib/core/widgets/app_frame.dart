@@ -8,6 +8,7 @@ import '../../app/providers.dart';
 import '../../app/push_opening.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
+import '../../features/notices/notices.dart';
 import '../../features/rain/rain_notice.dart';
 import '../../features/schedule/requests_alarm.dart';
 import '../auth/session_controller.dart';
@@ -55,9 +56,10 @@ class _AppFrameState extends ConsumerState<AppFrame>
     }, fireImmediately: true);
   }
 
-  /// Back at the front: a signed-in coach's or student's unread count is
-  /// asked for again (docs/requirements.md, "Chat, 8 Dec 2026"), and the
-  /// server hears about this phone again.
+  /// Back at the front: a signed-in coach's or student's unread counts (the
+  /// Messages tab's, docs/requirements.md, "Chat, 8 Dec 2026", and the
+  /// bell's) are asked for again, and the server hears about this phone
+  /// again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
@@ -65,6 +67,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
     final session = ref.read(sessionControllerProvider);
     if (session is SignedIn && session.side != null) {
       ref.read(unreadMessagesProvider.notifier).refresh();
+      ref.read(unreadNoticesProvider.notifier).refresh();
     }
   }
 

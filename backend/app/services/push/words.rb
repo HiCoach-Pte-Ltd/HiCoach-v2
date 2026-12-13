@@ -10,8 +10,9 @@ module Push
   #                    opens (WebAddress: the test site's own address until cutover). The app opens it
   #                    through mobile/lib/app/web_links.dart, or hands it to the browser.
   #
-  # Every kind has words but one: lesson_cancelled_account_off is never pushed, because the spec keeps
-  # it to the app ("Accounts that are switched off"). This file has the words for what waits on an
+  # Every kind is pushed but one: lesson_cancelled_account_off, because the spec keeps it to the app
+  # ("Accounts that are switched off"). It has words all the same, for the list of notices (piece 12,
+  # NoticeList), which shows every kind with these words. This file has the words for what waits on an
   # answer, the urgent kinds and the rain notice (piece 3); the rest are in words/, by family (piece 5a).
   # A kind whose lesson, class or report is gone by the time the words are built gives nil: nothing to push.
   #
@@ -60,7 +61,7 @@ module Push
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
-                    student_holiday_set student_holiday_changed student_holiday_removed].freeze
+                    student_holiday_set student_holiday_changed student_holiday_removed lesson_cancelled_account_off].freeze
     # Told to the coach and the family alike, and about no one lesson: the coach's own says to_coach.
     STUDENT_HOLIDAYS = %w[student_holiday_set student_holiday_changed student_holiday_removed].freeze
 
@@ -83,6 +84,9 @@ module Push
       new(notification).message
     end
 
+    # The list of notices' words: every kind, the one never pushed too. nil when what it is about is gone.
+    def self.listed(notification) = new(notification).message
+
     def initialize(notification)
       @notification = notification
       @kind = notification.kind
@@ -99,6 +103,9 @@ module Push
       # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
       Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request))
     end
+
+    # "coach" or "student": the side of the app the notice is for, as its address is.
+    def side = coach? ? "coach" : "student"
 
     private
 

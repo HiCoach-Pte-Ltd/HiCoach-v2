@@ -1,0 +1,154 @@
+require "test_helper"
+
+# The list of notices and the bell's number (slice 8, piece 12; NoticeList): GET /api/v1/notifications,
+# GET /api/v1/notifications/unread and POST /api/v1/notifications/:id/read.
+class NotificationsApiTest < ActionDispatch::IntegrationTest
+  def daniel = users(:daniel)
+  def lisa = users(:lisa)
+  def today = lessons(:marcus_today)
+  def now = t("2026-12-12 08:45")
+
+  # A notice recorded at [at], with words that need no record: a withdrawal paid, to the coach.
+  def paid(user = daniel, at: now, amount: 8000)
+    Notification.create!(user: user, kind: "payout_paid", data: { amount_cents: amount, bank_account: "DBS account ending 1234" },
+                         created_at: at)
+  end
+
+  def ask(verb, path, as: :daniel, **params)
+    travel_to(now) { public_send(verb, path, params: params, headers: auth(as)) }
+    response.parsed_body
+  end
+
+  def list(as: :daniel, **params) = ask(:get, "/api/v1/notifications", as: as, **params)
+  def unread(as: :daniel) = ask(:get, "/api/v1/notifications/unread", as: as)["unread"]
+  def read(id, as: :daniel) = ask(:post, "/api/v1/notifications/#{id}/read", as: as)
+
+  test "signed out is 401 on each" do
+    notice = paid
+    get "/api/v1/notifications"
+    assert_response :unauthorized
+    get "/api/v1/notifications/unread"
+    assert_response :unauthorized
+    post "/api/v1/notifications/#{notice.id}/read"
+    assert_response :unauthorized
+    assert_nil notice.reload.read_at
+  end
+
+  test "a switched-off account is told why, and reads nothing" do
+    paid
+    headers = auth(:daniel)
+    daniel.update_columns(switched_off_at: Time.current)
+    get "/api/v1/notifications", headers: headers
+    assert_response :unauthorized
+    assert_equal Identity::Access::CODE, response.parsed_body.dig("error", "code")
+  end
+
+  test "each notice has its words, its address, its side and whether it is read, in the shape of the example" do
+    notice = paid(at: now - 2.hours)
+    body = list
+    assert_response :ok
+    assert_matches_example "notifications.json", body
+    item = body["notifications"].sole
+    assert_equal({ "id" => notice.id, "recorded_at" => (now - 2.hours).iso8601, "when" => "6:45 am", "title" => "Withdrawal paid",
+                   "body" => "S$80 was paid to your DBS account ending 1234.", "address" => "/wallet", "side" => "coach", "read" => false },
+                 item)
+    assert_equal({ "next_page" => nil, "unread" => 1 }, body.slice("next_page", "unread"))
+  end
+
+  test "only the login's own notices, and a stranger's can't be marked read" do
+    mine = paid
+    theirs = paid(lisa)
+    assert_equal [ mine.id ], list["notifications"].pluck("id")
+    assert_equal [ theirs.id ], list(as: :lisa)["notifications"].pluck("id")
+
+    body = read(theirs.id)
+    assert_response :not_found
+    assert_equal "not_found", body.dig("error", "code")
+    assert_nil theirs.reload.read_at
+    read("not-an-id")
+    assert_response :not_found
+  end
+
+  test "only the last 90 days, newest first, with the time as the chat list says it" do
+    old = paid(at: now - 91.days)
+    edge = paid(at: now - 90.days + 1.minute)
+    yesterday = paid(at: now - 1.day)
+    first = paid(at: now - 1.hour)
+    second = paid(at: now - 1.hour) # the same moment: the larger id first
+
+    body = list
+    tie = [ first, second ].sort_by(&:id).reverse.map(&:id)
+    assert_equal [ *tie, yesterday.id, edge.id ], body["notifications"].pluck("id")
+    assert_equal [ "Yesterday", "13 Sep" ], body["notifications"].last(2).pluck("when")
+    assert_equal 4, body["unread"]
+    assert_equal 4, unread
+    read(old.id)
+    assert_response :not_found
+  end
+
+  test "30 to a page, with the next page until the last" do
+    travel_to(now) { 31.times { paid(at: now - _1.minutes) } }
+    first = list
+    assert_equal 30, first["notifications"].size
+    assert_equal 2, first["next_page"]
+    second = list(page: 2)
+    assert_equal 1, second["notifications"].size
+    assert_nil second["next_page"]
+    assert_empty first["notifications"].pluck("id") & second["notifications"].pluck("id")
+    assert_equal 31, second["unread"]
+  end
+
+  test "opening a row marks it read, and sending it twice changes nothing" do
+    notice = paid
+    paid
+    assert_equal 2, unread
+
+    assert_equal({ "unread" => 1 }, read(notice.id))
+    assert_response :ok
+    at = notice.reload.read_at
+    assert_equal now, at
+    travel_to(now + 1.hour) { post "/api/v1/notifications/#{notice.id}/read", headers: auth(:daniel) }
+    assert_response :ok
+    assert_equal({ "unread" => 1 }, response.parsed_body)
+    assert_equal at, notice.reload.read_at
+    assert list["notifications"].find { _1["id"] == notice.id }["read"]
+  end
+
+  test "a login that is a coach and a parent sees both sides' notices, each with its own side and address" do
+    daniel.update!(roles: %w[coach parent])
+    son = Learner.create!(name: "Leo")
+    lesson = Lesson.create!(coach_profile: coach_profiles(:mei), sport: sports(:tennis), learner: son, payer: daniel,
+                            starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"), status: "confirmed",
+                            created_via: "student_booking", rate_cents: 8000, cancellation_window_hours: 24)
+    as_parent = Notification.create!(user: daniel, kind: "booking_accepted", lesson: lesson, created_at: now - 1.minute)
+    as_coach = paid(at: now - 2.minutes)
+
+    items = list["notifications"]
+    assert_equal [ as_parent.id, as_coach.id ], items.pluck("id")
+    assert_equal [ [ "student", "/my/lessons/#{lesson.id}", "Leo's lesson is booked" ], [ "coach", "/wallet", "Withdrawal paid" ] ],
+                 items.map { _1.values_at("side", "address", "title") }
+  end
+
+  test "a notice whose words are gone keeps its row, with a plain line that opens Home on its side" do
+    # A no-show report that is gone (taken back and deleted, say): its words are nil.
+    gone = Notification.create!(user: daniel, kind: "no_show_reported", lesson: today, created_at: now)
+    assert_nil Push::Words.listed(gone)
+
+    item = list["notifications"].sole
+    assert_equal [ NoticeList::GONE_TITLE, NoticeList::GONE_BODY, "/home", "coach" ], item.values_at("title", "body", "address", "side")
+    assert_equal 1, unread
+  end
+
+  test "a lesson cancelled because an account was switched off is listed, though never pushed, without saying whose account" do
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    data = { starts_at: lesson.starts_at.iso8601, weekly: false, learner_name: "Chloe", coach_name: "Daniel Reyes", lessons: [] }
+    [ daniel, lisa ].each { Notification.create!(user: _1, kind: SwitchedOff::NOTICE, lesson: lesson, data: data, created_at: now) }
+
+    coach = list["notifications"].sole
+    assert_equal [ "Lesson cancelled", "HiCoach cancelled the lesson with Chloe on Sat 19 Dec, 9:00 am. Nothing is charged.",
+                   "/lessons/#{lesson.id}", "coach" ], coach.values_at("title", "body", "address", "side")
+    family = list(as: :lisa)["notifications"].sole
+    assert_equal [ "Lesson cancelled", "HiCoach cancelled Chloe's lesson with Daniel on Sat 19 Dec, 9:00 am. Nothing is charged.",
+                   "/my/lessons/#{lesson.id}", "student" ], family.values_at("title", "body", "address", "side")
+  end
+end

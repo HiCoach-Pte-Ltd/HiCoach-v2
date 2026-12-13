@@ -35,6 +35,11 @@ Rails.application.routes.draw do
       resource :live_ticket, only: :create, format: false
       # The token goes in the body (POST and DELETE), never in the address, which is logged.
       resource :devices, only: %i[create destroy], format: false
+      # The list of notices and the bell's number (slice 8, piece 12).
+      resources :notifications, only: :index, format: false do
+        get :unread, on: :collection
+        post :read, on: :member
+      end
       resources :places, only: %i[index create], format: false
       namespace :student do
         resource :profile, only: :create, format: false

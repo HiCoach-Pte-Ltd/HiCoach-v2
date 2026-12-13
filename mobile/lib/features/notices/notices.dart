@@ -1,0 +1,167 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
+import '../../core/models/json_fields.dart';
+
+const _notices = '/api/v1/notifications';
+
+/// One row of the list of notices (`GET /api/v1/notifications`; slice 8,
+/// piece 12). Every word is the server's: [when] is "8:40 am",
+/// "Yesterday" or "5 Dec", and [address] opens as a tapped push's does.
+class Notice {
+  const Notice({
+    required this.id,
+    required this.when,
+    required this.title,
+    required this.body,
+    required this.address,
+    required this.read,
+  });
+
+  factory Notice.fromJson(Map<String, dynamic> j) => Notice(
+    id: jsonString(j, 'id'),
+    when: jsonString(j, 'when'),
+    title: jsonString(j, 'title'),
+    body: jsonString(j, 'body'),
+    address: jsonString(j, 'address'),
+    read: jsonBool(j, 'read'),
+  );
+
+  final String id;
+  final String when;
+  final String title;
+  final String body;
+  final String address;
+  final bool read;
+
+  Notice get markedRead => Notice(
+    id: id,
+    when: when,
+    title: title,
+    body: body,
+    address: address,
+    read: true,
+  );
+}
+
+class NoticeList {
+  const NoticeList({
+    required this.notices,
+    required this.nextPage,
+    required this.unread,
+  });
+
+  factory NoticeList.fromJson(Map<String, dynamic> j) => NoticeList(
+    notices: jsonList(j, 'notifications', Notice.fromJson),
+    nextPage: jsonOptInt(j, 'next_page'),
+    unread: jsonInt(j, 'unread'),
+  );
+
+  final List<Notice> notices;
+  final int? nextPage;
+  final int unread;
+}
+
+/// How many notices the login hasn't read, as the API last said: the bell's
+/// number on both Homes. Lives for the whole session, as the Messages
+/// number does; the app never counts it. Asked for when a Home opens, when
+/// the app comes back to the front and when a push arrives while it is open
+/// (PushOpening).
+final unreadNoticesProvider = NotifierProvider<UnreadNotices, int>(
+  UnreadNotices.new,
+);
+
+class UnreadNotices extends Notifier<int> {
+  @override
+  int build() {
+    // A new sign-in starts from nothing.
+    ref.watch(sessionControllerProvider);
+    return 0;
+  }
+
+  void set(int count) {
+    if (ref.mounted && count >= 0) state = count;
+  }
+
+  /// Asks the API again. A failure keeps the last number.
+  Future<void> refresh() async {
+    try {
+      final answer = await ref.read(apiClientProvider).get('$_notices/unread');
+      set(jsonInt(answer, 'unread'));
+    } on ApiError {
+      // Keep the last number.
+    } on FormatException {
+      // Keep the last number.
+    }
+  }
+}
+
+/// The "Notifications" list, newest first. Dropped when the screen goes, so
+/// each visit starts from the API.
+final noticesProvider =
+    AsyncNotifierProvider.autoDispose<NoticesController, NoticeList>(
+      NoticesController.new,
+      // A failure shows Try again rather than retrying unseen.
+      retry: (_, _) => null,
+    );
+
+class NoticesController extends AsyncNotifier<NoticeList> {
+  @override
+  Future<NoticeList> build() async {
+    final list = NoticeList.fromJson(
+      await ref.watch(apiClientProvider).get(_notices),
+    );
+    if (ref.mounted) ref.read(unreadNoticesProvider.notifier).set(list.unread);
+    return list;
+  }
+
+  /// Adds the next page under the notices shown.
+  Future<void> loadMore() async {
+    final shown = state.value;
+    final page = shown?.nextPage;
+    if (shown == null || page == null) return;
+    final more = NoticeList.fromJson(
+      await ref.read(apiClientProvider).get(_notices, query: {'page': '$page'}),
+    );
+    if (!ref.mounted) return;
+    ref.read(unreadNoticesProvider.notifier).set(more.unread);
+    state = AsyncData(
+      NoticeList(
+        notices: [...shown.notices, ...more.notices],
+        nextPage: more.nextPage,
+        unread: more.unread,
+      ),
+    );
+  }
+
+  /// A row was opened: it shows read at once, and the server is told. The
+  /// screen may be gone by the time it answers (the row opened the other
+  /// side), so the bell's number is set through what was read beforehand.
+  Future<void> markRead(Notice notice) async {
+    if (notice.read) return;
+    final shown = state.value;
+    if (shown != null) {
+      state = AsyncData(
+        NoticeList(
+          notices: [
+            for (final n in shown.notices) n.id == notice.id ? n.markedRead : n,
+          ],
+          nextPage: shown.nextPage,
+          unread: shown.unread,
+        ),
+      );
+    }
+    final unread = ref.read(unreadNoticesProvider.notifier);
+    final api = ref.read(apiClientProvider);
+    try {
+      final answer = await api.post('$_notices/${notice.id}/read');
+      unread.set(jsonInt(answer, 'unread'));
+    } on ApiError {
+      // The next list or bell read says how it stands.
+    } on FormatException {
+      // As above.
+    }
+  }
+}

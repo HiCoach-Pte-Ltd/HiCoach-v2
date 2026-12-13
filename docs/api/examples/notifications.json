@@ -1,0 +1,36 @@
+{
+  "notifications": [
+    {
+      "id": "8d1f5c2e-4b7a-4e0f-9c3d-2a6b1e7f0a01",
+      "recorded_at": "2026-12-12T08:40:00+08:00",
+      "when": "8:40 am",
+      "title": "Booking request",
+      "body": "Priya Lim asked for a lesson on Sun 13 Dec, 8:00 am.",
+      "address": "/schedule?show=requests",
+      "side": "coach",
+      "read": false
+    },
+    {
+      "id": "8d1f5c2e-4b7a-4e0f-9c3d-2a6b1e7f0a02",
+      "recorded_at": "2026-12-12T08:30:00+08:00",
+      "when": "8:30 am",
+      "title": "Lesson cancelled",
+      "body": "James cancelled the lesson on Sat 12 Dec, 4:00 pm. Counts as James's late cancellation.",
+      "address": "/lessons/3b9d7e10-6a2c-4f5e-8b1d-0c4e2a7f9a11",
+      "side": "coach",
+      "read": false
+    },
+    {
+      "id": "8d1f5c2e-4b7a-4e0f-9c3d-2a6b1e7f0a03",
+      "recorded_at": "2026-12-11T10:05:00+08:00",
+      "when": "Yesterday",
+      "title": "Withdrawal paid",
+      "body": "S$320 was paid to your DBS account ending 1234.",
+      "address": "/wallet",
+      "side": "coach",
+      "read": true
+    }
+  ],
+  "next_page": null,
+  "unread": 2
+}

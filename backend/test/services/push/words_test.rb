@@ -34,12 +34,12 @@ class Push::WordsTest < ActiveSupport::TestCase
     group_class
   end
 
-  test "every kind but lesson_cancelled_account_off has words, on each side it is recorded for" do
+  test "every kind has words, on each side it is recorded for, and every kind but lesson_cancelled_account_off is pushed" do
     travel_to now
     assert_equal Notification::KINDS - Words::NEVER, Words::KINDS
     assert_equal %w[lesson_cancelled_account_off], Words::NEVER
     assert_nil words(marcus, "lesson_cancelled_account_off", lesson: today)
-    assert_empty (Words::COACH_ONLY + Words::BOTH_SIDES) - Words::KINDS
+    assert_empty (Words::COACH_ONLY + Words::BOTH_SIDES) - Notification::KINDS
 
     # A made-up record each kind can be about: Chloe's lesson with every report on it, her weekly
     # lessons with a skipped week, Daniel's holiday and a class place.
@@ -82,12 +82,13 @@ class Push::WordsTest < ActiveSupport::TestCase
     only = { "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "class_place_missed" => { reason: "declined" },
              "class_month_unpaid" => { class_month_id: month.id, month: "2027-01-01" }, "class_month_lost" => { class_month_id: month.id, month: "2027-01-01" } }
 
-    (Notification::KINDS - Words::NEVER).each do |kind|
+    # Every kind, the one never pushed too, has words for the list of notices (piece 12).
+    Notification::KINDS.each do |kind|
       Words.sides(kind).each do |side|
         user = side == :coach ? daniel : lisa
         series = saturdays if kind.start_with?("price_", "series_", "week_")
-        message = words(user, kind, lesson: lesson, series: series, holiday: holiday,
-                                    data: data.merge(only.fetch(kind, {})).merge(to_coach: side == :coach))
+        message = Words.listed(Notify.record(user: user, kind: kind, lesson: lesson, series: series, holiday: holiday,
+                                             data: data.merge(only.fetch(kind, {})).merge(to_coach: side == :coach)))
         assert message, "#{kind} has no words for the #{side}"
         assert message.title.present? && message.body.present?, "#{kind}, #{side}: #{message.inspect}"
         assert_match %r{\A(/|https://)}, message.address, "#{kind}, #{side}"
@@ -618,6 +619,19 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal "other", channel.(daniel, "lesson_hold_failed", today, { card_failed: true })
     assert_equal "other", channel.(daniel, "rain_before_lesson", today, { starts_at: today.starts_at.iso8601 })
     assert_equal %w[requests reminders messages other], Words::CHANNELS
+  end
+
+  test "weekly lessons cancelled because an account was switched off: words for the list on each side, never pushed, never whose account" do
+    travel_to now
+    data = { starts_at: t("2026-12-19 11:00").iso8601, weekly: true, learner_name: "Chloe", coach_name: "Daniel Reyes", lessons: [] }
+    coach, family = [ daniel, lisa ].map { Notify.record(user: _1, kind: SwitchedOff::NOTICE, series: saturdays, data: data) }
+
+    assert_equal [ "Weekly lessons cancelled", "HiCoach cancelled the weekly lessons with Chloe from Sat 19 Dec. Nothing is charged.",
+                   "/schedule", false ], said(Words.listed(coach))
+    assert_equal [ "Weekly lessons cancelled", "HiCoach cancelled Chloe's weekly lessons with Daniel from Sat 19 Dec. Nothing is charged.",
+                   "/my/lessons", false ], said(Words.listed(family))
+    assert_equal %w[coach student], [ coach, family ].map { Words.new(_1).side }
+    assert_nil Words.for(coach)
   end
 
   test "the rain notice says the rain card's words and opens the lesson" do

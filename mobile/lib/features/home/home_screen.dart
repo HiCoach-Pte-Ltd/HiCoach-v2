@@ -22,6 +22,7 @@ import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
+import '../notices/notice_bell.dart';
 import '../rain/rain.dart';
 import '../schedule/requests_view.dart';
 import '../schedule/schedule_controller.dart';
@@ -180,6 +181,49 @@ class _Header extends StatelessWidget {
         ? _longDate(s.date)
         : _longDate(SgFormat.toSingapore(now));
     final greeting = homeGreeting(now);
+    final profile = Tooltip(
+      message: 'Your profile and settings',
+      child: Semantics(
+        button: true,
+        child: InkResponse(
+          key: const ValueKey('home-profile'),
+          onTap: () => context.push(Routes.settings),
+          radius: 26,
+          child: SizedBox.square(
+            dimension: 48,
+            child: Center(
+              child: HcAvatar(
+                name: s?.firstName,
+                photoUrl: s?.photoUrl,
+                onDark: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(date, style: HiCoachText.caption.copyWith(color: c.greyOnDark)),
+        Semantics(
+          header: true,
+          child: Text(
+            s == null ? greeting : '$greeting, ${s.firstName}',
+            style: HiCoachText.title2.copyWith(color: c.paper),
+          ),
+        ),
+      ],
+    );
+    const actions = [
+      SizedBox(width: HiCoachShape.space4),
+      NoticeBell(route: Routes.notices),
+      SizedBox(width: HiCoachShape.space4),
+      _InvitePill(),
+    ];
+    // With large text the greeting would be squeezed to a word a line
+    // between the photo and the buttons, so it goes under them.
+    final large = MediaQuery.textScalerOf(context).scale(100) > 130;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -196,52 +240,23 @@ class _Header extends StatelessWidget {
                 bottom: Radius.circular(HiCoachShape.radiusLg),
               ),
       ),
-      child: Row(
-        children: [
-          Tooltip(
-            message: 'Your profile and settings',
-            child: Semantics(
-              button: true,
-              child: InkResponse(
-                key: const ValueKey('home-profile'),
-                onTap: () => context.push(Routes.settings),
-                radius: 26,
-                child: SizedBox.square(
-                  dimension: 48,
-                  child: Center(
-                    child: HcAvatar(
-                      name: s?.firstName,
-                      photoUrl: s?.photoUrl,
-                      onDark: true,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: HiCoachShape.space8),
-          Expanded(
-            child: Column(
+      child: large
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space8,
               children: [
-                Text(
-                  date,
-                  style: HiCoachText.caption.copyWith(color: c.greyOnDark),
-                ),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    s == null ? greeting : '$greeting, ${s.firstName}',
-                    style: HiCoachText.title2.copyWith(color: c.paper),
-                  ),
-                ),
+                Row(children: [profile, const Spacer(), ...actions]),
+                words,
+              ],
+            )
+          : Row(
+              children: [
+                profile,
+                const SizedBox(width: HiCoachShape.space8),
+                Expanded(child: words),
+                ...actions,
               ],
             ),
-          ),
-          const SizedBox(width: HiCoachShape.space12),
-          const _InvitePill(),
-        ],
-      ),
     );
   }
 }
@@ -541,13 +556,30 @@ class _WideHome extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(date, style: HiCoachText.label.copyWith(color: c.grey)),
-                Semantics(
-                  header: true,
-                  child: Text(
-                    s == null ? greeting : '$greeting, ${s.firstName}',
-                    style: HiCoachText.title1.copyWith(color: c.ink),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            date,
+                            style: HiCoachText.label.copyWith(color: c.grey),
+                          ),
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              s == null
+                                  ? greeting
+                                  : '$greeting, ${s.firstName}',
+                              style: HiCoachText.title1.copyWith(color: c.ink),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const NoticeBell(route: Routes.notices, onDark: false),
+                  ],
                 ),
                 const SizedBox(height: HiCoachShape.space24),
                 content,

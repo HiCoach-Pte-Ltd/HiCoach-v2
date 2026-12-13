@@ -10,6 +10,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
+import '../notices/notice_bell.dart';
 import 'agenda_card.dart';
 import 'student_models.dart';
 import 'student_page.dart';
@@ -83,24 +84,32 @@ class _Band extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // A long name, or large text, puts the day on the next line.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: HiCoachShape.space12,
+          Row(
             children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  firstName == null ? 'Hi' : 'Hi $firstName',
-                  style: HiCoachText.title1.copyWith(color: c.paper),
+              Expanded(
+                // A long name, or large text, puts the day on the next line.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: HiCoachShape.space12,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        firstName == null ? 'Hi' : 'Hi $firstName',
+                        style: HiCoachText.title1.copyWith(color: c.paper),
+                      ),
+                    ),
+                    if (showsLesson)
+                      Text(
+                        home.today,
+                        style: HiCoachText.label.copyWith(color: c.greyOnDark),
+                      ),
+                  ],
                 ),
               ),
-              if (showsLesson)
-                Text(
-                  home.today,
-                  style: HiCoachText.label.copyWith(color: c.greyOnDark),
-                ),
+              const SizedBox(width: HiCoachShape.space4),
+              const NoticeBell(route: Routes.studentNotices),
             ],
           ),
           if (showsLesson) ...[
