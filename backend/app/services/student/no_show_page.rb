@@ -11,6 +11,14 @@ module Student
       "#{coach} has your report. You'll be told when #{coach} answers."
     end
 
+    # Refuses (not_reportable, as NoShows::Report does) unless a no-show can be reported on the lesson now.
+    # hicoach.app's page goes back to the lesson instead; the app's API says why.
+    def self.check_open!(lesson, now:)
+      return if NoShows::Report.open?(lesson, now: now)
+
+      raise Requests::Refused.new("not_reportable", Copy.refusal("no_show_not_reportable"))
+    end
+
     def initialize(lesson)
       @lesson = lesson
     end

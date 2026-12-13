@@ -64,6 +64,8 @@
       ],
       "take_back_label": "Take back request"
     },
-    "report_weather": null
+    "report_weather": null,
+    "report_no_show": null,
+    "take_back_no_show": null
   }
 }

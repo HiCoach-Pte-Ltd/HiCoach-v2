@@ -49,6 +49,10 @@ Rails.application.routes.draw do
             # Reporting weather (Api::V1::Student::WeatherReportsController).
             get :weather, to: "weather_reports#show"
             post :weather, to: "weather_reports#create"
+            # Reporting that the coach didn't show up, and taking it back (Api::V1::Student::NoShowsController).
+            get :no_show, to: "no_shows#show"
+            post :no_show, to: "no_shows#create"
+            post "no_show/take_back", to: "no_shows#take_back"
           end
         end
         # A weekly request's own page, and taking it back (Api::V1::Student::WeeklyRequestsController).

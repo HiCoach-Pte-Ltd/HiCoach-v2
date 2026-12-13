@@ -54,5 +54,7 @@
   },
   "coach_request": null,
   "own_request": null,
-  "report_weather": null
+  "report_weather": null,
+  "report_no_show": null,
+  "take_back_no_show": null
 }

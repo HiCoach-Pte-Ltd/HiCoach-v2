@@ -8,6 +8,8 @@ module Student
     CANCEL_LABEL = "Cancel lesson".freeze
     TAKE_BACK_LABEL = "Take back request".freeze
     WEATHER_LABEL = "Report weather".freeze
+    # The app's button; hicoach.app's lesson view writes the same words out itself.
+    NO_SHOW_LABEL = "My coach didn't show up".freeze
     # The first of the lesson's buttons, as the app's lesson screen has it; the coach's first name follows
     # for screen readers. The buttons together are "Change this lesson".
     MESSAGE_LABEL = "Message".freeze

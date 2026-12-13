@@ -18,7 +18,8 @@ module Student
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
           rows: rows.map { |label, value, maps_url| { label: label, value: value, maps_url: maps_url } },
           notes: notes, buttons: Changes.buttons(@page), coach_request: Changes.coach_request(@page.request_card),
-          own_request: Changes.own_request(@page.own_request_card), report_weather: report_weather }
+          own_request: Changes.own_request(@page.own_request_card), report_weather: report_weather,
+          report_no_show: report_no_show, take_back_no_show: take_back_no_show }
       end
 
       private
@@ -31,6 +32,20 @@ module Student
       def report_weather
         { label: LessonPage::WEATHER_LABEL, api_path: "/api/v1/student/lessons/#{@lesson.id}/weather" } if @page.weather_path
       end
+
+      # "My coach didn't show up" while hicoach.app's lesson page shows it (from 10 minutes into the lesson until it
+      # ends), with the screen it opens (NoShowScreen); else nil.
+      def report_no_show
+        { label: LessonPage::NO_SHOW_LABEL, api_path: no_show_api_path } if @page.no_show_path
+      end
+
+      # Taking the report back while the coach hasn't answered: "Daniel is here now", or "Daniel did come" after the
+      # lesson's end, as hicoach.app's lesson page has it; else nil.
+      def take_back_no_show
+        { label: @page.no_show_take_back_label, api_path: "#{no_show_api_path}/take_back" } if @page.no_show_take_back_path
+      end
+
+      def no_show_api_path = "/api/v1/student/lessons/#{@lesson.id}/no_show"
 
       # [label, value, the address that opens the map].
       def rows
