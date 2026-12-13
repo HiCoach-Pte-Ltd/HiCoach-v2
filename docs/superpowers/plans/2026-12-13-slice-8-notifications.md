@@ -312,3 +312,21 @@ At cutover the live server's service account gets the same role as step 1. That 
   they have them. `words_test.rb` checks each kind's title, body, address and alarm on each side, and walks
   every kind but one on a made-up record. Choices are in the spec under "Slice 8's choices". Next: piece 5b,
   on Joshua's go-ahead.
+- 13 Dec 2026: piece 5a merged in #376 (13 Dec 2026), and tried on the test site: Daniel and Lisa each
+  recorded a made-up phone, Lisa asked for a lesson and Daniel declined it, every step 200 or 204. The pushes
+  themselves couldn't be seen there (the admin panel needs Google sign-in; no access to the logs); the tests
+  cover them.
+- 13 Dec 2026: piece 5b built (`feature/push-chat`), server, with app tests; not tried on the test site yet.
+  `Chat::Post` hands each message to `Push.send_for_chat`, which after the commit queues one `ChatPushJob`
+  for each phone of each reader: the other side, both sides for staff, never the writer, with the same
+  phones rule as notices. The job waits `Push::CHAT_WAIT` (5 seconds) and sends nothing to a reader whose
+  read mark (`coach_read_at`, `person_read_at`) is at or after the message: an open chat reads each message
+  as it comes. `Chat::Live.listener?` only says who may listen, and the live connection can stay open while
+  the app is in the background, so it isn't used. `Push::ChatWords` writes the words (kind `chat_message`,
+  channel "messages", the writer's name, the message cut at a word near 100 characters, the chat on the
+  reader's side). `Push::Fcm` adds `data.conversation`, Android's `notification.tag`, and the iPhone's
+  `apns-collapse-id` header and `thread-id`, all `chat-<conversation id>`, on chat pushes only.
+  `push_messages.message_id` (cascade, as `notification_id`) names the message; a chat row's body is empty,
+  and "Phone notices" shows the writer and a link to the chat. The app needed no change: a chat push in front
+  reads the unread number and the chat lists again and nothing else, and a tap opens the chat; tests now
+  show both. Choices are in the spec under "Slice 8's choices". Next: piece 6, on Joshua's go-ahead.

@@ -7,12 +7,22 @@
 #                   docs/deploy/staging.md): sends nothing, and the try is recorded as "recorded only"
 #   Push::Fake      in tests
 #
-# What a notice says and opens is Push::Words; a kind with no words there isn't pushed. Every try is a
-# PushMessage row. A push token is never put in a message, an answer or a log line.
+# What a notice says and opens is Push::Words; a kind with no words there isn't pushed. A new chat
+# message is pushed too (send_for_chat, one ChatPushJob a phone, words from Push::ChatWords), though it is
+# no notice. Every try is a PushMessage row. A push token is never put in a message, an answer or a log
+# line.
 module Push
   # What a push says, the app address it opens, whether it is an alarm and the Android notice channel
-  # it shows in (Push::Words).
-  Message = Data.define(:kind, :title, :body, :address, :alarm, :channel)
+  # it shows in (Push::Words). chat: the conversation of a chat message's push (Push::ChatWords), so
+  # the phone keeps one notice for each chat; nil on a notice's.
+  Message = Data.define(:kind, :title, :body, :address, :alarm, :channel, :chat) do
+    def initialize(chat: nil, **) = super
+  end
+
+  # How long a chat message's push waits before it goes: long enough for a chat open on the reader's
+  # screen to hear of the message and mark it read (Chat::Live, then the screen's read), which
+  # stops the push.
+  CHAT_WAIT = 5.seconds
 
   # What a sender says became of one push. gone: Firebase no longer knows the phone, so it is removed.
   # again: Firebase was busy or failing, so it is tried again later.
@@ -77,10 +87,68 @@ module Push
     return unless phones(notification.user, now: now).exists?(device.id)
 
     result = current.deliver(device, message)
-    PushMessage.create!(user_id: notification.user_id, push_device: device, notification: notification, kind: message.kind,
-                        title: message.title, body: message.body, address: message.address, alarm: message.alarm,
-                        outcome: result.outcome, answer: result.answer&.truncate(ANSWER_LIMIT))
+    record(result, device, user_id: notification.user_id, notification: notification, message: message)
+  end
+
+  # A new chat message (slice 8, piece 5b; spec, "Slice 8's choices"), queued after it is saved for
+  # good, like a notice: to the other side of the chat, both sides for a staff message, never its
+  # writer. It isn't a notice, so it is in no list of notices. A fault here never stops the message.
+  def self.send_for_chat(message)
+    ActiveRecord.after_all_transactions_commit { queue_chat(message) }
+  rescue StandardError => e
+    Rails.logger.error("Push for chat message #{message.id} not queued: #{e.class}: #{e.message}")
+  end
+
+  # The people a chat message is pushed to: whoever it is to on the other side, or both for staff.
+  def self.chat_readers(message)
+    conversation = message.conversation
+    readers = case message.sent_by
+    when "coach" then [ conversation.person ]
+    when "student" then [ conversation.coach_profile.user ]
+    else [ conversation.coach_profile.user, conversation.person ]
+    end
+    readers.reject { _1.id == message.sender_id }
+  end
+
+  def self.queue_chat(message)
+    jobs = chat_readers(message).flat_map do |reader|
+      phones(reader).pluck(:id).map { ChatPushJob.new(message.id, reader.id, _1).set(wait: CHAT_WAIT) }
+    end
+    ActiveJob.perform_all_later(jobs) if jobs.any?
+  rescue StandardError => e
+    Rails.logger.error("Push for chat message #{message.id} not queued: #{e.class}: #{e.message}")
+  end
+  private_class_method :queue_chat
+
+  # Sends one chat message to one of reader's phones and records the try (ChatPushJob), as deliver
+  # does for a notice. Nothing goes once reader has read the chat since the message came: the chat
+  # was open on one of their screens (spec: no push while that chat is open on screen).
+  def self.deliver_chat(chat_message, reader, device, now: Time.current)
+    return if read_since?(chat_message, reader)
+
+    message = ChatWords.for(chat_message, reader) or return
+    return unless phones(reader, now: now).exists?(device.id)
+
+    result = current.deliver(device, message)
+    record(result, device, user_id: reader.id, message: message, chat_message: chat_message)
+  end
+
+  # Whether reader has had the chat open since the message came. Their side's read mark is set when
+  # an open chat shows the message (and when they write in it).
+  def self.read_since?(chat_message, reader)
+    conversation = Conversation.find(chat_message.conversation_id)
+    read_at = reader.id == conversation.person_id ? conversation.person_read_at : conversation.coach_read_at
+    read_at.present? && read_at >= chat_message.created_at
+  end
+
+  # The try's row in the push log. A chat message's row keeps no words of the message.
+  def self.record(result, device, user_id:, message:, notification: nil, chat_message: nil)
+    PushMessage.create!(user_id: user_id, push_device: device, notification: notification, message: chat_message,
+                        kind: message.kind, title: message.title, body: chat_message ? "" : message.body,
+                        address: message.address, alarm: message.alarm, outcome: result.outcome,
+                        answer: result.answer&.truncate(ANSWER_LIMIT))
     device.delete if result.gone
     raise Busy, "Firebase answered #{result.answer&.truncate(100)}" if result.again
   end
+  private_class_method :chat_readers, :read_since?, :record
 end
