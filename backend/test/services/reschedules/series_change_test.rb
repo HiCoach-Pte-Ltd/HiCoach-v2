@@ -209,6 +209,7 @@ module Reschedules
       # Ravi Nair's Mondays 7:00 pm, for good to Tuesdays from Mon 21 Dec, then for good to Wednesdays from Mon 28 Dec.
       accept_change(:ravi_nair_dec_21, starts_at: t("2026-12-22 19:00"), scope: "all_later")
       assert_equal [ t("2026-12-14 19:00"), t("2026-12-22 19:00"), t("2026-12-29 19:00") ], starts(:ravi_nair_dec_14, :ravi_nair_dec_21, :ravi_nair_dec_28)
+      travel 1.second   # the later period is the one made later
       second = accept_change(:ravi_nair_dec_28, starts_at: t("2026-12-30 19:00"), scope: "all_later")
       assert_equal [ t("2026-12-22 19:00"), t("2026-12-30 19:00") ], starts(:ravi_nair_dec_21, :ravi_nair_dec_28)
       assert_equal 48 * 60, SeriesPeriod.find_by!(reschedule_request: second).offset_minutes

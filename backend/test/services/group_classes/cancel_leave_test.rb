@@ -115,6 +115,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
   test "the coach cancels a class: its students are told once, nobody is in an open class, and the time is free" do
     group_class = make_class
     join(group_class, :marcus)
+    travel 1.second   # Priya's place is made after Marcus's
     join(group_class, :priya)
     assert_equal [ "class_scope", 422 ], refusal { cancel(group_class, scope: "all_later") }
 
@@ -133,6 +134,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
   test "a class follows the lesson rules: the coach not able to make it less than 24 hours before gets one point for the class" do
     group_class = make_class                                                    # Wed 16 Dec, 8:00 am
     join(group_class, :marcus)
+    travel 1.second   # Priya's place is made after Marcus's
     join(group_class, :priya)
     assert_equal [ "invalid_reason", 422 ], refusal { cancel(group_class, reason: "weather") }, "weather, more than 2 hours before"
     assert_equal [ "invalid_reason", 422 ], refusal { cancel(group_class, reason: "student_asked") }
