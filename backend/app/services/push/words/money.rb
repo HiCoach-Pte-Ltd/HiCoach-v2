@@ -88,11 +88,13 @@ module Push
       end
 
       # As the urgent email for a declined renewal says it ("Your package with Daniel didn't renew"), with why.
+      # A new price opens Home, not the email's package link: that link is the student's own, and a push
+      # passes through Google and stays on the phone.
       def package_renewal_stopped
         coach = package_coach
         why, address =
           case @data.fetch("reason")
-          when "price_changed" then [ "#{coach} has changed it. You can buy it again at the new price.", @data["link_url"] ]
+          when "price_changed" then [ "#{coach} has changed it. You can buy it again at the new price.", nil ]
           when "account_stopped" then [ Copy.refusal("account_stopped"), nil ]
           when "no_card" then [ "You have no saved card. Add a card, then buy it again.", WebAddress.url("account/card") ]
           else [ "#{coach} doesn't offer it now.", nil ]

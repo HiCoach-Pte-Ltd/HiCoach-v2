@@ -174,11 +174,27 @@ class Push::WordsTest < ActiveSupport::TestCase
                  changed.("cancelled", lessons: [ { charged: true } ]).body
     assert_equal "Tom asked Daniel to move Chloe's lesson on Sat 19 Dec, 9:00 am to Sun 20 Dec, 10:00 am.",
                  changed.("asked_to_move", new_starts_at: "2026-12-20T10:00:00+08:00").body
+    assert_equal "Tom asked Daniel to move Chloe's lesson on Sat 19 Dec, 9:00 am to one of 2 new times.",
+                 changed.("asked_to_move", new_starts_at: "2026-12-20T10:00:00+08:00", times: [ {}, {} ]).body
     assert_equal "Tom accepted Daniel's new time for Chloe's lesson: Sun 20 Dec, 10:00 am.", changed.("accepted_move", new_starts_at: "2026-12-20T10:00:00+08:00").body
     assert_equal "Tom declined Daniel's new time for Chloe's lesson on Sat 19 Dec, 9:00 am.", changed.("declined_move").body
     assert_equal "Tom took back the request for Chloe's lesson on Sat 19 Dec, 9:00 am.", changed.("took_back").body
     assert_equal "Tom asked Daniel for another time instead of Chloe's skipped lesson on Sat 12 Dec.",
                  changed.("asked_for_another_time", skipped_date: "2026-12-12").body
+  end
+
+  test "a coach's cancellation names the lesson, for the weather and when the student asked too, never \"this lesson\"" do
+    travel_to now
+    Lessons::CancelByCoach.new(coach, today, reason: "weather", scope: "this_lesson", now: now).call
+    weather = Words.for(Notification.find_by!(kind: "lesson_cancelled_by_coach", lesson: today))
+    assert_equal [ "Your lesson on Sat 12 Dec is cancelled", "/my/lessons/#{today.id}", false ], [ weather.title, weather.address, weather.alarm ]
+    assert_match(/\ADaniel cancelled your lesson on Sat 12 Dec, 9:00 am for the weather\. /, weather.body)
+
+    asked = chloe_lesson
+    Lessons::CancelByCoach.new(coach, asked, reason: "student_asked", scope: "this_lesson", now: now).call
+    body = Words.for(Notification.find_by!(kind: "lesson_cancelled_by_coach", lesson: asked)).body
+    assert_match(/\ADaniel, because you asked, cancelled Chloe's lesson on Sat 19 Dec, 9:00 am\. /, body)
+    [ weather.body, body ].each { assert_no_match(/this lesson/, _1) }
   end
 
   test "a lesson cancelled, credit given back, weather and a coach who didn't show up, as the lesson page says them" do
@@ -362,9 +378,10 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Package renewed", "Your 10 hours of tennis with Daniel renewed: S$760 was charged to your card. It paid for 1 lesson you owed. " \
                                       "9 h of credit is left to book with Daniel.", "/my/home", false ],
                  said(words(lisa, "package_renewed", data: package.merge(price_cents: 76_000, paid_lessons: [ {} ], minutes_left: 540)))
+    # The package link in the data is Lisa's own: a push opens Home instead.
     stopped = ->(reason) { words(lisa, "package_renewal_stopped", data: package.merge(reason: reason, link_url: "https://hicoach.app/p/daniel-reyes")) }
     assert_equal [ "Your package with Daniel didn't renew", "Your 10 hours of tennis with Daniel didn't renew. Daniel has changed it. You can buy it again at the new price.",
-                   "https://hicoach.app/p/daniel-reyes", false ], said(stopped.("price_changed"))
+                   "/my/home", false ], said(stopped.("price_changed"))
     assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. You have no saved card. Add a card, then buy it again.", WebAddress.url("account/card") ],
                  [ stopped.("no_card").body, stopped.("no_card").address ]
     assert_equal "Your 10 hours of tennis with Daniel didn't renew. #{Copy.refusal('account_stopped')}", stopped.("account_stopped").body

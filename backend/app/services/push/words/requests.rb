@@ -173,10 +173,11 @@ module Push
         child = Copy.first_name(@data.fetch("learner_name"))
         lesson = "#{child}'s lesson on #{Copy.day_time(at('starts_at'))}"
         new_time = with_later(Copy.day_time(at("new_starts_at")), @data["scope"], @data["until_on"]) if @data["new_starts_at"]
+        several = Array(@data["times"]).size
         line =
           case @data.fetch("change")
           when "cancelled" then parent_cancelled(parent, child, lesson)
-          when "asked_to_move" then "#{parent} asked #{coach_first} to move #{lesson} to #{new_time}."
+          when "asked_to_move" then "#{parent} asked #{coach_first} to move #{lesson} to #{several > 1 ? "one of #{several} new times" : new_time}."
           when "accepted_move" then "#{parent} accepted #{coach_first}'s new time for #{child}'s lesson: #{new_time}."
           when "declined_move" then "#{parent} declined #{coach_first}'s new time for #{lesson}."
           when "took_back" then "#{parent} took back the request for #{@lesson ? lesson : "#{child}'s weekly lessons"}."

@@ -181,15 +181,12 @@ module Push
         [ "Back in your Google Calendar", @data.fetch("line"), address ]
       end
 
-      # The lesson page's sentence under the title, naming the lesson where the page says "this lesson on
-      # <the day it was cancelled>": "Daniel cancelled Chloe's lesson on Sat 19 Dec, 9:00 am. Nothing is charged."
+      # The lesson page's sentence under the title, naming the lesson: "Daniel cancelled Chloe's lesson on
+      # Sat 19 Dec, 9:00 am. Nothing is charged."
       def page_intro
-        intro = Student::LessonPage.new(@lesson, user, now: Time.current).intro if @lesson.status == "cancelled"
-        return unless intro
+        return unless @lesson.status == "cancelled"
 
-        on = Copy.day(@lesson.cancellation.cancelled_at)
-        named = "#{whose} lesson on #{Copy.day_time(@lesson.starts_at)}"
-        intro.sub("this lesson for the weather on #{on}", "#{named} for the weather").sub("this lesson on #{on}", named)
+        Student::LessonPage.new(@lesson, user, now: Time.current, named: "#{whose} lesson on #{Copy.day_time(@lesson.starts_at)}").intro
       end
     end
   end

@@ -59,6 +59,12 @@ class FamilyTest < ActiveSupport::TestCase
                  [ *note.data.values_at("change", "parent_name", "learner_name", "starts_at", "scope"), note.data["lessons"].map { _1["charged"] } ]
   end
 
+  test "Tom asks for one of several times: Lisa is told how many" do
+    ask(tom, t("2026-12-13 09:00"), t("2026-12-16 07:00"))
+    assert_equal 2, told.sole.data["times"].size
+    assert_equal "Tom asked Daniel to move Chloe's lesson on Sat 19 Dec, 11:00 am to one of 2 new times.", Push::Words.for(told.sole).body
+  end
+
   test "Lisa cancelling her own lesson tells only the coach" do
     Lessons::CancelByStudent.new(lisa, dec_19, scope: "this_lesson", now: now).call
     assert_empty told
@@ -71,6 +77,8 @@ class FamilyTest < ActiveSupport::TestCase
     assert Notification.exists?(user: daniel, kind: "reschedule_requested", lesson: dec_19)
     assert_equal [ "asked_to_move", "Tom Lee", "Chloe", "2026-12-19T11:00:00+08:00", "2026-12-13T09:00:00+08:00" ],
                  told.sole.data.values_at("change", "parent_name", "learner_name", "starts_at", "new_starts_at")
+
+    assert_equal "Tom asked Daniel to move Chloe's lesson on Sat 19 Dec, 11:00 am to Sun 13 Dec, 9:00 am.", Push::Words.for(told.sole).body
 
     answer(request, by: daniel, accept: true)
     assert_equal t("2026-12-13 09:00"), dec_19.reload.starts_at
