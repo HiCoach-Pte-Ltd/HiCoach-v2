@@ -248,6 +248,16 @@ void main() {
       expect(_at(app), Routes.studentHome);
     });
 
+    testPhone('an app address with no screen is reported and opens Home, '
+        'so a broken route fails its test', (t) async {
+      final app = _app();
+      await app.pump(t);
+      unawaited(app.container.read(routerProvider).push('/my/nothing'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNotNull);
+      expect(_at(app), Routes.studentHome);
+    });
+
     testPhone('a bad name or id opens hicoach.app, which says what is '
         'wrong', (t) async {
       final sharing = FakeSharing();

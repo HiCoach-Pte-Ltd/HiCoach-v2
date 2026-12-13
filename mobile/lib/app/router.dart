@@ -430,11 +430,20 @@ GoRouter buildRouter({
     refreshListenable: refresh,
     // Only _stay, which no route matches, lands here: nothing moves, so the
     // screens open, and what was typed in them, stay as they were. Any
-    // other address the app has no screen for opens Home.
+    // other address the app has no screen for opens Home, and is reported,
+    // so a broken route fails its test instead of quietly landing on Home.
     // (go_router's onEnter could block instead, but it makes every
     // navigation wait a turn, and a `go` then `push` loses the `go`.)
     onException: (context, state, router) {
-      if (state.uri.path != _stay) router.go(Routes.home);
+      if (state.uri.path == _stay) return;
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: state.error ?? 'No screen for ${state.uri}',
+          library: 'router',
+          context: ErrorDescription('opening ${state.uri}'),
+        ),
+      );
+      router.go(Routes.home);
     },
     redirect: (context, state) {
       final uri = state.uri;
