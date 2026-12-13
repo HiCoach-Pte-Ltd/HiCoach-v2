@@ -16,4 +16,12 @@ class PushMessage < ApplicationRecord
   belongs_to :message, optional: true
 
   validates :outcome, inclusion: { in: OUTCOMES }
+  validate :about_something
+
+  private
+
+  # Every push is a notice's or a chat message's.
+  def about_something
+    errors.add(:base, "names neither a notice nor a chat message") if notification_id.nil? && message_id.nil?
+  end
 end

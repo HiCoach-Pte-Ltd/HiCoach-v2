@@ -122,9 +122,14 @@ module Push
 
   # Sends one chat message to one of reader's phones and records the try (ChatPushJob), as deliver
   # does for a notice. Nothing goes once reader has read the chat since the message came: the chat
-  # was open on one of their screens (spec: no push while that chat is open on screen).
+  # was open on one of their screens (spec: no push while that chat is open on screen). Nor does
+  # anything go to the person while the coach's account is switched off: the chat is hidden from them
+  # then (Chat::StudentChat.coach), so the tap would open nothing. Both are read when the push goes,
+  # since either can change while it waits.
   def self.deliver_chat(chat_message, reader, device, now: Time.current)
-    return if read_since?(chat_message, reader)
+    conversation = Conversation.find(chat_message.conversation_id)
+    return if read_since?(conversation, chat_message, reader)
+    return if reader.id == conversation.person_id && coach_off?(conversation)
 
     message = ChatWords.for(chat_message, reader) or return
     return unless phones(reader, now: now).exists?(device.id)
@@ -135,11 +140,16 @@ module Push
 
   # Whether reader has had the chat open since the message came. Their side's read mark is set when
   # an open chat shows the message (and when they write in it).
-  def self.read_since?(chat_message, reader)
-    conversation = Conversation.find(chat_message.conversation_id)
+  def self.read_since?(conversation, chat_message, reader)
     read_at = reader.id == conversation.person_id ? conversation.person_read_at : conversation.coach_read_at
     read_at.present? && read_at >= chat_message.created_at
   end
+
+  # The student chat's rule (Identity::Access.bookable?, a shut account), read from the database now:
+  # the job may hold a coach loaded before the switch (Identity::Access.refused_now?).
+  # A switched-off person needs no such check: switching off ends their sign-ins, and with them their
+  # phones, and the coach can still open the chat.
+  def self.coach_off?(conversation) = Identity::Access.refused_now?(conversation.coach_profile.user)
 
   # The try's row in the push log. A chat message's row keeps no words of the message.
   def self.record(result, device, user_id:, message:, notification: nil, chat_message: nil)
@@ -150,5 +160,5 @@ module Push
     device.delete if result.gone
     raise Busy, "Firebase answered #{result.answer&.truncate(100)}" if result.again
   end
-  private_class_method :chat_readers, :read_since?, :record
+  private_class_method :chat_readers, :read_since?, :coach_off?, :record
 end

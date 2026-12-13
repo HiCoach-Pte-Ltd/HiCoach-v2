@@ -94,6 +94,62 @@ class Push::ChatTest < ActiveSupport::TestCase
     end
   end
 
+  test "the coach's own read mark stops the push to the coach" do
+    give_phone(@daniel)
+
+    with_push do |fake|
+      say("student")
+      # Daniel's open chat reads it (POST /api/v1/coach/conversations/:id/read).
+      @chat.reload.update!(coach_read_at: t(NOW) + 2.seconds)
+      travel_to(t(NOW) + Push::CHAT_WAIT) { perform_enqueued_jobs }
+
+      assert_empty fake.sent
+    end
+  end
+
+  test "nothing goes to the person while the coach's account is switched off, even when it happens during the wait" do
+    give_phone(@lisa)
+
+    with_push do |fake|
+      say("staff", "Daniel's lessons are on hold for now.")
+      @daniel.update_columns(switched_off_at: t(NOW) + 1.second)
+      travel_to(t(NOW) + Push::CHAT_WAIT) { perform_enqueued_jobs }
+
+      assert_empty fake.sent
+      assert_equal 0, PushMessage.count
+    end
+  end
+
+  test "a reader whose sign-in ends before the push goes gets nothing" do
+    give_phone(@daniel, exp: t(NOW) + 3.seconds)
+
+    with_push do |fake|
+      say("student")
+      travel_to(t(NOW) + Push::CHAT_WAIT) { perform_enqueued_jobs }
+
+      assert_empty fake.sent
+    end
+  end
+
+  test "a staff message in a blocked chat still goes to both sides" do
+    give_phone(@daniel)
+    give_phone(@lisa)
+    @chat.update!(blocked_by_person_at: t(NOW) - 1.day)
+
+    with_push do |fake|
+      perform_enqueued_jobs { say("staff", "We've seen your report and are looking into it.") }
+
+      assert_equal [ @daniel.id, @lisa.id ].sort, sent(fake).map(&:first).sort
+    end
+  end
+
+  test "a push log row is a notice's or a chat message's" do
+    row = PushMessage.new(user: @daniel, kind: "chat_message", title: "Lisa Moh", body: "", address: "/messages", alarm: false, outcome: "sent")
+    assert_not row.valid?
+    row.message = say("student")
+    assert row.valid?
+  end
+
   test "the body is the start of the message, cut at a word" do
     give_phone(@daniel)
     long = "Hi Daniel, Chloe has a school trip on Saturday so she can't make the morning lesson. " \

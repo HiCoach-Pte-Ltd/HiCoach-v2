@@ -23,7 +23,8 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
         perform_enqueued_jobs { Notify.record(user: daniel, kind: "booking_requested", lesson: lessons(:priya_request)) }
       end
     end
-    PushMessage.create!(user: daniel, kind: "rain_before_lesson", title: "Rain near Farrer Park Tennis Centre in the last hour",
+    PushMessage.create!(user: daniel, notification: Notification.create!(user: daniel, kind: "rain_before_lesson"),
+                        kind: "rain_before_lesson", title: "Rain near Farrer Park Tennis Centre in the last hour",
                         body: "Before your 9:00 am lesson with Marcus Tan.", address: "/lessons/1", alarm: false, outcome: "failed",
                         answer: "404 UNREGISTERED Requested entity was not found.", created_at: t("2026-12-12 08:50"))
 
@@ -68,7 +69,8 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
 
   test "a push recorded only says nothing left the server" do
     phone = give_phone(users(:priya))
-    PushMessage.create!(user: users(:priya), push_device: phone, kind: "reschedule_proposed", title: "Daniel asked to move a lesson",
+    PushMessage.create!(user: users(:priya), push_device: phone, notification: Notification.create!(user: users(:priya), kind: "reschedule_proposed"),
+                        kind: "reschedule_proposed", title: "Daniel asked to move a lesson",
                         body: "Daniel asked to move your lesson.", address: "/my/lessons/1", alarm: false, outcome: "recorded_only")
 
     get "/admin/students/#{users(:priya).id}"
