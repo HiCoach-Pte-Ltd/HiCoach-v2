@@ -208,7 +208,7 @@ class CardChargesJobTest < ActiveJob::TestCase
   # Sarah cancelled late and her hold is on record, but Airwallex has dropped it without saying so.
   def late_cancellation_whose_hold_is_gone(fake)
     late = lesson
-    Payments::PlaceHold.new(late, now: booked_at).call
+    travel_to(booked_at) { Payments::PlaceHold.new(late, now: booked_at).call }   # made before the runs below
     Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: t("2026-12-14 12:00"))
     late.update!(status: "cancelled")
     fake.intent_becomes(late.card_payments.sole.intent_id, "CANCELLED")

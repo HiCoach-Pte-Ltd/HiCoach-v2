@@ -38,6 +38,7 @@ module Series
 
     test "the latest period wins where two cover the same week" do
       SeriesPeriod.create!(recurring_series: ravi, from_on: Date.new(2027, 1, 4), until_on: nil, offset_minutes: 24 * 60)
+      travel 1.second   # the later period is the one made later
       SeriesPeriod.create!(recurring_series: ravi, from_on: Date.new(2027, 1, 18), until_on: nil, offset_minutes: 48 * 60)
       assert_equal [ t("2027-01-12 19:00"), t("2027-01-20 19:00") ],
                    Occurrences.new(ravi).between(t("2027-01-11 00:00"), t("2027-01-21 00:00")).map(&:starts_at)
