@@ -200,7 +200,10 @@ module Student
     # their iPhone): the page then says what "Busy for you" means.
     def my_calendar? = @user.present? && @user.calendar_connections.with_busy_times.exists?
 
-    def busy_line = "#{BUSY_WORDS}: your Google Calendar has something then. You can still book it."
+    # "your calendar" for an iPhone's (spec, slice 9's choice 12).
+    def busy_line
+      "#{BUSY_WORDS}: your #{Copy.calendar_name(CalendarConnection.all_google?([ @user ]))} has something then. You can still book it."
+    end
 
     # The student's own busy times (their Google Calendar), over the weeks the page shows.
     def busy_for_me?(starts_at, ends_at)

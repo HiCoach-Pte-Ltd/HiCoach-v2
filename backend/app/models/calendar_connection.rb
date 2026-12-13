@@ -24,6 +24,19 @@ class CalendarConnection < ApplicationRecord
   # times the phone sends.
   scope :with_busy_times, -> { readable.or(iphone) }
 
+  # The person's calendar connection (one per person in practice), or nil.
+  def self.of(user) = user && where(user_id: user.id).order(:created_at).last
+
+  # Whether every calendar a line names is Google's (spec, slice 9's choice 12): users are the people
+  # whose calendars it names; those with none are left out. One query, reading only ids and providers.
+  # A Google connection that lost its access still counts as Google: the line says which calendar the
+  # lesson leaves, and that is still the Google account.
+  def self.all_google?(users)
+    ids = users.compact.map(&:id)
+    # Ordered so that each person's latest connection is the one kept, as `of` reads it.
+    where(user_id: ids).order(:created_at).pluck(:user_id, :provider).to_h.values.all?("google")
+  end
+
   def google? = provider == "google"
   def iphone? = provider == "iphone"
 

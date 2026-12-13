@@ -6,7 +6,7 @@ module Api
       class CalendarsController < CoachController
         # GET /api/v1/coach/calendar
         def show
-          render json: ::Coach::CalendarPage.new(current_user).call
+          render json: page
         end
 
         # POST /api/v1/coach/calendar/connect {from} -> {url}: Google's page, where the coach says yes.
@@ -32,7 +32,7 @@ module Api
 
           connection.update!(blocking_ids: ids.uniq)
           read_busy_times(connection)
-          render json: ::Coach::CalendarPage.new(current_user).call
+          render json: page
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end
@@ -40,10 +40,12 @@ module Api
         # DELETE /api/v1/coach/calendar
         def destroy
           GoogleCalendar::Disconnect.new(current_user).call
-          render json: ::Coach::CalendarPage.new(current_user).call
+          render json: page
         end
 
         private
+
+        def page = ::Coach::CalendarPage.new(current_user, sign_in: current_sign_in).call
 
         # Google not answering now doesn't undo the choice: the next reading (every 15 minutes) uses it.
         def read_busy_times(connection)

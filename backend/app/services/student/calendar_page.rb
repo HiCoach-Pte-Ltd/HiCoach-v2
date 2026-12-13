@@ -3,10 +3,13 @@ module Student
   # connects their Google Calendar. Their lessons then go into a calendar called HiCoach there
   # (GoogleCalendar::StudentEvents), and the booking page marks the times they're busy. Connecting is
   # optional; it is offered once more after their first booking (OFFER). Every sentence is here.
+  # With Apple Calendar on, on their iPhone (PhoneCalendars), the page says so and can turn it off
+  # (spec, slice 9's choice 16).
   class CalendarPage
     PATH = "/account/calendar".freeze
     CONNECT_PATH = "#{PATH}/connect".freeze
     DISCONNECT_PATH = "#{PATH}/disconnect".freeze
+    TURN_OFF_PATH = "#{PATH}/turn_off".freeze
     APPLE_SYNC = "https://calendar.google.com/calendar/syncselect".freeze
     DISCONNECTED = "Google Calendar disconnected.".freeze
 
@@ -38,27 +41,36 @@ module Student
     def initialize(user)
       @user = user
       @connection = user.calendar_connections.google.order(:created_at).last
+      @phone = user.calendar_connections.iphone.order(:created_at).last
     end
 
     def on? = self.class.on?
     def connected? = @connection.present? && !@connection.access_lost?
     def access_lost? = @connection&.access_lost? || false
     def account = @connection&.google_account
+    # Apple Calendar is on, on one of the person's iPhones.
+    def apple_on? = @phone.present?
 
     def intro
       "Your lessons go into a calendar called HiCoach in your Google Calendar, and your coach's booking page " \
         "shows the times you're busy. HiCoach sees only when you're busy, never what your events are."
     end
 
-    # The short line beside "Google Calendar" on the app's Account tab, with its state.
-    def state = (connected? && "connected") || (access_lost? && "access_lost") || "not_connected"
+    # The short line beside "Google Calendar" on the app's Account tab, with its state: "apple" with
+    # Apple Calendar on and no Google Calendar.
+    def state = (connected? && "connected") || (apple_on? && "apple") || (access_lost? && "access_lost") || "not_connected"
 
     # Which part the page shows: the connected account with Disconnect (also while connecting is
-    # switched off, so it can still be disconnected), the switched-off lines, or the connect button.
-    def shown = (connected? && "connected") || (on? ? "connect" : "off")
+    # switched off, so it can still be disconnected), Apple Calendar on with Turn off, the
+    # switched-off lines, or the connect button.
+    def shown = (connected? && "connected") || (apple_on? && "apple") || google_shown
+
+    # Google's part alone, as the app shows it beside its own Apple Calendar part.
+    def google_shown = (connected? && "connected") || (on? ? "connect" : "off")
 
     def status_line
-      { "connected" => "Connected to #{account}", "access_lost" => "Access lost. Connect again" }.fetch(state, "Not connected")
+      { "connected" => "Connected to #{account}", "apple" => "Apple Calendar on", "access_lost" => "Access lost. Connect again" }
+        .fetch(state, "Not connected")
     end
 
     def off_line = "Connecting Google Calendar isn't available yet."
@@ -66,6 +78,20 @@ module Student
     def off_next_line = "Until then, your lessons and their times are under Lessons."
     def off_next_label = "See your lessons"
     def off_next_path = "/lessons"
+
+    # The web page's heading and the line under it: Apple Calendar's while it is on, else Google's. The page is
+    # read in a browser, so its lines say "your iPhone" where the app's say "this iPhone".
+    WEB_APPLE_LINE = "Your lessons go into a calendar called HiCoach in Apple's Calendar app on your iPhone, and your " \
+                     "coach's booking page shows the times you're busy. Only when you're busy leaves your iPhone, never what " \
+                     "your events are.".freeze
+    WEB_STUDENT_OFF_LINE = "Your coming lessons leave Apple Calendar on your iPhone, and your coach's booking page stops " \
+                           "showing when you're busy.".freeze
+    WEB_COACH_OFF_LINE = "Your coming lessons leave Apple Calendar on your iPhone, and times you're busy stop blocking " \
+                         "lesson times.".freeze
+    def heading = shown == "apple" ? PhoneCalendars::Section::TITLE : title
+    def heading_line = shown == "apple" ? WEB_APPLE_LINE : intro
+    # What turning Apple Calendar off does (a coach's words for a login that coaches).
+    def turn_off_line = @user.coach_profile ? WEB_COACH_OFF_LINE : WEB_STUDENT_OFF_LINE
 
     # The page's labels.
     def title = "Google Calendar"
@@ -77,5 +103,9 @@ module Student
     def keep_line = "Deleting a lesson in Google Calendar doesn't cancel it, and HiCoach won't put it back. Move or cancel lessons here in HiCoach."
     def apple_line = "Using Apple's Calendar app on an iPhone? Switch the HiCoach calendar on once, on Google's page."
     def disconnect_line = "Disconnecting takes your coming lessons out of Google Calendar."
+    # "Apple Calendar is on, on your iPhone. Your lessons go into it while the HiCoach app is open there."
+    def iphone_title = "Apple Calendar is on, on your iPhone."
+    def iphone_line = "Your lessons go into it while the HiCoach app is open there."
+    def turn_off_label = "Turn off"
   end
 end

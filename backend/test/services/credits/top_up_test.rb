@@ -130,7 +130,7 @@ module Credits
                      Coach::HolidayLines.money(payment.(third), within_24_hours: false)
         both = [ third, fourth ].map { [ _1, Cancellations::Rules.decide(lesson: _1, kind: "coach_other", now: Time.current), payment.(_1) ] }
         assert_equal "2 lessons are cancelled. Lisa isn't charged; the S$160 hold on the card is released and 30 min of credit goes back to Lisa's credits.",
-                     Cancellations::SeriesOutcomeLines.for(both, coach_connected: false, student_connected: false).first
+                     Cancellations::SeriesOutcomeLines.for(both, coach_connected: false, student_connected: false, google: true).first
       end
     end
 

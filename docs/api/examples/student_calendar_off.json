@@ -13,5 +13,39 @@
     "next_line": "Until then, your lessons and their times are under Lessons.",
     "next_label": "See your lessons"
   },
-  "web_url": "https://hicoach.app/account/calendar"
+  "web_url": "https://hicoach.app/account/calendar",
+  "apple": {
+    "title": "Apple Calendar",
+    "line": "Your lessons go into a calendar called HiCoach in Apple's Calendar app on this iPhone, and your coach's booking page shows the times you're busy. Only when you're busy leaves your iPhone, never what your events are.",
+    "changes_line": "Changes reach Apple Calendar while HiCoach is open on this iPhone.",
+    "use_label": "Use Apple Calendar",
+    "row_label": "Calendar",
+    "on": false,
+    "on_this_iphone": false,
+    "busy_read_at": null,
+    "busy_line": null,
+    "other_iphone": null,
+    "replace_google": {
+      "title": "Use Apple Calendar instead?",
+      "line": "Google Calendar is connected. Using Apple Calendar disconnects it, and your coming lessons leave Google Calendar.",
+      "confirm_label": "Use Apple Calendar",
+      "keep_label": "Keep Google Calendar"
+    },
+    "replace_apple": {
+      "title": "Use Google Calendar instead?",
+      "line": "Apple Calendar is on. Connecting Google Calendar turns it off, and your coming lessons leave Apple Calendar on your iPhone."
+    },
+    "turn_off": {
+      "title": "Turn off Apple Calendar?",
+      "line": "Your coming lessons leave Apple Calendar on this iPhone, and your coach's booking page stops showing when you're busy.",
+      "confirm_label": "Turn off",
+      "keep_label": "Keep it",
+      "done_line": "Apple Calendar turned off."
+    },
+    "permission": {
+      "refused_line": "HiCoach isn't allowed to use your calendars. Allow it in Settings, then come back.",
+      "settings_label": "Open Settings",
+      "add_only_line": "HiCoach can add your lessons but can't see when you're busy. To block those times, allow Full Access in Settings."
+    }
+  }
 }

@@ -30,12 +30,13 @@ module Coach
     def outcome(cancellations)
       coach_connected = @coach.user.calendar_connections.exists?
       student_connected = @lesson.payer&.calendar_connections&.exists? || false
+      calendars = { coach_connected: coach_connected, student_connected: student_connected,
+                    google: CalendarConnection.all_google?([ @coach.user, @lesson.payer ]) }
       if @scope == "all_later"
-        Cancellations::SeriesOutcomeLines.for(cancellations, coach_connected: coach_connected, student_connected: student_connected)
+        Cancellations::SeriesOutcomeLines.for(cancellations, **calendars)
       else
         lesson, decision, payment = cancellations.first
-        Cancellations::OutcomeLines.for(lesson: lesson, decision: decision, payment: payment,
-                                        coach_connected: coach_connected, student_connected: student_connected)
+        Cancellations::OutcomeLines.for(lesson: lesson, decision: decision, payment: payment, **calendars)
       end
     end
   end

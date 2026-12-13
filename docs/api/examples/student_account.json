@@ -18,6 +18,7 @@
     "label": "Google Calendar",
     "state": "connected",
     "line": "Connected to lisa.moh@gmail.example",
+    "calendar_label": "Google Calendar connected",
     "api_path": "/api/v1/student/calendar",
     "web_url": "https://hicoach.app/account/calendar"
   },

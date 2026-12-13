@@ -1,8 +1,9 @@
-<% content_for :title, "Google Calendar · HiCoach" %>
+<% heading = @page&.heading || "Google Calendar" %>
+<% content_for :title, "#{heading} · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
-<%= render "web/shared/head", back_path: "/account", back_label: "Account", title: @page&.title || "Google Calendar", sheet: false,
-      line: @page ? @page.intro : "Sign in to add your lessons to your Google Calendar." %>
+<%= render "web/shared/head", back_path: "/account", back_label: "Account", title: heading, sheet: false,
+      line: @page ? @page.heading_line : "Sign in to add your lessons to your Google Calendar." %>
 
 <div class="web-detail">
   <% if @page.nil? %>
@@ -26,6 +27,17 @@
       <%= form_with url: Student::CalendarPage::DISCONNECT_PATH, method: :post, class: "web-box" do %>
         <p><%= @page.disconnect_line %></p>
         <button type="submit" class="web-button web-button-secondary"><%= @page.disconnect_label %></button>
+      <% end %>
+    <% elsif @page.shown == "apple" %>
+      <%# Apple Calendar is on, on the person's iPhone (slice 9's choice 16): turned off here as in the app,
+          with the app's line for what that does, laid out as Google's Disconnect. %>
+      <section class="web-box" aria-labelledby="calendar-state">
+        <h2 class="web-box-title web-calendar-state" id="calendar-state"><%= icon(:check) %><span><%= @page.iphone_title %></span></h2>
+        <p><%= @page.iphone_line %></p>
+      </section>
+      <%= form_with url: Student::CalendarPage::TURN_OFF_PATH, method: :post, class: "web-box" do %>
+        <p id="calendar-turn-off"><%= @page.turn_off_line %></p>
+        <button type="submit" class="web-button web-button-secondary" aria-describedby="calendar-turn-off"><%= @page.turn_off_label %></button>
       <% end %>
     <% elsif @page.shown == "off" %>
       <%# Switched off on this site (the test site has no Google keys): said plainly, with the way on. %>

@@ -30,7 +30,7 @@ module Api
 
         private
 
-        def screen(result) = ::Student::App::CalendarScreen.new(current_user, result: result)
+        def screen(result) = ::Student::App::CalendarScreen.new(current_user, result: result, sign_in: current_sign_in)
       end
     end
   end

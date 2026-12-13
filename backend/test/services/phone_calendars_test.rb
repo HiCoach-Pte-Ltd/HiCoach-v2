@@ -77,9 +77,9 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
     CalendarConnection.create!(user: daniel, provider: "iphone", phone_id: PHONE, allowlisted_jwt: sign_in_of(daniel))
     lisa_phone = CalendarConnection.create!(user: users(:lisa), provider: "iphone", phone_id: PHONE, allowlisted_jwt: sign_in_of(users(:lisa)))
 
-    page = Coach::CalendarPage.new(daniel).call
+    page = Coach::CalendarPage.new(daniel, sign_in: nil).call
     assert_equal [ false, nil ], [ page[:connected], page[:google_account] ]
-    assert_equal "not_connected", Student::CalendarPage.new(users(:lisa)).state
+    assert_equal "apple", Student::CalendarPage.new(users(:lisa)).state
     assert_empty CalendarConnection.readable.where(user: [ daniel, users(:lisa) ])
     assert_equal [ lisa_phone.id ], CalendarConnection.with_busy_times.where(user: users(:lisa)).pluck(:id)
     with_google_calendar do

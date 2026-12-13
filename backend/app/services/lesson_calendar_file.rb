@@ -1,5 +1,6 @@
 # "Add to calendar" on a lesson or a group class, for a coach whose lessons don't go into Google
-# Calendar by themselves (spec, "Google Calendar sync", Joshua, 9 Dec 2026): a calendar file
+# Calendar or Apple Calendar by themselves (spec, "Google Calendar sync", Joshua, 9 Dec 2026; Apple
+# Calendar, slice 9's choice 14): a calendar file
 # (iCalendar, .ics) with it as the HiCoach calendar would show it (GoogleCalendar::Events). Apple's
 # Calendar, Outlook and Google Calendar all open it; on an iPhone, Safari offers to add it straight away.
 #
@@ -11,13 +12,14 @@ module LessonCalendarFile
   # Each kind of link, and the status its record must have.
   KINDS = { "lesson" => [ "Lesson", "confirmed" ], "class" => [ "GroupClass", "open" ] }.freeze
 
-  # Shown for a confirmed lesson or an open class that hasn't ended, when the coach has no Google
-  # Calendar that HiCoach keeps up to date (none connected, access lost, or Google Calendar off on
-  # this server).
+  # Shown for a confirmed lesson or an open class that hasn't ended, when the coach has no calendar
+  # that HiCoach keeps up to date: no Google Calendar it can write (none connected, access lost, or
+  # Google Calendar off on this server) and no Apple Calendar on an iPhone (spec, slice 9's choice 14).
   def self.offered?(record, now:)
     return false unless on?(record) && record.ends_at > now
 
-    !(GoogleCalendar.on? && CalendarConnection.readable.exists?(user_id: record.coach_profile.user_id))
+    user_id = record.coach_profile.user_id
+    !(CalendarConnection.iphone.exists?(user_id: user_id) || (GoogleCalendar.on? && CalendarConnection.readable.exists?(user_id: user_id)))
   end
 
   def self.url(record)

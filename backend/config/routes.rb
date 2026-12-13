@@ -435,6 +435,7 @@ Rails.application.routes.draw do
     get "account/calendar", to: "calendars#show", as: :student_calendar_page
     post "account/calendar/connect", to: "calendars#connect"
     post "account/calendar/disconnect", to: "calendars#disconnect"
+    post "account/calendar/turn_off", to: "calendars#turn_off"
     get "account/holidays", to: "holidays#index", as: :holidays_page
     get "account/holidays/review", to: "holidays#review"
     post "account/holidays", to: "holidays#create"
