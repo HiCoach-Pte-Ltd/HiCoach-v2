@@ -164,7 +164,7 @@ class _NotificationSettingsScreenState
                       style: HiCoachText.bodyText.copyWith(color: c.ink),
                     )
                   else ...[
-                    _ThisPhone(coach: coach),
+                    _ThisPhone(coachSide: coach),
                     if (coach) const _Briefing(),
                   ],
                   const SizedBox(height: HiCoachShape.space24),
@@ -189,22 +189,62 @@ class _NotificationSettingsScreenState
 
 /// Whether this phone shows notifications and, for a coach, the alarm, each
 /// with a button to the phone's question or settings when it doesn't.
-class _ThisPhone extends ConsumerWidget {
-  const _ThisPhone({required this.coach});
+class _ThisPhone extends ConsumerStatefulWidget {
+  const _ThisPhone({required this.coachSide});
 
-  final bool coach;
+  /// On the coach side; the alarm row also needs the server to say this
+  /// login is a coach with a profile.
+  final bool coachSide;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ThisPhone> createState() => _ThisPhoneState();
+}
+
+class _ThisPhoneState extends ConsumerState<_ThisPhone> {
+  @override
+  Widget build(BuildContext context) {
     final c = context.colors;
+    final state = ref.watch(phoneNoticesProvider);
+    final phone = state.value;
+    if (phone == null && state.hasError) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          const HcSectionLabel('This phone'),
+          Text(
+            "Couldn't read this phone's notification settings.",
+            key: const ValueKey('phone-failed'),
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              key: const ValueKey('phone-try-again'),
+              onPressed: () => ref.invalidate(phoneNoticesProvider),
+              child: const Text('Try again'),
+            ),
+          ),
+          const SizedBox(height: HiCoachShape.space16),
+        ],
+      );
+    }
     // shortcut: a phone build without the Firebase settings (development)
     // shows no "This phone" part; every store build has them.
-    final phone = ref.watch(phoneNoticesProvider).value;
     if (phone == null) return const SizedBox.shrink();
+    // Before the server answers, and for a coach login with no profile, no
+    // alarm row.
+    final coach =
+        widget.coachSide &&
+        (ref.watch(notificationSettingsProvider).value?.coach ?? false);
     final devices = ref.read(pushDevicesProvider);
     final allows = phone.allows;
     final android = phone.platform == 'android';
-    void readAgain() => ref.invalidate(phoneNoticesProvider);
+    // The phone's question answers without the app leaving the front, so
+    // read again after any button too; the screen may be gone by then.
+    void readAgain() {
+      if (mounted) ref.invalidate(phoneNoticesProvider);
+    }
 
     final String? line;
     final String? button;

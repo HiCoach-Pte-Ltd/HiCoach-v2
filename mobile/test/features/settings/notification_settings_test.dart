@@ -4,6 +4,7 @@ import 'dart:ui' show AppLifecycleState, Tristate;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,11 +30,12 @@ const _webLine =
 /// A signed-in login. [settings] answers the GET and [patch] the PATCH; by
 /// default the briefing is on and a PATCH saves what was sent.
 TestApp _app({
-  FakePushPhone? phone,
+  PushPhone? phone,
   List<String> sides = const ['coach'],
   bool web = false,
   FutureOr<ResponseBody> Function()? settings,
   FutureOr<ResponseBody> Function()? patch,
+  FutureOr<ResponseBody> Function()? account,
 }) => TestApp(
   token: 'tok',
   web: web,
@@ -55,10 +57,8 @@ TestApp _app({
       200,
       readExample('student_home'),
     ),
-    ('GET', '/api/v1/student/account') => jsonReply(
-      200,
-      readExample('student_account'),
-    ),
+    ('GET', '/api/v1/student/account') =>
+      account?.call() ?? jsonReply(200, readExample('student_account')),
     ('GET', _path) =>
       settings?.call() ??
           jsonReply(200, {'coach': true, 'daily_briefing': true}),
@@ -304,6 +304,165 @@ void main() {
     expect(find.text(_studentAlways), findsOneWidget);
     // A student has nothing to switch, so the server isn't asked.
     expect(app.requestsTo('GET', _path), isEmpty);
+  });
+
+  testPhone('a coach login with no profile yet sees neither the alarm row nor '
+      'the switch', (t) async {
+    final app = _app(
+      phone: FakePushPhone(asked: true, notifications: true, fullScreen: false),
+      settings: () => jsonReply(200, {'coach': false, 'daily_briefing': null}),
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).push(Routes.settingsNotifications);
+    await t.pumpAndSettle();
+    expect(_row('phone-notifications'), 'Notifications / On');
+    expect(find.byKey(const ValueKey('phone-alarm')), findsNothing);
+    expect(_switch, findsNothing);
+    // Nor the alarm's button.
+    expect(find.byKey(const ValueKey('phone-settings')), findsNothing);
+  });
+
+  testPhone('the alarm row waits for the server', (t) async {
+    final answer = Completer<ResponseBody>();
+    final app = _app(settings: () => answer.future);
+    await app.pump(t);
+    app.container.read(routerProvider).push(Routes.settingsNotifications);
+    await t.pump();
+    await t.pump();
+    expect(_row('phone-notifications'), 'Notifications / On');
+    expect(find.byKey(const ValueKey('phone-alarm')), findsNothing);
+
+    answer.complete(jsonReply(200, {'coach': true, 'daily_briefing': true}));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('phone-alarm')), findsOneWidget);
+  });
+
+  group('a login that is both coach and parent', () {
+    testPhone('finds Notifications in the coach settings', (t) async {
+      final app = _app(sides: ['coach', 'student']);
+      await _openAsCoach(t, app);
+      expect(find.byKey(const ValueKey('phone-alarm')), findsOneWidget);
+      expect(_switch, findsOneWidget);
+    });
+
+    testPhone('on the student side sees this phone and the line only', (
+      t,
+    ) async {
+      final app = _app(sides: ['coach', 'student']);
+      await app.pump(t);
+      app.container
+          .read(sessionControllerProvider.notifier)
+          .useSide(Side.student);
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).go(Routes.studentAccount);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('account-notifications')));
+      await t.pumpAndSettle();
+      expect(_row('phone-notifications'), 'Notifications / On');
+      expect(find.byKey(const ValueKey('phone-alarm')), findsNothing);
+      expect(_switch, findsNothing);
+      expect(find.text(_studentAlways), findsOneWidget);
+      expect(app.requestsTo('GET', _path), isEmpty);
+    });
+  });
+
+  group("the student's Account row", () {
+    testPhone('is there while the account is loading', (t) async {
+      final never = Completer<ResponseBody>();
+      final app = _app(sides: ['student'], account: () => never.future);
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.studentAccount);
+      await t.pump();
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('account-notifications')));
+      await t.pumpAndSettle();
+      expect(find.text(_studentAlways), findsOneWidget);
+    });
+
+    testPhone('is there when the account failed to load', (t) async {
+      final app = _app(
+        sides: ['student'],
+        account: () => errorReply(500, 'server_error'),
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.studentAccount);
+      await t.pumpAndSettle();
+      expect(find.text("Couldn't load your account."), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('account-notifications')));
+      await t.pumpAndSettle();
+      expect(find.text(_studentAlways), findsOneWidget);
+    });
+  });
+
+  testPhone('a save that fails for another reason says Couldn\'t save and '
+      'puts the switch back', (t) async {
+    // An answer the app can't read: not an ApiError.
+    await _openAsCoach(t, _app(patch: () => jsonReply(200, {'coach': 'yes'})));
+    await t.tap(_switch);
+    await t.pumpAndSettle();
+    expect(_switchOn(t), isTrue);
+    expect(
+      find.text("Couldn't save. Check your connection and try again."),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('back at the front after leaving the app, the screen reads the '
+      'phone again with no tap', (t) async {
+    final phone = FakePushPhone(asked: true, notifications: false);
+    await _openAsCoach(t, _app(phone: phone));
+    expect(_row('phone-notifications'), 'Notifications / Off');
+
+    phone.notifications = true;
+    // The steps the phone reports on the way out and back (the test binding
+    // doesn't fill them in, and AppLifecycleListener asserts on a jump).
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(state);
+    }
+    await t.pump();
+    expect(_row('phone-notifications'), 'Notifications / Off');
+    for (final state in const [
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(state);
+    }
+    await t.pumpAndSettle();
+    expect(_row('phone-notifications'), 'Notifications / On');
+  });
+
+  group('when the phone', () {
+    testPhone("can't say what it allows: a short line with Try again", (
+      t,
+    ) async {
+      final phone = FakePushPhone(asked: true, notifications: true)
+        ..permissionFails = true;
+      await _openAsCoach(t, _app(phone: phone));
+      expect(
+        find.text("Couldn't read this phone's notification settings."),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('phone-notifications')), findsNothing);
+
+      phone.permissionFails = false;
+      await t.tap(find.byKey(const ValueKey('phone-try-again')));
+      await t.pumpAndSettle();
+      expect(_row('phone-notifications'), 'Notifications / On');
+    });
+
+    testPhone('build has no push: no "This phone" part and no failed line', (
+      t,
+    ) async {
+      await _openAsCoach(t, _app(phone: const NoPushPhone()));
+      expect(find.text('This phone'), findsNothing);
+      expect(find.byKey(const ValueKey('phone-failed')), findsNothing);
+      expect(_switch, findsOneWidget);
+    });
   });
 
   testPhone('in the browser the screen says notices come through the phone '
