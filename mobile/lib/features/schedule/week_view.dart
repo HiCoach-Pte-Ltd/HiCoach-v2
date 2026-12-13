@@ -523,7 +523,7 @@ class _Week extends StatelessWidget {
         if (inWeek(sgDay(b.startsAt)))
           _Entry(
             SgFormat.toSingapore(b.startsAt),
-            ScheduleBusyRow(busy: b, showDay: true),
+            ScheduleBusyRow(busy: b, label: data.busyLabel, showDay: true),
           ),
       // A holiday shows once, in the first week it reaches in this range.
       for (final h in data.holidays)
@@ -760,9 +760,19 @@ class _ClassRow extends StatelessWidget {
 /// Calendar busy time as a muted row. Only built when a calendar is connected
 /// (the API sends no busy time otherwise).
 class ScheduleBusyRow extends StatelessWidget {
-  const ScheduleBusyRow({super.key, required this.busy, required this.showDay});
+  const ScheduleBusyRow({
+    super.key,
+    required this.busy,
+    required this.label,
+    required this.showDay,
+  });
 
   final ScheduleBusy busy;
+
+  /// The server's `busy_label` ("Busy · Google Calendar", "Busy · Apple
+  /// Calendar"). It is only null when no calendar is connected, and then
+  /// there are no busy rows; "Busy" is Schedule's word for one all the same.
+  final String? label;
 
   /// Show the date above the time (Week view); Day view already says the day.
   final bool showDay;
@@ -795,7 +805,7 @@ class ScheduleBusyRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Busy · Google Calendar',
+                  label ?? 'Busy',
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
                 Text(

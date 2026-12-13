@@ -124,7 +124,8 @@ class DayView extends StatelessWidget {
           HcList(
             children: [
               if (holiday != null) ScheduleHolidayRow(holiday: holiday),
-              for (final b in busy) ScheduleBusyRow(busy: b, showDay: false),
+              for (final b in busy)
+                ScheduleBusyRow(busy: b, label: data.busyLabel, showDay: false),
             ],
           ),
           const SizedBox(height: HiCoachShape.space8),

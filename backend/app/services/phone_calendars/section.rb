@@ -14,6 +14,8 @@ module PhoneCalendars
     USE_LABEL = "Use Apple Calendar".freeze
     # The Settings or Account row's name on an iPhone; elsewhere it stays "Google Calendar".
     ROW_LABEL = "Calendar".freeze
+    # Over the coach's ticks of the iPhone's calendars (spec, slice 9's choice 7); a student has none.
+    BLOCKS_LABEL = "Calendars that block lesson times".freeze
     TURNED_OFF = "Apple Calendar turned off.".freeze
     COACH_OFF_LINE = "Your coming lessons leave Apple Calendar on this iPhone, and times you're busy stop blocking lesson times.".freeze
     STUDENT_OFF_LINE = "Your coming lessons leave Apple Calendar on this iPhone, and your coach's booking page stops showing when you're busy.".freeze
@@ -30,11 +32,12 @@ module PhoneCalendars
       connection = @user.calendar_connections.iphone.order(:created_at).last
       here = connection.present? && @sign_in.present? && connection.allowlisted_jwt_id == @sign_in.id
       { title: TITLE, line: @student ? STUDENT_LINE : COACH_LINE, changes_line: CHANGES_LINE, use_label: USE_LABEL,
-        row_label: ROW_LABEL, on: connection.present?, on_this_iphone: here, busy_read_at: connection&.busy_read_at&.iso8601,
+        row_label: ROW_LABEL, blocks_label: (BLOCKS_LABEL unless @student), on: connection.present?, on_this_iphone: here, busy_read_at: connection&.busy_read_at&.iso8601,
         busy_line: (busy_line(connection.busy_read_at) if connection&.busy_read_at),
         other_iphone: ({ line: OTHER_IPHONE, button: "Use this iPhone" } if connection && !here),
         replace_google: { title: "Use Apple Calendar instead?", line: GOOGLE_ON, confirm_label: USE_LABEL, keep_label: "Keep Google Calendar" },
-        replace_apple: { title: "Use Google Calendar instead?", line: GOOGLE_INSTEAD },
+        replace_apple: { title: "Use Google Calendar instead?", line: GOOGLE_INSTEAD, confirm_label: "Use Google Calendar",
+                         keep_label: "Keep Apple Calendar" },
         turn_off: { title: "Turn off Apple Calendar?", line: @student ? STUDENT_OFF_LINE : COACH_OFF_LINE, confirm_label: "Turn off",
                     keep_label: "Keep it", done_line: TURNED_OFF },
         permission: { refused_line: "HiCoach isn't allowed to use your calendars. Allow it in Settings, then come back.",

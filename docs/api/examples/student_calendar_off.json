@@ -20,6 +20,7 @@
     "changes_line": "Changes reach Apple Calendar while HiCoach is open on this iPhone.",
     "use_label": "Use Apple Calendar",
     "row_label": "Calendar",
+    "blocks_label": null,
     "on": false,
     "on_this_iphone": false,
     "busy_read_at": null,
@@ -33,7 +34,9 @@
     },
     "replace_apple": {
       "title": "Use Google Calendar instead?",
-      "line": "Apple Calendar is on. Connecting Google Calendar turns it off, and your coming lessons leave Apple Calendar on your iPhone."
+      "line": "Apple Calendar is on. Connecting Google Calendar turns it off, and your coming lessons leave Apple Calendar on your iPhone.",
+      "confirm_label": "Use Google Calendar",
+      "keep_label": "Keep Apple Calendar"
     },
     "turn_off": {
       "title": "Turn off Apple Calendar?",

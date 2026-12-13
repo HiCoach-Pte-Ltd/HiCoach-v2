@@ -302,5 +302,6 @@
   ],
   "calendar_connected": true,
   "calendar_label": "Google Calendar connected",
+  "busy_label": "Busy · Google Calendar",
   "requests_waiting": 4
 }

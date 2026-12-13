@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
+import '../../core/calendar/phone_calendar.dart';
+import '../../core/calendar/phone_calendar_sync.dart';
 import 'calendar_models.dart';
 
-/// The coach's Google Calendar: connected or not, and the calendars whose
-/// busy times block lesson times.
+/// The coach's calendar screen: Google Calendar, connected or not, with the
+/// calendars whose busy times block lesson times, and the Apple Calendar part.
 final calendarProvider =
     AsyncNotifierProvider.autoDispose<CalendarController, CalendarPage>(
       CalendarController.new,
@@ -22,13 +24,40 @@ final openGoogleProvider = Provider<Future<bool> Function(Uri)>((ref) {
   return (uri) => launchUrl(uri, mode: mode, webOnlyWindowName: '_self');
 });
 
+/// Opens HiCoach's page in the iPhone's Settings app, where its calendar
+/// access is changed (`app-settings:`, iOS's address for it). Tests replace
+/// it.
+final openAppSettingsProvider = Provider<Future<bool> Function()>(
+  (_) =>
+      () => launchUrl(Uri.parse('app-settings:')),
+);
+
+/// What iOS lets HiCoach do with the iPhone's calendars now. Read again when
+/// the app comes back to the front (from the Settings app).
+final appleAccessProvider = FutureProvider.autoDispose<CalendarAccess>(
+  (ref) => ref.watch(phoneCalendarProvider).access(),
+);
+
+/// The iPhone's calendars the coach can tick, and the ticked ones.
+final appleTicksProvider =
+    FutureProvider.autoDispose<(List<PhoneCalendarInfo>, Set<String>)>(
+      (ref) => tickedCalendars(
+        ref.watch(phoneCalendarProvider),
+        ref.watch(appleCalendarTicksProvider),
+      ),
+    );
+
 class CalendarController extends AsyncNotifier<CalendarPage> {
   @override
-  Future<CalendarPage> build() async {
-    final json = await ref
-        .watch(apiClientProvider)
-        .get('/api/v1/coach/calendar');
-    return CalendarPage.fromJson(json);
+  Future<CalendarPage> build() async =>
+      CalendarPage.fromJson(await ref.watch(apiClientProvider).get(_path));
+
+  static const _path = '/api/v1/coach/calendar';
+
+  Future<void> _reload() async {
+    final json = await ref.read(apiClientProvider).get(_path);
+    if (!ref.mounted) return;
+    state = AsyncData(CalendarPage.fromJson(json));
   }
 
   /// Google's page where the coach allows HiCoach. The phone app says so, to
@@ -59,5 +88,18 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
         .delete('/api/v1/coach/calendar');
     if (!ref.mounted) return;
     state = AsyncData(CalendarPage.fromJson(json));
+  }
+
+  /// Turns Apple Calendar on, on this iPhone ([PhoneCalendarSync.turnOn]),
+  /// [replace] taking it over from Google Calendar or another iPhone.
+  Future<void> useApple({required bool replace}) async {
+    await ref.read(phoneCalendarSyncProvider).turnOn(replace: replace);
+    await _reload();
+  }
+
+  /// Turns Apple Calendar off and takes the HiCoach calendar off this iPhone.
+  Future<void> turnOffApple() async {
+    await ref.read(phoneCalendarSyncProvider).turnOff();
+    await _reload();
   }
 }

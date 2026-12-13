@@ -563,6 +563,11 @@ module Copy
   CALENDAR_LABELS = { "google" => "Google Calendar connected", "iphone" => "Apple Calendar connected" }.freeze
   def self.calendar_label(connection) = (CALENDAR_LABELS[connection.provider] if connection && !connection.access_lost?)
 
+  # The label on a busy block on the coach's Schedule, from the provider of the connection the busy times came
+  # from (CalendarConnection.of), so the app never chooses; nil with no calendar connected.
+  BUSY_LABELS = { "google" => "Busy · Google Calendar", "iphone" => "Busy · Apple Calendar" }.freeze
+  def self.busy_label(connection) = (BUSY_LABELS[connection.provider] if connection)
+
   # The warning on New lesson when the coach's calendar is busy then.
   def self.calendar_busy(google:) = "Your #{calendar_name(google)} is busy then."
 

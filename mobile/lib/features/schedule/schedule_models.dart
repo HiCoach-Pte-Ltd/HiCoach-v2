@@ -53,6 +53,8 @@ class ScheduleData {
     required this.holidays,
     required this.busy,
     required this.calendarConnected,
+    this.calendarLabel,
+    this.busyLabel,
     required this.requestsWaiting,
   });
 
@@ -70,6 +72,15 @@ class ScheduleData {
   /// Always empty when no calendar is connected.
   final List<ScheduleBusy> busy;
   final bool calendarConnected;
+
+  /// The label beside the week ("Google Calendar connected", "Apple Calendar
+  /// connected"); null with nothing connected or a Google Calendar that lost
+  /// its access.
+  final String? calendarLabel;
+
+  /// The label on each busy row ("Busy · Google Calendar", "Busy · Apple
+  /// Calendar"), from the server so the app never chooses.
+  final String? busyLabel;
   final int requestsWaiting;
 
   factory ScheduleData.fromJson(Map<String, dynamic> json) => ScheduleData(
@@ -80,6 +91,8 @@ class ScheduleData {
     holidays: _list(json, 'holidays', ScheduleHoliday.fromJson),
     busy: _list(json, 'busy', ScheduleBusy.fromJson),
     calendarConnected: _bool(json, 'calendar_connected'),
+    calendarLabel: _optString(json, 'calendar_label'),
+    busyLabel: _optString(json, 'busy_label'),
     requestsWaiting: _count(json, 'requests_waiting'),
   );
 }

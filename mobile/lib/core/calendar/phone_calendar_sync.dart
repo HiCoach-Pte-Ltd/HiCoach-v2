@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../api/api_error.dart';
 import '../auth/session_controller.dart';
 import '../auth/token_store.dart';
 import 'phone_calendar.dart';
@@ -37,6 +39,43 @@ final appleCalendarMemoProvider = Provider<TokenStore>(
 
 const appleCalendarOn = 'on';
 const hicoachCalendarToRemove = 'remove';
+
+/// The calendars the coach ticked to block lesson times (spec, "Slice 9's
+/// choices", which calendars), as a JSON list of the phone's calendar ids.
+/// Kept on the phone, never sent. Nothing kept: the default calendar.
+final appleCalendarTicksProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_apple_calendar_ticks'),
+);
+
+/// The phone's calendars that can block lesson times (never a HiCoach one),
+/// and the ids of those ticked: the kept ticks, or the default calendar when
+/// nothing is kept or the kept list can't be read.
+Future<(List<PhoneCalendarInfo>, Set<String>)> tickedCalendars(
+  PhoneCalendar phone,
+  TokenStore ticks,
+) async {
+  final own = [
+    for (final c in await phone.calendars())
+      if (!c.hicoach) c,
+  ];
+  final ids = {for (final c in own) c.id};
+  Set<String>? kept;
+  try {
+    final text = await ticks.read();
+    if (text != null) {
+      kept = {for (final id in jsonDecode(text) as List) id as String};
+    }
+  } on Object {
+    kept = null;
+  }
+  final chosen =
+      kept ??
+      {
+        for (final c in own)
+          if (c.isDefault) c.id,
+      };
+  return (own, chosen.intersection(ids));
+}
 
 /// Keeps the phone's Apple Calendar and HiCoach in step (slice 9, piece 4;
 /// spec, "Slice 9's choices", when the phone and HiCoach catch up): while
@@ -160,6 +199,51 @@ class PhoneCalendarSync {
     return made;
   }
 
+  /// Turns Apple Calendar on for this sign-in on this phone (`PUT
+  /// /api/v1/calendar/phone`), [replace] taking it over from Google Calendar
+  /// or another iPhone, then brings the phone up to date at once. Throws
+  /// ApiError (`409 calendar_other_on` without [replace]). Asks nothing of
+  /// iOS: the screen has asked first.
+  Future<void> turnOn({required bool replace}) async {
+    await _ref
+        .read(apiClientProvider)
+        .put(
+          '/api/v1/calendar/phone',
+          body: {'phone_id': await phoneId(), 'replace': replace},
+        );
+    await _memo.write(appleCalendarOn);
+    unawaited(run());
+  }
+
+  /// Turns Apple Calendar off (`DELETE /api/v1/calendar/phone`; already off
+  /// is no error) and takes the HiCoach calendar off this phone, or leaves
+  /// the note for the next run with full access when it can't now.
+  Future<void> turnOff() async {
+    try {
+      await _ref.read(apiClientProvider).delete('/api/v1/calendar/phone');
+    } on ApiError catch (e) {
+      if (e.status != 404) rethrow;
+    }
+    try {
+      if (await _phone.access() != CalendarAccess.full) {
+        throw StateError('no full access');
+      }
+      await _phone.removeHiCoachCalendar();
+      await _memo.clear();
+    } on Object {
+      await _memo.write(hicoachCalendarToRemove);
+    }
+  }
+
+  /// Keeps the coach's ticks on the phone and sends the busy times of the
+  /// ticked calendars at once.
+  Future<void> choose(Set<String> ids) async {
+    await _ref
+        .read(appleCalendarTicksProvider)
+        .write(jsonEncode([...ids]..sort()));
+    unawaited(run());
+  }
+
   TokenStore get _memo => _ref.read(appleCalendarMemoProvider);
 
   String? get _login {
@@ -206,12 +290,12 @@ class PhoneCalendarSync {
 
   Future<void> _sendBusy(String login) async {
     final now = _ref.read(clockProvider)();
-    // shortcut: only the default calendar blocks; piece 5 adds the coach's
-    // ticks (kept on the phone) and reads them here.
-    final chosen = {
-      for (final c in await _phone.calendars())
-        if (c.isDefault && !c.hicoach) c.id,
-    };
+    // The coach's ticks; a student never ticks, so theirs is the default
+    // calendar (spec, "Slice 9's choices", which calendars).
+    final (_, chosen) = await tickedCalendars(
+      _phone,
+      _ref.read(appleCalendarTicksProvider),
+    );
     final spans = await _phone.busySpans(
       chosen,
       from: now,

@@ -55,13 +55,16 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
                  "you're busy can't be booked. Only when you're busy leaves your iPhone, never what your events are.", apple["line"]
     assert_equal "Changes reach Apple Calendar while HiCoach is open on this iPhone.", apple["changes_line"]
     assert_equal "Busy times last sent from your iPhone on Sat 12 Dec, 8:45 am.", apple["busy_line"]
-    assert_equal [ "Use Apple Calendar", "Calendar" ], apple.values_at("use_label", "row_label")
+    assert_equal [ "Use Apple Calendar", "Calendar", "Calendars that block lesson times" ], apple.values_at("use_label", "row_label", "blocks_label")
     assert_equal({ "title" => "Turn off Apple Calendar?",
                    "line" => "Your coming lessons leave Apple Calendar on this iPhone, and times you're busy stop blocking lesson times.",
                    "confirm_label" => "Turn off", "keep_label" => "Keep it", "done_line" => "Apple Calendar turned off." }, apple["turn_off"])
     assert_equal({ "title" => "Use Apple Calendar instead?",
                    "line" => "Google Calendar is connected. Using Apple Calendar disconnects it, and your coming lessons leave Google Calendar.",
                    "confirm_label" => "Use Apple Calendar", "keep_label" => "Keep Google Calendar" }, apple["replace_google"])
+    assert_equal({ "title" => "Use Google Calendar instead?",
+                   "line" => "Apple Calendar is on. Connecting Google Calendar turns it off, and your coming lessons leave Apple Calendar on your iPhone.",
+                   "confirm_label" => "Use Google Calendar", "keep_label" => "Keep Apple Calendar" }, apple["replace_apple"])
     assert_equal({ "refused_line" => "HiCoach isn't allowed to use your calendars. Allow it in Settings, then come back.",
                    "settings_label" => "Open Settings",
                    "add_only_line" => "HiCoach can add your lessons but can't see when you're busy. To block those times, allow Full Access in Settings." },
@@ -93,6 +96,17 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     assert_equal [ false, nil ], body.values_at("calendar_connected", "calendar_label")
   end
 
+  test "Schedule's busy label names where the busy times came from" do
+    params = { from: "2026-12-14", to: "2026-12-20" }
+    at_sample_time { get "/api/v1/coach/schedule", params: params, headers: auth(:daniel) }
+    assert_equal "Busy · Google Calendar", body["busy_label"]
+    token = on_iphone(:daniel)
+    at_sample_time { get "/api/v1/coach/schedule", params: params, headers: bearer(token) }
+    assert_equal "Busy · Apple Calendar", body["busy_label"]
+    at_sample_time { get "/api/v1/coach/schedule", params: params, headers: auth(:new_coach) }
+    assert_nil body["busy_label"]
+  end
+
   test "a Google Calendar that lost its access has no label on Schedule, the coach's screen or the Account row" do
     calendar_connections(:daniel).update!(access_lost_at: now)
     at_sample_time { get "/api/v1/coach/schedule", params: { from: "2026-12-14", to: "2026-12-20" }, headers: auth(:daniel) }
@@ -110,7 +124,7 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     get "/api/v1/student/calendar", headers: bearer(token)
     assert_response :ok
     apple = body["apple"]
-    assert_equal [ true, true, nil ], apple.values_at("on", "on_this_iphone", "other_iphone")
+    assert_equal [ true, true, nil, nil ], apple.values_at("on", "on_this_iphone", "other_iphone", "blocks_label")
     assert_equal "Your lessons go into a calendar called HiCoach in Apple's Calendar app on this iPhone, and your coach's booking page " \
                  "shows the times you're busy. Only when you're busy leaves your iPhone, never what your events are.", apple["line"]
     assert_equal "Your coming lessons leave Apple Calendar on this iPhone, and your coach's booking page stops showing when you're busy.",
