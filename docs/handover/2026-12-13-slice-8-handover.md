@@ -36,6 +36,8 @@ Tried on the test site, through the API and in the browser, as Daniel (coach) an
 
 - Pieces 1, 3, 5a, 5b, 6, 7, 10 and 11: the calls answered as expected, including the refusals (the wrong
   person, a bad value, signed out). The details are in the plan's Progress notes.
+- Pieces 2, 8 and 9, in the published coach app in the browser: no notifications question and no phone sent
+  to the server there, signing in and out cleanly, and the briefing's address sending the browser to Home.
 - Piece 12, 13 Dec 2026, 16:36 UTC. Daniel's unread number was 62. Lisa asked for a lesson and it went to 63.
   Daniel's list had 30 rows and a next page, newest first, and the top row was the booking request, opening
   Requests. Daniel declined, and Lisa's list showed "Lesson not booked", on the student side. Opening a row
