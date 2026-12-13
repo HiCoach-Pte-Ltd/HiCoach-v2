@@ -1,0 +1,448 @@
+# Slice 9: calendars
+
+Plan of 13 Dec 2026. The rules are in the spec, `docs/requirements.md`, under "Google Calendar sync (Decided)",
+"Booking a lesson" (steps 2 and 5), "Smart scheduling with travel time" and "What v2 has at launch". Where the spec
+is silent, this plan chose, and each choice is listed below under "Gaps in the spec, and the choices for them",
+marked "Recommended: Claude's choice, 13 Dec 2026", with the exact text the piece that builds it adds to the spec.
+Joshua can change any of them.
+
+**Goal:** a coach or a student with an iPhone can use Apple's Calendar app the way Google Calendar is used today:
+their lessons appear in a calendar called HiCoach, move when the lesson moves and leave when it is cancelled, and
+the times they are busy block lesson times (for a coach) or show as "Busy for you" (for a student). The Google
+Calendar work already built gets its last gap closed (the card after a first booking, in the app) and its first
+real try.
+
+**How:** Apple has no web API for iCloud Calendar that works without an app-specific password, so the iPhone app
+does the reading and writing on the phone, through Apple's EventKit, with the person's permission (spec, the
+build note under "Google Calendar sync"). The server keeps deciding everything: it says which events belong in the
+phone's HiCoach calendar and what to put back, using the same rules and the same words as Google Calendar, and it
+keeps the busy times the phone sends. The phone only reads its calendars and does what the server answers.
+
+## What the spec asks for in slice 9
+
+From the roadmap's "Slice 9: calendars" and the spec:
+
+1. Google Calendar for coaches and students: confirmed lessons and group classes go in, move and leave; a coach's
+   busy times block availability; students see which times are free for them ("Busy for you").
+2. Apple Calendar is supported as well as Google Calendar (Decided), and it is one of the things v2 must have
+   before it replaces v1 ("What v2 has at launch", Decided 7 Dec 2026). The spec's build note says the practical
+   route is the iPhone app reading and writing the phone's calendars, and that changes made while the app is
+   closed reach the Apple calendar the next time the app runs.
+3. Screens mention a calendar only when one is connected (Decided, 5 Dec 2026).
+4. Connecting is optional for students, and onboarding prompts them to connect in a step or two (Decided).
+5. Google's verification of the Calendar permission should be started early (build note).
+
+hicoach.app already promises "two-way sync with Google and Apple Calendar so students only see free slots"
+(`website/public/index.html`, the "Set your hours" card and the FAQ).
+
+## What is already built
+
+Google Calendar is built for both sides, on the server, on hicoach.app and in the app. None of it has met a real
+Google account: the test site has no Google keys (Joshua's step 11 in `docs/deploy/staging.md`), so connecting
+there is switched off, and everything was tried with the sample connections and `GoogleCalendar::Fake`.
+
+- **The connection.** `CalendarConnection` (`backend/app/models/calendar_connection.rb`; table
+  `calendar_connections`, migrations `20261209160100_add_google_details_to_calendar_connections.rb` and
+  `20261209190500_create_calendar_events.rb`): the Google account, encrypted tokens, the account's calendars, the
+  ones that block, `busy_read_at`, `access_lost_at`, the HiCoach calendar's id. One per person in practice (every
+  reader takes `order(:created_at).last`).
+- **Connecting and disconnecting.** `GoogleCalendar` (`backend/app/services/google_calendar.rb`: the three scopes
+  `calendar.calendarlist.readonly`, `calendar.freebusy`, `calendar.app.created`; the signed 15-minute note; where
+  Google sends a person back, in the browser and in the phone app), `GoogleCalendar::Connect`, `Disconnect`,
+  `Access` (refreshing the token, losing access), `Google` (the HTTP client) and `Fake` (tests).
+  `Web::GoogleCalendarsController` (`/calendar/google/return`, `/calendar/google/phone`, which opens
+  `com.app.hicoach://app/settings/calendar` or `.../my/account/calendar`).
+- **Busy times.** `GoogleCalendar::BusyTimes` keeps them as `CalendarBusyBlock` rows (times only), for 12 weeks
+  ahead; `BusyNow` reads again just before a booking is saved and when the coach checks a time on the lesson link
+  or group class form, at most once a minute; `CalendarBusyJob` reads every 15 minutes (`config/recurring.yml`).
+  They block times in `Coach::FreeSlots`, `Coach::OpenHours`, `Series::TakenWeeks`, `LessonLinks::Check` and the
+  booking pages, and show as "Busy" on Schedule (`Coach::Schedule`, `mobile/lib/features/schedule/week_view.dart`,
+  `ScheduleBusyRow`). Each of those asks `calendar_connections.exists?` before it counts them.
+- **Lessons into Google Calendar.** `GoogleCalendar::Events` (the coach's events: "[HiCoach] Tennis Lesson with
+  Bradley", group classes with up to three names), `StudentEvents` (the student's: "[HiCoach] Chloe's Tennis
+  Lesson with Daniel"), `WriteLessons` (makes the HiCoach calendar, writes, moves and deletes; puts back an event
+  the coach deleted or changed and records `calendar_event_restored`; leaves a student's deleted event deleted),
+  `CalendarEvent` rows with what was last written, `CalendarEventsJob` after each change through the
+  `WritesToCalendar` concern on lessons, classes and places.
+- **"Add to calendar".** `LessonCalendarFile` (`backend/app/services/lesson_calendar_file.rb`) and
+  `Web::LessonCalendarFilesController`: an `.ics` file for a confirmed lesson or open class, offered to a coach
+  whose lessons don't go into Google Calendar by themselves. In the app: `lesson_screen.dart` and
+  `group_class_screen.dart` ("Add to calendar").
+- **The coach's screen.** `GET/PATCH/DELETE /api/v1/coach/calendar` and `POST .../connect`
+  (`Api::V1::Coach::CalendarsController`, `Coach::CalendarPage`); `mobile/lib/features/calendar/`
+  (`calendar_screen.dart`: connect, "Calendars that block lesson times", "Your lessons", the Apple line "Using
+  Apple's Calendar app on an iPhone? Switch the HiCoach calendar on once, on Google's page."). Settings shows the
+  row only when connecting is on or a connection exists (`calendar_models.dart`, `shown`). Schedule shows "Google
+  Calendar connected" (`schedule_screen.dart`).
+- **The student's side.** hicoach.app/account/calendar (`Web::CalendarsController`, `Student::CalendarPage`,
+  `web/calendars/show.html.erb`), "Busy for you" on the booking page (`Student::BookingPage#busy_for_me?`,
+  `busy_line`), the card "Add your lessons to Google Calendar" after a first booking on hicoach.app
+  (`Student::CalendarPage.offer?`, `web/shared/_calendar_offer.html.erb`). In the app:
+  `GET/DELETE /api/v1/student/calendar` and `POST .../connect` (`Student::App::CalendarScreen`),
+  `student_calendar_screen.dart`, the Account row, and "Busy for you" on the app's booking screen
+  (`Student::App::Booking`, `booking_models.dart`).
+- **The lines that name calendars.** `Copy.calendar_line` and `Copy.lessons_calendar_line`
+  (`backend/app/services/copy.rb`), used by the cancellation and holiday previews: "The lesson leaves your Google
+  Calendar and Priya's."
+- **Elsewhere.** The v1 import's contact scrub replaces the connection's account and tokens
+  (`Import::V1::ContactScrub`). The privacy policy has a Google Calendar section (`website/public/privacy.html`).
+  Switching an account off kills a connect note made before (`Identity::Access.stamp`).
+
+## What is not built
+
+- **Apple Calendar, all of it.** The app has no calendar package and no platform code for EventKit, and
+  `ios/Runner/Info.plist` has no calendar permission strings. The server has no way to hold busy times or events
+  that come from a phone: `calendar_connections.google_account` is required, `BusyTimes` deletes every future busy
+  block of the person when it reads Google, and the jobs and `WritesToCalendar` do nothing while Google's keys are
+  missing. Nothing on hicoach.app or in the app mentions Apple Calendar except the line pointing iPhone users to
+  Google's sync page.
+- **The card after a first booking, in the app.** `Student::App::Booking.sent` doesn't say whether to offer
+  connecting, and the app shows no card; only hicoach.app offers it.
+- **The privacy policy's Apple Calendar part.** The policy describes Google Calendar only.
+- **A real try of Google Calendar.** Connecting, a token refresh, busy times from a real calendar, events written
+  and put back, coming back to the app on an iPhone and on Android: none has happened. It waits on Joshua's step 11.
+
+## Pieces
+
+Each piece is one pull request, reviewable in one sitting. The server goes first and the screens that need it
+follow, each on a new branch from `main`. The order is Recommended, for Joshua to change. "Daniel" is the sample
+coach and "Lisa" the sample parent, as on the test site.
+
+1. **The iPhone's calendar connection and its busy times (server).**
+   - For Daniel: the server can hold "Apple Calendar is on, on this iPhone" and the times his iPhone says he is
+     busy, and those times block lesson times exactly as Google's do. For Lisa: her iPhone's busy times show as
+     "Busy for you" on Daniel's booking page, on hicoach.app and in the app.
+   - `calendar_connections.provider` (`google` or `iphone`, existing rows `google`); `google_account` required only
+     for `google`; an `iphone` connection carries the phone's own id (made by the app, never the push token) and
+     the sign-in it was made in, pointing at `allowlisted_jwts` with `on_delete: :cascade` as `push_devices` does,
+     so signing out, switching off, a password change and the 30 days running out all end it.
+     `calendar_busy_blocks.calendar_connection_id`, also cascading, so a connection's busy times go with it and
+     `BusyTimes` replaces only Google's. Existing Google rows are filled in by the migration.
+   - `PUT /api/v1/calendar/phone {phone_id, replace}` turns it on for the signed-in login (coach or student, one
+     endpoint, as `/api/v1/devices` is). A person has one calendar connection: with Google connected it refuses
+     `calendar_other_on` unless `replace` is true, and then runs `GoogleCalendar::Disconnect` first. Another iPhone
+     of the same person takes it over the same way. Sent twice, it keeps one row.
+   - `PUT /api/v1/calendar/phone/busy {phone_id, spans: [{starts_at, ends_at}]}` replaces that connection's busy
+     times from now to 12 weeks ahead. At most 2,000 spans, each inside the 12 weeks and no longer than 24 hours;
+     anything else is `422` and changes nothing. It sets `busy_read_at`. Only times: the endpoint takes no other
+     field.
+   - `DELETE /api/v1/calendar/phone` turns it off: the busy times go at once. A second `DELETE` is `404`.
+   - The Google paths ask for `provider: google` (`readable`, `CalendarBusyJob`, `BusyNow`, `Events.changed`,
+     `Disconnect`, `Coach::CalendarPage`, `Student::CalendarPage`), and nothing on the iPhone path asks
+     `GoogleCalendar.on?`, so it works on the test site without Google's keys. The readers of
+     `calendar_connections.exists?` keep working unchanged. `Student::BookingPage#my_calendar?` asks for
+     `readable`, which an iPhone's connection (no Google token) isn't, so it needs a scope that takes both.
+   - The contact scrub gets the new column (`phone_id` in `RULES`), or `contact_columns_test.rb` fails.
+     `docs/api/README.md` gets the three endpoints.
+   - Run `blast-radius` before the pull request: busy times feed every check of a free time.
+   - Tests: busy spans block a booking and a lesson link and show on Schedule; Google's read every 15 minutes
+     leaves the iPhone's spans alone; `replace` disconnects Google; signing out removes the connection and its
+     spans; a stranger's `DELETE` is `404`; the same `PUT` twice; a span outside the 12 weeks or too long is
+     refused; nothing is read or written while `Import::V1::Quiet` runs.
+   - Try on the test site, through the API as Daniel and Lisa: Daniel's `PUT` without `replace` is refused
+     (`calendar_other_on`, his sample Google connection); with `replace` it turns on. Send a span for tomorrow
+     3:00 to 4:00 pm; Daniel's Schedule in coach.hicoach.app shows "Busy" then, and Lisa's booking page (hicoach.app
+     and `GET /api/v1/student/coaches/:slug/booking`) shows 3:00 pm crossed out. Lisa turns hers on and sends a span
+     at another free time of Daniel's: that start shows "Busy for you". Then turn both off. This replaces the two
+     sample Google connections; say so in the Progress note, and load the sample world again if they are wanted
+     back.
+
+2. **What the iPhone's HiCoach calendar holds (server).**
+   - For Daniel: his lessons and group classes land in a HiCoach calendar on his iPhone, move when they move,
+     leave when cancelled, and an event he deletes or moves there is put back with the same notice as Google's
+     ("Lessons can only be cancelled in HiCoach. We've put Tennis Lesson with Bradley back in your calendar.").
+     For Lisa: her lessons land in hers; one she deletes stays deleted.
+   - `POST /api/v1/calendar/phone/sync {phone_id, calendar_found, events: [{key, title, location, notes,
+     starts_at, ends_at}]}`: the phone sends what its HiCoach calendar holds now (only events HiCoach wrote, found
+     by the key HiCoach put in the event's address field, from yesterday to 13 weeks ahead). The server answers
+     `{make_calendar, put: [{key, title, location, notes, starts_at, ends_at}], remove: [key]}`.
+   - The rules are `GoogleCalendar::WriteLessons`, run against a stand-in client built from what the phone sent
+     (`events` answers with the phone's events; `insert_event`, `update_event` and `delete_event` add to the
+     answer; `create_calendar` sets `make_calendar`), so the coach's put-back, the student's "stays deleted", a
+     whole calendar deleted and made again, and past lessons keeping their events are the same code as Google's.
+     `CalendarEvent` rows hold the key in place of Google's event id.
+   - An event the server has told the phone to write but hasn't seen there yet is written again on the next
+     sync, with no notice and without counting as a student's deletion, so a phone that failed half-way never
+     tells Daniel he deleted something.
+   - Same words as Google's events: `Events` and `StudentEvents` drafts, with the coach app's or hicoach.app's
+     link in the notes.
+   - Tests: a first sync puts every confirmed lesson and open class of the 12 weeks; a second with them all is
+     empty; a missing event of Daniel's is put back and `calendar_event_restored` recorded once; a missing one of
+     Lisa's is not; a lesson moved or cancelled in HiCoach comes back as `put` or `remove`; `calendar_found:
+     false` makes the calendar again with everything; a key the server never made is ignored; another login's
+     `phone_id` is `404`; the same sync twice gives the same answer.
+   - Try on the test site, through the API as Daniel (after piece 1 turned it on): a sync with no events answers
+     `make_calendar` and a `put` for each confirmed lesson ("[HiCoach] Tennis Lesson with Chloe" and the rest);
+     sending them all back answers nothing to do; sending all but one puts it back, and the notice shows in
+     Daniel's notices in coach.hicoach.app (the bell, slice 8 piece 12). As Lisa, the same with one left out
+     answers nothing for it and records no notice.
+
+3. **The words for an iPhone's calendar (server and hicoach.app).**
+   - For Daniel and Lisa: every line that names a calendar names the right one, and hicoach.app tells Lisa when
+     Apple Calendar is on, on her iPhone.
+   - `Coach::CalendarPage` and `Student::App::CalendarScreen` gain the Apple Calendar part: whether it is on, on
+     which phone ("this iPhone" or another), when busy times were last sent, and every sentence and button label
+     of the section (see the choices below), so the app writes none of its own. The Account row's line and the
+     coach's Schedule label come from the server too (`calendar_label`: "Google Calendar connected" or "Apple
+     Calendar connected").
+   - `Copy.calendar_line` and `Copy.lessons_calendar_line` say "calendar" in place of "Google Calendar" when either
+     side's calendar is an iPhone's; the booking page's `busy_line` says "your calendar" for an iPhone's.
+   - `LessonCalendarFile.offered?` leaves out "Add to calendar" for a coach with Apple Calendar on, as it does for
+     Google.
+   - hicoach.app's "Google Calendar" page, for someone with Apple Calendar on: the line that it is on, on their
+     iPhone, and a Turn off button (the same `DELETE` as piece 1, through the page's form).
+   - Tests: each line with each mix (Google, iPhone, none, both sides); the Add to calendar row; the page's three
+     states; the endpoints' new fields.
+   - Try on the test site: as Daniel with Apple Calendar on (piece 1), his cancellation preview through the API says
+     "The lesson leaves your calendar and Lisa's." when Lisa's is on too; Schedule's label reads "Apple Calendar
+     connected"; a confirmed lesson's screen in coach.hicoach.app shows no "Add to calendar". As Lisa on hicoach.app
+     at 390 and 1280 width: the account calendar page shows the Apple line and Turn off; pressing it turns it off.
+
+4. **The iPhone's calendars, reached from the app (app, no new screen).**
+   - For Daniel and Lisa: nothing to see yet. It is the part of the app that talks to Apple's Calendar on the
+     phone and to pieces 1 and 2, built and tested before any screen uses it.
+   - `mobile/lib/core/calendar/phone_calendar.dart`: `PhoneCalendar` with `IosPhoneCalendar` (EventKit),
+     `NoPhoneCalendar` (the browser, Android and any build where it isn't there) and `FakePhoneCalendar` for tests,
+     as `PushPhone` is done. Its calls: ask permission (full access), the permission now, the phone's calendars
+     with the default one marked, busy spans in chosen calendars, find or make the HiCoach calendar, the HiCoach
+     calendar's events, apply the server's answer, remove the HiCoach calendar.
+   - EventKit through a small Swift platform channel in `ios/Runner` (`com.app.hiCoach/calendar`, beside the
+     existing alarm channel), unless a maintained package that asks iOS 17's full access is found when the piece
+     starts; the piece says which and why.
+   - `ios/Runner/Info.plist` gets `NSCalendarsFullAccessUsageDescription` and `NSCalendarsUsageDescription` (the
+     app supports iOS 15) with the sentence below. No entitlement or App ID change is needed for EventKit.
+   - `PhoneCalendarSync`: while Apple Calendar is on for this login, it sends busy times and syncs when the app
+     opens, comes to the front, every 15 minutes while open, and when a push arrives with the app in front or is
+     tapped. One run at a time. A failed run waits for the next.
+   - Busy spans: only start and end, from events in the ticked calendars that aren't marked free, aren't all-day
+     and aren't declined, never from the HiCoach calendar; touching spans merged. Nothing else leaves the phone.
+   - Signing out takes the HiCoach calendar off the phone. The phone remembers that Apple Calendar was on for this
+     person, so the same person signing in again on it is put back on without asking.
+   - Tests with `FakePhoneCalendar` and a fake API: what is sent and when; the server's answer applied; a refused
+     permission stops it; signing out removes the calendar; the browser build never calls EventKit.
+   - Can only be tried on an iPhone (the Codemagic test build). In the browser at coach.hicoach.app: check that
+     nothing changed (no new question, no errors).
+
+5. **Apple Calendar on the coach's calendar screen (app).**
+   - For Daniel on an iPhone: Settings, Calendar, then "Use Apple Calendar". iOS asks once. His lessons appear in
+     a HiCoach calendar in Apple's Calendar app and his busy times block lesson times. He can tick which calendars
+     block, see when busy times were last sent, and turn it off.
+   - `calendar_screen.dart`, `calendar_controller.dart`, `calendar_models.dart`, `settings_screen.dart`,
+     `schedule_screen.dart`. On an iPhone, Settings shows the row even while Google is switched off on the server;
+     the screen shows Google's part when Google is on, and Apple's part always. The ticks are kept on the phone;
+     the default calendar is ticked to start. Using one while the other is on asks first, in a sheet. A refused
+     permission shows the sentence and "Open Settings"; "Add events only" access shows its sentence. Turning off
+     asks first. Every word is the server's (piece 3).
+   - Tests: the screen's states (off, on here, on another iPhone, permission refused, add-only), the sheet before
+     replacing Google, turning off, the ticks, the browser and Android showing no Apple part; 48px tap targets,
+     Semantics labels, 2x text.
+   - Can only be tried on an iPhone. In the browser at coach.hicoach.app, 390 and 1280 width: the screen and
+     Settings are as before.
+
+6. **Apple Calendar on the student's calendar screen (app).**
+   - For Lisa on an iPhone: Account, Calendar, then "Use Apple Calendar". Her lessons appear in a HiCoach calendar
+     on her iPhone, and the booking screen marks "Busy for you" from her phone's main calendar.
+   - `student_calendar_screen.dart`, `student_tabs.dart` (the Account row shown on an iPhone even while Google is
+     off), `account_models.dart`. The same states and sheets as piece 5, without ticks (her default calendar only,
+     as Google's main calendar is for students).
+   - Tests as piece 5.
+   - Can only be tried on an iPhone. In the browser as Lisa at 390: Account and its calendar screen unchanged.
+
+7. **The card after a first booking, in the app.** Two pull requests.
+   - 7a, the server: `Student::App::Booking.sent` adds `calendar_offer` (title, line, button label) when
+     `Student::CalendarPage.offer?` holds, now also when Google is off, with `google: true/false`, so the app can
+     offer Apple Calendar on an iPhone. hicoach.app's card stays as it is (Google only). Tests: a first booking
+     with nothing connected gets it, a second doesn't, a person with a connection doesn't.
+   - 7b, the app: Lisa's first booking in the app ends on the lesson's screen with the card; its button opens the
+     app's calendar screen. Shown when the server sends it and the phone can use it (Google on, or an iPhone).
+     Tests: shown once, opens the screen, not shown in the browser with Google off.
+   - Try on the test site: only through the tests. The sample people have booked before, and a new account needs
+     Google or Apple sign-in, which can't be done headless. On a phone: a new account's first booking.
+
+8. **The privacy policy's Apple Calendar part (website).**
+   - For Daniel and Lisa: hicoach.app/privacy says what the iPhone's calendar sends and keeps (see the choices),
+     beside the Google section, and the "What we collect" line names both.
+   - `website/public/privacy.html`. Tests: the website's checks (`website/test_site.py`). For the lawyer to
+     check, with the Google section.
+   - Try: the website's preview build at phone and computer width.
+
+After piece 8: the hand-over (`docs/handover/`), and the roadmap's lines for slice 9.
+
+## Rules for every piece
+
+- Every change comes with tests. A test never reaches Google or the phone's calendar: it uses
+  `GoogleCalendar::Fake`, the phone stand-in of piece 2 or `FakePhoneCalendar`.
+- The server decides. Which events belong in the HiCoach calendar, what is put back, what is removed, what blocks
+  a time, and every word on every screen come from the server. The app reads the phone's calendars and does what
+  the server answers; it works out no rule of its own.
+- Only start and end times of a person's own events leave their phone. Never a title, place, note or guest of
+  their events, on the wire, in the server's database or in a log. The events HiCoach itself wrote are the only
+  ones whose words are sent back.
+- An endpoint that records, replaces or removes something can be sent twice by a phone with a bad connection, and
+  is tested with the same request twice.
+- Endpoints answer only for the signed-in login. Another login's phone or connection is `404 not_found`.
+- Nothing on the iPhone path asks for Google's keys (`GoogleCalendar.on?`), so the test site can try the server
+  pieces without them. The Google paths keep asking.
+- An iPhone's connection ends with its sign-in (the cascade from `allowlisted_jwts`), so a switched-off account
+  has none (`Identity::Access`). Nothing in this slice runs while the v1 import does (`Import::V1::Quiet`).
+- A new column that holds an id from a phone or an outside service goes into the contact scrub's `RULES` or
+  `LEFT` (`backend/CLAUDE.md`).
+- Screens follow `docs/brand.md` and the anti-slop rules (`.claude/skills/antislop`): 44 to 48px tap targets,
+  Semantics labels, text scaling and the reduce-motion setting. A booked hour is a "lesson". A screen mentions a
+  calendar only when one is connected.
+- `docs/api/README.md` gets each new endpoint and field in the same pull request.
+- Each piece writes the spec text of its choices into `docs/requirements.md` (under "Google Calendar sync"), lists
+  them under "Decisions made for Joshua" in the roadmap, and adds a Progress note here.
+- On the test site, sign in as Daniel and Lisa as the sample-people note describes; the default cloud environment
+  can't reach the test site. What can only be tried on an iPhone is written "not run" until it has been, never as
+  tried (`CLAUDE.md`, "Design work").
+
+## What can be tried where
+
+| Where | What it can show |
+| --- | --- |
+| The test site, through the API | Pieces 1, 2, 3 and 7a. Turn Apple Calendar on for Daniel or Lisa with a made-up phone id, send busy times, sync, and read the answers, Schedule, the booking pages and the notices. No Google keys are needed |
+| The coach app in a browser (coach.hicoach.app) and hicoach.app | Piece 1's busy times on Schedule and the booking page; piece 2's put-back notice in the bell's list; piece 3's lines and hicoach.app's calendar page; pieces 4 to 6 only to show that nothing changed in the browser |
+| A real iPhone (the Codemagic test build, Joshua's) | Everything on the phone: the permission question, the HiCoach calendar appearing in Apple's Calendar app, a lesson moving and leaving, an event deleted and put back, busy times from the phone blocking a time, signing out, the card after a first booking |
+| An Android phone | Nothing new: Apple Calendar isn't offered there. Google Calendar's way back into the app is still to be tried on one |
+
+## Costs
+
+EventKit is part of iOS and free. No Apple capability, paid service or new Google Cloud service is needed: the new
+endpoints run in the existing server, and no new timed job is added (the phone does its own timing). Google's
+Calendar API costs nothing at HiCoach's size. Each Codemagic test build uses part of the plan's 500 free macOS
+minutes a month. Nothing in this plan costs money.
+
+## Gaps in the spec, and the choices for them
+
+The spec says Apple Calendar is supported and how (the phone reads and writes), but not what it does or says.
+Each choice below follows the nearest decided rule, which is almost always the Google Calendar one, and is the
+simplest for Daniel and Lisa. Each is "Recommended: Claude's choice, 13 Dec 2026". The quoted text is what the
+piece named adds to `docs/requirements.md`, as a new list "Apple Calendar on the iPhone (slice 9)" under the build
+note at the end of "Google Calendar sync".
+
+1. **Which phones** (piece 1). "Apple Calendar is offered in the iPhone app only. On an Android phone the calendars
+   are Google accounts, which Google Calendar covers; the browser can't reach a phone's calendar."
+2. **What it does** (pieces 1 and 2). "It does what Google Calendar does: lessons and group classes go into a
+   calendar called HiCoach on the iPhone, with the same titles, places and descriptions, and move and leave with
+   the lesson; the times the person is busy block lesson times for a coach and show as 'Busy for you' to a
+   student."
+3. **One calendar at a time** (piece 1). "A person uses Google Calendar or Apple Calendar, not both, and Apple
+   Calendar on one iPhone at a time. Turning one on while the other is on asks first and then turns the other off:
+   'Use Apple Calendar instead?', 'Google Calendar is connected. Using Apple Calendar disconnects it, and your coming
+   lessons leave Google Calendar.', with 'Use Apple Calendar' and 'Keep Google Calendar'. The other way round:
+   'Use Google Calendar instead?', 'Apple Calendar is on. Connecting Google Calendar turns it off, and your coming
+   lessons leave Apple Calendar on your iPhone.' On a second iPhone: 'Apple Calendar is on, on another iPhone.'
+   with 'Use this iPhone'." (Both at once would put every lesson twice on an iPhone that also shows the Google
+   account.)
+4. **Where lessons go** (piece 2). "The HiCoach calendar is made in iCloud when the iPhone has iCloud calendars,
+   otherwise on the iPhone, and is shown. If the person deletes it, HiCoach makes it again with every event, without
+   telling them, as for Google."
+5. **Put back, or left alone** (piece 2). "The same as Google Calendar: a coach's event deleted or moved in the
+   iPhone's calendar is put back, and the coach is told in the same words; a student's deleted event stays deleted,
+   and one they changed is left until the lesson itself changes."
+6. **What counts as busy** (piece 4). "Busy means an event in a chosen calendar that isn't marked free, isn't
+   all-day and hasn't been declined. The HiCoach calendar never counts. Only each event's start and end leave the
+   iPhone, never what it is called or says."
+7. **Which calendars** (pieces 5 and 6). "For a coach, the iPhone's default calendar blocks lesson times to start
+   with, and the coach can tick others; the ticks are kept on the iPhone. For a student, the default calendar only,
+   as Google's main calendar is."
+8. **When the phone and HiCoach catch up** (piece 4). "The iPhone sends its busy times and brings its HiCoach
+   calendar up to date when HiCoach opens or comes to the front, every 15 minutes while it is open, and when a
+   notification arrives or is tapped. Nothing happens while the app is closed. Busy times stay as last sent; they
+   are not read again when a student books. The calendar screen says when they were last sent: 'Busy times last
+   sent from your iPhone on Sun 13 Dec, 9:40 am.'"
+9. **Signing out** (piece 4). "Signing out of the app takes the HiCoach calendar off that iPhone, and its busy times
+   stop counting. The same person signing in again on it gets Apple Calendar back without being asked again."
+10. **Turning it off** (pieces 1, 3, 5 and 6). "'Turn off Apple Calendar?', 'Your coming lessons leave Apple
+    Calendar on this iPhone, and times you're busy stop blocking lesson times.' (for a student: '…and your coach's
+    booking page stops showing when you're busy.'), with the red 'Turn off' and 'Keep it'. Afterwards: 'Apple
+    Calendar turned off.' It can also be turned off on hicoach.app's calendar page or on another phone: the busy
+    times stop counting at once, and the iPhone takes its HiCoach calendar away the next time HiCoach runs there."
+11. **The words on the screens** (piece 3). "The section is 'Apple Calendar'. For a coach: 'Your lessons and group
+    classes go into a calendar called HiCoach in Apple's Calendar app on this iPhone, and times you're busy can't be
+    booked. Only when you're busy leaves your iPhone, never what your events are.' For a student: 'Your lessons go
+    into a calendar called HiCoach in Apple's Calendar app on this iPhone, and your coach's booking page shows the
+    times you're busy. Only when you're busy leaves your iPhone, never what your events are.' Then 'Changes reach
+    Apple Calendar while HiCoach is open on this iPhone.' The button is 'Use Apple Calendar'. Schedule says 'Apple
+    Calendar connected'. On an iPhone the Settings row is 'Calendar'; elsewhere it stays 'Google Calendar'."
+12. **Lines that name calendars** (piece 3). "A line that names the calendars a lesson leaves says 'Google
+    Calendar' when every calendar it names is Google's, and 'calendar' otherwise: 'The lesson leaves your calendar
+    and Priya's.' The booking page's line for an iPhone's busy times: 'Busy for you: your calendar has something
+    then. You can still book it.'"
+13. **The permission** (pieces 4 to 6). "iOS asks once, with: 'HiCoach adds your lessons to a calendar called
+    HiCoach and checks when you're busy, so lessons aren't booked over your plans. Only the times you're busy
+    leave your iPhone.' Refused: 'HiCoach isn't allowed to use your calendars. Allow it in Settings, then come
+    back.' with 'Open Settings'. With 'Add events only': 'HiCoach can add your lessons but can't see when you're
+    busy. To block those times, allow Full Access in Settings.'"
+14. **"Add to calendar"** (piece 3). The Decided rule gives the row to "a coach whose lessons don't go into Google
+    Calendar by themselves". Proposed: "…don't go into Google Calendar or Apple Calendar by themselves."
+15. **The card after a first booking** (piece 7). "In the app the card shows after the first booking too, opening
+    the app's calendar screen. On an iPhone it reads 'Add your lessons to your calendar' and offers Google
+    Calendar (when it can be connected) and Apple Calendar; elsewhere it is hicoach.app's card."
+16. **hicoach.app with Apple Calendar on** (piece 3). "hicoach.app's Google Calendar page says 'Apple Calendar is
+    on, on your iPhone. Your lessons go into it while the HiCoach app is open there.' with 'Turn off'."
+17. **The privacy policy** (piece 8). "A section 'Apple Calendar': connecting is optional and happens in the iPhone
+    app. HiCoach's app reads, on the iPhone, when you are busy in the calendars you choose, and sends HiCoach only
+    those times; what your events are called or say never leaves the iPhone. It writes a calendar named HiCoach on
+    the iPhone with your lessons and group classes, and changes only that calendar. Turning it off, or signing out
+    of the app on that iPhone, deletes the busy times HiCoach held and takes the HiCoach calendar off the iPhone.
+    No selling, advertising or AI training, as for Google." For the lawyer to check.
+
+A technical choice (Claude's, 13 Dec 2026), not a product rule: the iPhone path reuses `WriteLessons` through a
+stand-in client and keeps its rows in the existing tables (pieces 1 and 2), so Google and Apple can't drift apart.
+
+## Decided points that look wrong or clash
+
+For Joshua; nothing here is changed by this plan.
+
+- **Apple Calendar can't fully keep the "free slots" promise.** The spec's build note says changes reach Apple's
+  calendar only when the app runs, and hicoach.app promises that "students only see free slots". With Apple
+  Calendar, an event Daniel adds on his iPhone blocks lesson times only after he next opens HiCoach, so a student
+  can ask for that time meanwhile. Daniel can still decline. Google Calendar doesn't have this gap (read every 15
+  minutes and again before a booking). A way round it later is a silent push that wakes the app; iOS decides when
+  it runs, so it can't be promised either. Recommended: accept it and say it on the screen (choice 8).
+- **The roadmap's "Google built" has never met Google.** Connecting has only been tried with stand-ins; the test
+  site has no Google keys. Google's approval of the Calendar permission can't be asked for until connecting works
+  there (step 11), and until it is approved at most 100 Google accounts can ever connect. If more than about 100
+  coaches and students would connect in the first days after cutover, the approval has to be in before the
+  cutover night.
+- **`docs/data-retention.md` lists Google Calendar's tokens only.** Busy times and the events written (Google's
+  now, the iPhone's after this slice) have no row. The policy is approved, so it is not edited here; the closest row
+  says calendar data goes when the account closes or the calendar is disconnected.
+- **"Onboarding prompts them to connect one in a step or two" (Decided).** hicoach.app does it with the card after a
+  first booking; the app doesn't yet (piece 7). Not a clash, a gap.
+
+## Waiting on Joshua
+
+None of these block building. Every piece is built and tested with the stand-ins, and pieces 1 to 3 and 7a can be
+tried on the test site through the API.
+
+1. **The Google Calendar key on the test site** (already on his list: `docs/deploy/staging.md`, step 11, then
+   `STAGING_GOOGLE_CALENDAR`). Needed for any real try of Google Calendar. Claude can switch the Calendar API on and
+   set the GitHub variable from a session that has the access; making the OAuth client and pasting its two values
+   into Secret Manager need his console sign-in.
+2. **One real try of Google Calendar** after step 1, with a Google account of his: in the coach app, Settings,
+   Google Calendar, Connect; then hicoach.app/account/calendar as a student. Claude can't sign in to Google headless.
+3. **Google's approval of the Calendar permission** (already on his list), once step 2 works. The reasons and the
+   video script are written for him then.
+4. **The Codemagic test build on a real iPhone** (already on his list), then for slice 9: turn on Apple Calendar as
+   Daniel, book and accept a lesson, move it, cancel it, delete an event in the HiCoach calendar, add a busy event
+   in the phone's own calendar and see the time crossed out on the booking page; then as Lisa, and sign out.
+5. **App Store Connect's App Privacy answers**, before the first App Store release with piece 5: the app now sends
+   HiCoach the times a person is busy in their calendar, linked to their account, used for the app's function, not
+   for tracking.
+6. **The lawyer**: the privacy policy's Apple Calendar section (piece 8), with the Google one.
+
+At cutover the live backend needs its own Google OAuth client with the live return address. That goes in the
+cutover's plan.
+
+## Not in this plan
+
+- A silent push that wakes the iPhone to bring its calendar up to date while the app is closed (see "Decided points
+  that look wrong"). A later piece if Joshua wants it.
+- Busy times from an Android phone's own calendars, Outlook and Microsoft accounts. Google Calendar covers Android.
+- Event names on Schedule. The spec keeps them out on purpose.
+- Deleting busy times and calendar rows when an account closes: slice 15's clean-up jobs.
+
+## Progress
