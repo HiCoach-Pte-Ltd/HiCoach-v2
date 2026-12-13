@@ -79,6 +79,23 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
                    "Recorded only: this server has no Firebase project yet, so nothing was sent" ], cells("#pushes").sole.last(2)
   end
 
+  test "an urgent email left out because the push reached the phone says so under that push (piece 11)" do
+    marcus = users(:marcus)
+    give_phone(marcus)
+    with_push do
+      travel_to(t("2026-12-12 08:45")) do
+        Notify.record(user: marcus, kind: "lesson_unpaid", lesson: lessons(:marcus_today), data: { amount_cents: 8000 })
+        perform_enqueued_jobs(only: PushJob)
+        travel Emails::Urgent::PUSH_WAIT
+        perform_enqueued_jobs(only: UrgentEmailJob)
+      end
+    end
+
+    get "/admin/students/#{marcus.id}"
+
+    assert_equal "Sentprojects/fake/messages/1 Email not sent: the push reached their phone.", cells("#pushes").sole.last
+  end
+
   test "what waits on the coach's answer, with each one's last and next reminder (slice 8, piece 6)" do
     travel_to(t("2026-12-14 08:00")) { Reminders::Run.new(now: Time.current).call }
 

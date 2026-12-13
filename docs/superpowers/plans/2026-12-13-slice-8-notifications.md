@@ -456,3 +456,20 @@ At cutover the live server's service account gets the same role as step 1. That 
   and goes back if the `PATCH` fails. In the browser the screen says notices come through the phone app and shows
   no switch. Choices are in the spec under "Slice 8's choices", "As built in slice 8's piece 10". Next: piece 11, on
   Joshua's go-ahead.
+- 13 Dec 2026: piece 10 merged in #382 (13 Dec 2026), and tried on the test site: Daniel read his switch (on), turned it
+  off twice and on again (200 each, the same answer each time), a string "true" got 422, Lisa read `coach: false` and
+  got 403 setting it, and signed out got 401. In the browser, Daniel's and Lisa's Notifications screens show the
+  phone-app line and each side's line about what can't be turned off. Not tried on a phone.
+- 13 Dec 2026: piece 11 built (`feature/push-skips-email`), server only, not tried on the test site yet.
+  `Emails::Urgent.send_for` still decides who is emailed when the notice is recorded; after the commit, someone with a
+  phone that `Push.phones` would push to gets an `UrgentEmailJob` `Emails::Urgent::PUSH_WAIT` (5 minutes) later instead
+  of the email, and someone with none is emailed at once, as before. The job (ids only, past the query cache) reads the
+  stop link again, then leaves the email out when `Push.reached?`: a `push_messages` row of that notice with outcome
+  `sent` on a phone that still says `allows_notifications`. "recorded only", "failed" and a phone signed out since
+  don't count. 5 minutes covers `PushJob`'s 4 tries; a push still queued after that means the email goes too, never
+  that it is lost (a `shortcut:` comment). Sending claims `notifications.emailed_at` and leaving out claims the new
+  `notifications.email_skipped_at`, each only while both are empty, so a job run twice sends one email at most. It
+  covers the 13 urgent kinds (`Emails::Urgent::KINDS`, `UrgentClass::KINDS`, `PACKAGE_KINDS`); price emails and the
+  code and password emails are unchanged. "Phone notices" says "Email not sent: the push reached their phone." under
+  that push. Nothing runs under `Import::V1::Quiet`. Choices are in the spec under "Slice 8's choices", "As built in
+  slice 8's piece 11". Next: piece 12, on Joshua's go-ahead.

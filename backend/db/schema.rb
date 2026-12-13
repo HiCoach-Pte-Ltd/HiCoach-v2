@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_190000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -832,6 +832,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_180000) do
     t.datetime "emailed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "email_skipped_at"
     t.index ["coach_holiday_id"], name: "index_notifications_on_coach_holiday_id"
     t.index ["lesson_id"], name: "index_notifications_on_lesson_id"
     t.index ["recurring_series_id"], name: "index_notifications_on_recurring_series_id"

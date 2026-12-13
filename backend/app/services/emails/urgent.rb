@@ -16,23 +16,65 @@ module Emails
   #   package_renewal_needs_approval   the bank wants the student to approve a package's renewal
   #
   # Only the person paying is emailed, never the coach, and not someone who stopped reminder emails
-  # with the link at the foot of one. Once the phone app sends push, a person with the app can be
-  # left out here.
+  # with the link at the foot of one.
+  #
+  # Nor someone the push of the same notice reached (slice 8, piece 11; spec, "Slice 8's choices"): a
+  # person with a phone that allows notifications gets the email only after the push has had its
+  # PUSH_WAIT, and none if it reached a phone (Push.reached?). Someone with no such phone is emailed at
+  # once, as before. This covers only the 13 kinds above (KINDS, UrgentClass::KINDS, PACKAGE_KINDS).
+  # Price emails (Emails::PriceChange) still go to everyone, since they come "on top of the notice in the
+  # app", and so do the sign-in code, password reset code and password changed emails (CodeMailer), which
+  # are no notices.
   class Urgent
     KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid].freeze
     PACKAGE_KINDS = %w[package_renewal_declined package_renewal_needs_approval].freeze
+
+    # How long the email waits for the push. PushJob tries 4 times over about two minutes (a few seconds,
+    # then about 18 and 83 seconds apart, each try up to 20 seconds), so its last answer is in by then.
+    # shortcut: a fixed wait, not "once every phone's last try is in"; a push still queued at the end (a
+    # backed-up queue, or the test site waking with both jobs due) means the email goes as well, never
+    # that it is lost. Upgrade if people with the app get both often.
+    PUSH_WAIT = 5.minutes
 
     # Queues the email for a notification that has just been recorded, when it is one of these.
     # A fault here never stops what recorded the notification.
     def self.send_for(notification)
       return unless wanted?(notification)
 
-      notification.update_columns(emailed_at: Time.current)
-      # After the notification is saved for good: the mail is written by another process.
-      ActiveRecord.after_all_transactions_commit { ReminderMailer.urgent(notification).deliver_later }
+      # After the notification is saved for good: the mail is written, and the push sent, by another process.
+      ActiveRecord.after_all_transactions_commit { queue(notification) }
     rescue StandardError => e
       Rails.logger.error("Reminder email for notification #{notification.id} not queued: #{e.class}: #{e.message}")
     end
+
+    # Waits for the push when one goes to a phone (Push.send_for picks the same phones), else sends now.
+    def self.queue(notification)
+      if Push::Words.pushed?(notification.kind) && Push.phones(notification.user).exists?
+        UrgentEmailJob.set(wait: PUSH_WAIT).perform_later(notification.id)
+      else
+        deliver(notification)
+      end
+    rescue StandardError => e
+      Rails.logger.error("Reminder email for notification #{notification.id} not queued: #{e.class}: #{e.message}")
+    end
+
+    # UrgentEmailJob, PUSH_WAIT after the notice: no email when its push reached a phone, else the email.
+    # The stop link is read again, as it may have been pressed meanwhile.
+    def self.after_push(notification)
+      return unless Emails.reminds?(notification.user)
+      return deliver(notification) unless Push.reached?(notification)
+
+      Notification.where(id: notification.id, emailed_at: nil, email_skipped_at: nil).update_all(email_skipped_at: Time.current)
+    end
+
+    # Queues the email unless it is already sent or skipped: one at most, however often this runs. A
+    # crash between the claim and the queue (the job queue is another database) loses the email, as
+    # before this piece; the reverse order would send it twice.
+    def self.deliver(notification)
+      claimed = Notification.where(id: notification.id, emailed_at: nil, email_skipped_at: nil).update_all(emailed_at: Time.current)
+      ReminderMailer.urgent(notification).deliver_later if claimed == 1
+    end
+    private_class_method :queue, :deliver
 
     def self.wanted?(notification)
       return package_wanted?(notification) if PACKAGE_KINDS.include?(notification.kind)
