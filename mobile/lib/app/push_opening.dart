@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/auth/session_controller.dart';
+import '../core/calendar/phone_calendar_sync.dart';
 import '../core/push/push_devices.dart';
 import '../core/push/push_phone.dart';
 import '../features/chat/chat_controller.dart';
@@ -108,8 +109,16 @@ class PushOpening {
           // Firebase's own channel takes the notices meanwhile.
         }
       }
-      _arrivals = phone.arrivals.listen(_arrived, onError: (Object _) {});
-      _taps = phone.taps.listen(_open, onError: (Object _) {});
+      // A push may be about a lesson that moved: Apple Calendar on this
+      // iPhone is brought up to date too.
+      _arrivals = phone.arrivals.listen((notice) {
+        _arrived(notice);
+        _ref.read(phoneCalendarSyncProvider).run();
+      }, onError: (Object _) {});
+      _taps = phone.taps.listen((notice) {
+        _open(notice);
+        _ref.read(phoneCalendarSyncProvider).run();
+      }, onError: (Object _) {});
       PushNotice? opened;
       try {
         // Read once a run: the notice that started the app opens once.

@@ -12,6 +12,7 @@ import '../../features/notices/notices.dart';
 import '../../features/rain/rain_notice.dart';
 import '../../features/schedule/requests_alarm.dart';
 import '../auth/session_controller.dart';
+import '../calendar/phone_calendar_sync.dart';
 import '../layout/wide_layout.dart';
 import '../push/push_devices.dart';
 import 'lock_screen_cover.dart';
@@ -44,26 +45,36 @@ class _AppFrameState extends ConsumerState<AppFrame>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // Each sign-in tells the server about this phone, for push, and opens a
-    // notice that is waiting for it.
+    // Each sign-in tells the server about this phone, for push, opens a
+    // notice that is waiting for it, and brings Apple Calendar up to date
+    // when it is on here. Signing out takes the HiCoach calendar off the
+    // phone; opening signed out finishes a removal that couldn't happen then.
     ref.listenManual(sessionControllerProvider, (before, now) {
       if (now is SignedIn && before is! SignedIn) {
         ref.read(pushDevicesProvider).signedIn();
         ref.read(pushOpeningProvider).signedIn();
+        ref.read(phoneCalendarSyncProvider).signedIn();
       } else if (now is SignedOut) {
         ref.read(pushOpeningProvider).signedOut();
+        final calendar = ref.read(phoneCalendarSyncProvider);
+        if (before is SignedIn) {
+          calendar.signedOut();
+        } else {
+          calendar.run();
+        }
       }
     }, fireImmediately: true);
   }
 
   /// Back at the front: a signed-in coach's or student's unread counts (the
   /// Messages tab's, docs/requirements.md, "Chat, 8 Dec 2026", and the
-  /// bell's, with the list of notices) are asked for again, and the server
-  /// hears about this phone again.
+  /// bell's, with the list of notices) are asked for again, the server
+  /// hears about this phone again, and Apple Calendar is brought up to date.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
     ref.read(pushDevicesProvider).tell();
+    ref.read(phoneCalendarSyncProvider).run();
     final session = ref.read(sessionControllerProvider);
     if (session is SignedIn && session.side != null) {
       ref.read(unreadMessagesProvider.notifier).refresh();
