@@ -146,8 +146,9 @@ class PushDevices {
     return true;
   }
 
-  /// Opens the phone's setting for full-screen notices, then tells the
-  /// server whether the alarm can show now.
+  /// Opens the phone's setting for full-screen notices. What the coach
+  /// chose there reaches the server when the app comes back to the front
+  /// (AppFrame calls [tell] then); it is also told once the plugin answers.
   Future<void> askFullScreen() async {
     try {
       await _phone.askFullScreen();

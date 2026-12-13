@@ -150,7 +150,8 @@ Smaller, found while building:
 - The student app's tab bar cuts its labels with very large text ("Messag", "Accoun" at 200%). Found 12 Dec.
 - The coach app's Home with very large text: the earnings row (Month to date beside Wallet) overflows by
   29px at 200%, the greeting breaks mid-word ("Evenin / g, Daniel") and the tab bar cuts its labels ("Sche",
-  "Stude"). Found 12 Dec.
+  "Stude"). Found 12 Dec. Seen again 13 Dec while building slice 8 piece 8: at 200% on a 390 by 844 phone the
+  page is also taller than the screen and overflows at the bottom, besides the money band's 29px sideways.
 - The app's sign-in screen with very large text on a small phone (320 by 640 at 200%) runs off the bottom of
   the screen instead of scrolling. Found 13 Dec in a test while building slice 8 piece 2.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
@@ -842,8 +843,8 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - The briefing switch is a column on the coach's profile now, on for every coach; piece 10 adds the setting that changes it.
 - 13 Dec: the alarm when the app is closed (slice 8, piece 8; spec, "Slice 8's choices", "As built in slice 8's piece 8"):
   - The night and the snooze are judged when the request is recorded, by the reminder schedule's own rule; a weather report's first notice rings at any hour, as its reminders do, and a no-show report's never rings at night. A request without the alarm stays in "Requests and alarms".
-  - On Android each alarm is a notice of its own, full-screen and of the alarm category, with the notification sound. Because of that category, a phone whose Do Not Disturb lets alarms through (Android's default) may let it through too, with the notification sound; silent mode still silences it. To be seen on a real phone.
-  - HiCoach shows over the lock screen only when the alarm opens it, and stops once it leaves the screen; it is not set for the whole app.
+  - On Android each alarm is a notice of its own (one for each Firebase message, so one handed over twice shows once), full-screen, with the notification sound and no category, so Do Not Disturb and silent mode both quiet it (no category is one of Do Not Disturb's exceptions, as "alarm", "reminder" and "event" are). To be seen on a real phone. If the full-screen notice can't be shown, a plain one shows instead. Firebase keeps an Android alarm an hour for a phone that is off; the next reminder carries the alarm anyway.
+  - HiCoach shows over the lock screen only when the alarm opens it, and stops once it leaves the screen; it is not set for the whole app. While the phone is locked, it shows only the alarm pop-up over a cover ("Unlock your phone to use HiCoach." and "Unlock"): Snooze and Close work as they are, and answering, or the cover's button, asks the phone to unlock first and goes on only once it is.
   - The Android 14 question is a sheet on the coach's Home after the notifications question, with "Open settings" and "Not now", once per install.
 - 13 Dec: the words for every other notice (slice 8, piece 5a; spec, "Slice 8's choices"): each is an ordinary notice in "Other"; the app's own words where it has them, short new ones where it doesn't (a booking accepted or declined, a request that ran out, a lesson link accepted, a class joined, a package bought or renewed, a parent joined, a holiday set); each opens the screen showing the change, else the booking page, the wallet, the family's Lessons, Students away or Home. The person who cancels weekly lessons is still pushed the notice that says so, as it is recorded today.
 

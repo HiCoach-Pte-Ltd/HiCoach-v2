@@ -479,6 +479,22 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ false, "requests" ], rings.(t("2026-12-12 23:00"), "no_show_reported", today)
   end
 
+  test "at night a weekly request waits for the morning, and a lost hold rings only in the last 3 hours before the lesson" do
+    series = ->(at) do
+      travel_to(at) do
+        words(daniel, "series_requested", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00" })
+      end.then { [ _1.alarm, _1.channel ] }
+    end
+    assert_equal [ true, "requests" ], series.(t("2026-12-12 21:59"))
+    assert_equal [ false, "requests" ], series.(t("2026-12-12 23:00"))
+
+    hold = { amount_cents: 8000, coach_name: "Daniel Reyes", learner_name: "Marcus Tan" }
+    lost = ->(at) { travel_to(at) { words(daniel, "lesson_hold_lost", lesson: today, data: hold) }.then { [ _1.alarm, _1.channel ] } }
+    # Marcus's lesson is at 9:00 am: its last 3 hours start at 6:00 am.
+    assert_equal [ false, "requests" ], lost.(t("2026-12-12 05:59"))
+    assert_equal [ true, "requests" ], lost.(t("2026-12-12 06:00"))
+  end
+
   test "while the coach has snoozed, a request's first notice comes without the alarm, on every phone, until the snooze ends" do
     request = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
     coach.update!(requests_snoozed_until: t("2026-12-12 09:15"))
@@ -486,6 +502,12 @@ class Push::WordsTest < ActiveSupport::TestCase
 
     assert_equal [ false, "requests" ], rings.(t("2026-12-12 09:00"))
     assert_equal [ true, "requests" ], rings.(t("2026-12-12 09:15"))
+
+    # A weather report, which rings at any hour otherwise, is held by the snooze too.
+    lesson = chloe_lesson
+    StudentWeatherReport.create!(lesson: lesson, reported_by: lisa, reported_at: t("2026-12-12 09:05"), status: "waiting")
+    weather = ->(at) { travel_to(at) { words(daniel, "student_weather_reported", lesson: lesson) }.alarm }
+    assert_equal [ false, true ], [ weather.(t("2026-12-12 09:05")), weather.(t("2026-12-12 09:15")) ]
   end
 
   test "a weekly request says the day, the time and the first week" do

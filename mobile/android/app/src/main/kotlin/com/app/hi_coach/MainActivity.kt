@@ -1,5 +1,6 @@
 package com.app.hi_coach
 
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Intent
 import android.os.Build
@@ -45,20 +46,39 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    // Whether the alarm can show full-screen: always below Android 14; from 14
-    // only once the coach allows it in the phone's settings.
-    // flutter_local_notifications 22 can open that setting but not read it.
+    // The alarm's questions to the phone (firebase_push_phone.dart,
+    // lock_screen.dart):
+    //   canUseFullScreenIntent  whether the alarm can show full-screen: always
+    //                           below Android 14; from 14 only once the coach
+    //                           allows it (flutter_local_notifications 22 can
+    //                           open that setting but not read it)
+    //   isKeyguardLocked        whether the phone is locked: with the app on
+    //                           the screen, only when the alarm opened it
+    //   unlock                  asks the phone to unlock; true once it is,
+    //                           false when the coach cancels
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.app.hiCoach/alarm")
             .setMethodCallHandler { call, result ->
-                if (call.method == "canUseFullScreenIntent") {
-                    result.success(
+                val keyguard = getSystemService(KeyguardManager::class.java)
+                when (call.method) {
+                    "canUseFullScreenIntent" -> result.success(
                         Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
                             getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
                     )
-                } else {
-                    result.notImplemented()
+                    "isKeyguardLocked" -> result.success(keyguard.isKeyguardLocked)
+                    "unlock" -> when {
+                        !keyguard.isKeyguardLocked -> result.success(true)
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+                            keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                                override fun onDismissSucceeded() = result.success(true)
+                                override fun onDismissCancelled() = result.success(false)
+                                override fun onDismissError() = result.success(false)
+                            })
+                        // Android 7 can't be asked: the coach unlocks the usual way.
+                        else -> result.success(false)
+                    }
+                    else -> result.notImplemented()
                 }
             }
     }

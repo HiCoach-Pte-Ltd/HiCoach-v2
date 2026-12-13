@@ -30,43 +30,92 @@ Future<void> showPushInBackground(RemoteMessage message) async {
   if (notice == null) return;
   // This isolate didn't run main(): the plugins' Dart halves register here.
   DartPluginRegistrant.ensureInitialized();
-  final plugin = FlutterLocalNotificationsPlugin();
-  await plugin.initialize(
-    settings: const InitializationSettings(
-      android: AndroidInitializationSettings(_icon),
-    ),
+  await showLocalNotice(
+    notice,
+    messageId: message.messageId,
+    show: (id, details) async {
+      final plugin = FlutterLocalNotificationsPlugin();
+      await plugin.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings(_icon),
+        ),
+      );
+      await plugin.show(
+        id: id,
+        title: notice.title,
+        body: notice.body,
+        notificationDetails: NotificationDetails(android: details),
+        payload: jsonEncode(notice.data),
+      );
+    },
   );
-  await plugin.show(
-    // Each alarm its own notice, as each ordinary push is.
-    id: DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
-    title: notice.title,
-    body: notice.body,
-    notificationDetails: NotificationDetails(
-      android: androidDetailsFor(notice),
-    ),
-    payload: jsonEncode(notice.data),
-  );
+}
+
+/// Shows [notice] through [show], as [androidDetailsFor] says. If that
+/// fails, it tries once more as a plain notice in the same channel, with
+/// the same words and no full-screen: an alarm that can't ring still shows.
+/// Nothing is logged: the push carries the login's id, and Firebase's token
+/// is never in reach here.
+Future<void> showLocalNotice(
+  LocalNotice notice, {
+  required String? messageId,
+  required Future<void> Function(int id, AndroidNotificationDetails details)
+  show,
+  DateTime Function() now = DateTime.now,
+}) async {
+  final id = localNoticeId(messageId, now());
+  try {
+    await show(id, androidDetailsFor(notice));
+  } on Object {
+    try {
+      await show(id, androidDetailsFor(notice, plain: true));
+    } on Object {
+      // Nothing more the phone can be asked; the next reminder comes anyway.
+    }
+  }
+}
+
+/// The notice's id: the same for the same Firebase message, so a message
+/// Firebase hands over twice shows once (a stable hash of its id, FNV-1a,
+/// folded to 31 bits). Without an id, the time, so each alarm is a notice of
+/// its own, as each ordinary push is.
+int localNoticeId(String? messageId, DateTime now) {
+  if (messageId == null || messageId.isEmpty) {
+    return now.millisecondsSinceEpoch.remainder(1 << 31);
+  }
+  var hash = 0x811c9dc5;
+  for (final byte in utf8.encode(messageId)) {
+    hash = ((hash ^ byte) * 0x01000193) & 0xffffffff;
+  }
+  return hash & 0x7fffffff;
 }
 
 /// How Android shows [notice]: in its channel, made as the app makes it
 /// (`makeChannels`) when it isn't there yet, with the phone's notification
 /// sound (no sound named, never the alarm sound), so silent mode silences
-/// it. An alarm is a full-screen notice of the alarm category.
-AndroidNotificationDetails androidDetailsFor(LocalNotice notice) {
-  final channel = noticeChannels.firstWhere(
-    (c) => c.id == notice.channel,
-    orElse: () => noticeChannels.last,
-  );
+/// it. An alarm is full-screen unless [plain] (the fallback when that can't
+/// be shown). It has no category: "alarm", "reminder" and "event" are let
+/// through Do Not Disturb by its exceptions, and the alarm never overrides
+/// the phone's sound settings (Decided, 11 Dec 2026).
+AndroidNotificationDetails androidDetailsFor(
+  LocalNotice notice, {
+  bool plain = false,
+}) {
+  final channel = _channelOf(notice);
   final loud = channel.loud || notice.fullScreen;
   return AndroidNotificationDetails(
     channel.id,
     channel.name,
     importance: loud ? Importance.high : Importance.defaultImportance,
     priority: loud ? Priority.high : Priority.defaultPriority,
-    fullScreenIntent: notice.fullScreen,
-    category: notice.fullScreen ? AndroidNotificationCategory.alarm : null,
+    fullScreenIntent: notice.fullScreen && !plain,
   );
 }
+
+NoticeChannel _channelOf(LocalNotice notice) => noticeChannels.firstWhere(
+  (c) => c.id == notice.channel,
+  orElse: () => noticeChannels.last,
+);
 
 /// The push a tapped notice of the app's own was made from.
 PushNotice? noticeFromPayload(String? payload) {

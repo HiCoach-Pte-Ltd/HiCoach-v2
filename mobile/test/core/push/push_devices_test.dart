@@ -280,6 +280,28 @@ void main() {
         },
       );
 
+      testPhone(
+        "what the coach chose in the phone's setting reaches the server when "
+        'the app comes back to the front',
+        (t) async {
+          final phone = FakePushPhone(
+            asked: true,
+            notifications: true,
+            fullScreen: false,
+          );
+          final app = _app(phone, token: 'saved');
+          await app.pump(t);
+          await t.tap(find.text('Not now'));
+          await t.pumpAndSettle();
+          expect(_sent(app).last['allows_alarm'], isFalse);
+
+          // Switched on in the phone's settings later, with the app away.
+          phone.fullScreen = true;
+          await _backToTheFront(t);
+          expect(_sent(app).last['allows_alarm'], isTrue);
+        },
+      );
+
       testPhone('at twice the text size the sheet still fits and works', (
         t,
       ) async {

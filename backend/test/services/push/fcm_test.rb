@@ -69,7 +69,7 @@ class Push::FcmTest < ActiveSupport::TestCase
     assert_equal "true", sent.dig("data", "alarm")
   end
 
-  test "on Android an alarm is data-only and high priority, with everything the app shows in data; an ordinary push stays a notification" do
+  test "on Android an alarm is data-only, high priority and kept an hour, with everything the app shows in data; an ordinary push stays a notification" do
     android = give_phone(users(:daniel), platform: "android")
     @replies.push(reply(200, name: "projects/hicoach-test/messages/0:5"), reply(200, name: "projects/hicoach-test/messages/0:6"))
 
@@ -81,7 +81,7 @@ class Push::FcmTest < ActiveSupport::TestCase
                    "data" => { "kind" => "booking_requested", "address" => "/schedule?show=requests", "alarm" => "true",
                                "channel" => "requests", "user" => users(:daniel).id, "title" => "Booking request",
                                "body" => "Marcus Tan asked for a lesson." },
-                   "android" => { "priority" => "high" } }, alarm)
+                   "android" => { "priority" => "high", "ttl" => "3600s" } }, alarm)
     assert_equal({ "title" => "Booking request", "body" => "Marcus Tan asked for a lesson." }, ordinary["notification"])
     assert_equal({ "notification" => { "channel_id" => "requests" } }, ordinary["android"])
     assert_equal "false", ordinary.dig("data", "alarm")

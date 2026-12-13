@@ -388,7 +388,7 @@ At cutover the live server's service account gets the same role as step 1. That 
   weather report), and keeps it in "requests" either way. App: `showPushInBackground`
   (`mobile/lib/core/push/firebase_push_phone.dart`, registered with `FirebaseMessaging.onBackgroundMessage` on
   Android) turns a data-only push into the app's own notice (`localNoticeFor`, `androidDetailsFor`): its channel,
-  `fullScreenIntent`, category alarm, the notification sound. `flutter_local_notifications` (still 22.3.3) is now
+  `fullScreenIntent`, the notification sound. `flutter_local_notifications` (still 22.3.3) is now
   initialised, on Android only; its taps join `PushPhone.taps` and its launch details `opening()`, so piece 4's
   `PushOpening` opens them, from a cold start too. In front nothing shows, as before. 22.3.3 has no
   `canUseFullScreenIntent`, so `MainActivity.kt` answers it on the channel `com.app.hiCoach/alarm`; the button uses
@@ -403,3 +403,15 @@ At cutover the live server's service account gets the same role as step 1. That 
   build can't go to Google Play. The Kotlin was not compiled here (no Android SDK in the session); the first
   Codemagic Android build compiles it. Choices are in the spec under "Slice 8's choices", "As built in slice 8's
   piece 8". Next: piece 9, on Joshua's go-ahead.
+- 13 Dec 2026: piece 8 changed after review, on the same branch. The alarm has no notification category (category
+  alarm went through Do Not Disturb's default "Alarms" exception, and the alarm never overrides the phone's sound
+  settings); Do Not Disturb and silent mode both quiet it, to be seen on a real phone. `showLocalNotice` falls back
+  to a plain notice with the same words when the full-screen one fails, and logs nothing. The notice's id is a
+  31-bit FNV-1a hash of Firebase's `messageId` (the clock without one), so a message handed over twice shows once.
+  The server sends the Android alarm with `android.ttl` `3600s`. Over the lock screen, only the alarm:
+  `LockScreenCover` (`mobile/lib/core/widgets/lock_screen_cover.dart`) reads `overLockScreenProvider`
+  (`mobile/lib/core/push/lock_screen.dart`, `isKeyguardLocked` on the `com.app.hiCoach/alarm` channel) when the app
+  starts and each time it comes to the front, and while the phone is locked hides the app behind a cover with
+  "Unlock"; the pop-up shows above it. Snooze and Close work as they are; an answer, or the cover's button, first
+  calls `unlock` (`requestDismissKeyguard`) and goes on only once it succeeds. What the coach picks in the phone's
+  full-screen setting reaches the server when the app comes back to the front (AppFrame's `tell`), now tested.

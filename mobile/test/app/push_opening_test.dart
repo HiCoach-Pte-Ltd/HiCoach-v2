@@ -628,6 +628,24 @@ void main() {
       expect(_at(app), Routes.scheduleRequests);
     });
 
+    testPhone("a tapped notice for another login opens Home only", (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.schedule);
+      await t.pumpAndSettle();
+
+      phone.tap(
+        noticeFromPayload(
+          jsonEncode(
+            localNoticeFor({...data, 'user': 'u2'}, shownByPhone: false)!.data,
+          ),
+        )!,
+      );
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.home);
+    });
+
     testPhone('opening the app from closed (a tap, or full-screen over the '
         'lock screen) opens the requests once', (t) async {
       final phone = FakePushPhone(asked: true, openedBy: tapped());

@@ -13,9 +13,12 @@ module Push
   # An alarm carries the iPhone's time-sensitive interruption level. On Android it goes as a data-only,
   # high-priority message, with no notification block: the phone shows nothing itself, and the app's
   # background handler shows it as a full-screen notice over the lock screen
-  # (mobile/lib/core/push/firebase_push_phone.dart), from the title and body in data. Every other push
-  # is an ordinary notification, and on Android names its notice channel (Push::Words), which the app
-  # makes at start with the phone's notification sound.
+  # (mobile/lib/core/push/firebase_push_phone.dart), from the title and body in data. It lives an hour
+  # (android.ttl): a phone that was off longer doesn't ring for a stale request, and the next reminder
+  # carries the alarm anyway. No v2 app is live yet, so every v2 build that gets this has the handler;
+  # no older form is sent by app version. Every other push is an ordinary notification, and on Android
+  # names its notice channel (Push::Words), which the app makes at start with the phone's notification
+  # sound.
   #
   # data is what the app reads (mobile/lib/core/push/push_phone.dart, PushNotice): the kind, the
   # address it opens, the alarm, the channel, and the login it is for, so a notice still on a phone
@@ -23,6 +26,8 @@ module Push
   # conversation's id.
   class Fcm
     SCOPE = "https://www.googleapis.com/auth/firebase.messaging".freeze
+    # How long Firebase keeps an Android alarm for a phone that is off (a protobuf Duration).
+    ALARM_TTL = "3600s".freeze
 
     # The server couldn't sign in to Firebase.
     class Unreachable < StandardError; end
@@ -55,7 +60,7 @@ module Push
       data = { kind: message.kind, address: message.address, alarm: message.alarm.to_s, channel: message.channel,
                user: device.user_id }
       if message.alarm && device.platform == "android"
-        return { token: device.token, data: data.merge(title: message.title, body: message.body), android: { priority: "high" } }
+        return { token: device.token, data: data.merge(title: message.title, body: message.body), android: { priority: "high", ttl: ALARM_TTL } }
       end
 
       android = { channel_id: message.channel }

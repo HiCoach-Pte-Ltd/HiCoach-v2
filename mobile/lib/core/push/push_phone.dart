@@ -188,7 +188,9 @@ abstract class PushPhone {
   Future<bool> fullScreenAllowed();
 
   /// Opens the phone's setting for full-screen notices (Android 14 and
-  /// later), and answers once the person comes back.
+  /// later). It only opens the page: what the person chose is read again,
+  /// and told to the server, when the app comes back to the front
+  /// (AppFrame calls `PushDevices.tell` then).
   Future<void> askFullScreen();
 }
 

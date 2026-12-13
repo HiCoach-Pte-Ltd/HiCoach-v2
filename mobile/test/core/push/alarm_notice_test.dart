@@ -22,8 +22,8 @@ Map<String, dynamic> _alarm({String channel = 'requests'}) => {
 };
 
 void main() {
-  test('an alarm becomes a full-screen notice in Requests and alarms, of the '
-      'alarm category, with the notification sound', () {
+  test('an alarm becomes a full-screen notice in Requests and alarms, with '
+      'no category and the notification sound', () {
     final notice = localNoticeFor(_alarm(), shownByPhone: false)!;
     expect(notice.title, 'Booking request');
     expect(
@@ -37,7 +37,10 @@ void main() {
     expect(android.channelId, 'requests');
     expect(android.channelName, 'Requests and alarms');
     expect(android.fullScreenIntent, isTrue);
-    expect(android.category, AndroidNotificationCategory.alarm);
+    // No category: "alarm", "reminder" and "event" go through Do Not
+    // Disturb's exceptions, and the alarm never overrides the phone's sound
+    // settings.
+    expect(android.category, isNull);
     expect(android.importance, Importance.high);
     expect(android.priority, Priority.high);
     // The phone's notification sound, never the alarm sound or the alarm
@@ -85,6 +88,56 @@ void main() {
     final android = androidDetailsFor(notice);
     expect(android.fullScreenIntent, isFalse);
     expect(android.category, isNull);
+  });
+
+  test(
+    'a full-screen notice that fails falls back to a plain one in the same '
+    'channel, with the same id; a fallback that fails too ends quietly',
+    () async {
+      final notice = localNoticeFor(_alarm(), shownByPhone: false)!;
+      final tried = <(int, AndroidNotificationDetails)>[];
+      await showLocalNotice(
+        notice,
+        messageId: '0:1702450000%abc',
+        show: (id, details) async {
+          tried.add((id, details));
+          if (details.fullScreenIntent) throw StateError('no full screen');
+        },
+      );
+      expect(tried, hasLength(2));
+      expect(tried.first.$2.fullScreenIntent, isTrue);
+      expect(tried.last.$2.fullScreenIntent, isFalse);
+      expect(tried.last.$2.channelId, 'requests');
+      expect(tried.last.$1, tried.first.$1);
+
+      var calls = 0;
+      await showLocalNotice(
+        notice,
+        messageId: null,
+        show: (_, _) async {
+          calls++;
+          throw StateError('no notices at all');
+        },
+      );
+      expect(calls, 2);
+    },
+  );
+
+  test("a notice's id comes from Firebase's message id, so a message handed "
+      'over twice shows once; without one, from the clock', () {
+    final now = DateTime.utc(2026, 12, 13, 1);
+    final id = localNoticeId('0:1702450000%abc', now);
+    expect(localNoticeId('0:1702450000%abc', now.add(Duration.zero)), id);
+    expect(localNoticeId('0:1702450000%abc', DateTime.utc(2027)), id);
+    expect(localNoticeId('0:1702450000%abd', now), isNot(id));
+    for (final i in [id, localNoticeId('x' * 300, now)]) {
+      expect(i, inInclusiveRange(0, (1 << 31) - 1));
+    }
+    expect(
+      localNoticeId(null, now),
+      now.millisecondsSinceEpoch.remainder(1 << 31),
+    );
+    expect(localNoticeId('', now), localNoticeId(null, now));
   });
 
   test('tapping the notice, or its opening the app, opens what the push '
