@@ -13,7 +13,7 @@ module Reminders
   # briefed once an evening: the reminders row (kind briefing, record_id the coach profile) keeps the
   # evening's 8 pm, and two runs at once send once (Reminder.claim). A briefing missed while the server
   # slept is made up at the next run before 10 pm, and not after. A coach who turned the briefing off
-  # (coach_profiles.daily_briefing; the setting comes in piece 10) gets none.
+  # (coach_profiles.daily_briefing, PATCH /api/v1/me/notifications) gets none.
   class Briefing
     KIND = "briefing".freeze
     AT = 20

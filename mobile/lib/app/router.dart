@@ -61,6 +61,7 @@ import '../features/packages/package_form_screen.dart';
 import '../features/packages/packages_screen.dart';
 import '../features/packages/send_package_form.dart';
 import '../features/settings/class_rates_screen.dart';
+import '../features/settings/notification_settings_screen.dart';
 import '../features/settings/price_change_screen.dart';
 import '../features/settings/rates_screen.dart';
 import '../features/calendar/calendar_screen.dart';
@@ -161,6 +162,9 @@ abstract final class Routes {
   /// app here for a student, with `?calendar=` saying what happened.
   static const studentCalendar = '/my/account/calendar';
 
+  /// "Notifications", from Account (push).
+  static const studentNotifications = '/my/account/notifications';
+
   /// "Your WhatsApp number": asked right after sign-in from a login that has
   /// none, before anything else.
   static const yourNumber = '/your-number';
@@ -190,6 +194,9 @@ abstract final class Routes {
   /// Settings' Google Calendar. Google sends the coach back here after its
   /// "allow HiCoach" page, with `?calendar=` saying what happened.
   static const settingsCalendar = '/settings/calendar';
+
+  /// "Notifications", from Settings. Open it with `push`.
+  static const settingsNotifications = '/settings/notifications';
   static String priceChange(String sportId) => '/settings/rates/$sportId';
 
   /// The usual rates by group class size, for one of the coach's sports.
@@ -640,6 +647,13 @@ GoRouter buildRouter({
         ),
       ),
       GoRoute(
+        path: Routes.studentNotifications,
+        builder: (_, _) => const NotificationSettingsScreen(
+          side: Side.student,
+          back: Routes.studentAccount,
+        ),
+      ),
+      GoRoute(
         path: '/my/account/holidays/:id/dates',
         builder: (_, state) =>
             StudentHolidayChangeScreen(id: state.pathParameters['id']!),
@@ -677,6 +691,13 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.settingsRates,
         builder: (_, _) => const RatesScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsNotifications,
+        builder: (_, _) => const NotificationSettingsScreen(
+          side: Side.coach,
+          back: Routes.settings,
+        ),
       ),
       GoRoute(
         path: Routes.settingsCalendar,

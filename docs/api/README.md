@@ -281,6 +281,14 @@ The signed-in user. The app calls this on launch to restore a saved session: `20
 
 Sets the signed-in user's WhatsApp number. Body: `{"whatsapp_number": "9123 4567"}`, as the person typed it: 8 digits are taken as a Singapore number; any other number needs its country code (`"+60 12 345 6789"`). Spaces, dashes and brackets are ignored. It is stored as `+` and 8 to 15 digits (`"+6591234567"`). `200` `{"user": {...}}` with the stored number; `422 invalid_number` when it can't be read as a number, with a message to show as it is; `401 unauthorized` without a valid token.
 
+### Notification settings: GET /api/v1/me/notifications, PATCH /api/v1/me/notifications
+
+The app's Notifications screen (slice 8, piece 10; spec, "Slice 8's choices", the settings screen). The only notice anyone can turn off is the coach's daily briefing. What waits on an answer, the student's lesson reminder and the rain notice have no switch, so they aren't here. The screen's words are the app's, as on the notifications question; what the phone allows is read on the phone, not here.
+
+- `GET /api/v1/me/notifications`, for any signed-in login: `200` `{"coach": true, "daily_briefing": true}`. `coach` is true for a login with the `coach` role and a coach profile; `daily_briefing` is whether the 8 pm briefing goes to them (on until they turn it off), `null` when `coach` is false.
+- `PATCH /api/v1/me/notifications` `{"daily_briefing": false}`: turns the briefing off (`true` turns it on again). `200` with the same body as `GET`, and the same answer when it is sent twice. `daily_briefing` must be JSON `true` or `false`, else `422 invalid_daily_briefing` and nothing changes. A login that isn't a coach with a profile gets `403 forbidden`.
+- `401 unauthorized` when signed out.
+
 ### The phone for push notices: POST /api/v1/devices, DELETE /api/v1/devices
 
 A phone belongs to one sign-in (spec, Notifications, "Slice 8's choices"). The app sends its Firebase push token after signing in, again when the token changes, and each time the app comes to the front. Both are for any signed-in login. The token goes in the body, never in the address, because addresses are written to the server's logs; the logs hide the `token` parameter, and no answer repeats it.

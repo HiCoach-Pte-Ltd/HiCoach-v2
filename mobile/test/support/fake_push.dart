@@ -38,6 +38,12 @@ class FakePushPhone implements PushPhone {
     fullScreen = allowsFullScreenWhenAsked;
   }
 
+  /// How many times the app opened the phone's notification settings.
+  int settingsOpens = 0;
+
+  @override
+  Future<void> openNotificationSettings() async => settingsOpens++;
+
   @override
   final String platform;
 
@@ -95,8 +101,16 @@ class FakePushPhone implements PushPhone {
   @override
   Future<void> start() async => starts++;
 
+  /// The phone can't say what it allows (a plugin error).
+  bool permissionFails = false;
+
   @override
-  Future<PhonePermission> permission() async => PhonePermission(
+  Future<PhonePermission> permission() async {
+    if (permissionFails) throw StateError('no answer');
+    return _allows;
+  }
+
+  PhonePermission get _allows => PhonePermission(
     asked: asked,
     notifications: notifications,
     alarm: notifications && fullScreen,

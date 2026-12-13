@@ -264,6 +264,8 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).last,
       );
+      await t.ensureVisible(toStudent);
+      await t.pumpAndSettle();
       await t.tap(toStudent);
       await t.pumpAndSettle();
       expect(pathOf(app), Routes.studentHome);

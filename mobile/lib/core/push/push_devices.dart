@@ -14,6 +14,10 @@ String get appVersion {
   return appBuildNumber == null ? name : '$name ($appBuildNumber)';
 }
 
+/// What this phone allows ([PushDevices.read]): "ios" or "android", and
+/// whether notifications and the coach's alarm can show.
+typedef PhoneNotices = ({String platform, PhonePermission allows});
+
 /// Set once a coach has been asked to allow full-screen notices on this
 /// phone. Android clears it when the app is uninstalled.
 final fullScreenAskedProvider = Provider<TokenStore>(
@@ -156,6 +160,24 @@ class PushDevices {
       // The phone's settings can't be opened: the alarm shows as a heads-up.
     }
     await tell();
+  }
+
+  /// What this phone allows now, for the Notifications screen: the same
+  /// reading [tell] sends the server. Null on a build without push (the
+  /// browser, or a phone build without the Firebase settings).
+  Future<PhoneNotices?> read() async {
+    if (!await _start()) return null;
+    return (platform: _phone.platform, allows: await _phone.permission());
+  }
+
+  /// Opens HiCoach's notification settings on the phone. What the person
+  /// chose there is read again when the app comes back to the front.
+  Future<void> openNotificationSettings() async {
+    try {
+      await _phone.openNotificationSettings();
+    } on Object {
+      // The phone's settings can't be opened: nothing more to do here.
+    }
   }
 
   /// Signing out: removes this phone from the sign-in (best effort), then
