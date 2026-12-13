@@ -1,0 +1,241 @@
+# Slice 8: notifications that reach a closed phone
+
+Plan of 13 Dec 2026. The rules are in the spec, `docs/requirements.md`, under "Notifications (Decided): only
+at critical times." and the notifications check under "The app". Where the spec is silent, this plan chose,
+and each choice is written into that section under "Slice 8's choices", marked "Recommended: Claude's choice,
+13 Dec 2026". Joshua can change any of them.
+
+**Goal:** what HiCoach tells a person reaches their phone even when the app is closed: push for every notice,
+the reminders for things waiting on an answer, the student's lesson reminder, the coach's daily briefing, and
+the coach's alarm over the lock screen. Silent mode is respected.
+
+**How:** the backend sends through Firebase Cloud Messaging's HTTP v1 API, signed in as the service account
+the server already runs as, so no key file exists anywhere. The words of every notice are written on the
+server; the app shows them and opens the screen a notice is about, through the same addresses that open the
+app from a link (slice 7, piece 7).
+
+## What exists today
+
+- **Notices are recorded, not sent.** `Notify.record` (`backend/app/services/notify.rb`) writes a
+  `Notification` row. 59 files call it, for 86 kinds (`Notification::KINDS`). `sent_at` is never set
+  and `channel` is always `in_app`.
+- **Who reads them:**
+  - `Emails::Urgent` and `Emails::UrgentClass` email the person paying, at the moment of recording, for the
+    kinds where a lesson or a class place is lost without them (bank approval, a hold that failed or was lost,
+    unpaid, the waiting list, a month of a class, a package that didn't renew). The email is skipped for
+    someone who pressed "I no longer want to receive reminders".
+  - `Emails::PriceChange` emails one message for all the notices of one price change.
+  - `Rain::Notices.open_for` shows the rain notice as a card over the coach app, through
+    `GET /api/v1/coach/requests`; closing it sets `read_at`. This is the only place `read_at` is used.
+  - `CardHoldsJob` and `ClassPaymentsJob` look for an earlier bank-approval notice so they don't send a second.
+- **Nobody reads the rest.** The coach's alarm-style pop-up (`mobile/lib/features/schedule/requests_alarm.dart`)
+  and the student's "Waiting for you" lists are built from what waits (`Coach::Requests`, `Student::Home`), not
+  from notices. Neither app has a list of notices. The spec says "The student's pages don't show the notice's
+  words yet."
+- **The pop-up** shows everything on the coach's Requests list except disagreements (`CoachRequest.alarms`).
+  It asks the server every minute while the app is open. Snooze is kept on the server
+  (`coach_profiles.requests_snoozed_until`, 30 minutes).
+- **Sign-ins** are rows in `allowlisted_jwts`, 30 days each. Signing out deletes the row; switching an account
+  off and changing a password delete all of a person's rows with `delete_all`, so no Rails callback runs.
+- **The import from v1** (`Import::V1::Quiet`) already refuses to queue a job or make a web request while it
+  runs, so it can't send a push either.
+- **The phone app has no Firebase at all**: no `firebase_core`, no `firebase_messaging`, no Analytics. The
+  config files `google-services.json` and `GoogleService-Info.plist` are in `.gitignore` and must never be
+  committed. Codemagic passes the app's settings with `--dart-define` from its group `hicoach_app_config`
+  (`codemagic.yaml`), and the browser build gets only `API_BASE_URL` (`.github/workflows/staging.yml`).
+  `Runner.entitlements` has Sign in with Apple and Associated Domains, no push.
+- **Firebase itself:** the live app sends push through Firebase, and v2 keeps that Firebase project
+  (`docs/migration/v1-findings.md`). Push tokens are not carried over from v1. The website and the coach app
+  in the browser are on Firebase Hosting in the Google Cloud project `hicoach-app`, where the test site runs.
+- **The test site** (`docs/deploy/staging.md`): Cloud Run service `hicoach-backend-staging` running as
+  `hicoach-staging-run`, with its timed jobs inside the server (`SOLID_QUEUE_IN_PUMA`, `config/recurring.yml`).
+  It switches off after 15 idle minutes, so a timed job runs only while it is awake. An open app keeps it
+  awake, because the app asks every minute. Google Cloud's own login for the server (`googleauth`'s
+  application default credentials) is already used by `MediaStore::Gcs`.
+
+## Pieces
+
+Each piece is one pull request. Where a piece needs a server part and a screen, the server goes first and the
+screen follows on a new branch from `main`. The order is Recommended, for Joshua to change.
+
+1. **The phone a sign-in uses (server).** A table of push devices: the Firebase token, iPhone or Android, the
+   sign-in it belongs to, whether the phone allows notifications and the alarm, the app's version, last seen.
+   `POST /api/v1/devices` records or updates the phone (a token already held by another login moves to this
+   one); `DELETE /api/v1/devices/:token` removes it. The device row points at its `allowlisted_jwts` row with a
+   database-level cascade, so signing out, switching off, a password change and the 30 days running out all
+   remove it, even through `delete_all`. Tests: a stranger can't remove someone else's phone; the same request
+   twice keeps one row; signing out leaves no device.
+2. **Firebase in the app, asking once and telling the server (app).** `firebase_core` and
+   `firebase_messaging`, started only on a phone build that has the Firebase settings (six `--dart-define`
+   values, see "Waiting on Joshua"); the browser build and the tests run without Firebase. After the first
+   sign-in, on the first Home, the app asks once for notifications with one line saying why; it sends the token
+   and the permission to piece 1's endpoint, again when the token changes and each time the app comes to the
+   front. On sign-out it removes the phone and deletes the token on the phone. `aps-environment` goes into
+   `Runner.entitlements`, and `codemagic.yaml` passes the six values. Tested with a stand-in for Firebase.
+3. **Sending (server).** `Push.current` picks the sender, as `MediaStore.current` does:
+   - `Push::Fcm` when `FCM_PROJECT` is set: one HTTP v1 message per phone, signed in with the server's own
+     service account (scope `firebase.messaging`). A token Firebase calls unregistered or invalid is removed;
+     a busy or failing Firebase is tried again with a pause, a few times.
+   - `Push::Recorder` when it isn't (the test site until Joshua's step, and development): it sends nothing
+     and records what would have been sent. Tests use `Push::Fake`.
+   - Every attempt is a row (who, which phone, the kind, the words, the address it opens, and "sent",
+     "recorded only" or "failed" with Firebase's answer), kept 90 days, as `docs/data-retention.md` says
+     for push records (deleting them is slice 15's clean-up job, with the notices).
+   - `Notify.record` queues the push after the notice is saved for good (as the urgent email does). The
+     words and the address for each kind come from one place, `Push::Words`. This piece writes them for what
+     waits on an answer, the urgent kinds and the rain notice; a kind with no words yet isn't pushed, and a
+     test lists those. `lesson_cancelled_account_off` is never pushed: the spec says that notice is in the app
+     only.
+   - A message is marked as an alarm (a coach's request, report or reminder; the briefing) or ordinary. For
+     now both go as ordinary Firebase notifications, with the iPhone's `interruption-level` already set to
+     `time-sensitive` on alarms; piece 8 changes the Android alarm.
+   - The admin panel's student and coach pages get a "Phone notices" section: the person's phones (no token
+     shown, only the platform, the app's version and when last seen) and their last 50 pushes with what each
+     said and what happened to it.
+   - `docs/deploy/staging.md` gets the step for Joshua that lets the test site send (see "Waiting on Joshua"),
+     and `.github/workflows/staging.yml` passes `FCM_PROJECT` from the GitHub variable `STAGING_FCM_PROJECT`.
+4. **Opening a push (app).** With the app in front, no system notice shows: the app reads again what the push
+   is about at once (the requests and the pop-up, the rain card, the chat), instead of waiting for its
+   one-minute check. With the app in the background or closed, tapping the notice opens its address through
+   `web_links.dart` (slice 7, piece 7), switching to the coach or student side first when it belongs to the
+   other. Android's notice channels: "Requests and alarms", "Reminders", "Messages", "Other". All of them play
+   the phone's notification sound, so silent mode silences them.
+5. **Words for every other notice, and chat messages (server).** `Push::Words` for the remaining kinds, on
+   both sides, each in the words the app or hicoach.app already uses for that change where they exist. A new
+   chat message pushes to the other side with the sender's name and the start of the message; the phone shows
+   one notice per chat, the newest. A staff message comes from "HiCoach". The app ignores a chat push while
+   that chat is open on screen. After this piece every kind but one has words, and the test from piece 3
+   checks that.
+6. **The reminder schedule (server).** A job every minute works out what is due, from what waits now (not from
+   notices), so a request answered a second ago is never reminded:
+   - For the coach: everything the pop-up lists (bookings, weekly requests, students' requests to move,
+     weather reports, no-show reports, lost holds, late class cancellations). For the student: lesson links
+     and the coach's requests to move a lesson. Disagreements get none, as the spec keeps them out of the
+     pop-up.
+   - The spec's times: every 4 hours, between 8 am and 10 pm; 24 hours and 3 hours before the lesson; every
+     30 minutes in the last 3 hours, at any hour; every 10 minutes for a weather report until the coach answers
+     or the lesson ends.
+   - One push per person per run: "3 requests are waiting for your answer", naming the soonest.
+   - A coach's snooze holds their reminders and alarm for its 30 minutes, on every device.
+   - A run the server missed while asleep (the test site) is made up at its next run if it is still before
+     the next reminder and the lesson.
+   - The admin panel's "Phone notices" shows each waiting thing's next reminder time.
+7. **The student's lesson reminder and the coach's daily briefing (server).**
+   - The lesson reminder: an ordinary notice a day before free cancelling ends (2 days before a lesson with a
+     1-day window), to everyone who can cancel it, for lessons and group class places. "Your lesson with
+     Daniel is on Sat 19 Dec, 9:00 am. If you can't make it, cancel in the app by Fri 18 Dec, 9:00 am."
+   - The briefing: at 8 pm, an alarm to each coach with a lesson or class tomorrow: "Tomorrow: 4 lessons, the
+     first at 7:00 am". `GET /api/v1/coach/briefing` gives tomorrow's list for the screen. It is on unless the
+     coach turns it off (piece 10).
+   - Both run from the same every-minute job, and both are made up after a sleeping server as in piece 6 (the
+     briefing until 10 pm).
+8. **The alarm when the app is closed (app, with one server change).**
+   - Android: alarm pushes become data-only, high-priority messages, and the app's background handler shows a
+     notice with a full-screen intent (`flutter_local_notifications`), so the pop-up opens over the lock screen
+     as the phone's own alarm does. On Android 14 and later the coach is asked once to allow full-screen
+     notices, with a button to the phone's setting; without it the notice still shows, as a heads-up. The
+     sound is the notification sound, never the alarm sound, so silent mode silences it.
+   - iPhone: time-sensitive notices, with `com.apple.developer.usernotifications.time-sensitive` in
+     `Runner.entitlements`. They get through Focus when the coach allows it, and follow the silent switch.
+     Tapping opens the pop-up.
+   - Not AlarmKit and not Apple's critical alerts: both ring through silent mode, which Joshua ruled out on
+     11 Dec 2026.
+   - Between 10 pm and 8 am a new request's first notice comes without the alarm, unless the lesson starts
+     within 3 hours.
+9. **The briefing screen (app).** The briefing opens as an alarm-style screen over the lock screen (Android)
+   or from the notice (iPhone): tomorrow's lessons and classes from piece 7's endpoint, each with its time,
+   student or class and place, dismissed with a swipe. Without a connection it shows the notice's own line.
+10. **Notification settings (server, then app).** The server keeps the coach's briefing switch
+    (`GET` and `PATCH /api/v1/me/notifications`). The screen, from the coach's "Your profile and settings" and
+    the student's Account tab: whether this phone shows notifications, with a button to the phone's settings
+    when it doesn't; for a coach, whether the alarm can show (full-screen on Android, time-sensitive on iPhone)
+    and the "Daily briefing at 8 pm" switch. A line says that notices about things waiting on an answer can't be
+    turned off. In the browser the screen says notices come through the phone app.
+11. **People with the app leave the urgent emails (server).** An urgent email is skipped when the push of the
+    same notice reached at least one of the person's phones: Firebase took it, and that phone last said it
+    allows notifications. Otherwise the email goes as today. The check runs after the push, so the email waits
+    for it. Price emails keep going to everyone, since the spec says they come "on top of the notice in the app".
+12. **The list of notices (server, then app).** `GET /api/v1/notifications`: a person's notices from the last
+    90 days, newest first, each with its words and address, and marking them read. In both apps, a bell on Home
+    with the number unread opens the list; a row opens its screen. `docs/data-retention.md` already expects
+    this list ("Only recent ones are shown").
+
+## Rules for every piece
+
+- Every change comes with tests. A test never reaches Firebase: it uses `Push::Fake` or the app's stand-in.
+- The app works out no words, money, credit or deadline. Every notice's words and its address come from the
+  server.
+- An endpoint that records or removes something can be sent twice by a phone with a bad connection, and is
+  tested with the same request twice.
+- Endpoints answer only for the signed-in login; a stranger's device or notice is `404 not_found`.
+- No key, token or config file goes into the repo. The server signs in to Firebase as its Cloud Run service
+  account; the app's Firebase settings come from Codemagic. A push token is never shown on a screen or in a log.
+- Nothing in this slice runs during the v1 import (`Import::V1::Quiet` already stops it).
+- Screens follow `docs/brand.md` and the anti-slop rules (`.claude/skills/antislop`): tap targets of 44 to
+  48px, Semantics labels, text scaling and the reduce-motion setting. A notice's words follow the brand's copy
+  rules ("lesson", not "class" or "session", for a booked hour).
+- `docs/api/README.md` gets each new endpoint in the same pull request.
+
+## What can be tried where
+
+| Where | What it can show |
+| --- | --- |
+| The test site, through the API and the admin panel | Pieces 1, 3, 5, 6, 7, 10 and 11's server parts. Register a made-up phone for Lisa or Daniel through the API; book, decline, report weather; then read "Phone notices" in the admin panel: what would be sent, to which phone, when the next reminder is due. Before Joshua's Firebase step everything there is "recorded only". After it, a made-up token comes back "failed: unregistered" and is removed, which proves the server reaches Firebase |
+| The test site, timed parts | Reminders, the lesson reminder and the 8 pm briefing run only while the test backend is awake. Keep the app open in a browser (it asks every minute) around the time to watch them, or read the made-up run after it wakes |
+| The coach app in a browser (coach.hicoach.app) | The settings screen's browser state, the list of notices (piece 12), the bell's number. No push: the web app sends none |
+| A real phone (the Codemagic test build, already on Joshua's list) | Everything else: asking for permission, the token reaching the server, a push arriving with the app closed, tapping it, Android's full-screen alarm over the lock screen, the iPhone's time-sensitive notice through Focus, silent mode, the briefing screen, a chat push |
+
+## Costs
+
+Firebase Cloud Messaging is free. So is Apple's push service, which comes with the Apple Developer membership
+HiCoach already pays. The Play Console declaration is free. Nothing here needs a new paid Google Cloud service:
+the sender runs inside the existing server and worker, and the every-minute job joins the ones already running.
+The test backend is not kept awake for the timed parts; doing that would cost about US$60 a month, so it is not
+in this plan. Each Codemagic test build uses part of the plan's 500 free macOS minutes a month. Nothing in this
+plan costs money.
+
+## Waiting on Joshua
+
+None of these block building: every piece is built and tested with the stand-ins, and its server part can be
+tried on the test site as "recorded only". They block push reaching a real phone.
+
+1. **The test site may send through Firebase** (needed to see piece 3 reach Firebase): in Cloud Shell, turn on
+   the Firebase Cloud Messaging API and give `hicoach-staging-run` the role "Firebase Cloud Messaging API
+   Admin" in the Firebase project the live app uses, then the GitHub variable `STAGING_FCM_PROJECT`. Piece 3
+   writes the exact block into `docs/deploy/staging.md`. No key is made or copied.
+2. **The Firebase settings for Codemagic** (needed for any push on a test build, from piece 2): six values from
+   the Firebase console (Project settings, Your apps, the Android and the iPhone app `com.app.hiCoach`) into the
+   Codemagic group `hicoach_app_config`: `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID`,
+   `FIREBASE_ANDROID_API_KEY`, `FIREBASE_ANDROID_APP_ID`, `FIREBASE_IOS_API_KEY`, `FIREBASE_IOS_APP_ID`.
+   Piece 2 writes this into the header of `codemagic.yaml`.
+3. **An APNs key in Firebase** (needed for push to iPhones): Firebase console, Project settings, Cloud
+   Messaging, Apple app configuration. If the live app has a key there already, nothing to do. If it has a
+   certificate, add a key (made in the Apple developer account, a `.p8` file uploaded straight to Firebase and
+   never stored anywhere else): a key works for TestFlight and the App Store alike and doesn't run out.
+4. **Push and time-sensitive notices on the App ID** (before Codemagic's first iOS build after piece 2): in
+   the Apple developer account, turn on "Push Notifications" (probably on already for the live app) and "Time
+   Sensitive Notifications" for `com.app.hiCoach`, so Codemagic's signing profile carries them. Without them
+   the build's signing fails.
+5. **Google Play's full-screen notice declaration** (before an Android build with piece 8 goes to Google Play,
+   internal testing included): Play Console asks apps that use full-screen notices to declare why. HiCoach
+   isn't a calling or alarm app, so on Android 14 and later the permission starts off and the app asks the
+   coach to switch it on, as the spec's check says.
+6. **The Codemagic test build** on a real iPhone and Android phone (already on the list), then: allow
+   notifications, have Daniel get a booking request with the app closed, with the sound on and on silent.
+
+At cutover the live server's service account gets the same role as step 1. That goes in the cutover's plan.
+
+## Not in this plan
+
+- "Add your card to keep your lesson" for cards that didn't move from v1 (the move from v1, 9.11). It is built
+  in slice 15 on this slice's push and the urgent email (see the spec's choice for it).
+- A notice when a saved card's permission ends. The spec says the student isn't told "yet", and nothing settles
+  when they are.
+- Crash reports, Firebase Analytics and the "Update required" screen ("The app itself" in the roadmap).
+- Browser notifications: the spec rules them out.
+- Deleting notices and push records after 90 days: the clean-up jobs in `docs/data-retention.md` are slice 15's.
+
+## Progress
+
+- 13 Dec 2026: this plan written, with its choices in the spec and the roadmap. Next: piece 1, the server part
+  of recording a phone, on Joshua's go-ahead.
