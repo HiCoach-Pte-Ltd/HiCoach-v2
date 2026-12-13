@@ -265,6 +265,8 @@ coach and "Lisa" the sample parent, as on the test site.
    - `website/public/privacy.html`. Tests: the website's checks (`website/test_site.py`). For the lawyer to
      check, with the Google section.
    - Try: the website's preview build at phone and computer width.
+   - Not merged without Joshua: it is legal wording, and a merge to `main` that touches `website/**` publishes
+     hicoach.app at once. The pull request is opened as a draft for the lawyer and merged only on Joshua's word.
 
 After piece 8: the hand-over (`docs/handover/`), and the roadmap's lines for slice 9.
 
