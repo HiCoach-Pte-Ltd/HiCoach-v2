@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/calendar/phone_calendar.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
@@ -21,6 +22,7 @@ import '../places/place_models.dart';
 import 'booking_custom.dart';
 import 'booking_details.dart';
 import 'booking_models.dart';
+import 'calendar_offer_card.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
 
@@ -469,11 +471,19 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
         SnackBar(content: Text([sent.notice, ?sent.approve?.line].join('\n'))),
       );
     if (sent.approve case final approve?) _open(approve.webUrl);
-    router.go(Routes.studentLessons);
-    if (sent.lessonId case final id?) router.push(Routes.studentLesson(id));
-    if (sent.weeklyRequestId case final id?) {
-      router.push(Routes.studentWeeklyRequest(id));
+    final landsOn = switch (sent) {
+      BookingSent(lessonId: final id?) => Routes.studentLesson(id),
+      BookingSent(weeklyRequestId: final id?) => Routes.studentWeeklyRequest(
+        id,
+      ),
+      _ => Routes.studentLessons,
+    };
+    final iphone = ref.read(phoneCalendarProvider).available;
+    if (sent.calendarOffer?.wordsFor(iphone: iphone) case final words?) {
+      ref.read(calendarOfferAfterBookingProvider.notifier).hold(landsOn, words);
     }
+    router.go(Routes.studentLessons);
+    if (landsOn != Routes.studentLessons) router.push(landsOn);
   }
 
   void _open(String url) {

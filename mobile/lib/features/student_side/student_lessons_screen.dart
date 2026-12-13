@@ -12,6 +12,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/segmented_control.dart';
 import 'agenda_card.dart';
+import 'calendar_offer_card.dart';
 import 'student_models.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
@@ -25,18 +26,23 @@ const _listPadding = EdgeInsets.fromLTRB(
 
 /// The student's lessons (design/student, Lessons and Lessons-history): what
 /// is coming up, and what has been.
-class StudentLessonsScreen extends StatefulWidget {
+class StudentLessonsScreen extends ConsumerStatefulWidget {
   const StudentLessonsScreen({super.key, this.history = false});
 
   /// Opens on History (hicoach.app/home/history's link).
   final bool history;
 
   @override
-  State<StudentLessonsScreen> createState() => _StudentLessonsScreenState();
+  ConsumerState<StudentLessonsScreen> createState() =>
+      _StudentLessonsScreenState();
 }
 
-class _StudentLessonsScreenState extends State<StudentLessonsScreen> {
+class _StudentLessonsScreenState extends ConsumerState<StudentLessonsScreen>
+    with TakesCalendarOffer {
   late int _shown = widget.history ? 1 : 0;
+
+  @override
+  String get offerAt => Routes.studentLessons;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -76,7 +82,19 @@ class _StudentLessonsScreenState extends State<StudentLessonsScreen> {
               ],
             ),
           ),
-          Expanded(child: _shown == 0 ? const _ComingUp() : const _History()),
+          Expanded(
+            child: _shown == 0
+                ? _ComingUp(
+                    offer: switch (calendarOffer) {
+                      final words? => CalendarOfferCard(
+                        words,
+                        onPressed: openCalendar,
+                      ),
+                      null => null,
+                    },
+                  )
+                : const _History(),
+          ),
         ],
       ),
     ),
@@ -86,7 +104,10 @@ class _StudentLessonsScreenState extends State<StudentLessonsScreen> {
 
 /// What needs an answer first, then everything else by date.
 class _ComingUp extends ConsumerWidget {
-  const _ComingUp();
+  const _ComingUp({this.offer});
+
+  /// The card after a first booking, above the lessons.
+  final Widget? offer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -136,7 +157,13 @@ class _ComingUp extends ConsumerWidget {
     return StudentList(
       onRefresh: () => ref.refresh(comingUpProvider.future),
       padding: _listPadding,
-      children: children,
+      children: [
+        if (offer case final offer?) ...[
+          offer,
+          const SizedBox(height: HiCoachShape.space24),
+        ],
+        ...children,
+      ],
     );
   }
 }

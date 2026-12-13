@@ -135,7 +135,9 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
   test "a first booking with nothing connected carries the calendar card: Google's words while Google is on" do
     headers = tom_headers
     with_google_calendar do
-      assert_equal GOOGLE_OFFER.merge("iphone" => IPHONE_OFFER), send_it({ times: [ SUNDAY ] }, headers: headers)["calendar_offer"]
+      body = send_it({ times: [ SUNDAY ] }, headers: headers)
+      assert_matches_example "student_booking_sent_first.json", body
+      assert_equal GOOGLE_OFFER.merge("iphone" => IPHONE_OFFER), body["calendar_offer"]
     end
   end
 

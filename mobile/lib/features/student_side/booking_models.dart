@@ -401,6 +401,10 @@ class BookingSent {
           webUrl: jsonString(a, 'web_url'),
         ),
         null => null,
+      },
+      calendarOffer = switch (jsonOptMap(j, 'calendar_offer')) {
+        final o? => CalendarOffer.fromJson(o),
+        null => null,
       };
 
   /// "Daniel has your request. You'll be told when Daniel answers."
@@ -415,4 +419,32 @@ class BookingSent {
 
   /// The bank wants to approve the hold: hicoach.app's page for it.
   final ({String line, String webUrl})? approve;
+
+  /// The card after a person's first booking; null when it isn't offered.
+  final CalendarOffer? calendarOffer;
+}
+
+/// A calendar card's words: its title, its line and its button.
+typedef CalendarOfferWords = ({String title, String line, String buttonLabel});
+
+CalendarOfferWords _offerWords(Map<String, dynamic> j) => (
+  title: jsonString(j, 'title'),
+  line: jsonString(j, 'line'),
+  buttonLabel: jsonString(j, 'button_label'),
+);
+
+/// `calendar_offer`: hicoach.app's card words while Google Calendar can be
+/// connected, and the iPhone's always.
+class CalendarOffer {
+  CalendarOffer.fromJson(Map<String, dynamic> j)
+    : google = jsonBool(j, 'google') ? _offerWords(j) : null,
+      iphone = _offerWords(jsonMap(j, 'iphone'));
+
+  /// Null while Google Calendar can't be connected.
+  final CalendarOfferWords? google;
+  final CalendarOfferWords iphone;
+
+  /// The words to show: the iPhone's on an iPhone, else Google's, else none.
+  CalendarOfferWords? wordsFor({required bool iphone}) =>
+      iphone ? this.iphone : google;
 }

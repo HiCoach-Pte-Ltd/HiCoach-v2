@@ -15,6 +15,7 @@ import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../places/open_in_maps.dart';
+import 'calendar_offer_card.dart';
 import 'student_cancel_sheet.dart';
 import 'student_models.dart';
 import 'student_page.dart';
@@ -48,7 +49,13 @@ class StudentLessonScreen extends ConsumerStatefulWidget {
       _StudentLessonScreenState();
 }
 
-class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
+class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
+    with TakesCalendarOffer {
+  @override
+  String get offerAt => widget.weeklyRequest
+      ? Routes.studentWeeklyRequest(widget.id)
+      : Routes.studentLesson(widget.id);
+
   /// A change is on its way: every button that writes is off until it lands,
   /// so a double tap sends once.
   bool _sending = false;
@@ -142,6 +149,8 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
               ),
             ]
           : [
+              if (calendarOffer case final words?)
+                CalendarOfferCard(words, onPressed: openCalendar),
               if (lesson.notice case final notice?) _Notice(notice),
               if (refusal != null && !shownAt.contains(refusal.at))
                 StudentRefusal(refusal.message),
