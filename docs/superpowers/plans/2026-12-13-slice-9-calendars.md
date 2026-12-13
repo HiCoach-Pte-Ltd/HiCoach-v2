@@ -625,3 +625,13 @@ cutover's plan.
   screen is open (also under a screen pushed on top and popped again), goes when the screen is closed or the button
   (the app's calendar screen) is tapped, and is never kept. Where it sits and how it goes are
   Claude's choices, in the spec and the roadmap. Browser build at 390 not checked against a local server.
+- Piece 7b merged 13 Dec 2026 (#394); in the browser at coach.hicoach.app, Lisa's Lessons, Account and calendar
+  screen were as before, with no card (she has booked before) and no new errors; a real first booking and the
+  iPhone not run.
+- Piece 8 drafted. Draft pull request #395 for the lawyer; not merged without Joshua (a merge to main publishes
+  hicoach.app). `website/build.py` (and the built `privacy.html`): the Calendar line names both calendars, and a
+  new "Apple Calendar" section follows "Google Calendar". Two words go beyond choice 17, from choices 9 and 10:
+  if the app can't take the HiCoach calendar off the iPhone at once (for example, calendar access was taken away),
+  it does so the next time it can. The website's checks pass; the page was not rendered at 390 and 1280 wide (no
+  browser on the machine): not run.
+- Hand-over: docs/handover/2026-12-14-slice-9-handover.md
