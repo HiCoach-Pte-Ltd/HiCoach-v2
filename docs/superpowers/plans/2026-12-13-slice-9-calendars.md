@@ -433,7 +433,7 @@ For Joshua; nothing here is changed by this plan.
   now, the iPhone's after this slice) have no row. The policy is approved, so it is not edited here; the closest row
   says calendar data goes when the account closes or the calendar is disconnected.
 - **"Onboarding prompts them to connect one in a step or two" (Decided).** hicoach.app does it with the card after a
-  first booking; the app doesn't yet (piece 7). Not a clash, a gap.
+  first booking, and the app does too since piece 7 (7a, 7b). Not a clash; the gap is closed.
 
 ## Waiting on Joshua
 
@@ -621,6 +621,7 @@ cutover's plan.
   else Google's while `google` is true, else none). The booking screen hands the words to
   `calendarOfferAfterBookingProvider` (`calendar_offer_card.dart`), a one-shot holder that waits for the address
   the booking lands on: the lesson's page, the weekly request's page, or Lessons with several lessons. That screen
-  (`TakesCalendarOffer`) takes the words into its own state and empties the holder, so the card goes when she leaves
-  the screen or taps the button (the app's calendar screen) and is never kept. Where it sits and how it goes are
+  (`TakesCalendarOffer`) takes the words into its own state and empties the holder, so the card stays while that
+  screen is open (also under a screen pushed on top and popped again), goes when the screen is closed or the button
+  (the app's calendar screen) is tapped, and is never kept. Where it sits and how it goes are
   Claude's choices, in the spec and the roadmap. Browser build at 390 not checked against a local server.

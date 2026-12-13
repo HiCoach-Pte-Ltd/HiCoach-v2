@@ -915,7 +915,7 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - The app's booking answer carries `calendar_offer` on a person's first booking while no calendar is connected: Google's words while Google Calendar can be connected, and the iPhone's ("Add your lessons to your calendar") always. The iPhone's button says "Choose a calendar" (Claude's choice; the spec words only the title). hicoach.app's card is as before.
 - 13 Dec: the card after a first booking, in the app (slice 9, piece 7b; spec, "Slice 9's choices", choice 15):
   - The card sits at the top of the screen the booking lands on: the lesson's page, the weekly request's page, or Lessons (above "Coming up") when several lessons were asked for. It is a white box like "Your request to move", with the server's title, line and one green button.
-  - It shows once: it is gone when the person leaves that screen or taps the button, which opens the app's calendar screen; coming back, it isn't there. Nothing is kept on the phone, so it never comes back, as on hicoach.app.
+  - It shows once: it stays while that screen is open, also when another screen is opened on top and closed again (Lessons, a lesson, Back), and it is gone when that screen is closed or the button is tapped, which opens the app's calendar screen; coming back, it isn't there. Nothing is kept on the phone, so it never comes back, as on hicoach.app.
   - On Lessons it is on "Coming up" only, not on History.
 
 ### Not tried for real yet

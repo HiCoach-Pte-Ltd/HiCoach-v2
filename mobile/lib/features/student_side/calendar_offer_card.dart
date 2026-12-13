@@ -37,7 +37,9 @@ class CalendarOfferAfterBooking extends Notifier<WaitingCalendarOffer?> {
 
 /// A screen a booking can land on: [calendarOffer] is the card waiting for
 /// [offerAt] when the screen opened (or while it stayed open under the
-/// booking), until the person leaves the screen or taps its button.
+/// booking). It stays while the screen is open, also under a screen pushed
+/// on top and popped again, and goes when the screen is closed or its button
+/// is tapped.
 mixin TakesCalendarOffer<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   String get offerAt;
 

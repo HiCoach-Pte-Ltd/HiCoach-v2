@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/calendar/phone_calendar.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
 import 'package:hi_coach/features/student_side/booking_models.dart';
+import 'package:hi_coach/features/student_side/calendar_offer_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -309,6 +311,50 @@ void main() {
     BookingScreen.fromJson(_example('booking'));
     BookingDetails.fromJson(_example('booking_details'));
     expect(BookingSent.fromJson(_example('booking_sent')).lessonId, _lessonId);
+    expect(
+      BookingSent.fromJson(_example('booking_sent')).calendarOffer,
+      isNull,
+    );
+  });
+
+  group('CalendarOffer', () {
+    final first =
+        _example('booking_sent_first')['calendar_offer']
+            as Map<String, dynamic>;
+    const google = (
+      title: 'Add your lessons to Google Calendar',
+      line:
+          "Your lessons go into a calendar called HiCoach, and the booking "
+          "page shows when you're busy.",
+      buttonLabel: 'Connect Google Calendar',
+    );
+    final iphone = (
+      title: 'Add your lessons to your calendar',
+      line: google.line,
+      buttonLabel: 'Choose a calendar',
+    );
+
+    test('the first booking example: Google on, both sets of words', () {
+      final offer = BookingSent.fromJson(_example('booking_sent_first'))
+          .calendarOffer!;
+      expect(offer.google, google);
+      expect(offer.iphone, iphone);
+      expect(offer.wordsFor(iphone: true), iphone);
+      expect(offer.wordsFor(iphone: false), google);
+    });
+
+    test("Google off: no Google words; the iPhone's, or none", () {
+      final offer = CalendarOffer.fromJson({
+        ...first,
+        'google': false,
+        'title': null,
+        'line': null,
+        'button_label': null,
+      });
+      expect(offer.google, isNull);
+      expect(offer.wordsFor(iphone: true), iphone);
+      expect(offer.wordsFor(iphone: false), isNull);
+    });
   });
 
   group('The times', () {
@@ -1417,6 +1463,67 @@ void main() {
       expect(_path(app), Routes.studentLessons);
       expect(card, findsNothing);
       await _noticeGone(t);
+    });
+
+    testPhone('several lessons: a lesson opened from Lessons and closed again '
+        'leaves the card on Lessons; after the button it is gone', (t) async {
+      final app = await firstBooking(
+        t,
+        calendarOffer: offer(),
+        sent: _sent(several: true),
+      );
+      expect(card, findsOneWidget);
+      await _tapText(t, "Chloe's backhand with Daniel");
+      expect(_path(app), startsWith('/my/lessons/'));
+      expect(card, findsNothing);
+      await _tap(t, find.byTooltip('Back'));
+      expect(_path(app), Routes.studentLessons);
+      expect(card, findsOneWidget);
+      await _tap(t, find.widgetWithText(FilledButton, connect));
+      expect(_path(app), Routes.studentCalendar);
+      await _tap(t, find.byTooltip('Back'));
+      expect(_path(app), Routes.studentLessons);
+      expect(card, findsNothing);
+      await _noticeGone(t);
+    });
+
+    testPhone('a card still waiting is dropped when another person signs in', (
+      t,
+    ) async {
+      final app = _app(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('POST', '/api/v1/sessions') => jsonReply(201, {
+            'token': 'tom-token',
+            'user': {
+              ...userJson(sides: ['student']),
+              'id': 'u2',
+              'name': 'Tom Lee',
+            },
+          }),
+          ('DELETE', '/api/v1/session') => ResponseBody.fromString('', 204),
+          _ => null,
+        },
+      );
+      await app.pump(t);
+      final iphoneWords = CalendarOffer.fromJson(offer()).iphone;
+      app.container
+          .read(calendarOfferAfterBookingProvider.notifier)
+          .hold(Routes.studentLessons, iphoneWords);
+      final session = app.container.read(sessionControllerProvider.notifier);
+      unawaited(session.signOut());
+      await t.pumpAndSettle();
+      unawaited(session.signInWithEmail('tom@example.com', 'a password'));
+      await t.pumpAndSettle();
+      expect(app.container.read(calendarOfferAfterBookingProvider), isNull);
+      final router = app.container.read(routerProvider);
+      router.go(Routes.studentLessons);
+      await t.pumpAndSettle();
+      expect(find.text('Coming up'), findsOneWidget);
+      expect(card, findsNothing);
+      router.push(Routes.studentLesson(_lessonId));
+      await t.pumpAndSettle();
+      expect(find.text('Place'), findsOneWidget);
+      expect(card, findsNothing);
     });
 
     testPhone('a 48px button with its label, and 2x text fits', (t) async {
