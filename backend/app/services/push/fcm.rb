@@ -49,7 +49,7 @@ module Push
         apns: { payload: { aps: aps } } }
     end
 
-    # 200 is sent. A phone Firebase no longer knows (UNREGISTERED, 404, or a token it calls invalid) is
+    # 200 is sent. A phone Firebase no longer knows (UNREGISTERED, or a token it calls invalid) is
     # gone. Busy or failing (429, 5xx) is tried again. Anything else failed, and isn't tried again.
     # Firebase's answer is kept without the token.
     def read(response, token)
@@ -59,6 +59,7 @@ module Push
       rescue JSON::ParserError
         {}
       end
+      json = {} unless json.is_a?(Hash)
       return Result.sent(json["name"]) if status.between?(200, 299)
 
       error = json["error"].is_a?(Hash) ? json["error"] : {}
@@ -72,7 +73,8 @@ module Push
     def error_code(error) = details(error).filter_map { _1["errorCode"] }.first
 
     def gone?(status, code, error)
-      return true if status == 404 || code == "UNREGISTERED"
+      # A bare 404 (a wrong project, the API switched off) says nothing about the phone: it stays.
+      return true if code == "UNREGISTERED"
       return false unless status == 400
 
       details(error).any? { |detail| Array(detail["fieldViolations"]).any? { _1.is_a?(Hash) && _1["field"] == "message.token" } } ||

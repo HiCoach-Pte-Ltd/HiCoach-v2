@@ -84,6 +84,16 @@ class Push::FcmTest < ActiveSupport::TestCase
     assert_equal [ "failed", true, false ], [ second.outcome, second.gone, second.again ]
   end
 
+  test "a wrong project or a switched-off API (a bare 404), or an answer that isn't an object, keeps the phone" do
+    @replies.push(reply(404, fcm_error(404, "NOT_FOUND", "Requested entity was not found.")), reply(502, []))
+
+    missing = @fcm.deliver(@phone, push_message(alarm: false))
+    odd = @fcm.deliver(@phone, push_message(alarm: false))
+
+    assert_equal [ "failed", false, false ], [ missing.outcome, missing.gone, missing.again ]
+    assert_equal [ "failed", false, true ], [ odd.outcome, odd.gone, odd.again ]
+  end
+
   test "a message Firebase refuses for another reason keeps the phone and isn't tried again" do
     @replies.push(reply(400, fcm_error(400, "INVALID_ARGUMENT", "Invalid value at 'message.data'",
                                        [ { "@type" => "type.googleapis.com/google.rpc.BadRequest",
