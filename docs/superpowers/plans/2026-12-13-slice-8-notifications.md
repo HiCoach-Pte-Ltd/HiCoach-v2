@@ -465,8 +465,8 @@ At cutover the live server's service account gets the same role as step 1. That 
   phone that `Push.phones` would push to gets an `UrgentEmailJob` `Emails::Urgent::PUSH_WAIT` (5 minutes) later instead
   of the email, and someone with none is emailed at once, as before. The job (ids only, past the query cache) reads the
   stop link again, then leaves the email out when `Push.reached?`: a `push_messages` row of that notice with outcome
-  `sent` on a phone that still says `allows_notifications`. "recorded only", "failed" and a phone signed out since
-  don't count. 5 minutes covers `PushJob`'s 4 tries; a push still queued after that means the email goes too, never
+  `sent` on a phone that is still one of `Push.phones` (allows notifications, sign-in not run out). "recorded only",
+  "failed" and a phone signed out since don't count. A fault before the claim is tried again (3 tries). 5 minutes covers `PushJob`'s 4 tries; a push still queued after that means the email goes too, never
   that it is lost (a `shortcut:` comment). Sending claims `notifications.emailed_at` and leaving out claims the new
   `notifications.email_skipped_at`, each only while both are empty, so a job run twice sends one email at most. It
   covers the 13 urgent kinds (`Emails::Urgent::KINDS`, `UrgentClass::KINDS`, `PACKAGE_KINDS`); price emails and the

@@ -127,6 +127,108 @@ class EmailsUrgentAfterPushTest < ActiveSupport::TestCase
     end
   end
 
+  # The email's job, once its wait is over, for a notice whose pushes went (or not) before.
+  def wait_and_email
+    travel Emails::Urgent::PUSH_WAIT
+    perform_enqueued_jobs(only: UrgentEmailJob)
+  end
+
+  test "a sign-in that runs out during the wait: the email goes" do
+    give_phone(marcus, exp: 3.minutes.from_now)
+    with_push do |fake|
+      unpaid
+      perform_enqueued_jobs(only: PushJob)
+      wait_and_email
+
+      assert_equal 1, fake.sent.size
+      assert_enqueued_emails 1
+    end
+  end
+
+  test "no push sent yet when the wait is over, as with a queue that is behind: the email goes" do
+    give_phone(marcus)
+    with_push do |fake|
+      unpaid
+      wait_and_email
+
+      assert_empty fake.sent
+      assert_enqueued_emails 1
+    end
+  end
+
+  test "a phone signed out after the push, so it is gone: the email goes" do
+    phone = give_phone(marcus)
+    with_push do
+      unpaid
+      perform_enqueued_jobs(only: PushJob)
+      phone.allowlisted_jwt.destroy!
+      wait_and_email
+
+      assert_not PushDevice.exists?(phone.id)
+      assert_enqueued_emails 1
+    end
+  end
+
+  test "an account switched off during the wait: the email goes, as before" do
+    give_phone(marcus)
+    with_push do
+      unpaid
+      perform_enqueued_jobs(only: PushJob)
+      Admin::AccountSwitches.off(marcus, reason: "Asked to be shut out", by: users(:nina), now: Time.current)
+      wait_and_email
+
+      assert_enqueued_emails 1
+    end
+  end
+
+  test "a notice whose push has no words, so nothing was pushed: the email goes" do
+    give_phone(marcus)
+    with_push do |fake|
+      unpaid
+      Push::Words.stub(:for, nil) { perform_enqueued_jobs(only: PushJob) }
+      wait_and_email
+
+      assert_empty fake.sent
+      assert_equal 0, PushMessage.count
+      assert_enqueued_emails 1
+    end
+  end
+
+  test "the job for a notice already emailed at once sends no second email" do
+    with_push do
+      notice = nil
+      assert_enqueued_emails(1) { notice = unpaid }
+      assert_no_enqueued_emails { UrgentEmailJob.perform_now(notice.id) }
+    end
+  end
+
+  test "a fault before the claim is tried again, and the next try sends the email" do
+    give_phone(marcus)
+    with_push do
+      notice = unpaid
+      Push.stub(:reached?, ->(*) { raise ActiveRecord::ConnectionNotEstablished }) do
+        assert_enqueued_with(job: UrgentEmailJob, args: [ notice.id ]) { UrgentEmailJob.perform_now(notice.id) }
+      end
+      assert_no_enqueued_emails
+      assert_nil notice.reload.emailed_at
+
+      assert_enqueued_emails(1) { perform_enqueued_jobs(only: UrgentEmailJob) }
+    end
+  end
+
+  test "a fault after the claim is tried again, and the next try sends nothing more" do
+    give_phone(marcus)
+    with_push do
+      notice = unpaid
+      ReminderMailer.stub(:urgent, ->(*) { raise ActiveJob::EnqueueError }) do
+        assert_enqueued_with(job: UrgentEmailJob, args: [ notice.id ]) { UrgentEmailJob.perform_now(notice.id) }
+      end
+      assert notice.reload.emailed_at
+
+      assert_no_enqueued_emails { perform_enqueued_jobs(only: UrgentEmailJob) }
+    end
+  end
+
   test "a price email still goes to someone whose phone got the push of its notice" do
     tennis = CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
     give_phone(users(:alex))
