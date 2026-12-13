@@ -1,0 +1,33 @@
+{
+  "id": "00000000-0000-4000-8000-000000000001",
+  "when": "Today, 11:00 am",
+  "about": "Chloe's backhand with Daniel",
+  "who": "Chloe, 1 h",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "disagreement": null,
+  "disagree": {
+    "label": "Report",
+    "title": "Report a problem with this lesson",
+    "lines": [
+      "Say what's wrong with how this lesson was recorded or charged. Daniel sees what you write and can answer. HiCoach then decides, and you're both told.",
+      "You can send this once, until Mon 14 Dec, 12:00 pm."
+    ],
+    "field": "What happened?",
+    "max_length": 1000,
+    "files": {
+      "label": "Add photos or PDFs",
+      "line": "Screenshots work too. Up to 5 files, 10 MB each. Daniel can open them. Once sent, you can't take them back. You can add more until HiCoach decides.",
+      "left": 5,
+      "max_bytes": 10485760
+    }
+  },
+  "files_api_path": "/api/v1/student/lessons/00000000-0000-4000-8000-000000000001/disagreement/files",
+  "button": "Send",
+  "back_label": "Back to the lesson"
+}

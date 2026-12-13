@@ -56,5 +56,8 @@
   "own_request": null,
   "report_weather": null,
   "report_no_show": null,
-  "take_back_no_show": null
+  "take_back_no_show": null,
+  "disagreement": null,
+  "report_disagreement": null,
+  "add_disagreement_files": null
 }

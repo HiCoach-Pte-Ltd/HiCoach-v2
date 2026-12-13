@@ -109,6 +109,12 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/home"
   end
 
+  test "NUL characters are taken out of the words, as in the app" do
+    as_lisa("2026-12-12 12:30") { post "#{lesson_path}/disagree", params: { text: "Daniel left \u0000at 11:30." } }
+    assert_redirected_to lesson_path
+    assert_equal "Daniel left at 11:30.", lesson.disagreement.reason
+  end
+
   test "nothing typed keeps the form open and says so" do
     as_lisa("2026-12-12 12:30") { post "#{lesson_path}/disagree", params: { text: " " } }
     assert_response :unprocessable_entity

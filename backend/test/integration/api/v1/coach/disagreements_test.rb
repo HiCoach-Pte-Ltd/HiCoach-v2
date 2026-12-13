@@ -108,4 +108,17 @@ class CoachDisagreementsApiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_equal 0, Disagreement.count
   end
+
+  test "words that aren't text are refused as nothing typed, and a NUL is dropped" do
+    send_text({ "a" => 1 })
+    assert_response :unprocessable_entity
+    assert_equal "disagree_text", response.parsed_body.dig("error", "code")
+    send_text([ "x" ])
+    assert_response :unprocessable_entity
+    assert_equal 0, Disagreement.count
+
+    send_text("We played\u0000 until 12:30.")
+    assert_response :ok
+    assert_equal "We played until 12:30.", lesson.reload.disagreement.reason
+  end
 end

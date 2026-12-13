@@ -17,8 +17,8 @@ module Api
 
         # POST /api/v1/coach/lessons/:lesson_id/disagreement {text, file_ids}
         def create
-          ::Disagreements::Write.new(@lesson, user: coach_profile.user, side: "coach", text: params[:text], file_ids: params[:file_ids],
-                                              now: @now).call
+          text = ::Disagreements::Page.text_sent(params[:text])
+          ::Disagreements::Write.new(@lesson, user: coach_profile.user, side: "coach", text: text, file_ids: params[:file_ids], now: @now).call
           render_lesson
         end
 
