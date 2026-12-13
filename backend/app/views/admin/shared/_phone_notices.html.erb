@@ -1,7 +1,8 @@
 <%# The phones a login has the app signed in on, and the last pushes sent to them (Push, slice 8), on a
-    coach's and on a student's page. A push token is never shown. user: the login the page is about. %>
+    coach's and on a student's page. A push token is never shown, nor a chat message's words: staff read
+    those on the chat's page, which records each opening. user: the login the page is about. %>
 <% phones = PushDevice.where(user: user).order(last_seen_at: :desc).to_a %>
-<% pushes = PushMessage.where(user: user).order(created_at: :desc, id: :desc).limit(Admin::PhoneNotices::SHOWN).to_a %>
+<% pushes = PushMessage.where(user: user).includes(:message).order(created_at: :desc, id: :desc).limit(Admin::PhoneNotices::SHOWN).to_a %>
 <section class="admin-card" id="phone-notices">
   <h2 class="admin-subtitle">Phone notices</h2>
   <% if phones.any? %>
@@ -35,7 +36,7 @@
             <tr>
               <td><%= sg_time(push.created_at) %></td>
               <td><%= push.kind.tr("_", " ").capitalize %><% if push.alarm %><br><span class="admin-muted">Alarm</span><% end %></td>
-              <td><strong><%= push.title %></strong><br><%= push.body %></td>
+              <td><strong><%= push.title %></strong><br><% if push.message %><span class="admin-muted">A chat message. Its words aren't kept here: <%= link_to "open the chat", admin_chat_path(push.message.conversation_id) %> to read them.</span><% else %><%= push.body %><% end %></td>
               <td><%= Admin::PhoneNotices.outcome(push) %><% if push.answer %><br><span class="admin-muted admin-text"><%= push.answer %></span><% end %>
                 <% unless push.push_device_id %><br><span class="admin-muted">That phone is no longer signed in.</span><% end %></td>
             </tr>

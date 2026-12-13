@@ -16,7 +16,8 @@ module Push
   #
   # data is what the app reads (mobile/lib/core/push/push_phone.dart, PushNotice): the kind, the
   # address it opens, the alarm, the channel, and the login it is for, so a notice still on a phone
-  # that another login has signed in on since opens only Home.
+  # that another login has signed in on since opens only Home. A chat message's push also carries the
+  # conversation's id.
   class Fcm
     SCOPE = "https://www.googleapis.com/auth/firebase.messaging".freeze
 
@@ -48,12 +49,21 @@ module Push
     def payload(device, message)
       aps = { sound: "default" }
       aps["interruption-level"] = "time-sensitive" if message.alarm
-      { token: device.token,
-        notification: { title: message.title, body: message.body },
-        data: { kind: message.kind, address: message.address, alarm: message.alarm.to_s, channel: message.channel,
-                user: device.user_id },
-        android: { notification: { channel_id: message.channel } },
-        apns: { payload: { aps: aps } } }
+      data = { kind: message.kind, address: message.address, alarm: message.alarm.to_s, channel: message.channel,
+               user: device.user_id }
+      android = { channel_id: message.channel }
+      apns = { payload: { aps: aps } }
+      if message.chat
+        # One notice for each chat, the newest: Android replaces the notice with the same tag, the iPhone
+        # the one with the same apns-collapse-id (64 bytes at most), and groups by thread-id.
+        group = "chat-#{message.chat}"
+        data[:conversation] = message.chat
+        android[:tag] = group
+        aps["thread-id"] = group
+        apns[:headers] = { "apns-collapse-id" => group }
+      end
+      { token: device.token, notification: { title: message.title, body: message.body }, data: data,
+        android: { notification: android }, apns: apns }
     end
 
     # 200 is sent. A phone Firebase no longer knows (UNREGISTERED, or a token it calls invalid) is

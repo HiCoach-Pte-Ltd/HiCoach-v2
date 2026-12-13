@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1034,6 +1034,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
     t.text "answer"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "message_id"
+    t.index ["message_id"], name: "index_push_messages_on_message_id"
     t.index ["notification_id"], name: "index_push_messages_on_notification_id"
     t.index ["push_device_id"], name: "index_push_messages_on_push_device_id"
     t.index ["user_id", "created_at"], name: "index_push_messages_on_user_id_and_created_at"
@@ -1501,6 +1503,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
   add_foreign_key "price_changes", "sports"
   add_foreign_key "push_devices", "allowlisted_jwts", on_delete: :cascade
   add_foreign_key "push_devices", "users", on_delete: :cascade
+  add_foreign_key "push_messages", "messages", on_delete: :cascade
   add_foreign_key "push_messages", "notifications", on_delete: :cascade
   add_foreign_key "push_messages", "push_devices", on_delete: :nullify
   add_foreign_key "push_messages", "users", on_delete: :cascade

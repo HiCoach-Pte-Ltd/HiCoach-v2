@@ -25,6 +25,16 @@ import '../support/parse_example.dart';
 const _lesson = '00000000-0000-4000-8000-000000000001';
 const _coachLesson = 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885';
 
+/// The coach's chat with Lisa (the coach_conversation example), and the
+/// coach's booking page address, which opens the chat on the student side.
+const _chat = '5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a01';
+const _coachSlug = 'daniel-reyes';
+
+/// A chat message's push (slice 8, piece 5b), as Push::ChatWords addresses
+/// it for each side.
+PushNotice _chatNotice(String address) =>
+    _notice(address, kind: 'chat_message', channel: 'messages');
+
 PushNotice _notice(
   String address, {
   String kind = 'booking_requested',
@@ -75,6 +85,25 @@ ResponseBody _reply(
   ),
   ('GET', '/api/v1/coach/conversations/unread') => jsonReply(200, {
     'unread': 2,
+  }),
+  ('GET', '/api/v1/coach/conversations') => jsonReply(
+    200,
+    readExample('coach_conversations'),
+  ),
+  ('GET', '/api/v1/coach/conversations/$_chat') => jsonReply(
+    200,
+    readExample('coach_conversation'),
+  ),
+  ('POST', '/api/v1/coach/conversations/$_chat/read') => jsonReply(200, {
+    'unread': 0,
+  }),
+  ('GET', '/api/v1/student/chats/unread') => jsonReply(200, {'unread': 1}),
+  ('GET', '/api/v1/student/chats/$_coachSlug') => jsonReply(
+    200,
+    readExample('student_chat'),
+  ),
+  ('POST', '/api/v1/student/chats/$_coachSlug/read') => jsonReply(200, {
+    'unread': 0,
   }),
   ('GET', '/api/v1/student/home') => jsonReply(
     200,
@@ -201,6 +230,49 @@ void main() {
       expect(_asked(app, '/api/v1/coach/conversations/unread'), unread + 1);
     });
 
+    // The open chat heard of the message itself (ChatLive), before the push.
+    testPhone('a chat message for the chat open on screen reads the unread '
+        'number again and does nothing else', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      unawaited(app.container.read(routerProvider).push(Routes.chat(_chat)));
+      await t.pumpAndSettle();
+      expect(find.text('Lisa Moh'), findsWidgets);
+      final before = app.adapter.requests.length;
+
+      phone.arrive(_chatNotice(Routes.chat(_chat)));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.chat(_chat));
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        [for (final r in app.adapter.requests.skip(before)) r.path],
+        ['/api/v1/coach/conversations/unread'],
+      );
+    });
+
+    testPhone('on the student side too, the open chat stays as it is', (
+      t,
+    ) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, sides: const ['student']);
+      await app.pump(t);
+      unawaited(
+        app.container.read(routerProvider).push(Routes.studentChat(_coachSlug)),
+      );
+      await t.pumpAndSettle();
+      final before = app.adapter.requests.length;
+
+      phone.arrive(_chatNotice(Routes.studentChat(_coachSlug)));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentChat(_coachSlug));
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        [for (final r in app.adapter.requests.skip(before)) r.path],
+        ['/api/v1/student/chats/unread'],
+      );
+    });
+
     testPhone("anything else reads the side's Home again", (t) async {
       final phone = FakePushPhone(asked: true);
       final app = _app(phone, sides: const ['student']);
@@ -264,6 +336,28 @@ void main() {
       phone.tap(_notice('/lessons/$_coachLesson', channel: 'other'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.lesson(_coachLesson));
+    });
+
+    testPhone('a chat message opens that chat, on its side', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, sides: const ['coach', 'student']);
+      await app.pump(t);
+
+      phone.tap(_chatNotice(Routes.chat(_chat)));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.chat(_chat));
+      expect(app.live.listening, {_chat});
+
+      // The same chat again, already open: it stays.
+      phone.tap(_chatNotice(Routes.chat(_chat)));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.chat(_chat));
+
+      // The person's side of a chat opens by the coach's address.
+      phone.tap(_chatNotice(Routes.studentChat(_coachSlug)));
+      await t.pumpAndSettle();
+      expect(_side(app), Side.student);
+      expect(_at(app), Routes.studentChat(_coachSlug));
     });
 
     testPhone("a coach's screen while on the student side switches sides "

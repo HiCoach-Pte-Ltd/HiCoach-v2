@@ -299,6 +299,9 @@ Each push (`Push::Fcm`) has the words as a Firebase `notification` (`title`, `bo
 - `alarm`: `"true"` or `"false"`.
 - `channel`: `requests`, `reminders`, `messages` or `other` (`Push::Words::CHANNELS`). It is also Android's notice channel (`android.notification.channel_id`), and tells the app what to read again when the push comes while it is open.
 - `user`: the id of the login it was sent to. A notice for another login than the one signed in opens only Home.
+- `conversation`: on a chat message's push only, the chat's id.
+
+A new chat message (slice 8, piece 5b) is pushed to the other side of the chat, and to both sides when HiCoach staff wrote it, never to whoever wrote it. It is not a notice, so it is in no list of notices. `kind` is `chat_message`, `channel` `messages`, `alarm` `"false"`. The title is who wrote it as the chat shows them to that reader (the person's name to the coach, the coach's to the person, "HiCoach" for staff); the body is the start of the message, cut at a word near 100 characters with "…" (a card's is the line the chat list shows for it, "Booking page"). `address` is the chat on the reader's side: `/messages/chat/<conversation id>` for the coach, `/my/chat/<coach's booking page address>` for the person. The phone keeps one notice for each chat, the newest: Android's `android.notification.tag`, and the iPhone's `apns-collapse-id` header and `thread-id`, are `chat-<conversation id>`. The push goes 5 seconds after the message, and not at all to someone who has read the chat by then: a chat open on their screen reads each message as it comes.
 
 ### POST /api/v1/student/profile
 

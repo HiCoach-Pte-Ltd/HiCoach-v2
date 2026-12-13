@@ -7,7 +7,8 @@ module Chat
   # next message stops it and keeps the time on that message. A staff message neither starts nor
   # stops it.
   #
-  # The screens that have the chat open are told once the message is saved (Chat::Live).
+  # The screens that have the chat open are told once the message is saved (Chat::Live), and the other
+  # side's phones are pushed it (Push.send_for_chat).
   #
   # card: makes the message a card ("lesson", with its lesson_link, or "booking_page"); text is then
   # the line the chat list shows for it. In a blocked chat only staff can post (chat_blocked), and
@@ -41,6 +42,7 @@ module Chat
         message
       end
       Live.message(@conversation, message)
+      Push.send_for_chat(message)
       message
     end
 

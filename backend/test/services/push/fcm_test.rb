@@ -69,6 +69,26 @@ class Push::FcmTest < ActiveSupport::TestCase
     assert_equal({ "notification" => { "channel_id" => "requests" } }, sent["android"])
   end
 
+  test "a chat message keeps one notice for its chat on the phone, and says which chat it is; a notice's push doesn't" do
+    chat = "7d1f5a62-3c1e-4c2b-9a51-2f0f4c9b1e11"
+    @replies.push(reply(200, name: "projects/hicoach-test/messages/0:3"), reply(200, name: "projects/hicoach-test/messages/0:4"))
+
+    @fcm.deliver(@phone, Push::Message.new(kind: "chat_message", title: "Lisa Moh", body: "See you at 9?",
+                                           address: "/messages/chat/#{chat}", alarm: false, channel: "messages", chat: chat))
+    @fcm.deliver(@phone, push_message(alarm: false))
+
+    sent, notice = @requests.map { JSON.parse(_1.body).fetch("message") }
+    assert_equal({ "kind" => "chat_message", "address" => "/messages/chat/#{chat}", "alarm" => "false", "channel" => "messages",
+                   "user" => users(:daniel).id, "conversation" => chat }, sent["data"])
+    assert_equal({ "notification" => { "channel_id" => "messages", "tag" => "chat-#{chat}" } }, sent["android"])
+    assert_equal({ "headers" => { "apns-collapse-id" => "chat-#{chat}" },
+                   "payload" => { "aps" => { "sound" => "default", "thread-id" => "chat-#{chat}" } } }, sent["apns"])
+    assert_operator "chat-#{chat}".bytesize, :<=, 64, "Apple takes an apns-collapse-id of 64 bytes at most"
+    assert_not notice["data"].key?("conversation")
+    assert_equal({ "notification" => { "channel_id" => "requests" } }, notice["android"])
+    assert_equal({ "payload" => { "aps" => { "sound" => "default" } } }, notice["apns"])
+  end
+
   test "a phone Firebase calls unregistered, or whose token it calls invalid, is gone" do
     unregistered = fcm_error(404, "NOT_FOUND", "Requested entity was not found.",
                              [ { "@type" => "type.googleapis.com/google.firebase.fcm.v1.FcmError", errorCode: "UNREGISTERED" } ])

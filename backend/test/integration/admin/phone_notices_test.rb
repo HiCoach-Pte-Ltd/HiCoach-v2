@@ -23,7 +23,8 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
         perform_enqueued_jobs { Notify.record(user: daniel, kind: "booking_requested", lesson: lessons(:priya_request)) }
       end
     end
-    PushMessage.create!(user: daniel, kind: "rain_before_lesson", title: "Rain near Farrer Park Tennis Centre in the last hour",
+    PushMessage.create!(user: daniel, notification: Notification.create!(user: daniel, kind: "rain_before_lesson"),
+                        kind: "rain_before_lesson", title: "Rain near Farrer Park Tennis Centre in the last hour",
                         body: "Before your 9:00 am lesson with Marcus Tan.", address: "/lessons/1", alarm: false, outcome: "failed",
                         answer: "404 UNREGISTERED Requested entity was not found.", created_at: t("2026-12-12 08:50"))
 
@@ -48,9 +49,28 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
     assert_equal "Phone notices No phone has the app signed in. No pushes yet.", section.text.squish
   end
 
+  test "a chat message's push names who wrote it, not what they wrote, and links to the chat" do
+    give_phone(users(:daniel))
+    chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
+    with_push do
+      travel_to(t("2026-12-12 08:45")) do
+        perform_enqueued_jobs { Chat::Post.new(chat, sender: users(:lisa), as: "student", text: "Chloe is unwell today, sorry.").call }
+      end
+    end
+
+    get "/admin/coaches/#{coach_profiles(:daniel).id}"
+
+    assert_equal [ "Sat 12 Dec 2026, 8:45 am", "Chat message",
+                   "Lisa MohA chat message. Its words aren't kept here: open the chat to read them.", "Sentprojects/fake/messages/1" ],
+                 cells("#pushes").sole
+    assert_not_includes section.text, "unwell"
+    assert_equal "/admin/chats/#{chat.id}", section.at_css("#pushes a")["href"]
+  end
+
   test "a push recorded only says nothing left the server" do
     phone = give_phone(users(:priya))
-    PushMessage.create!(user: users(:priya), push_device: phone, kind: "reschedule_proposed", title: "Daniel asked to move a lesson",
+    PushMessage.create!(user: users(:priya), push_device: phone, notification: Notification.create!(user: users(:priya), kind: "reschedule_proposed"),
+                        kind: "reschedule_proposed", title: "Daniel asked to move a lesson",
                         body: "Daniel asked to move your lesson.", address: "/my/lessons/1", alarm: false, outcome: "recorded_only")
 
     get "/admin/students/#{users(:priya).id}"
