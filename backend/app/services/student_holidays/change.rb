@@ -371,6 +371,7 @@ module StudentHolidays
       people.compact.uniq.each { record(_1, coach: @coach) }
     end
 
+    # The coach's own notification says to_coach (the push's words, Push::Words).
     def record(user, coach: nil, payer: nil)
       back = @back.select { coach ? _1.series.coach_profile == coach : _1.series.payer == payer }
       classes = class_back.select { coach ? _1.group_class.coach_profile == coach : _1.member.payer == payer }
@@ -382,7 +383,8 @@ module StudentHolidays
                             back_dates: back.map { _1.starts_at.in_time_zone.to_date.iso8601 }.uniq.sort,
                             back_classes: classes.map { class_data(_1.group_class) },
                             lessons: added.flat_map { _1[:lessons] }, skipped_dates: added.flat_map { _1[:skipped_dates] }.uniq.sort,
-                            classes: added.flat_map { _1[:classes] } }.merge(@coach ? { waived: @waive } : {}))
+                            classes: added.flat_map { _1[:classes] } }.merge(@coach ? { waived: @waive } : {})
+                                                                      .merge(coach&.user_id == user.id ? { to_coach: true } : {}))
     end
 
     def class_data(group_class)

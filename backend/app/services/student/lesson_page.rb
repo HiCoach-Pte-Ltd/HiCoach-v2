@@ -24,10 +24,13 @@ module Student
       Family.lessons(user).includes(:sport, :learner, :recurring_series, :cancellation, coach_profile: :user).find_by(id: id)
     end
 
-    def initialize(lesson, user, now:)
+    # named: what a cancelled lesson's line calls the lesson in place of "this lesson on <the day it was
+    # cancelled>", for a push that comes with no lesson on screen ("Chloe's lesson on Sat 19 Dec, 9:00 am").
+    def initialize(lesson, user, now:, named: nil)
       @lesson = lesson
       @user = user
       @now = now
+      @named = named
     end
 
     def coach = @lesson.coach_profile
@@ -341,16 +344,16 @@ module Student
         end
         charge = cancellation.charged? ? "It was a late cancellation, so the lesson is charged." : "Nothing is charged."
         why = Copy.cancel_detail("student", cancellation.detail)
-        [ "#{who} cancelled this lesson on #{on}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
+        [ "#{who} cancelled #{this_lesson(on)}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
-      when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined this lesson on #{on}. Nothing is charged."
+      when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
       when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. Nothing is charged."
       when SwitchedOff::REASON then SwitchedOff::LINE
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
-        [ "#{coach_first_name} cancelled this lesson on #{on}. Nothing is charged.",
+        [ "#{coach_first_name} cancelled #{this_lesson(on)}. Nothing is charged.",
           ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
       end
     end
@@ -363,8 +366,11 @@ module Student
       elsif back.positive? then "It is charged, and #{Copy.credits(back)} comes back to book with #{coach_first_name} again."
       else "It is charged."
       end
-      "#{coach_first_name} cancelled this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}. #{money}"
+      what = @named ? "#{@named} for the weather" : "this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}"
+      "#{coach_first_name} cancelled #{what}. #{money}"
     end
+
+    def this_lesson(on) = @named || "this lesson on #{on}"
 
     # "You reported that weather stopped play at 10:20 am. Daniel can agree or say no until 12:00 pm.
     # If Daniel doesn't answer by then, your report is accepted."

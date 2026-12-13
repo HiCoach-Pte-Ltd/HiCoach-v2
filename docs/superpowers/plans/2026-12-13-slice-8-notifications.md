@@ -106,7 +106,7 @@ screen follows on a new branch from `main`. The order is Recommended, for Joshua
    chat message pushes to the other side with the sender's name and the start of the message; the phone shows
    one notice per chat, the newest. A staff message comes from "HiCoach". The app ignores a chat push while
    that chat is open on screen. After this piece every kind but one has words, and the test from piece 3
-   checks that.
+   checks that. Split in two (13 Dec 2026): 5a, words for every remaining kind; 5b, chat message pushes.
 6. **The reminder schedule (server).** A job every minute works out what is due, from what waits now (not from
    notices), so a request answered a second ago is never reminded:
    - For the coach: everything the pop-up lists (bookings, weekly requests, students' requests to move,
@@ -284,7 +284,8 @@ At cutover the live server's service account gets the same role as step 1. That 
   `.github/workflows/staging.yml` passes `FCM_PROJECT` from `STAGING_FCM_PROJECT`. Choices made while
   building are in the spec under "Slice 8's choices" (the words of a push). Next: piece 4, on Joshua's
   go-ahead.
-- 13 Dec 2026: piece 4 built (`feature/push-opening`), not tried on a phone yet. `PushPhone` gained
+- 13 Dec 2026: piece 4 merged in #369 (13 Dec 2026). The web build was checked on the test site; not tried
+  on a phone yet (waits on the Codemagic test build and Joshua's Firebase and Apple steps). `PushPhone` gained
   `arrivals` (`onMessage`), `taps` (`onMessageOpenedApp`), `opening()` (`getInitialMessage`, read once a
   run) and `makeChannels`; each push is a `PushNotice` (kind, address, alarm, channel, login).
   `PushOpening` (`mobile/lib/app/push_opening.dart`) starts with each sign-in once `PushDevices` has
@@ -300,3 +301,14 @@ At cutover the live server's service account gets the same role as step 1. That 
   needs core library desugaring in `android/app/build.gradle.kts`; the manifest names "other" as
   Firebase's default channel. Choices are in the spec under "Slice 8's choices", "Opening a push". Next:
   piece 5, on Joshua's go-ahead.
+- 13 Dec 2026: piece 5 split into 5a (words for every remaining kind) and 5b (chat message pushes). Piece 5a
+  built (`feature/push-words`), server only. `Push::Words` has words for every kind but
+  `lesson_cancelled_account_off`; the new ones are in `push/words/` by family (requests, lessons, classes,
+  money, people), included into `Push::Words`. `Words.sides` says who each kind is told to (`COACH_ONLY`,
+  `BOTH_SIDES`, else the student's side); a both-sided kind is the coach's when the lesson's coach is the
+  person told. A student's holiday notice to the coach now carries `to_coach`, and a removed coach holiday's
+  notice the coach's name, since the holiday is deleted. Every new kind is an ordinary notice in "Other".
+  The words reuse the lesson page, the class page, the price email, the wallet and the holiday screens where
+  they have them. `words_test.rb` checks each kind's title, body, address and alarm on each side, and walks
+  every kind but one on a made-up record. Choices are in the spec under "Slice 8's choices". Next: piece 5b,
+  on Joshua's go-ahead.

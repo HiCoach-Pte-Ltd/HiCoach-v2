@@ -1,0 +1,197 @@
+module Push
+  class Words
+    # Bookings, weekly lessons, moving a lesson and lesson links: the family told the coach's answer, the
+    # side that asked to move a lesson told the other side's, the coach told what a student did with a
+    # link, and the parent who pays told what the other parent changed.
+    module Requests
+      private
+
+      # The link page's words once a lesson is confirmed ("Your lesson is booked"). A booking that asked
+      # for a group class became that class.
+      def booking_accepted
+        return unless @lesson
+
+        if group_class
+          return [ "#{whose.upcase_first} class is booked", "#{coach_first} accepted #{whose} class on #{Copy.day_time(group_class.starts_at)}.",
+                   "/my/classes/#{group_class.id}" ]
+        end
+        [ "#{whose.upcase_first} lesson is booked", "#{coach_first} accepted #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}.",
+          "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # "Daniel couldn't take this time" (the lesson page), and the coach's other times (spec, "Booking a lesson").
+      def booking_declined
+        return unless @lesson
+
+        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. " \
+                               "Pick another time on #{coach_first}'s booking page.", booking_page ]
+      end
+
+      # The coach accepted someone else for the time a booking, a weekly request, a lesson link or a request
+      # to move a lesson wanted (the link page's "This time has been taken"). A lesson that was to move stays.
+      def time_taken
+        wanted = Copy.day_time(at("starts_at"))
+        if @lesson&.status == "confirmed"
+          return [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} first, so #{whose} lesson stays on " \
+                                               "#{Copy.day_time(@lesson.starts_at)}.", "/my/lessons/#{@lesson.id}" ]
+        end
+        return unless coach_profile
+
+        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. " \
+                                      "Pick a new time on #{coach_first}'s booking page.", booking_page ]
+      end
+
+      # The coach didn't answer by the deadline, so the booking or the weekly request is cancelled.
+      def request_expired
+        return unless coach_profile
+
+        what = series && !@lesson ? "weekly lessons from #{Copy.day(at('starts_at'))} aren't" : "lesson on #{Copy.day_time(at('starts_at'))} isn't"
+        [ series && !@lesson ? "Weekly lessons not booked" : "Lesson not booked",
+          "#{coach_first} didn't answer in time, so #{whose} #{what} booked. Nothing is charged. " \
+          "Pick another time on #{coach_first}'s booking page.", booking_page ]
+      end
+
+      # "Your weekly lesson is booked" (the link page), with the weeks skipped because the time is taken
+      # and, for weekly lessons that stop for a class, when they stop. A weekly request for a group class
+      # became that class.
+      def series_accepted
+        return unless series
+
+        first = at("starts_at") if @data["starts_at"]
+        noun = group_class ? "class" : "lesson"
+        line = "#{coach_first} accepted #{whose} weekly #{noun}, #{Prices::Lines.series_when(series)}#{", from #{Copy.day(first)}" if first}."
+        skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
+        body = [ line, ("Skipped: #{skipped.join(', ')}." if skipped.any?), @data["line"] ].compact.join(" ")
+        lesson = series.lessons.find_by(starts_at: first) if first
+        address = if group_class then "/my/classes/#{group_class.id}"
+        elsif lesson then "/my/lessons/#{lesson.id}"
+        else "/my/lessons"
+        end
+        [ "#{whose.upcase_first} weekly #{noun} is booked", body, address ]
+      end
+
+      def series_declined
+        return unless series
+
+        [ "Weekly lessons not booked", "#{coach_first} couldn't take #{whose} weekly lessons, #{Prices::Lines.series_when(series)}. " \
+                                       "Pick another time on #{coach_first}'s booking page.", booking_page ]
+      end
+
+      # Home's card for a skipped week: "Daniel is away. Pick another time by Sat 23 Jan."
+      def week_skipped
+        return unless series
+
+        usual = Date.iso8601(@data.fetch("usual_date"))
+        record = series.series_weeks.where(status: "skipped").find { _1.usual_starts_at.in_time_zone.to_date == usual } or return
+        week = SkippedWeeks.week(record, Time.current)
+        reason = Student::SkippedWeekPage.reason(week || SkippedWeeks::Week.new(record: record, series: series, starts_at: nil,
+                                                                                 ends_at: nil, pick_by: nil), user).upcase_first
+        day = Copy.day(on("date"))
+        title = whose == "your" ? "No lesson on #{day}" : "No lesson for #{Copy.first_name(series.learner.name)} on #{day}"
+        return [ title, reason, "/my/lessons" ] unless week
+
+        [ title, "#{reason} Pick another time by #{Copy.day(week.pick_by)}.", "/my/weeks/#{week.id}" ]
+      end
+
+      # The side that asked to move a lesson hears the other side's answer.
+
+      def reschedule_accepted
+        return unless @lesson
+
+        request = answered("accepted")
+        moved = request ? moved_time(request) : Copy.day_time(at("starts_at"))
+        skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
+        [ "Lesson moved", [ "#{answerer(request)} accepted the new time for #{lesson_ref}: #{moved}.",
+                            ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" "), lesson_screen ]
+      end
+
+      def reschedule_declined
+        return unless @lesson
+
+        [ "Lesson not moved", "#{answerer(answered('declined'))} declined the new time, so #{lesson_ref} stays on " \
+                              "#{Copy.day_time(@lesson.starts_at)}.", lesson_screen ]
+      end
+
+      def reschedule_lapsed
+        return unless @lesson
+
+        [ "Lesson not moved", "#{answerer(nil)} didn't answer in time, so #{lesson_ref} stays on " \
+                              "#{Copy.day_time(at('lesson_starts_at'))}.", lesson_screen ]
+      end
+
+      # The coach's own request to move a lesson, given up when the coach accepted someone else for that time.
+      def reschedule_withdrawn
+        return unless @lesson
+
+        [ "Lesson not moved", "#{coach_first} can't move #{whose} lesson to #{Copy.day_time(at('starts_at'))} any more, so it stays on " \
+                              "#{Copy.day_time(@lesson.starts_at)}.", "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The latest request to move this lesson that was answered so.
+      def answered(status)
+        @lesson.reschedule_requests.where(status: status).order(:answered_at, :created_at).last
+      end
+
+      # Who answered: the coach, for the family; for the coach, the one who answered, else who pays.
+      def answerer(request)
+        return coach_first unless coach?
+
+        Copy.first_name((request&.answered_by || @lesson.payer).name)
+      end
+
+      def moved_time(request) = with_later(Copy.day_time(request.new_starts_at), request.scope, request.until_on)
+
+      # The coach's lesson links.
+
+      # As the decline's words have it (LessonLinks::Decline.coach_line): "Lisa accepted Chloe's lesson on
+      # Sat 19 Dec, 9:00 am.", "Lisa accepted the weekly lesson, Saturdays at 11:00 am, from Sat 19 Dec."
+      def link_confirmed
+        first = at("starts_at")
+        whose_lesson = @data["learner_name"] == @data["payer_name"] ? "the" : "#{Copy.first_name(@data['learner_name'])}'s"
+        what = if series then "#{whose_lesson} weekly lesson, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, from #{Copy.day(first)}"
+        else "#{whose_lesson} lesson on #{Copy.day_time(first)}"
+        end
+        lesson = @lesson || series&.lessons&.find_by(starts_at: first)
+        [ "Lesson link accepted", "#{Copy.first_name(@data.fetch('payer_name'))} accepted #{what}.", lesson ? "/lessons/#{lesson.id}" : "/schedule" ]
+      end
+
+      def link_declined
+        [ "Lesson link declined", @data.fetch("line"), @lesson ? "/lessons/#{@lesson.id}" : "/schedule" ]
+      end
+
+      # The link closed because the time was booked first, by someone else or by the coach accepting a request.
+      def link_taken
+        return unless @lesson
+
+        [ "Lesson link closed", "Your lesson link for #{@data.fetch('learner_name')} on #{Copy.day_time(at('starts_at'))} has closed: " \
+                                "someone else booked that time.", "/lessons/#{@lesson.id}" ]
+      end
+
+      # The other parent changed a lesson or weekly request the parent told pays for (Family::CHANGES).
+      def lesson_changed_by_parent
+        parent = Copy.first_name(@data.fetch("parent_name"))
+        child = Copy.first_name(@data.fetch("learner_name"))
+        lesson = "#{child}'s lesson on #{Copy.day_time(at('starts_at'))}"
+        new_time = with_later(Copy.day_time(at("new_starts_at")), @data["scope"], @data["until_on"]) if @data["new_starts_at"]
+        several = Array(@data["times"]).size
+        line =
+          case @data.fetch("change")
+          when "cancelled" then parent_cancelled(parent, child, lesson)
+          when "asked_to_move" then "#{parent} asked #{coach_first} to move #{lesson} to #{several > 1 ? "one of #{several} new times" : new_time}."
+          when "accepted_move" then "#{parent} accepted #{coach_first}'s new time for #{child}'s lesson: #{new_time}."
+          when "declined_move" then "#{parent} declined #{coach_first}'s new time for #{lesson}."
+          when "took_back" then "#{parent} took back the request for #{@lesson ? lesson : "#{child}'s weekly lessons"}."
+          when "asked_for_another_time"
+            "#{parent} asked #{coach_first} for another time instead of #{child}'s skipped lesson on #{Copy.day(on('skipped_date'))}."
+          end
+        [ "#{parent} changed #{child}'s lesson", line, @lesson ? "/my/lessons/#{@lesson.id}" : "/my/lessons" ]
+      end
+
+      def parent_cancelled(parent, child, lesson)
+        what = @data["scope"] == "all_later" ? "#{child}'s weekly lessons from #{Copy.day(at('starts_at'))} on" : lesson
+        charged = " It was a late cancellation, so the lesson is charged." if Array(@data["lessons"]).any? { _1["charged"] }
+        "#{parent} cancelled #{what}.#{charged}"
+      end
+    end
+  end
+end

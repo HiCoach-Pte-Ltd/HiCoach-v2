@@ -10,10 +10,10 @@ module Push
   #                    opens (WebAddress: the test site's own address until cutover). The app opens it
   #                    through mobile/lib/app/web_links.dart, or hands it to the browser.
   #
-  # Piece 3 has words for what waits on an answer, the urgent kinds (Emails::Urgent) and the rain
-  # notice. Every other kind gets its words in piece 5 and isn't pushed until then.
-  # lesson_cancelled_account_off is never pushed: the spec keeps it to the app ("Accounts that are
-  # switched off").
+  # Every kind has words but one: lesson_cancelled_account_off is never pushed, because the spec keeps
+  # it to the app ("Accounts that are switched off"). This file has the words for what waits on an
+  # answer, the urgent kinds and the rain notice (piece 3); the rest are in words/, by family (piece 5a).
+  # A kind whose lesson, class or report is gone by the time the words are built gives nil: nothing to push.
   #
   # Alarm: a coach's request or report (the briefing joins them in piece 7). Everything else, and
   # anything a student is sent, is an ordinary notice.
@@ -24,21 +24,49 @@ module Push
   #   "requests"   Requests and alarms: the coach's alarms, and whatever waits on this person's answer
   #                (a disagreement, the coach's request to move a lesson, a student's urgent kinds)
   #   "reminders"  Reminders: the reminder schedule, the lesson reminder, the briefing (pieces 6 and 7)
-  #   "messages"   Messages: chat messages (piece 5)
-  #   "other"      Other: everything else (the rain notice, a coach told of a lost payment)
+  #   "messages"   Messages: chat messages (piece 5b)
+  #   "other"      Other: everything else (the rain notice, a coach told of a lost payment, every notice
+  #                that only tells)
   class Words
+    include Requests
+    include Lessons
+    include Classes
+    include Money
+    include People
+
     NEVER = %w[lesson_cancelled_account_off].freeze
     COACH_ALARMS = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
                       lesson_hold_lost].freeze
     URGENT = (Emails::Urgent::KINDS + Emails::UrgentClass::KINDS + Emails::Urgent::PACKAGE_KINDS).freeze
     # Not alarms, but each asks this person for an answer.
     ANSWER = %w[lesson_disagreed reschedule_proposed].freeze
-    KINDS = (COACH_ALARMS + ANSWER + %w[rain_before_lesson] + URGENT).uniq.freeze
+    KINDS = (Notification::KINDS - NEVER).freeze
     CHANNELS = %w[requests reminders messages other].freeze
+
+    # Who each kind is recorded for, as its Notify.record calls send it: only the coach, both sides, or
+    # (every other kind) only the student's side: the student, a parent of the child, the one who pays.
+    COACH_ONLY = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
+                    rain_before_lesson link_confirmed link_taken link_declined class_joined class_taken class_left
+                    class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned payout_paid
+                    payout_failed package_bought no_show_withdrawn].freeze
+    BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
+                    reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
+                    lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
+                    student_holiday_set student_holiday_changed student_holiday_removed].freeze
+    # Told to the coach and the family alike, and about no one lesson: the coach's own says to_coach.
+    STUDENT_HOLIDAYS = %w[student_holiday_set student_holiday_changed student_holiday_removed].freeze
 
     REQUESTS = "/schedule?show=requests".freeze
 
     def self.pushed?(kind) = KINDS.include?(kind)
+
+    # [:coach], [:student] or [:coach, :student].
+    def self.sides(kind)
+      if COACH_ONLY.include?(kind) then %i[coach]
+      elsif BOTH_SIDES.include?(kind) then %i[coach student]
+      else %i[student]
+      end
+    end
 
     # The Message for this notice, or nil when it isn't pushed, or what it is about is gone.
     def self.for(notification)
@@ -75,15 +103,45 @@ module Push
     def coach?
       return @coach if defined?(@coach)
 
-      coach_profile = @lesson&.coach_profile || @notification.recurring_series&.coach_profile || group_class&.coach_profile
-      @coach = coach_profile.present? && coach_profile.user_id == @notification.user_id
+      sides = Words.sides(@kind)
+      @coach = if sides.one? then sides.first == :coach
+      elsif STUDENT_HOLIDAYS.include?(@kind) then @data["to_coach"] == true
+      else coach_profile.present? && coach_profile.user_id == @notification.user_id
+      end
     end
+
+    def user = @notification.user
+    def series = @notification.recurring_series
+    def learner = @lesson&.learner || series&.learner
+
+    # The coach the notice is about.
+    def coach_profile
+      @lesson&.coach_profile || series&.coach_profile || group_class&.coach_profile || @notification.coach_holiday&.coach_profile
+    end
+
+    def coach_first = Copy.first_name(coach_profile.user.name)
 
     def group_class
       return @group_class if defined?(@group_class)
 
-      @group_class = (GroupClass.find_by(id: @data["group_class_id"]) if @data["group_class_id"])
+      id = @data["group_class_id"] || (@data["record_id"] if @data["record_type"] == "GroupClass")
+      @group_class = (GroupClass.find_by(id: id) if id)
     end
+
+    # A time or a date of the notice's data, in Singapore time.
+    def at(key) = Time.zone.parse(@data.fetch(key))
+    def on(key) = Date.iso8601(@data.fetch(key))
+
+    # The lesson's screen, on the side the notice is for.
+    def lesson_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}"
+    def class_screen(id = group_class.id) = coach? ? "/classes/#{id}" : "/my/classes/#{id}"
+    def booking_page = "/my/coaches/#{coach_profile.slug}/book"
+
+    # "the lesson with Marcus Tan" for the coach, "your lesson" or "Chloe's lesson" for the family.
+    def lesson_ref = coach? ? "the lesson with #{learner.name}" : "#{whose} lesson"
+
+    # "your" when the person named is the one told, else "Chloe's".
+    def named(name) = name == user.name ? "your" : "#{Copy.first_name(name)}'s"
 
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email
@@ -105,7 +163,6 @@ module Push
 
     # "Marcus Tan asked for weekly lessons, Saturdays at 9:00 am, from Sat 19 Dec."
     def series_requested
-      series = @notification.recurring_series
       first = Time.zone.parse(@data.fetch("starts_at"))
       [ "Series request",
         "#{series.learner.name} asked for weekly lessons, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, " \
@@ -198,7 +255,7 @@ module Push
     def payer = Copy.first_name(@lesson.payer.name)
 
     # "your", or "Chloe's" for a parent.
-    def whose = Emails.whose(@lesson.learner, @notification.user)
+    def whose(person = learner) = Emails.whose(person, @notification.user)
 
     # The time a request to move a lesson asks for, as the student's Home says it: "Sun 20 Dec, 10:00 am",
     # "one of 3 new times", or with the later lessons a series change moves.
@@ -206,10 +263,14 @@ module Push
       times = Array(@data["times"])
       return "one of #{times.size} new times" if times.size > 1
 
-      line = Copy.day_time(Time.zone.parse(@data.fetch("starts_at")))
-      case @data["scope"]
+      with_later(Copy.day_time(Time.zone.parse(@data.fetch("starts_at"))), @data["scope"], @data["until_on"])
+    end
+
+    # "Sun 20 Dec, 10:00 am, and every later lesson with it" for a change to a weekly lesson.
+    def with_later(line, scope, until_on)
+      case scope
       when "all_later" then "#{line}, and every later lesson with it"
-      when "until" then "#{line}, and the lessons up to #{Copy.day(Date.iso8601(@data.fetch('until_on')))} with it"
+      when "until" then "#{line}, and the lessons up to #{Copy.day(until_on.is_a?(String) ? Date.iso8601(until_on) : until_on)} with it"
       else line
       end
     end

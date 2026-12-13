@@ -68,7 +68,7 @@ module StudentHolidays
       assert_equal({ "was_starts_on" => "2026-12-19", "was_ends_on" => "2027-01-09", "starts_on" => nil, "ends_on" => nil,
                      "changed_by_name" => "Lisa Moh", "learner_names" => [ "Chloe" ],
                      "back_dates" => %w[2026-12-19 2027-01-02 2027-01-09], "back_classes" => [],
-                     "lessons" => [], "skipped_dates" => [], "classes" => [] }, note.data)
+                     "lessons" => [], "skipped_dates" => [], "classes" => [], "to_coach" => true }, note.data)
       assert_not Notification.exists?(kind: "week_skipped")
     end
 

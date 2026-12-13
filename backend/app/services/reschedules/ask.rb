@@ -133,7 +133,7 @@ module Reschedules
       data[:note] = @note if @note
       data.merge!(scope: @scope, until_on: @until_on&.iso8601) if series_change?
       Notify.record(user: @coach.user, kind: "reschedule_requested", lesson: @lesson, series: @lesson.recurring_series, data: data)
-      Family.tell_payer(@lesson, by: @user, change: "asked_to_move", data: data.slice(:scope, :until_on).merge(new_starts_at: iso(times.first)))
+      Family.tell_payer(@lesson, by: @user, change: "asked_to_move", data: data.slice(:scope, :until_on, :times).merge(new_starts_at: iso(times.first)))
       request
     end
 
