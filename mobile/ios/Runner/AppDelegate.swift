@@ -1,8 +1,11 @@
+import EventKit
 import Flutter
 import UIKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private let phoneCalendar = PhoneCalendarChannel()
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -12,5 +15,263 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    phoneCalendar.listen(on: engineBridge.applicationRegistrar.messenger())
   }
+}
+
+/// Apple Calendar on the iPhone (slice 9), through EventKit, for
+/// lib/core/calendar/phone_calendar.dart (IosPhoneCalendar). It only reads and
+/// writes: which events belong in the HiCoach calendar is the server's to say.
+/// Times cross the channel as milliseconds since 1970. The methods:
+///   access                 "not_asked", "refused", "add_only" or "full"
+///   ask                    iOS's question for full access, then access
+///   calendars              [{id, title, default, hicoach}]
+///   events                 {calendars, from, to}: the chosen calendars' events,
+///                          [{calendar, starts_at, ends_at, all_day, free,
+///                          declined}]; never a title, place or note
+///   findHiCoachCalendar    {make}: whether there is a HiCoach calendar (made
+///                          first, with make)
+///   hicoachEvents          {from, to}: the HiCoach calendar's events that have
+///                          an address, [{url, title, location, notes,
+///                          starts_at, ends_at}]
+///   apply                  {make_calendar, put, remove, from, to}: with
+///                          make_calendar, deletes every HiCoach calendar and
+///                          makes a new one; writes each of put over the event
+///                          with its url, and removes the events whose url is
+///                          in remove
+///   removeHiCoachCalendar  deletes every HiCoach calendar
+/// Everything that touches the store runs on one queue of its own, one call at
+/// a time, and answers on the main thread.
+final class PhoneCalendarChannel {
+  private static let title = "HiCoach"
+
+  private let store = EKEventStore()
+  private let queue = DispatchQueue(label: "com.app.hiCoach.calendar")
+  private var channel: FlutterMethodChannel?
+
+  func listen(on messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "com.app.hiCoach/calendar", binaryMessenger: messenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else { return result(FlutterMethodNotImplemented) }
+      self.handle(call, result: result)
+    }
+    self.channel = channel
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any] ?? [:]
+    if call.method == "ask" { return ask(result) }
+    queue.async {
+      var answer: Any? = nil
+      do {
+        switch call.method {
+        case "access":
+          answer = self.access()
+        case "calendars":
+          answer = self.calendars()
+        case "events":
+          answer = self.events(
+            ids: args["calendars"] as? [String] ?? [], from: Self.date(args["from"]), to: Self.date(args["to"]))
+        case "findHiCoachCalendar":
+          answer = try self.hicoachCalendar(make: args["make"] as? Bool ?? false) != nil
+        case "hicoachEvents":
+          answer = self.hicoachEvents(from: Self.date(args["from"]), to: Self.date(args["to"]))
+        case "apply":
+          try self.apply(args)
+        case "removeHiCoachCalendar":
+          try self.removeHiCoachCalendars()
+        default:
+          answer = FlutterMethodNotImplemented
+        }
+      } catch {
+        // Nothing half-done stays in the store.
+        self.store.reset()
+        answer = FlutterError(code: "calendar", message: error.localizedDescription, details: nil)
+      }
+      DispatchQueue.main.async { result(answer) }
+    }
+  }
+
+  // MARK: Permission
+
+  private func access() -> String {
+    let status = EKEventStore.authorizationStatus(for: .event)
+    switch status {
+    case .notDetermined: return "not_asked"
+    case .restricted, .denied: return "refused"
+    default: break
+    }
+    if #available(iOS 17.0, *) {
+      if status == .writeOnly { return "add_only" }
+      return status == .fullAccess ? "full" : "refused"
+    }
+    // Before iOS 17 the only other answer is .authorized, which is full access.
+    return "full"
+  }
+
+  private func ask(_ result: @escaping FlutterResult) {
+    let done: EKEventStoreRequestAccessCompletionHandler = { [weak self] _, _ in
+      guard let self = self else { return }
+      self.queue.async {
+        // A store made before access was given sees the calendars after a reset.
+        self.store.reset()
+        let answer = self.access()
+        DispatchQueue.main.async { result(answer) }
+      }
+    }
+    if #available(iOS 17.0, *) {
+      store.requestFullAccessToEvents(completion: done)
+    } else {
+      store.requestAccess(to: .event, completion: done)
+    }
+  }
+
+  // MARK: Reading
+
+  private func calendars() -> [[String: Any]] {
+    let main = store.defaultCalendarForNewEvents?.calendarIdentifier
+    return store.calendars(for: .event).map { calendar in
+      [
+        "id": calendar.calendarIdentifier,
+        "title": calendar.title,
+        "default": calendar.calendarIdentifier == main,
+        "hicoach": isHiCoach(calendar),
+      ]
+    }
+  }
+
+  private func events(ids: [String], from: Date, to: Date) -> [[String: Any]] {
+    let chosen = store.calendars(for: .event).filter { ids.contains($0.calendarIdentifier) && !isHiCoach($0) }
+    if chosen.isEmpty || to <= from { return [] }
+    let predicate = store.predicateForEvents(withStart: from, end: to, calendars: chosen)
+    return store.events(matching: predicate).map { event in
+      [
+        "calendar": event.calendar?.calendarIdentifier ?? "",
+        "starts_at": Self.ms(event.startDate),
+        "ends_at": Self.ms(event.endDate),
+        "all_day": event.isAllDay,
+        "free": event.availability == .free,
+        "declined": (event.attendees ?? []).contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }),
+      ]
+    }
+  }
+
+  private func hicoachEvents(from: Date, to: Date) -> [[String: Any]] {
+    let calendars = hicoachCalendars()
+    if calendars.isEmpty || to <= from { return [] }
+    let predicate = store.predicateForEvents(withStart: from, end: to, calendars: calendars)
+    return store.events(matching: predicate).compactMap { event in
+      guard let url = event.url?.absoluteString else { return nil }
+      return [
+        "url": url,
+        "title": Self.text(event.title),
+        "location": Self.text(event.location),
+        "notes": Self.text(event.notes),
+        "starts_at": Self.ms(event.startDate),
+        "ends_at": Self.ms(event.endDate),
+      ]
+    }
+  }
+
+  // MARK: The HiCoach calendar
+
+  private func isHiCoach(_ calendar: EKCalendar) -> Bool {
+    calendar.title == Self.title && calendar.allowsContentModifications
+  }
+
+  private func hicoachCalendars() -> [EKCalendar] {
+    store.calendars(for: .event).filter { isHiCoach($0) }
+  }
+
+  private func hicoachCalendar(make: Bool) throws -> EKCalendar? {
+    if let found = hicoachCalendars().first { return found }
+    return make ? try makeHiCoachCalendar() : nil
+  }
+
+  /// Made in iCloud when the iPhone has iCloud calendars, otherwise on the
+  /// iPhone (spec, "Slice 9's choices", where lessons go).
+  private func makeHiCoachCalendar() throws -> EKCalendar {
+    guard
+      let source = iCloudSource()
+        ?? store.sources.first(where: { $0.sourceType == .local })
+        ?? store.defaultCalendarForNewEvents?.source
+    else { throw PhoneCalendarError.noPlace }
+    let calendar = EKCalendar(for: .event, eventStore: store)
+    calendar.title = Self.title
+    calendar.source = source
+    try store.saveCalendar(calendar, commit: true)
+    return calendar
+  }
+
+  /// EventKit doesn't say which CalDAV account is iCloud: it is known by its
+  /// title, "iCloud", or an Apple ID's address.
+  private func iCloudSource() -> EKSource? {
+    store.sources.first(where: { source in
+      let title = source.title.lowercased()
+      return source.sourceType == .calDAV
+        && (title == "icloud" || ["@icloud.com", "@me.com", "@mac.com"].contains(where: { title.hasSuffix($0) }))
+    })
+  }
+
+  private func removeHiCoachCalendars() throws {
+    let calendars = hicoachCalendars()
+    if calendars.isEmpty { return }
+    for calendar in calendars { try store.removeCalendar(calendar, commit: false) }
+    try store.commit()
+  }
+
+  private func apply(_ args: [String: Any]) throws {
+    if args["make_calendar"] as? Bool == true {
+      try removeHiCoachCalendars()
+      _ = try makeHiCoachCalendar()
+    }
+    let put = args["put"] as? [[String: Any]] ?? []
+    let remove = args["remove"] as? [String] ?? []
+    if put.isEmpty && remove.isEmpty { return }
+    guard let calendar = try hicoachCalendar(make: true) else { return }
+    let predicate = store.predicateForEvents(
+      withStart: Self.date(args["from"]), end: Self.date(args["to"]), calendars: [calendar])
+    var written: [String: EKEvent] = [:]
+    for event in store.events(matching: predicate) {
+      if let url = event.url?.absoluteString { written[url] = event }
+    }
+    for fields in put {
+      guard let url = fields["url"] as? String, let address = URL(string: url) else { continue }
+      let event = written[url] ?? EKEvent(eventStore: store)
+      event.calendar = calendar
+      event.title = fields["title"] as? String
+      event.location = fields["location"] as? String
+      event.notes = fields["notes"] as? String
+      event.isAllDay = false
+      event.startDate = Self.date(fields["starts_at"])
+      event.endDate = Self.date(fields["ends_at"])
+      event.url = address
+      try store.save(event, span: .thisEvent, commit: false)
+      written[url] = event
+    }
+    for url in remove {
+      if let event = written[url] { try store.remove(event, span: .thisEvent, commit: false) }
+    }
+    try store.commit()
+  }
+
+  // MARK: Values
+
+  private static func date(_ value: Any?) -> Date {
+    Date(timeIntervalSince1970: ((value as? NSNumber)?.doubleValue ?? 0) / 1000)
+  }
+
+  private static func ms(_ date: Date) -> Int {
+    Int((date.timeIntervalSince1970 * 1000).rounded())
+  }
+
+  private static func text(_ value: String?) -> Any {
+    if let value = value { return value }
+    return NSNull()
+  }
+}
+
+enum PhoneCalendarError: Error {
+  /// The iPhone has no calendar account HiCoach can make a calendar in.
+  case noPlace
 }

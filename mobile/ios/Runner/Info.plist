@@ -51,6 +51,12 @@
 	</array>
 	<key>FlutterDeepLinkingEnabled</key>
 	<true/>
+	<!-- Apple Calendar (slice 9): iOS 17 and later ask with the first, iOS 15
+	     and 16 with the second (spec, "Slice 9's choices", the permission). -->
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>HiCoach adds your lessons to a calendar called HiCoach and checks when you're busy, so lessons aren't booked over your plans. Only the times you're busy leave your iPhone.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>HiCoach adds your lessons to a calendar called HiCoach and checks when you're busy, so lessons aren't booked over your plans. Only the times you're busy leave your iPhone.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>To add your photo and showcase video to your coach profile.</string>
 	<key>LSRequiresIPhoneOS</key>

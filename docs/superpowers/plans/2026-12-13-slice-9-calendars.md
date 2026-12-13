@@ -541,3 +541,15 @@ cutover's plan.
   `apple` and "Apple Calendar on" (the coach's screen has no state or status line, so nothing changed there);
   `all_google?` is one query of ids and providers, and a Google Calendar that lost its access still counts as
   Google's; `google:` is required on the calendar lines and the outcome lines.
+- Piece 3 merged 13 Dec 2026 (#389) and tried on the test site through the API: with Apple Calendar on, Daniel's calendar screen and Schedule said 'Apple Calendar connected', on_this_iphone was true in his sign-in and 'Apple Calendar is on, on another iPhone.' in a second one; Lisa's calendar screen had state apple and 'Apple Calendar on', her Account row 'Apple Calendar connected', and after her phone sent a busy hour the booking page said 'Busy for you: your calendar has something then.' and her screen 'Busy times last sent from your iPhone on Mon 14 Dec, 3:00 am.'; turned off, both went back to nothing connected. The hicoach.app page was not tried in a browser (web sign-in as the sample Lisa needs a WhatsApp number).
+- Piece 4 built 13 Dec 2026, in review; the Swift not compiled (no Mac). `mobile/lib/core/calendar/phone_calendar.dart`
+  (`PhoneCalendar`, `IosPhoneCalendar`, `NoPhoneCalendar`, `busySpansFrom`; `FakePhoneCalendar` is in
+  `test/support/`, as `FakePushPhone` is), `phone_calendar_sync.dart` (`PhoneCalendarSync`, started by `AppFrame`
+  and `PushOpening`), and the channel in `ios/Runner/AppDelegate.swift`, a platform channel rather than a package
+  (`device_calendar` was last published in 2024; `device_calendar_plus` is at 0.12 and can't say whether the
+  person declined an event). The sync runs only with full access, reads `apple` from `GET
+  /api/v1/student/calendar` (any login can), and keeps `on:<login>` or `back:<login>` on the phone, so a login
+  that signed out with it on is put back on with `PUT /api/v1/calendar/phone` on its next sign-in here; a `409`
+  forgets it. The key is in the event's URL field (`hicoach://event/<key>`). Left for piece 5: only the default
+  calendar blocks until the coach's ticks exist (a `shortcut:` in `PhoneCalendarSync`), and nothing asks iOS's
+  question yet. Everything on the iPhone itself is not run.
