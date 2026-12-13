@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/calendar/phone_calendar.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
 import 'package:hi_coach/features/student_side/booking_models.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/fake_phone_calendar.dart';
 import '../../support/parse_example.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
 import '../links/links_test.dart' show typeIn;
@@ -187,9 +189,15 @@ TestApp _app({
   Map<String, dynamic>? details,
   Sharing? sharing,
   Future<void>? Function(RequestOptions)? wait,
+  PhoneCalendar? iphone,
+  bool web = false,
 }) => TestApp(
   token: 'tok',
-  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
+  web: web,
+  overrides: [
+    if (sharing != null) sharingProvider.overrideWithValue(sharing),
+    if (iphone != null) phoneCalendarProvider.overrideWithValue(iphone),
+  ],
   reply: (o) async {
     await wait?.call(o);
     return reply?.call(o) ??
@@ -218,6 +226,12 @@ TestApp _app({
           ('POST', _booking) => jsonReply(200, _sent()),
           (_, final p) when p.startsWith('/api/v1/student/lessons/') =>
             jsonReply(200, _example('lesson')),
+          (_, final p) when p.startsWith('/api/v1/student/weekly_requests/') =>
+            jsonReply(200, _example('weekly_request')),
+          (_, '/api/v1/student/calendar') => jsonReply(
+            200,
+            _example('calendar_disconnected'),
+          ),
           _ => errorReply(404, 'not_found'),
         };
   },
@@ -1235,4 +1249,191 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  group('The calendar card after a first booking', () {
+    const googleTitle = 'Add your lessons to Google Calendar';
+    const iphoneTitle = 'Add your lessons to your calendar';
+    const line =
+        "Your lessons go into a calendar called HiCoach, and the booking page "
+        "shows when you're busy.";
+    const connect = 'Connect Google Calendar';
+    const choose = 'Choose a calendar';
+
+    /// `calendar_offer` as Student::CalendarPage.app_offer writes it.
+    Map<String, dynamic> offer({bool google = true}) => {
+      'google': google,
+      'title': google ? googleTitle : null,
+      'line': google ? line : null,
+      'button_label': google ? connect : null,
+      'iphone': {'title': iphoneTitle, 'line': line, 'button_label': choose},
+    };
+
+    /// Sends a first booking that answers [sent] with [calendarOffer].
+    Future<TestApp> firstBooking(
+      WidgetTester t, {
+      Object? calendarOffer,
+      Map<String, dynamic>? sent,
+      PhoneCalendar? iphone,
+      bool web = false,
+    }) async {
+      final app = await _book(
+        t,
+        _app(
+          iphone: iphone,
+          web: web,
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? jsonReply(200, {
+                  ...sent ?? _sent(),
+                  'calendar_offer': calendarOffer,
+                })
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      return app;
+    }
+
+    final card = find.byKey(const ValueKey('calendar-offer'));
+
+    testPhone("Android: Google's words at the top of the lesson's page", (
+      t,
+    ) async {
+      final app = await firstBooking(t, calendarOffer: offer());
+      expect(_path(app), Routes.studentLesson(_lessonId));
+      expect(find.text(googleTitle), findsOneWidget);
+      expect(find.text(line), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, connect), findsOneWidget);
+      expect(find.text(iphoneTitle), findsNothing);
+      // Above everything the lesson's page says.
+      expect(
+        t.getTopLeft(card).dy,
+        lessThan(t.getTopLeft(find.text('Place')).dy),
+      );
+      await _noticeGone(t);
+    });
+
+    testPhone("the browser: Google's words", (t) async {
+      await firstBooking(t, calendarOffer: offer(), web: true);
+      expect(find.text(googleTitle), findsOneWidget);
+      await _noticeGone(t);
+    });
+
+    testPhone("an iPhone: the iPhone's words, also with Google on", (t) async {
+      await firstBooking(
+        t,
+        calendarOffer: offer(),
+        iphone: FakePhoneCalendar(),
+      );
+      expect(find.text(iphoneTitle), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, choose), findsOneWidget);
+      expect(find.text(googleTitle), findsNothing);
+      expect(find.text(connect), findsNothing);
+      await _noticeGone(t);
+    });
+
+    testPhone("an iPhone with Google off: the iPhone's words", (t) async {
+      await firstBooking(
+        t,
+        calendarOffer: offer(google: false),
+        iphone: FakePhoneCalendar(),
+      );
+      expect(find.text(iphoneTitle), findsOneWidget);
+      await _noticeGone(t);
+    });
+
+    testPhone('Google off, not an iPhone: no card', (t) async {
+      final app = await firstBooking(
+        t,
+        calendarOffer: offer(google: false),
+        web: true,
+      );
+      expect(_path(app), Routes.studentLesson(_lessonId));
+      expect(find.text('Place'), findsOneWidget);
+      expect(card, findsNothing);
+      await _noticeGone(t);
+    });
+
+    testPhone('not offered (null): no card', (t) async {
+      final app = await firstBooking(t, iphone: FakePhoneCalendar());
+      expect(_path(app), Routes.studentLesson(_lessonId));
+      expect(find.text('Place'), findsOneWidget);
+      expect(card, findsNothing);
+      await _noticeGone(t);
+    });
+
+    testPhone('the button opens the calendar screen; back, no card', (t) async {
+      final app = await firstBooking(t, calendarOffer: offer());
+      await _tap(t, find.widgetWithText(FilledButton, connect));
+      expect(_path(app), Routes.studentCalendar);
+      await _tap(t, find.byTooltip('Back'));
+      expect(_path(app), Routes.studentLesson(_lessonId));
+      expect(find.text('Place'), findsOneWidget);
+      expect(card, findsNothing);
+      await _noticeGone(t);
+    });
+
+    testPhone("leaving the lesson's page and opening it again: no card", (
+      t,
+    ) async {
+      final app = await firstBooking(t, calendarOffer: offer());
+      expect(card, findsOneWidget);
+      await _tap(t, find.byTooltip('Back'));
+      expect(_path(app), Routes.studentLessons);
+      expect(card, findsNothing);
+      app.container.read(routerProvider).push(Routes.studentLesson(_lessonId));
+      await t.pumpAndSettle();
+      expect(find.text('Place'), findsOneWidget);
+      expect(card, findsNothing);
+      await _noticeGone(t);
+    });
+
+    testPhone("weekly requests only: on the weekly request's page", (t) async {
+      final app = await firstBooking(
+        t,
+        calendarOffer: offer(),
+        sent: {
+          ..._sent(several: true),
+          'lesson_ids': <String>[],
+          'weekly_request_ids': ['w1'],
+        },
+      );
+      expect(_path(app), Routes.studentWeeklyRequest('w1'));
+      expect(find.text(googleTitle), findsOneWidget);
+      await _noticeGone(t);
+    });
+
+    testPhone('several lessons: at the top of Lessons, once', (t) async {
+      final app = await firstBooking(
+        t,
+        calendarOffer: offer(),
+        sent: _sent(several: true),
+      );
+      expect(_path(app), Routes.studentLessons);
+      expect(find.text(googleTitle), findsOneWidget);
+      await _tap(t, find.widgetWithText(FilledButton, connect));
+      expect(_path(app), Routes.studentCalendar);
+      await _tap(t, find.byTooltip('Back'));
+      expect(_path(app), Routes.studentLessons);
+      expect(card, findsNothing);
+      await _noticeGone(t);
+    });
+
+    testPhone('a 48px button with its label, and 2x text fits', (t) async {
+      final semantics = t.ensureSemantics();
+      await firstBooking(t, calendarOffer: offer());
+      final button = find.widgetWithText(FilledButton, connect);
+      expect(t.getSize(button).height, greaterThanOrEqualTo(48));
+      final data = t.getSemantics(button).getSemanticsData();
+      expect(data.label, connect);
+      expect(data.flagsCollection.isButton, isTrue);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.text(googleTitle), findsOneWidget);
+      await _noticeGone(t);
+      semantics.dispose();
+    });
+  });
 }
