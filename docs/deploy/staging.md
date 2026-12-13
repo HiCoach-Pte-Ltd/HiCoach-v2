@@ -588,6 +588,52 @@ Platform → Verification centre**, submit the app. Google asks for a reason for
 short unlisted YouTube video of a coach connecting a calendar; both will be written for you. Google
 says the review can take up to 10 days.
 
+### 12. Push to phones (so the test backend's pushes reach Firebase)
+
+Until this is done, the test backend sends no push: each one is recorded only, and the admin panel's
+"Phone notices" on a coach's or student's page says "Recorded only". After it, the test backend sends
+through Firebase Cloud Messaging, signed in as the account it already runs as (`hicoach-staging-run`).
+No key is made, downloaded or copied. Firebase Cloud Messaging is free.
+
+1. **Find the Firebase project's ID.** Open the Firebase console (`https://console.firebase.google.com`),
+   signed in as the owner, and open the project the live HiCoach app uses. Press the gear next to
+   **Project overview**, then **Project settings**. On the **General** tab, copy **Project ID** (lower
+   case letters, digits and hyphens; not the project's name). It is not a secret.
+2. **Run this in Cloud Shell.** Open Cloud Shell as in step 1, paste this block and press Enter. It asks
+   for the Project ID.
+
+```sh
+RUN_SA=hicoach-staging-run@hicoach-app.iam.gserviceaccount.com
+read -r -p "Paste the Firebase Project ID and press Enter: " FCM_PROJECT
+
+# switch on Firebase Cloud Messaging's API in the Firebase project, and in the test backend's own
+# project, whose account makes the calls (both free)
+gcloud services enable fcm.googleapis.com --project "$FCM_PROJECT"
+gcloud services enable fcm.googleapis.com --project hicoach-app
+
+# the test backend may send push through that project, and do nothing else there
+gcloud projects add-iam-policy-binding "$FCM_PROJECT" --member="serviceAccount:$RUN_SA" \
+  --role=roles/firebasecloudmessaging.admin --condition=None
+
+echo "Done. In GitHub, add the variable STAGING_FCM_PROJECT = $FCM_PROJECT"
+```
+
+   The role is the one the Google Cloud console calls "Firebase Cloud Messaging API Admin".
+
+3. **Tell GitHub.** In the HiCoach-v2 repository, **Settings → Secrets and variables → Actions →
+   Variables → New repository variable**, name `STAGING_FCM_PROJECT`, value the Project ID the block
+   printed. Use the **Variables** tab, not Secrets. Run the "Staging" workflow again (or merge anything).
+
+To check it without a phone: record a made-up phone for Lisa through `POST /api/v1/devices`, then have
+Daniel ask Lisa to move a lesson. Lisa's page in the admin panel then shows the push under "Phone
+notices" as **Failed**, with Firebase's answer (a made-up token is refused as unregistered or not
+valid), and the phone is gone from her list. That proves the test backend reaches Firebase. **Failed**
+with `403 PERMISSION_DENIED` and a message that the API "has not been used" or "is disabled" means an
+API above isn't switched on; any other `403 PERMISSION_DENIED` means the role is missing. A real phone needs the Codemagic test build and the Firebase values in
+`codemagic.yaml`.
+
+At cutover the live backend's account gets the same role; that is part of the cutover plan.
+
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.

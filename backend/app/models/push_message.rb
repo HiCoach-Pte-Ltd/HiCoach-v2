@@ -1,0 +1,16 @@
+# One push HiCoach tried to send to one phone (Push.deliver): what it said, the app address it opens,
+# whether it was an alarm, and what became of it. Kept 90 days (docs/data-retention.md); slice 15's
+# clean-up job deletes older rows. push_device is empty once the phone is gone.
+#
+#   sent           Firebase took it
+#   recorded_only  no Firebase project is set (Push::Recorder): nothing left the server
+#   failed         Firebase refused it or couldn't be reached; answer says what it said
+class PushMessage < ApplicationRecord
+  OUTCOMES = %w[sent recorded_only failed].freeze
+
+  belongs_to :user
+  belongs_to :push_device, optional: true
+  belongs_to :notification, optional: true
+
+  validates :outcome, inclusion: { in: OUTCOMES }
+end

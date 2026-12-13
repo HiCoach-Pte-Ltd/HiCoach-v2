@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1021,6 +1021,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_090000) do
     t.check_constraint "platform::text = ANY (ARRAY['ios'::character varying, 'android'::character varying]::text[])", name: "push_devices_platform"
   end
 
+  create_table "push_messages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.uuid "push_device_id"
+    t.uuid "notification_id"
+    t.string "kind", null: false
+    t.string "title", null: false
+    t.text "body", null: false
+    t.string "address", null: false
+    t.boolean "alarm", null: false
+    t.string "outcome", null: false
+    t.text "answer"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["notification_id"], name: "index_push_messages_on_notification_id"
+    t.index ["push_device_id"], name: "index_push_messages_on_push_device_id"
+    t.index ["user_id", "created_at"], name: "index_push_messages_on_user_id_and_created_at"
+    t.check_constraint "outcome::text = ANY (ARRAY['sent'::character varying, 'recorded_only'::character varying, 'failed'::character varying]::text[])", name: "push_messages_outcome"
+  end
+
   create_table "recurring_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "sport_id", null: false
@@ -1482,6 +1501,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_090000) do
   add_foreign_key "price_changes", "sports"
   add_foreign_key "push_devices", "allowlisted_jwts", on_delete: :cascade
   add_foreign_key "push_devices", "users", on_delete: :cascade
+  add_foreign_key "push_messages", "notifications", on_delete: :cascade
+  add_foreign_key "push_messages", "push_devices", on_delete: :nullify
+  add_foreign_key "push_messages", "users", on_delete: :cascade
   add_foreign_key "recurring_series", "coach_profiles"
   add_foreign_key "recurring_series", "learners"
   add_foreign_key "recurring_series", "places"

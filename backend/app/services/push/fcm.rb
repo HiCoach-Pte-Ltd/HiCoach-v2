@@ -1,0 +1,97 @@
+require "googleauth"
+require "net/http"
+
+module Push
+  # Firebase Cloud Messaging's HTTP v1 API, read 13 Dec 2026:
+  # https://firebase.google.com/docs/reference/fcm/rest/v1/projects.messages/send and
+  # https://firebase.google.com/docs/reference/fcm/rest/v1/ErrorCode
+  #
+  # One message a phone, sent to its registration token. The server signs in as its own service
+  # account (Application Default Credentials: on Cloud Run, the account it runs as), which needs the role
+  # "Firebase Cloud Messaging API Admin" in the Firebase project; no key file exists.
+  #
+  # An alarm carries the iPhone's time-sensitive interruption level. On Android it is an ordinary
+  # notification until piece 8 makes the alarm a full-screen notice.
+  class Fcm
+    SCOPE = "https://www.googleapis.com/auth/firebase.messaging".freeze
+
+    # The server couldn't sign in to Firebase.
+    class Unreachable < StandardError; end
+
+    # http: what sends a request and returns the response; credentials: what signs it (tests pass
+    # their own of each).
+    def initialize(project:, http: nil, credentials: nil)
+      @project = project
+      @http = http || method(:send_request)
+      @credentials = credentials
+    end
+
+    def deliver(device, message)
+      request = Net::HTTP::Post.new(URI("https://fcm.googleapis.com/v1/projects/#{@project}/messages:send"))
+      request["Authorization"] = authorization
+      request["Content-Type"] = "application/json"
+      request.body = { message: payload(device.token, message) }.to_json
+      read(@http.call(request), device.token)
+    rescue Unreachable => e
+      Result.failed(e.message, again: true)
+    rescue Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError => e
+      Result.failed("Firebase couldn't be reached (#{e.class})", again: true)
+    end
+
+    private
+
+    def payload(token, message)
+      aps = { sound: "default" }
+      aps["interruption-level"] = "time-sensitive" if message.alarm
+      { token: token,
+        notification: { title: message.title, body: message.body },
+        data: { kind: message.kind, address: message.address, alarm: message.alarm.to_s },
+        apns: { payload: { aps: aps } } }
+    end
+
+    # 200 is sent. A phone Firebase no longer knows (UNREGISTERED, 404, or a token it calls invalid) is
+    # gone. Busy or failing (429, 5xx) is tried again. Anything else failed, and isn't tried again.
+    # Firebase's answer is kept without the token.
+    def read(response, token)
+      status = response.code.to_i
+      json = begin
+        JSON.parse(response.body.to_s)
+      rescue JSON::ParserError
+        {}
+      end
+      return Result.sent(json["name"]) if status.between?(200, 299)
+
+      error = json["error"].is_a?(Hash) ? json["error"] : {}
+      code = error_code(error) || error["status"]
+      answer = [ status, code, error["message"].presence ].compact.join(" ").gsub(token, "[token]")
+      Result.failed(answer, gone: gone?(status, code, error), again: status == 429 || status >= 500)
+    end
+
+    def details(error) = Array(error["details"]).select { _1.is_a?(Hash) }
+
+    def error_code(error) = details(error).filter_map { _1["errorCode"] }.first
+
+    def gone?(status, code, error)
+      return true if status == 404 || code == "UNREGISTERED"
+      return false unless status == 400
+
+      details(error).any? { |detail| Array(detail["fieldViolations"]).any? { _1.is_a?(Hash) && _1["field"] == "message.token" } } ||
+        error["message"].to_s.match?(/registration token/i)
+    end
+
+    def authorization
+      credentials.apply({}).fetch(:authorization)
+    rescue StandardError => e
+      raise Unreachable, "Couldn't sign in to Firebase (#{e.class})"
+    end
+
+    def credentials
+      @credentials ||= Google::Auth.get_application_default([ SCOPE ])
+    end
+
+    def send_request(request)
+      uri = request.uri
+      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 15) { _1.request(request) }
+    end
+  end
+end

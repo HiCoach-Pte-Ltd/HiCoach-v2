@@ -129,6 +129,9 @@ module Import
         "What happened to a lesson, or what a notice says: times, reasons, counts and names. v2 puts no address or number in it." =>
           %w[lesson_events.data notifications.data lesson_changes.was lesson_changes.became],
         "The weather service's forecast." => %w[weather_feeds.payload],
+        "A push v2 tried to send: the phone's row (its token is replaced above) and the app screen it opens. " \
+        "The import writes none, and a phone whose token is replaced can't be reached." =>
+          %w[push_messages.push_device_id push_messages.address],
         "A time, not an address." => %w[calendar_connections.token_expires_at notifications.emailed_at users.reminder_emails_stopped_at],
         # The job queue's, the cache's and the live connection's own tables (db/queue_schema.rb,
         # cache_schema.rb, cable_schema.rb). A queued job's arguments can name a mail's recipient.

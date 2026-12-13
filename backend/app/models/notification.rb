@@ -1,5 +1,5 @@
-# Something a person is to be told. This slice records them; a later slice delivers them
-# (sent_at stays empty until then).
+# Something a person is to be told, recorded by Notify. The pushes of it are PushMessage rows;
+# sent_at stays empty.
 class Notification < ApplicationRecord
   KINDS = %w[
     booking_accepted booking_declined time_taken request_expired series_accepted series_declined week_skipped
