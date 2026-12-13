@@ -18,6 +18,31 @@ void main() {
     );
   });
 
+  test('Android 13 and later can be asked to show notifications', () {
+    expect(
+      manifest,
+      contains(
+        '<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
+      ),
+    );
+  });
+
+  test('the iPhone app can get push, from the App Store push service', () {
+    final entitlements = File('ios/Runner/Runner.entitlements')
+        .readAsStringSync();
+    expect(
+      entitlements,
+      matches(RegExp(r'<key>aps-environment</key>\s*<string>production<')),
+    );
+  });
+
+  test('no Firebase config file is in the app', () {
+    expect(File('android/app/google-services.json').existsSync(), isFalse);
+    expect(File('ios/Runner/GoogleService-Info.plist').existsSync(), isFalse);
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(gradle, isNot(contains('google-services')));
+  });
+
   test('Sign in with Apple callback activity is declared', () {
     expect(
       manifest,

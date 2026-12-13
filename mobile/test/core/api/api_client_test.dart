@@ -92,6 +92,18 @@ void main() {
     expect(r.data, {'email': 'a@b.c', 'password': 'x'});
   });
 
+  test('delete can send a JSON body, keeping it out of the address', () async {
+    final adapter = FakeAdapter((_) => ResponseBody.fromString('', 204));
+    await client(
+      adapter,
+      InMemoryTokenStore(),
+    ).delete('/api/v1/devices', body: {'token': 'push-token'});
+    final r = adapter.requests.single;
+    expect(r.method, 'DELETE');
+    expect(r.data, {'token': 'push-token'});
+    expect(r.uri.toString(), isNot(contains('push-token')));
+  });
+
   test('an empty 204 answer is an empty map', () async {
     final adapter = FakeAdapter((_) => ResponseBody.fromString('', 204));
     expect(

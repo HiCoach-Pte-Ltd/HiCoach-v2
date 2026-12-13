@@ -1,0 +1,149 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show appBuildName, appBuildNumber;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../app/providers.dart';
+import '../auth/session_controller.dart';
+import 'push_phone.dart';
+
+/// "2.0.0 (41)": the app's version and build number, as the build set them.
+String get appVersion {
+  final name = appBuildName ?? 'unknown';
+  return appBuildNumber == null ? name : '$name ($appBuildNumber)';
+}
+
+/// Tells the server which phone this sign-in uses, for push
+/// (`POST /api/v1/devices`, docs/api/README.md): after signing in, when
+/// Firebase changes the token and each time the app comes to the front
+/// (AppFrame calls [PushDevices.signedIn] and [PushDevices.tell]). A send
+/// that fails is silent and goes again next time. Nothing is sent while
+/// signed out, or on a build without push. It only reads the session, so
+/// signing out can call [PushDevices.forget].
+final pushDevicesProvider = Provider<PushDevices>((ref) {
+  final devices = PushDevices(ref);
+  ref.onDispose(devices._dispose);
+  return devices;
+});
+
+class PushDevices {
+  PushDevices(this._ref);
+
+  final Ref _ref;
+
+  Future<bool>? _started;
+  StreamSubscription<String>? _changes;
+
+  /// The first Home has asked for notifications in this run of the app.
+  bool _asked = false;
+
+  /// Signing out: nothing more goes to the server until the next sign-in.
+  bool _leaving = false;
+
+  PushPhone get _phone => _ref.read(pushPhoneProvider);
+
+  /// Starts Firebase once; false on a build without push, or when Firebase
+  /// can't start.
+  Future<bool> _start() => _started ??= () async {
+    try {
+      await _phone.start();
+    } on Object {
+      return false;
+    }
+    _changes = _phone.tokenChanges.listen(_send, onError: (Object _) {});
+    return true;
+  }();
+
+  /// A sign-in has started (signing in, or the app opening signed in).
+  void signedIn() {
+    _leaving = false;
+    tell();
+  }
+
+  /// Sends this phone's token and what it allows, when signed in.
+  Future<void> tell() async {
+    if (!await _start()) return;
+    try {
+      final token = await _phone.token();
+      if (token != null) await _send(token);
+    } on Object {
+      // No token yet (an iPhone without its Apple token): next time.
+    }
+  }
+
+  Future<void> _send(String token) async {
+    if (_leaving || _ref.read(sessionControllerProvider) is! SignedIn) return;
+    try {
+      final allows = await _phone.permission();
+      await _ref
+          .read(apiClientProvider)
+          .post(
+            '/api/v1/devices',
+            body: {
+              'token': token,
+              'platform': _phone.platform,
+              'allows_notifications': allows.notifications,
+              'allows_alarm': allows.alarm,
+              'app_version': appVersion,
+            },
+          );
+    } on Object {
+      // Silent: it goes again the next time the app comes to the front.
+    }
+  }
+
+  /// Whether the first Home should ask for notifications: push is running,
+  /// this run hasn't asked, and the phone has never asked its own question.
+  /// The phone keeps that answer, so it is once per install.
+  Future<bool> shouldAsk() async {
+    if (_asked || !await _start()) return false;
+    try {
+      if ((await _phone.permission()).asked) return false;
+    } on Object {
+      return false;
+    }
+    return _asked = true;
+  }
+
+  /// Shows the phone's own question, then tells the server the answer.
+  Future<void> ask() async {
+    try {
+      await _phone.ask();
+    } on Object {
+      // The person can still turn them on in the phone's settings.
+    }
+    await tell();
+  }
+
+  /// Signing out: removes this phone from the sign-in (best effort), then
+  /// throws its token away. Each step gives up after [_wait], so signing out
+  /// is never held up.
+  Future<void> forget() async {
+    _leaving = true;
+    if (!await _start()) return;
+    String? token;
+    try {
+      token = await _phone.token().timeout(_wait);
+    } on Object {
+      // No token: nothing to remove.
+    }
+    if (token != null) {
+      try {
+        await _ref
+            .read(apiClientProvider)
+            .delete('/api/v1/devices', body: {'token': token});
+      } on Object {
+        // Offline or removed already: the server drops it with the sign-in.
+      }
+    }
+    try {
+      await _phone.deleteToken().timeout(_wait);
+    } on Object {
+      // Firebase replaces it on its own later.
+    }
+  }
+
+  static const _wait = Duration(seconds: 10);
+
+  void _dispose() => _changes?.cancel();
+}

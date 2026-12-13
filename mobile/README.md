@@ -23,7 +23,7 @@ and `CORS_ORIGINS=http://localhost:8080` on the backend.
 
 Pass these with `--dart-define=NAME=value`. In Codemagic, set them as environment
 variables (group `hicoach_app_config`) and add each to the build command
-(`--dart-define=NAME=$NAME`); `codemagic.yaml` already does this for the four below, and
+(`--dart-define=NAME=$NAME`); `codemagic.yaml` already does this for all of those below, and
 stops the build if `API_BASE_URL` is empty.
 
 | Name | Used for | If missing |
@@ -32,6 +32,7 @@ stops the build if `API_BASE_URL` is empty.
 | `GOOGLE_CLIENT_ID` | Google sign-in, all platforms. The **web** OAuth client id from Google Cloud (the "server" client). The same id must be in the backend's `GOOGLE_CLIENT_IDS` | The Google button says "Google sign-in isn't set up in this build yet." |
 | `APPLE_SERVICE_ID` | Apple sign-in. The Services ID from Apple Developer (used by Android's web sign-in; iOS needs it set too). The backend's `APPLE_CLIENT_IDS` must list both audiences Apple signs for: the bundle id `com.app.hiCoach` (iOS) and this Services ID (Android) | iOS: the Apple button says "Apple sign-in isn't set up in this build yet." Android: no Apple button |
 | `APPLE_REDIRECT_URI` | Android only. The backend callback registered as the Services ID's return URL: `https://<api host>/api/v1/sessions/apple/callback` | Android: no Apple button |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_ANDROID_API_KEY`, `FIREBASE_ANDROID_APP_ID`, `FIREBASE_IOS_API_KEY`, `FIREBASE_IOS_APP_ID` | Push notifications on the phone (slice 8). From the Firebase console of the live app's project (where to find each is in the header of `codemagic.yaml`). The app builds its Firebase options from them, so `google-services.json` and `GoogleService-Info.plist` are never in the repo. The browser build never gets them | Any one missing: the app never starts Firebase, asks nothing about notifications and sends no phone to the server |
 
 ### iOS build settings for Google sign-in (Info.plist placeholders)
 
