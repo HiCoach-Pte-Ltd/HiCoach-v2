@@ -26,14 +26,31 @@ module Student
     OFFER_TITLE = "Add your lessons to Google Calendar".freeze
     OFFER_LINE = "Your lessons go into a calendar called HiCoach, and the booking page shows when you're busy.".freeze
 
+    OFFER_BUTTON = "Connect Google Calendar".freeze
+    # The iPhone's card (spec, slice 9's choice 15): the app asks the phone for a calendar instead of Google.
+    OFFER_IPHONE = { title: "Add your lessons to your calendar", line: OFFER_LINE, button_label: "Choose a calendar" }.freeze
+
     def self.on? = GoogleCalendar.on?
 
-    # Whether to offer connecting after this booking: the student's first, while they have none connected.
-    def self.offer?(user, made)
-      return false unless on? && user.calendar_connections.none?
+    # hicoach.app's card after this booking: the first one, while they have none connected, and Google is on.
+    def self.offer?(user, made) = on? && first_booking?(user, made)
+
+    # The student's first booking while they have no calendar connected (Google or iPhone).
+    def self.first_booking?(user, made)
+      return false unless user.calendar_connections.none?
 
       ids = made.map(&:id)
       Lesson.where(payer: user).where.not(id: ids).none? && RecurringSeries.where(payer: user).where.not(id: ids).none?
+    end
+
+    # The app's card after a first booking, or nil: Google's words (null while Google is off) and the iPhone's.
+    # The app shows the card when google is true, or on an iPhone.
+    def self.app_offer(user, made)
+      return unless first_booking?(user, made)
+
+      google = on?
+      { google: google, title: (OFFER_TITLE if google), line: (OFFER_LINE if google), button_label: (OFFER_BUTTON if google),
+        iphone: OFFER_IPHONE }
     end
 
     def self.result_line(result) = RESULTS[result.to_s]
@@ -95,7 +112,7 @@ module Student
 
     # The page's labels.
     def title = "Google Calendar"
-    def connect_label = "Connect Google Calendar"
+    def connect_label = OFFER_BUTTON
     def disconnect_label = "Disconnect"
     def apple_link_label = "Google's page"
     def connected_line = "Connected to #{account}."
