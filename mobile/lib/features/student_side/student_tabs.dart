@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/calendar/phone_calendar.dart' show phoneCalendarProvider;
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
@@ -145,6 +146,12 @@ class StudentAccountScreen extends ConsumerWidget {
     final control = ref.read(sessionControllerProvider.notifier);
     final state = ref.watch(studentAccountProvider);
     final account = state.value;
+    // On an iPhone the calendar row is there for Apple Calendar too, also
+    // while Google Calendar is off on the server, named by the calendar
+    // screen's Apple part (spec, "Slice 9's choices").
+    final iphoneRow = ref.watch(phoneCalendarProvider).available
+        ? ref.watch(studentCalendarProvider(null)).value?.apple?.rowLabel
+        : null;
     return Scaffold(
       backgroundColor: c.paper2,
       body: Column(
@@ -184,12 +191,14 @@ class StudentAccountScreen extends ConsumerWidget {
                         value: account.holidays.line,
                         onTap: () => context.push(Routes.studentHolidays),
                       ),
-                      if (account.googleCalendar case final calendar?)
+                      if (iphoneRow != null || account.googleCalendar != null)
                         _Row(
                           key: const ValueKey('account-calendar'),
                           icon: Symbols.event_available_rounded,
-                          name: calendar.label,
-                          value: calendar.line,
+                          name: iphoneRow ?? account.googleCalendar!.label,
+                          value: iphoneRow != null
+                              ? account.calendarLine
+                              : account.googleCalendar!.line,
                           // Connected or disconnected there: the line is
                           // read again on the way back.
                           onTap: () async {

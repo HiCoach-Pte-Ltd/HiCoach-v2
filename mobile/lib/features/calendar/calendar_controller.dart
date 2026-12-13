@@ -25,20 +25,6 @@ final openGoogleProvider = Provider<Future<bool> Function(Uri)>((ref) {
   return (uri) => launchUrl(uri, mode: mode, webOnlyWindowName: '_self');
 });
 
-/// Opens HiCoach's page in the iPhone's Settings app, where its calendar
-/// access is changed (`app-settings:`, iOS's address for it). Tests replace
-/// it.
-final openAppSettingsProvider = Provider<Future<bool> Function()>(
-  (_) =>
-      () => launchUrl(Uri.parse('app-settings:')),
-);
-
-/// What iOS lets HiCoach do with the iPhone's calendars now. Read again when
-/// the app comes back to the front (from the Settings app).
-final appleAccessProvider = FutureProvider.autoDispose<CalendarAccess>(
-  (ref) => ref.watch(phoneCalendarProvider).access(),
-);
-
 /// The iPhone's calendars the coach can tick, and the ticked ones, for the
 /// signed-in login.
 final appleTicksProvider =

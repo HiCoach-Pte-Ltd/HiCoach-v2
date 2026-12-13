@@ -5,6 +5,8 @@ import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/core/calendar/apple_calendar_widgets.dart'
+    show openAppSettingsProvider;
 import 'package:hi_coach/core/calendar/phone_calendar.dart';
 import 'package:hi_coach/core/calendar/phone_calendar_sync.dart';
 import 'package:hi_coach/features/calendar/calendar_controller.dart';

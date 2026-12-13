@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/calendar/phone_calendar_sync.dart';
 import '../../core/models/json_fields.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import 'account_models.dart';
@@ -436,6 +437,37 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
     state = AsyncData(screen);
     ref.invalidate(studentAccountProvider);
     return notice;
+  }
+
+  /// Turns Apple Calendar on, on this iPhone ([PhoneCalendarSync.turnOn]),
+  /// [replace] taking it over from Google Calendar or another iPhone.
+  Future<void> useApple({required bool replace}) => _thenReload(
+    () => ref.read(phoneCalendarSyncProvider).turnOn(replace: replace),
+  );
+
+  /// Turns Apple Calendar off and takes the HiCoach calendar off this iPhone.
+  Future<void> turnOffApple() =>
+      _thenReload(() => ref.read(phoneCalendarSyncProvider).turnOff());
+
+  /// Runs [step], then reads the screen again whatever happened, so it shows
+  /// what the server now says, and the Account line with it. A failed read
+  /// shows as the screen's failed state and is thrown on.
+  Future<void> _thenReload(Future<void> Function() step) async {
+    try {
+      await step();
+    } finally {
+      try {
+        final json = await ref
+            .read(apiClientProvider)
+            .get(calendarPath, query: {'calendar': ?result});
+        if (ref.mounted) state = AsyncData(StudentCalendar.fromJson(json));
+      } catch (e, stack) {
+        if (ref.mounted) state = AsyncError(e, stack);
+        rethrow;
+      } finally {
+        if (ref.mounted) ref.invalidate(studentAccountProvider);
+      }
+    }
   }
 }
 

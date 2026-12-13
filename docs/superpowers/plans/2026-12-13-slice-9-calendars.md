@@ -586,3 +586,24 @@ cutover's plan.
   are kept per login (`hicoach_apple_calendar_ticks_<login id>`), cleared by Turn off, and fall back to the default
   calendar when none kept is still on the phone or the read fails or takes over 2 seconds. The `replace_apple`
   sheet shows on every platform, and the spec's "One calendar at a time" choice now says so.
+- Piece 5 merged 13 Dec 2026 (#391); in the browser at coach.hicoach.app, Daniel's Settings and Calendar screen were
+  as before, with no call to the iPhone calendar endpoints and no new errors; the iPhone parts not run (no iPhone);
+  on the test server Schedule's busy_label read "Busy · Apple Calendar" with Apple on and nothing with no calendar
+  connected.
+- Piece 6 built 13 Dec 2026, Apple Calendar on the student's calendar screen, in review; the iPhone parts not run
+  (no iPhone). `student_calendar_screen.dart` on an iPhone is titled `apple.row_label`, shows Google Calendar's part
+  (its title and intro as a section) unless connecting is switched off on the server, then the Apple Calendar part
+  in the server's words: Use Apple Calendar (the `replace_google` sheet first with Google connected, also one that
+  lost its access, then iOS's question, then `PUT /api/v1/calendar/phone` and a run of the sync at once), Use this
+  iPhone on another iPhone, the refused and "Add events only" lines with Open Settings, `status_line` "Apple Calendar
+  on" as the part's heading while it is on here (Google's connect box then drops it as its own heading), the busy
+  line and Turn off (the `turn_off` sheet, `DELETE`, the HiCoach calendar off the phone, `done_line`). Connecting
+  Google with Apple Calendar on asks first (`replace_apple`) on every platform. No ticks: the sync already sends the
+  default calendar for a login with none kept, and ticks are kept per login, so a student never reads or writes a
+  coach's (tested with a coach's ticks left on the same iPhone). The failed state says "Couldn't load your
+  calendar." (the payload has no word for it). The Account row on an iPhone reads `apple.row_label` from the
+  calendar screen and its line from `calendar_label` (or the row's "Access lost. Connect again"), also with Google
+  off on the server. Moved to `mobile/lib/core/calendar/`: the Apple part's model (`apple_calendar_part.dart`), and
+  iOS's access, Open Settings, the ask-first sheet, the Use button and the turn-on steps
+  (`apple_calendar_widgets.dart`), which the coach's screen now uses too. The browser build at 390 not checked
+  against a local server (no local sign-in set up); the tests cover the browser and Android being as before.

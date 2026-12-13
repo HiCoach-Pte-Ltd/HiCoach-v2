@@ -1,3 +1,4 @@
+import '../../core/calendar/apple_calendar_part.dart';
 import '../../core/models/json_fields.dart';
 
 // What GET /api/v1/student/account, /api/v1/student/children and
@@ -20,6 +21,14 @@ class StudentAccount {
         final row? => _row(row),
         null => null,
       },
+      calendarLine = switch (jsonOptMap(j, 'google_calendar')) {
+        final row? =>
+          jsonOptString(row, 'calendar_label') ??
+              (jsonOptString(row, 'state') == 'access_lost'
+                  ? jsonOptString(row, 'line')
+                  : null),
+        null => null,
+      },
       whatsapp = _row(jsonMap(j, 'whatsapp'));
 
   static AccountRow _row(Map<String, dynamic> j) =>
@@ -33,20 +42,33 @@ class StudentAccount {
   /// "Sat 19 Dec – Sat 2 Jan" or "No holidays set.".
   final AccountRow holidays;
 
-  /// Null while Google Calendar is switched off on the server: no row.
+  /// Null while Google Calendar is switched off on the server and Apple
+  /// Calendar isn't on: no row, except on an iPhone.
   final AccountRow? googleCalendar;
+
+  /// The calendar row's line on an iPhone, under `apple.row_label`: the
+  /// calendar connected (`calendar_label`, "Apple Calendar connected"), the
+  /// row's "Access lost. Connect again" for a Google Calendar that lost its
+  /// access, or null with none.
+  final String? calendarLine;
 
   /// "+65 9123 4567"; no line without a number.
   final AccountRow whatsapp;
 }
 
-/// "Google Calendar": hicoach.app's page, as one of its three parts, the
-/// others null.
+/// The student's calendar screen: Google Calendar as hicoach.app's page
+/// shows it, in one of its three parts, the others null; and the Apple
+/// Calendar part ([apple]), which an iPhone shows.
 class StudentCalendar {
   StudentCalendar.fromJson(Map<String, dynamic> j)
     : title = jsonString(j, 'title'),
       intro = jsonString(j, 'intro'),
+      state = jsonString(j, 'state'),
       statusLine = jsonString(j, 'status_line'),
+      apple = switch (jsonOptMap(j, 'apple')) {
+        final a? => AppleCalendarPart.fromJson(a),
+        null => null,
+      },
       resultLine = jsonOptString(j, 'result_line'),
       connected = switch (jsonOptMap(j, 'connected')) {
         final p? => CalendarConnected.fromJson(p),
@@ -71,9 +93,21 @@ class StudentCalendar {
   final String title;
   final String intro;
 
-  /// "Not connected" or "Access lost. Connect again": the heading over the
-  /// connect button.
+  /// `connected`, `apple` (Apple Calendar on and no Google Calendar),
+  /// `access_lost` or `not_connected`.
+  final String state;
+
+  /// "Not connected", "Access lost. Connect again" or "Apple Calendar on":
+  /// the heading over the connect button.
   final String statusLine;
+
+  /// The Apple Calendar part, for this sign-in; null from a server without
+  /// it.
+  final AppleCalendarPart? apple;
+
+  /// A Google Calendar is connected, also one that lost its access: turning
+  /// Apple Calendar on replaces it.
+  bool get googleConnected => connected != null || state == 'access_lost';
 
   /// What happened on Google's page, in the server's words; null without a
   /// result.

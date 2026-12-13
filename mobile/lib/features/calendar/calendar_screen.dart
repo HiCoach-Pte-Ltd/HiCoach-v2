@@ -6,12 +6,13 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/calendar/apple_calendar_part.dart';
+import '../../core/calendar/apple_calendar_widgets.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
-import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'calendar_controller.dart';
 import 'calendar_models.dart';
@@ -98,20 +99,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ..invalidate(appleTicksProvider);
   }
 
-  /// Asks first in a sheet with [words]; true once the coach agrees.
-  Future<bool> _askFirst(
-    CalendarSheetWords words, {
-    bool danger = false,
-  }) async =>
-      await showLessonSheet<bool>(
-        context,
-        (_) => _AskSheet(words: words, danger: danger),
-      ) ==
-      true;
-
   Future<void> _connect(CalendarPage page) => _run(() async {
     final apple = page.apple;
-    if (apple != null && apple.on && !await _askFirst(apple.replaceApple)) {
+    if (apple != null &&
+        apple.on &&
+        !await askFirst(context, apple.replaceApple)) {
       return;
     }
     if (!mounted) return;
@@ -156,40 +148,32 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     await _run(() => ref.read(calendarProvider.notifier).disconnect());
   }
 
-  /// "Use Apple Calendar" (or "Use this iPhone", [replace]): asks first when
-  /// Google Calendar is connected, then iOS's question when iOS hasn't asked
-  /// yet, and turns it on with full access only.
+  /// "Use Apple Calendar" (or "Use this iPhone", [replace]), as
+  /// [useAppleCalendar] does it.
   Future<void> _useApple(CalendarPage page, {bool replace = false}) => _run(
-    () async {
-      final apple = page.apple!;
-      var replacing = replace;
-      if (page.connected && !replacing) {
-        if (!await _askFirst(apple.replaceGoogle)) return;
-        replacing = true;
-      }
-      final phone = ref.read(phoneCalendarProvider);
-      var access = await phone.access();
-      if (access == CalendarAccess.notAsked) {
-        if (mounted) setState(() => _asking = true);
+    () => useAppleCalendar(
+      context,
+      ref,
+      apple: page.apple!,
+      googleConnected: page.connected,
+      replace: replace,
+      asking: (asking) {
+        if (mounted) setState(() => _asking = asking);
+      },
+      turnOn: ({required replace}) async {
         try {
-          access = await phone.ask();
+          await ref.read(calendarProvider.notifier).useApple(replace: replace);
         } finally {
-          if (mounted) setState(() => _asking = false);
+          ref.invalidate(appleTicksProvider);
         }
-      }
-      ref.invalidate(appleAccessProvider);
-      // Refused or "Add events only": the part says so, with Open Settings.
-      if (access != CalendarAccess.full || !mounted) return;
-      try {
-        await ref.read(calendarProvider.notifier).useApple(replace: replacing);
-      } finally {
-        ref.invalidate(appleTicksProvider);
-      }
-    },
+      },
+    ),
   );
 
   Future<void> _turnOffApple(AppleCalendarPart apple) => _run(() async {
-    if (!await _askFirst(apple.turnOff, danger: true) || !mounted) return;
+    if (!await askFirst(context, apple.turnOff, danger: true) || !mounted) {
+      return;
+    }
     try {
       await ref.read(calendarProvider.notifier).turnOffApple();
     } finally {
@@ -468,7 +452,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
         ],
       ] else if (!blocked)
-        _UseButton(
+        AppleUseButton(
           label: apple.useLabel,
           asking: _asking,
           onPressed: _busy || _asking || access == null
@@ -548,99 +532,6 @@ class _TickRow extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// "Use Apple Calendar"; while iOS's question shows, it waits, with a
-/// spinner in place of its icon.
-class _UseButton extends StatelessWidget {
-  const _UseButton({
-    required this.label,
-    required this.asking,
-    required this.onPressed,
-  });
-
-  final String label;
-  final bool asking;
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return FilledButton.icon(
-      key: const ValueKey('apple-use'),
-      onPressed: onPressed,
-      icon: asking
-          ? SizedBox.square(
-              key: const ValueKey('apple-asking'),
-              dimension: 18,
-              child: CircularProgressIndicator(strokeWidth: 2, color: c.grey),
-            )
-          : const Icon(Symbols.event_available_rounded, size: 20),
-      label: Text(label),
-    );
-  }
-}
-
-/// A sheet that asks first: the server's title, line and two buttons. The
-/// confirming one is red when it takes something away ([danger]).
-class _AskSheet extends StatelessWidget {
-  const _AskSheet({required this.words, required this.danger});
-
-  final CalendarSheetWords words;
-  final bool danger;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space8,
-          HiCoachShape.space20,
-          HiCoachShape.space24,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
-          children: [
-            const SheetGrabber(),
-            Semantics(
-              header: true,
-              child: Text(
-                words.title,
-                style: HiCoachText.title2.copyWith(color: c.ink),
-              ),
-            ),
-            Text(
-              words.line,
-              style: HiCoachText.bodyText.copyWith(color: c.grey),
-            ),
-            FilledButton(
-              key: const ValueKey('calendar-sheet-confirm'),
-              style: danger
-                  ? FilledButton.styleFrom(
-                      backgroundColor: c.danger,
-                      foregroundColor: c.paper,
-                    )
-                  : null,
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text(words.confirmLabel),
-            ),
-            TextButton(
-              key: const ValueKey('calendar-sheet-keep'),
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(
-                words.keepLabel,
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 /// A line about what just happened: Emerald 50 when it went well.
