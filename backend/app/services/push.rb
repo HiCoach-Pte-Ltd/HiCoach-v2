@@ -9,8 +9,9 @@
 #
 # What a notice says and opens is Push::Words; a kind with no words there isn't pushed. A new chat
 # message is pushed too (send_for_chat, one ChatPushJob a phone, words from Push::ChatWords), though it is
-# no notice. Every try is a PushMessage row. A push token is never put in a message, an answer or a log
-# line.
+# no notice, and so is a reminder about things waiting on an answer (send_reminder, one ReminderPushJob a
+# phone, words from Reminders::Words). Every try is a PushMessage row. A push token is never put in a
+# message, an answer or a log line.
 module Push
   # What a push says, the app address it opens, whether it is an alarm and the Android notice channel
   # it shows in (Push::Words). chat: the conversation of a chat message's push (Push::ChatWords), so
@@ -136,6 +137,26 @@ module Push
 
     result = current.deliver(device, message)
     record(result, device, user_id: reader.id, message: message, chat_message: chat_message)
+  end
+
+  # A reminder about things waiting on an answer (Reminders::Run, slice 8, piece 6): one ReminderPushJob
+  # a phone, with the things as [kind, record id] pairs; the job writes the words again when it sends, as
+  # PushJob does, so no name sits in the job queue. Queued at once: the run has already claimed them.
+  def self.send_reminder(user, things)
+    about = things.map { [ _1.kind, _1.record_id ] }
+    jobs = phones(user).pluck(:id).map { ReminderPushJob.new(user.id, _1, about) }
+    ActiveJob.perform_all_later(jobs) if jobs.any?
+  rescue StandardError => e
+    Rails.logger.error("Reminder push for user #{user.id} not queued: #{e.class}: #{e.message}")
+  end
+
+  # Sends one reminder to one phone and records the try (ReminderPushJob), with the phones rule of
+  # deliver.
+  def self.deliver_reminder(user, device, message, now: Time.current)
+    return unless phones(user, now: now).exists?(device.id)
+
+    result = current.deliver(device, message)
+    record(result, device, user_id: user.id, message: message)
   end
 
   # Whether reader has had the chat open since the message came. Their side's read mark is set when

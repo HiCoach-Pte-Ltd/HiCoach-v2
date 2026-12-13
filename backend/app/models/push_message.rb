@@ -2,7 +2,8 @@
 # whether it was an alarm, and what became of it. Kept 90 days (docs/data-retention.md); slice 15's
 # clean-up job deletes older rows. push_device is empty once the phone is gone. A chat message's push
 # (Push.send_for_chat) names its message, not a notice, and keeps no words of it: body is empty, so the
-# chat's text is read only on the admin's chat page, which records each opening.
+# chat's text is read only on the admin's chat page, which records each opening. A reminder's push
+# (Reminders::Run) names neither: its kind is "reminder".
 #
 #   sent           Firebase took it
 #   recorded_only  no Firebase project is set (Push::Recorder): nothing left the server
@@ -20,8 +21,11 @@ class PushMessage < ApplicationRecord
 
   private
 
-  # Every push is a notice's or a chat message's.
+  # Every push is a notice's, a chat message's or a reminder's (Reminders::Words::KIND, which is about
+  # things waiting, not one record).
   def about_something
-    errors.add(:base, "names neither a notice nor a chat message") if notification_id.nil? && message_id.nil?
+    return if notification_id || message_id || kind == Reminders::Words::KIND
+
+    errors.add(:base, "names neither a notice nor a chat message")
   end
 end

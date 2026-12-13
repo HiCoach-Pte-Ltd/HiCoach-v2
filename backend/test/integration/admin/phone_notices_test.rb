@@ -78,4 +78,26 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Daniel asked to move a lessonDaniel asked to move your lesson.",
                    "Recorded only: this server has no Firebase project yet, so nothing was sent" ], cells("#pushes").sole.last(2)
   end
+
+  test "what waits on the coach's answer, with each one's last and next reminder (slice 8, piece 6)" do
+    travel_to(t("2026-12-14 08:00")) { Reminders::Run.new(now: Time.current).call }
+
+    travel_to(t("2026-12-14 08:30")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }
+
+    assert_equal [ [ "Booking request for James Wu's lesson on Tue 15 Dec, 6:00 pm", "Mon 14 Dec 2026, 8:00 am", "Mon 14 Dec 2026, 10:00 am" ],
+                   [ "Booking request for Priya Lim's lesson on Tue 15 Dec, 6:00 pm", "Mon 14 Dec 2026, 8:00 am", "Mon 14 Dec 2026, 9:00 am" ],
+                   [ "Weekly lesson request from Sarah Koh, from Wed 16 Dec, 7:00 pm", "Mon 14 Dec 2026, 8:00 am", "Mon 14 Dec 2026, 12:00 pm" ] ],
+                 cells("#waiting-reminders")
+    assert_nil section.at_css(".admin-hint")
+  end
+
+  test "a snooze holds the next reminder until it ends, and says so" do
+    coach_profiles(:daniel).update!(requests_snoozed_until: t("2026-12-14 08:45"))
+
+    travel_to(t("2026-12-14 08:30")) { get "/admin/coaches/#{coach_profiles(:daniel).id}" }
+
+    assert_equal [ "Mon 14 Dec 2026, 8:45 am" ] * 3, cells("#waiting-reminders").map(&:last)
+    assert_equal [ "None yet" ] * 3, cells("#waiting-reminders").map(&:second)
+    assert_equal "Snoozed until Mon 14 Dec 2026, 8:45 am: their reminders wait until then.", section.at_css(".admin-hint").text.squish
+  end
 end

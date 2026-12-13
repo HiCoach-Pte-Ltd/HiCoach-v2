@@ -1,6 +1,7 @@
 <%# The phones a login has the app signed in on, and the last pushes sent to them (Push, slice 8), on a
     coach's and on a student's page. A push token is never shown, nor a chat message's words: staff read
-    those on the chat's page, which records each opening. user: the login the page is about. %>
+    those on the chat's page, which records each opening. Between them, what waits on the person's
+    answer with its last and next reminder (Reminders, piece 6). user: the login the page is about. %>
 <% phones = PushDevice.where(user: user).order(last_seen_at: :desc).to_a %>
 <% pushes = PushMessage.where(user: user).includes(:message).order(created_at: :desc, id: :desc).limit(Admin::PhoneNotices::SHOWN).to_a %>
 <section class="admin-card" id="phone-notices">
@@ -24,6 +25,29 @@
     </div>
   <% else %>
     <p class="admin-muted">No phone has the app signed in.</p>
+  <% end %>
+
+  <% waiting = Admin::PhoneNotices.waiting(user, now: Time.current) %>
+  <% if waiting.any? %>
+    <h3 class="admin-table-title" id="waiting-title">Waiting for their answer</h3>
+    <div class="admin-table-scroll">
+      <table class="admin-table" id="waiting-reminders" aria-labelledby="waiting-title">
+        <thead><tr><th scope="col">What</th><th scope="col">Last reminder</th><th scope="col">Next reminder</th></tr></thead>
+        <tbody>
+          <% waiting.each do |row| %>
+            <tr>
+              <td><%= row.label %></td>
+              <td><%= row.reminded_at ? sg_time(row.reminded_at) : "None yet" %></td>
+              <td><%= row.next_at ? sg_time(row.next_at) : "None: the time to answer ends first" %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <% snoozed_until = user.coach_profile&.requests_snoozed_until %>
+    <% if snoozed_until && snoozed_until > Time.current %>
+      <p class="admin-hint">Snoozed until <%= sg_time(snoozed_until) %>: their reminders wait until then.</p>
+    <% end %>
   <% end %>
 
   <% if pushes.any? %>
