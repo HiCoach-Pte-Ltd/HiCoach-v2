@@ -27,6 +27,7 @@ class ParentLinksTest < ActiveSupport::TestCase
 
   test "Tom joins as Chloe's parent, and Lisa is told" do
     assert_equal [ :open, :open, :own ], [ tom, nil, lisa ].map { ParentLinks.state(invite, _1, now: now) }
+    travel 1.second   # Tom's link is made after Lisa's
     assert_equal chloe, join
 
     link = GuardianLink.find_by!(parent: tom, learner: chloe)

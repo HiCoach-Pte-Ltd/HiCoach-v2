@@ -7,6 +7,9 @@ module Waivers
     def now = t("2026-12-12 08:45")
     def coach = coach_profiles(:daniel)
 
+    # Credits::TopUp reads the clock itself, so the sample time is also the clock's.
+    setup { travel_to(now) }
+
     def waive(fixture, minutes, now: self.now)
       Set.new(coach, lessons(fixture), minutes: minutes, now: now).call
     end
@@ -49,7 +52,7 @@ module Waivers
     end
 
     test "the coach can waive again or change the amount, up or down" do
-      [ 35, 50, 10 ].each { waive(:james_wong_cancelled, _1) }
+      [ 35, 50, 10 ].each { waive(:james_wong_cancelled, _1); travel 1.second }
       assert_equal 10, cancellations(:james_wong_late).reload.waived_minutes
       assert_equal [ 50, 10 ], Notification.where(kind: "cancellation_waived").order(:created_at).last.data.values_at("previous_minutes", "minutes")
       assert_equal [ nil, 35, 50 ], Notification.where(kind: "cancellation_waived").order(:created_at).map { _1.data["previous_minutes"] }
@@ -105,7 +108,7 @@ module Waivers
     test "the amount given back for a taught lesson can be changed, and stays one batch of credit" do
       # Alex has nothing else booked that would take the credit.
       lessons(:alex_next_sunday).update_columns(status: "completed")
-      [ 30, 60, 10 ].each { waive(:alex_sun, _1) }
+      [ 30, 60, 10 ].each { waive(:alex_sun, _1); travel 1.second }
       assert_equal [ 10 ], CreditBatch.where(lesson: lessons(:alex_sun), source: "refund").pluck(:minutes)
       assert_equal 1, CreditRefund.where(lesson: lessons(:alex_sun)).count
       assert_equal [ nil, 30, 60 ], Notification.where(kind: "lesson_credit_given").order(:created_at).map { _1.data["previous_minutes"] }
