@@ -548,8 +548,16 @@ cutover's plan.
   and `PushOpening`), and the channel in `ios/Runner/AppDelegate.swift`, a platform channel rather than a package
   (`device_calendar` was last published in 2024; `device_calendar_plus` is at 0.12 and can't say whether the
   person declined an event). The sync runs only with full access, reads `apple` from `GET
-  /api/v1/student/calendar` (any login can), and keeps `on:<login>` or `back:<login>` on the phone, so a login
-  that signed out with it on is put back on with `PUT /api/v1/calendar/phone` on its next sign-in here; a `409`
-  forgets it. The key is in the event's URL field (`hicoach://event/<key>`). Left for piece 5: only the default
-  calendar blocks until the coach's ticks exist (a `shortcut:` in `PhoneCalendarSync`), and nothing asks iOS's
-  question yet. Everything on the iPhone itself is not run.
+  /api/v1/student/calendar` (any login can), and keeps `on` on the phone while it is on here, so the HiCoach
+  calendar is taken off when it is turned off elsewhere or the person signs out. The key is in the event's URL
+  field (`hicoach://event/<key>`). Left for piece 5: only the default calendar blocks until the coach's ticks
+  exist (a `shortcut:` in `PhoneCalendarSync`), and nothing asks iOS's question yet. Everything on the iPhone
+  itself is not run.
+  After review (13 Dec 2026): busy times that fail to send no longer stop the lesson sync, and a span over 14 days
+  goes in 14-day pieces. The Swift side keeps the identifiers of the calendars it made (UserDefaults) and deletes
+  or writes only those; with none on the phone (a reinstall), a writable "HiCoach" calendar whose every event
+  carries a HiCoach address is taken as HiCoach's. The silent turn-back-on at sign-in is gone (choice 9 amended in
+  the spec: the iPhone can't tell signing out with it on from turning it off on hicoach.app meanwhile); signing in
+  again finds it off, and pieces 5 and 6 turn it on again in one tap. A removal that can't happen at signing out
+  (no full access, or an error) leaves a `remove` note that the next run with full access acts on, signed in or
+  not. Events are written in Singapore time, and an event its organiser cancelled isn't busy (choice 6 amended).

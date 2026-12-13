@@ -48,7 +48,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
     // Each sign-in tells the server about this phone, for push, opens a
     // notice that is waiting for it, and brings Apple Calendar up to date
     // when it is on here. Signing out takes the HiCoach calendar off the
-    // phone.
+    // phone; opening signed out finishes a removal that couldn't happen then.
     ref.listenManual(sessionControllerProvider, (before, now) {
       if (now is SignedIn && before is! SignedIn) {
         ref.read(pushDevicesProvider).signedIn();
@@ -56,8 +56,11 @@ class _AppFrameState extends ConsumerState<AppFrame>
         ref.read(phoneCalendarSyncProvider).signedIn();
       } else if (now is SignedOut) {
         ref.read(pushOpeningProvider).signedOut();
+        final calendar = ref.read(phoneCalendarSyncProvider);
         if (before is SignedIn) {
-          ref.read(phoneCalendarSyncProvider).signedOut(before.user.id);
+          calendar.signedOut();
+        } else {
+          calendar.run();
         }
       }
     }, fireImmediately: true);

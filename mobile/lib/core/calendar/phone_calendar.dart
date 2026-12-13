@@ -51,6 +51,7 @@ class PhoneEvent {
     this.allDay = false,
     this.free = false,
     this.declined = false,
+    this.cancelled = false,
   });
 
   final String calendarId;
@@ -63,6 +64,9 @@ class PhoneEvent {
 
   /// The person declined the invitation.
   final bool declined;
+
+  /// Its organiser cancelled it.
+  final bool cancelled;
 }
 
 /// A time the person is busy, as `PUT /api/v1/calendar/phone/busy` takes it.
@@ -93,10 +97,31 @@ class BusySpan {
   String toString() => 'BusySpan($startsAt, $endsAt)';
 }
 
+/// The longest span the server takes.
+const longestSpan = Duration(days: 14);
+
+/// [spans] with each one longer than [longestSpan] cut into pieces of at
+/// most that, one after another, so a long time away is still sent as busy.
+List<BusySpan> inPieces(Iterable<BusySpan> spans) => [
+  for (final span in spans)
+    for (
+      var start = span.startsAt;
+      start.isBefore(span.endsAt);
+      start = start.add(longestSpan)
+    )
+      BusySpan(
+        start,
+        start.add(longestSpan).isBefore(span.endsAt)
+            ? start.add(longestSpan)
+            : span.endsAt,
+      ),
+];
+
 /// The busy times in [events] (spec, "Slice 9's choices", what counts as
 /// busy): events of the [chosen] calendars that aren't marked free, aren't
-/// all-day and weren't declined, never one of a [hicoach] calendar, in time
-/// order, with spans that touch or overlap made one.
+/// all-day, weren't declined and weren't cancelled by their organiser, never
+/// one of a [hicoach] calendar, in time order, with spans that touch or
+/// overlap made one.
 List<BusySpan> busySpansFrom(
   Iterable<PhoneEvent> events, {
   required Set<String> chosen,
@@ -111,6 +136,7 @@ List<BusySpan> busySpansFrom(
                 !e.allDay &&
                 !e.free &&
                 !e.declined &&
+                !e.cancelled &&
                 e.endsAt.isAfter(e.startsAt),
           )
           .toList()
@@ -371,6 +397,7 @@ class IosPhoneCalendar implements PhoneCalendar {
             allDay: e['all_day'] == true,
             free: e['free'] == true,
             declined: e['declined'] == true,
+            cancelled: e['cancelled'] == true,
           ),
       ],
       chosen: asked,

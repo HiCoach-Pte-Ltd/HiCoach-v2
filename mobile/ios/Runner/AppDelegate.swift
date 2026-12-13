@@ -28,22 +28,31 @@ import UIKit
 ///   calendars              [{id, title, default, hicoach}]
 ///   events                 {calendars, from, to}: the chosen calendars' events,
 ///                          [{calendar, starts_at, ends_at, all_day, free,
-///                          declined}]; never a title, place or note
+///                          declined, cancelled}]; never a title, place or note
 ///   findHiCoachCalendar    {make}: whether there is a HiCoach calendar (made
 ///                          first, with make)
-///   hicoachEvents          {from, to}: the HiCoach calendar's events that have
-///                          an address, [{url, title, location, notes,
-///                          starts_at, ends_at}]
+///   hicoachEvents          {from, to}: the events of the HiCoach calendar
+///                          HiCoach writes into that have an address, [{url,
+///                          title, location, notes, starts_at, ends_at}]
 ///   apply                  {make_calendar, put, remove, from, to}: with
 ///                          make_calendar, deletes every HiCoach calendar and
 ///                          makes a new one; writes each of put over the event
-///                          with its url, and removes the events whose url is
-///                          in remove
+///                          with its url (in Singapore time), and removes the
+///                          events whose url is in remove
 ///   removeHiCoachCalendar  deletes every HiCoach calendar
+/// Which calendars are HiCoach's: those whose identifier HiCoach kept in
+/// UserDefaults when it made them, whatever they are called now (a renamed one
+/// is still found, so it isn't made twice). Only when none of the kept ones is
+/// on the iPhone (UserDefaults goes with a reinstall; a full iCloud sync can
+/// change identifiers), a writable calendar titled "HiCoach" whose every event
+/// carries a hicoach://event/ address (an empty one counts) is taken as
+/// HiCoach's, and kept from then on. Nothing else is ever deleted or written.
+/// HiCoach writes into the last kept one.
 /// Everything that touches the store runs on one queue of its own, one call at
 /// a time, and answers on the main thread.
 final class PhoneCalendarChannel {
   private static let title = "HiCoach"
+  private static let singapore = TimeZone(identifier: "Asia/Singapore")
 
   private let store = EKEventStore()
   private let queue = DispatchQueue(label: "com.app.hiCoach.calendar")
@@ -130,18 +139,22 @@ final class PhoneCalendarChannel {
 
   private func calendars() -> [[String: Any]] {
     let main = store.defaultCalendarForNewEvents?.calendarIdentifier
+    let hicoach = hicoachIds()
     return store.calendars(for: .event).map { calendar in
       [
         "id": calendar.calendarIdentifier,
         "title": calendar.title,
         "default": calendar.calendarIdentifier == main,
-        "hicoach": isHiCoach(calendar),
+        "hicoach": hicoach.contains(calendar.calendarIdentifier),
       ]
     }
   }
 
   private func events(ids: [String], from: Date, to: Date) -> [[String: Any]] {
-    let chosen = store.calendars(for: .event).filter { ids.contains($0.calendarIdentifier) && !isHiCoach($0) }
+    let hicoach = hicoachIds()
+    let chosen = store.calendars(for: .event).filter {
+      ids.contains($0.calendarIdentifier) && !hicoach.contains($0.calendarIdentifier)
+    }
     if chosen.isEmpty || to <= from { return [] }
     let predicate = store.predicateForEvents(withStart: from, end: to, calendars: chosen)
     return store.events(matching: predicate).map { event in
@@ -152,14 +165,14 @@ final class PhoneCalendarChannel {
         "all_day": event.isAllDay,
         "free": event.availability == .free,
         "declined": (event.attendees ?? []).contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }),
+        "cancelled": event.status == .canceled,
       ]
     }
   }
 
   private func hicoachEvents(from: Date, to: Date) -> [[String: Any]] {
-    let calendars = hicoachCalendars()
-    if calendars.isEmpty || to <= from { return [] }
-    let predicate = store.predicateForEvents(withStart: from, end: to, calendars: calendars)
+    guard let calendar = keptCalendar(), from < to else { return [] }
+    let predicate = store.predicateForEvents(withStart: from, end: to, calendars: [calendar])
     return store.events(matching: predicate).compactMap { event in
       guard let url = event.url?.absoluteString else { return nil }
       return [
@@ -175,16 +188,50 @@ final class PhoneCalendarChannel {
 
   // MARK: The HiCoach calendar
 
-  private func isHiCoach(_ calendar: EKCalendar) -> Bool {
-    calendar.title == Self.title && calendar.allowsContentModifications
+  private static let keptKey = "hicoach_calendar_ids"
+  private static let address = "hicoach://event/"
+
+  /// The identifiers of the calendars HiCoach made (see the class's comment).
+  private var kept: [String] {
+    get { UserDefaults.standard.stringArray(forKey: Self.keptKey) ?? [] }
+    set { UserDefaults.standard.set(newValue, forKey: Self.keptKey) }
   }
 
   private func hicoachCalendars() -> [EKCalendar] {
-    store.calendars(for: .event).filter { isHiCoach($0) }
+    let all = store.calendars(for: .event)
+    let ids = Set(kept)
+    let known = all.filter { ids.contains($0.calendarIdentifier) }
+    if !known.isEmpty { return known }
+    let found = all.filter { $0.title == Self.title && $0.allowsContentModifications && onlyHiCoachEvents(in: $0) }
+    if !found.isEmpty { kept = found.map { $0.calendarIdentifier } }
+    return found
+  }
+
+  private func hicoachIds() -> Set<String> {
+    Set(hicoachCalendars().map { $0.calendarIdentifier })
+  }
+
+  /// Every event from two years back to two years ahead (EventKit searches at
+  /// most four years at once) carries a HiCoach address; true for none.
+  private func onlyHiCoachEvents(in calendar: EKCalendar) -> Bool {
+    let now = Date()
+    let twoYears: TimeInterval = 730 * 24 * 60 * 60
+    let predicate = store.predicateForEvents(
+      withStart: now.addingTimeInterval(-twoYears), end: now.addingTimeInterval(twoYears), calendars: [calendar])
+    return store.events(matching: predicate).allSatisfy { $0.url?.absoluteString.hasPrefix(Self.address) ?? false }
+  }
+
+  /// The one HiCoach writes into: the last kept one that is on the iPhone.
+  private func keptCalendar() -> EKCalendar? {
+    let calendars = hicoachCalendars()
+    for id in kept.reversed() {
+      if let calendar = calendars.first(where: { $0.calendarIdentifier == id }) { return calendar }
+    }
+    return nil
   }
 
   private func hicoachCalendar(make: Bool) throws -> EKCalendar? {
-    if let found = hicoachCalendars().first { return found }
+    if let calendar = keptCalendar() { return calendar }
     return make ? try makeHiCoachCalendar() : nil
   }
 
@@ -200,6 +247,7 @@ final class PhoneCalendarChannel {
     calendar.title = Self.title
     calendar.source = source
     try store.saveCalendar(calendar, commit: true)
+    kept = kept + [calendar.calendarIdentifier]
     return calendar
   }
 
@@ -218,6 +266,8 @@ final class PhoneCalendarChannel {
     if calendars.isEmpty { return }
     for calendar in calendars { try store.removeCalendar(calendar, commit: false) }
     try store.commit()
+    let gone = Set(calendars.map { $0.calendarIdentifier })
+    kept = kept.filter { !gone.contains($0) }
   }
 
   private func apply(_ args: [String: Any]) throws {
@@ -243,6 +293,7 @@ final class PhoneCalendarChannel {
       event.location = fields["location"] as? String
       event.notes = fields["notes"] as? String
       event.isAllDay = false
+      event.timeZone = Self.singapore
       event.startDate = Self.date(fields["starts_at"])
       event.endDate = Self.date(fields["ends_at"])
       event.url = address

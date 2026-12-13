@@ -895,9 +895,10 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - "Add to calendar" is left out for a coach with Apple Calendar on, as for Google Calendar.
   - hicoach.app's Google Calendar page, with Apple Calendar on: titled "Apple Calendar", with the student's sentence as its intro; "Apple Calendar is on, on your iPhone. Your lessons go into it while the HiCoach app is open there."; then what turning off does, in the app's words, with "Turn off" (no question first, as Disconnect).
 - 13 Dec: the iPhone's calendars reached from the app (slice 9, piece 4; spec, "Google Calendar sync", "Slice 9's choices"):
-  - What counts as busy: events in the chosen calendars that aren't marked free, all-day or declined, never the HiCoach calendar; only their start and end are sent, and times that touch are sent as one.
-  - When they catch up: when the app opens or comes to the front, every 15 minutes while it is open, and when a notification arrives or is tapped; one run at a time, a failed one waits for the next, and writing lessons is followed at once by a second sync so HiCoach sees them written. Nothing runs without Full Access.
-  - Signing out: the HiCoach calendar leaves the iPhone, and the same person signing in again there gets Apple Calendar back without being asked, unless Google Calendar or another iPhone has it by then.
+  - What counts as busy: events in the chosen calendars that aren't marked free, all-day or declined, never the HiCoach calendar; only their start and end are sent, times that touch are sent as one, and one over 14 days goes in pieces of 14 days or less.
+  - An event its organiser cancelled isn't busy either.
+  - When they catch up: when the app opens or comes to the front, every 15 minutes while it is open, and when a notification arrives or is tapped; one run at a time, a failed one waits for the next, busy times that fail to send don't stop the lessons syncing, and writing lessons is followed at once by a second sync so HiCoach sees them written. Nothing runs without Full Access.
+  - Signing out: the HiCoach calendar leaves the iPhone (if it can't then, the next run with Full Access takes it away). Signing in again finds Apple Calendar off, and turning it on again is one tap with no question from iOS; it isn't turned back on by itself, because the iPhone can't tell signing out with it on from turning it off on hicoach.app meanwhile.
 
 ### Not tried for real yet
 

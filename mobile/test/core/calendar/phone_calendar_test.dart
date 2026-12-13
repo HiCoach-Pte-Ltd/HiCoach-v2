@@ -16,6 +16,7 @@ PhoneEvent _event(
   bool allDay = false,
   bool free = false,
   bool declined = false,
+  bool cancelled = false,
 }) => PhoneEvent(
   calendarId: calendar,
   startsAt: _at(from),
@@ -23,6 +24,7 @@ PhoneEvent _event(
   allDay: allDay,
   free: free,
   declined: declined,
+  cancelled: cancelled,
 );
 
 List<BusySpan> _busy(List<PhoneEvent> events) => busySpansFrom(
@@ -51,6 +53,29 @@ void main() {
         ]),
         isEmpty,
       );
+    });
+
+    test('an event its organiser cancelled never counts', () {
+      expect(_busy([_event(9, 10, cancelled: true)]), isEmpty);
+      expect(_busy([_event(9, 10), _event(10, 12, cancelled: true)]), [
+        BusySpan(_at(9), _at(10)),
+      ]);
+    });
+
+    test('a span over 14 days is sent in pieces of at most 14 days', () {
+      final start = DateTime.utc(2026, 12, 15, 1);
+      final twentyDays = BusySpan(start, start.add(const Duration(days: 20)));
+      final short = BusySpan(_at(9), _at(10));
+      final exactly = BusySpan(start, start.add(longestSpan));
+      expect(inPieces([short, twentyDays, exactly]), [
+        short,
+        BusySpan(start, start.add(const Duration(days: 14))),
+        BusySpan(
+          start.add(const Duration(days: 14)),
+          start.add(const Duration(days: 20)),
+        ),
+        exactly,
+      ]);
     });
 
     test("the HiCoach calendar's events never count, even when chosen", () {
@@ -180,6 +205,15 @@ void main() {
             'all_day': false,
             'free': true,
             'declined': false,
+          },
+          {
+            'calendar': 'home',
+            'starts_at': ten,
+            'ends_at': ten + 3600000,
+            'all_day': false,
+            'free': false,
+            'declined': false,
+            'cancelled': true,
           },
           {
             'calendar': 'hc',

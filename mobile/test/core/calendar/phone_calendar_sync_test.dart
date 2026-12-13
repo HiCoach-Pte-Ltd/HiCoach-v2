@@ -28,33 +28,29 @@ DateTime _sg(int day, int hour) => DateTime.utc(2026, 12, day, hour - 8);
 
 /// The test server. Apple Calendar is on for the sign-in when [onHere]; on
 /// for another iPhone of the login when [onElsewhere]. Signing out ends it,
-/// as the server's cascade does, and `PUT /api/v1/calendar/phone` turns it
-/// on (or answers [turnOn] when set).
+/// as the server's cascade does.
 class _Server {
-  _Server({this.onHere = true, this.onElsewhere = false, this.login = 'u1'});
+  _Server({this.onHere = true, this.onElsewhere = false});
 
   bool onHere;
   bool onElsewhere;
-  String login;
 
   /// What `POST /api/v1/calendar/phone/sync` answers, in turn; then nothing
   /// to do.
   final answers = <Map<String, dynamic>>[];
 
-  /// Answers `PUT /api/v1/calendar/phone` instead of turning it on.
-  ResponseBody Function()? turnOn;
-
   /// Answers `PUT /api/v1/calendar/phone/busy` instead of 200.
   ResponseBody Function()? busy;
 
-  Map<String, dynamic> get _user => {...userJson(), 'id': login};
+  /// Answers `POST /api/v1/calendar/phone/sync` instead of [answers].
+  ResponseBody Function()? sync;
 
   ResponseBody reply(RequestOptions o) {
     switch ((o.method, o.path)) {
       case ('GET', '/api/v1/me'):
-        return jsonReply(200, {'user': _user});
+        return jsonReply(200, {'user': userJson()});
       case ('POST', '/api/v1/sessions'):
-        return jsonReply(201, {'token': 'new-token', 'user': _user});
+        return jsonReply(201, sessionJson());
       case ('DELETE', '/api/v1/session'):
         onHere = false;
         return ResponseBody.fromString('', 204);
@@ -69,14 +65,6 @@ class _Server {
             'on_this_iphone': onHere,
           },
         });
-      case ('PUT', '/api/v1/calendar/phone'):
-        final refused = turnOn?.call();
-        if (refused != null) return refused;
-        onHere = true;
-        onElsewhere = false;
-        return jsonReply(200, {
-          'phone_calendar': {'busy_read_at': null},
-        });
       case ('PUT', '/api/v1/calendar/phone/busy'):
         if (!onHere) return errorReply(404, 'not_found');
         return busy?.call() ??
@@ -85,7 +73,8 @@ class _Server {
             });
       case ('POST', '/api/v1/calendar/phone/sync'):
         if (!onHere) return errorReply(404, 'not_found');
-        return jsonReply(200, answers.isEmpty ? _nothing : answers.removeAt(0));
+        return sync?.call() ??
+            jsonReply(200, answers.isEmpty ? _nothing : answers.removeAt(0));
       case ('GET', '/api/v1/coach/home'):
         return jsonReply(200, readExample('coach_home'));
       case ('GET', '/api/v1/coach/requests'):
@@ -306,6 +295,57 @@ void main() {
     });
   });
 
+  group('long and cancelled events', () {
+    testPhone('a 20-day event goes as two spans of at most 14 days', (t) async {
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(
+          events: [
+            PhoneEvent(
+              calendarId: 'home',
+              startsAt: _sg(14, 9),
+              endsAt: _sg(14, 9).add(const Duration(days: 20)),
+            ),
+          ],
+        ),
+      );
+      final app = _app(_Server(), phone);
+      await app.pump(t);
+
+      final spans = [
+        for (final s in _busy(app).single['spans'] as List)
+          (
+            DateTime.parse(s['starts_at'] as String),
+            DateTime.parse(s['ends_at'] as String),
+          ),
+      ];
+      expect(spans, [
+        (_sg(14, 9), _sg(28, 9)),
+        (_sg(28, 9), _sg(14, 9).add(const Duration(days: 20))),
+      ]);
+      for (final (from, to) in spans) {
+        expect(to.difference(from) <= const Duration(days: 14), isTrue);
+      }
+    });
+
+    testPhone('an event its organiser cancelled is not sent', (t) async {
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(
+          events: [
+            PhoneEvent(
+              calendarId: 'home',
+              startsAt: _sg(14, 9),
+              endsAt: _sg(14, 10),
+              cancelled: true,
+            ),
+          ],
+        ),
+      );
+      final app = _app(_Server(), phone);
+      await app.pump(t);
+      expect(_busy(app).single['spans'], isEmpty);
+    });
+  });
+
   group("the server's answer", () {
     testPhone(
       'events in put are written, and sent back at once in a second sync',
@@ -426,16 +466,34 @@ void main() {
       expect(_busy(app), hasLength(5));
     });
 
-    testPhone('signing in runs it, and signed out nothing runs', (t) async {
+    testPhone('signing in runs it, and signed out nothing is read or sent', (
+      t,
+    ) async {
       final phone = _Phone();
       final app = _app(_Server(), phone, token: null);
       await app.pump(t);
       await _backToTheFront(t);
       await t.pump(const Duration(minutes: 15));
-      expect(phone.calendar.calls, isEmpty);
+      // Only whether there is full access, for a removal still to do.
+      expect(phone.calendar.calls.toSet(), {'access'});
       expect(_runs(app), 0);
 
       await _signIn(t, app);
+      expect(_runs(app), 1);
+    });
+
+    testPhone('the 15 minutes stop with signing out', (t) async {
+      final phone = _Phone();
+      final app = _app(_Server(), phone);
+      await app.pump(t);
+      await _signOut(t, app);
+      final calls = phone.calendar.calls.length;
+
+      await t.pump(const Duration(minutes: 16));
+      await t.pumpAndSettle();
+      await t.pump(const Duration(minutes: 16));
+      await t.pumpAndSettle();
+      expect(phone.calendar.calls, hasLength(calls));
       expect(_runs(app), 1);
     });
 
@@ -459,17 +517,44 @@ void main() {
       expect(_syncs(app), hasLength(2));
     });
 
-    testPhone('a failed run is silent and waits for the next', (t) async {
+    testPhone('busy times that fail to send are silent and still let the '
+        'lessons sync', (t) async {
       final phone = _Phone();
       final server = _Server()..busy = () => errorReply(500, 'server_error');
+      server.answers.add({
+        'make_calendar': true,
+        'put': [_put('k1', 14, 9)],
+        'remove': [],
+      });
       final app = _app(server, phone);
       await app.pump(t);
       expect(_busy(app), hasLength(1));
-      expect(_syncs(app), isEmpty);
+      expect(_syncs(app), hasLength(2));
+      expect(phone.calendar.hicoach!.keys, {'k1'});
 
       server.busy = null;
       await _backToTheFront(t);
       expect(_busy(app), hasLength(2));
+      expect(_syncs(app), hasLength(3));
+    });
+
+    testPhone('a 404 from the sync is quiet, and the next run finds it off and '
+        'takes the HiCoach calendar away', (t) async {
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(hicoach: {'k1': _event('k1', 14, 9)}),
+      );
+      final server = _Server()..sync = () => errorReply(404, 'not_found');
+      final app = _app(server, phone);
+      await app.pump(t);
+      expect(_syncs(app), hasLength(1));
+      expect(phone.calendar.hicoach, isNotNull);
+      expect(await phone.apple.read(), appleCalendarOn);
+
+      // Turned off on hicoach.app meanwhile.
+      server.onHere = false;
+      await _backToTheFront(t);
+      expect(phone.calendar.hicoach, isNull);
+      expect(await phone.apple.read(), isNull);
       expect(_syncs(app), hasLength(1));
     });
   });
@@ -501,7 +586,7 @@ void main() {
     ) async {
       final phone = _Phone(
         calendar: FakePhoneCalendar(hicoach: {'k1': _event('k1', 14, 9)}),
-        memo: {'apple': 'on:u1'},
+        memo: {'apple': appleCalendarOn},
       );
       final app = _app(_Server(onHere: false), phone);
       await app.pump(t);
@@ -509,6 +594,19 @@ void main() {
       expect(phone.calendar.hicoach, isNull);
       expect(await phone.apple.read(), isNull);
       expect(_busy(app), isEmpty);
+      expect(_syncs(app), isEmpty);
+    });
+
+    testPhone('moved to another iPhone: the HiCoach calendar leaves this one', (
+      t,
+    ) async {
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(hicoach: {'k1': _event('k1', 14, 9)}),
+        memo: {'apple': appleCalendarOn},
+      );
+      final app = _app(_Server(onHere: false, onElsewhere: true), phone);
+      await app.pump(t);
+      expect(phone.calendar.hicoach, isNull);
       expect(_syncs(app), isEmpty);
     });
 
@@ -522,104 +620,108 @@ void main() {
   });
 
   group('signing out and in again', () {
-    testPhone(
-      'signing out takes the HiCoach calendar off the phone; the same person '
-      'signing in again is put back on without asking',
-      (t) async {
-        final phone = _Phone();
-        final server = _Server()
-          ..answers.add({
-            'make_calendar': true,
-            'put': [_put('k1', 14, 9)],
-            'remove': [],
-          });
-        final app = _app(server, phone);
-        await app.pump(t);
-        expect(phone.calendar.hicoach, isNotNull);
-        final id = await phone.ids.read();
-
-        await _signOut(t, app);
-        expect(phone.calendar.hicoach, isNull);
-        expect(phone.calendar.calls.last, 'removeHiCoachCalendar');
-        expect(await phone.apple.read(), 'back:u1');
-        expect(server.onHere, isFalse);
-
-        // Signed out, nothing runs.
-        await _backToTheFront(t);
-        await t.pump(const Duration(minutes: 15));
-        expect(_runs(app), 1);
-
-        server.answers.add({
+    testPhone('signing out takes the HiCoach calendar off the phone, and '
+        'signing in again finds Apple Calendar off', (t) async {
+      final phone = _Phone();
+      final server = _Server()
+        ..answers.add({
           'make_calendar': true,
           'put': [_put('k1', 14, 9)],
           'remove': [],
         });
-        await _signIn(t, app);
-        expect(_sent(app, 'PUT', '/api/v1/calendar/phone'), [
-          {'phone_id': id, 'replace': false},
-        ]);
-        expect(phone.calendar.calls, isNot(contains('ask')));
-        expect(await phone.apple.read(), 'on:u1');
-        expect(phone.calendar.hicoach!.keys, {'k1'});
-        expect(_busy(app), hasLength(2));
-      },
-    );
-
-    testPhone('someone else signing in on the phone is not put on', (t) async {
-      final phone = _Phone(memo: {'apple': 'back:u1'});
-      final server = _Server(onHere: false, login: 'u2');
-      final app = _app(server, phone, token: null);
-      await app.pump(t);
-      await _signIn(t, app);
-
-      expect(_runs(app), 1);
-      expect(app.requestsTo('PUT', '/api/v1/calendar/phone'), isEmpty);
-      expect(await phone.apple.read(), 'back:u1');
-    });
-
-    testPhone('on another iPhone meanwhile: not put on here, and forgotten', (
-      t,
-    ) async {
-      final phone = _Phone(memo: {'apple': 'back:u1'});
-      final app = _app(_Server(onHere: false, onElsewhere: true), phone);
-      await app.pump(t);
-      expect(app.requestsTo('PUT', '/api/v1/calendar/phone'), isEmpty);
-      expect(await phone.apple.read(), isNull);
-      expect(_syncs(app), isEmpty);
-    });
-
-    testPhone(
-      'Google Calendar connected meanwhile: refused once, and not asked again',
-      (t) async {
-        final phone = _Phone(memo: {'apple': 'back:u1'});
-        final server = _Server(onHere: false)
-          ..turnOn = () => errorReply(409, 'calendar_other_on');
-        final app = _app(server, phone);
-        await app.pump(t);
-        expect(app.requestsTo('PUT', '/api/v1/calendar/phone'), hasLength(1));
-        expect(await phone.apple.read(), isNull);
-        expect(_syncs(app), isEmpty);
-
-        await _backToTheFront(t);
-        expect(app.requestsTo('PUT', '/api/v1/calendar/phone'), hasLength(1));
-      },
-    );
-
-    testPhone("can't be put back on just now: tried again on the next run", (
-      t,
-    ) async {
-      final phone = _Phone(memo: {'apple': 'back:u1'});
-      final server = _Server(onHere: false)
-        ..turnOn = () => errorReply(500, 'server_error');
       final app = _app(server, phone);
       await app.pump(t);
-      expect(await phone.apple.read(), 'back:u1');
+      expect(phone.calendar.hicoach, isNotNull);
 
-      server.turnOn = null;
+      await _signOut(t, app);
+      expect(phone.calendar.hicoach, isNull);
+      expect(phone.calendar.calls.last, 'removeHiCoachCalendar');
+      expect(await phone.apple.read(), isNull);
+      expect(server.onHere, isFalse);
+
+      await _signIn(t, app);
+      expect(_runs(app), 2);
+      // Not turned back on: the person turns it on again on the screen.
+      expect(app.requestsTo('PUT', '/api/v1/calendar/phone'), isEmpty);
+      expect(phone.calendar.hicoach, isNull);
+      expect(phone.calendar.calls, isNot(contains('ask')));
+      expect(_busy(app), hasLength(1));
+      expect(_syncs(app), hasLength(2));
+    });
+
+    for (final access in [
+      CalendarAccess.refused,
+      CalendarAccess.addOnly,
+      CalendarAccess.notAsked,
+    ]) {
+      testPhone('${access.name} at signing out: a note is kept, and the next '
+          'run with full access takes the calendar away', (t) async {
+        final phone = _Phone(
+          calendar: FakePhoneCalendar(hicoach: {'k1': _event('k1', 14, 9)}),
+        );
+        final app = _app(_Server(), phone);
+        await app.pump(t);
+        phone.calendar.allows = access;
+
+        await _signOut(t, app);
+        expect(phone.calendar.hicoach, isNotNull);
+        expect(phone.calendar.calls, isNot(contains('removeHiCoachCalendar')));
+        expect(await phone.apple.read(), hicoachCalendarToRemove);
+
+        await _backToTheFront(t);
+        expect(phone.calendar.hicoach, isNotNull);
+
+        phone.calendar.allows = CalendarAccess.full;
+        await _backToTheFront(t);
+        expect(phone.calendar.hicoach, isNull);
+        expect(await phone.apple.read(), isNull);
+        expect(_runs(app), 1);
+      });
+    }
+
+    testPhone("EventKit refusing at signing out: tried again on the next run", (
+      t,
+    ) async {
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(hicoach: {'k1': _event('k1', 14, 9)}),
+      );
+      final app = _app(_Server(), phone);
+      await app.pump(t);
+      phone.calendar.removeFails = true;
+
+      await _signOut(t, app);
+      expect(phone.calendar.hicoach, isNotNull);
+      expect(await phone.apple.read(), hicoachCalendarToRemove);
+
+      phone.calendar.removeFails = false;
       await _backToTheFront(t);
-      expect(app.requestsTo('PUT', '/api/v1/calendar/phone'), hasLength(2));
-      expect(await phone.apple.read(), 'on:u1');
-      expect(_syncs(app), hasLength(1));
+      expect(phone.calendar.hicoach, isNull);
+      expect(await phone.apple.read(), isNull);
+    });
+
+    testPhone('the note is acted on when the app opens signed out', (t) async {
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(hicoach: {'k1': _event('k1', 14, 9)}),
+        memo: {'apple': hicoachCalendarToRemove},
+      );
+      final app = _app(_Server(), phone, token: null);
+      await app.pump(t);
+      expect(phone.calendar.hicoach, isNull);
+      expect(await phone.apple.read(), isNull);
+      expect(_runs(app), 0);
+    });
+
+    testPhone('the note is acted on before a sign-in with Apple Calendar on '
+        'syncs', (t) async {
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(hicoach: {'old': _event('old', 14, 9)}),
+        memo: {'apple': hicoachCalendarToRemove},
+      );
+      final app = _app(_Server(), phone);
+      await app.pump(t);
+      expect(phone.calendar.removed, 1);
+      expect(_syncs(app).single['calendar_found'], isFalse);
+      expect(await phone.apple.read(), appleCalendarOn);
     });
   });
 

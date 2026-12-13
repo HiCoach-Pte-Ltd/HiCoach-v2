@@ -42,6 +42,9 @@ class FakePhoneCalendar implements PhoneCalendar {
   int made = 0;
   int removed = 0;
 
+  /// EventKit refuses to delete the HiCoach calendar.
+  bool removeFails = false;
+
   /// While set, [access] waits for it (a run still going).
   Completer<void>? hold;
 
@@ -141,6 +144,7 @@ class FakePhoneCalendar implements PhoneCalendar {
 
   @override
   Future<void> removeHiCoachCalendar() => _call('removeHiCoachCalendar', () {
+    if (removeFails) throw StateError('EventKit refused');
     if (hicoach != null) removed++;
     hicoach = null;
   });

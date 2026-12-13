@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
-import '../api/api_error.dart';
 import '../auth/session_controller.dart';
 import '../auth/token_store.dart';
 import 'phone_calendar.dart';
@@ -28,12 +27,16 @@ final phoneIdStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_phone_id'),
 );
 
-/// Whose Apple Calendar this phone has: `on:<login id>` while it is on here,
-/// `back:<login id>` once that login signed out with it on, so signing in
-/// again turns it back on.
+/// What the phone keeps about its HiCoach calendar: [appleCalendarOn] while
+/// Apple Calendar is on here, [hicoachCalendarToRemove] when signing out
+/// couldn't take the HiCoach calendar off the phone (no full access, or an
+/// error), so the next run with full access does.
 final appleCalendarMemoProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_apple_calendar'),
 );
+
+const appleCalendarOn = 'on';
+const hicoachCalendarToRemove = 'remove';
 
 /// Keeps the phone's Apple Calendar and HiCoach in step (slice 9, piece 4;
 /// spec, "Slice 9's choices", when the phone and HiCoach catch up): while
@@ -42,13 +45,15 @@ final appleCalendarMemoProvider = Provider<TokenStore>(
 /// date (`PUT /api/v1/calendar/phone/busy`, `POST
 /// /api/v1/calendar/phone/sync`). It runs when a sign-in starts (signing in,
 /// or the app opening signed in) and every 15 minutes after ([signedIn]),
-/// when the app comes to the front (AppFrame), and when a push arrives in
-/// front or is tapped (PushOpening). One run at a time: a trigger during a
-/// run makes one more run after it. A failed run is silent and waits for the
-/// next. Nothing runs without full access to the phone's calendars, or where
-/// there is no Apple Calendar ([PhoneCalendar.available]: the browser,
-/// Android). Whether it is on comes from the server (`apple` on `GET
-/// /api/v1/student/calendar`, which any login can read).
+/// when the app opens signed out or comes to the front (AppFrame), and when
+/// a push arrives in front or is tapped (PushOpening). One run at a time: a
+/// trigger during a run makes one more run after it. A failed step is silent
+/// and waits for the next run. Nothing runs without full access to the
+/// phone's calendars, or where there is no Apple Calendar
+/// ([PhoneCalendar.available]: the browser, Android). Whether it is on comes
+/// from the server (`apple` on `GET /api/v1/student/calendar`, which any login
+/// can read); signing in again finds it off, and the person turns it on again
+/// on the calendar screen.
 final phoneCalendarSyncProvider = Provider<PhoneCalendarSync>((ref) {
   final sync = PhoneCalendarSync(ref);
   ref.onDispose(sync._dispose);
@@ -92,10 +97,10 @@ class PhoneCalendarSync {
     run();
   }
 
-  /// [login] signed out (or the sign-in ended): the HiCoach calendar leaves
-  /// the phone, and the phone remembers that Apple Calendar was on for
-  /// [login], so the same login signing in again here gets it back.
-  Future<void> signedOut(String login) async {
+  /// Signed out (or the sign-in ended): the HiCoach calendar leaves the
+  /// phone. When it can't now, the phone keeps a note and the next run with
+  /// full access takes it away.
+  Future<void> signedOut() async {
     _leaving = true;
     _timer?.cancel();
     _timer = null;
@@ -106,16 +111,20 @@ class PhoneCalendarSync {
       // Too slow: it stops before changing anything anyway.
     }
     try {
-      final memo = _Memo.read(await _memo.read());
-      if (memo == null || !memo.on) return;
-      if (memo.login == login) {
-        await _memo.write('back:$login');
-      } else {
+      if (await _memo.read() != appleCalendarOn) return;
+      try {
+        if (await _phone.access() != CalendarAccess.full) {
+          throw StateError('no full access');
+        }
+        await _phone.removeHiCoachCalendar();
         await _memo.clear();
+      } on Object {
+        await _memo.write(hicoachCalendarToRemove);
       }
-      await _phone.removeHiCoachCalendar();
     } on Object {
-      // Can't reach the calendar or the phone's storage: nothing more to do.
+      // The phone's storage can't be read: nothing more to do.
+    } finally {
+      _leaving = false;
     }
   }
 
@@ -161,56 +170,38 @@ class PhoneCalendarSync {
   bool _still(String login) => !_leaving && _login == login;
 
   Future<void> _once() async {
+    if (_leaving) return;
+    if (await _phone.access() != CalendarAccess.full) return;
+    if (await _memo.read() == hicoachCalendarToRemove) {
+      // Signing out couldn't take it away then.
+      await _phone.removeHiCoachCalendar();
+      await _memo.clear();
+    }
     final login = _login;
     if (login == null || _leaving) return;
-    if (await _phone.access() != CalendarAccess.full) return;
     final api = _ref.read(apiClientProvider);
     final screen = await api.get('/api/v1/student/calendar');
     if (!_still(login)) return;
     final apple = screen['apple'] as Map<String, dynamic>;
-    final memo = _Memo.read(await _memo.read());
-    if (apple['on_this_iphone'] == true) {
-      if (memo == null || !memo.on || memo.login != login) {
-        await _memo.write('on:$login');
-      }
-    } else if (memo != null &&
-        !memo.on &&
-        memo.login == login &&
-        apple['on'] != true) {
-      if (!await _turnOnAgain(login)) return;
-    } else {
+    final on = await _memo.read() == appleCalendarOn;
+    if (apple['on_this_iphone'] != true) {
       // Off here: turned off elsewhere, or on another iPhone now.
-      if (memo?.on ?? false) {
+      if (on) {
         await _phone.removeHiCoachCalendar();
-        await _memo.clear();
-      } else if (memo?.login == login) {
         await _memo.clear();
       }
       return;
     }
-    if (!_still(login)) return;
-    await _sendBusy(login);
-    await _sync(login, confirming: false);
-  }
-
-  /// The same login signed in again on this phone: Apple Calendar goes back
-  /// on, without asking. False when it can't now; a login whose calendar is
-  /// Google's or another iPhone's meanwhile isn't asked again.
-  Future<bool> _turnOnAgain(String login) async {
+    if (!on) await _memo.write(appleCalendarOn);
+    // Two steps, each failing on its own: busy times that can't be sent
+    // don't hold the lessons back.
     try {
-      await _ref
-          .read(apiClientProvider)
-          .put(
-            '/api/v1/calendar/phone',
-            body: {'phone_id': await phoneId(), 'replace': false},
-          );
-    } on ApiError catch (e) {
-      if (e.code == 'calendar_other_on') await _memo.clear();
-      return false;
+      await _sendBusy(login);
+    } on Object {
+      // Sent again on the next run.
     }
-    if (!_still(login)) return false;
-    await _memo.write('on:$login');
-    return true;
+    if (!_still(login)) return;
+    await _sync(login, confirming: false);
   }
 
   Future<void> _sendBusy(String login) async {
@@ -233,7 +224,7 @@ class PhoneCalendarSync {
           '/api/v1/calendar/phone/busy',
           body: {
             'phone_id': await phoneId(),
-            'spans': [for (final s in spans.take(most)) s.toJson()],
+            'spans': [for (final s in inPieces(spans).take(most)) s.toJson()],
           },
         );
   }
@@ -275,19 +266,4 @@ class PhoneCalendarSync {
   }
 
   void _dispose() => _timer?.cancel();
-}
-
-/// What [appleCalendarMemoProvider] holds.
-class _Memo {
-  const _Memo(this.on, this.login);
-
-  static _Memo? read(String? kept) => switch (kept?.split(':')) {
-    ['on', final login] when login.isNotEmpty => _Memo(true, login),
-    ['back', final login] when login.isNotEmpty => _Memo(false, login),
-    _ => null,
-  };
-
-  /// On here now; false: on when [login] signed out.
-  final bool on;
-  final String login;
 }
