@@ -50,6 +50,8 @@ class RemindersComingTest < ActiveSupport::TestCase
     assert_equal t("2026-12-17 21:59"), moment("2026-12-19 21:59")
     assert_equal t("2026-12-17 20:00"), moment("2026-12-19 22:00")
     assert_equal t("2026-12-17 20:00"), moment("2026-12-19 23:30")
+    assert_equal t("2026-12-17 20:00"), moment("2026-12-19 23:59")
+    assert_equal t("2026-12-16 20:00"), moment("2026-12-19 00:00")
   end
 
   test "short windows: the moment can be past when the lesson is booked, and then there is none" do
@@ -93,6 +95,19 @@ class RemindersComingTest < ActiveSupport::TestCase
       run_at("2026-12-18 08:00")
       assert_equal 1, fake.sent.size
     end
+  end
+
+  test "once reminded, later runs that day drop the lesson before reading its history" do
+    give_phone(marcus)
+    lesson
+    run_at("2026-12-17 09:00")
+
+    queries = []
+    count = ->(*, payload) { queries << payload[:sql] }
+    ActiveSupport::Notifications.subscribed(count, "sql.active_record") { run_at("2026-12-17 09:01") }
+
+    assert queries.grep(/"reminders"/).any?
+    assert_empty queries.grep(/"lesson_events"/)
   end
 
   test "runs a few seconds past the minute send it at its minute, once" do
@@ -372,6 +387,36 @@ class RemindersComingTest < ActiveSupport::TestCase
 
       run_at("2026-12-17 09:01")
       assert_equal [ marcus.id, lisa.id ], fake.sent.map { _1.first.user_id }
+    end
+  end
+
+  test "a payer switched off before the push goes is sent nothing" do
+    give_phone(marcus)
+    lesson
+    travel_to(t("2026-12-17 09:00")) { Coming.new(now: Time.current).call }
+    assert_enqueued_jobs 1, only: ScheduledPushJob
+    marcus.update_columns(switched_off_at: t("2026-12-17 09:00:30"))
+
+    with_push do |fake|
+      travel_to(t("2026-12-17 09:01")) { perform_enqueued_jobs(only: ScheduledPushJob) }
+
+      assert_empty fake.sent
+      assert_equal 0, PushMessage.count
+    end
+  end
+
+  test "while the coach's account is switched off, nobody is reminded of their lessons" do
+    give_phone(marcus)
+    give_phone(lisa)
+    lesson
+    lesson(learner: learners(:chloe), payer: lisa)
+    users(:daniel).update_columns(switched_off_at: t("2026-12-16 12:00"))
+
+    with_push do |fake|
+      run_at("2026-12-17 09:00")
+
+      assert_empty fake.sent
+      assert_equal 0, PushMessage.count
     end
   end
 

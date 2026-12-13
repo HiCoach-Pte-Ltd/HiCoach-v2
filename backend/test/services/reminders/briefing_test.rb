@@ -138,6 +138,37 @@ class RemindersBriefingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a coach with nothing at 8 pm who gets a lesson for tomorrow at 9:30 pm is briefed then" do
+    give_phone(daniel)
+
+    with_push do |fake|
+      run_at("2026-12-17 20:00")
+      assert_empty fake.sent
+
+      lesson("2026-12-18 10:00")
+      run_at("2026-12-17 21:30")
+      assert_equal [ "Tomorrow: 1 lesson, at 10:00 am" ], fake.sent.map { _1.last.body }
+    end
+  end
+
+  test "a switched-off coach gets none, nor one switched off before the push goes" do
+    give_phone(daniel)
+    daniel.update_columns(switched_off_at: t("2026-12-13 12:00"))
+
+    with_push do |fake|
+      run_at("2026-12-13 20:00")
+      assert_empty fake.sent
+      assert_not Reminder.exists?(user: daniel)
+
+      daniel.update_columns(switched_off_at: nil)
+      travel_to(t("2026-12-16 20:00")) { Briefing.new(now: Time.current).call }
+      assert_enqueued_jobs 1, only: ScheduledPushJob
+      daniel.update_columns(switched_off_at: t("2026-12-16 20:00:30"))
+      travel_to(t("2026-12-16 20:01")) { perform_enqueued_jobs(only: ScheduledPushJob) }
+      assert_empty fake.sent
+    end
+  end
+
   test "once each evening: the next evening briefs again for the day after" do
     give_phone(daniel)
 

@@ -57,11 +57,13 @@ module Reminders
     end
 
     # The words once more when the push goes (ScheduledPushJob): for the day after the evening it was
-    # claimed for, or nil when the coach has turned it off or nothing is booked any more.
+    # claimed for, or nil when the coach has turned it off, nothing is booked any more, or the coach's
+    # account is switched off (read from the database now).
     def self.again(user, coach_profile_id, now: Time.current)
       coach_profile = CoachProfile.find_by(id: coach_profile_id, user_id: user.id) or return
       row = Reminder.find_by(kind: KIND, record_id: coach_profile.id, user_id: user.id) or return
       return unless coach_profile.daily_briefing
+      return if Identity::Access.refused_now?(user)
 
       message(coach_profile, row.reminded_at.in_time_zone.to_date + 1, now: now)
     end
@@ -79,15 +81,16 @@ module Reminders
       @now = now
     end
 
-    # Sends the briefings due now; returns the ids of the coach profiles briefed.
+    # Sends the briefings due now; returns the ids of the coach profiles briefed. Read past the query
+    # cache, as every job must.
     def call
       return [] if Import::V1::Quiet.on?
 
-      deliver(plan)
+      ActiveRecord::Base.uncached { deliver(plan) }
     end
 
     # [coach profile, the evening this run read it was last briefed for] for each coach with something
-    # tomorrow who hasn't had this evening's briefing.
+    # tomorrow who hasn't had this evening's briefing. A switched-off coach gets none.
     def plan
       return [] unless (moment = Briefing.evening(@now))
 
@@ -97,7 +100,8 @@ module Reminders
       return [] if ids.empty?
 
       sent = Reminder.where(kind: KIND, record_id: ids).to_h { [ _1.record_id, _1.reminded_at ] }
-      CoachProfile.where(id: ids, daily_briefing: true).includes(:user).filter_map do |coach_profile|
+      CoachProfile.where(id: ids, daily_briefing: true).where.not(user_id: Identity::Access.shut.select(:id)).includes(:user)
+                  .filter_map do |coach_profile|
         [ coach_profile, sent[coach_profile.id] ] unless sent[coach_profile.id] == moment
       end
     end

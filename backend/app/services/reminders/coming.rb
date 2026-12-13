@@ -79,12 +79,15 @@ module Reminders
 
     # The words once more when the push goes (ScheduledPushJob), or nil when it shouldn't go any more:
     # the lesson or place was cancelled, isn't confirmed, was moved since (its moment isn't the one
-    # reminded for), free cancelling has ended, or user can no longer cancel it.
+    # reminded for), free cancelling has ended, or user can no longer cancel it. Nor does anything go
+    # while user's account or the coach's is switched off, read from the database now, as a chat
+    # message's push does (Push.deliver_chat): the lesson is being closed, and the coach is hidden.
     def self.again(user, kind, record_id, now: Time.current)
       row = Reminder.find_by(kind: kind, record_id: record_id, user_id: user.id) or return
       record = find(kind, record_id) or return
       closes_at = closes_at(record)
       return unless open?(record) && now < closes_at && moment(closes_at) == row.reminded_at && Family.member?(user, record)
+      return if Identity::Access.refused_now?(user) || Identity::Access.refused_now?(coach_of(record).user)
 
       message(record, user)
     end
@@ -112,20 +115,23 @@ module Reminders
     # "you", or "Chloe" for a parent.
     def self.who(learner, user) = learner.name == user.name ? "you" : Copy.first_name(learner.name)
     def self.coach_first(record) = Copy.first_name(record.coach_profile.user.name)
-    private_class_method :find, :who, :coach_first
+    def self.coach_of(record) = (record.is_a?(GroupClassPlace) ? record.group_class : record).coach_profile
+    private_class_method :find, :who, :coach_first, :coach_of
 
     def initialize(now:)
       @now = now
     end
 
-    # Sends what is due now; returns the Dues sent.
+    # Sends what is due now; returns the Dues sent. Read past the query cache, as every job must:
+    # what another server wrote since this job's last read would otherwise be missed.
     def call
       return [] if Import::V1::Quiet.on?
 
-      deliver(plan)
+      ActiveRecord::Base.uncached { deliver(plan) }
     end
 
-    # What is due now and not yet sent for that moment.
+    # What is due now and not yet sent for that moment. Something already reminded to everyone who can
+    # cancel it is dropped as soon as its reminders rows are read, before its history or record is.
     def plan
       # Only saves the reads at night: goes_at already holds every reminder until 8 am.
       return [] unless Schedule::DAY_HOURS.cover?(@now.in_time_zone.hour)
@@ -133,13 +139,17 @@ module Reminders
       found = lessons + places
       return [] if found.empty?
 
-      sent = Reminder.where(kind: [ LESSON, PLACE ], record_id: found.map { _1[1] }).to_h { [ [ _1.kind, _1.record_id, _1.user_id ], _1.reminded_at ] }
+      sent = Reminder.where(kind: [ LESSON, PLACE ], record_id: found.map(&:id)).to_h { [ [ _1.kind, _1.record_id, _1.user_id ], _1.reminded_at ] }
+      found = found.reject { |due| due.people.all? { sent[[ due.kind, due.id, _1 ]] == due.moment } }
+      found = in_time(found)
+      return [] if found.empty?
+
       records = load(found)
-      found.flat_map do |kind, record_id, moment, people|
-        record = records[record_id] or next []
-        people.filter_map do |user_id|
-          read_at = sent[[ kind, record_id, user_id ]]
-          Due.new(kind: kind, record: record, user_id: user_id, moment: moment, read_at: read_at) unless read_at == moment
+      found.flat_map do |due|
+        record = records[due.id] or next []
+        due.people.filter_map do |user_id|
+          read_at = sent[[ due.kind, due.id, user_id ]]
+          Due.new(kind: due.kind, record: record, user_id: user_id, moment: due.moment, read_at: read_at) unless read_at == due.moment
         end
       end
     end
@@ -163,48 +173,57 @@ module Reminders
 
     private
 
-    # [kind, lesson id, moment, the people who can cancel it] for each confirmed lesson whose reminder
-    # goes now.
+    # A lesson or place whose reminder moment has come while free cancelling lasts: the reminders row's
+    # kind, its id, when free cancelling ends, the moment, the people who can cancel it, and what its
+    # history is looked up by (the lesson's id, or the class and the student's learner).
+    Found = Data.define(:kind, :id, :closes_at, :moment, :people, :history)
+
+    # Each confirmed lesson whose moment has come.
     def lessons
+      # shortcut: scans every confirmed lesson in the next 4.5 days (LOOKAHEAD) each minute, and works out
+      # its moment in Ruby; store each lesson's next reminder time in a column, indexed, once there are
+      # tens of thousands of lessons in a 4.5-day span.
       rows = Lesson.where(status: "confirmed", starts_at: @now...(@now + LOOKAHEAD))
                    .pluck(:id, :starts_at, :cancellation_window_hours, :cancellation_night_before_minute, :learner_id, :payer_id)
       rows = rows.select { |_, starts_at, hours, minute| due_soon?(closes(starts_at, hours, minute)) }
-      return [] if rows.empty?
-
-      booked = LessonEvent.where(lesson_id: rows.map(&:first), kind: BOOKED_STEPS).group(:lesson_id).maximum(:at)
       parents = parents_of(rows.map { _1[4] })
-      rows.filter_map do |id, starts_at, hours, minute, learner_id, payer_id|
+      rows.map do |id, starts_at, hours, minute, learner_id, payer_id|
         closes_at = closes(starts_at, hours, minute)
-        next unless Coming.goes_at(closes_at, booked_at: booked[id], now: @now) == @now
-
-        [ LESSON, id, Coming.moment(closes_at), ([ payer_id ] + parents.fetch(learner_id, [])).compact.uniq ]
+        Found.new(kind: LESSON, id: id, closes_at: closes_at, moment: Coming.moment(closes_at),
+                  people: ([ payer_id ] + parents.fetch(learner_id, [])).compact.uniq, history: id)
       end
     end
 
-    # The same for each confirmed place in an open class. A place counts as booked when its student last
-    # joined the class.
+    # The same for each confirmed place in an open class.
     def places
       rows = GroupClassPlace.confirmed.joins(:group_class).where(group_classes: { status: "open", starts_at: @now...(@now + LOOKAHEAD) })
                             .pluck(:id, "group_classes.id", "group_classes.starts_at", "group_classes.cancellation_window_hours",
                                    "group_classes.cancellation_night_before_minute", :learner_id, :payer_id)
       rows = rows.select { |_, _, starts_at, hours, minute| due_soon?(closes(starts_at, hours, minute)) }
-      return [] if rows.empty?
-
-      joined = LessonEvent.where(group_class_id: rows.map { _1[1] }.uniq, kind: "joined")
-                          .group(:group_class_id, Arel.sql("data->>'learner'")).maximum(:at)
       parents = parents_of(rows.map { _1[5] })
-      rows.filter_map do |id, class_id, starts_at, hours, minute, learner_id, payer_id|
+      rows.map do |id, class_id, starts_at, hours, minute, learner_id, payer_id|
         closes_at = closes(starts_at, hours, minute)
-        next unless Coming.goes_at(closes_at, booked_at: joined[[ class_id, learner_id ]], now: @now) == @now
-
-        [ PLACE, id, Coming.moment(closes_at), ([ payer_id ] + parents.fetch(learner_id, [])).compact.uniq ]
+        Found.new(kind: PLACE, id: id, closes_at: closes_at, moment: Coming.moment(closes_at),
+                  people: ([ payer_id ] + parents.fetch(learner_id, [])).compact.uniq, history: [ class_id, learner_id ])
       end
+    end
+
+    # Those booked in time (goes_at), from their history read for all at once: a lesson counts as booked
+    # at its last BOOKED_STEPS step, a place when its student last joined the class.
+    def in_time(found)
+      lessons, places = found.partition { _1.kind == LESSON }
+      booked = lessons.empty? ? {} : LessonEvent.where(lesson_id: lessons.map(&:history), kind: BOOKED_STEPS).group(:lesson_id).maximum(:at)
+      unless places.empty?
+        booked = booked.merge(LessonEvent.where(group_class_id: places.map { _1.history.first }.uniq, kind: "joined")
+                                         .group(:group_class_id, Arel.sql("data->>'learner'")).maximum(:at))
+      end
+      found.select { Coming.goes_at(_1.closes_at, booked_at: booked[_1.history], now: @now) == @now }
     end
 
     # The rule of CancellationWindow, on the plucked columns.
     def closes(starts_at, hours, minute) = CancellationWindow.closes_at(starts_at, hours: hours, night_before_minute: minute)
 
-    # Its moment has come and free cancelling hasn't ended: worth reading its history for.
+    # Its moment has come and free cancelling hasn't ended: worth reading its reminders rows for.
     def due_soon?(closes_at) = Coming.moment(closes_at) <= @now && @now < closes_at
 
     # { learner id => the ids of its parents }, for the learners who are children (no login of their own).
@@ -215,7 +234,7 @@ module Reminders
 
     # { record id => the Lesson or GroupClassPlace } for what is due.
     def load(found)
-      ids = found.group_by(&:first).transform_values { |rows| rows.map { _1[1] } }
+      ids = found.group_by(&:kind).transform_values { |rows| rows.map(&:id) }
       lessons = Lesson.where(id: ids.fetch(LESSON, [])).includes(:learner, coach_profile: :user)
       places = GroupClassPlace.where(id: ids.fetch(PLACE, [])).includes(:learner, group_class: [ :sport, { coach_profile: :user } ])
       (lessons.to_a + places.to_a).index_by(&:id)

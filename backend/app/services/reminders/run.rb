@@ -32,7 +32,8 @@ module Reminders
       return [] if Import::V1::Quiet.on?
 
       Reminder.where(reminded_at: ...@now - KEEP).delete_all
-      deliver(plan)
+      # Past the query cache, as every job must read.
+      ActiveRecord::Base.uncached { deliver(plan) }
     end
 
     # What is due now, read and not yet claimed.
