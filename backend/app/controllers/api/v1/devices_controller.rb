@@ -33,13 +33,6 @@ module Api
 
       private
 
-      # This request's own sign-in: the allowlisted_jwts row of the bearer token, which
-      # authenticate_user! has already checked.
-      def current_sign_in
-        payload = Warden::JWTAuth::TokenDecoder.new.call(Warden::JWTAuth::HeaderParser.from_env(request.env))
-        current_user.allowlisted_jwts.find_by(payload.slice("jti", "aud"))
-      end
-
       def device_json(device)
         device.slice(:platform, :allows_notifications, :allows_alarm, :app_version, :last_seen_at)
       end

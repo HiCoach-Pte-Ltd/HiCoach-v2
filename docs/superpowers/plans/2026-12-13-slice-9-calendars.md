@@ -191,6 +191,12 @@ coach and "Lisa" the sample parent, as on the test site.
      Google.
    - hicoach.app's "Google Calendar" page, for someone with Apple Calendar on: the line that it is on, on their
      iPhone, and a Turn off button (the same `DELETE` as piece 1, through the page's form).
+   - Also the places that still say "Google Calendar" for a person whose only calendar is an iPhone's (found in
+     piece 1's review): `Coach::CancellationPreview#outcome` and `holiday_preview.rb`, which ask
+     `calendar_connections.exists?` and name Google Calendar; `BookingPage#busy_line`; and the lesson link's
+     `calendar_busy` warning ("Your Google Calendar is busy then."), whose expected text in
+     `test/integration/api/v1/calendar_phone_test.rb` ("Daniel's iPhone busy times warn on a lesson link") changes
+     with it.
    - Tests: each line with each mix (Google, iPhone, none, both sides); the Add to calendar row; the page's three
      states; the endpoints' new fields.
    - Try on the test site: as Daniel with Apple Calendar on (piece 1), his cancellation preview through the API says
@@ -448,3 +454,23 @@ cutover's plan.
 - Deleting busy times and calendar rows when an account closes: slice 15's clean-up jobs.
 
 ## Progress
+
+- Piece 1, the iPhone's calendar connection and its busy times (server): built 13 Dec 2026, in review.
+  `PUT /api/v1/calendar/phone`, `PUT /api/v1/calendar/phone/busy` and `DELETE /api/v1/calendar/phone`
+  (`PhoneCalendars`, `Api::V1::CalendarPhonesController`); migration `20261213220000`, which also gives
+  `calendar_events` → `calendar_connections` `on_delete: :cascade`, so a sign-in ending (signing out, switching
+  off, the nightly sweep of a whole batch) is never refused by an event row. Choices 1, 2, 3, 6, 8 and 9
+  are in the spec under "Slice 9's choices"; 6, 8 and 9 only for the server's part, the phone's is piece 4's.
+  Choice 10's behaviour (the busy times go at once) is built; its words are left to pieces 3, 5 and 6. Connecting
+  Google Calendar now turns Apple Calendar off too (choice 3, the other way round).
+  After review (13 Dec 2026): a span is no longer refused for being long or outside the 12 weeks. Each is cut to
+  the window from a day before now to a day past the 12 weeks, one wholly outside it is left out, and only a span
+  over 14 days is refused, so one odd event (a three-day camp marked busy) doesn't leave the phone stuck on old
+  times. The plan's "no longer than 24 hours" is replaced by this; the spec's choices 6 and 8 name no length, so
+  their text is unchanged. Busy times come only from the sign-in that turned it on; another sign-in of the login
+  turns it on again first, which moves it. Two iPhones turning it on at once: the one that saves second makes the
+  decision again (refused, or replaces with `replace`). Left as it is (low risk): turning on with `replace`
+  disconnects Google first, and if the sign-in ends before the iPhone's row is saved, the person is left with
+  neither calendar and turns one on again. The try on the test site through the API (as Daniel and Lisa) is not
+  run: this session can't reach the test site. It replaces the two sample Google connections; load the sample
+  world again afterwards if they are wanted back.

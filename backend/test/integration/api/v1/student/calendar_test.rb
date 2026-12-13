@@ -208,7 +208,7 @@ class StudentCalendarApiTest < ActionDispatch::IntegrationTest
 
   test "disconnecting gives up the access at Google and answers the screen with hicoach.app's notice; sent twice, the same" do
     calendar_connections(:lisa).update!(access_token: "acc", refresh_token: "ref", token_expires_at: t("2027-12-31 00:00"))
-    CalendarBusyBlock.create!(user: lisa, starts_at: t("2026-12-13 09:15"), ends_at: t("2026-12-13 09:45"))
+    CalendarBusyBlock.create!(calendar_connection: calendar_connections(:lisa), starts_at: t("2026-12-13 09:15"), ends_at: t("2026-12-13 09:45"))
     with_google_calendar do |google|
       2.times do
         delete CALENDAR, headers: auth(:lisa)

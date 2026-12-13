@@ -29,7 +29,7 @@ module Series
 
     test "a holiday or Google Calendar busy time at the new time takes the week" do
       CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2027, 1, 3), ends_on: Date.new(2027, 1, 3), set_at: now)
-      CalendarBusyBlock.create!(user: users(:daniel), starts_at: t("2026-12-20 08:30"), ends_at: t("2026-12-20 09:15"))
+      CalendarBusyBlock.create!(calendar_connection: calendar_connections(:daniel), starts_at: t("2026-12-20 08:30"), ends_at: t("2026-12-20 09:15"))
       assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 2) ], taken
     end
 

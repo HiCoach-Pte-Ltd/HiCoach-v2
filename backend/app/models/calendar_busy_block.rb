@@ -1,5 +1,8 @@
+# A time a person is busy in their calendar, from the connection it was read from (Google's, or the
+# times an iPhone sent). Only the times. The database removes it with its connection.
 class CalendarBusyBlock < ApplicationRecord
-  belongs_to :user
+  belongs_to :calendar_connection
+  belongs_to :user, default: -> { calendar_connection&.user }
 
   validates :starts_at, :ends_at, presence: true
   validate :ends_after_start

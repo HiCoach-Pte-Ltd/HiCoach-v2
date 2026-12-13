@@ -196,8 +196,9 @@ module Student
     end
     private :start
 
-    # Whether the student has connected Google Calendar: the page then says what "Busy for you" means.
-    def my_calendar? = @user.present? && @user.calendar_connections.readable.exists?
+    # Whether the student has a calendar whose busy times are kept (Google Calendar, or Apple Calendar on
+    # their iPhone): the page then says what "Busy for you" means.
+    def my_calendar? = @user.present? && @user.calendar_connections.with_busy_times.exists?
 
     def busy_line = "#{BUSY_WORDS}: your Google Calendar has something then. You can still book it."
 

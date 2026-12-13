@@ -226,13 +226,13 @@ module SampleWorld
           WeeklyAvailability.create!(coach_profile: @coach, weekday: weekday, start_minute: from * 60, end_minute: to * 60)
         end
       end
-      CalendarConnection.create!(user: @users[:daniel], google_account: "daniel.reyes@gmail.example")
+      daniels = CalendarConnection.create!(user: @users[:daniel], google_account: "daniel.reyes@gmail.example")
       # The students the design draws with Google Calendar connected.
       { priya: "priya.lim", lisa: "lisa.moh", sarah_chen: "sarah.chen", ravi_nair: "ravi.nair" }.each do |key, account|
         CalendarConnection.create!(user: @users[key], google_account: "#{account}@gmail.example")
       end
       # Daniel's Google Calendar: busy Tue 15 Dec 7:00 - 9:00 pm.
-      CalendarBusyBlock.create!(user: @users[:daniel], starts_at: at("2026-12-15 19:00"), ends_at: at("2026-12-15 21:00"))
+      CalendarBusyBlock.create!(calendar_connection: daniels, starts_at: at("2026-12-15 19:00"), ends_at: at("2026-12-15 21:00"))
       @holiday = CoachHoliday.create!(coach_profile: @coach, starts_on: on("2026-12-24"), ends_on: on("2026-12-27"),
                                       set_at: at("2026-12-01 09:00"))
     end

@@ -191,6 +191,7 @@ contact scrub: every email and phone number not on the keep list was replaced or
   calendar_connections.hicoach_calendar_id: 0 changed
   calendar_connections.calendars: 0 changed
   calendar_connections.blocking_ids: 0 changed
+  calendar_connections.phone_id: 0 changed
   payment_cards.consent_id: 1 changed
   payment_cards.payment_method_id: 1 changed
   coach_bank_accounts.recipient_id: 1 changed
@@ -239,6 +240,7 @@ number, or a reference that reaches a person or their account outside v2:
 | `calendar_connections.google_account` | The Google account a calendar is connected with, an address | Replaced with `calendar-` and the row's id. |
 | `calendar_connections.access_token`, `refresh_token` | The keys to a person's Google Calendar | Emptied. v2 can then neither read nor write that calendar. |
 | `calendar_connections.hicoach_calendar_id`, `calendars`, `blocking_ids` | The ids of the person's calendars. A calendar's id is often its owner's address. | Emptied. |
+| `calendar_connections.phone_id` | The id the iPhone app made for a phone with Apple Calendar on | Replaced with `scrubbed-` and the row's id. The import writes none, since Apple Calendar is turned on from a sign-in on the phone. |
 | `payment_cards.consent_id`, `payment_method_id` | The saved card at Airwallex: what a hold or a charge is placed with | The first becomes `scrubbed-` and the row's id, the second is emptied. Airwallex knows neither. The card's brand, last 4 digits and expiry stay. |
 | `coach_bank_accounts.recipient_id`, `payouts.recipient_id` | The coach's bank account at Airwallex: where a payout is sent | Replaced with `scrubbed-` and the row's id. The bank's name and last 4 digits stay. |
 | `push_devices.token` | A phone's push token at Firebase, which reaches that phone | Replaced with `scrubbed-` and the row's id. The import writes none, since v1's tokens are not moved. |

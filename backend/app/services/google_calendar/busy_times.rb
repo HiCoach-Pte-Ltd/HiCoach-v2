@@ -1,8 +1,9 @@
 module GoogleCalendar
   # Reads when the coach is busy, over the next WEEKS_AHEAD weeks, in the calendars they chose, and
-  # keeps it as CalendarBusyBlock rows (which block lesson times). Only the times are kept. Times
-  # already past are left as they were. Raises Unavailable or AccessLost (Access) when Google can't
-  # be read; the rows kept stay as they were, except that losing access clears them.
+  # keeps it as CalendarBusyBlock rows of the connection (which block lesson times). Only the times
+  # are kept. Times already past are left as they were, and so are any other connection's. Raises
+  # Unavailable or AccessLost (Access) when Google can't be read; the rows kept stay as they were,
+  # except that losing access clears them.
   class BusyTimes
     def initialize(connection, now:)
       @connection = connection
@@ -13,10 +14,12 @@ module GoogleCalendar
       from = @now.beginning_of_hour
       to = from + WEEKS_AHEAD.weeks
       spans = read(from, to)
-      user = @connection.user
       CalendarBusyBlock.transaction do
-        user.calendar_busy_blocks.where("ends_at > ?", from).delete_all
-        rows = spans.map { { user_id: user.id, starts_at: _1.starts_at, ends_at: _1.ends_at, created_at: @now, updated_at: @now } }
+        @connection.calendar_busy_blocks.where("ends_at > ?", from).delete_all
+        rows = spans.map do
+          { calendar_connection_id: @connection.id, user_id: @connection.user_id, starts_at: _1.starts_at, ends_at: _1.ends_at,
+            created_at: @now, updated_at: @now }
+        end
         CalendarBusyBlock.insert_all!(rows) if rows.any?
         @connection.update!(busy_read_at: @now)
       end

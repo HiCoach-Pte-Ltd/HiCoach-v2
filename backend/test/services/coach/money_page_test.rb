@@ -84,7 +84,7 @@ module Coach
       assert_equal({ value: "50%", label: "of open hours taken" }, money[:figures].first)
 
       CalendarConnection.create!(user: coach.user, google_account: "ben@gmail.example")
-      coach.user.calendar_busy_blocks.create!(starts_at: t("2026-12-07 10:30"), ends_at: t("2026-12-07 12:00"))
+                        .calendar_busy_blocks.create!(starts_at: t("2026-12-07 10:30"), ends_at: t("2026-12-07 12:00"))
       assert_equal "67%", money[:figures].first[:value], "11 to 12 was busy; a lesson in a busy time still counts"
 
       assert_equal "25%", money("2026-11")[:figures].first[:value]

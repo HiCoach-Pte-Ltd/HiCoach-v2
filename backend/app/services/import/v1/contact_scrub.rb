@@ -99,6 +99,9 @@ module Import
         gone("calendar_connections", "hicoach_calendar_id"),
         gone("calendar_connections", "calendars", to: "'[]'::jsonb"),
         gone("calendar_connections", "blocking_ids", to: "'[]'::jsonb"),
+        # The id the iPhone app made for a phone with Apple Calendar on. The import writes none (it is
+        # turned on from a sign-in on the phone), so this only makes sure.
+        Rule.new(table: "calendar_connections", column: "phone_id", to: MADE_UP, keep_by: nil, only: "phone_id IS NOT NULL"),
         # What a hold or a charge is placed with: the person's saved card at Airwallex.
         gone("payment_cards", "consent_id", to: MADE_UP),
         gone("payment_cards", "payment_method_id"),

@@ -9,7 +9,7 @@ module Coach
     end
 
     def call
-      connection = @user.calendar_connections.order(:created_at).last
+      connection = @user.calendar_connections.google.order(:created_at).last
       blocking = connection&.blocking_calendar_ids || []
       { available: GoogleCalendar.on?, connected: connection.present?, google_account: connection&.google_account,
         access_lost: connection&.access_lost? || false, busy_read_at: connection&.busy_read_at&.iso8601,

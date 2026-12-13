@@ -1,0 +1,136 @@
+# Apple Calendar on the iPhone (slice 9; spec, "Google Calendar sync", "Slice 9's choices").
+# Apple has no web API for iCloud Calendar, so the iPhone app reads the phone's calendars and sends
+# HiCoach the times its person is busy. They are kept as the connection's CalendarBusyBlock rows, which
+# block lesson times for a coach and show as "Busy for you" to a student, exactly as Google's do. Only
+# times: no title, place or note of a person's events is taken, kept or logged (the logs filter
+# `spans`). Nothing here asks for Google's keys, so it works where Google Calendar is switched off.
+#
+# A person has one calendar connection: Google's, or Apple Calendar on one iPhone. The iPhone's belongs
+# to the sign-in it was turned on in, and the database removes it with that allowlisted_jwts row, and
+# its busy times with it: signing out, switching the account off, a password change and the 30 days
+# running out all end it. Only that sign-in sends its busy times. The busy times are kept as last sent;
+# nothing reads them again before a booking, since only the phone can.
+#
+# Refused (Requests::Refused): invalid_phone_calendar (422) for input the app should never send, and
+# calendar_other_on (409) while Google Calendar or another iPhone has it and `replace` wasn't sent.
+module PhoneCalendars
+  # The app makes the id (it is never the push token).
+  PHONE_ID = /\A[A-Za-z0-9_-]{8,100}\z/
+  MOST_SPANS = 2_000
+  # A busy event longer than this (a camp of several days is fine) is taken as garbage.
+  LONGEST = 14.days
+  # Busy times are kept from a day ago (an event going on now) to a day past the 12 weeks (a phone whose
+  # clock is ahead). A span is cut to that window, and one wholly outside it is left out, so one odd
+  # event never stops the phone's other times from being taken.
+  SLACK = 1.day
+  # The words of the spec's choice 3, "One calendar at a time".
+  GOOGLE_ON = "Google Calendar is connected. Using Apple Calendar disconnects it, and your coming lessons leave Google Calendar.".freeze
+  OTHER_IPHONE = "Apple Calendar is on, on another iPhone.".freeze
+
+  # Turns Apple Calendar on for this sign-in's iPhone (an AllowlistedJwt) and returns the connection.
+  # With Google Calendar or another iPhone on, it refuses unless replace is true, and then turns that
+  # one off first (Google's through GoogleCalendar::Disconnect). The same phone again keeps its row
+  # and its busy times.
+  def self.turn_on(sign_in, phone_id:, replace:)
+    Import::V1::Quiet.refuse!("turn on Apple Calendar")
+    check_phone_id!(phone_id)
+    refuse "replace is true or false." unless [ true, false, nil ].include?(replace)
+
+    attempts = 0
+    begin
+      decide_and_save(sign_in, phone_id, replace == true)
+    rescue ActiveRecord::RecordNotUnique
+      # Another request saved first: this phone sent twice at once, or two iPhones of the person turned
+      # it on at once. The decision is made again, so the second iPhone is refused or replaces the first.
+      attempts += 1
+      retry if attempts < 2
+      raise
+    end
+  end
+
+  # Replaces the busy times of this sign-in's iPhone with this phone_id, from now to WEEKS_AHEAD weeks
+  # ahead: spans is [{starts_at, ends_at}] as ISO 8601 text. nil when the sign-in has no such iPhone
+  # (another login's, another sign-in's, or turned off): another sign-in of the same login on that
+  # phone turns it on again first, which moves it to that sign-in.
+  def self.busy(sign_in, phone_id:, spans:, now: Time.current)
+    Import::V1::Quiet.refuse!("record an iPhone's busy times")
+    check_phone_id!(phone_id)
+    connection = CalendarConnection.iphone.find_by(allowlisted_jwt_id: sign_in.id, phone_id: phone_id)
+    return unless connection
+
+    times = read_spans(spans, now)
+    CalendarBusyBlock.transaction do
+      # One phone sending twice at once: the second waits, then replaces what the first wrote.
+      connection.lock!
+      connection.calendar_busy_blocks.where("ends_at > ?", now).delete_all
+      rows = times.select { |_, ends_at| ends_at > now }.map do |starts_at, ends_at|
+        { calendar_connection_id: connection.id, user_id: connection.user_id, starts_at:, ends_at:, created_at: now, updated_at: now }
+      end
+      CalendarBusyBlock.insert_all!(rows) if rows.any?
+      connection.update!(busy_read_at: now)
+    end
+    connection
+  rescue ActiveRecord::RecordNotFound
+    nil # turned off, or signed out, while this was on its way
+  end
+
+  # Turns Apple Calendar off for the login, whichever iPhone has it: its busy times go at once. False
+  # when it isn't on.
+  def self.turn_off(user)
+    Import::V1::Quiet.refuse!("turn off Apple Calendar")
+    user.calendar_connections.iphone.destroy_all.any?
+  end
+
+  def self.decide_and_save(sign_in, phone_id, replace)
+    user = sign_in.user
+    mine = user.calendar_connections
+    other_phones = mine.iphone.where.not(phone_id: phone_id)
+    if mine.google.or(other_phones).exists?
+      raise Requests::Refused.new("calendar_other_on", mine.google.exists? ? GOOGLE_ON : OTHER_IPHONE) unless replace
+
+      GoogleCalendar::Disconnect.new(user).call
+      other_phones.destroy_all
+    end
+    save(user, sign_in, phone_id)
+  end
+
+  def self.save(user, sign_in, phone_id)
+    CalendarConnection.transaction do
+      connection = user.calendar_connections.iphone.find_or_initialize_by(phone_id: phone_id)
+      connection.update!(allowlisted_jwt: sign_in)
+      connection
+    end
+  end
+
+  # [[starts_at, ends_at]] from what the phone sent, cut to the window, or refused as a whole when its
+  # shape is wrong.
+  def self.read_spans(spans, now)
+    refuse "spans is a list of up to #{MOST_SPANS.to_fs(:delimited)} times." unless spans.is_a?(Array) && spans.size <= MOST_SPANS
+
+    from = now - SLACK
+    to = now + GoogleCalendar::WEEKS_AHEAD.weeks + SLACK
+    spans.filter_map do |span|
+      span = span.transform_keys(&:to_s) if span.is_a?(Hash)
+      refuse "Each span has starts_at and ends_at, and nothing else." unless span.is_a?(Hash) && span.keys.sort == %w[ends_at starts_at]
+
+      starts_at, ends_at = span.values_at("starts_at", "ends_at").map { time(_1) }
+      refuse "starts_at and ends_at are ISO 8601 times." unless starts_at && ends_at
+      refuse "Each span ends after it starts, and lasts up to 14 days." unless ends_at > starts_at && ends_at - starts_at <= LONGEST
+
+      [ [ starts_at, from ].max, [ ends_at, to ].min ] if ends_at > from && starts_at < to
+    end
+  end
+
+  def self.time(value)
+    Time.zone.iso8601(value) if value.is_a?(String)
+  rescue ArgumentError
+    nil
+  end
+
+  def self.check_phone_id!(phone_id)
+    refuse "phone_id is 8 to 100 letters, digits, - or _." unless phone_id.is_a?(String) && phone_id.match?(PHONE_ID)
+  end
+
+  def self.refuse(message) = raise(Requests::Refused.new("invalid_phone_calendar", message))
+  private_class_method :decide_and_save, :save, :read_spans, :time, :check_phone_id!, :refuse
+end

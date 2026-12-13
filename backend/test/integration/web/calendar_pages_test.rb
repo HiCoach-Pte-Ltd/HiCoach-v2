@@ -77,7 +77,7 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
 
   test "the booking page marks the times the student is busy, and they can still be booked" do
     calendar_connections(:lisa).update!(access_token: "acc", refresh_token: "ref", token_expires_at: t("2027-12-31 00:00"))
-    CalendarBusyBlock.create!(user: lisa, starts_at: t("2026-12-13 09:15"), ends_at: t("2026-12-13 09:45"))
+    CalendarBusyBlock.create!(calendar_connection: calendar_connections(:lisa), starts_at: t("2026-12-13 09:15"), ends_at: t("2026-12-13 09:45"))
     at_sample_time do
       sign_in_as(lisa, return_to: BOOKING)
       get BOOKING

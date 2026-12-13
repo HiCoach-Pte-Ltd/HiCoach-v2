@@ -69,7 +69,7 @@ class Coach::ScheduleTest < ActiveSupport::TestCase
   end
 
   test "a busy block that starts before the range and runs into it is listed" do
-    CalendarBusyBlock.create!(user: users(:daniel), starts_at: t("2026-12-06 23:00"), ends_at: t("2026-12-07 01:00"))
+    CalendarBusyBlock.create!(calendar_connection: calendar_connections(:daniel), starts_at: t("2026-12-06 23:00"), ends_at: t("2026-12-07 01:00"))
     assert_equal 2, schedule[:busy].size
     assert_equal 1, schedule(from: Date.new(2026, 12, 14), to: Date.new(2026, 12, 20))[:busy].size
     assert_equal 1, schedule(from: Date.new(2026, 12, 6), to: Date.new(2026, 12, 6))[:busy].size

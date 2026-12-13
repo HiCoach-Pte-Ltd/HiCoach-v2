@@ -37,7 +37,7 @@ module Student
 
     def initialize(user)
       @user = user
-      @connection = user.calendar_connections.order(:created_at).last
+      @connection = user.calendar_connections.google.order(:created_at).last
     end
 
     def on? = self.class.on?

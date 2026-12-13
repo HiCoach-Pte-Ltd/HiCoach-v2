@@ -23,7 +23,7 @@ module Api
         # PATCH /api/v1/coach/calendar {blocking_ids}: the calendars whose busy times block lesson
         # times. Busy times are read again at once.
         def update
-          connection = current_user.calendar_connections.order(:created_at).last
+          connection = current_user.calendar_connections.google.order(:created_at).last
           return render_error(:not_found, "not_found", Copy.refusal("calendar_not_connected")) unless connection
 
           ids = Array(params[:blocking_ids]).map(&:to_s)
