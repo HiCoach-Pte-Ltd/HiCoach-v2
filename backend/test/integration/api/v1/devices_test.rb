@@ -46,6 +46,19 @@ class Api::V1::DevicesTest < ActionDispatch::IntegrationTest
     assert_equal [ [ false, true, "2.0.1" ] ], phones_of(:lisa).pluck(:allows_notifications, :allows_alarm, :app_version)
   end
 
+  test "a sign-in that ends while its phone is being recorded is told to sign in, and no phone is kept" do
+    token = sign_in(:lisa)
+    real = PushDevices.method(:record)
+    signed_out_meanwhile = lambda do |sign_in, **phone|
+      AllowlistedJwt.where(id: sign_in.id).delete_all
+      real.call(sign_in, **phone)
+    end
+    PushDevices.stub(:record, signed_out_meanwhile) { record(token) }
+
+    assert_error 401, "unauthorized"
+    assert_empty phones_of(:lisa)
+  end
+
   test "a new token from the same sign-in takes the old one's place" do
     token = sign_in(:lisa)
     record(token)

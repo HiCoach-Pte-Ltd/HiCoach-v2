@@ -16,6 +16,10 @@ module Api
         render json: { device: device_json(device) }
       rescue ::Requests::Refused => e
         render_error e.http_status, e.code, e.message
+      rescue ActiveRecord::RecordInvalid, ActiveRecord::InvalidForeignKey
+        # The sign-in ended (signed out, password changed) while this request was on its way: the
+        # input is checked above, so the sign-in it belongs to is all that can be missing.
+        render_error(:unauthorized, "unauthorized", "Sign in to continue.")
       end
 
       # DELETE /api/v1/devices {token}

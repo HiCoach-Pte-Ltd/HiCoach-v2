@@ -1,4 +1,5 @@
 require "test_helper"
+require "fugit"
 
 # The timer that starts the jobs (Solid Queue's scheduler) takes one database connection for each
 # job due in the same minute, from the 5 it has (max_connections in config/database.yml). On the
