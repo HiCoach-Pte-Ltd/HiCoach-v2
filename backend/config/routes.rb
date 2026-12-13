@@ -53,6 +53,13 @@ Rails.application.routes.draw do
             get :no_show, to: "no_shows#show"
             post :no_show, to: "no_shows#create"
             post "no_show/take_back", to: "no_shows#take_back"
+            # Reporting a problem with the lesson (a disagreement), and its photos and PDFs: an upload link, adding them
+            # to words already sent, and opening one (Api::V1::Student::DisagreementsController).
+            get :disagreement, to: "disagreements#show"
+            post :disagreement, to: "disagreements#create"
+            post "disagreement/files", to: "disagreements#start_file"
+            put "disagreement/files", to: "disagreements#add_files"
+            get "disagreement/files/:file_id", to: "disagreements#file"
           end
         end
         # A weekly request's own page, and taking it back (Api::V1::Student::WeeklyRequestsController).

@@ -1,12 +1,12 @@
 <% content_for :title, "#{Disagreements::Page::FILES_LABEL} · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
-<%= render "web/shared/head", back_path: lesson_path, back_label: "Back to the lesson", title: Disagreements::Page::FILES_LABEL %>
+<%= render "web/shared/head", back_path: lesson_path, back_label: Disagreements::Page::BACK_LABEL, title: Disagreements::Page::FILES_LABEL %>
 
 <div class="web-detail">
   <%= form_with url: "#{lesson_path}/disagree/files", method: :put, class: "web-sheet" do %>
     <%= render "web/disagreements/add_files", form: @page.files_form, kept: [], needed: true %>
-    <button type="submit" class="web-button">Send</button>
+    <button type="submit" class="web-button"><%= Disagreements::Page::SEND_LABEL %></button>
   <% end %>
 </div>
 <%= render "web/disagreements/add_files_script" %>

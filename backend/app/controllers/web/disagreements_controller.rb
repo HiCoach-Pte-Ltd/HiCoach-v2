@@ -20,8 +20,8 @@ module Web
     # POST /home/lessons/:id/disagree {text, file_ids}. Words that can't be sent as typed stay in the
     # form, with the files that arrived.
     def create
-      ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: params[:text], file_ids: params[:file_ids],
-                                          now: Time.current).call
+      text = ::Disagreements::Page.text_sent(params[:text])
+      ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: text, file_ids: params[:file_ids], now: Time.current).call
       flash[:notice] = page.sent_line
       redirect_to lesson_path
     rescue Requests::Refused => e

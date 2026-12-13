@@ -76,7 +76,7 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
 10. **A10, when something goes wrong.** Weather, "My coach didn't show up", and Disagree with its
     photos and PDFs. Three pairs, each a server piece then its screen: (1) weather, (2) "My coach
     didn't show up", (3) Disagree with photos and PDFs. (1)'s server built 12 Dec 2026, its screen 13 Dec 2026;
-    (2)'s server built 13 Dec 2026, its screen 13 Dec 2026.
+    (2)'s server built 13 Dec 2026, its screen 13 Dec 2026; (3)'s server built 13 Dec 2026.
 
 Then piece 7 of slice 7, links that open the app.
 
@@ -471,3 +471,30 @@ goes back to Joshua, with the website's page as the way out.
   motion and 200% text at 390x844 for the screen and the lesson. Widget tests only; not tried on the test site
   yet. Choices are in the spec under "The app's no-show screen". Next: A10, 3, Disagree with photos and PDFs,
   the server.
+- 13 Dec 2026: A10, 2 "My coach didn't show up": the screen tried on the test site 13 Dec in the published app as
+  Lisa at phone width, with a report and a take-back (see the roadmap's Slice 7 row). A10, 2 is built and tried.
+- 13 Dec 2026: A10, 3 Report (Disagree) with photos and PDFs: the server done; next: its screen.
+  `/api/v1/student/lessons/:id/disagreement` is hicoach.app's Report page and its page for adding files in one
+  (`Student::App::DisagreementScreen`, on `Disagreements::Page`, same words) with the top of the lesson's screen:
+  `disagree` (the form: "Report a problem with this lesson" or "Your side", the lines, "What happened?",
+  `max_length`, the file rules) while the family can write, `disagreement` (title, line, each side's words with
+  their files, each file with its `api_path`, HiCoach's decision last, and `add_files`) once anyone has written,
+  shaped as the coach's lesson details has them, plus `files_api_path`, `button` ("Send", null when nothing more
+  can be sent) and `back_label`. `POST` writes through `Disagreements::Write` unchanged and answers hicoach.app's
+  notice and the lesson's screen; `POST .../files` gives an upload link, `PUT .../files` adds files after the
+  words (notice "Added. Daniel is told."), `GET .../files/:file_id` gives a 5-minute link, all through
+  `Disagreements::Files` unchanged, as the coach's endpoints do. The lesson's screen adds `disagreement` (title,
+  line, messages), `report_disagreement` ("Report", or "Send your side" when Daniel wrote first) and
+  `add_disagreement_files` ("Add photos or PDFs"), each `label` and `api_path` or `null`. The screen is refused
+  with `409 cant_disagree` when nothing can be written and nobody has written. Sending checks first that the
+  family can still write (`Disagreements::Page.check_writable!`), so a second send naming the same files is
+  `cant_disagree`, not `media_missing`; the same files added twice are `media_missing`, as on the coach's
+  endpoint; nothing is written, added or told twice. The words are read by `Disagreements::Page.text_sent` (NUL
+  dropped, a non-string is no text), which hicoach.app's controller now calls too; "Send" and "Back to the
+  lesson" moved into `Disagreements::Page` (`SEND_LABEL`, `BACK_LABEL`), which hicoach.app's two views use. No new
+  error code. Tested (`disagreement_test.rb`, 21): the button's window and the cancelled cases, the screen before
+  and after writing and when Daniel wrote first, writing with and without files, sent twice, files added after
+  and twice, opening a file as Lisa, Tom, Daniel and staff and refused to a stranger, other families and other
+  coaches, files not sent or of another lesson, each refusal, decided, no bucket, Tom writing, Daniel's coach API
+  and the admin page showing Lisa's words and files, 404s and 401. Not tried on the test site yet. Choices are in
+  the spec under "A student's report (disagreement) in the app's API".

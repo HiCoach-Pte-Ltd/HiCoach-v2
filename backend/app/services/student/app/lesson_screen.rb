@@ -19,7 +19,9 @@ module Student
           rows: rows.map { |label, value, maps_url| { label: label, value: value, maps_url: maps_url } },
           notes: notes, buttons: Changes.buttons(@page), coach_request: Changes.coach_request(@page.request_card),
           own_request: Changes.own_request(@page.own_request_card), report_weather: report_weather,
-          report_no_show: report_no_show, take_back_no_show: take_back_no_show }
+          report_no_show: report_no_show, take_back_no_show: take_back_no_show,
+          disagreement: DisagreementScreen.box(@page.disagreement, @lesson), report_disagreement: report_disagreement,
+          add_disagreement_files: add_disagreement_files }
       end
 
       private
@@ -46,6 +48,19 @@ module Student
       end
 
       def no_show_api_path = "/api/v1/student/lessons/#{@lesson.id}/no_show"
+
+      # "Report" (or "Send your side" once the coach has written) while hicoach.app's lesson page offers it: from the
+      # lesson's end for 48 hours, from a charged cancellation the coach made until 48 hours after the lesson's end,
+      # never while a report waits for the coach; with the screen it opens (DisagreementScreen); else nil.
+      def report_disagreement
+        { label: @page.disagreement.open_label, api_path: DisagreementScreen.api_path(@lesson) } if @page.disagree_path
+      end
+
+      # "Add photos or PDFs" to the words this side sent, until HiCoach decides, as hicoach.app's lesson page has it;
+      # it opens the same screen. Else nil.
+      def add_disagreement_files
+        { label: Disagreements::Page::FILES_LABEL, api_path: DisagreementScreen.api_path(@lesson) } if @page.add_files_path
+      end
 
       # [label, value, the address that opens the map].
       def rows

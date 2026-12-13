@@ -36,6 +36,9 @@
     "take_back_no_show": {
       "label": "Daniel is here now",
       "api_path": "/api/v1/student/lessons/00000000-0000-4000-8000-000000000001/no_show/take_back"
-    }
+    },
+    "disagreement": null,
+    "report_disagreement": null,
+    "add_disagreement_files": null
   }
 }

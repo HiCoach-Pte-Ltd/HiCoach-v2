@@ -10,6 +10,23 @@ module Disagreements
     ANSWER_TITLE = "Your side".freeze
     FIELD = "What happened?".freeze
     FILES_LABEL = "Add photos or PDFs".freeze
+    # The form's button, and the way back from it, on hicoach.app's pages and the app's screen.
+    SEND_LABEL = "Send".freeze
+    BACK_LABEL = "Back to the lesson".freeze
+
+    # The words as sent to the form: NUL characters dropped; anything but text is no words (Write then
+    # refuses disagree_text).
+    def self.text_sent(value)
+      value.delete("\u0000") if value.is_a?(String)
+    end
+
+    # Refuses (cant_disagree, as Write does) unless this side can write now. Asked before Write, which
+    # checks the files first, so a second send of the same words and files is told it was sent already.
+    def self.check_writable!(lesson, side:, now:)
+      return if Disagreements.writable?(lesson, side: side, now: now)
+
+      raise Requests::Refused.new("cant_disagree", Copy.refusal("cant_disagree"))
+    end
 
     # side: "student" or "coach"; viewer: the login looking.
     def initialize(lesson, side:, viewer:, now:)
