@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../api/api_error.dart';
+import '../push/push_devices.dart';
 
 /// The two sides of the app: the coach's screens, and those of a student or
 /// parent (docs/requirements.md, "Student screens in the phone app").
@@ -369,9 +370,11 @@ class SessionController extends Notifier<SessionState> {
     if (now is SignedIn) state = SignedIn(user, last: now.side);
   }
 
-  /// Ends the session on the server, then clears the token here even if that
-  /// call fails (the person asked to sign out).
+  /// Removes this phone from push and ends the session on the server, then
+  /// clears the token here even if those calls fail (the person asked to sign
+  /// out).
   Future<void> signOut() async {
+    await ref.read(pushDevicesProvider).forget();
     try {
       await ref.read(apiClientProvider).delete('/api/v1/session');
     } on ApiError {

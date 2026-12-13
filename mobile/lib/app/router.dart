@@ -43,6 +43,7 @@ import '../features/holiday/holiday_review_screen.dart';
 import '../features/holiday/holidays_screen.dart';
 import '../features/student_holiday/student_holiday_screens.dart';
 import '../features/home/home_screen.dart';
+import '../features/home/notifications_ask.dart';
 import '../features/insights/earnings_screen.dart';
 import '../features/insights/stats_screen.dart';
 import '../features/insights/students_away_screen.dart';
@@ -530,7 +531,10 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.studentHome,
-        builder: (_, _) => const StudentHomeScreen(),
+        builder: (_, _) => const AskForNotifications(
+          side: Side.student,
+          child: StudentHomeScreen(),
+        ),
       ),
       GoRoute(
         path: Routes.studentLessons,
@@ -694,7 +698,11 @@ GoRouter buildRouter({
         builder: (_, state) =>
             PackageFormScreen(packageId: state.pathParameters['id']!),
       ),
-      GoRoute(path: Routes.home, builder: (_, _) => const HomeScreen()),
+      GoRoute(
+        path: Routes.home,
+        builder: (_, _) =>
+            const AskForNotifications(side: Side.coach, child: HomeScreen()),
+      ),
       GoRoute(
         path: Routes.schedule,
         builder: (_, state) => ScheduleScreen(

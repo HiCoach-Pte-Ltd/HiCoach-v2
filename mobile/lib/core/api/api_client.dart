@@ -48,7 +48,12 @@ class ApiClient {
   Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? body}) =>
       _send('PUT', path, body: body);
 
-  Future<Map<String, dynamic>> delete(String path) => _send('DELETE', path);
+  /// A [body] keeps what it carries out of the address, which servers log
+  /// (the phone's push token).
+  Future<Map<String, dynamic>> delete(
+    String path, {
+    Map<String, dynamic>? body,
+  }) => _send('DELETE', path, body: body);
 
   /// A file, such as the income statement's PDF.
   Future<Uint8List> download(String path, {Map<String, String>? query}) async {

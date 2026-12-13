@@ -11,6 +11,7 @@ import '../../features/rain/rain_notice.dart';
 import '../../features/schedule/requests_alarm.dart';
 import '../auth/session_controller.dart';
 import '../layout/wide_layout.dart';
+import '../push/push_devices.dart';
 import 'phone_frame.dart';
 import 'side_menu.dart';
 
@@ -40,13 +41,21 @@ class _AppFrameState extends ConsumerState<AppFrame>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Each sign-in tells the server about this phone, for push.
+    ref.listenManual(sessionControllerProvider, (before, now) {
+      if (now is SignedIn && before is! SignedIn) {
+        ref.read(pushDevicesProvider).signedIn();
+      }
+    }, fireImmediately: true);
   }
 
   /// Back at the front: a signed-in coach's or student's unread count is
-  /// asked for again (docs/requirements.md, "Chat, 8 Dec 2026").
+  /// asked for again (docs/requirements.md, "Chat, 8 Dec 2026"), and the
+  /// server hears about this phone again.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
+    ref.read(pushDevicesProvider).tell();
     final session = ref.read(sessionControllerProvider);
     if (session is SignedIn && session.side != null) {
       ref.read(unreadMessagesProvider.notifier).refresh();

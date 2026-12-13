@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13 and later ask before showing notifications (push, slice 8).
+         firebase_messaging declares it too; kept here so it is visible. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="hi_coach"
         android:name="${applicationName}"

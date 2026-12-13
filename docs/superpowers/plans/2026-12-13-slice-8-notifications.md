@@ -248,3 +248,24 @@ At cutover the live server's service account gets the same role as step 1. That 
   is `404 not_found`, as removing an invited student twice is. Nothing deleted sign-ins whose 30 days had
   run out, so a daily sweep at 3:11 am (`AllowlistedJwt.sweep`) now does, which removes their phones. The
   rehearsal's contact scrub replaces `push_devices.token`. Next: piece 2, on Joshua's go-ahead.
+- 13 Dec 2026: piece 2 built (`feature/push-in-the-app`), not tried on a phone yet (needs the Codemagic
+  test build and the six Firebase values, "Waiting on Joshua" items 2 to 4). `firebase_core` 5.2.0 and
+  `firebase_messaging` 17.1.0. The app reaches Firebase only through `PushPhone`
+  (`mobile/lib/core/push/push_phone.dart`): `FirebasePushPhone` on an Android or iOS build with all six
+  `--dart-define` values, built into `FirebaseOptions` in code; `NoPushPhone` in the browser build, a build
+  missing any value, and tests, which use `FakePushPhone`. `PushDevices` sends
+  `POST /api/v1/devices` when a sign-in starts (signing in, or opening signed in), when Firebase changes
+  the token and each time the app comes to the front; a failed send is silent and goes again at the next
+  of those. Signing out sends `DELETE /api/v1/devices` with the token in the body, then deletes the token
+  on the phone, then ends the session as before (each step best effort, 10 seconds at most).
+  `allows_alarm` is the iPhone's time-sensitive setting (true only with notifications on), which needs
+  piece 8's entitlement, so it is false on every phone until then; Android sends false until piece 8.
+  `app_version` is the build's name and number, "2.0.0 (41)". Choices made while building
+  (Recommended): the ask is a sheet with one line and a "Continue" button that opens the phone's question
+  (in the spec under "Slice 8's choices"); "once" is the phone's own record, which a reinstall clears, not
+  a value the app keeps (an iPhone's Keychain outlives the app, so a kept value would never ask after a
+  reinstall); `aps-environment` is `production`, matching Codemagic's App Store profile;
+  `UIBackgroundModes` gets `remote-notification`. firebase_messaging 17 marks the registration token
+  (`getToken`, `onTokenRefresh`, `deleteToken`) deprecated in favour of Firebase Installation IDs; the
+  app keeps the token, which piece 3 sends to with the HTTP v1 API (a `shortcut:` comment in
+  `firebase_push_phone.dart`). Next: piece 3, on Joshua's go-ahead.

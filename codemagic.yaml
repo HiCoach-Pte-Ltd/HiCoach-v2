@@ -39,11 +39,29 @@
 #        APPLE_REDIRECT_URI    https://<api host>/api/v1/sessions/apple/callback
 #        GOOGLE_IOS_CLIENT_ID  Google iOS OAuth client id (CLIENT_ID)
 #        GOOGLE_REVERSED_CLIENT_ID  that client's REVERSED_CLIENT_ID
-#      The first four go to the app with --dart-define. The last two are
+#        FIREBASE_PROJECT_ID       push notifications (slice 8): the six values
+#        FIREBASE_SENDER_ID        from the Firebase console of the project the
+#        FIREBASE_ANDROID_API_KEY  live app uses. Project settings → General:
+#        FIREBASE_ANDROID_APP_ID   "Project ID" and "Project number" (the
+#        FIREBASE_IOS_API_KEY      sender ID); under "Your apps", the Android
+#        FIREBASE_IOS_APP_ID       app com.app.hiCoach and the iOS app
+#                                  com.app.hiCoach each give an "App ID", and
+#                                  their config file's API key ("current_key"
+#                                  in google-services.json, "API_KEY" in
+#                                  GoogleService-Info.plist). Copy the values
+#                                  only; never commit or upload those files.
+#      API_BASE_URL, GOOGLE_CLIENT_ID, the two APPLE_* values and the six
+#      FIREBASE_* values go to the app with --dart-define. A build missing any
+#      FIREBASE_* value still builds, without push (the app never starts
+#      Firebase). GOOGLE_IOS_CLIENT_ID and GOOGLE_REVERSED_CLIENT_ID are
 #      Xcode build settings read by ios/Runner/Info.plist; the step
 #      "Write iOS Google sign-in settings" appends them (with GOOGLE_CLIENT_ID)
 #      to ios/Flutter/Release.xcconfig on the build machine only, so nothing
 #      real is committed.
+#   f. Push on iPhones also needs, in Apple's developer account, "Push
+#      Notifications" on the App ID com.app.hiCoach (ios/Runner/Runner.entitlements
+#      asks for it, so signing fails without it), and an APNs key in the
+#      Firebase console (Project settings → Cloud Messaging).
 #
 # Cost
 #   Runs on a macOS M2 machine, which uses the plan's 500 free minutes a month.
@@ -78,7 +96,7 @@ workflows:
       # Secrets come from Codemagic, never from this repo.
       groups:
         - google_play                   # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
-        - hicoach_app_config            # API_BASE_URL, GOOGLE_*, APPLE_* (see header, step e)
+        - hicoach_app_config            # API_BASE_URL, GOOGLE_*, APPLE_*, FIREBASE_* (see header, step e)
 
       # Android: Codemagic places the keystore on the build machine and exposes it
       # as CM_KEYSTORE_PATH etc., which android/app/build.gradle.kts reads.
@@ -105,6 +123,11 @@ workflows:
             echo "API_BASE_URL is empty. Add it to the Codemagic group hicoach_app_config (see the header of codemagic.yaml). Stopping so the app is not built without an API address." >&2
             exit 1
           fi
+          for name in FIREBASE_PROJECT_ID FIREBASE_SENDER_ID FIREBASE_ANDROID_API_KEY FIREBASE_ANDROID_APP_ID FIREBASE_IOS_API_KEY FIREBASE_IOS_APP_ID; do
+            if [ -z "$(printenv "$name" || true)" ]; then
+              echo "Warning: $name is empty, so this build has no push notifications (see step e in the header of codemagic.yaml)." >&2
+            fi
+          done
 
       - name: Write iOS Google sign-in settings
         script: |
@@ -153,6 +176,12 @@ workflows:
             --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
             --dart-define=APPLE_SERVICE_ID="$APPLE_SERVICE_ID" \
             --dart-define=APPLE_REDIRECT_URI="$APPLE_REDIRECT_URI" \
+            --dart-define=FIREBASE_PROJECT_ID="${FIREBASE_PROJECT_ID:-}" \
+            --dart-define=FIREBASE_SENDER_ID="${FIREBASE_SENDER_ID:-}" \
+            --dart-define=FIREBASE_ANDROID_API_KEY="${FIREBASE_ANDROID_API_KEY:-}" \
+            --dart-define=FIREBASE_ANDROID_APP_ID="${FIREBASE_ANDROID_APP_ID:-}" \
+            --dart-define=FIREBASE_IOS_API_KEY="${FIREBASE_IOS_API_KEY:-}" \
+            --dart-define=FIREBASE_IOS_APP_ID="${FIREBASE_IOS_APP_ID:-}" \
             --obfuscate \
             --split-debug-info=build/debug-info/android
 
@@ -164,6 +193,12 @@ workflows:
             --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
             --dart-define=APPLE_SERVICE_ID="$APPLE_SERVICE_ID" \
             --dart-define=APPLE_REDIRECT_URI="$APPLE_REDIRECT_URI" \
+            --dart-define=FIREBASE_PROJECT_ID="${FIREBASE_PROJECT_ID:-}" \
+            --dart-define=FIREBASE_SENDER_ID="${FIREBASE_SENDER_ID:-}" \
+            --dart-define=FIREBASE_ANDROID_API_KEY="${FIREBASE_ANDROID_API_KEY:-}" \
+            --dart-define=FIREBASE_ANDROID_APP_ID="${FIREBASE_ANDROID_APP_ID:-}" \
+            --dart-define=FIREBASE_IOS_API_KEY="${FIREBASE_IOS_API_KEY:-}" \
+            --dart-define=FIREBASE_IOS_APP_ID="${FIREBASE_IOS_APP_ID:-}" \
             --obfuscate \
             --split-debug-info=build/debug-info/ios \
             --export-options-plist=/Users/builder/export_options.plist
