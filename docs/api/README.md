@@ -295,7 +295,7 @@ A phone belongs to one sign-in (spec, Notifications, "Slice 8's choices"). The a
 Each push (`Push::Fcm`) has the words as a Firebase `notification` (`title`, `body`), which the phone shows, and `data` the app reads (`PushNotice` in `mobile/lib/core/push/push_phone.dart`); every value is text:
 
 - `kind`: the notice's kind (`booking_requested`).
-- `address`: what a tap opens. A path is a screen of the app (`/schedule?show=requests`; the student's side is under `/my/`, `/my/lessons/<id>`); a whole address is a hicoach.app page (the test site's own address before cutover), opened on the app's screen for it when there is one, else in the browser.
+- `address`: what a tap opens. A path is a screen of the app (`/schedule?show=requests`; the student's side is under `/my/`, `/my/lessons/<id>`); a whole address is an https page on hicoach.app (or the test site's own address before cutover), opened on the app's screen for it when there is one, else in the browser. The app opens no other site and no plain http address, and a path with no screen opens Home.
 - `alarm`: `"true"` or `"false"`.
 - `channel`: `requests`, `reminders`, `messages` or `other` (`Push::Words::CHANNELS`). It is also Android's notice channel (`android.notification.channel_id`), and tells the app what to read again when the push comes while it is open.
 - `user`: the id of the login it was sent to. A notice for another login than the one signed in opens only Home.

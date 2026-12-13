@@ -48,6 +48,8 @@ class _AppFrameState extends ConsumerState<AppFrame>
       if (now is SignedIn && before is! SignedIn) {
         ref.read(pushDevicesProvider).signedIn();
         ref.read(pushOpeningProvider).signedIn();
+      } else if (now is SignedOut) {
+        ref.read(pushOpeningProvider).signedOut();
       }
     }, fireImmediately: true);
   }

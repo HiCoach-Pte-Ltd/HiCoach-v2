@@ -39,21 +39,25 @@ PushFamily familyOf(PushNotice notice) => switch (notice) {
   _ => PushFamily.lessons,
 };
 
-/// The student's side: its screens are under `/my/`, and a hicoach.app page
-/// is one of the student's pages.
+/// The student's side: its screens are under `/my/`, and a page (an https
+/// address) is one of the student's pages.
 bool _studentNotice(PushNotice notice) =>
     notice.address.startsWith(Routes.studentSide) ||
-    !notice.address.startsWith('/');
+    (Uri.tryParse(notice.address)?.isScheme('https') ?? false);
 
 /// Pushes while the app runs (slice 8, piece 4). In front, the phone shows
 /// no notice and the app loads again at once what the push is about, instead
 /// of waiting for its one-minute checks. A tap on a notice, in the
 /// background or from closed, opens its address: an app screen (switching to
 /// the coach or student side first when it is the other's), or a hicoach.app
-/// page through web_links.dart (its app screen, or the browser). Signed out,
-/// the notice waits for the sign-in. A notice for another login than the one
-/// signed in (it stayed on the phone after that login signed out here) opens
-/// Home and nothing else: the server says which login each push is for.
+/// page through web_links.dart (its app screen, or the browser; only
+/// HiCoach's own pages, see `isOwnPage`). An address the app has no screen
+/// for, or any other site, opens Home. Signed out, the notice waits for the
+/// sign-in. A notice for another login than the one signed in (it stayed on
+/// the phone after that login signed out here) opens Home and nothing else:
+/// the server says which login each push is for. A notice that says no login
+/// and waited for a sign-in opens Home too, as it may be anyone's. A sign-in
+/// that hasn't chosen its side yet drops the notice.
 ///
 /// Starts with each sign-in (AppFrame calls [signedIn]), after
 /// [PushDevices] has started Firebase; nothing happens on a build without
@@ -77,6 +81,19 @@ class PushOpening {
   /// until a sign-in can open it.
   PushNotice? _waiting;
 
+  /// Whether [_waiting] waited for a sign-in: it may be another login's.
+  bool _waited = false;
+
+  /// The app has been signed out in this run (or started signed out).
+  bool _signedOutSeen = false;
+
+  /// Signed out (or the app started signed out): a notice still waiting is
+  /// dropped.
+  void signedOut() {
+    _waiting = null;
+    _signedOutSeen = true;
+  }
+
   /// A sign-in has started (signing in, or the app opening signed in).
   Future<void> signedIn() async {
     if (!await _ref.read(pushDevicesProvider).started()) return;
@@ -92,16 +109,22 @@ class PushOpening {
       }
       _arrivals = phone.arrivals.listen(_arrived, onError: (Object _) {});
       _taps = phone.taps.listen(_open, onError: (Object _) {});
+      PushNotice? opened;
       try {
         // Read once a run: the notice that started the app opens once.
-        _waiting ??= await phone.opening();
+        opened = await phone.opening();
       } on Object {
         // Started some other way, as far as can be told.
+      }
+      if (opened != null && _waiting == null) {
+        _waiting = opened;
+        // Started signed out: whoever signs in may not be its login.
+        _waited = _signedOutSeen;
       }
     }
     final waiting = _waiting;
     _waiting = null;
-    if (waiting != null) _open(waiting);
+    if (waiting != null) _open(waiting, waited: _waited);
   }
 
   SignedIn? get _signedIn {
@@ -112,49 +135,62 @@ class PushOpening {
   bool _otherLogin(PushNotice notice, SignedIn session) =>
       notice.login != null && notice.login != session.user.id;
 
-  void _open(PushNotice notice) {
-    final session = _signedIn;
-    if (session == null) {
+  void _open(PushNotice notice, {bool waited = false}) {
+    final session = _ref.read(sessionControllerProvider);
+    if (session is! SignedIn) {
       _waiting = notice;
+      _waited = true;
       return;
     }
+    // Signing up isn't finished: nothing opens, and nothing is kept.
+    if (session.side == null) return;
     final router = _ref.read(routerProvider);
-    if (_otherLogin(notice, session)) {
+    if (notice.login == null ? waited : _otherLogin(notice, session)) {
       router.go(Routes.home);
       return;
     }
     final uri = Uri.tryParse(notice.address);
     if (uri == null) {
       router.go(Routes.home);
-      return;
-    }
-    if (uri.hasScheme) {
-      final screen = isWebLink(uri) ? appScreenFor(uri) : null;
+    } else if (!uri.hasScheme) {
+      // A screen of the app: a path, never `//host/...`.
+      if (uri.hasAuthority || !notice.address.startsWith('/')) {
+        router.go(Routes.home);
+      } else {
+        _openScreen(notice.address, session);
+      }
+    } else if (!isOwnPage(uri, serverHost: _ref.read(serverHostProvider))) {
+      router.go(Routes.home);
+    } else {
+      final screen = uri.host == webHost ? appScreenFor(uri) : null;
       if (screen != null) {
         _openScreen(screen, session);
-      } else if (uri.isScheme('https') || uri.isScheme('http')) {
+      } else {
         // A page the app doesn't show, or the test site's own address.
         _ref.read(openInBrowserProvider)(uri);
-      } else {
-        router.go(Routes.home);
       }
-      return;
     }
-    _openScreen(notice.address, session);
   }
 
   void _openScreen(String screen, SignedIn session) {
+    final router = _ref.read(routerProvider);
+    // An address of no screen (an older app, say) opens Home, not the
+    // router's error.
+    if (router.configuration.findMatch(Uri.parse(screen)).isError) {
+      router.go(Routes.home);
+      return;
+    }
     final side = screen.startsWith(Routes.studentSide)
         ? Side.student
         : Side.coach;
     if (session.side != side) {
       if (!session.user.sides.contains(side)) {
-        _ref.read(routerProvider).go(Routes.home);
+        router.go(Routes.home);
         return;
       }
       _ref.read(sessionControllerProvider.notifier).useSide(side);
     }
-    _ref.read(routerProvider).go(screen);
+    router.go(screen);
   }
 
   /// A push while the app is in front: what it is about is read again now.

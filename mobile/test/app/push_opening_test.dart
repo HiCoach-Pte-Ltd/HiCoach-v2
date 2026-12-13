@@ -3,6 +3,7 @@ import 'dart:ui' show Size;
 
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/providers.dart' show serverHostProvider;
 import 'package:hi_coach/app/push_opening.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
@@ -33,12 +34,24 @@ PushNotice _notice(
 
 final _bookingRequest = _notice('/schedule?show=requests');
 
-ResponseBody _reply(RequestOptions o, List<String> sides) => switch ((
-  o.method,
-  o.path,
-)) {
+/// The test site's own address, where its student pages are before cutover.
+const _testSite = 'staging.example.run.app';
+
+/// [signInAs]: the login (its id and sides) a sign-in with a password answers
+/// with.
+ResponseBody _reply(
+  RequestOptions o,
+  List<String> sides,
+  (String, List<String>) signInAs,
+) => switch ((o.method, o.path)) {
   ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson(sides: sides)}),
-  ('POST', '/api/v1/sessions') => jsonReply(201, sessionJson(sides: sides)),
+  ('POST', '/api/v1/sessions') => jsonReply(201, {
+    ...sessionJson(sides: signInAs.$2),
+    'user': {...userJson(sides: signInAs.$2), 'id': signInAs.$1},
+  }),
+  ('POST', '/api/v1/student/profile') => jsonReply(200, {
+    'user': userJson(sides: ['student']),
+  }),
   ('DELETE', '/api/v1/session') => ResponseBody.fromString('', 204),
   ('POST', '/api/v1/devices') => jsonReply(200, {
     'device': {'platform': 'android'},
@@ -75,11 +88,14 @@ ResponseBody _reply(RequestOptions o, List<String> sides) => switch ((
 };
 
 /// The phone, with [token] saved (signed in) or not, for a login with
-/// [sides], on the side it used [last].
+/// [sides], on the side it used [last]. Pages are opened on the test site
+/// [_testSite] too.
 TestApp _app(
   FakePushPhone phone, {
   String? token = 'saved',
   List<String> sides = const ['coach'],
+  String signInAs = 'u1',
+  List<String>? signInSides,
   Side? last,
   FakeSharing? sharing,
   bool android = false,
@@ -89,10 +105,11 @@ TestApp _app(
   android: android,
   // The pop-up reads the coach's requests while the app is open.
   alarm: true,
-  lastSide: InMemoryTokenStore()..write(last?.name ?? sides.first),
-  reply: (o) => _reply(o, sides),
+  lastSide: InMemoryTokenStore()..write(last?.name ?? sides.firstOrNull ?? ''),
+  reply: (o) => _reply(o, sides, (signInAs, signInSides ?? sides)),
   overrides: [
     pushPhoneProvider.overrideWithValue(phone),
+    serverHostProvider.overrideWithValue(_testSite),
     if (sharing != null) sharingProvider.overrideWithValue(sharing),
     if (webView != null)
       webViewProvider.overrideWithValue((uri) async {
@@ -203,6 +220,25 @@ void main() {
       expect(_at(app), Routes.studentHome);
     });
 
+    testPhone('after signing out and in again, each push reads once', (
+      t,
+    ) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      await _signOut(t, app);
+      await _signIn(t, app);
+      // The unread number is asked for on each push it reads (a request
+      // that two listeners would send twice).
+      final unread = _asked(app, '/api/v1/coach/conversations/unread');
+
+      phone.arrive(
+        _notice('/messages', kind: 'chat_message', channel: 'messages'),
+      );
+      await t.pumpAndSettle();
+      expect(_asked(app, '/api/v1/coach/conversations/unread'), unread + 1);
+    });
+
     testPhone("another login's push reads nothing", (t) async {
       final phone = FakePushPhone(asked: true);
       final app = _app(phone);
@@ -292,11 +328,11 @@ void main() {
 
       phone.tap(_notice('https://hicoach.app/account/card'));
       // The test site's own address, before cutover.
-      phone.tap(_notice('https://staging.example.run.app/account/card'));
+      phone.tap(_notice('https://$_testSite/account/card'));
       await t.pumpAndSettle();
       expect(sharing.opened, [
         Uri.parse('https://hicoach.app/account/card'),
-        Uri.parse('https://staging.example.run.app/account/card'),
+        Uri.parse('https://$_testSite/account/card'),
       ]);
       expect(_at(app), Routes.studentHome);
     });
@@ -350,6 +386,107 @@ void main() {
 
       await _signIn(t, app);
       expect(_at(app), Routes.scheduleRequests);
+    });
+
+    testPhone("signed out after one login, another's sign-in opens only "
+        'Home', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, signInAs: 'u2');
+      await app.pump(t);
+      await _signOut(t, app);
+
+      // u1's notice, tapped after u1 signed out; then u2 signs in.
+      phone.tap(_notice('/lessons/$_coachLesson', channel: 'other'));
+      await t.pumpAndSettle();
+      await _signIn(t, app);
+      expect(_at(app), Routes.home);
+    });
+
+    testPhone('a notice that names no login opens only Home after waiting '
+        'for a sign-in', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      await _signOut(t, app);
+
+      phone.tap(_notice('/lessons/$_coachLesson', login: null));
+      await t.pumpAndSettle();
+      await _signIn(t, app);
+      expect(_at(app), Routes.home);
+
+      // Signed in, it opens: it came while this login was signed in.
+      phone.tap(_notice('/lessons/$_coachLesson', login: null));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+    });
+
+    testPhone('a sign-in that has no side yet drops the notice', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, sides: const [], signInSides: const ['student']);
+      await app.pump(t);
+      expect(_at(app), Routes.welcome);
+
+      phone.tap(_notice('/my/lessons/$_lesson'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.welcome);
+
+      await t.tap(find.text("I'm a student or parent"));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentHome);
+
+      // Not kept for a later sign-in either.
+      await _signOut(t, app);
+      await _signIn(t, app);
+      expect(_at(app), Routes.studentHome);
+    });
+
+    testPhone('another site, a name before the host, or plain http opens '
+        'Home and nothing else', (t) async {
+      final sharing = FakeSharing();
+      final shown = <Uri>[];
+      final phone = FakePushPhone(asked: true);
+      final app = _app(
+        phone,
+        sides: const ['student'],
+        sharing: sharing,
+        android: true,
+        webView: shown,
+      );
+      await app.pump(t);
+
+      for (final address in [
+        'https://evil.example/x',
+        'https://hicoach.app@evil.example/',
+        'http://hicoach.app/account/card',
+        'https://hicoach.app:8443/account/card',
+        '//evil.example/x',
+        'javascript:alert(1)',
+      ]) {
+        unawaited(
+          app.container.read(routerProvider).push(Routes.studentMessages),
+        );
+        await t.pumpAndSettle();
+        phone.tap(_notice(address));
+        await t.pumpAndSettle();
+        expect(_at(app), Routes.studentHome, reason: address);
+      }
+      expect(shown, isEmpty);
+      expect(sharing.opened, isEmpty);
+    });
+
+    testPhone('an app address with no screen opens Home, not an error', (
+      t,
+    ) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      unawaited(app.container.read(routerProvider).push(Routes.messages));
+      await t.pumpAndSettle();
+
+      phone.tap(_notice('/somewhere/new'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(_at(app), Routes.home);
     });
   });
 
@@ -469,6 +606,8 @@ void main() {
         familyOf(_notice('https://hicoach.app/account/card')),
         PushFamily.lessons,
       );
+      // Only `/my/` screens and pages are the student's.
+      expect(familyOf(_notice('schedule?show=requests')), PushFamily.requests);
     });
   });
 }
