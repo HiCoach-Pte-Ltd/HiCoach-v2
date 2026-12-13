@@ -1,0 +1,196 @@
+module Push
+  class Words
+    # A booked lesson changing: cancelled by the coach or the student, credit given back, weather, a coach
+    # who didn't show up, a disagreement going on and being decided, HiCoach's staff changing it, and an
+    # event put back in Google Calendar. The family's words are the lesson page's (Student::LessonPage).
+    module Lessons
+      private
+
+      # The lesson page's line for a cancelled lesson: "Daniel cancelled this lesson on Sat 12 Dec. Nothing
+      # is charged. Daniel's reason: Sick." Cancelling from a lesson on cancels the later ones too.
+      def lesson_cancelled_by_coach
+        return unless @lesson
+
+        later = Array(@data["lessons"]).size - 1
+        day = Copy.day(@lesson.starts_at)
+        title = later.positive? ? "#{whose.upcase_first} lessons from #{day} are cancelled" : "#{whose.upcase_first} lesson on #{day} is cancelled"
+        line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
+        line += " The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?
+        [ title, line, "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The coach's words for whose cancellation it is (Coach::LessonDetails): "Counts as Lisa's late
+      # cancellation." or "Lisa isn't charged."
+      def lesson_cancelled_by_student
+        return unless @lesson
+
+        who = Copy.first_name((@lesson.cancellation&.cancelled_by || @lesson.payer).name)
+        child = Copy.first_name(learner.name)
+        whose_lesson = child == who ? "the" : "#{child}'s"
+        all_later = @data["scope"] == "all_later"
+        what = all_later ? "#{whose_lesson} weekly lessons from #{Copy.day(@lesson.starts_at)} on" : "#{whose_lesson} lesson on #{Copy.day_time(@lesson.starts_at)}"
+        charged = Array(@data["lessons"]).any? { _1["charged"] }
+        [ all_later ? "Lessons cancelled" : "Lesson cancelled",
+          "#{who} cancelled #{what}. #{charged ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."}", "/lessons/#{@lesson.id}" ]
+      end
+
+      # Told to the one who cancelled a weekly lesson from a lesson on, as the cancel page says it.
+      def series_cancelled_by_student
+        return unless @lesson
+
+        [ "Weekly lessons cancelled", "#{whose.upcase_first} weekly lessons with #{coach_first} stop from #{Copy.day(@lesson.starts_at)}.",
+          "/my/lessons" ]
+      end
+
+      # The coach gave credit back (Waivers::Set): on a late cancellation, on a weather report, or on a
+      # lesson that was taught. "comes back to book with Daniel again" is the lesson page's.
+      def cancellation_waived = given_back("Late cancellation waived")
+      def weather_waived = given_back("Credit given back")
+      def lesson_credit_given = given_back("Credit given back")
+
+      def given_back(title)
+        return unless @lesson
+
+        minutes, previous = @data.values_at("minutes", "previous_minutes").map(&:to_i)
+        lesson = "#{whose} lesson on #{Copy.day(@lesson.starts_at)}"
+        if minutes.zero?
+          [ "Credit taken back", "#{coach_first} took back the credit given back for #{lesson}.", lesson_screen ]
+        elsif previous.positive?
+          [ "Credit changed", "#{coach_first} changed the credit given back for #{lesson} to #{Copy.credits(minutes)}.", lesson_screen ]
+        else
+          [ title, "#{Copy.credits(minutes).upcase_first} comes back for #{lesson}, to book with #{coach_first} again.", lesson_screen ]
+        end
+      end
+
+      # The coach reported that weather stopped play: the lesson page's "Weather stopped play at 9:20 am: 30
+      # min played. 30 min of credit comes back to book with Daniel again."
+      def weather_reported
+        report = @lesson&.weather_report or return
+        played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
+        back = report.rules_credit_back_minutes
+        [ "Weather stopped play",
+          [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
+            "#{Copy.day(@lesson.starts_at)}: #{played}.",
+            ("#{Copy.credits(back).upcase_first} comes back to book with #{coach_first} again." if back.positive?) ].compact.join(" "),
+          "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The coach's answer to the family's weather report, and what it means, as the lesson page then says.
+      def weather_report_accepted
+        return unless @lesson
+
+        lesson = "#{whose} lesson on #{Copy.day(@lesson.starts_at)}"
+        said = if @data["answered"] then "#{coach_first} agreed to the weather report for #{lesson}."
+        else "#{coach_first} didn't answer the weather report for #{lesson} in time, so it is accepted."
+        end
+        page = Student::LessonPage.new(@lesson, user, now: Time.current)
+        [ "Weather report accepted", [ said, page.weather_line || page.intro ].compact.join(" "), "/my/lessons/#{@lesson.id}" ]
+      end
+
+      def weather_report_declined
+        return unless @lesson
+
+        [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{whose} lesson on #{Copy.day(@lesson.starts_at)}, " \
+                                         "so the lesson is charged in full.", "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # A report that the coach didn't show up.
+
+      def no_show_withdrawn
+        return unless @lesson
+
+        who = Copy.first_name((@lesson.no_show_report&.reported_by || @lesson.payer).name)
+        [ "No-show report taken back", "#{who} took back the report that you didn't show up for the lesson on " \
+                                       "#{Copy.day_time(@lesson.starts_at)}. The lesson stays as booked.", "/lessons/#{@lesson.id}" ]
+      end
+
+      # The family's: the lesson page's "This lesson was cancelled because Daniel didn't show up. Nothing is
+      # charged." The coach is told only when they didn't answer, as the Requests list warned.
+      def no_show_accepted
+        return unless @lesson
+
+        late = "#{coach_first} didn't answer in time. " unless @data["answered"]
+        unless coach?
+          return [ "No-show report accepted", "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled " \
+                                              "because #{coach_first} didn't show up. Nothing is charged.", "/my/lessons/#{@lesson.id}" ]
+        end
+
+        who = Copy.first_name((@lesson.no_show_report&.reported_by || @lesson.payer).name)
+        paid = " and you aren't paid" unless Cancellations::Rules.free?(@lesson)
+        [ "No-show report accepted", "You didn't answer #{who}'s report in time, so the lesson on #{Copy.day_time(@lesson.starts_at)} " \
+                                     "is cancelled#{paid}.", "/lessons/#{@lesson.id}" ]
+      end
+
+      # The lesson page's "Daniel says the lesson went ahead, so it is charged in full."
+      def no_show_declined
+        return unless @lesson
+
+        charge = ", so it is charged in full" unless Cancellations::Rules.free?(@lesson)
+        [ "No-show report declined", "#{coach_first} says #{whose} lesson on #{Copy.day_time(@lesson.starts_at)} went ahead#{charge}.",
+          "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # A disagreement going on, told to the other side (Disagreements::Page has the words).
+
+      def lesson_disagreement_answered
+        return unless @lesson
+
+        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} sent their side about #{lesson_ref} on #{Copy.day_time(@lesson.starts_at)}. " \
+                          "HiCoach has both sides and decides next.", disagreement_screen ]
+      end
+
+      def lesson_disagreement_files_added
+        return unless @lesson
+
+        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} added photos or PDFs about #{lesson_ref} on #{Copy.day_time(@lesson.starts_at)}.",
+          disagreement_screen ]
+      end
+
+      # Each side's decided line: "HiCoach looked into it. S$80 goes back to your card. ..."
+      def lesson_disagreement_decided
+        return unless @lesson&.disagreement&.decided?
+
+        line = Disagreements::Page.new(@lesson, side: coach? ? "coach" : "student", viewer: user, now: Time.current).line
+        [ "Disagreement decided", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{line}", disagreement_screen ]
+      end
+
+      def disagreement_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"
+
+      # HiCoach's staff moved a lesson, changed its length or its place (Admin::ChangeLesson), for both sides.
+      def lesson_changed_by_hicoach
+        return unless @lesson
+
+        was, starts, ends = at("was_starts_at"), at("starts_at"), at("ends_at")
+        now = [ ("on #{Copy.day_time(starts)}" if starts != was),
+                ("#{Copy.duration(((ends - starts) / 60).round)} long" if ends - starts != at("was_ends_at") - was),
+                ("at #{@data['location_name']}" if @data["location_name"] != @data["was_location_name"]) ].compact
+        skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
+        line = [ "HiCoach changed #{lesson_ref} on #{Copy.day_time(was)}#{": it is now #{now.to_sentence}" if now.any?}.",
+                 ("The later lessons change with it." if @data["scope"] == "all_later"),
+                 ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" ")
+        [ "Lesson changed by HiCoach", line, lesson_screen ]
+      end
+
+      # A lesson or class moved or deleted in Google Calendar, put back: GoogleCalendar::WriteLessons's line.
+      def calendar_event_restored
+        address = if @data["record_type"] == "GroupClass" then (class_screen if group_class)
+        elsif @lesson then lesson_screen
+        end
+        return unless address
+
+        [ "Back in your Google Calendar", @data.fetch("line"), address ]
+      end
+
+      # The lesson page's sentence under the title, naming the lesson where the page says "this lesson on
+      # <the day it was cancelled>": "Daniel cancelled Chloe's lesson on Sat 19 Dec, 9:00 am. Nothing is charged."
+      def page_intro
+        intro = Student::LessonPage.new(@lesson, user, now: Time.current).intro if @lesson.status == "cancelled"
+        return unless intro
+
+        on = Copy.day(@lesson.cancellation.cancelled_at)
+        named = "#{whose} lesson on #{Copy.day_time(@lesson.starts_at)}"
+        intro.sub("this lesson for the weather on #{on}", "#{named} for the weather").sub("this lesson on #{on}", named)
+      end
+    end
+  end
+end

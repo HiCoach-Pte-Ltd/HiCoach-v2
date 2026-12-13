@@ -1,0 +1,114 @@
+module Push
+  class Words
+    # Money: a coach's price change (the price email's words, Emails::PriceChange), a payment the bank took
+    # back, a payout, a distance charge that changed with the place, packages and credit.
+    module Money
+      private
+
+      def price_rise = price_change
+      def price_drop = price_change
+      def price_rise_cancelled = price_change
+      def rate_rise_for_new_bookings = price_change
+      def price_rise_kept = price_change
+
+      # The email's subject and lines for this one notice. A drop alone isn't emailed, so the email has no
+      # subject for it.
+      def price_change
+        coach, sport = price_coach_and_sport
+        return unless coach && sport
+
+        message = Emails::PriceChange.new(coach, sport, [ @notification ]).message
+        title = if @kind == "price_drop" && @data["cancelled_rate_cents"].nil?
+          "#{Copy.first_name(coach.user.name)}'s price for #{sport.name.downcase} is going down"
+        else message.subject
+        end
+        [ title, message.lines.join(" ").squish, "/my/lessons" ]
+      end
+
+      # A weekly lesson's coach and sport; a rise for new bookings names its sport and the lessons that keep their price.
+      def price_coach_and_sport
+        return [ series.coach_profile, series.sport ] if series
+
+        lesson = Lesson.find_by(id: Array(@data["lessons"]).first&.fetch("lesson_id", nil))
+        [ lesson&.coach_profile, Sport.find_by(id: @data["sport_id"]) ]
+      end
+
+      # The lesson's payment note for the coach (Coach::LessonDetailLines.payment_note).
+      def lesson_charge_disputed = dispute(:dispute_taken, "disputed")
+      def lesson_dispute_returned = dispute(:dispute_returned, "back")
+
+      def dispute(note, said)
+        payer_name = @lesson&.payer&.name || @data.fetch("student_name")
+        [ "Payment for #{Copy.day(at('starts_at'))} #{said}",
+          Coach::LessonDetailLines.payment_note(note, payer: Copy.first_name(payer_name), cents: @data.fetch("amount_cents")),
+          @lesson ? "/lessons/#{@lesson.id}" : "/wallet" ]
+      end
+
+      # The wallet's words for a withdrawal: "Couldn't be paid: check your bank account, and HiCoach will send it again".
+      def payout_paid
+        [ "Withdrawal paid", "#{Copy.money(@data.fetch('amount_cents'))} was paid to your #{@data.fetch('bank_account')}.", "/wallet" ]
+      end
+
+      def payout_failed
+        [ "Withdrawal not paid", "#{Copy.money(@data.fetch('amount_cents'))} to your #{@data.fetch('bank_account')} couldn't be paid: " \
+                                 "check your bank account, and HiCoach will send it again.", "/wallet" ]
+      end
+
+      # The coach moved a lesson to a new place, so its distance charge was worked out again.
+      def distance_charge_changed
+        return unless @lesson
+
+        old_cents, new_cents, count = @data.values_at("old_cents", "new_cents", "lessons").map(&:to_i)
+        later = " and #{count - 1} later #{count == 2 ? 'lesson' : 'lessons'}" if count > 1
+        charge = new_cents.zero? ? "there is no distance charge now" : "the distance charge is now #{Copy.money(new_cents)} a lesson"
+        was = " It was #{Copy.money(old_cents)}." if old_cents.positive?
+        [ "Distance charge changed", "#{Copy.first_name(@data.fetch('coach_name'))} changed the place of #{whose} lesson on " \
+                                     "#{Copy.day_time(at('starts_at'))}#{later}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
+      end
+
+      def package_bought
+        [ "Package bought", "#{Copy.first_name(@data.fetch('payer_name'))} bought #{package_title} for #{Copy.money(@data.fetch('price_cents'))}.",
+          "/wallet" ]
+      end
+
+      # Home's "Your 10 hours of tennis renews automatically.", an hour before it does.
+      def package_renews_soon
+        [ "Your package renews soon", "Your #{package_title} with #{package_coach} renews automatically for " \
+                                      "#{Copy.money(@data.fetch('price_cents'))} when its last hour is booked.", "/my/home" ]
+      end
+
+      def package_renewed
+        cents = @data["price_cents"].to_i
+        paid = Array(@data["paid_lessons"]).size
+        [ "Package renewed",
+          [ "Your #{package_title} with #{package_coach} renewed#{cents.positive? ? ": #{Copy.money(cents)} was charged to your card" : ''}.",
+            ("It paid for #{paid} #{paid == 1 ? 'lesson' : 'lessons'} you owed." if paid.positive?),
+            ("#{Copy.credits(@data['minutes_left']).upcase_first} is left to book with #{package_coach}." if @data["minutes_left"]) ].compact.join(" "),
+          "/my/home" ]
+      end
+
+      # As the urgent email for a declined renewal says it ("Your package with Daniel didn't renew"), with why.
+      def package_renewal_stopped
+        coach = package_coach
+        why, address =
+          case @data.fetch("reason")
+          when "price_changed" then [ "#{coach} has changed it. You can buy it again at the new price.", @data["link_url"] ]
+          when "account_stopped" then [ Copy.refusal("account_stopped"), nil ]
+          when "no_card" then [ "You have no saved card. Add a card, then buy it again.", WebAddress.url("account/card") ]
+          else [ "#{coach} doesn't offer it now.", nil ]
+          end
+        [ "Your package with #{coach} didn't renew", "Your #{package_title} with #{coach} didn't renew. #{why}", address || "/my/home" ]
+      end
+
+      # Staff moved the last day of a batch of credit (Admin::ExtendCredit).
+      def credit_extended
+        [ "Credit extended", "Your #{Copy.duration(@data.fetch('minutes_left'))} of #{@data.fetch('sport_name').downcase} credit with " \
+                             "#{package_coach} now expires on #{Copy.day_year(on('expires_on'))}. It was " \
+                             "#{Copy.day_year(on('previous_expires_on'))}.", "/my/home" ]
+      end
+
+      def package_title = Copy.package_title(@data.fetch("hours"), @data.fetch("sport_name"))
+      def package_coach = Copy.first_name(@data.fetch("coach_name"))
+    end
+  end
+end

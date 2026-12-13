@@ -1,0 +1,115 @@
+module Push
+  class Words
+    # Holidays and families: the coach's holiday told to the families it cancels lessons for, a student's
+    # holiday told to the coach and the family, and a parent joining or removed. Dates and lines are the
+    # holiday screens' (Coach::HolidayLines).
+    module People
+      private
+
+      # "Daniel is away Mon 14 – Thu 17 Dec. Cancelled Mon 14 Dec. Lessons resume Mon 21 Dec."
+      def coach_holiday
+        return unless coach_profile
+
+        skipped = Array(@data["skipped_dates"]).map { Date.iso8601(_1) }
+        [ "#{coach_first} is away",
+          [ "#{coach_first} is away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
+            ("#{Coach::HolidayLines.changed(back: [], cancelled: skipped)} Nothing is charged." if skipped.any?),
+            ("Lessons resume #{Copy.day(on('resume_on'))}." if @data["resume_on"]) ].compact.join(" "), "/my/lessons" ]
+      end
+
+      # The review's line for a told student: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both.
+      def coach_holiday_removed
+        coach = holiday_coach or return
+        [ "#{coach}'s holiday is off", [ "#{coach} removed the holiday from #{Copy.day(on('starts_on'))}.", holiday_dates_line ].compact_blank.join(" "),
+          "/my/lessons" ]
+      end
+
+      def coach_holiday_changed
+        coach = holiday_coach or return
+        [ "#{coach}'s holiday dates changed",
+          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line ].compact_blank.join(" "),
+          "/my/lessons" ]
+      end
+
+      # Removing a holiday deletes it, so the notice carries the coach's name.
+      def holiday_coach
+        name = @data["coach_name"] || coach_profile&.user&.name
+        Copy.first_name(name) if name
+      end
+
+      def holiday_dates_line
+        Coach::HolidayLines.changed(back: dates("back_dates"), cancelled: dates("cancelled_dates"))
+      end
+
+      # A student's holiday, set by the student, a parent or the coach. The coach's address is Students
+      # away (the holiday outlook); the family's is their Holidays.
+
+      def student_holiday_set
+        by = Copy.first_name(@data.fetch("set_by_name"))
+        line = [ "#{by} set a holiday#{holiday_for(@data.fetch('set_by_name'))}, #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
+                 holiday_changes_line(back: []), waived_line ]
+        [ "Holiday set", line.compact_blank.join(" "), holiday_screen ]
+      end
+
+      def student_holiday_changed
+        [ "Holiday dates changed", [ "#{holiday_changer} changed #{holiday_whose} holiday to " \
+                                     "#{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
+                                     holiday_changes_line(back: back_dates), waived_line ].compact_blank.join(" "), holiday_screen ]
+      end
+
+      def student_holiday_removed
+        [ "Holiday removed", [ "#{holiday_changer} removed #{holiday_whose} holiday, " \
+                               "#{Coach::HolidayLines.range(on('was_starts_on'), on('was_ends_on'))}.",
+                               holiday_changes_line(back: back_dates) ].compact_blank.join(" "), holiday_screen ]
+      end
+
+      def holiday_screen = coach? ? "/holiday/students-away" : "/my/account/holidays"
+      def holiday_changer = Copy.first_name(@data.fetch("changed_by_name"))
+
+      # " for Chloe", " for you", or nothing when the one away set it.
+      def holiday_for(by_name)
+        names = Array(@data.fetch("learner_names"))
+        return "" if names.empty? || names == [ by_name ]
+
+        " for #{names.map { _1 == user.name ? 'you' : Copy.first_name(_1) }.to_sentence}"
+      end
+
+      # "your", "Chloe's", or "the" when the one away changed it.
+      def holiday_whose
+        name = Array(@data.fetch("learner_names")).first
+        name == @data["changed_by_name"] ? "the" : named(name)
+      end
+
+      def back_dates = dates("back_dates") + Array(@data["back_classes"]).map { Time.zone.parse(_1.fetch("starts_at")).to_date }
+
+      # "Cancelled Sat 26 Dec." for the lessons, the weeks with no lesson made yet and the class places.
+      def holiday_changes_line(back:)
+        cancelled = Array(@data["lessons"]).map { Time.zone.parse(_1.fetch("starts_at")).to_date } + dates("skipped_dates") +
+                    Array(@data["classes"]).map { Time.zone.parse(_1.fetch("starts_at")).to_date }
+        Coach::HolidayLines.changed(back: back.sort, cancelled: cancelled.sort)
+      end
+
+      # A coach's holiday for a student that waived the late cancellations (StudentHolidays::Set.waive_all).
+      def waived_line
+        return unless @data["waived"] && Array(@data["lessons"]).any? { _1["charged"] }
+
+        "Each late cancellation comes back as credit to book with #{Copy.first_name(@data['set_by_name'] || @data['changed_by_name'])} again."
+      end
+
+      def dates(key) = Array(@data[key]).map { Date.iso8601(_1) }
+
+      # Families.
+
+      def parent_joined
+        parent = Copy.first_name(@data.fetch("parent_name"))
+        child = Copy.first_name(@data.fetch("learner_name"))
+        [ "#{parent} joined as #{child}'s parent", "#{parent} can now see, move and cancel #{child}'s lessons.", "/my/account/children" ]
+      end
+
+      def parent_removed
+        [ "Removed as a parent", "#{Copy.first_name(@data.fetch('parent_name'))} removed you as a parent of " \
+                                 "#{Copy.first_name(@data.fetch('learner_name'))}. Lessons you booked stay yours.", "/my/home" ]
+      end
+    end
+  end
+end

@@ -248,7 +248,8 @@ module Holidays
       told_rows.group_by { _1[:payer] }.each do |payer, rows|
         Notify.record(user: payer, kind: removing? ? "coach_holiday_removed" : "coach_holiday_changed",
                       holiday: (@holiday unless @holiday.destroyed?),
-                      data: { starts_on: @holiday.starts_on.iso8601, ends_on: (after && after[1].iso8601),
+                      data: { coach_name: @holiday.coach_profile.user.name,
+                              starts_on: @holiday.starts_on.iso8601, ends_on: (after && after[1].iso8601),
                               back_dates: rows.flat_map { _1[:back] }.map { _1.in_time_zone.to_date.iso8601 }.uniq.sort,
                               cancelled_dates: rows.flat_map { _1[:cancelled] }.map { _1.in_time_zone.to_date.iso8601 }.uniq.sort })
       end

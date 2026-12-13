@@ -7,10 +7,14 @@ class Push::WordsTest < ActiveSupport::TestCase
   def daniel = users(:daniel)
   def marcus = users(:marcus)
   def lisa = users(:lisa)
+  def coach = coach_profiles(:daniel)
   def today = lessons(:marcus_today)
+  def saturdays = recurring_series(:chloe_saturdays)
+  def wednesdays = recurring_series(:sarah_koh_wednesdays)
+  def now = t("2026-12-12 08:45")
 
-  def words(user, kind, lesson: nil, series: nil, data: {})
-    Words.for(Notify.record(user: user, kind: kind, lesson: lesson, series: series, data: data))
+  def words(user, kind, lesson: nil, series: nil, holiday: nil, data: {})
+    Words.for(Notify.record(user: user, kind: kind, lesson: lesson, series: series, holiday: holiday, data: data))
   end
 
   def said(message) = [ message.title, message.body, message.address, message.alarm ]
@@ -18,28 +22,401 @@ class Push::WordsTest < ActiveSupport::TestCase
   # Chloe's lesson on Sat 19 Dec at 9:00 am, paid for by her mother Lisa.
   def chloe_lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
 
-  test "the kinds that have no words yet are listed, and wait for piece 5" do
-    not_yet = Notification::KINDS - Words::KINDS - Words::NEVER
-    assert_equal %w[
-      booking_accepted booking_declined time_taken request_expired series_accepted series_declined week_skipped
-      reschedule_accepted reschedule_declined lesson_cancelled_by_coach coach_holiday
-      cancellation_waived reschedule_withdrawn weather_reported weather_waived reschedule_lapsed
-      coach_holiday_removed coach_holiday_changed link_confirmed link_taken link_declined class_joined class_taken
-      class_left class_cancelled class_too_few class_late_charge class_place_taken class_weather_stopped class_wait_ended
-      price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings price_rise_kept
-      lesson_cancelled_by_student series_cancelled_by_student
-      lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
-      package_bought package_renews_soon package_renewed package_renewal_stopped
-      parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
-      student_holiday_removed student_holiday_changed calendar_event_restored credit_extended lesson_changed_by_hicoach
-      weather_report_accepted weather_report_declined
-      no_show_withdrawn no_show_accepted no_show_declined
-      lesson_disagreement_answered lesson_disagreement_files_added lesson_disagreement_decided
-    ], not_yet
-    assert_empty Words::KINDS - Notification::KINDS
+  # Daniel's Beginners' clinic on Wed 16 Dec at 8:00 am, with Marcus in it.
+  def clinic
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    give_card(marcus)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre",
+               capacity: 4, min_students: 2, title: "Beginners' clinic",
+               rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }
+    group_class = GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+    GroupClasses::Join.new(group_class, marcus, now: now, myself: true).call
+    group_class
+  end
+
+  test "every kind but lesson_cancelled_account_off has words, on each side it is recorded for" do
+    travel_to now
+    assert_equal Notification::KINDS - Words::NEVER, Words::KINDS
     assert_equal %w[lesson_cancelled_account_off], Words::NEVER
-    assert_nil words(daniel, "time_taken", lesson: today)
     assert_nil words(marcus, "lesson_cancelled_account_off", lesson: today)
+    assert_empty (Words::COACH_ONLY + Words::BOTH_SIDES) - Words::KINDS
+
+    # A made-up record each kind can be about: Chloe's lesson with every report on it, her weekly
+    # lessons with a skipped week, Daniel's holiday and a class place.
+    lesson = chloe_lesson
+    group_class = clinic
+    place = group_class.places.sole
+    group_class.update!(weather_stopped_at: t("2026-12-16 08:20"), weather_played_minutes: 30)
+    WeatherReport.create!(lesson: lesson, reported_by: daniel, reported_at: now, stopped_at: t("2026-12-19 09:20"), step_minutes: 15,
+                          played_minutes: 30, unplayed_minutes: 30)
+    StudentWeatherReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
+    NoShowReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
+    Disagreement.create!(lesson: lesson, opened_by: lisa, side: "student", opened_at: now, reason: "Short", decided_at: now, outcome: "unchanged")
+    weekly = GroupClassSeries.create!(coach_profile: coach, sport: sports(:tennis), weekday: 3, start_minute: 480, duration_minutes: 60,
+                                      starts_on: Date.new(2026, 12, 16), location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1,
+                                      rates: group_class.rates, title: "Beginners' clinic", cancellation_window_hours: 24, weather_step_minutes: 30,
+                                      monthly_price_cents: 18_000)
+    group_class.update!(group_class_series: weekly)
+    month = ClassMonth.create!(group_class_series: weekly, learner: learners(:chloe), payer: lisa, month: Date.new(2027, 1, 1),
+                               joining: false, value_cents: 18_000, amount_cents: 18_000, status: "unpaid")
+    holiday = coach_holidays(:daniel_christmas)
+    at = ->(text) { t(text).iso8601 }
+    data = {
+      starts_at: at.("2026-12-19 09:00"), ends_at: at.("2026-12-19 10:00"), lesson_starts_at: at.("2026-12-19 09:00"),
+      new_starts_at: at.("2026-12-20 10:00"), was_starts_at: at.("2026-12-19 08:00"), was_ends_at: at.("2026-12-19 09:00"),
+      location_name: "Kallang Tennis Centre", was_location_name: "Farrer Park Tennis Centre", stopped_at: at.("2026-12-19 09:20"),
+      answer_by: at.("2026-12-19 11:00"), approve_by: at.("2026-12-18 09:00"), pay_by: at.("2026-12-18 09:00"), free_until: at.("2026-12-15 08:00"),
+      link_url: "https://hicoach.app/p/daniel-reyes",
+      learner_name: "Chloe", learner_names: [ "Chloe" ], payer_name: "Lisa Moh", parent_name: "Tom Moh", coach_name: "Daniel Reyes",
+      student_name: "Chloe", by: "Lisa Moh", set_by_name: "Lisa Moh", changed_by_name: "Lisa Moh", change: "cancelled",
+      line: "Put back in your Google Calendar.", record_type: "Lesson", record_id: lesson.id,
+      date: "2026-12-26", usual_date: "2026-12-26", skipped_date: "2026-12-12",
+      group_class_id: group_class.id, place_id: place.id, title: "Beginners' clinic", joined: 1, capacity: 4, min_students: 2,
+      amount_cents: 8000, price_cents: 76_000, minutes: 30, hours: 10, sport_name: "Tennis", sport_id: sports(:tennis).id,
+      minutes_left: 120, expires_on: "2027-03-31", previous_expires_on: "2027-01-31", bank_account: "DBS account ending 1234",
+      rate_cents: 9000, previous_rate_cents: 8000, new_booking_rate_cents: 9000, previous_new_booking_rate_cents: 8000,
+      starts_on: "2026-12-24", ends_on: "2026-12-27", was_starts_on: "2026-12-21", was_ends_on: "2026-12-27", reason: "coach",
+      lessons: [ { lesson_id: lesson.id, starts_at: at.("2026-12-19 09:00"), charged: false } ]
+    }
+    # Kinds that read a key in a shape of their own.
+    only = { "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "class_place_missed" => { reason: "declined" },
+             "class_month_unpaid" => { class_month_id: month.id, month: "2027-01-01" }, "class_month_lost" => { class_month_id: month.id, month: "2027-01-01" } }
+
+    (Notification::KINDS - Words::NEVER).each do |kind|
+      Words.sides(kind).each do |side|
+        user = side == :coach ? daniel : lisa
+        series = saturdays if kind.start_with?("price_", "series_", "week_")
+        message = words(user, kind, lesson: lesson, series: series, holiday: holiday,
+                                    data: data.merge(only.fetch(kind, {})).merge(to_coach: side == :coach))
+        assert message, "#{kind} has no words for the #{side}"
+        assert message.title.present? && message.body.present?, "#{kind}, #{side}: #{message.inspect}"
+        assert_match %r{\A(/|https://)}, message.address, "#{kind}, #{side}"
+        assert_includes Words::CHANNELS, message.channel
+      end
+    end
+  end
+
+  test "bookings, weekly lessons and lesson links: the family hears the coach's answer, the coach what a student did with a link" do
+    travel_to now
+    lesson = chloe_lesson
+    asked = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    sarah = users(:sarah_koh)
+    book = "/my/coaches/daniel-reyes/book"
+
+    assert_equal [ "Chloe's lesson is booked", "Daniel accepted Chloe's lesson on Sat 19 Dec, 9:00 am.", "/my/lessons/#{lesson.id}", false ],
+                 said(words(lisa, "booking_accepted", lesson: lesson))
+    assert_equal [ "Your lesson is booked", "Daniel accepted your lesson on Sat 12 Dec, 9:00 am.", "/my/lessons/#{today.id}", false ],
+                 said(words(marcus, "booking_accepted", lesson: today))
+    assert_equal [ "Lesson not booked", "Daniel couldn't take your lesson on Sat 19 Dec, 9:00 am. Pick another time on Daniel's booking page.", book, false ],
+                 said(words(marcus, "booking_declined", lesson: asked))
+    assert_equal [ "This time has been taken", "Someone else booked Sun 20 Dec, 10:00 am with Daniel first, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.",
+                   "/my/lessons/#{lesson.id}", false ], said(words(lisa, "time_taken", lesson: lesson, data: { starts_at: "2026-12-20T10:00:00+08:00" }))
+    assert_equal [ "This time has been taken", "Someone else booked Wed 16 Dec, 7:00 pm with Daniel before it was confirmed. " \
+                                               "Pick a new time on Daniel's booking page.", book, false ],
+                 said(words(sarah, "time_taken", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" }))
+    assert_equal [ "Lesson not booked", "Daniel didn't answer in time, so your lesson on Sat 19 Dec, 9:00 am isn't booked. Nothing is charged. " \
+                                        "Pick another time on Daniel's booking page.", book, false ],
+                 said(words(marcus, "request_expired", lesson: asked, data: { starts_at: "2026-12-19T09:00:00+08:00" }))
+    assert_equal [ "Weekly lessons not booked", "Daniel didn't answer in time, so your weekly lessons from Wed 16 Dec aren't booked. " \
+                                                "Nothing is charged. Pick another time on Daniel's booking page.", book, false ],
+                 said(words(sarah, "request_expired", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" }))
+    assert_equal [ "Chloe's weekly lesson is booked", "Daniel accepted Chloe's weekly lesson, Saturdays at 11:00 am, from Sat 12 Dec. Skipped: Sat 26 Dec.",
+                   "/my/lessons/#{lessons(:chloe_today).id}", false ],
+                 said(words(lisa, "series_accepted", series: saturdays, data: { starts_at: "2026-12-12T11:00:00+08:00", skipped_dates: [ "2026-12-26" ] }))
+    assert_equal [ "Weekly lessons not booked", "Daniel couldn't take your weekly lessons, Wednesdays at 7:00 pm. Pick another time on Daniel's booking page.",
+                   book, false ], said(words(sarah, "series_declined", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" }))
+    assert_equal [ "No lesson for Chloe on Sat 26 Dec", "Daniel is away. Pick another time by Sat 23 Jan.", "/my/weeks/#{series_weeks(:chloe_dec_26_holiday).id}", false ],
+                 said(words(lisa, "week_skipped", series: saturdays, data: { date: "2026-12-26", usual_date: "2026-12-26", reason: "holiday" }))
+    assert_nil words(lisa, "week_skipped", series: saturdays, data: { date: "2026-12-05", usual_date: "2026-12-05" }), "no skipped week, nothing to push"
+
+    # The coach's links.
+    link = { starts_at: "2026-12-19T09:00:00+08:00", learner_name: "Chloe", payer_name: "Lisa Moh" }
+    assert_equal [ "Lesson link accepted", "Lisa accepted Chloe's lesson on Sat 19 Dec, 9:00 am.", "/lessons/#{lesson.id}", false ],
+                 said(words(daniel, "link_confirmed", lesson: lesson, data: link))
+    assert_equal [ "Lesson link accepted", "Lisa accepted Chloe's weekly lesson, Saturdays at 11:00 am, from Sat 12 Dec.", "/lessons/#{lessons(:chloe_today).id}", false ],
+                 said(words(daniel, "link_confirmed", series: saturdays, data: link.merge(starts_at: "2026-12-12T11:00:00+08:00")))
+    assert_equal [ "Lesson link declined", "Lisa declined Chloe's lesson on Sat 19 Dec, 9:00 am.", "/lessons/#{lesson.id}", false ],
+                 said(words(daniel, "link_declined", lesson: lesson, data: link.merge(line: "Lisa declined Chloe's lesson on Sat 19 Dec, 9:00 am.")))
+    assert_equal [ "Lesson link closed", "Your lesson link for Chloe on Sat 19 Dec, 9:00 am has closed: someone else booked that time.", "/lessons/#{lesson.id}", false ],
+                 said(words(daniel, "link_taken", lesson: lesson, data: link))
+  end
+
+  test "moving a lesson: the side that asked hears the answer, the family hears the coach give it up, the paying parent what the other parent did" do
+    travel_to now
+    lesson = chloe_lesson
+    RescheduleRequest.create!(lesson: lesson, requested_by: lisa, answered_by: daniel, scope: "this_lesson", status: "accepted",
+                              new_starts_at: t("2026-12-20 10:00"), new_ends_at: t("2026-12-20 11:00"), answered_at: t("2026-12-12 08:00"))
+    asked = { starts_at: "2026-12-20T10:00:00+08:00", lesson_starts_at: "2026-12-19T09:00:00+08:00" }
+    family = "/my/lessons/#{lesson.id}"
+    coach_side = "/lessons/#{lesson.id}"
+
+    assert_equal [ "Lesson moved", "Daniel accepted the new time for Chloe's lesson: Sun 20 Dec, 10:00 am.", family, false ],
+                 said(words(lisa, "reschedule_accepted", lesson: lesson, data: asked))
+    assert_equal [ "Lesson moved", "Daniel accepted the new time for the lesson with Chloe: Sun 20 Dec, 10:00 am.", coach_side, false ],
+                 said(words(daniel, "reschedule_accepted", lesson: lesson, data: asked))
+    assert_equal [ "Lesson not moved", "Daniel declined the new time, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.", family, false ],
+                 said(words(lisa, "reschedule_declined", lesson: lesson, data: asked))
+    assert_equal [ "Lesson not moved", "Lisa declined the new time, so the lesson with Chloe stays on Sat 19 Dec, 9:00 am.", coach_side, false ],
+                 said(words(daniel, "reschedule_declined", lesson: lesson, data: asked))
+    assert_equal [ "Lesson not moved", "Daniel didn't answer in time, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.", family, false ],
+                 said(words(lisa, "reschedule_lapsed", lesson: lesson, data: asked))
+    assert_equal [ "Lesson not moved", "Lisa didn't answer in time, so the lesson with Chloe stays on Sat 19 Dec, 9:00 am.", coach_side, false ],
+                 said(words(daniel, "reschedule_lapsed", lesson: lesson, data: asked))
+    assert_equal [ "Lesson not moved", "Daniel can't move Chloe's lesson to Sun 20 Dec, 10:00 am any more, so it stays on Sat 19 Dec, 9:00 am.", family, false ],
+                 said(words(lisa, "reschedule_withdrawn", lesson: lesson, data: asked))
+
+    changed = ->(change, more = {}) do
+      words(lisa, "lesson_changed_by_parent", lesson: lesson, data: { starts_at: "2026-12-19T09:00:00+08:00", change: change, parent_name: "Tom Moh",
+                                                                       learner_name: "Chloe" }.merge(more))
+    end
+    assert_equal [ "Tom changed Chloe's lesson", "Tom cancelled Chloe's lesson on Sat 19 Dec, 9:00 am.", family, false ], said(changed.("cancelled"))
+    assert_equal "Tom cancelled Chloe's lesson on Sat 19 Dec, 9:00 am. It was a late cancellation, so the lesson is charged.",
+                 changed.("cancelled", lessons: [ { charged: true } ]).body
+    assert_equal "Tom asked Daniel to move Chloe's lesson on Sat 19 Dec, 9:00 am to Sun 20 Dec, 10:00 am.",
+                 changed.("asked_to_move", new_starts_at: "2026-12-20T10:00:00+08:00").body
+    assert_equal "Tom accepted Daniel's new time for Chloe's lesson: Sun 20 Dec, 10:00 am.", changed.("accepted_move", new_starts_at: "2026-12-20T10:00:00+08:00").body
+    assert_equal "Tom declined Daniel's new time for Chloe's lesson on Sat 19 Dec, 9:00 am.", changed.("declined_move").body
+    assert_equal "Tom took back the request for Chloe's lesson on Sat 19 Dec, 9:00 am.", changed.("took_back").body
+    assert_equal "Tom asked Daniel for another time instead of Chloe's skipped lesson on Sat 12 Dec.",
+                 changed.("asked_for_another_time", skipped_date: "2026-12-12").body
+  end
+
+  test "a lesson cancelled, credit given back, weather and a coach who didn't show up, as the lesson page says them" do
+    travel_to now
+    lesson = chloe_lesson
+    Lessons::CancelByCoach.new(coach, lesson, reason: "other", note: "Sick", scope: "this_lesson", now: now).call
+    assert_equal [ "Chloe's lesson on Sat 19 Dec is cancelled", "Daniel cancelled Chloe's lesson on Sat 19 Dec, 9:00 am. Nothing is charged. Daniel's reason: Sick",
+                   "/my/lessons/#{lesson.id}", false ], said(Words.for(Notification.find_by!(kind: "lesson_cancelled_by_coach", lesson: lesson)))
+
+    sunday = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-13 09:00"), ends_at: t("2026-12-13 10:00"))
+    Lessons::CancelByStudent.new(lisa, sunday, scope: "this_lesson", now: now).call
+    assert_equal [ "Lesson cancelled", "Lisa cancelled Chloe's lesson on Sun 13 Dec, 9:00 am. Lisa isn't charged.", "/lessons/#{sunday.id}", false ],
+                 said(Words.for(Notification.find_by!(kind: "lesson_cancelled_by_student", lesson: sunday)))
+    assert_equal [ "Weekly lessons cancelled", "Chloe's weekly lessons with Daniel stop from Sun 13 Dec.", "/my/lessons", false ],
+                 said(words(lisa, "series_cancelled_by_student", lesson: sunday))
+
+    on_sunday = "/my/lessons/#{sunday.id}"
+    assert_equal [ "Late cancellation waived", "1 h of credit comes back for Chloe's lesson on Sun 13 Dec, to book with Daniel again.", on_sunday, false ],
+                 said(words(lisa, "cancellation_waived", lesson: sunday, data: { minutes: 60, previous_minutes: nil }))
+    assert_equal [ "Credit changed", "Daniel changed the credit given back for Chloe's lesson on Sun 13 Dec to 30 min of credit.", on_sunday, false ],
+                 said(words(lisa, "cancellation_waived", lesson: sunday, data: { minutes: 30, previous_minutes: 60 }))
+    assert_equal [ "Credit taken back", "Daniel took back the credit given back for Chloe's lesson on Sun 13 Dec.", on_sunday, false ],
+                 said(words(lisa, "lesson_credit_given", lesson: sunday, data: { minutes: 0, previous_minutes: 60 }))
+    assert_equal [ "Credit given back", "30 min of credit comes back for your lesson on Sat 12 Dec, to book with Daniel again.", "/my/lessons/#{today.id}", false ],
+                 said(words(marcus, "weather_waived", lesson: today, data: { minutes: 30 }))
+
+    on_today = "/my/lessons/#{today.id}"
+    assert_nil words(marcus, "weather_reported", lesson: today), "no report, nothing to push"
+    travel_to t("2026-12-12 09:30")
+    Weather::Report.new(coach, today, stopped_at: t("2026-12-12 09:20"), now: Time.current).call
+    assert_equal [ "Weather stopped play", "Daniel reported that weather stopped play at 9:20 am in your lesson on Sat 12 Dec: 30 min played. " \
+                                           "30 min of credit comes back to book with Daniel again.", on_today, false ],
+                 said(Words.for(Notification.find_by!(kind: "weather_reported", lesson: today)))
+    assert_equal [ "Weather report accepted", "Daniel didn't answer the weather report for your lesson on Sat 12 Dec in time, so it is accepted. " \
+                                              "Weather stopped play at 9:20 am: 30 min played. 30 min of credit comes back to book with Daniel again.", on_today, false ],
+                 said(words(marcus, "weather_report_accepted", lesson: today, data: { answered: false }))
+    assert_equal "Daniel agreed to the weather report for your lesson on Sat 12 Dec. Weather stopped play at 9:20 am: 30 min played. " \
+                 "30 min of credit comes back to book with Daniel again.", words(marcus, "weather_report_accepted", lesson: today, data: { answered: true }).body
+    assert_equal [ "Weather report not accepted", "Daniel said no to the weather report for your lesson on Sat 12 Dec, so the lesson is charged in full.", on_today, false ],
+                 said(words(marcus, "weather_report_declined", lesson: today, data: { answered: true }))
+
+    assert_equal [ "No-show report taken back", "Marcus took back the report that you didn't show up for the lesson on Sat 12 Dec, 9:00 am. " \
+                                                "The lesson stays as booked.", "/lessons/#{today.id}", false ], said(words(daniel, "no_show_withdrawn", lesson: today))
+    assert_equal [ "No-show report accepted", "Daniel didn't answer in time. Your lesson on Sat 12 Dec, 9:00 am was cancelled because Daniel didn't show up. " \
+                                              "Nothing is charged.", on_today, false ], said(words(marcus, "no_show_accepted", lesson: today, data: { answered: false }))
+    assert_equal [ "No-show report accepted", "You didn't answer Marcus's report in time, so the lesson on Sat 12 Dec, 9:00 am is cancelled and you aren't paid.",
+                   "/lessons/#{today.id}", false ], said(words(daniel, "no_show_accepted", lesson: today, data: { answered: false }))
+    assert_equal [ "No-show report declined", "Daniel says your lesson on Sat 12 Dec, 9:00 am went ahead, so it is charged in full.", on_today, false ],
+                 said(words(marcus, "no_show_declined", lesson: today, data: { answered: true }))
+  end
+
+  test "a disagreement going on and decided, HiCoach changing a lesson and Google Calendar: each side hears it on its own screen" do
+    travel_to now
+    done = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-05 09:00"), ends_at: t("2026-12-05 10:00"), status: "completed")
+    family = "/my/lessons/#{done.id}/disagreement"
+    coach_side = "/lessons/#{done.id}"
+
+    assert_equal [ "Disagreement", "Lisa sent their side about the lesson with Chloe on Sat 5 Dec, 9:00 am. HiCoach has both sides and decides next.", coach_side, false ],
+                 said(words(daniel, "lesson_disagreement_answered", lesson: done, data: { by: "Lisa Moh" }))
+    assert_equal [ "Disagreement", "Daniel sent their side about Chloe's lesson on Sat 5 Dec, 9:00 am. HiCoach has both sides and decides next.", family, false ],
+                 said(words(lisa, "lesson_disagreement_answered", lesson: done, data: { by: "Daniel Reyes" }))
+    assert_equal [ "Disagreement", "Lisa added photos or PDFs about the lesson with Chloe on Sat 5 Dec, 9:00 am.", coach_side, false ],
+                 said(words(daniel, "lesson_disagreement_files_added", lesson: done, data: { by: "Lisa Moh" }))
+    assert_equal [ "Disagreement", "Daniel added photos or PDFs about Chloe's lesson on Sat 5 Dec, 9:00 am.", family, false ],
+                 said(words(lisa, "lesson_disagreement_files_added", lesson: done, data: { by: "Daniel Reyes" }))
+    assert_nil words(lisa, "lesson_disagreement_decided", lesson: done), "not decided, nothing to push"
+    Disagreement.create!(lesson: done, opened_by: lisa, side: "student", opened_at: t("2026-12-06 09:00"), reason: "The lesson was short",
+                         decided_at: t("2026-12-11 09:00"), outcome: "unchanged", decision: "The lesson went ahead in full.")
+    assert_equal [ "Disagreement decided", "Chloe's lesson on Sat 5 Dec, 9:00 am: HiCoach looked into it and the lesson stays as it is.", family, false ],
+                 said(words(lisa, "lesson_disagreement_decided", lesson: done))
+    assert_equal [ "Disagreement decided", "The lesson with Chloe on Sat 5 Dec, 9:00 am: HiCoach looked into it and the lesson stays as it is.", coach_side, false ],
+                 said(words(daniel, "lesson_disagreement_decided", lesson: done))
+
+    moved = { scope: "this_lesson", lessons: [], skipped_dates: [], starts_at: "2026-12-12T10:00:00+08:00", ends_at: "2026-12-12T11:30:00+08:00",
+              location_name: "Kallang Tennis Centre", was_starts_at: "2026-12-12T09:00:00+08:00", was_ends_at: "2026-12-12T10:00:00+08:00",
+              was_location_name: "Farrer Park Tennis Centre" }
+    assert_equal [ "Lesson changed by HiCoach", "HiCoach changed your lesson on Sat 12 Dec, 9:00 am: it is now on Sat 12 Dec, 10:00 am, 1 h 30 min long, " \
+                                                "and at Kallang Tennis Centre.", "/my/lessons/#{today.id}", false ],
+                 said(words(marcus, "lesson_changed_by_hicoach", lesson: today, data: moved))
+    assert_equal "HiCoach changed the lesson with Marcus Tan on Sat 12 Dec, 9:00 am: it is now at Kallang Tennis Centre. The later lessons change with it.",
+                 words(daniel, "lesson_changed_by_hicoach", lesson: today, data: moved.merge(scope: "all_later", starts_at: moved[:was_starts_at],
+                                                                                            ends_at: moved[:was_ends_at])).body
+
+    put_back = { line: "Your lesson with Marcus Tan on Sat 12 Dec, 9:00 am was put back.", record_type: "Lesson", record_id: today.id }
+    assert_equal [ "Back in your Google Calendar", "Your lesson with Marcus Tan on Sat 12 Dec, 9:00 am was put back.", "/lessons/#{today.id}", false ],
+                 said(words(daniel, "calendar_event_restored", lesson: today, data: put_back))
+    assert_equal "/my/lessons/#{today.id}", words(marcus, "calendar_event_restored", lesson: today, data: put_back).address
+    assert_nil words(daniel, "calendar_event_restored", data: put_back.merge(record_type: "GroupClass", record_id: SecureRandom.uuid)), "class gone"
+  end
+
+  test "group classes: the coach hears who joined or left, the family that a class or a place is cancelled" do
+    travel_to now
+    group_class = clinic
+    place = group_class.places.sole
+    about = { group_class_id: group_class.id, title: "Beginners' clinic", starts_at: "2026-12-16T08:00:00+08:00" }
+    coach_side = "/classes/#{group_class.id}"
+    family = "/my/classes/#{group_class.id}"
+
+    assert_equal [ "Class joined", "Marcus joined Beginners' clinic on Wed 16 Dec, 8:00 am. 1 of 4 places taken.", coach_side, false ],
+                 said(Words.for(Notification.find_by!(kind: "class_joined")))
+    assert_equal "Marcus got a place in Beginners' clinic on Wed 16 Dec, 8:00 am from the waiting list. 2 of 4 places taken.",
+                 words(daniel, "class_joined", data: about.merge(learner_names: [ "Marcus Tan" ], waiting_list: true, joined: 2, capacity: 4)).body
+    assert_equal "Chloe and Marcus joined Beginners' clinic, paying monthly, from Wed 16 Dec. 2 of 4 places taken.",
+                 words(daniel, "class_joined", data: about.merge(learner_names: [ "Chloe", "Marcus Tan" ], pays_monthly: true, joined: 2, capacity: 4)).body
+    assert_equal [ "Class closed", "Someone booked Wed 16 Dec, 8:00 am with you before anyone joined Beginners' clinic, so the class is closed.", coach_side, false ],
+                 said(words(daniel, "class_taken", data: about))
+
+    left = about.merge(learner_name: "Chloe", payer_name: "Lisa Moh")
+    assert_equal [ "Class place cancelled", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50.",
+                   coach_side, false ], said(words(daniel, "class_left", data: left.merge(late_charge_cents: 5000)))
+    assert_equal "Chloe's place in Beginners' clinic is cancelled from Wed 16 Dec on.", words(daniel, "class_left", data: left.merge(every_week: true)).body
+    assert_equal "Chloe has stopped paying monthly for Beginners' clinic. Chloe's place is kept until Thu 31 Dec.",
+                 words(daniel, "class_left", data: left.merge(every_week: true, last_day: "2026-12-31")).body
+    assert_equal "HiCoach cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. Nothing is charged.",
+                 words(daniel, "class_left", data: left.merge(account_switched_off: true)).body
+    assert_equal [ "Class cancelled", "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled: fewer than 2 students had joined by 8 pm the night before. " \
+                                      "Nobody was charged.", coach_side, false ],
+                 said(words(daniel, "class_too_few", data: about.merge(joined: 1, min_students: 2, check: "night_before")))
+    assert_equal "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled: fewer than 2 students were in it when your cancellation window closed. Nobody was charged.",
+                 words(daniel, "class_too_few", data: about.merge(joined: 1, min_students: 2, check: "window")).body
+
+    assert_equal [ "Class cancelled", "Beginners' clinic is cancelled on Wed 16 Dec, 8:00 am.", family, false ],
+                 said(words(marcus, "class_cancelled", data: about.merge(starts_at: [ "2026-12-16T08:00:00+08:00" ], every_week: false)))
+    assert_equal "Beginners' clinic is cancelled from Wed 16 Dec on.",
+                 words(marcus, "class_cancelled", data: about.merge(starts_at: [ "2026-12-16T08:00:00+08:00", "2026-12-23T08:00:00+08:00" ], every_week: true)).body
+    assert_equal [ "Class place cancelled late", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am was cancelled after free cancellation ended, " \
+                                                 "so you pay S$50 for it. If someone else takes it, you pay nothing.", family, false ],
+                 said(words(lisa, "class_late_charge", data: about.merge(place_id: place.id, learner_name: "Chloe", amount_cents: 5000)))
+    assert_equal [ "Class place taken", "Someone else took Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am, so you pay nothing for it.", "/my/home", false ],
+                 said(words(lisa, "class_place_taken", data: about.merge(place_id: place.id, learner_name: "Chloe")))
+    assert_equal [ "Waiting list closed", "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled, so its waiting list has ended.", "/my/home", false ],
+                 said(words(lisa, "class_wait_ended", data: about.merge(every_week: false, learner_names: [ "Chloe" ])))
+
+    assert_nil words(marcus, "class_weather_stopped", data: about.merge(place_id: place.id)), "weather didn't stop it, nothing to push"
+    group_class.update!(weather_stopped_at: t("2026-12-16 08:20"), weather_played_minutes: 30)
+    message = words(marcus, "class_weather_stopped", data: about.merge(place_id: place.id))
+    assert_equal [ "Weather stopped your class", family, false ], [ message.title, message.address, message.alarm ]
+    assert_equal "Beginners' clinic on Wed 16 Dec: #{GroupClasses::WeatherStop.student_line(group_class, [ place ])}", message.body
+  end
+
+  test "money: the price email's words, a payment disputed, a withdrawal, a distance charge, packages and credit" do
+    travel_to now
+    assert_equal [ "Daniel's price for tennis is going up", "Chloe's weekly lesson on Saturdays at 11:00 am goes up from S$80 an hour to S$90 an hour from Sat 2 Jan. " \
+                                                            "If you don't want the new price, you can cancel your weekly lessons free. Only a lesson already " \
+                                                            "inside Daniel's cancellation window is still charged.", "/my/lessons", false ],
+                 said(words(lisa, "price_rise", series: saturdays, data: { rate_cents: 9000, previous_rate_cents: 8000, starts_on: "2027-01-02" }))
+    assert_equal [ "Daniel's price for tennis is going down", "Chloe's weekly lesson on Saturdays at 11:00 am goes down to S$70 an hour from the next lesson.",
+                   "/my/lessons", false ], said(words(lisa, "price_drop", series: saturdays, data: { rate_cents: 7000, previous_rate_cents: 8000 }))
+    assert_equal [ "Daniel's price rise for tennis is off", "The rise to S$90 an hour we told you about is off. Chloe's weekly lesson on Saturdays at 11:00 am " \
+                                                            "stays at S$80 an hour.", "/my/lessons", false ],
+                 said(words(lisa, "price_rise_cancelled", series: saturdays, data: { rate_cents: 8000, cancelled_rate_cents: 9000 }))
+    assert_equal [ "Daniel's rate for tennis has gone up", "Daniel's rate for tennis is now S$90 an hour for new bookings. It was S$80 an hour. Daniel has kept " \
+                                                           "Chloe's weekly lesson on Saturdays at 11:00 am at S$80 an hour.", "/my/lessons", false ],
+                 said(words(lisa, "price_rise_kept", series: saturdays, data: { rate_cents: 8000, new_booking_rate_cents: 9000, previous_new_booking_rate_cents: 8000 }))
+    assert_equal "Daniel's rate for tennis is now S$90 an hour for new bookings. It was S$80 an hour. Lessons you've already booked or asked for keep their price.",
+                 words(marcus, "rate_rise_for_new_bookings", data: { sport_id: sports(:tennis).id, rate_cents: 9000, previous_rate_cents: 8000,
+                                                                     lessons: [ { lesson_id: today.id, starts_at: today.starts_at.iso8601, rate_cents: 8000 } ] }).body
+
+    taken = { starts_at: "2026-12-12T09:00:00+08:00", amount_cents: 8000, student_name: "Marcus Tan" }
+    assert_equal [ "Payment for Sat 12 Dec disputed", "Marcus disputed this payment and the bank took it back. S$80 is off your wallet, and goes back if the dispute is won.",
+                   "/lessons/#{today.id}", false ], said(words(daniel, "lesson_charge_disputed", lesson: today, data: taken))
+    assert_equal [ "Payment for Sat 12 Dec back", "Marcus disputed this payment and the bank gave it back. S$80 is back in your wallet.", "/wallet", false ],
+                 said(words(daniel, "lesson_dispute_returned", data: taken))
+    paid = { amount_cents: 123_450, bank_account: "DBS account ending 1234" }
+    assert_equal [ "Withdrawal paid", "S$1,234.50 was paid to your DBS account ending 1234.", "/wallet", false ], said(words(daniel, "payout_paid", data: paid))
+    assert_equal [ "Withdrawal not paid", "S$1,234.50 to your DBS account ending 1234 couldn't be paid: check your bank account, and HiCoach will send it again.",
+                   "/wallet", false ], said(words(daniel, "payout_failed", data: paid))
+    assert_equal [ "Distance charge changed", "Daniel changed the place of your lesson on Sat 12 Dec, 9:00 am and 2 later lessons, so the distance charge is now " \
+                                              "S$10 a lesson.", "/my/lessons/#{today.id}", false ],
+                 said(words(marcus, "distance_charge_changed", lesson: today, data: { starts_at: "2026-12-12T09:00:00+08:00", lessons: 3, old_cents: 0, new_cents: 1000,
+                                                                                    coach_name: "Daniel Reyes" }))
+    assert_equal "Daniel changed the place of your lesson on Sat 12 Dec, 9:00 am, so there is no distance charge now. It was S$10.",
+                 words(marcus, "distance_charge_changed", lesson: today, data: { starts_at: "2026-12-12T09:00:00+08:00", lessons: 1, old_cents: 1000, new_cents: 0,
+                                                                               coach_name: "Daniel Reyes" }).body
+
+    package = { purchase_id: "p1", coach_name: "Daniel Reyes", hours: 10, sport_name: "Tennis" }
+    assert_equal [ "Package bought", "Lisa bought 10 hours of tennis for S$760.", "/wallet", false ],
+                 said(words(daniel, "package_bought", data: { payer_name: "Lisa Moh", hours: 10, sport_name: "Tennis", price_cents: 76_000, payout: 70_000 }))
+    assert_equal [ "Your package renews soon", "Your 10 hours of tennis with Daniel renews automatically for S$760 when its last hour is booked.", "/my/home", false ],
+                 said(words(lisa, "package_renews_soon", data: package.merge(price_cents: 76_000)))
+    assert_equal [ "Package renewed", "Your 10 hours of tennis with Daniel renewed: S$760 was charged to your card. It paid for 1 lesson you owed. " \
+                                      "9 h of credit is left to book with Daniel.", "/my/home", false ],
+                 said(words(lisa, "package_renewed", data: package.merge(price_cents: 76_000, paid_lessons: [ {} ], minutes_left: 540)))
+    stopped = ->(reason) { words(lisa, "package_renewal_stopped", data: package.merge(reason: reason, link_url: "https://hicoach.app/p/daniel-reyes")) }
+    assert_equal [ "Your package with Daniel didn't renew", "Your 10 hours of tennis with Daniel didn't renew. Daniel has changed it. You can buy it again at the new price.",
+                   "https://hicoach.app/p/daniel-reyes", false ], said(stopped.("price_changed"))
+    assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. You have no saved card. Add a card, then buy it again.", WebAddress.url("account/card") ],
+                 [ stopped.("no_card").body, stopped.("no_card").address ]
+    assert_equal "Your 10 hours of tennis with Daniel didn't renew. #{Copy.refusal('account_stopped')}", stopped.("account_stopped").body
+    assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. Daniel doesn't offer it now.", "/my/home" ],
+                 [ stopped.("not_offered").body, stopped.("not_offered").address ]
+    assert_equal [ "Credit extended", "Your 2 h of tennis credit with Daniel now expires on 31 Mar 2027. It was 31 Jan 2027.", "/my/home", false ],
+                 said(words(lisa, "credit_extended", data: { coach_name: "Daniel Reyes", sport_name: "Tennis", minutes_left: 120, expires_on: "2027-03-31",
+                                                             previous_expires_on: "2027-01-31" }))
+  end
+
+  test "holidays and families: a coach's holiday to the families, a student's to the coach and the family, a parent joining or removed" do
+    travel_to now
+    christmas = coach_holidays(:daniel_christmas)
+    assert_equal [ "Daniel is away", "Daniel is away Thu 24 – Sun 27 Dec. Cancelled Sat 26 Dec. Nothing is charged. Lessons resume Sat 2 Jan.", "/my/lessons", false ],
+                 said(words(lisa, "coach_holiday", holiday: christmas, data: { starts_on: "2026-12-24", ends_on: "2026-12-27", resume_on: "2027-01-02",
+                                                                              skipped_dates: [ "2026-12-26" ] }))
+    assert_equal [ "Daniel's holiday is off", "Daniel removed the holiday from Thu 24 Dec. Back on Sat 26 Dec.", "/my/lessons", false ],
+                 said(words(lisa, "coach_holiday_removed", data: { coach_name: "Daniel Reyes", starts_on: "2026-12-24", ends_on: nil, back_dates: [ "2026-12-26" ],
+                                                                   cancelled_dates: [] }))
+    assert_equal [ "Daniel's holiday dates changed", "Daniel is now away Thu 24 – Thu 31 Dec. Cancelled Sat 2 Jan.", "/my/lessons", false ],
+                 said(words(lisa, "coach_holiday_changed", holiday: christmas, data: { coach_name: "Daniel Reyes", starts_on: "2026-12-24", ends_on: "2026-12-31",
+                                                                                      back_dates: [], cancelled_dates: [ "2027-01-02" ] }))
+
+    set = { starts_on: "2026-12-21", ends_on: "2026-12-27", set_by_name: "Lisa Moh", learner_names: [ "Chloe" ],
+            lessons: [ { starts_at: "2026-12-26T11:00:00+08:00", learner_name: "Chloe", charged: false } ], skipped_dates: [], classes: [] }
+    assert_equal [ "Holiday set", "Lisa set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec.", "/holiday/students-away", false ],
+                 said(words(daniel, "student_holiday_set", data: set.merge(to_coach: true)))
+    assert_equal [ "Holiday set", "Tom set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec.", "/my/account/holidays", false ],
+                 said(words(lisa, "student_holiday_set", data: set.merge(set_by_name: "Tom Moh")))
+    assert_equal "Daniel set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec. Each late cancellation comes back as credit to book with Daniel again.",
+                 words(lisa, "student_holiday_set", data: set.merge(set_by_name: "Daniel Reyes", waived: true,
+                                                                   lessons: [ set[:lessons].first.merge(charged: true) ])).body
+    assert_equal "Marcus set a holiday, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec.",
+                 words(daniel, "student_holiday_set", data: set.merge(set_by_name: "Marcus Tan", learner_names: [ "Marcus Tan" ], to_coach: true)).body
+
+    changed = { was_starts_on: "2026-12-21", was_ends_on: "2026-12-27", starts_on: "2026-12-21", ends_on: "2027-01-03", changed_by_name: "Lisa Moh",
+                learner_names: [ "Chloe" ], back_dates: [], back_classes: [], skipped_dates: [], classes: [],
+                lessons: [ { starts_at: "2027-01-02T11:00:00+08:00", learner_name: "Chloe", charged: false } ] }
+    assert_equal [ "Holiday dates changed", "Lisa changed Chloe's holiday to Mon 21 Dec – Sun 3 Jan. Cancelled Sat 2 Jan.", "/holiday/students-away", false ],
+                 said(words(daniel, "student_holiday_changed", data: changed.merge(to_coach: true)))
+    assert_equal [ "Holiday dates changed", "Daniel changed Chloe's holiday to Mon 21 Dec – Sun 3 Jan. Cancelled Sat 2 Jan.", "/my/account/holidays", false ],
+                 said(words(lisa, "student_holiday_changed", data: changed.merge(changed_by_name: "Daniel Reyes")))
+    removed = changed.merge(starts_on: nil, ends_on: nil, back_dates: [ "2026-12-26" ], lessons: [])
+    assert_equal [ "Holiday removed", "Lisa removed Chloe's holiday, Mon 21 – Sun 27 Dec. Back on Sat 26 Dec.", "/holiday/students-away", false ],
+                 said(words(daniel, "student_holiday_removed", data: removed.merge(to_coach: true)))
+    assert_equal [ "Holiday removed", "Tom removed Chloe's holiday, Mon 21 – Sun 27 Dec. Back on Sat 26 Dec.", "/my/account/holidays", false ],
+                 said(words(lisa, "student_holiday_removed", data: removed.merge(changed_by_name: "Tom Moh")))
+
+    assert_equal [ "Tom joined as Chloe's parent", "Tom can now see, move and cancel Chloe's lessons.", "/my/account/children", false ],
+                 said(words(lisa, "parent_joined", data: { learner_name: "Chloe", parent_name: "Tom Moh" }))
+    assert_equal [ "Removed as a parent", "Tom removed you as a parent of Chloe. Lessons you booked stay yours.", "/my/home", false ],
+                 said(words(lisa, "parent_removed", data: { learner_name: "Chloe", parent_name: "Tom Moh" }))
   end
 
   test "a booking request says who asked for which time, and opens the coach's requests as an alarm" do

@@ -134,10 +134,11 @@ module StudentHolidays
 
     # One notification for each coach, with what the holiday changes with them; and one for a
     # parent who pays, with what it changes of theirs. For a coach's holiday, everything it changes,
-    # and whether the late charges were waived.
+    # and whether the late charges were waived. The coach's own says to_coach (the push's words, Push::Words).
     def tell(user, coach: nil, payer: nil)
       data = { starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601, set_by_name: @user.name }
       data[:waived] = @waive if @coach
+      data[:to_coach] = true if coach&.user_id == user.id
       Notify.record(user: user, kind: "student_holiday_set", data: data.merge(Set.changes(@plan, coach: coach, payer: payer)))
     end
   end

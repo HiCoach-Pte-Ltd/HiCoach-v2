@@ -77,7 +77,7 @@ module StudentHolidays
                        { "starts_at" => "2026-12-19T11:00:00+08:00", "ends_at" => "2026-12-19T12:00:00+08:00", "learner_name" => "Chloe", "charged" => false },
                        { "starts_at" => "2027-01-02T11:00:00+08:00", "ends_at" => "2027-01-02T12:00:00+08:00", "learner_name" => "Chloe", "charged" => false }
                      ],
-                     "skipped_dates" => [ "2027-01-09" ], "classes" => [] }, note.data)
+                     "skipped_dates" => [ "2027-01-09" ], "classes" => [], "to_coach" => true }, note.data)
       assert_not Notification.exists?(kind: "week_skipped")
     end
 
