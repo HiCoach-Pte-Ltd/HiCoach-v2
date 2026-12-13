@@ -149,7 +149,7 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
       get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60 }, headers: bearer(token)
     end
     assert_response :ok
-    assert_equal [ "Your Google Calendar is busy then." ], body["warnings"]
+    assert_equal [ "Your calendar is busy then." ], body["warnings"]
   end
 
   test "Lisa's iPhone busy times show as Busy for you on Daniel's booking page, in the app and on hicoach.app" do

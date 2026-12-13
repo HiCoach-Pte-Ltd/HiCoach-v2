@@ -7,8 +7,9 @@ module Cancellations
   class SeriesOutcomeLines
     # cancellations: [[Lesson, Rules::Decision, Lessons::Payment]], one per lesson, earliest first,
     # all for the same reason and payer.
-    def self.for(cancellations, coach_connected:, student_connected:)
-      new(cancellations).lines(coach_connected: coach_connected, student_connected: student_connected)
+    # google: every connected calendar is Google's (CalendarConnection.all_google?), so the line names it.
+    def self.for(cancellations, coach_connected:, student_connected:, google: true)
+      new(cancellations).lines(coach_connected: coach_connected, student_connected: student_connected, google: google)
     end
 
     def initialize(cancellations)
@@ -17,12 +18,12 @@ module Cancellations
       @reason = cancellations.first[1].reason
     end
 
-    def lines(coach_connected:, student_connected:)
+    def lines(coach_connected:, student_connected:, google: true)
       student = (@payer if student_connected)
       calendar = if @all.size == 1
-        Copy.calendar_line(coach_connected: coach_connected, students: [ student ].compact)
+        Copy.calendar_line(coach_connected: coach_connected, students: [ student ].compact, google: google)
       else
-        Copy.lessons_calendar_line(coach_connected: coach_connected, student: student)
+        Copy.lessons_calendar_line(coach_connected: coach_connected, student: student, google: google)
       end
       [ "#{count_sentence} #{money_sentence}", penalty_line, calendar ].compact.map { Copy.sentences(_1) }
     end

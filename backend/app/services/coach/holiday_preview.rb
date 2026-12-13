@@ -222,8 +222,9 @@ module Coach
 
     def what_happens
       penalty = HolidayLines::ALL_FAR if made.any? && made.none? { _1.decision.within_24_hours } && late_classes.empty?
+      payers = made.map(&:payer).uniq.select { _1.calendar_connections.exists? }
       calendar = Copy.calendar_line(coach_connected: @coach.user.calendar_connections.exists?, plural: true,
-                                    students: made.map(&:payer).uniq.select { _1.calendar_connections.exists? }.map(&:name))
+                                    students: payers.map(&:name), google: CalendarConnection.all_google?([ @coach.user, *payers ]))
       [ penalty, (calendar if made.any?), HolidayLines.blocked(@starts_on, @ends_on) ].compact
     end
 

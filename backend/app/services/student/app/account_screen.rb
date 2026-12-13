@@ -12,7 +12,7 @@ module Student
       end
 
       def call
-        { name: @user.name, children: children, holidays: holidays, google_calendar: (calendar if CalendarPage.on?),
+        { name: @user.name, children: children, holidays: holidays, google_calendar: calendar,
           whatsapp: { label: "WhatsApp", line: WhatsappNumber.display(@user.whatsapp_number) } }
       end
 
@@ -35,11 +35,15 @@ module Student
       end
 
       # Left out while Google Calendar is switched off on the server (GoogleCalendar.on?), since nothing can be
-      # connected then. api_path: the app's own screen reads it (A9, 5). web_url stays for app builds from before it.
+      # connected then, unless Apple Calendar is on, which needs no Google keys. api_path: the app's own screen
+      # reads it (A9, 5). web_url stays for app builds from before it. calendar_label: the calendar connected, or nil.
       def calendar
         page = CalendarPage.new(@user)
-        { label: "Google Calendar", state: page.state, line: page.status_line, api_path: "/api/v1/student/calendar",
-          web_url: WebAddress.url(CalendarPage::PATH.delete_prefix("/")) }
+        return unless CalendarPage.on? || page.apple_on?
+
+        label = Copy.calendar_label(CalendarConnection.of(@user)&.provider)
+        { label: "Google Calendar", state: page.apple_on? ? "connected" : page.state, line: page.apple_on? ? label : page.status_line,
+          calendar_label: label, api_path: "/api/v1/student/calendar", web_url: WebAddress.url(CalendarPage::PATH.delete_prefix("/")) }
       end
     end
   end

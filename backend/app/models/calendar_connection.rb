@@ -24,6 +24,13 @@ class CalendarConnection < ApplicationRecord
   # times the phone sends.
   scope :with_busy_times, -> { readable.or(iphone) }
 
+  # The person's calendar connection (one per person in practice), or nil.
+  def self.of(user) = user && where(user_id: user.id).order(:created_at).last
+
+  # Whether every calendar a line names is Google's (spec, slice 9's choice 12): users are the people
+  # whose calendars it names; those with none are left out.
+  def self.all_google?(users) = users.compact.filter_map { of(_1)&.provider }.all?("google")
+
   def google? = provider == "google"
   def iphone? = provider == "iphone"
 

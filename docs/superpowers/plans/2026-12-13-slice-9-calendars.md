@@ -510,3 +510,18 @@ cutover's plan.
   compared with line endings made the same and trailing spaces left out; Google's comparison is unchanged. The
   put-back notice says "Back in your Apple Calendar" for an iPhone (`data.calendar`), and older notices without it
   stay Google's.
+- Piece 2 merged 13 Dec 2026 (#388) and tried on the test site through the API: Daniel's first sync put 16
+  lessons and the confirming sync answered nothing to do; an event he deleted was put back, and his bell's newest
+  notice read 'Back in your Apple Calendar'; notes sent back with Windows line endings counted as unchanged; Lisa's
+  first sync put 3, and an event she deleted stayed deleted with no notice; Lisa with Daniel's phone id got 404, a bad
+  calendar_found 422, signed out 401, and a sync after turning off 404.
+- Piece 3, the words for an iPhone's calendar (server and hicoach.app): built 13 Dec 2026, in review.
+  `PhoneCalendars::Section` gives `GET /api/v1/coach/calendar` and `GET /api/v1/student/calendar` an `apple` part
+  (on, `on_this_iphone` when the connection's sign-in is the request's, `busy_read_at` and its line, and the words of
+  choices 3, 8, 10, 11 and 13); `calendar_label` on the coach's calendar screen, Schedule and the student's Account
+  row. `Copy.calendar_line`, `Copy.lessons_calendar_line`, the booking page's `busy_line` and the lesson link's
+  warning ("Your calendar is busy then.") name the right calendar (`CalendarConnection.all_google?`).
+  `LessonCalendarFile.offered?` leaves out a coach with Apple Calendar on. hicoach.app/account/calendar shows the
+  Apple line with Turn off (`POST /account/calendar/turn_off`, `PhoneCalendars.turn_off`). The student's Account
+  row now shows while Google Calendar is off here if Apple Calendar is on. Choices 11, 12, 14 and 16 are in the
+  spec under "Slice 9's choices". The try on the test site is not run.

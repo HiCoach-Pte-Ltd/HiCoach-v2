@@ -53,6 +53,15 @@ class CopyTest < ActiveSupport::TestCase
     assert_nil Copy.calendar_line(coach_connected: false, students: [])
   end
 
+  test "the calendar lines when an iPhone's calendar is among them say calendar" do
+    assert_equal "The lesson leaves your calendar and Priya's.", Copy.calendar_line(coach_connected: true, students: [ "Priya" ], google: false)
+    assert_equal "The lesson leaves Priya's calendar.", Copy.calendar_line(coach_connected: false, students: [ "Priya" ], google: false)
+    assert_equal "The lessons leave your students' calendars.",
+                 Copy.calendar_line(coach_connected: false, students: [ "Priya", "Lisa" ], plural: true, google: false)
+    assert_equal "The lessons leave your calendar.", Copy.lessons_calendar_line(coach_connected: true, student: nil, google: false)
+    assert_equal [ "Your Google Calendar is busy then.", "Your calendar is busy then." ], [ true, false ].map { Copy.calendar_busy(google: _1) }
+  end
+
   test "the calendar line for several lessons" do
     assert_equal "The lessons leave your Google Calendar and your students'.", Copy.calendar_line(coach_connected: true, students: [ "Priya" ], plural: true)
     assert_equal "The lessons leave your Google Calendar.", Copy.calendar_line(coach_connected: true, students: [], plural: true)

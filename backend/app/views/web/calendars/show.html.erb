@@ -27,6 +27,13 @@
         <p><%= @page.disconnect_line %></p>
         <button type="submit" class="web-button web-button-secondary"><%= @page.disconnect_label %></button>
       <% end %>
+    <% elsif @page.shown == "apple" %>
+      <%# Apple Calendar is on, on the person's iPhone (slice 9's choice 16): turned off here as in the app. %>
+      <%= form_with url: Student::CalendarPage::TURN_OFF_PATH, method: :post, class: "web-box", aria: { labelledby: "calendar-state" } do %>
+        <h2 class="web-box-title web-calendar-state" id="calendar-state"><%= icon(:check) %><span><%= @page.iphone_title %></span></h2>
+        <p><%= @page.iphone_line %></p>
+        <button type="submit" class="web-button web-button-secondary" aria-describedby="calendar-state"><%= @page.turn_off_label %></button>
+      <% end %>
     <% elsif @page.shown == "off" %>
       <%# Switched off on this site (the test site has no Google keys): said plainly, with the way on. %>
       <div class="web-empty web-calendar-off">

@@ -47,7 +47,7 @@ module LessonLinks
       warnings = []
       refusal = refusal_or_skipped_weeks(warnings)
       warnings << stops_line(skipped: warnings.size) if refusal.nil? && ends_on
-      warnings.unshift(Copy.refusal("calendar_busy")) if calendar_busy?
+      warnings.unshift(Copy.calendar_busy(google: CalendarConnection.all_google?([ @coach.user ]))) if calendar_busy?
       warnings.unshift(Copy.refusal("outside_hours")) if outside_hours?
       { refusal: refusal, warnings: warnings, price: Copy.money(@form.price_cents + @quote.cents),
         price_line: Copy.surcharge_form_line(@quote, student_picks: @student_picks),

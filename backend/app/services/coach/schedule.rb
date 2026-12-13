@@ -34,6 +34,7 @@ module Coach
         holidays: holidays,
         busy: busy,
         calendar_connected: calendar_connected?,
+        calendar_label: Copy.calendar_label(calendar&.provider),
         requests_waiting: Requests.waiting_count(@coach)
       }
     end
@@ -63,10 +64,13 @@ module Coach
             .map { { starts_at: LessonCard.iso(_1.starts_at), ends_at: LessonCard.iso(_1.ends_at) } }
     end
 
-    def calendar_connected?
-      return @calendar_connected if defined?(@calendar_connected)
+    def calendar_connected? = calendar.present?
 
-      @calendar_connected = @coach.user.calendar_connections.exists?
+    # The coach's calendar connection, Google's or an iPhone's, read once.
+    def calendar
+      return @calendar if defined?(@calendar)
+
+      @calendar = CalendarConnection.of(@coach.user)
     end
   end
 end

@@ -111,7 +111,6 @@ module Copy
     "class_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then join.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
-    "calendar_busy" => "Your Google Calendar is busy then.",
     "text_too_long" => "Keep the title to 60 characters, the place to 120 and each note to 300.",
     # Editing a lesson's details
     "not_editable" => "That lesson can't be changed: it has ended, or it isn't booked.",
@@ -555,32 +554,46 @@ module Copy
     "Hi #{first_name}, it has rained near #{place} in the last hour. How does the court look? "       "Is our #{time(starts_at)} lesson still on?"
   end
 
-  # The line saying which Google Calendars the lesson leaves, or nil when nobody has connected one.
-  # students: the first names of the students whose calendars are connected.
-  def self.calendar_line(coach_connected:, students:, plural: false)
-    plural ? plural_calendar_line(coach_connected, students.any?) : single_calendar_line(coach_connected, students.first)
+  # What a line calls a person's calendar (spec, slice 9's choice 12): "Google Calendar" when every
+  # calendar the line names is Google's, "calendar" when one of them is an iPhone's.
+  def self.calendar_name(google) = google ? "Google Calendar" : "calendar"
+
+  # The Account row's line and the coach's Schedule label, from the connection's provider; nil for none.
+  CALENDAR_LABELS = { "google" => "Google Calendar connected", "iphone" => "Apple Calendar connected" }.freeze
+  def self.calendar_label(provider) = CALENDAR_LABELS[provider]
+
+  # The warning on New lesson when the coach's calendar is busy then.
+  def self.calendar_busy(google:) = "Your #{calendar_name(google)} is busy then."
+
+  # The line saying which calendars the lesson leaves, or nil when nobody has connected one.
+  # students: the first names of the students whose calendars are connected. google: every calendar
+  # named is Google's (CalendarConnection.all_google?).
+  def self.calendar_line(coach_connected:, students:, plural: false, google: true)
+    name = calendar_name(google)
+    plural ? plural_calendar_line(coach_connected, students.any?, name) : single_calendar_line(coach_connected, students.first, name)
   end
 
   # The line for one student's lessons leaving the calendars (a series cancelled from a lesson on), or
   # nil when nobody has connected one. student: the student's first name when connected, else nil.
-  def self.lessons_calendar_line(coach_connected:, student:)
-    if coach_connected && student then "The lessons leave your Google Calendar and #{student}'s."
-    elsif coach_connected then "The lessons leave your Google Calendar."
-    elsif student then "The lessons leave #{student}'s Google Calendar."
+  def self.lessons_calendar_line(coach_connected:, student:, google: true)
+    name = calendar_name(google)
+    if coach_connected && student then "The lessons leave your #{name} and #{student}'s."
+    elsif coach_connected then "The lessons leave your #{name}."
+    elsif student then "The lessons leave #{student}'s #{name}."
     end
   end
 
-  def self.single_calendar_line(coach_connected, student)
-    if coach_connected && student then "The lesson leaves your Google Calendar and #{student}'s."
-    elsif coach_connected then "The lesson leaves your Google Calendar."
-    elsif student then "The lesson leaves #{student}'s Google Calendar."
+  def self.single_calendar_line(coach_connected, student, name)
+    if coach_connected && student then "The lesson leaves your #{name} and #{student}'s."
+    elsif coach_connected then "The lesson leaves your #{name}."
+    elsif student then "The lesson leaves #{student}'s #{name}."
     end
   end
 
-  def self.plural_calendar_line(coach_connected, students)
-    if coach_connected && students then "The lessons leave your Google Calendar and your students'."
-    elsif coach_connected then "The lessons leave your Google Calendar."
-    elsif students then "The lessons leave your students' Google Calendars."
+  def self.plural_calendar_line(coach_connected, students, name)
+    if coach_connected && students then "The lessons leave your #{name} and your students'."
+    elsif coach_connected then "The lessons leave your #{name}."
+    elsif students then "The lessons leave your students' #{name}s."
     end
   end
 

@@ -3,8 +3,9 @@ module Cancellations
   # the penalty point, and the calendar line. Wording is approved in the slice 2 plan
   # ("Wording changes" and "Undrawn copy"); the app shows the lines as given.
   class OutcomeLines
-    def self.for(lesson:, decision:, payment:, coach_connected:, student_connected:)
-      new(lesson, decision, payment).lines(coach_connected: coach_connected, student_connected: student_connected)
+    # google: every connected calendar is Google's (CalendarConnection.all_google?), so the line names it.
+    def self.for(lesson:, decision:, payment:, coach_connected:, student_connected:, google: true)
+      new(lesson, decision, payment).lines(coach_connected: coach_connected, student_connected: student_connected, google: google)
     end
 
     def initialize(lesson, decision, payment)
@@ -14,9 +15,9 @@ module Cancellations
       @payer = payment.payer_first_name
     end
 
-    def lines(coach_connected:, student_connected:)
+    def lines(coach_connected:, student_connected:, google: true)
       [ money_line, penalty_line,
-        Copy.calendar_line(coach_connected: coach_connected, students: student_connected ? [ @payer ] : []) ].compact
+        Copy.calendar_line(coach_connected: coach_connected, students: student_connected ? [ @payer ] : [], google: google) ].compact
         .map { Copy.sentences(_1) }
     end
 

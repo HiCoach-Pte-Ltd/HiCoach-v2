@@ -301,5 +301,6 @@
     }
   ],
   "calendar_connected": true,
+  "calendar_label": "Google Calendar connected",
   "requests_waiting": 4
 }
