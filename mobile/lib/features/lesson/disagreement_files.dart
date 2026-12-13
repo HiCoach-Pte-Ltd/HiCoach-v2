@@ -35,11 +35,16 @@ class AddFilesField extends ConsumerStatefulWidget {
     required this.title,
     required this.enabled,
     required this.onChanged,
+    this.uploadPath,
   });
 
   final String lessonId;
   final AddFilesForm form;
   final String title;
+
+  /// Where upload links are asked for; null for the coach's endpoint. The
+  /// student's API names its own (`files_api_path`).
+  final String? uploadPath;
 
   /// Off while the form itself is being sent.
   final bool enabled;
@@ -110,7 +115,7 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
         return;
       }
       final ticket = await api.post(
-        disagreementFilesPath(widget.lessonId),
+        widget.uploadPath ?? disagreementFilesPath(widget.lessonId),
         body: {
           'name': name,
           'content_type': contentType,
@@ -223,11 +228,16 @@ class SentFileLink extends ConsumerStatefulWidget {
     required this.lessonId,
     required this.id,
     required this.label,
+    this.apiPath,
   });
 
   final String lessonId;
   final String id;
   final String label;
+
+  /// Where the link is asked for; null for the coach's endpoint. The
+  /// student's API names it on each file.
+  final String? apiPath;
 
   @override
   ConsumerState<SentFileLink> createState() => _SentFileLinkState();
@@ -244,7 +254,10 @@ class _SentFileLinkState extends ConsumerState<SentFileLink> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .get('${disagreementFilesPath(widget.lessonId)}/${widget.id}');
+          .get(
+            widget.apiPath ??
+                '${disagreementFilesPath(widget.lessonId)}/${widget.id}',
+          );
       if (!await sharing.open(Uri.parse(jsonString(json, 'url')))) {
         error = "That file couldn't be opened.";
       }

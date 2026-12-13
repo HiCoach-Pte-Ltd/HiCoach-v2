@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import '../lesson/lesson_details.dart' show DisagreeForm, DisagreementInfo;
 
 // What GET /api/v1/student/... answers (docs/api/README.md). Every sentence is
 // written by the backend and shown as it is.
@@ -236,6 +237,18 @@ class StudentLesson {
       takeBackNoShow = switch (jsonOptMap(j, 'take_back_no_show')) {
         final r? => jsonString(r, 'label'),
         null => null,
+      },
+      disagreement = switch (jsonOptMap(j, 'disagreement')) {
+        final d? => DisagreementInfo.fromJson(d),
+        null => null,
+      },
+      reportDisagreement = switch (jsonOptMap(j, 'report_disagreement')) {
+        final r? => jsonString(r, 'label'),
+        null => null,
+      },
+      addDisagreementFiles = switch (jsonOptMap(j, 'add_disagreement_files')) {
+        final r? => jsonString(r, 'label'),
+        null => null,
       };
 
   /// A change's answer: `{"notice", "lesson"}`.
@@ -258,6 +271,9 @@ class StudentLesson {
         'report_weather': null,
         'report_no_show': null,
         'take_back_no_show': null,
+        'disagreement': null,
+        'report_disagreement': null,
+        'add_disagreement_files': null,
       }, notice: notice);
 
   /// Taking a weekly request back answers `{"notice", "weekly_request"}`.
@@ -302,6 +318,19 @@ class StudentLesson {
   /// "Daniel is here now" ("Daniel did come" after the end), while a no-show
   /// report waits for the coach; it takes the report back at once.
   final String? takeBackNoShow;
+
+  /// What each side wrote about the lesson, with their files and HiCoach's
+  /// decision last; null until someone writes.
+  final DisagreementInfo? disagreement;
+
+  /// "Report", or "Send your side" once the coach wrote first, while the
+  /// family can write; it opens the screen at its `api_path`
+  /// (`disagreementPath`).
+  final String? reportDisagreement;
+
+  /// "Add photos or PDFs", while the family can add files to what it sent;
+  /// it opens the same screen.
+  final String? addDisagreementFiles;
 }
 
 /// A report on a lesson, read before it is sent (`GET .../no_show`, and
@@ -309,15 +338,24 @@ class StudentLesson {
 /// question, what follows from it, the button and the way back.
 class LessonReportScreen {
   LessonReportScreen.fromJson(Map<String, dynamic> j)
-    : when = jsonString(j, 'when'),
-      about = jsonString(j, 'about'),
-      who = jsonString(j, 'who'),
-      coachName = jsonString(jsonMap(j, 'coach'), 'name'),
-      coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
-      title = jsonString(j, 'title'),
-      introLines = jsonStrings(j, 'intro_lines'),
-      button = jsonString(j, 'button'),
-      backLabel = jsonString(j, 'back_label');
+    : this._(
+        j,
+        title: jsonString(j, 'title'),
+        introLines: jsonStrings(j, 'intro_lines'),
+        button: jsonString(j, 'button'),
+      );
+
+  LessonReportScreen._(
+    Map<String, dynamic> j, {
+    required this.title,
+    required this.introLines,
+    required this.button,
+  }) : when = jsonString(j, 'when'),
+       about = jsonString(j, 'about'),
+       who = jsonString(j, 'who'),
+       coachName = jsonString(jsonMap(j, 'coach'), 'name'),
+       coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
+       backLabel = jsonString(j, 'back_label');
 
   /// "Today, 11:00 am".
   final String when;
@@ -334,11 +372,50 @@ class LessonReportScreen {
   final String title;
   final List<String> introLines;
 
-  /// "Yes, report it".
-  final String button;
+  /// "Yes, report it"; null when nothing can be sent from the screen.
+  final String? button;
 
   /// "Back to the lesson".
   final String backLabel;
+}
+
+/// GET /api/v1/student/lessons/:id/disagreement: hicoach.app's Report page
+/// and its page for adding files in one, with the top of the lesson's. Its
+/// two parts are shaped as the coach's lesson details has them: [disagree]
+/// while the family can write, [disagreement] once anyone has written. The
+/// heading is the form's title, else the disagreement's.
+class DisagreementScreen extends LessonReportScreen {
+  factory DisagreementScreen.fromJson(Map<String, dynamic> j) =>
+      DisagreementScreen._(
+        j,
+        switch (jsonOptMap(j, 'disagree')) {
+          final f? => DisagreeForm.fromJson(f),
+          null => null,
+        },
+        switch (jsonOptMap(j, 'disagreement')) {
+          final d? => DisagreementInfo.fromJson(d),
+          null => null,
+        },
+      );
+
+  DisagreementScreen._(super.j, this.disagree, this.disagreement)
+    : filesPath = jsonString(j, 'files_api_path'),
+      super._(
+        title: disagree?.title ?? disagreement?.title ?? '',
+        // The form's lines go under the coach's words, when he wrote first.
+        introLines: const [],
+        button: jsonOptString(j, 'button'),
+      );
+
+  /// The form, while the family can write: "Report a problem with this
+  /// lesson", or "Your side" when the coach wrote first.
+  final DisagreeForm? disagree;
+
+  /// What each side wrote, with `add_files` while files can still be added.
+  final DisagreementInfo? disagreement;
+
+  /// Where upload links are asked for.
+  final String filesPath;
 }
 
 /// GET /api/v1/student/lessons/:id/weather: hicoach.app's "Report weather"

@@ -76,7 +76,8 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
 10. **A10, when something goes wrong.** Weather, "My coach didn't show up", and Disagree with its
     photos and PDFs. Three pairs, each a server piece then its screen: (1) weather, (2) "My coach
     didn't show up", (3) Disagree with photos and PDFs. (1)'s server built 12 Dec 2026, its screen 13 Dec 2026;
-    (2)'s server built 13 Dec 2026, its screen 13 Dec 2026; (3)'s server built 13 Dec 2026.
+    (2)'s server built 13 Dec 2026, its screen 13 Dec 2026; (3)'s server built 13 Dec 2026, its screen
+    13 Dec 2026.
 
 Then piece 7 of slice 7, links that open the app.
 
@@ -498,3 +499,32 @@ goes back to Joshua, with the website's page as the way out.
   coaches, files not sent or of another lesson, each refusal, decided, no bucket, Tom writing, Daniel's coach API
   and the admin page showing Lisa's words and files, 404s and 401. Not tried on the test site yet. Choices are in
   the spec under "A student's report (disagreement) in the app's API".
+- 13 Dec 2026: A10, 3 Report (Disagree) with photos and PDFs: the server tried on the test site 13 Dec through the
+  app's API as Lisa and Daniel, with words only, as the test site has no file storage yet (see the roadmap's
+  Slice 7 row).
+- 13 Dec 2026: A10, 3 Report (Disagree) with photos and PDFs: the screen done. The lesson's page reads
+  `disagreement`, `report_disagreement` and `add_disagreement_files`. While nothing is written,
+  `report_disagreement` is an action tile after "My coach didn't show up" (the coach app's flag); once anyone has
+  written, the lesson shows the coach's lesson's box (`DisagreementBox`, taken out of `DisagreementSection`, which
+  the coach's lesson still uses unchanged) under the lesson's lines, with "Send your side" as a green button and
+  "Add photos or PDFs" as an outlined one under it. All three open the app's own screen
+  (`/my/lessons/:id/disagreement`, `StudentDisagreementScreen`, reading `disagreementScreenProvider`), laid out by
+  `StudentReportPage` on the `DisagreementScreen` model (a `LessonReportScreen` whose button can be null). The
+  coach's widgets are reused, not copied: `AddFilesField` takes the student's `files_api_path` and `SentFileLink`
+  each file's `api_path` (both optional, so the coach's calls and tests are unchanged), and the message files
+  carry `apiPath` when the API sends one. Files upload as they are picked; sending posts `{text, file_ids}` and
+  adding later puts `{file_ids}`, both through the lesson's own `change` (which gained `put`), so the lesson shows
+  the server's notice and what was written at once. Refusals: `disagree_text` under the field, the files' codes
+  under the files, `cant_disagree` (on opening, sending, or a retry) and `cant_add_files` as the server's sentence
+  with the way back and the lesson read again, anything else above "Send" with the words kept. `StudentReportPage`
+  now builds all its content at once (a `SingleChildScrollView`), so the refusal under the field can be scrolled
+  to with large text; it takes the closing code as a parameter (`not_reportable` stays the default). The lesson
+  page's "Answer on hicoach.app for now." for a lesson opened from "Waiting for you" is gone, with its
+  `fromWaiting` flag. Widget tests (`student_disagreement_test.dart`, 35): the examples, the tile only when given,
+  Daniel first, written, decided, opening a file on the lesson and the screen, the screen before and after writing
+  and decided, writing with and without a PDF (the upload link, the bucket without the sign-in token, then the
+  POST body), a failed upload, Send waiting for an upload, adding files with a PUT, a double tap, `cant_disagree`
+  on sending and opening, `disagree_text`, `file_type`, `file_count`, `media_missing`, `media_unavailable` on
+  sending and on an upload link, loading with "Try again", 404 for GET and POST, 401, Semantics, reduce motion and
+  200% text at 390x844 for the screen and the lesson. The coach's disagreement tests are unchanged and pass.
+  Widget tests only; not tried on the test site yet. Choices are in the spec under "The app's Report screen".

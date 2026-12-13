@@ -1,0 +1,226 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../core/api/api_error.dart';
+import '../../core/widgets/hc_text_field.dart';
+import '../lesson/disagreement.dart' show DisagreementBox;
+import '../lesson/disagreement_files.dart';
+import 'student_models.dart';
+import 'student_page.dart';
+import 'student_providers.dart';
+import 'student_report_page.dart';
+
+/// Reporting a problem with lesson [id] (spec, "A student's report
+/// (disagreement) in the app's API"), from the lesson's "Report", "Send your
+/// side" or "Add photos or PDFs": the coach's words and files first when he
+/// wrote first, then the form while the family can write, or what the family
+/// wrote with more files to add until HiCoach decides. Files go to the
+/// bucket as they are picked, as on the coach's form; Send names those that
+/// arrived. Every word but the file buttons' is the API's. Once sent, the
+/// lesson's page shows the API's notice and what was written.
+class StudentDisagreementScreen extends ConsumerStatefulWidget {
+  const StudentDisagreementScreen({super.key, required this.id});
+
+  final String id;
+
+  @override
+  ConsumerState<StudentDisagreementScreen> createState() =>
+      _StudentDisagreementScreenState();
+}
+
+/// Refusals said beside the files rather than above the button.
+const _aboutFiles = {'file_type', 'file_count', 'file_size', 'media_missing'};
+
+class _StudentDisagreementScreenState
+    extends ConsumerState<StudentDisagreementScreen> {
+  final _text = TextEditingController();
+
+  /// The files that arrived in the bucket, to name when sending.
+  List<ArrivedFile> _files = const [];
+  bool _uploading = false;
+
+  /// The words or files are on their way: every button is off until they
+  /// land, so a double tap sends once.
+  bool _sending = false;
+
+  /// A refusal of the words, under the field.
+  String? _textError;
+
+  /// A refusal of the files, under them.
+  String? _filesError;
+
+  /// Any other failure, above the button, where what was typed stays.
+  String? _refusal;
+
+  /// The server's sentence once nothing more can be sent (also a second
+  /// send after one whose answer was lost).
+  String? _closed;
+
+  final _textKey = GlobalKey();
+  final _filesKey = GlobalKey();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  void _leave() => leaveReport(context, widget.id);
+
+  /// The words, with the files that arrived.
+  Future<void> _write() => _send(
+    'disagreement',
+    body: {
+      'text': _text.text.trim(),
+      if (_files.isNotEmpty) 'file_ids': [for (final f in _files) f.id],
+    },
+  );
+
+  /// More files for the words already sent.
+  Future<void> _addFiles() => _send(
+    'disagreement/files',
+    put: true,
+    body: {
+      'file_ids': [for (final f in _files) f.id],
+    },
+  );
+
+  Future<void> _send(
+    String path, {
+    required Map<String, dynamic> body,
+    bool put = false,
+  }) async {
+    if (_sending) return;
+    setState(() {
+      _sending = true;
+      _textError = null;
+      _filesError = null;
+      _refusal = null;
+    });
+    try {
+      await ref
+          .read(studentLessonProvider(widget.id).notifier)
+          .change(path, body: body, put: put);
+      if (mounted) _leave();
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 404) {
+        return leaveGoneLesson(context, e.message);
+      }
+      final code = e is ApiError ? e.code : '';
+      final message = refusalMessage(e);
+      final closed = code == 'cant_disagree' || code == 'cant_add_files';
+      setState(() {
+        _sending = false;
+        if (closed) {
+          _closed = message;
+        } else if (code == 'disagree_text') {
+          _textError = message;
+        } else if (_aboutFiles.contains(code)) {
+          _filesError = message;
+        } else {
+          _refusal = message;
+        }
+      });
+      if (closed) return refreshReportedLesson(ref, widget.id);
+      if (code == 'disagree_text') _show(_textKey);
+      if (_aboutFiles.contains(code)) _show(_filesKey);
+    }
+  }
+
+  /// Brings a refusal beside the field or the files into view, at once with
+  /// reduced motion.
+  void _show(GlobalKey key) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = key.currentContext;
+      if (target == null || !target.mounted) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.3,
+        duration: still ? Duration.zero : const Duration(milliseconds: 250),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = disagreementScreenProvider(widget.id);
+    listenToReport(ref, context, provider, widget.id, closedCode: _cantSend);
+    return StudentReportPage<DisagreementScreen>(
+      state: ref.watch(provider),
+      closedCode: _cantSend,
+      closed: _closed,
+      sending: _sending,
+      refusal: _refusal,
+      onBack: _leave,
+      onRetry: () => ref.invalidate(provider),
+      onSend: (screen) {
+        if (_sending || _uploading) return null;
+        if (screen.disagree != null) return _write;
+        if (screen.disagreement?.addFiles != null && _files.isNotEmpty) {
+          return _addFiles;
+        }
+        return null;
+      },
+      below: _below,
+    );
+  }
+
+  List<Widget> _below(DisagreementScreen screen) {
+    final form = screen.disagree;
+    final written = screen.disagreement;
+    final files = form != null ? form.files : written?.addFiles;
+    return [
+      if (written != null)
+        DisagreementBox(
+          lessonId: widget.id,
+          disagreement: written,
+          // The coach wrote first and waits for the family's side.
+          asked: form != null,
+          // The band already says "Disagreement" when there is no form.
+          titled: form != null,
+        ),
+      if (form != null) ...[
+        for (final line in form.lines)
+          Text(
+            line,
+            style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
+          ),
+        KeyedSubtree(
+          key: _textKey,
+          child: HcTextField(
+            label: form.field,
+            controller: _text,
+            maxLength: form.maxLength,
+            maxLines: 6,
+            enabled: !_sending,
+            errorText: _textError,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+        ),
+      ],
+      if (files != null)
+        AddFilesField(
+          lessonId: widget.id,
+          form: files,
+          title: files.label,
+          uploadPath: screen.filesPath,
+          enabled: !_sending,
+          onChanged: (arrived, {required uploading}) => setState(() {
+            _files = arrived;
+            _uploading = uploading;
+            _filesError = null;
+          }),
+        ),
+      if (_filesError case final error?)
+        KeyedSubtree(key: _filesKey, child: StudentRefusal(error)),
+    ];
+  }
+}
+
+/// The code the screen and sending are refused with once nothing can be
+/// written: the 48 hours are over, it was sent already, or HiCoach decided.
+const _cantSend = 'cant_disagree';

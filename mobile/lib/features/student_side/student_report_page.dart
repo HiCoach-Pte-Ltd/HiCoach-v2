@@ -32,24 +32,29 @@ void refreshReportedLesson(WidgetRef ref, String id) => ref
   ..invalidate(studentHomeProvider)
   ..invalidate(comingUpProvider);
 
+/// The code a report screen is refused with once it can't be sent any more.
+const notReportable = 'not_reportable';
+
 /// Reading report [screen] of lesson [id]: a lesson gone goes back to
-/// Lessons, and one that can't be reported any more is read again. Called
-/// from `build`.
+/// Lessons, and one that can't be reported any more ([closedCode]) is read
+/// again. Called from `build`.
 void listenToReport(
   WidgetRef ref,
   BuildContext context,
   ProviderListenable<AsyncValue<Object?>> screen,
-  String id,
-) => ref.listen(screen, (_, next) {
+  String id, {
+  String closedCode = notReportable,
+}) => ref.listen(screen, (_, next) {
   switch (next.error) {
     case ApiError(status: 404, :final message):
       leaveGoneLesson(context, message);
-    case ApiError(code: 'not_reportable'):
+    case ApiError(:final code) when code == closedCode:
       refreshReportedLesson(ref, id);
   }
 });
 
-/// A report on a lesson (weather, a no-show), read from [state]: the dark band
+/// A report on a lesson (weather, a no-show, a disagreement), read from
+/// [state]: the dark band
 /// with Back, the question, the lesson's time, the coach and whose lesson it
 /// is; then the intro lines, what [below] adds, and the bottom bar with the
 /// API's button and back label. Once the report can't be made ([closed], or
@@ -66,9 +71,14 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
     required this.onSend,
     this.below,
     this.refusal,
+    this.closedCode = notReportable,
   });
 
   final AsyncValue<S> state;
+
+  /// The code the screen is refused with on opening once nothing can be
+  /// sent: `cant_disagree` for a disagreement.
+  final String closedCode;
 
   /// The API's sentence when the report was refused as no longer possible.
   final String? closed;
@@ -93,9 +103,7 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
     final error = state.error;
     final closed =
         this.closed ??
-        (error is ApiError && error.code == 'not_reportable'
-            ? error.message
-            : null);
+        (error is ApiError && error.code == closedCode ? error.message : null);
     // A re-read keeps what was shown until it lands.
     final screen = state.hasError ? null : state.value;
     return Scaffold(
@@ -114,52 +122,59 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
               context: context,
               removeTop: true,
               // The band scrolls away with the rest, so large text keeps
-              // room for what is below it.
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  // Once it can't be reported the question is gone: the same
-                  // screen whether that was said on opening or on sending.
-                  _Band(screen: closed == null ? screen : null, onBack: onBack),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      HiCoachShape.space20,
-                      HiCoachShape.space16,
-                      HiCoachShape.space20,
-                      HiCoachShape.space32,
+              // room for what is below it. Everything is built, not only
+              // what is in view, so a refusal far down (beside a field) can
+              // be scrolled to.
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Once it can't be reported the question is gone: the same
+                    // screen whether that was said on opening or on sending.
+                    _Band(
+                      screen: closed == null ? screen : null,
+                      onBack: onBack,
                     ),
-                    child: closed != null
-                        ? Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              closed,
-                              style: HiCoachText.bodyStrong.copyWith(
-                                color: c.ink,
-                              ),
-                            ),
-                          )
-                        : screen == null
-                        ? StudentNotLoaded(
-                            state: state,
-                            failed: refusalMessage(error ?? ''),
-                            onRetry: onRetry,
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: HiCoachShape.space20,
-                            children: [
-                              for (final line in screen.introLines)
-                                Text(
-                                  line,
-                                  style: HiCoachText.bodyText.copyWith(
-                                    color: c.ink,
-                                  ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        HiCoachShape.space20,
+                        HiCoachShape.space16,
+                        HiCoachShape.space20,
+                        HiCoachShape.space32,
+                      ),
+                      child: closed != null
+                          ? Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                closed,
+                                style: HiCoachText.bodyStrong.copyWith(
+                                  color: c.ink,
                                 ),
-                              ...?below?.call(screen),
-                            ],
-                          ),
-                  ),
-                ],
+                              ),
+                            )
+                          : screen == null
+                          ? StudentNotLoaded(
+                              state: state,
+                              failed: refusalMessage(error ?? ''),
+                              onRetry: onRetry,
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: HiCoachShape.space20,
+                              children: [
+                                for (final line in screen.introLines)
+                                  Text(
+                                    line,
+                                    style: HiCoachText.bodyText.copyWith(
+                                      color: c.ink,
+                                    ),
+                                  ),
+                                ...?below?.call(screen),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

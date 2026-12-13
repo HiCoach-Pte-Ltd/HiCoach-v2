@@ -15,7 +15,7 @@ import '../features/student_side/student_lesson_screen.dart';
 import '../features/student_side/student_class_screen.dart';
 import '../features/student_side/student_link_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
-import '../features/student_side/student_models.dart' show CardState;
+import '../features/student_side/student_disagreement_screen.dart';
 import '../features/student_side/student_move_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
@@ -117,6 +117,11 @@ abstract final class Routes {
 
   /// Reporting that the coach didn't show up, from the lesson's page.
   static String studentNoShow(String id) => '/my/lessons/$id/no_show';
+
+  /// Reporting a problem with a lesson (a disagreement), or adding files to
+  /// what was sent, from the lesson's page.
+  static String studentDisagreement(String id) =>
+      '/my/lessons/$id/disagreement';
 
   /// Another time for a skipped week, from its card on Lessons. Opened with
   /// `push`, as a lesson's.
@@ -471,11 +476,8 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: '/my/lessons/:id',
-        // `extra`: opened from "Waiting for you".
-        builder: (_, state) => StudentLessonScreen(
-          id: state.pathParameters['id']!,
-          fromWaiting: state.extra == CardState.waitingForYou,
-        ),
+        builder: (_, state) =>
+            StudentLessonScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/my/requests/:id',
@@ -506,6 +508,11 @@ GoRouter buildRouter({
         path: '/my/lessons/:id/no_show',
         builder: (_, state) =>
             StudentNoShowScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/my/lessons/:id/disagreement',
+        builder: (_, state) =>
+            StudentDisagreementScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/my/weeks/:id',

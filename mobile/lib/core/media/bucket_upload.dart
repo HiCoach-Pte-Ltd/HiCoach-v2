@@ -3,7 +3,7 @@ import 'package:dio/dio.dart';
 import '../models/json_fields.dart';
 
 /// An upload that didn't reach the bucket (the connection dropped, or the
-/// link ran out). [message] is for the coach.
+/// link ran out). [message] is for the person uploading.
 class UploadFailed implements Exception {
   const UploadFailed(this.message);
 
@@ -15,7 +15,7 @@ class UploadFailed implements Exception {
 
 /// Sends a file straight to the bucket through the link in [ticket]
 /// (`upload_url` and `headers`, as the API answers them). [dio] is the plain
-/// client: the link carries its own permission, so the coach's sign-in token
+/// client: the link carries its own permission, so the sign-in token
 /// is never sent there. Throws [UploadFailed].
 Future<void> sendToBucket(
   Dio dio,
