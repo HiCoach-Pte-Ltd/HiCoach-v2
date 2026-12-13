@@ -76,7 +76,7 @@ then the screens on a new branch from `main`. The order is Recommended, for Josh
 10. **A10, when something goes wrong.** Weather, "My coach didn't show up", and Disagree with its
     photos and PDFs. Three pairs, each a server piece then its screen: (1) weather, (2) "My coach
     didn't show up", (3) Disagree with photos and PDFs. (1)'s server built 12 Dec 2026, its screen 13 Dec 2026;
-    (2)'s server built 13 Dec 2026.
+    (2)'s server built 13 Dec 2026, its screen 13 Dec 2026.
 
 Then piece 7 of slice 7, links that open the app.
 
@@ -449,3 +449,25 @@ goes back to Joshua, with the website's page as the way out.
   (Lisa's lesson cancelled, the reserved hour returned, nothing on the card) and saying no ("Daniel says the
   lesson went ahead, so it is charged in full."), and Tom reporting and taking back. Not tried on the test site
   yet. Choices are in the spec under "A student's no-show report in the app's API".
+- 13 Dec 2026: A10, 2 "My coach didn't show up": the server tried on the test site 13 Dec through the app's API
+  as Lisa and Daniel, with a take-back and Daniel agreeing (see the roadmap's Slice 7 row). A cancelled lesson
+  still showing Daniel's earlier no to a weather report was found there and fixed.
+- 13 Dec 2026: A10, 2 "My coach didn't show up": the screen done. The lesson's page reads `report_no_show` and
+  `take_back_no_show`. `report_no_show`, when given, is an action tile after Report weather (the coach app's
+  `person_off`), opening the app's own screen (`/my/lessons/:id/no_show`, `StudentNoShowScreen`, reading
+  `noShowScreenProvider`); `take_back_no_show`, when given, is an outlined button under the lesson's lines that
+  posts `no_show/take_back` through the lesson's own `change`, so the notice and the lesson as it now stands
+  show at once; `not_waiting` is said there and the lesson read again. A weekly request's page never has
+  either. The screen shares the weather screen's layout: `StudentReportPage` (band, intro lines, the footer
+  with the server's button and `back_label`, the `not_reportable` sentence, loading and failed) and the
+  `LessonReportScreen` model, which `WeatherScreen` now extends; the weather screen's behaviour and tests are
+  unchanged. Reporting posts `{}` once through `change('no_show')`, and the lesson's page shows the server's
+  notice, the waiting line and the take-back button. Other failures show above the button; `not_reportable` on
+  opening or reporting shows the server's sentence with the way back and reads the lesson again; "not found"
+  goes back to Lessons. Widget tests (`student_no_show_test.dart`, 22): the tile only when given, the screen's
+  words, the POST body, back on the lesson with notice, line and take-back, a double tap for reporting and for
+  taking back, both take-back labels with the notice and the tile back, `not_waiting`, `not_reportable` on
+  opening and on sending, another failure, loading with "Try again", 404 for GET and POST, 401, Semantics, reduce
+  motion and 200% text at 390x844 for the screen and the lesson. Widget tests only; not tried on the test site
+  yet. Choices are in the spec under "The app's no-show screen". Next: A10, 3, Disagree with photos and PDFs,
+  the server.

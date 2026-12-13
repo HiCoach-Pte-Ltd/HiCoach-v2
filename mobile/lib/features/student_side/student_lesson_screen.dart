@@ -20,14 +20,15 @@ import 'student_page.dart';
 import 'student_providers.dart';
 
 /// Where a refusal is said: beside the buttons that were pressed.
-enum _At { coachRequest, ownRequest, takeBack }
+enum _At { coachRequest, ownRequest, takeBack, takeBackNoShow }
 
 /// One lesson, for whoever pays for it or is a parent of the child it is for
 /// (design/student, Lesson and Lesson-request). It offers the changes the API
 /// says are open now, in the API's words: the coach's request to move it,
-/// the family's own request, Move, Report weather, Cancel and taking a booking
-/// back, beside Message, which opens the chat with the coach. A weekly
-/// request's page is shown the same way.
+/// the family's own request, Move, Report weather, "My coach didn't show up",
+/// Cancel, taking a booking back and taking a no-show report back, beside
+/// Message, which opens the chat with the coach. A weekly request's page is
+/// shown the same way.
 class StudentLessonScreen extends ConsumerStatefulWidget {
   const StudentLessonScreen({
     super.key,
@@ -108,6 +109,11 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
     context.push(Routes.studentWeather(widget.id));
   }
 
+  void _reportNoShow() {
+    setState(() => _refusal = null);
+    context.push(Routes.studentNoShow(widget.id));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -122,6 +128,7 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
       if (lesson?.coachRequest != null) _At.coachRequest,
       if (lesson?.ownRequest != null) _At.ownRequest,
       if (lesson?.buttons.takeBack != null) _At.takeBack,
+      if (lesson?.takeBackNoShow != null) _At.takeBackNoShow,
     };
     final buttons = lesson?.buttons;
     return StudentBandPage(
@@ -147,6 +154,22 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
               for (final alert in lesson.alerts) _Alert(alert),
               for (final line in lesson.lines)
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              // Under the line that says the report waits for the coach.
+              if (lesson.takeBackNoShow case final label?)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    OutlinedButton(
+                      onPressed: _sending
+                          ? null
+                          : () =>
+                                _send('no_show/take_back', _At.takeBackNoShow),
+                      child: Text(label),
+                    ),
+                    ?refusalAt(_At.takeBackNoShow),
+                  ],
+                ),
               if (lesson.coachRequest case final request?)
                 _CoachRequestBox(
                   request,
@@ -194,6 +217,13 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
                         icon: Symbols.cloud_rounded,
                         label: label,
                         onTap: _reportWeather,
+                      ),
+                    // The coach app's no-show report has the same figure.
+                    if (lesson.reportNoShow case final label?)
+                      HcLessonAction(
+                        icon: Symbols.person_off_rounded,
+                        label: label,
+                        onTap: _reportNoShow,
                       ),
                     if (buttons.cancel case final label?)
                       HcLessonAction(
