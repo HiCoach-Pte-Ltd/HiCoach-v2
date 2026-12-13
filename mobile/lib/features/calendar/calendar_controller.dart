@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/providers.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/calendar/phone_calendar_sync.dart';
 import 'calendar_models.dart';
@@ -38,14 +39,18 @@ final appleAccessProvider = FutureProvider.autoDispose<CalendarAccess>(
   (ref) => ref.watch(phoneCalendarProvider).access(),
 );
 
-/// The iPhone's calendars the coach can tick, and the ticked ones.
+/// The iPhone's calendars the coach can tick, and the ticked ones, for the
+/// signed-in login.
 final appleTicksProvider =
-    FutureProvider.autoDispose<(List<PhoneCalendarInfo>, Set<String>)>(
-      (ref) => tickedCalendars(
+    FutureProvider.autoDispose<(List<PhoneCalendarInfo>, Set<String>)>((ref) {
+      final session = ref.watch(sessionControllerProvider);
+      return tickedCalendars(
         ref.watch(phoneCalendarProvider),
-        ref.watch(appleCalendarTicksProvider),
-      ),
-    );
+        session is SignedIn
+            ? ref.watch(appleCalendarTicksProvider)(session.user.id)
+            : null,
+      );
+    });
 
 class CalendarController extends AsyncNotifier<CalendarPage> {
   @override
@@ -54,10 +59,27 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
 
   static const _path = '/api/v1/coach/calendar';
 
+  /// Reads the screen again; a failure shows as the screen's failed state
+  /// and is thrown on.
   Future<void> _reload() async {
-    final json = await ref.read(apiClientProvider).get(_path);
-    if (!ref.mounted) return;
-    state = AsyncData(CalendarPage.fromJson(json));
+    try {
+      final json = await ref.read(apiClientProvider).get(_path);
+      if (!ref.mounted) return;
+      state = AsyncData(CalendarPage.fromJson(json));
+    } catch (e, stack) {
+      if (ref.mounted) state = AsyncError(e, stack);
+      rethrow;
+    }
+  }
+
+  /// Runs [step], then reads the screen again whatever happened, so it shows
+  /// what the server now says.
+  Future<void> _thenReload(Future<void> Function() step) async {
+    try {
+      await step();
+    } finally {
+      await _reload();
+    }
   }
 
   /// Google's page where the coach allows HiCoach. The phone app says so, to
@@ -92,14 +114,15 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
 
   /// Turns Apple Calendar on, on this iPhone ([PhoneCalendarSync.turnOn]),
   /// [replace] taking it over from Google Calendar or another iPhone.
-  Future<void> useApple({required bool replace}) async {
-    await ref.read(phoneCalendarSyncProvider).turnOn(replace: replace);
-    await _reload();
-  }
+  Future<void> useApple({required bool replace}) => _thenReload(
+    () => ref.read(phoneCalendarSyncProvider).turnOn(replace: replace),
+  );
 
   /// Turns Apple Calendar off and takes the HiCoach calendar off this iPhone.
-  Future<void> turnOffApple() async {
-    await ref.read(phoneCalendarSyncProvider).turnOff();
-    await _reload();
-  }
+  Future<void> turnOffApple() =>
+      _thenReload(() => ref.read(phoneCalendarSyncProvider).turnOff());
+
+  /// Keeps the coach's ticks and sends their busy times at once.
+  Future<void> chooseApple(Set<String> ids) =>
+      _thenReload(() => ref.read(phoneCalendarSyncProvider).choose(ids));
 }

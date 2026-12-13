@@ -87,10 +87,20 @@ class _Server {
     };
   }
 
-  ResponseBody reply(RequestOptions o) {
+  /// The signed-in login's id.
+  String login = 'u1';
+
+  /// While set, `POST /api/v1/calendar/phone/sync` waits for it (a run in
+  /// flight), then answers [syncAnswer].
+  Completer<void>? syncHold;
+  Map<String, dynamic>? syncAnswer;
+
+  Future<ResponseBody> reply(RequestOptions o) async {
     switch ((o.method, o.path)) {
       case (_, '/api/v1/me'):
-        return jsonReply(200, {'user': userJson()});
+        return jsonReply(200, {
+          'user': {...userJson(), 'id': login},
+        });
       case ('GET', '/api/v1/coach/home'):
         return jsonReply(200, readExample('coach_home'));
       case ('GET', '/api/v1/coach/requests'):
@@ -135,6 +145,13 @@ class _Server {
           'phone_calendar': {'busy_read_at': _now.toIso8601String()},
         });
       case ('POST', '/api/v1/calendar/phone/sync'):
+        final hold = syncHold;
+        if (hold != null) {
+          // Answered as the server saw it when the request came in.
+          syncHold = null;
+          await hold.future;
+          return jsonReply(200, syncAnswer);
+        }
         if (!here) return errorReply(404, 'not_found');
         return jsonReply(200, {
           'make_calendar': false,
@@ -167,8 +184,15 @@ class _Phone {
   final FakePhoneCalendar calendar;
   final ids = InMemoryTokenStore();
   final memo = InMemoryTokenStore();
-  final ticks = InMemoryTokenStore();
   int settingsOpened = 0;
+
+  /// The ticks kept for each login, by its id.
+  final ticksByLogin = <String, TokenStore>{};
+  TokenStore ticksOf(String login) =>
+      ticksByLogin.putIfAbsent(login, InMemoryTokenStore.new);
+
+  /// The ticks of the signed-in coach of [_Server] ('u1' unless changed).
+  TokenStore get ticks => ticksOf('u1');
 }
 
 const _calendars = [
@@ -207,7 +231,7 @@ TestApp _app(
       phone?.memo ?? InMemoryTokenStore(),
     ),
     appleCalendarTicksProvider.overrideWithValue(
-      phone?.ticks ?? InMemoryTokenStore(),
+      (login) => phone?.ticksOf(login) ?? InMemoryTokenStore(),
     ),
     openGoogleProvider.overrideWithValue((uri) async {
       opened?.add(uri);
@@ -248,6 +272,21 @@ List<String> _lastBusy(TestApp app) => [
 ];
 
 Finder _text(String text) => find.text(text);
+
+/// A kept list that counts its writes, or fails them.
+class _CountingStore extends InMemoryTokenStore {
+  _CountingStore({this.failWrites = false});
+
+  final bool failWrites;
+  int writes = 0;
+
+  @override
+  Future<void> write(String token) {
+    writes++;
+    if (failWrites) return Future.error(StateError('Keychain refused'));
+    return super.write(token);
+  }
+}
 
 /// Whether the tick of the phone's calendar [id] is on.
 bool? _ticked(WidgetTester t, String id) => t
@@ -582,6 +621,153 @@ void main() {
       app.adapter.hold = null;
       await t.pumpAndSettle();
       expect(_text(useLabel), findsOneWidget);
+    });
+
+    testPhone('two quick taps on Use Apple Calendar open one sheet, ask iOS '
+        'once and send one turn-on', (t) async {
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(
+          allows: CalendarAccess.notAsked,
+          calendars: _calendars,
+          events: _events,
+        ),
+      );
+      final app = _app(_Server(google: true), phone: phone);
+      await _open(t, app);
+      await t.ensureVisible(find.byKey(const ValueKey('apple-use')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('apple-use')));
+      await t.tap(find.byKey(const ValueKey('apple-use')), warnIfMissed: false);
+      await t.pumpAndSettle();
+      expect(_text(replaceGoogle['title'] as String), findsOneWidget);
+
+      await _tap(t, 'calendar-sheet-confirm');
+      expect(_text(replaceGoogle['title'] as String), findsNothing);
+      expect(phone.calendar.calls.where((c) => c == 'ask'), hasLength(1));
+      expect(_turnOns(app), hasLength(1));
+    });
+
+    testPhone('two quick taps on a calendar tick it once', (t) async {
+      final phone = _Phone(on: true);
+      final ticks = _CountingStore();
+      phone.ticksByLogin['u1'] = ticks;
+      final app = _app(_Server(here: true), phone: phone);
+      await _open(t, app);
+      await t.ensureVisible(find.byKey(const ValueKey('apple-calendar-work')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('apple-calendar-work')));
+      await t.tap(
+        find.byKey(const ValueKey('apple-calendar-work')),
+        warnIfMissed: false,
+      );
+      await t.pumpAndSettle();
+      expect(ticks.writes, 1);
+      expect(_ticked(t, 'work'), isTrue);
+    });
+
+    testPhone('a tick the phone can\'t keep: the failed line with Try again, '
+        'and the screen read again from the server', (t) async {
+      final phone = _Phone(on: true);
+      phone.ticksByLogin['u1'] = _CountingStore(failWrites: true);
+      final app = _app(_Server(here: true), phone: phone);
+      await _open(t, app);
+      final reads = app.requestsTo('GET', '/api/v1/coach/calendar').length;
+      await _tap(t, 'apple-calendar-work');
+
+      expect(_text('Couldn’t load your calendar.'), findsOneWidget);
+      expect(
+        app.requestsTo('GET', '/api/v1/coach/calendar').length,
+        greaterThan(reads),
+      );
+      await _tap(t, 'calendar-retry');
+      expect(_text('Couldn’t load your calendar.'), findsNothing);
+      expect(find.byKey(const ValueKey('apple-turn-off')), findsOneWidget);
+    });
+
+    testPhone('Turn off waits for a run still going, so the run can\'t make '
+        'the HiCoach calendar again after it is taken away', (t) async {
+      final phone = _Phone(on: true);
+      final server = _Server(here: true);
+      final app = _app(server, phone: phone);
+      await _open(t, app);
+      final hold = Completer<void>();
+      server
+        ..syncAnswer = {
+          'make_calendar': true,
+          'put': [
+            {
+              'key': 'k1',
+              'title': '[HiCoach] Tennis Lesson with Chloe',
+              'location': 'Farrer Park Tennis Centre',
+              'notes': 'See the lesson in HiCoach',
+              'starts_at': _sg(15, 9).toIso8601String(),
+              'ends_at': _sg(15, 10).toIso8601String(),
+            },
+          ],
+          'remove': <Object?>[],
+        }
+        ..syncHold = hold;
+      final syncs = app.requestsTo('POST', '/api/v1/calendar/phone/sync');
+      final before = syncs.length;
+      unawaited(app.container.read(phoneCalendarSyncProvider).run());
+      await t.pumpAndSettle();
+      // The run's sync is on its way.
+      expect(
+        app.requestsTo('POST', '/api/v1/calendar/phone/sync').length,
+        before + 1,
+      );
+
+      await _tap(t, 'apple-turn-off');
+      await _tap(t, 'calendar-sheet-confirm');
+      expect(app.requestsTo('DELETE', '/api/v1/calendar/phone'), hasLength(1));
+      hold.complete();
+      await t.pumpAndSettle();
+
+      expect(phone.calendar.hicoach, isNull);
+      expect(_text(turnOff['done_line'] as String), findsOneWidget);
+    });
+
+    testPhone('another login on the same iPhone starts from the default '
+        'calendar', (t) async {
+      final phone = _Phone(on: true, ticks: '["work"]');
+      final app = _app(_Server(here: true)..login = 'u2', phone: phone);
+      await _open(t, app);
+      expect(_ticked(t, 'home'), isTrue);
+      expect(_ticked(t, 'work'), isFalse);
+      expect(_lastBusy(app), ['14 9']);
+    });
+
+    testPhone('Turn off clears the ticks', (t) async {
+      final phone = _Phone(on: true, ticks: '["work"]');
+      final app = _app(_Server(here: true), phone: phone);
+      await _open(t, app);
+      await _tap(t, 'apple-turn-off');
+      await _tap(t, 'calendar-sheet-confirm');
+      expect(await phone.ticks.read(), isNull);
+    });
+
+    for (final (what, kept) in [
+      ('calendars no longer on the phone', '["gone"]'),
+      ('a kept list that isn\'t one', 'not json'),
+      ('a kept list of the wrong shape', '{"home": true}'),
+    ]) {
+      testPhone('$what: the default calendar blocks', (t) async {
+        final phone = _Phone(on: true, ticks: kept);
+        final app = _app(_Server(here: true), phone: phone);
+        await _open(t, app);
+        expect(_ticked(t, 'home'), isTrue);
+        expect(_ticked(t, 'work'), isFalse);
+        expect(_lastBusy(app), ['14 9']);
+      });
+    }
+
+    testPhone('everything unticked: nothing blocks', (t) async {
+      final phone = _Phone(on: true, ticks: '[]');
+      final app = _app(_Server(here: true), phone: phone);
+      await _open(t, app);
+      expect(_ticked(t, 'home'), isFalse);
+      expect(_ticked(t, 'work'), isFalse);
+      expect(_lastBusy(app), isEmpty);
     });
 
     testPhone('at twice the text size it fits, with 48px tap targets and '

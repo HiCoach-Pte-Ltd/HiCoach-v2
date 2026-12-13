@@ -580,3 +580,9 @@ cutover's plan.
   `null` for a student) heads the ticks. Choices 7, 10 and 13 are in the spec under "Slice 9's choices", with the
   screen's own choices. Not checked in a browser at 390 and 1280 (no local sign-in set up); the tests cover the
   browser and Android showing no Apple part.
+- Piece 5 review fixes, 13 Dec 2026: a second tap while a step runs does nothing (one sheet, one iOS question, one
+  `PUT`); after any failure, also one after the `PUT` or `DELETE` went through, the screen reloads and shows
+  "Couldn’t load your calendar." with Try again; Turn off waits for a running sync, as signing out does; the ticks
+  are kept per login (`hicoach_apple_calendar_ticks_<login id>`), cleared by Turn off, and fall back to the default
+  calendar when none kept is still on the phone or the read fails or takes over 2 seconds. The `replace_apple`
+  sheet shows on every platform, and the spec's "One calendar at a time" choice now says so.

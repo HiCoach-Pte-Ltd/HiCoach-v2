@@ -123,7 +123,7 @@ TestApp _app(_Server server, _Phone phone, {String? token = 'saved'}) {
       phoneCalendarProvider.overrideWithValue(phone.calendar),
       phoneIdStoreProvider.overrideWithValue(phone.ids),
       appleCalendarMemoProvider.overrideWithValue(phone.apple),
-      appleCalendarTicksProvider.overrideWithValue(phone.ticks),
+      appleCalendarTicksProvider.overrideWithValue((_) => phone.ticks),
       pushPhoneProvider.overrideWithValue(phone.push),
     ],
   );

@@ -7,7 +7,6 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/calendar/phone_calendar.dart';
-import '../../core/calendar/phone_calendar_sync.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -42,6 +41,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   /// "Apple Calendar turned off." once it is.
   String? _done;
 
+  /// Something other than a refusal went wrong (the phone's storage, or the
+  /// screen read again after a change): the failed line with Try again.
+  bool _failed = false;
+
   /// Back in the phone app from Google's page or the Settings app, what was
   /// read before the coach left is out of date. The address can't tell: the
   /// router ignores one that is the same as last time, as when connecting
@@ -65,19 +68,34 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     super.dispose();
   }
 
+  /// One action at a time: [_busy] is set before anything is awaited, so a
+  /// second tap while the first is on its way does nothing. A refusal shows
+  /// the server's words; anything else the failed line.
   Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _problem = null;
       _done = null;
+      _failed = false;
     });
     try {
       await action();
     } on ApiError catch (e) {
       if (mounted) setState(() => _problem = e.message);
+    } on Object {
+      if (mounted) setState(() => _failed = true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  void _retry() {
+    setState(() => _failed = false);
+    ref
+      ..invalidate(calendarProvider)
+      ..invalidate(appleAccessProvider)
+      ..invalidate(appleTicksProvider);
   }
 
   /// Asks first in a sheet with [words]; true once the coach agrees.
@@ -91,20 +109,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ) ==
       true;
 
-  Future<void> _connect(CalendarPage page) async {
+  Future<void> _connect(CalendarPage page) => _run(() async {
     final apple = page.apple;
     if (apple != null && apple.on && !await _askFirst(apple.replaceApple)) {
       return;
     }
     if (!mounted) return;
-    await _run(() async {
-      final url = await ref.read(calendarProvider.notifier).connectUrl();
-      final opened = await ref.read(openGoogleProvider)(url);
-      if (!opened && mounted) {
-        setState(() => _problem = 'Google’s page couldn’t be opened.');
-      }
-    });
-  }
+    final url = await ref.read(calendarProvider.notifier).connectUrl();
+    final opened = await ref.read(openGoogleProvider)(url);
+    if (!opened && mounted) {
+      setState(() => _problem = 'Google’s page couldn’t be opened.');
+    }
+  });
 
   Future<void> _toggle(CalendarPage page, GoogleCalendarInfo calendar) {
     final ids = page.blockingIds;
@@ -143,44 +159,55 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   /// "Use Apple Calendar" (or "Use this iPhone", [replace]): asks first when
   /// Google Calendar is connected, then iOS's question when iOS hasn't asked
   /// yet, and turns it on with full access only.
-  Future<void> _useApple(CalendarPage page, {bool replace = false}) async {
-    final apple = page.apple!;
-    if (page.connected && !replace) {
-      if (!await _askFirst(apple.replaceGoogle)) return;
-      replace = true;
-    }
-    final phone = ref.read(phoneCalendarProvider);
-    var access = await phone.access();
-    if (access == CalendarAccess.notAsked) {
-      if (mounted) setState(() => _asking = true);
-      try {
-        access = await phone.ask();
-      } finally {
-        if (mounted) setState(() => _asking = false);
+  Future<void> _useApple(CalendarPage page, {bool replace = false}) => _run(
+    () async {
+      final apple = page.apple!;
+      var replacing = replace;
+      if (page.connected && !replacing) {
+        if (!await _askFirst(apple.replaceGoogle)) return;
+        replacing = true;
       }
-    }
-    ref.invalidate(appleAccessProvider);
-    // Refused or "Add events only": the part says so, with Open Settings.
-    if (access != CalendarAccess.full || !mounted) return;
-    await _run(
-      () => ref.read(calendarProvider.notifier).useApple(replace: replace),
-    );
-    ref.invalidate(appleTicksProvider);
-  }
+      final phone = ref.read(phoneCalendarProvider);
+      var access = await phone.access();
+      if (access == CalendarAccess.notAsked) {
+        if (mounted) setState(() => _asking = true);
+        try {
+          access = await phone.ask();
+        } finally {
+          if (mounted) setState(() => _asking = false);
+        }
+      }
+      ref.invalidate(appleAccessProvider);
+      // Refused or "Add events only": the part says so, with Open Settings.
+      if (access != CalendarAccess.full || !mounted) return;
+      try {
+        await ref.read(calendarProvider.notifier).useApple(replace: replacing);
+      } finally {
+        ref.invalidate(appleTicksProvider);
+      }
+    },
+  );
 
-  Future<void> _turnOffApple(AppleCalendarPart apple) async {
+  Future<void> _turnOffApple(AppleCalendarPart apple) => _run(() async {
     if (!await _askFirst(apple.turnOff, danger: true) || !mounted) return;
-    await _run(() => ref.read(calendarProvider.notifier).turnOffApple());
-    if (mounted && _problem == null) setState(() => _done = apple.doneLine);
-  }
+    try {
+      await ref.read(calendarProvider.notifier).turnOffApple();
+    } finally {
+      ref.invalidate(appleTicksProvider);
+    }
+    if (mounted) setState(() => _done = apple.doneLine);
+  });
 
-  Future<void> _tick(Set<String> ticked, String id) async {
+  Future<void> _tick(Set<String> ticked, String id) => _run(() async {
     final next = ticked.contains(id)
         ? ({...ticked}..remove(id))
         : {...ticked, id};
-    await ref.read(phoneCalendarSyncProvider).choose(next);
-    ref.invalidate(appleTicksProvider);
-  }
+    try {
+      await ref.read(calendarProvider.notifier).chooseApple(next);
+    } finally {
+      ref.invalidate(appleTicksProvider);
+    }
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -219,31 +246,29 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           _Notice(key: const ValueKey('apple-done'), text: done, good: true),
           const SizedBox(height: HiCoachShape.space16),
         ],
-        if (page == null)
-          state.hasError
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: HiCoachShape.space8,
-                  children: [
-                    Text(
-                      'Couldn’t load your calendar.',
-                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                    ),
-                    OutlinedButton(
-                      key: const ValueKey('calendar-retry'),
-                      onPressed: () => ref.invalidate(calendarProvider),
-                      child: const Text('Try again'),
-                    ),
-                  ],
-                )
-              : Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: HiCoachShape.space24,
-                  ),
-                  child: Center(
-                    child: CircularProgressIndicator(color: c.emerald500),
-                  ),
-                )
+        if (_failed || state.hasError)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space8,
+            children: [
+              Text(
+                'Couldn’t load your calendar.',
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+              OutlinedButton(
+                key: const ValueKey('calendar-retry'),
+                onPressed: _retry,
+                child: const Text('Try again'),
+              ),
+            ],
+          )
+        else if (page == null)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space24),
+            child: Center(
+              child: CircularProgressIndicator(color: c.emerald500),
+            ),
+          )
         else ...[
           if (!iphone || page.shown) ...[
             if (iphone) ...[
@@ -476,7 +501,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
               key: ValueKey('apple-calendar-${calendar.id}'),
               title: calendar.title,
               ticked: ticked.contains(calendar.id),
-              onTap: () => _tick(ticked, calendar.id),
+              onTap: _busy ? null : () => _tick(ticked, calendar.id),
             ),
         ],
       ),
