@@ -174,6 +174,9 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
     assert_equal "coach", notice.side
     lesson.destroy!
     assert_nil notice.reload.lesson_id
+    # Daniel is a parent too, so only the side kept on the notice tells it is his as a coach.
+    daniel.update!(roles: %w[coach parent])
+    GuardianLink.create!(parent: daniel, learner: Learner.create!(name: "Leo"))
 
     item = list["notifications"].sole
     assert_equal [ NoticeList::GONE_TITLE, "/home", "coach" ], item.values_at("title", "address", "side")
