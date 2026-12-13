@@ -22,7 +22,10 @@ module Api
 
       # PUT /api/v1/calendar/phone/busy {phone_id, spans: [{starts_at, ends_at}]}
       def busy
-        connection = PhoneCalendars.busy(current_user, phone_id: params[:phone_id], spans: params.to_unsafe_h["spans"])
+        sign_in = current_sign_in
+        return signed_out unless sign_in
+
+        connection = PhoneCalendars.busy(sign_in, phone_id: params[:phone_id], spans: params.to_unsafe_h["spans"])
         return render_error(:not_found, "not_found", "Apple Calendar isn't on for this iPhone.") unless connection
 
         render json: answer(connection)

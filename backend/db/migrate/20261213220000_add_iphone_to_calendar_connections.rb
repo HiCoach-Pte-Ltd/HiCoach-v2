@@ -6,6 +6,8 @@
 # Busy times now belong to the connection they came from, and go with it, so reading Google replaces
 # only Google's. The ones already held are Google's: each goes to its person's latest connection, and
 # one whose person has none (it blocked nothing: every reader asks for a connection first) is dropped.
+# A connection's events go with it too, so a sign-in ending (signing out, switching off, the nightly
+# sweep of a whole batch) is never refused by an event row of its iPhone.
 class AddIphoneToCalendarConnections < ActiveRecord::Migration[8.1]
   def up
     add_column :calendar_connections, :provider, :string, null: false, default: "google"
@@ -27,9 +29,18 @@ class AddIphoneToCalendarConnections < ActiveRecord::Migration[8.1]
     SQL
     execute "DELETE FROM calendar_busy_blocks WHERE calendar_connection_id IS NULL"
     change_column_null :calendar_busy_blocks, :calendar_connection_id, false
+
+    remove_foreign_key :calendar_events, :calendar_connections
+    add_foreign_key :calendar_events, :calendar_connections, on_delete: :cascade
   end
 
   def down
+    remove_foreign_key :calendar_events, :calendar_connections
+    add_foreign_key :calendar_events, :calendar_connections
+    # Without their connection, an iPhone's busy times would block as if they were Google's.
+    execute <<~SQL
+      DELETE FROM calendar_busy_blocks WHERE calendar_connection_id IN (SELECT id FROM calendar_connections WHERE provider <> 'google')
+    SQL
     remove_reference :calendar_busy_blocks, :calendar_connection, foreign_key: true
     execute "DELETE FROM calendar_connections WHERE provider <> 'google'"
     remove_index :calendar_connections, name: "index_calendar_connections_one_iphone"

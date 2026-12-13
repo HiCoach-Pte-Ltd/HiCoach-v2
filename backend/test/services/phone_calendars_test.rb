@@ -14,11 +14,12 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
   def google = calendar_connections(:daniel)
   def sign_in_of(user) = AllowlistedJwt.create!(user: user, jti: SecureRandom.uuid, exp: now + 30.days)
   def times(connection) = connection.calendar_busy_blocks.order(:starts_at).pluck(:starts_at, :ends_at)
+  def monday_ten = [ { "starts_at" => "2026-12-14T10:00:00+08:00", "ends_at" => "2026-12-14T11:00:00+08:00" } ]
 
   # An iPhone's connection beside Daniel's Google one, as only a race could leave it, with one busy time.
   def iphone_beside_google
     connection = CalendarConnection.create!(user: daniel, provider: "iphone", phone_id: PHONE, allowlisted_jwt: sign_in_of(daniel))
-    PhoneCalendars.busy(daniel, phone_id: PHONE, spans: [ { "starts_at" => "2026-12-14T10:00:00+08:00", "ends_at" => "2026-12-14T11:00:00+08:00" } ], now: now)
+    PhoneCalendars.busy(connection.allowlisted_jwt, phone_id: PHONE, spans: monday_ten, now: now)
     connection
   end
 
@@ -53,11 +54,13 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
   test "connecting Google Calendar turns Apple Calendar off, and its busy times go" do
     google.destroy!
     iphone = CalendarConnection.create!(user: daniel, provider: "iphone", phone_id: PHONE, allowlisted_jwt: sign_in_of(daniel))
-    PhoneCalendars.busy(daniel, phone_id: PHONE, spans: [], now: now)
+    PhoneCalendars.busy(iphone.allowlisted_jwt, phone_id: PHONE, spans: monday_ten, now: now)
+    assert_equal 1, times(iphone).size
     with_google_calendar { assert_equal "connected", GoogleCalendar::Connect.new(daniel, code: "the-code", now: now).call }
 
     assert_equal [ "google" ], daniel.calendar_connections.pluck(:provider)
     assert_not CalendarConnection.exists?(iphone.id)
+    assert_empty CalendarBusyBlock.where(calendar_connection_id: iphone.id)
   end
 
   test "disconnecting Google Calendar leaves Apple Calendar as it is" do
@@ -95,6 +98,39 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
     end
   end
 
+  # Two iPhones of the person turn it on at once: the other one's row is saved between this one's check
+  # and its save, which the one-iPhone index refuses. The decision is then made again.
+  def turn_on_racing(replace:)
+    user = users(:new_coach)
+    first = sign_in_of(user)
+    second = sign_in_of(user)
+    real = PhoneCalendars.method(:save)
+    raced = false
+    meanwhile = lambda do |*args|
+      unless raced
+        raced = true
+        CalendarConnection.create!(user: user, provider: "iphone", phone_id: "iphone-first-made-up", allowlisted_jwt: first)
+      end
+      real.call(*args)
+    end
+    PhoneCalendars.stub(:save, meanwhile) { yield -> { PhoneCalendars.turn_on(second, phone_id: PHONE, replace: replace) }, second }
+  end
+
+  test "two iPhones turning it on at once: the second is refused as on another iPhone" do
+    turn_on_racing(replace: false) do |turn_on, _|
+      refused = assert_raises(Requests::Refused) { turn_on.call }
+      assert_equal [ "calendar_other_on", PhoneCalendars::OTHER_IPHONE ], [ refused.code, refused.message ]
+    end
+    assert_equal [ "iphone-first-made-up" ], users(:new_coach).calendar_connections.pluck(:phone_id)
+  end
+
+  test "two iPhones turning it on at once with replace: the second takes it over" do
+    turn_on_racing(replace: true) do |turn_on, second|
+      assert_equal second.id, turn_on.call.allowlisted_jwt_id
+    end
+    assert_equal [ PHONE ], users(:new_coach).calendar_connections.pluck(:phone_id)
+  end
+
   test "nothing is read or written while the v1 import runs" do
     sign_in = sign_in_of(users(:new_coach))
     PhoneCalendars.turn_on(sign_in, phone_id: PHONE, replace: false)
@@ -102,7 +138,7 @@ class PhoneCalendarsTest < ActiveSupport::TestCase
 
     Import::V1::Quiet.during do
       assert_raises(Import::V1::Quiet::Reached) { PhoneCalendars.turn_on(sign_in, phone_id: PHONE, replace: true) }
-      assert_raises(Import::V1::Quiet::Reached) { PhoneCalendars.busy(users(:new_coach), phone_id: PHONE, spans: spans, now: now) }
+      assert_raises(Import::V1::Quiet::Reached) { PhoneCalendars.busy(sign_in, phone_id: PHONE, spans: spans, now: now) }
       assert_raises(Import::V1::Quiet::Reached) { PhoneCalendars.turn_off(users(:new_coach)) }
     end
 

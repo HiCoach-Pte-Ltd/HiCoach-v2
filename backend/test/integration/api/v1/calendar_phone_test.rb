@@ -5,6 +5,8 @@ require "test_helper"
 # Sat 12 Dec 2026, 8:45 am. Daniel and Lisa have the sample Google connections (no tokens); the new
 # coach has none, and Marcus books. Google's keys are not set: nothing here needs them.
 class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   PHONE = "iphone-7f3c2a91-made-up".freeze
   OTHER_PHONE = "iphone-0b5d44e2-made-up".freeze
 
@@ -224,6 +226,10 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_empty CalendarBusyBlock.where(user: users(:new_coach))
     turn_on(token)
     assert_error 401, "account_switched_off"
+    send_busy(token, [])
+    assert_error 401, "account_switched_off"
+    turn_off(token)
+    assert_error 401, "account_switched_off"
   end
 
   test "the sweep of sign-ins whose 30 days have run out ends it" do
@@ -262,10 +268,9 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
       [ "10:00" ] => "nothing else",
       [ good.merge(ends_at: "tomorrow") ] => "ISO 8601",
       [ good.merge(ends_at: 1_765_800_000) ] => "ISO 8601",
-      [ span("2026-12-15 11:00", "2026-12-15 10:00") ] => "24 hours",
-      [ span("2026-12-15 10:00", "2026-12-16 10:01") ] => "24 hours",
-      [ span("2026-12-10 10:00", "2026-12-10 11:00") ] => "12 weeks",
-      [ span("2027-03-07 10:00", "2027-03-07 11:00") ] => "12 weeks"
+      [ span("2026-12-15 11:00", "2026-12-15 10:00") ] => "14 days",
+      [ span("2026-12-15 10:00", "2026-12-15 10:00") ] => "14 days",
+      [ span("2026-12-15 10:00", "2026-12-29 10:01") ] => "14 days"
     }.each do |spans, words|
       send_busy(token, spans)
       assert_error 422, "invalid_phone_calendar"
@@ -275,14 +280,64 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 11:00") ] ], busy_of(:new_coach)
   end
 
-  test "a day either side of the 12 weeks is allowed: an event going on now, and one just inside the last week" do
+  test "spans are cut to the window, from a day ago to a day past the 12 weeks, and ones outside it are left out" do
     token = sign_in(:new_coach)
     turn_on(token)
-    send_busy(token, [ span("2026-12-11 20:00", "2026-12-12 10:00"), span("2027-03-06 08:00", "2027-03-06 09:00"),
-                       span("2026-12-13 09:00", "2026-12-14 09:00") ])
+    send_busy(token, [ span("2026-12-10 10:00", "2026-12-12 10:00"),   # going on now, began before the window
+                       span("2026-12-20 09:00", "2026-12-23 09:00"),   # a three-day camp
+                       span("2027-03-06 10:00", "2027-03-08 10:00"),   # runs past the window
+                       span("2026-12-01 10:00", "2026-12-01 11:00"),   # wholly before it
+                       span("2027-03-10 10:00", "2027-03-10 11:00") ]) # wholly after it
 
     assert_response :ok
-    assert_equal 3, busy_of(:new_coach).size
+    assert_equal [ [ t("2026-12-11 08:45"), t("2026-12-12 10:00") ], [ t("2026-12-20 09:00"), t("2026-12-23 09:00") ],
+                   [ t("2027-03-06 10:00"), t("2027-03-07 08:45") ] ], busy_of(:new_coach)
+  end
+
+  test "busy times come only from the sign-in that turned it on; another sign-in turns it on again first, which moves it" do
+    first = sign_in(:new_coach)
+    turn_on(first)
+    send_busy(first, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+    second = sign_in(:new_coach)
+
+    send_busy(second, [])
+    assert_error 404, "not_found"
+
+    turn_on(second)
+    assert_response :ok
+    assert_equal 1, busy_of(:new_coach).size, "the same phone keeps its busy times"
+    send_busy(first, [])
+    assert_error 404, "not_found"
+    send_busy(second, [])
+    assert_response :ok
+  end
+
+  test "a password change ends it, and its busy times with it" do
+    token = sign_in(:new_coach)
+    turn_on(token)
+    send_busy(token, [ span("2026-12-14 10:00", "2026-12-14 11:00") ])
+    perform_enqueued_jobs { post "/api/v1/password_resets", params: { email: users(:new_coach).email }, as: :json }
+    code = ActionMailer::Base.deliveries.last.text_part.body.to_s[/^\d{8}$/]
+
+    post "/api/v1/password_resets/finish", params: { email: users(:new_coach).email, code: code, password: "new-horse-battery" }, as: :json
+
+    assert_response :created
+    assert_empty users(:new_coach).calendar_connections
+    assert_empty CalendarBusyBlock.where(user: users(:new_coach))
+  end
+
+  test "signing out ends it even when it has events in its HiCoach calendar" do
+    token = sign_in(:new_coach)
+    turn_on(token)
+    connection = users(:new_coach).calendar_connections.sole
+    event = CalendarEvent.create!(calendar_connection: connection, record_type: "Lesson", record_id: SecureRandom.uuid,
+                                  google_event_id: "hicoach-key-made-up", written: {})
+
+    delete "/api/v1/session", headers: bearer(token)
+
+    assert_response :no_content
+    assert_not CalendarConnection.exists?(connection.id)
+    assert_not CalendarEvent.exists?(event.id)
   end
 
   test "signed out, every one is refused" do

@@ -1385,7 +1385,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_220000) do
   add_foreign_key "calendar_busy_blocks", "users"
   add_foreign_key "calendar_connections", "allowlisted_jwts", on_delete: :cascade
   add_foreign_key "calendar_connections", "users"
-  add_foreign_key "calendar_events", "calendar_connections"
+  add_foreign_key "calendar_events", "calendar_connections", on_delete: :cascade
   add_foreign_key "cancellations", "coach_holidays"
   add_foreign_key "cancellations", "lessons"
   add_foreign_key "cancellations", "student_holidays"
