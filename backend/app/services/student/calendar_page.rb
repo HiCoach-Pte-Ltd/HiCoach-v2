@@ -79,11 +79,19 @@ module Student
     def off_next_label = "See your lessons"
     def off_next_path = "/lessons"
 
-    # The web page's heading and the line under it: Apple Calendar's while it is on, else Google's.
+    # The web page's heading and the line under it: Apple Calendar's while it is on, else Google's. The page is
+    # read in a browser, so its lines say "your iPhone" where the app's say "this iPhone".
+    WEB_APPLE_LINE = "Your lessons go into a calendar called HiCoach in Apple's Calendar app on your iPhone, and your " \
+                     "coach's booking page shows the times you're busy. Only when you're busy leaves your iPhone, never what " \
+                     "your events are.".freeze
+    WEB_STUDENT_OFF_LINE = "Your coming lessons leave Apple Calendar on your iPhone, and your coach's booking page stops " \
+                           "showing when you're busy.".freeze
+    WEB_COACH_OFF_LINE = "Your coming lessons leave Apple Calendar on your iPhone, and times you're busy stop blocking " \
+                         "lesson times.".freeze
     def heading = shown == "apple" ? PhoneCalendars::Section::TITLE : title
-    def heading_line = shown == "apple" ? PhoneCalendars::Section::STUDENT_LINE : intro
-    # What turning Apple Calendar off does, in the app's words (a coach's for a login that coaches).
-    def turn_off_line = @user.coach_profile ? PhoneCalendars::Section::COACH_OFF_LINE : PhoneCalendars::Section::STUDENT_OFF_LINE
+    def heading_line = shown == "apple" ? WEB_APPLE_LINE : intro
+    # What turning Apple Calendar off does (a coach's words for a login that coaches).
+    def turn_off_line = @user.coach_profile ? WEB_COACH_OFF_LINE : WEB_STUDENT_OFF_LINE
 
     # The page's labels.
     def title = "Google Calendar"

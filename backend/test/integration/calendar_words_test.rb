@@ -179,12 +179,15 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     get PAGE
     assert_select "title", "Apple Calendar · HiCoach"
     assert_select "h1", "Apple Calendar"
-    assert_includes response.body, ERB::Util.html_escape(PhoneCalendars::Section::STUDENT_LINE)
+    assert_includes response.body, ERB::Util.html_escape("Your lessons go into a calendar called HiCoach in Apple's Calendar " \
+                                                         "app on your iPhone, and your coach's booking page shows the times " \
+                                                         "you're busy.")
     assert_not_includes response.body, "in your Google Calendar"
+    assert_not_includes response.body, "this iPhone"
     assert_select "#calendar-state", text: "Apple Calendar is on, on your iPhone."
     assert_includes response.body, "Your lessons go into it while the HiCoach app is open there."
     assert_select "form[action='#{PAGE}/turn_off'] #calendar-turn-off",
-                  "Your coming lessons leave Apple Calendar on this iPhone, and your coach's booking page stops showing when you're busy."
+                  "Your coming lessons leave Apple Calendar on your iPhone, and your coach's booking page stops showing when you're busy."
     assert_select "form[action='#{PAGE}/turn_off'] button", "Turn off"
     assert_select "form[action='#{PAGE}/disconnect']", 0
     assert_select "form[action='#{PAGE}/connect']", 0
