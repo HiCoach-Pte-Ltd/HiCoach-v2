@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app.dart';
+import 'package:hi_coach/app/install_referrer.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/core/auth/social_sign_in.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
@@ -138,15 +139,30 @@ class TestApp {
     this.web = false,
     this.alarm = false,
     this.welcomeMotion = false,
+    this.android = false,
+    InstallReferrer? referrer,
+    TokenStore? referrerRead,
     this.overrides = const [],
   }) : tokens = store ?? InMemoryTokenStore(),
        lastSide = lastSide ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
-       social = social ?? FakeSocialSignIn() {
+       social = social ?? FakeSocialSignIn(),
+       referrer = referrer ?? FakeInstallReferrer(null),
+       referrerRead = referrerRead ?? InMemoryTokenStore() {
     if (token != null) tokens.write(token);
   }
 
   final TokenStore tokens;
+
+  /// Runs the app as an Android phone, which reads Google Play's install
+  /// referrer; off, it is an iPhone (or the browser build, with [web]).
+  final bool android;
+
+  /// What Google Play says the app was installed from.
+  final InstallReferrer referrer;
+
+  /// Whether this phone has read the install referrer already.
+  final TokenStore referrerRead;
 
   /// The side used last on this phone, as the app keeps it.
   final TokenStore lastSide;
@@ -182,6 +198,9 @@ class TestApp {
       if (now != null) clockProvider.overrideWithValue(() => now!),
       isWebProvider.overrideWithValue(web),
       welcomeMotionProvider.overrideWithValue(welcomeMotion),
+      isAndroidProvider.overrideWithValue(android),
+      installReferrerProvider.overrideWithValue(referrer),
+      installReferrerReadProvider.overrideWithValue(referrerRead),
       chatLiveProvider.overrideWithValue(live),
       studentChatLiveProvider.overrideWithValue(live),
       requestsAlarmProvider.overrideWithValue(alarm),
@@ -219,5 +238,27 @@ class RecordingTokenStore extends InMemoryTokenStore {
   Future<void> clear() {
     clears++;
     return super.clear();
+  }
+}
+
+/// Google Play's install referrer, faked: [words] is what the store link
+/// carried (null for none). Counts how often it is asked; [fails] makes the
+/// Play Store unreachable.
+class FakeInstallReferrer implements InstallReferrer {
+  FakeInstallReferrer(this.words, {this.fails = false, this.until});
+
+  final String? words;
+  final bool fails;
+
+  /// The Play Store answers once this completes (a slow answer).
+  final Future<void>? until;
+  int reads = 0;
+
+  @override
+  Future<String?> read() async {
+    reads++;
+    await until;
+    if (fails) throw StateError('Play Store unreachable');
+    return words;
   }
 }

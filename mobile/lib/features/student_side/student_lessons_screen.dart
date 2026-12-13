@@ -26,14 +26,17 @@ const _listPadding = EdgeInsets.fromLTRB(
 /// The student's lessons (design/student, Lessons and Lessons-history): what
 /// is coming up, and what has been.
 class StudentLessonsScreen extends StatefulWidget {
-  const StudentLessonsScreen({super.key});
+  const StudentLessonsScreen({super.key, this.history = false});
+
+  /// Opens on History (hicoach.app/home/history's link).
+  final bool history;
 
   @override
   State<StudentLessonsScreen> createState() => _StudentLessonsScreenState();
 }
 
 class _StudentLessonsScreenState extends State<StudentLessonsScreen> {
-  int _shown = 0;
+  late int _shown = widget.history ? 1 : 0;
 
   @override
   Widget build(BuildContext context) => Scaffold(

@@ -6,5 +6,12 @@
 	<array>
 		<string>Default</string>
 	</array>
+	<!-- hicoach.app links open the app (Universal Links), as listed by
+	     hicoach.app/.well-known/apple-app-site-association. The App ID needs
+	     the Associated Domains capability in Apple's developer account. -->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:hicoach.app</string>
+	</array>
 </dict>
 </plist>

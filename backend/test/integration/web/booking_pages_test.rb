@@ -634,4 +634,29 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_equal Copy.refusal("account_stopped"), flash[:book_error]
     assert_not Lesson.exists?(payer: lisa, status: "waiting_for_coach")
   end
+
+  # Links that open the app (spec, "Deep links"): the page offers the app at its foot, and Google Play's link
+  # names the coach, so a fresh install on Android opens Daniel's page once Lisa signs in.
+  test "the page offers the app: the App Store, and Google Play naming the coach" do
+    at_sample_time { get PAGE }
+    assert_select "section.web-app-offer" do
+      assert_select "h2", text: "The HiCoach app"
+      assert_select "a[href=?]", "https://apps.apple.com/sg/app/hicoach/id6743620828", text: "App Store"
+      assert_select "a[href=?]", "https://play.google.com/store/apps/details?id=com.app.hiCoach&referrer=coach%3Ddaniel-reyes",
+                    text: "Google Play"
+      assert_select "p", text: "On an iPhone, tap the link again once the app is installed, and this page opens in it."
+    end
+
+    sign_in_as_lisa
+    at_sample_time { get PAGE }
+    assert_select "section.web-app-offer a[href$=?]", "referrer=coach%3Ddaniel-reyes"
+  end
+
+  test "Daniel's own page doesn't offer him the app" do
+    at_sample_time do
+      post "/auth/password", params: { email: users(:daniel).email, password: "correct-horse", return_to: PAGE }
+      get PAGE
+    end
+    assert_select "section.web-app-offer", count: 0
+  end
 end

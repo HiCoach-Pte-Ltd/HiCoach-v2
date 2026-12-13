@@ -143,4 +143,8 @@
       <a class="web-action" href="<%= @page.chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
     </div>
   <% end %>
+
+  <% unless current_user && current_user.id == @link.coach_profile.user_id %>
+    <%= render "web/shared/app_offer", offer: Student::AppOffer.lesson_link %>
+  <% end %>
 </div>

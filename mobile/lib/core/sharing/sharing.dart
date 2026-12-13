@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -34,9 +35,20 @@ class PluginSharing implements Sharing {
   Future<void> copy(String text) =>
       Clipboard.setData(ClipboardData(text: text));
 
+  /// On an iPhone a hicoach.app page opens in Safari's view inside the app,
+  /// which never hands a link to an app: every hicoach.app address opens this
+  /// app (Runner.entitlements), so the page the app sends someone to (the
+  /// card, paying, accepting a lesson) could otherwise open the app again.
+  /// Android opens only the paths in AndroidManifest.xml in the app, and
+  /// those leave out the pages the app sends people to.
   @override
-  Future<bool> open(Uri uri) =>
-      launchUrl(uri, mode: LaunchMode.externalApplication);
+  Future<bool> open(Uri uri) => launchUrl(
+    uri,
+    mode: launchModeFor(
+      uri,
+      iPhone: !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
+    ),
+  );
 
   @override
   Future<void> share(String text, {String? subject}) async {
@@ -63,6 +75,25 @@ class PluginSharing implements Sharing {
 }
 
 final sharingProvider = Provider<Sharing>((_) => PluginSharing());
+
+/// How [PluginSharing.open] opens [uri]: on an iPhone a hicoach.app web page
+/// in Safari's view inside the app (the same host as webHost in
+/// app/web_links.dart), anything else in its own app.
+LaunchMode launchModeFor(Uri uri, {required bool iPhone}) =>
+    iPhone &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host == 'hicoach.app'
+    ? LaunchMode.inAppBrowserView
+    : LaunchMode.externalApplication;
+
+/// Shows a hicoach.app page in a web view inside the app. For Android only:
+/// an address its App Links filter hands the app that the app can't show
+/// (AndroidManifest.xml), which the browser, or Chrome's view, would hand
+/// straight back to the app.
+final webViewProvider = Provider<Future<bool> Function(Uri uri)>(
+  (_) =>
+      (uri) => launchUrl(uri, mode: LaunchMode.inAppWebView),
+);
 
 /// The WhatsApp, Messages and Mail addresses for a message.
 abstract final class ShareLinks {

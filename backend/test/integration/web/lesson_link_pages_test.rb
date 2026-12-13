@@ -539,4 +539,25 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
     assert_select ".web-head-back[href=?]", path, text: "Back to the lesson"
   end
+
+  # Links that open the app (spec, "Deep links"): the page offers the app at its foot. An install doesn't
+  # remember a lesson on either phone, so Google Play's link names nobody. Android always opens a lesson link in the
+  # browser, so only iPhones are told to tap it again.
+  test "the page offers the app, and tells iPhones to tap the link again once it is installed" do
+    at_sample_time { get path }
+    assert_select "section.web-app-offer" do
+      assert_select "a[href=?]", "https://apps.apple.com/sg/app/hicoach/id6743620828", text: "App Store"
+      assert_select "a[href=?]", "https://play.google.com/store/apps/details?id=com.app.hiCoach", text: "Google Play"
+      assert_select "p", text: "On an iPhone, tap the link again once the app is installed, and this lesson opens in it."
+    end
+  end
+
+  test "Daniel's own link doesn't offer him the app" do
+    at_sample_time do
+      post "/auth/password", params: { email: users(:daniel).email, password: "correct-horse", return_to: path }
+      get path
+    end
+    assert_response :ok
+    assert_select "section.web-app-offer", count: 0
+  end
 end
