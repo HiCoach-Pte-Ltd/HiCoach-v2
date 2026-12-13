@@ -19,6 +19,7 @@ import '../features/student_side/student_models.dart' show CardState;
 import '../features/student_side/student_move_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
+import '../features/student_side/student_weather_screen.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/google_password_screen.dart';
@@ -109,6 +110,9 @@ abstract final class Routes {
 
   /// Asking the coach to move a lesson, from its page.
   static String studentMove(String id) => '/my/lessons/$id/move';
+
+  /// Reporting weather on a lesson, from its page.
+  static String studentWeather(String id) => '/my/lessons/$id/weather';
 
   /// Another time for a skipped week, from its card on Lessons. Opened with
   /// `push`, as a lesson's.
@@ -488,6 +492,11 @@ GoRouter buildRouter({
         path: '/my/lessons/:id/move',
         builder: (_, state) =>
             StudentMoveScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/my/lessons/:id/weather',
+        builder: (_, state) =>
+            StudentWeatherScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/my/weeks/:id',

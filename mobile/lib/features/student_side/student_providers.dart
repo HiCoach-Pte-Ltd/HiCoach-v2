@@ -212,6 +212,19 @@ final moveSheetProvider = FutureProvider.autoDispose
       ),
     );
 
+/// Reporting weather on lesson [id]: the address its `report_weather.api_path`
+/// names. Read here; reported through [StudentLessonController.change], so
+/// the lesson's page shows the answer.
+String weatherPath(String id) => '$_lessons/$id/weather';
+
+final weatherScreenProvider = FutureProvider.autoDispose
+    .family<WeatherScreen, String>(
+      retry: (_, _) => null,
+      (ref, id) async => WeatherScreen.fromJson(
+        await ref.watch(apiClientProvider).get(weatherPath(id)),
+      ),
+    );
+
 /// Another time for skipped week [id]: read, and asked for with a POST.
 String skippedWeekPath(String id) => '/api/v1/student/skipped_weeks/$id';
 

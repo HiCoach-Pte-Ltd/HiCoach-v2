@@ -25,9 +25,9 @@ enum _At { coachRequest, ownRequest, takeBack }
 /// One lesson, for whoever pays for it or is a parent of the child it is for
 /// (design/student, Lesson and Lesson-request). It offers the changes the API
 /// says are open now, in the API's words: the coach's request to move it,
-/// the family's own request, Move, Cancel and taking a booking back, beside
-/// Message, which opens the chat with the coach. A weekly request's page is
-/// shown the same way.
+/// the family's own request, Move, Report weather, Cancel and taking a booking
+/// back, beside Message, which opens the chat with the coach. A weekly
+/// request's page is shown the same way.
 class StudentLessonScreen extends ConsumerStatefulWidget {
   const StudentLessonScreen({
     super.key,
@@ -101,6 +101,11 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
   void _move() {
     setState(() => _refusal = null);
     context.push(Routes.studentMove(widget.id));
+  }
+
+  void _reportWeather() {
+    setState(() => _refusal = null);
+    context.push(Routes.studentWeather(widget.id));
   }
 
   @override
@@ -182,6 +187,13 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen> {
                         icon: Symbols.edit_calendar_rounded,
                         label: label,
                         onTap: _move,
+                      ),
+                    // The coach app's weather button has the same cloud.
+                    if (lesson.reportWeather case final label?)
+                      HcLessonAction(
+                        icon: Symbols.cloud_rounded,
+                        label: label,
+                        onTap: _reportWeather,
                       ),
                     if (buttons.cancel case final label?)
                       HcLessonAction(
