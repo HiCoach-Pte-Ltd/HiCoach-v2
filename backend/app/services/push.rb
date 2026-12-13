@@ -82,6 +82,16 @@ module Push
   end
   private_class_method :queue
 
+  # Whether the push of this notice reached one of the person's phones (slice 8, piece 11): Firebase took
+  # it (outcome "sent") and that phone is still one of phones: it still says it allows notifications, on
+  # a sign-in whose 30 days haven't run out. One phone is enough. "recorded only" (Push::Recorder: no
+  # FCM_PROJECT, as on the test site) never left the server, so it doesn't count; nor does "failed", nor
+  # a phone that has signed out since (its rows lose it).
+  def self.reached?(notification, now: Time.current)
+    PushMessage.where(notification_id: notification.id, user_id: notification.user_id, outcome: "sent",
+                      push_device_id: phones(notification.user, now: now).select(:id)).exists?
+  end
+
   # Sends one notice to one phone and records the try (PushJob). Nothing goes to a phone that no longer
   # allows notifications or whose sign-in has run out. A phone Firebase no longer knows is removed;
   # its rows stay, without it. Raises Busy when Firebase should be tried again.
