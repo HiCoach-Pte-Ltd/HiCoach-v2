@@ -95,6 +95,9 @@
                 <a class="web-button web-button-secondary" href="<%= coach.chat_path %>">Message</a>
               </div>
             <% end %>
+            <% if coach.review %>
+              <a class="web-change-link web-coach-review" href="<%= coach.review.path %>"><%= icon(:star) %><%= coach.review.label %></a>
+            <% end %>
           </div>
         <% end %>
       </section>

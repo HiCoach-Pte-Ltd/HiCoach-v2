@@ -1,0 +1,54 @@
+<% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
+
+<%= render "web/shared/head", back_path: "/home", back_label: "Home", title: @page.title, sheet: false, page: @page %>
+
+<div class="web-detail">
+  <% if flash[:notice] %>
+    <p class="web-notice" role="status"><%= flash[:notice] %></p>
+  <% end %>
+
+  <% review = @page.review %>
+  <% if !review && !@page.allowed? %>
+    <div class="web-lines">
+      <p><%= @page.refusal %></p>
+    </div>
+    <a class="web-button web-button-secondary" href="<%= @page.booking_path %>"><%= Student::ReviewPage::BOOK_LABEL %></a>
+  <% else %>
+    <% if @page.written_line %>
+      <div class="web-lines">
+        <p><%= @page.written_line %></p>
+      </div>
+    <% end %>
+    <% if @error %>
+      <p class="web-error" role="alert"><%= @error %></p>
+    <% end %>
+    <%# Stars and words as typed when a save was refused, else as saved. %>
+    <% stars = @error ? @stars : review&.stars %>
+    <% words = @error ? @words : review&.words %>
+    <%= form_with url: @page.path, method: review ? :patch : :post, class: "web-box web-review" do %>
+      <%# Five radio buttons, each a star with its count for screen readers ("4 stars"). The stars up to the one
+          picked are filled, the rest outlined, so the choice never rests on colour alone. %>
+      <fieldset class="web-stars">
+        <legend class="web-label"><%= Student::ReviewPage::STARS_LEGEND %></legend>
+        <div class="web-stars-row">
+          <% @page.star_choices.each do |value, said| %>
+            <input class="web-sr web-star-input" type="radio" name="stars" id="review-star-<%= value %>" value="<%= value %>" required<%= " checked" if stars == value %>>
+            <label class="web-star" for="review-star-<%= value %>"><span class="web-sr"><%= said %></span><%= icon(:star) %><%= icon(:star_fill) %></label>
+          <% end %>
+        </div>
+      </fieldset>
+      <label class="web-field">
+        <span class="web-label"><%= Student::ReviewPage::WORDS_LABEL %></span>
+        <textarea name="words" rows="5" maxlength="<%= @page.words_max %>" aria-describedby="review-words-hint"><%= words %></textarea>
+        <span class="web-hint" id="review-words-hint"><%= Student::ReviewPage::WORDS_HINT %></span>
+      </label>
+      <button type="submit" class="web-button"><%= Student::ReviewPage::SAVE_LABEL %></button>
+    <% end %>
+    <% if review %>
+      <%= form_with url: @page.path, method: :delete do %>
+        <button type="submit" class="web-button web-button-danger"><%= Student::ReviewPage::DELETE_LABEL %></button>
+      <% end %>
+    <% end %>
+  <% end %>
+</div>
