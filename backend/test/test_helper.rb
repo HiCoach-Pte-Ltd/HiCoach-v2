@@ -10,6 +10,10 @@ module ActiveSupport
     # Setup all fixtures in test/fixtures/*.yml for all tests in alphabetical order.
     fixtures :all
 
+    # Every test starts with no email sent. Rails empties the list only in mailer tests, so an email one
+    # test sent was still there for the next test the same worker ran (seen in Import::V1::QuietTest).
+    setup { ActionMailer::Base.deliveries.clear }
+
     # Add more helper methods to be used by all tests here...
 
     # Reads "YYYY-MM-DD HH:MM" as Singapore time, e.g. t("2026-12-12 09:00").
