@@ -18,11 +18,19 @@ module Explore
   class Search
     PER_PAGE = 20
     ZONE = "Asia/Singapore".freeze
+    # The badge's words (docs/brand.md, Decided 5 Dec 2026), and what a screen reader says for it.
+    VERIFIED = "Verified Coach".freeze
+    VERIFIED_SPOKEN = "Verified coach".freeze
+    # A card names this many sports when no sport is picked, then "and 1 more".
+    SPORTS_SHOWN = 2
 
-    # sports: [{ key:, name:, rate_cents: }] by name; tags: [{ key:, label: }] in CoachProfile::TAGS order;
-    # distance_km is a whole number (0 is under 1 km), nil without an area or a position.
-    Card = Data.define(:coach_id, :slug, :name, :photo_link, :sports, :tags, :verified, :distance_km, :distance_line)
+    # sports: [{ key:, name:, rate_cents: }] by name; sport_lines: what the card says about them ("Tennis,
+    # S$80 an hour"): only the sport picked, or the first two and "and 1 more"; tags: [{ key:, label: }] in
+    # CoachProfile::TAGS order; distance_km is a whole number (0 is under 1 km), nil without an area or a
+    # position.
+    Card = Data.define(:coach_id, :slug, :name, :photo_link, :sports, :sport_lines, :tags, :verified, :distance_km, :distance_line)
     Result = Data.define(:cards, :page, :more)
+    MAX_PAGE = 10_000
 
     def self.call(sport: nil, tags: [], area: nil, page: 1, now: Time.current)
       new(sport: sport, tags: tags, area: area, page: page, now: now).call
@@ -32,7 +40,8 @@ module Explore
       @sport = sport.to_s.presence
       @tags = Array(tags).map(&:to_s).uniq
       @area = Areas.find(area)
-      @page = [ page.to_i, 1 ].max
+      # Capped so a made-up page number in an address can't overflow the slice; no list is that long.
+      @page = page.to_i.clamp(1, MAX_PAGE)
       @now = now
       @day = now.in_time_zone(ZONE).to_date.iso8601
     end
@@ -76,8 +85,16 @@ module Explore
       km = row.km&.round
       Card.new(coach_id: coach.id, slug: coach.slug, name: coach.user.name, photo_link: coach.photo_link,
                sports: row.sports.map { { key: Sports.key(_1.sport), name: _1.sport.name, rate_cents: _1.hourly_rate_cents } },
+               sport_lines: sport_lines(row.sports),
                tags: CoachProfile::TAGS.filter_map { |key, label| { key: key, label: label } if coach.tags.include?(key) },
                verified: coach.verified?, distance_km: km, distance_line: km && distance_line(km))
+    end
+
+    def sport_lines(sports)
+      sports = sports.select { Sports.key(_1.sport) == @sport } if @sport
+      lines = sports.first(SPORTS_SHOWN).map { "#{_1.sport.name}, #{Copy.money(_1.hourly_rate_cents)} an hour" }
+      more = sports.size - SPORTS_SHOWN
+      more.positive? ? lines + [ "and #{more} more" ] : lines
     end
 
     def distance_line(km) = "#{km.zero? ? 'Under 1 km' : "About #{km} km"} from #{@area.name}"

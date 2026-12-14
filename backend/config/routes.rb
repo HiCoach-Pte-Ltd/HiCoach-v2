@@ -445,6 +445,8 @@ Rails.application.routes.draw do
     post "account/holidays/:id/change", to: "holidays#change"
     get "parent/:code", to: "parent_links#show"
     post "parent/:code/join", to: "parent_links#join"
+    # Find a coach (spec, "Find a coach, 14 Dec 2026"), open signed out; before the booking page's :slug.
+    get "explore", to: "explore#show", as: :explore_page
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").
     get "home", to: "home#show", as: :student_home_page
     # The other three tabs, as in the app (Joshua, 12 Dec 2026). Lessons' history stays at home/history.
