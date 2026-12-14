@@ -66,6 +66,7 @@ import '../features/notices/notices_screen.dart';
 import '../features/settings/notification_settings_screen.dart';
 import '../features/settings/price_change_screen.dart';
 import '../features/settings/rates_screen.dart';
+import '../features/settings/reviews_screen.dart';
 import '../features/calendar/calendar_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/hours_step_screen.dart';
@@ -208,6 +209,10 @@ abstract final class Routes {
 
   /// "Notifications", from Settings. Open it with `push`.
   static const settingsNotifications = '/settings/notifications';
+
+  /// The coach's "Reviews", from Settings (`push`) and from a new review's
+  /// notice, whose address it is.
+  static const settingsReviews = '/settings/reviews';
   static String priceChange(String sportId) => '/settings/rates/$sportId';
 
   /// The usual rates by group class size, for one of the coach's sports.
@@ -723,6 +728,10 @@ GoRouter buildRouter({
           side: Side.coach,
           back: Routes.settings,
         ),
+      ),
+      GoRoute(
+        path: Routes.settingsReviews,
+        builder: (_, _) => const ReviewsScreen(),
       ),
       GoRoute(
         path: Routes.settingsCalendar,

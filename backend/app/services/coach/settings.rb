@@ -33,8 +33,10 @@ module Coach
       @coach = coach_profile
     end
 
+    # rating_line: the coach's rating ("4.8 (12 reviews)", "No reviews yet"), under Settings' Reviews row.
     def call
-      { settings: settings, choices: choices, lines: lines, response_time: Chat::ResponseTime.new(@coach).line }
+      { settings: settings, choices: choices, lines: lines, response_time: Chat::ResponseTime.new(@coach).line,
+        rating_line: Reviews::Rating.for(@coach).line }
     end
 
     # Changes the settings sent (any of FIELDS; the rest stay). Returns call.

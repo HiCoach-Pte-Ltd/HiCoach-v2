@@ -18,7 +18,8 @@ class Api::V1::Coach::ReviewReportsTest < ActionDispatch::IntegrationTest
     send_report
     assert_response :ok
     report = ReviewReport.find(response.parsed_body["id"])
-    assert_equal({ "id" => report.id, "line" => "Thanks. HiCoach will look at this review." }, response.parsed_body)
+    assert_equal({ "id" => report.id, "line" => "Thanks. HiCoach will look at this review.",
+                   "report" => { "line" => "You reported this review. HiCoach will look at it." } }, response.parsed_body)
     assert_equal [ review.id, users(:daniel).id, "We never met." ], [ report.review_id, report.reporter_id, report.reason ]
   end
 
@@ -55,7 +56,8 @@ class Api::V1::Coach::ReviewReportsTest < ActionDispatch::IntegrationTest
     Reviews::Hide.call(review: review, staff: users(:marcus), reason: "Abuse", now: Time.current)
     send_report
     assert_response :ok
-    assert_equal({ "id" => nil, "line" => "Thanks. HiCoach will look at this review." }, response.parsed_body)
+    assert_equal({ "id" => nil, "line" => "Thanks. HiCoach will look at this review.",
+                   "report" => { "line" => "You reported this review. HiCoach will look at it." } }, response.parsed_body)
     assert_equal 0, ReviewReport.count
   end
 
