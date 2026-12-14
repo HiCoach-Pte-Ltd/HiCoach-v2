@@ -128,6 +128,47 @@ class Reviews::WriteTest < ActiveSupport::TestCase
     assert_equal 1, notices.count, "but Daniel was told of Lisa's review once already"
   end
 
+  # A hiding outlives the review (Recommended: Claude's choice, 14 Dec 2026).
+  def hide(review, at: now) = Reviews::Hide.call(review: review, staff: users(:marcus), reason: "Insults the coach.", now: at)
+  def shown_authors = Reviews::Shown.list(daniel, now: Time.current, limit: 5).map(&:author)
+  def delete = Reviews::Delete.call(author: lisa, coach: daniel)
+
+  test "a hidden review deleted and written again starts hidden, as staff hid it, and its record is kept" do
+    hide(write(stars: 1).review)
+    assert delete
+    kept = ReviewModeration.sole
+    assert_nil kept.review_id, "the record outlives the review"
+
+    again = write(stars: 5, words: "Lovely coach.")
+    assert again.made
+    review = Review.find(again.review.id)
+    assert_equal [ now, users(:marcus).id, "Insults the coach." ], [ review.hidden_at, review.hidden_by_id, review.hidden_reason ]
+    assert_empty shown_authors
+    assert_equal "No reviews yet", Reviews::Rating.for(daniel).line
+    assert_equal [ [ kept.id, review.id ] ], ReviewModeration.pluck(:id, :review_id), "the kept record is tied to the new review, no new row"
+    assert_empty Notification.where(user: lisa), "the author isn't told"
+    assert_equal 1, notices.count
+  end
+
+  test "changing a hidden review keeps it hidden" do
+    hide(write(stars: 1).review)
+    review = write(stars: 5, words: "Changed my mind.").review.reload
+    assert_equal [ 5, now, "Insults the coach." ], [ review.stars, review.hidden_at, review.hidden_reason ]
+    assert_empty shown_authors
+  end
+
+  test "a review shown again, then deleted and written again, shows as usual" do
+    review = write(stars: 1).review
+    hide(review)
+    Reviews::Show.call(review: review, staff: users(:marcus), now: now + 1.minute)
+    delete
+    written = write(stars: 4).review.reload
+    refute written.hidden?
+    assert_equal [ "Lisa M." ], shown_authors
+    assert_equal "4.0 (1 review)", Reviews::Rating.for(daniel).line
+    assert_equal [ written.id, written.id ], ReviewModeration.order(:created_at).pluck(:review_id)
+  end
+
   test "line breaks count once, as the box counts them, and a null character is dropped" do
     words = ("a" * 40 + "\r\n") * 14 + "a" * 26 # 600 characters as the box counts them
     assert_equal 600, write(words: words).review.reload.words.length

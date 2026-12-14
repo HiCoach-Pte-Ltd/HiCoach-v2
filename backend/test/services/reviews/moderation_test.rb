@@ -70,6 +70,15 @@ class Reviews::ModerationTest < ActiveSupport::TestCase
     assert_equal "1.0 (1 review)", Reviews::Rating.for(daniel).line
   end
 
+  test "the record is kept by author and coach, and goes only when the author's login or the coach does" do
+    hide
+    assert_equal [ [ review.author_id, daniel.id ] ], ReviewModeration.pluck(:author_id, :coach_profile_id)
+
+    review.author.destroy!
+    assert_not Review.exists?(review.id)
+    assert_equal 0, ReviewModeration.count
+  end
+
   test "showing a review that isn't hidden changes nothing" do
     Reviews::Show.call(review: review, staff: staff, now: NOW)
     assert_equal 0, ReviewModeration.count

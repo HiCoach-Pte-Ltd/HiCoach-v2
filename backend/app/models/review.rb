@@ -3,7 +3,8 @@
 # has one review for each coach (a unique index), which they change or delete (Reviews::Write,
 # Reviews::Delete). updated_at is the date it was last changed. hidden_*: the hiding staff put on it and
 # haven't lifted (Reviews::Hide, Reviews::Show; piece 5); moderations keeps every hiding and showing again.
-# Its reports and moderations go with it when it is deleted (the foreign keys cascade).
+# Its reports go with it when it is deleted (the foreign key cascades); its moderations stay, by author and
+# coach, so a hiding outlives the review (ReviewModeration, Reviews::Write).
 class Review < ApplicationRecord
   STARS = (1..5)
   WORDS_MAX = 600

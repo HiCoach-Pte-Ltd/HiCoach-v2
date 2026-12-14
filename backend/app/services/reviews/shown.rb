@@ -23,16 +23,25 @@ module Reviews
                stars_spoken: "#{review.stars} out of 5 stars", words: review.words, changed: changed(review.updated_at, now))
     end
 
-    # "Lisa Moh" is "Lisa M.", "Mary Ann Tan" is "Mary T."; a one-word name stays as it is.
+    # "Lisa Moh" is "Lisa M.", "Mary Ann Tan" is "Mary T.": the first word and the first letter of the last
+    # word with a letter in it ("Lisa Moh (mum)" is "Lisa M."). A one-word name of letters (hyphen and
+    # apostrophe allowed) stays as it is; any other one word, such as the start of an email social sign-in
+    # fell back to ("ana.lim1990"), is only its first letter, "A." (Recommended: Claude's choice, 14 Dec 2026).
     def self.author(name)
-      parts = name.to_s.split
-      parts.size < 2 ? parts.first.to_s : "#{parts.first} #{parts.last[0]}."
+      first, *rest = name.to_s.split
+      last = rest.reverse.find { _1.match?(/\p{L}/) }
+      return "#{first} #{initial(last)}" if last
+      return first.to_s if first.nil? || first.match?(/\A[\p{L}\p{M}'’-]+\z/)
+
+      initial(first)
     end
+
+    def self.initial(word) = "#{(word[/\p{L}/] || word[0]).upcase}."
 
     def self.changed(time, now)
       day = time.in_time_zone.to_date
       day.year == now.in_time_zone.year ? Copy.day(day) : "#{Copy.day(day)} #{day.year}"
     end
-    private_class_method :item, :changed
+    private_class_method :item, :changed, :initial
   end
 end

@@ -25,6 +25,16 @@ class Reviews::ShownTest < ActiveSupport::TestCase
     assert_equal [ "Lisa M.", "Mary T.", "Priya", "" ], [ "Lisa Moh", "Mary Ann Tan", " Priya ", "" ].map { Reviews::Shown.author(_1) }
   end
 
+  test "one word that isn't only letters, as the start of an email can be, is its first letter" do
+    names = [ "ana.lim1990", "j_tan", "Mary-Jo", "O'Neil", "Zoë", "2024" ]
+    assert_equal [ "A.", "J.", "Mary-Jo", "O'Neil", "Zoë", "2." ], names.map { Reviews::Shown.author(_1) }
+  end
+
+  test "the last word's letter is taken from the last word with a letter in it" do
+    names = [ "Lisa Moh (mum)", "Lisa Moh Jr.", "Lisa (Moh)", "Lisa Moh 2", "Lisa 2" ]
+    assert_equal [ "Lisa M.", "Lisa J.", "Lisa M.", "Lisa M.", "Lisa" ], names.map { Reviews::Shown.author(_1) }
+  end
+
   test "the last changed first, the year said for another year's, and no words is nil" do
     old = make_review(daniel, name: "Ben Ong", stars: 3, at: t("2025-11-02 09:00"))
     new = make_review(daniel, name: "Cara Wee", stars: 5, words: "Great.", at: t("2026-12-12 09:00"))

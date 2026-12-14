@@ -17,7 +17,8 @@ module Reviews
         # The review's last-changed day is its author's: staff's hiding doesn't move it.
         review.assign_attributes(hidden_at: now, hidden_by: staff, hidden_reason: reason)
         review.save!(touch: false)
-        review.moderations.create!(staff: staff, action: "hidden", reason: reason, created_at: now)
+        review.moderations.create!(author_id: review.author_id, coach_profile_id: review.coach_profile_id,
+                                   staff: staff, action: "hidden", reason: reason, created_at: now)
         review.reports.open.update_all(handled_at: now, handled_by_id: staff.id, outcome: "hidden", updated_at: now)
         review
       end

@@ -11,7 +11,8 @@ module Reviews
         # The review's last-changed day is its author's: showing it again doesn't move it.
         review.assign_attributes(hidden_at: nil, hidden_by: nil, hidden_reason: nil)
         review.save!(touch: false)
-        review.moderations.create!(staff: staff, action: "shown", created_at: now)
+        review.moderations.create!(author_id: review.author_id, coach_profile_id: review.coach_profile_id,
+                                   staff: staff, action: "shown", created_at: now)
         review
       end
     end

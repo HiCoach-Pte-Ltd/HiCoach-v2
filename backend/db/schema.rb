@@ -1156,11 +1156,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_110000) do
   end
 
   create_table "review_moderations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "review_id", null: false
+    t.uuid "review_id"
+    t.uuid "author_id", null: false
+    t.uuid "coach_profile_id", null: false
     t.uuid "staff_id", null: false
     t.string "action", null: false
     t.text "reason"
     t.datetime "created_at", null: false
+    t.index ["author_id", "coach_profile_id", "created_at"], name: "index_review_moderations_on_author_and_coach"
     t.index ["review_id"], name: "index_review_moderations_on_review_id"
     t.check_constraint "action::text = ANY (ARRAY['hidden'::character varying, 'shown'::character varying]::text[])", name: "review_moderations_action"
   end
@@ -1595,7 +1598,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_110000) do
   add_foreign_key "reschedule_requests", "lessons"
   add_foreign_key "reschedule_requests", "users", column: "answered_by_id"
   add_foreign_key "reschedule_requests", "users", column: "requested_by_id"
-  add_foreign_key "review_moderations", "reviews", on_delete: :cascade
+  add_foreign_key "review_moderations", "coach_profiles", on_delete: :cascade
+  add_foreign_key "review_moderations", "reviews", on_delete: :nullify
+  add_foreign_key "review_moderations", "users", column: "author_id", on_delete: :cascade
   add_foreign_key "review_moderations", "users", column: "staff_id"
   add_foreign_key "review_reports", "reviews", on_delete: :cascade
   add_foreign_key "review_reports", "users", column: "handled_by_id"
