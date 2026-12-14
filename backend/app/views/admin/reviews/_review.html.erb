@@ -1,0 +1,12 @@
+<%# A review as its author wrote it: staff see the author's full name, linked to their admin page. %>
+<% author = review.author %>
+<p class="admin-review-head">
+  <%= link_to author.name, author.coach_profile ? admin_coach_path(author.coach_profile) : admin_student_path(author), class: "admin-review-author" %>
+  <span><%= Reviews.stars(review.stars) %></span>
+  <span class="admin-muted">Last changed <%= sg_day(review.updated_at) %></span>
+</p>
+<% if review.words %>
+  <p class="admin-text admin-review-words"><%= review.words %></p>
+<% else %>
+  <p class="admin-muted admin-review-words">Stars only, no words.</p>
+<% end %>

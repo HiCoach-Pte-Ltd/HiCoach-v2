@@ -121,6 +121,61 @@
   <% end %>
 </section>
 
+<section class="admin-card" id="reviews">
+  <h2 class="admin-subtitle">Reviews: <%= @reviews_count %></h2>
+  <p class="admin-hint">Every review of <%= user.name %>, shown and hidden, the last changed first. A hidden review leaves the rating and every page at once.
+    Nobody is told: only staff see that a review is hidden.</p>
+  <% if @reviews.empty? %>
+    <p class="admin-empty">No reviews yet.</p>
+  <% else %>
+    <div class="admin-table-scroll">
+    <table class="admin-table admin-reviews-table">
+      <thead><tr><th>Review</th><th>State</th><th>Actions</th></tr></thead>
+      <tbody>
+        <% @reviews.each do |review| %>
+          <% report = review.reports.find { _1.handled_at.nil? } %>
+          <tr id="review-<%= review.id %>">
+            <td class="admin-review"><%= render "admin/reviews/review", review: review %></td>
+            <td>
+              <% if review.hidden? %>
+                <span class="admin-pill admin-pill-danger">Hidden</span>
+                <p class="admin-review-state">Hidden by <%= review.hidden_by&.name %> on <%= sg_day(review.hidden_at) %>: <span class="admin-text"><%= review.hidden_reason %></span></p>
+              <% else %>
+                <span class="admin-pill">Shown</span>
+              <% end %>
+              <% if report %>
+                <p class="admin-review-state">Reported <%= sg_time(report.created_at) %>: <span class="admin-text"><%= report.reason || "No reason given" %></span></p>
+              <% end %>
+              <%# The record, once it says more than the hiding in force above. %>
+              <% if review.moderations.size > (review.hidden? ? 1 : 0) %>
+                <ul class="admin-list admin-muted">
+                  <% review.moderations.sort_by { [ _1.created_at, _1.id ] }.each do |m| %>
+                    <li><%= m.action == "hidden" ? "Hidden" : "Shown again" %> by <%= m.staff.name %>, <%= sg_time(m.created_at) %><% if m.reason %>: <span class="admin-text"><%= m.reason %></span><% end %></li>
+                  <% end %>
+                </ul>
+              <% end %>
+            </td>
+            <td>
+              <% if review.hidden? %>
+                <%= button_to "Show again", show_again_admin_review_path(review), method: :post, params: { from: "coach" }, class: "admin-link-button" %>
+              <% else %>
+                <%= render "admin/reviews/hide_form", review: review, from: "coach" %>
+              <% end %>
+              <% if report %>
+                <%= button_to "Leave it", leave_admin_review_report_path(report), method: :post, params: { from: "coach" }, class: "admin-link-button" %>
+              <% end %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+    <% if !@all_reviews && @reviews_count > @reviews.size %>
+      <p class="admin-hint"><%= link_to "All #{@reviews_count} reviews", admin_coach_path(@coach, reviews: "all", anchor: "reviews") %></p>
+    <% end %>
+  <% end %>
+</section>
+
 <section class="admin-card" id="media">
   <h2 class="admin-subtitle">Photo and showcase video</h2>
   <div class="admin-media">
