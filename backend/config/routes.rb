@@ -130,6 +130,10 @@ Rails.application.routes.draw do
             get :details
             post :place
           end
+          # Rating the coach, and every review of them that shows, as on hicoach.app/home/reviews/daniel-reyes and
+          # hicoach.app/daniel-reyes/reviews (Api::V1::Student::ReviewsController).
+          resource :review, only: %i[show update destroy], format: false
+          resources :reviews, only: :index, format: false
         end
       end
       namespace :coach do

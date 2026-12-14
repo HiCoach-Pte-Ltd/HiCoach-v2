@@ -1,0 +1,37 @@
+{
+  "heading": "Reviews",
+  "coach": {
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "rating": {
+    "line": "4.5 (2 reviews)",
+    "spoken": "Rated 4.5 out of 5 from 2 reviews",
+    "average": "4.5",
+    "count": 2
+  },
+  "reviews": [
+    {
+      "id": "00000000-0000-4000-8000-000000000061",
+      "author": "Lisa M.",
+      "stars": 5,
+      "stars_spoken": "5 out of 5 stars",
+      "words": "Patient with Chloe.",
+      "changed": "Sat 12 Dec"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000062",
+      "author": "Mary T.",
+      "stars": 4,
+      "stars_spoken": "4 out of 5 stars",
+      "words": null,
+      "changed": "Sun 2 Nov 2025"
+    }
+  ],
+  "all_reviews_count": 2,
+  "page": 1,
+  "next_page": null,
+  "older_label": "Older reviews"
+}

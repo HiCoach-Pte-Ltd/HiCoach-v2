@@ -197,7 +197,10 @@ Joshua's answers to the money questions.
    - Try on the test site: after piece 4's review, Daniel's card on `/explore` shows "5.0 (1 review)" and his
      booking page shows Lisa's review; Daniel reports it through the API and gets `200`.
 
-6. **Reviews in the app (app).**
+6. **Reviews in the app (app).** Split in two pull requests (14 Dec 2026): 6a, Lisa's side (the rate screen, the
+   links on the lesson and Home, the booking screen's rating and reviews, the all-reviews screen, and the student
+   API under `/api/v1/student/coaches/:slug/review` and `/reviews`); 6b, Daniel's side (his Reviews screen with
+   Report, and the new-review switch on Notifications).
    - For Lisa: "Rate Daniel" on a taught lesson's screen and on Daniel's card on Home, opening a short screen with
      the stars and the words. For Daniel: "Reviews" in "Your profile and settings", listing what students wrote with
      a Report button on each.
@@ -546,3 +549,4 @@ None of the first ten pieces waits on him. They are built with the choices above
 - 14 Dec 2026: piece 4 built (`Review`, `Reviews::Allowed`, `Reviews::Write`, `Reviews::Delete`, the notice `review_left` with its switch `review_notices`, `Web::ReviewsController` at `/home/reviews/:slug` with `Student::ReviewPage`, and the links on a taught lesson's page and the Home coach card), in review. Its choices are in `docs/requirements.md`, "Find a coach, 14 Dec 2026"; the app's switch for the notice waits on piece 6.
 - 14 Dec 2026: piece 5a built (`Reviews::Rating` and `Reviews::Shown`, the rating on the cards and the booking page, the newest 5 reviews there and every one at `/:slug/reviews`, `rating`, `reviews` and `all_reviews_count` in the app's booking screen, `POST /api/v1/coach/reviews/:id/report` with `review_reports`, and `Reviews::Hide`, `Reviews::Show` and `Reviews::Leave` with `review_moderations`), in review. Its choices are in `docs/requirements.md`, "Find a coach, 14 Dec 2026"; 5b, the admin panel's screens, is next.
 - 14 Dec 2026: piece 5b built (`Admin::ReviewsController` with "Reported" and "Dealt with" at `/admin/reviews`, "Reviews" with the open reports' count in the admin bar, and the "Reviews" card on the coach's admin page, all through `Reviews::Hide`, `Reviews::Show` and `Reviews::Leave`; no migration), in review. Its choices are in `docs/requirements.md`, "Find a coach, 14 Dec 2026"; piece 6, reviews in the app, is next.
+- 14 Dec 2026: piece 6a built (`Api::V1::Student::ReviewsController` at `/api/v1/student/coaches/:slug/review` and `/reviews` with `Student::App::ReviewScreen`, `review` on the app's lesson and Home coaches, `reviews_heading` and `all_reviews_label` in the booking screen; in the app `student_review_screen.dart` with the rate and all-reviews screens, the links on the lesson and Home, and the rating and newest 5 on the booking screen; no migration), in review. Its choices are in `docs/requirements.md`, "Find a coach, 14 Dec 2026"; piece 6b, Daniel's Reviews screen and the switch, is next.

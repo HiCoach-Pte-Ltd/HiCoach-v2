@@ -19,6 +19,8 @@
       "words": null, "changed": "Sat 12 Dec" }
   ],
   "all_reviews_count": 12,
+  "reviews_heading": "Reviews",
+  "all_reviews_label": "Show all reviews",
   "price_lines": ["Tennis · S$80 an hour"],
   "state": "open",
   "state_line": null,

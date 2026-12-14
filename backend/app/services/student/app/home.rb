@@ -11,6 +11,10 @@ module Student
         @cards = Cards.new(user, now: now)
       end
 
+      # "Rate Daniel" or "Change your review" (ReviewPage.link), with the coach whose rate screen it opens;
+      # nil while the login can't rate them. A lesson's screen and Home's coach cards say it the same way.
+      def self.review(link, coach) = link && { label: link.label, slug: coach.slug }
+
       def call
         { first_name: Copy.first_name(@user.name), today: Copy.day(@now),
           next_lesson: @agenda.upcoming.first&.then { @cards.booked(_1) },
@@ -35,7 +39,9 @@ module Student
         @agenda.coaches.map do |coach|
           name = coach.user.name
           { id: coach.id, slug: coach.slug, name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-            credit_lines: credit_lines(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)) }
+            credit_lines: credit_lines(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
+            # shortcut: three small queries a coach card, as on hicoach.app's Home; batch them if a family ever has many coaches.
+            review: self.class.review(ReviewPage.link(@user, coach, now: @now), coach) }
         end
       end
 

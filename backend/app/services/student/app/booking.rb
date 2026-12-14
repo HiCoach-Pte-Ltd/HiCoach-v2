@@ -11,7 +11,8 @@ module Student
 
       # The booking screen for one coach at one length.
       def self.screen(page)
-        { coach: coach(page), **reviews(page), price_lines: page.price_lines, **state(page),
+        { coach: coach(page), **reviews(page), reviews_heading: BookingPage::REVIEWS_HEADING, all_reviews_label: BookingPage::ALL_REVIEWS_LABEL,
+          price_lines: page.price_lines, **state(page),
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
           length_price_lines: page.length_price_lines,
@@ -105,7 +106,8 @@ module Student
       end
 
       # The coach's rating and the newest reviews that show, as on the booking page (slice 11, piece 5; the
-      # app shows them from piece 6). all_reviews_count: how many show in all.
+      # app shows them from piece 6a). all_reviews_count: how many show in all. The all-reviews screen
+      # (ReviewScreen.all) answers with the same.
       def self.reviews(page)
         rating = page.rating
         { rating: { line: rating.line, spoken: rating.spoken, average: rating.average_text, count: rating.count },

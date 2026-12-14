@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import 'review_models.dart';
 
 // What /api/v1/student/coaches/:slug/booking answers (docs/api/README.md,
 // "Booking"). Every word and amount is the backend's and is shown as it is.
@@ -20,6 +21,7 @@ class BookingScreen {
       coachTags = jsonMap(j, 'coach').containsKey('tags')
           ? jsonStrings(jsonMap(j, 'coach'), 'tags')
           : const [],
+      reviews = BookingReviews.of(j),
       priceLines = jsonStrings(j, 'price_lines'),
       state = jsonString(j, 'state'),
       stateLine = jsonOptString(j, 'state_line'),
@@ -84,6 +86,10 @@ class BookingScreen {
 
   /// The coach's tags in their fixed order ("Balls Provided").
   final List<String> coachTags;
+
+  /// The coach's rating and newest reviews; null from a server older than
+  /// slice 11's piece 6a.
+  final BookingReviews? reviews;
 
   static ({String url, String label})? _video(Map<String, dynamic> coach) {
     if (!coach.containsKey('video_url')) return null;
@@ -169,6 +175,31 @@ class BookingScreen {
 
   /// "Ask Daniel".
   final String button;
+}
+
+/// The rating under the coach's name, and the newest 5 reviews after the
+/// times, with "Show all reviews" when more show in all.
+class BookingReviews {
+  BookingReviews.fromJson(Map<String, dynamic> j)
+    : rating = CoachRating.fromJson(jsonMap(j, 'rating')),
+      newest = jsonList(j, 'reviews', ShownReview.fromJson),
+      allCount = jsonInt(j, 'all_reviews_count'),
+      heading = jsonString(j, 'reviews_heading'),
+      allLabel = jsonString(j, 'all_reviews_label');
+
+  static BookingReviews? of(Map<String, dynamic> j) =>
+      j.containsKey('reviews_heading') ? BookingReviews.fromJson(j) : null;
+
+  final CoachRating rating;
+  final List<ShownReview> newest;
+  final int allCount;
+
+  /// "Reviews".
+  final String heading;
+
+  /// "Show all reviews": only while more show than [newest] holds.
+  final String allLabel;
+  bool get more => allCount > newest.length;
 }
 
 /// The verified badge: "Verified Coach", "Verified coach" for a screen

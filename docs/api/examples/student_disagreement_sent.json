@@ -58,6 +58,7 @@
     "add_disagreement_files": {
       "label": "Add photos or PDFs",
       "api_path": "/api/v1/student/lessons/00000000-0000-4000-8000-000000000001/disagreement"
-    }
+    },
+    "review": null
   }
 }
