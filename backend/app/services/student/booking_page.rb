@@ -41,6 +41,17 @@ module Student
     def reply_time_line = Chat::ResponseTime.new(@coach).line
     def message_label = "Message #{coach_first_name}"
 
+    # The heart (Favourites; slice 11, piece 7): whether the signed-in login keeps this coach in "Your
+    # favourites", and whether the page shows the heart: for anyone but the coach, while the coach can be
+    # added, or to take away one already kept.
+    def favourite?
+      return @favourite if defined?(@favourite)
+
+      @favourite = @user.present? && Favourite.exists?(user_id: @user.id, coach_profile_id: @coach.id)
+    end
+
+    def heart? = @coach.user_id != @user&.id && (favourite? || Favourites.addable?(@coach, @user))
+
     # The heading in the band, as the app's booking screen has it; the coach's own page keeps the name.
     def heading = state == :own ? coach_name : "Book #{coach_name}"
     # The way back for someone signed in: the Home tab, where the coach's card has "Book".

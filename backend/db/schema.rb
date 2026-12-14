@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_110000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -499,6 +499,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_110000) do
     t.integer "wrong_tries", default: 0, null: false
     t.index ["expires_at"], name: "index_email_codes_on_expires_at"
     t.index ["purpose", "email"], name: "index_email_codes_on_purpose_and_email", unique: true
+  end
+
+  create_table "favourites", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.uuid "coach_profile_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["coach_profile_id"], name: "index_favourites_on_coach_profile_id"
+    t.index ["user_id", "coach_profile_id"], name: "index_favourites_on_user_id_and_coach_profile_id", unique: true
   end
 
   create_table "group_class_hidings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1496,6 +1504,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_110000) do
   add_foreign_key "disagreements", "users", column: "decided_by_id"
   add_foreign_key "disagreements", "users", column: "opened_by_id"
   add_foreign_key "disagreements", "users", column: "replied_by_id"
+  add_foreign_key "favourites", "coach_profiles"
+  add_foreign_key "favourites", "users"
   add_foreign_key "group_class_hidings", "group_class_series"
   add_foreign_key "group_class_hidings", "group_classes"
   add_foreign_key "group_class_hidings", "learners"

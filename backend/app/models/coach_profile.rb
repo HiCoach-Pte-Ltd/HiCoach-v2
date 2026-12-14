@@ -49,6 +49,7 @@ class CoachProfile < ApplicationRecord
   has_many :invited_students, dependent: :destroy
   has_many :conversations, dependent: :destroy
   has_many :reviews, dependent: :delete_all
+  has_many :favourites, dependent: :delete_all
 
   before_validation :generate_slug, on: :create, if: -> { slug.blank? }
   after_save :keep_trips_start, if: :saved_change_to_trips_start_place_id?

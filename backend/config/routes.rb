@@ -134,6 +134,8 @@ Rails.application.routes.draw do
           # hicoach.app/daniel-reyes/reviews (Api::V1::Student::ReviewsController).
           resource :review, only: %i[show update destroy], format: false
           resources :reviews, only: :index, format: false
+          # Keeping the coach in "Your favourites", as the heart on hicoach.app does (Api::V1::Student::FavouritesController).
+          resource :favourite, only: %i[update destroy], format: false
         end
       end
       namespace :coach do
@@ -546,4 +548,8 @@ Rails.application.routes.draw do
   get ":slug/money", to: "web/booking_pages#money", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   # Every review of the coach that shows (spec, "Find a coach, 14 Dec 2026").
   get ":slug/reviews", to: "web/booking_pages#reviews", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  # The heart: keeping the coach in "Your favourites", and the sign-in it opens signed out (Web::FavouritesController).
+  get ":slug/favourite", to: "web/favourites#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  post ":slug/favourite", to: "web/favourites#create", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  delete ":slug/favourite", to: "web/favourites#destroy", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
 end

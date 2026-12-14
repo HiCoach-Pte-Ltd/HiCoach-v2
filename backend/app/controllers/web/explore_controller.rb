@@ -25,6 +25,13 @@ module Web
       return redirect_to(explore_path) if @result.cards.empty? && @result.page > 1
 
       @more_path = explore_path(page: @result.page + 1) if @result.more
+      # The hearts, and "Your favourites" above the list on its first page (slice 11, piece 7): every favourite
+      # that can be booked, whatever the sport and tags, with the distance from the area picked.
+      @favourite_ids = ::Favourites.coach_ids(current_user)
+      # A coach signed in sees no heart on their own card, as on their own booking page.
+      @own_coach_id = current_user&.coach_profile&.id
+      @favourites = @result.page == 1 ? ::Explore::Search.cards(::Favourites::For.coaches(current_user), area: @area&.key, now: now) : []
+      @return_to = explore_path(page: (@result.page if @result.page > 1))
     end
 
     private

@@ -1,0 +1,11 @@
+<% content_for :title, "#{Favourites.sign_in_heading(@coach)} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
+
+<%# The heart pressed signed out (Web::FavouritesController#show): the Ink band as on a signed-out Home, the ways
+    in, and "Not now" back to the page. Every way in comes back to that page (return_to). %>
+<header class="web-head web-welcome">
+  <h1 class="web-head-title"><%= Favourites.sign_in_heading(@coach) %></h1>
+  <p class="web-head-line"><%= Favourites::SIGN_IN_LINE %></p>
+</header>
+<%= render "web/shared/sign_in", heading: "Sign in", return_to: @back %>
+<a class="web-keep" href="<%= @back %>">Not now</a>

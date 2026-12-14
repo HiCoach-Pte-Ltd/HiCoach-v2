@@ -64,10 +64,18 @@
   </form>
 
   <section class="web-explore-results" aria-labelledby="explore-coaches" data-controller="more-coaches">
+    <%# The signed-in login's favourites first (Favourites::For), for nobody else and only when there are any.
+        A favourite is also in the list under it, where the order puts them. %>
+    <% if @favourites.any? %>
+      <h2 class="web-section-label" id="explore-favourites"><%= Favourites::SECTION %></h2>
+      <ul class="web-explore-cards web-explore-favourites" aria-labelledby="explore-favourites">
+        <%= render partial: "card", collection: @favourites, locals: { favourite_ids: @favourite_ids, own_coach_id: @own_coach_id, return_to: @return_to, anchor: false } %>
+      </ul>
+    <% end %>
     <h2 class="web-section-label" id="explore-coaches">Coaches</h2>
     <% if @result.cards.any? %>
       <ul class="web-explore-cards" data-more-coaches-target="list">
-        <%= render partial: "card", collection: @result.cards %>
+        <%= render partial: "card", collection: @result.cards, locals: { favourite_ids: @favourite_ids, own_coach_id: @own_coach_id, return_to: @return_to, anchor: true } %>
       </ul>
       <% if @more_path %>
         <a class="web-button web-button-secondary web-explore-more" href="<%= @more_path %>" data-loading="Loading coaches…"

@@ -9,7 +9,9 @@
     "video_label": "Watch Daniel's video",
     "verified": true,
     "badge": { "label": "Verified Coach", "spoken": "Verified coach", "line": "HiCoach has checked this coach." },
-    "tags": ["Balls Provided", "Kid-Friendly"]
+    "tags": ["Balls Provided", "Kid-Friendly"],
+    "favourite": false,
+    "heart_label": "Add Daniel Reyes to your favourites"
   },
   "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
   "reviews": [
