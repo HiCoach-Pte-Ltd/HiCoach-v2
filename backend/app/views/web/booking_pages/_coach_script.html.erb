@@ -14,9 +14,12 @@
       document.addEventListener("click", function (event) { if (!badge.contains(event.target)) show(false); });
       document.addEventListener("keydown", function (event) {
         if (event.key !== "Escape") return;
+        // Only while the line shows: an Escape meant for something else leaves the badge as it was.
+        var showing = badge.getAttribute("aria-expanded") === "true" || badge.matches(":hover") || document.activeElement === badge;
         show(false);
-        badge.setAttribute("data-quiet", "");
+        if (showing) badge.setAttribute("data-quiet", "");
       });
+      badge.addEventListener("mouseenter", function () { badge.removeAttribute("data-quiet"); });
       badge.addEventListener("mouseleave", function () { badge.removeAttribute("data-quiet"); });
       badge.addEventListener("blur", function () { badge.removeAttribute("data-quiet"); show(false); });
     }
@@ -39,7 +42,10 @@
         line.className = "web-error";
         line.setAttribute("role", "alert");
         line.textContent = box.getAttribute("data-gone");
+        line.tabIndex = -1;
         box.replaceChildren(line);
+        // The player had focus; it moves to the line that took its place.
+        line.focus();
       });
       video.src = play.getAttribute("data-src");
       box.replaceChildren(video);

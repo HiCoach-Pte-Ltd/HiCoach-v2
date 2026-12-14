@@ -85,6 +85,11 @@ Smaller, found while building:
   Account tab read itself again whenever the WhatsApp number it watched changed, and signing out changed it
   to none. It now reads again only for a new number while signed in; a test signs out from Account and counts
   the requests.
+- A showcase video filmed on an iPhone is often HEVC (H.265), which Chrome on Android and on Windows may not
+  play: the booking page then says "This video didn't load. Reload the page to try again.", which won't help.
+  Found 14 Dec (slice 11, piece 3a). Not yet tried with a real iPhone file. A fix needs the app to send a
+  format every browser plays, or the video to be converted after upload (which costs money, so it is
+  Joshua's call).
 - Fixed 14 Dec: the daily job that reads coaches' trip-start positions again (slice 11, piece 1) read them in
   no set order, so one of its tests passed or failed by chance and failed on `main` after piece 2's merge.
   It now reads the place that has waited longest first, which is also the right order when Google stops a

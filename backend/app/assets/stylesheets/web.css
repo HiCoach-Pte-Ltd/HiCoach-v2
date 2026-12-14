@@ -918,7 +918,8 @@ button.web-head-back { background: none; border: 0; }
 .web-book-verified[aria-expanded="true"] + .web-book-verified-line,
 .web-book-verified:focus-visible + .web-book-verified-line { display: block; }
 @media (hover: hover) {
-  .web-book-verified:hover + .web-book-verified-line { display: block; }
+  /* The line stays while the pointer moves onto it (the badge's ::after spans the gap). */
+  .web-book-verified:hover + .web-book-verified-line, .web-book-verified-line:hover { display: block; }
 }
 .web-book-verified[data-quiet] + .web-book-verified-line { display: none; }
 .web-book-tags { margin-top: var(--space-2); }
