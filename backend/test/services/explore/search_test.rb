@@ -152,6 +152,26 @@ class Explore::SearchTest < ActiveSupport::TestCase
     assert_empty search(page: 4).cards
   end
 
+  # Slice 11, piece 5.
+  test "each card carries its coach's rating, read for the whole page in one query of the reviews" do
+    review_queries = lambda do
+      found = 0
+      counter = ->(*, payload) { found += 1 if payload[:sql].include?('"reviews"') && !payload[:cached] }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { search }
+      found
+    end
+    coaches = 2.times.map { make_coach("Coach #{_1}") }
+    assert_equal 1, review_queries.call
+    coaches += 3.times.map { make_coach("Coach #{_1 + 2}") }
+    coaches.each_with_index do |coach, n|
+      (n + 1).times { Review.create!(coach_profile: coach, author: User.create!(name: "Ana Lim", email: "#{SecureRandom.hex(6)}@example.sg", roles: []), stars: 4) }
+    end
+    assert_equal 1, review_queries.call, "five coaches with reviews, still one query"
+    assert_equal({ "Coach 0" => "4.0 (1 review)", "Coach 1" => "4.0 (2 reviews)", "Coach 2" => "4.0 (3 reviews)",
+                   "Coach 3" => "4.0 (4 reviews)", "Coach 4" => "4.0 (5 reviews)" },
+                 search.cards.to_h { [ _1.name, _1.rating.line ] })
+  end
+
   test "a card never gives where the trips start" do
     make_coach("Placed", place: :kallang)
     card = search(area: "geylang").cards.sole

@@ -11,6 +11,9 @@ module Web
     # The money line is asked for again as starts are picked: its own count too.
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
                only: :money, name: "money"
+    # So the reviews can't be read in bulk, as Find a coach can't.
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+               only: :reviews, name: "reviews"
 
     before_action :find_coach
     before_action -> { ask_for_number("/#{@coach.slug}") }
@@ -26,6 +29,13 @@ module Web
       @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
       # Coming back from the custom time isn't a new view.
       count_view unless @custom
+    end
+
+    # GET /:slug/reviews?page=2 (spec, "Find a coach, 14 Dec 2026"): every review of the coach that shows,
+    # 20 a page. A page past the last goes back to the first.
+    def reviews
+      @page = ::Student::ReviewsPage.new(@coach, page: params[:page], now: Time.current)
+      redirect_to(@page.path) if @page.past_the_end?
     end
 
     # GET /:slug/custom?day=&starts=&minutes= (spec, "A custom time, 11 Dec 2026"): the day, the start

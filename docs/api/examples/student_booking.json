@@ -11,6 +11,14 @@
     "badge": { "label": "Verified Coach", "spoken": "Verified coach", "line": "HiCoach has checked this coach." },
     "tags": ["Balls Provided", "Kid-Friendly"]
   },
+  "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
+  "reviews": [
+    { "id": "00000000-0000-4000-8000-000000000501", "author": "Lisa M.", "stars": 5, "stars_spoken": "5 out of 5 stars",
+      "words": "Patient with Chloe, and every lesson has a plan.", "changed": "Mon 14 Dec" },
+    { "id": "00000000-0000-4000-8000-000000000502", "author": "Priya L.", "stars": 4, "stars_spoken": "4 out of 5 stars",
+      "words": null, "changed": "Sat 12 Dec" }
+  ],
+  "all_reviews_count": 12,
   "price_lines": ["Tennis · S$80 an hour"],
   "state": "open",
   "state_line": null,

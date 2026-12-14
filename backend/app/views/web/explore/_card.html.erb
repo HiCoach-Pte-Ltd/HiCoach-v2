@@ -1,5 +1,5 @@
-<%# A coach on Find a coach (Explore::Search::Card): the photo, the name, the badge, the sports with their rates,
-    the distance from the area picked and the tags. The whole card opens the coach's booking page; the link
+<%# A coach on Find a coach (Explore::Search::Card): the photo, the name, the badge, the rating, the sports with
+    their rates, the distance from the area picked and the tags. The whole card opens the coach's booking page; the link
     itself is the name, so a screen reader hears each coach by name. %>
 <li class="web-explore-card">
   <%= render "web/shared/avatar", photo: card.photo_link, name: card.name %>
@@ -8,6 +8,7 @@
     <% if card.verified %>
       <p class="web-explore-verified"><span class="web-explore-seal"><%= icon(:check) %></span><span aria-hidden="true"><%= Explore::Search::VERIFIED %></span><span class="web-sr"><%= Explore::Search::VERIFIED_SPOKEN %></span></p>
     <% end %>
+    <%= render "web/shared/rating", rating: card.rating %>
     <% card.sport_lines.each do |line| %>
       <p class="web-explore-line"><%= line %></p>
     <% end %>

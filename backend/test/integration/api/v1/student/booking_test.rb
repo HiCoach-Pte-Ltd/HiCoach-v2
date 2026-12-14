@@ -45,6 +45,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
   test "the booking screen: the coach, the lengths with their price, the days and starts, and the form's words" do
     key = "coaches/#{daniel.id}/video/rally.mp4"
     daniel.update!(verified_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)
+    Review.create!(coach_profile: daniel, author: users(:priya), stars: 5, words: "Patient with Chloe.")
     screen = ask
     assert_response :ok
     assert_matches_example "student_booking.json", screen
@@ -72,6 +73,29 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "1 h 30 min, S$120" ], longer["length_price_lines"]
     assert_equal "Daniel isn't free 9:00 to 10:30 am.",
                  longer["days"].find { _1["date"] == "2026-12-13" }["parts"].flat_map { _1["starts"] }.find { _1["starts_at"] == SUNDAY }["taken_line"]
+  end
+
+  # Slice 11, piece 5: what the app's booking screen shows from piece 6.
+  test "the rating, the newest 5 reviews that show as others see them, and how many show in all" do
+    reviews = (1..7).map do |n|
+      author = User.create!(name: "Ana#{n} Tan", email: "ana#{n}@example.sg", roles: [])
+      Review.create!(coach_profile: daniel, author: author, stars: n == 7 ? 1 : 4, words: ("Clear drills." if n == 1),
+                     updated_at: Time.current - n.hours)
+    end
+    reviews.last.update!(hidden_at: Time.current, hidden_by: users(:marcus), hidden_reason: "Abuse")
+    screen = ask
+    assert_equal({ "line" => "4.0 (6 reviews)", "spoken" => "Rated 4.0 out of 5 from 6 reviews", "average" => "4.0", "count" => 6 }, screen["rating"])
+    assert_equal 6, screen["all_reviews_count"]
+    assert_equal reviews.first(5).map(&:id), screen["reviews"].map { _1["id"] }
+    assert_equal({ "id" => reviews.first.id, "author" => "Ana1 T.", "stars" => 4, "stars_spoken" => "4 out of 5 stars",
+                   "words" => "Clear drills.", "changed" => "Sat 12 Dec" }, screen["reviews"].first)
+    assert_nil screen["reviews"].second["words"]
+  end
+
+  test "with no reviews: No reviews yet, a null average and an empty list" do
+    screen = ask
+    assert_equal({ "line" => "No reviews yet", "spoken" => "No reviews yet", "average" => nil, "count" => 0 }, screen["rating"])
+    assert_equal [ [], 0 ], screen.values_at("reviews", "all_reviews_count")
   end
 
   test "a coach without a video, tags or the badge: the fields are there, empty" do

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1155,6 +1155,33 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
     t.index ["requested_by_id"], name: "index_reschedule_requests_on_requested_by_id"
   end
 
+  create_table "review_moderations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "review_id", null: false
+    t.uuid "staff_id", null: false
+    t.string "action", null: false
+    t.text "reason"
+    t.datetime "created_at", null: false
+    t.index ["review_id"], name: "index_review_moderations_on_review_id"
+    t.check_constraint "action::text = ANY (ARRAY['hidden'::character varying, 'shown'::character varying]::text[])", name: "review_moderations_action"
+  end
+
+  create_table "review_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "review_id", null: false
+    t.uuid "reporter_id", null: false
+    t.text "reason"
+    t.datetime "handled_at"
+    t.uuid "handled_by_id"
+    t.string "outcome"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reporter_id"], name: "index_review_reports_on_reporter_id"
+    t.index ["review_id"], name: "index_review_reports_on_review_id"
+    t.index ["review_id"], name: "index_review_reports_open", unique: true, where: "(handled_at IS NULL)"
+    t.check_constraint "(handled_at IS NULL) = (outcome IS NULL)", name: "review_reports_handled"
+    t.check_constraint "char_length(reason) <= 300", name: "review_reports_reason"
+    t.check_constraint "outcome::text = ANY (ARRAY['hidden'::character varying, 'left'::character varying]::text[])", name: "review_reports_outcome"
+  end
+
   create_table "reviews", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "author_id", null: false
@@ -1568,6 +1595,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
   add_foreign_key "reschedule_requests", "lessons"
   add_foreign_key "reschedule_requests", "users", column: "answered_by_id"
   add_foreign_key "reschedule_requests", "users", column: "requested_by_id"
+  add_foreign_key "review_moderations", "reviews", on_delete: :cascade
+  add_foreign_key "review_moderations", "users", column: "staff_id"
+  add_foreign_key "review_reports", "reviews", on_delete: :cascade
+  add_foreign_key "review_reports", "users", column: "handled_by_id"
+  add_foreign_key "review_reports", "users", column: "reporter_id"
   add_foreign_key "reviews", "coach_profiles"
   add_foreign_key "reviews", "users", column: "author_id"
   add_foreign_key "reviews", "users", column: "hidden_by_id"

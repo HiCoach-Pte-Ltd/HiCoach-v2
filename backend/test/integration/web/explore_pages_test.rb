@@ -1,10 +1,12 @@
 require "test_helper"
 require Rails.root.join("test/support/explore_world")
+require Rails.root.join("test/support/review_world")
 
 # Find a coach in a browser, hicoach.app/explore (spec, "Find a coach, 14 Dec 2026"). The fixture coaches have
 # no rate, so only the coaches a test makes are listed.
 class WebExplorePagesTest < ActionDispatch::IntegrationTest
   include ExploreWorld
+  include ReviewWorld
 
   setup { travel_to(t("2026-12-14 10:00")) }
 
@@ -122,6 +124,23 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Ada Low" ], names
     get "/pointy-coach"
     assert_response :ok, "the coach's own page still opens for the students they have"
+  end
+
+  # Slice 11, piece 5: the rating under the name, of the reviews that show; the order doesn't change with it.
+  test "each card has its rating line, read out in words, or No reviews yet" do
+    ada = make_coach("Ada Low", verified: true)
+    ben = make_coach("Ben Ong")
+    make_review(ben, stars: 5)
+    make_review(ben, stars: 4)
+    make_review(ben, stars: 1).update!(hidden_at: Time.current, hidden_by: users(:marcus), hidden_reason: "Abuse")
+    make_review(ada, stars: 2).author.update_columns(switched_off_at: Time.current)
+
+    get "/explore"
+    assert_equal [ "Ada Low", "Ben Ong" ], names, "the verified coach still first, whatever the ratings"
+    assert_select cards.first, "p.web-rating.web-rating-none", "No reviews yet"
+    assert_select cards.first, "p.web-rating .web-icon", 0
+    assert_select cards.last, "p.web-rating span[aria-hidden=true]", "4.5 (2 reviews)"
+    assert_select cards.last, "p.web-rating .web-sr", "Rated 4.5 out of 5 from 2 reviews"
   end
 
   test "Show more coaches opens the next 20 with the same filters" do
