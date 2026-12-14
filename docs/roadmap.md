@@ -85,6 +85,10 @@ Smaller, found while building:
   Account tab read itself again whenever the WhatsApp number it watched changed, and signing out changed it
   to none. It now reads again only for a new number while signed in; a test signs out from Account and counts
   the requests.
+- Fixed 14 Dec: the daily job that reads coaches' trip-start positions again (slice 11, piece 1) read them in
+  no set order, so one of its tests passed or failed by chance and failed on `main` after piece 2's merge.
+  It now reads the place that has waited longest first, which is also the right order when Google stops a
+  run partway.
 - Fixed 12 Dec: on hicoach.app the word "Sign in" at the top led to a page that said "That page isn't here"
   (Joshua found it). It now opens a Sign in page with the two ways in, Coach and Student or parent, and no
   link on the website points at `/home` any more. Until v2 opens, the student's way in is the test site's

@@ -68,8 +68,9 @@ class TripStartPositionsJobTest < ActiveJob::TestCase
   end
 
   test "a place Google no longer knows is skipped and the next is still read" do
-    unknown = make_coach("Unknown", place: :kallang, fetched_at: NOW - 31.days)
-    unknown.trips_start_place.update_columns(google_place_id: "ChIJgone", position_fetched_at: NOW - 31.days)
+    # The unknown place has waited a day longer, so it is read first.
+    unknown = make_coach("Unknown", place: :kallang, fetched_at: NOW - 32.days)
+    unknown.trips_start_place.update_columns(google_place_id: "ChIJgone", position_fetched_at: NOW - 32.days)
     make_coach("Known", place: :farrer, fetched_at: NOW - 31.days)
     with_places do |google|
       assert_nothing_raised { TripStartPositionsJob.perform_now }
