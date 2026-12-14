@@ -76,6 +76,7 @@ module Student
         CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
                       booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: credit_lines(coach),
                       renewals: renewals(coach), closed_line: (Copy.refusal("coach_off") unless Identity::Access.bookable?(coach)),
+                      # shortcut: three small queries a coach card; batch them if a family ever has many coaches.
                       review: ReviewPage.link(@user, coach, now: @now))
       end
     end

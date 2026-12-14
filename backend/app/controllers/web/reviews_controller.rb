@@ -4,7 +4,8 @@ module Web
   # and deleting it (Reviews::Delete), each back to the page with a line saying what happened, or a
   # refused save shown again with the reason. Signed
   # out, it goes to Home, which shows the sign-in buttons, as a lesson's page does. A coach who isn't
-  # there, or whose account is switched off, is "not found".
+  # there, or whose account is switched off, is "not found", except that a review of them can still be
+  # deleted.
   class ReviewsController < BaseController
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
 
@@ -36,13 +37,13 @@ module Web
     def destroy
       ::Reviews::Delete.call(author: current_user, coach: @coach)
       flash[:notice] = ::Student::ReviewPage.deleted_notice(@coach)
-      redirect_to page_path, status: :see_other
+      redirect_to(Identity::Access.bookable?(@coach) ? page_path : "/home", status: :see_other)
     end
 
     private
 
     def find_coach
-      @coach = ::Student::ReviewPage.coach(params[:slug])
+      @coach = action_name == "destroy" ? CoachProfile.find_by(slug: params[:slug].to_s) : ::Student::ReviewPage.coach(params[:slug])
       not_found unless @coach
     end
 

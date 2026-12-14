@@ -125,7 +125,13 @@ class Reviews::WriteTest < ActiveSupport::TestCase
     assert_equal "Lisa rated you 5 stars.", Push::Words.for(notices.sole).body
 
     assert write.made, "a review written again after deleting is new"
-    assert_equal 2, notices.count
+    assert_equal 1, notices.count, "but Daniel was told of Lisa's review once already"
+  end
+
+  test "line breaks count once, as the box counts them, and a null character is dropped" do
+    words = ("a" * 40 + "\r\n") * 14 + "a" * 26 # 600 characters as the box counts them
+    assert_equal 600, write(words: words).review.reload.words.length
+    assert_equal "hithere", write(words: "hi\u0000there").review.reload.words
   end
 
   test "the database holds stars from 1 to 5, words up to 600 characters, and one review a coach" do

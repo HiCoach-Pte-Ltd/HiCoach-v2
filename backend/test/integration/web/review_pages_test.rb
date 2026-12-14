@@ -134,4 +134,14 @@ class WebReviewPagesTest < ActionDispatch::IntegrationTest
     end
     assert_empty Review.all
   end
+
+  test "Lisa can still delete her review once Daniel's account is switched off" do
+    as_lisa("2026-12-12 12:30") do
+      post PAGE, params: { stars: "4" }
+      users(:daniel).update_columns(switched_off_at: Time.current)
+      delete PAGE
+      assert_redirected_to "/home"
+    end
+    assert_empty Review.all
+  end
 end
