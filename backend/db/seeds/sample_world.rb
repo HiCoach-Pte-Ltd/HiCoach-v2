@@ -106,6 +106,75 @@ module SampleWorld
     end
   end
 
+  # Four made-up coaches for Find a coach to list (slice 11), who can't sign in: no password, no Google or
+  # Apple id, no phone number. Their addresses end in @example.sg, and Emails.sample? stops any sign-in code
+  # or email to them.
+  # name, email, hourly rates by sport (cents), tags, what to search Google Maps for to place where their
+  # trips start (nil: no place, so no distance), verified, penalty points.
+  EXPLORE_COACHES = [
+    { name: "Nadia Rahim", email: "nadia.rahim@example.sg", rates: { "Tennis" => 7000 }, tags: %w[balls_provided kid_friendly],
+      near: "Tampines" },
+    { name: "Ethan Goh", email: "ethan.goh@example.sg", rates: { "Tennis" => 9000, "Pickleball" => 6000 },
+      tags: %w[kid_friendly group_lessons court_provided], near: "Bishan", verified: true },
+    { name: "Siti Aminah", email: "siti.aminah@example.sg", rates: { "Tennis" => 6500 }, tags: %w[trial_class], near: nil },
+    { name: "Raymond Teo", email: "raymond.teo@example.sg", rates: { "Tennis" => 8500 }, tags: %w[court_booking_required],
+      near: "Jurong East", points: 5 }
+  ].freeze
+  EXPLORE_EMAILS = EXPLORE_COACHES.map { _1[:email] }.freeze
+  # Mon to Fri evenings, so each can be booked.
+  EXPLORE_HOURS = (1..5).map { [ _1, 17 * 60, 21 * 60 ] }.freeze
+
+  # Adds the four coaches that are missing, puts the ones with a place on the map while place search works,
+  # and gives the one at 5 points the points again once they have run out (points reset after 14 days).
+  # Nothing already there is changed otherwise, and nothing of Daniel's. Returns how many coaches it added.
+  def self.add_explore_coaches!(now: Time.current)
+    return 0 unless allowed_here?
+
+    EXPLORE_COACHES.count do |spec|
+      user = User.find_by(email: spec[:email])
+      added = user.nil?
+      user ||= make_explore_coach!(spec, now)
+      coach = user.coach_profile
+      # Someone at one of these addresses who isn't a coach (staff removed the profile) is left alone.
+      next false unless coach
+
+      place_explore_coach!(coach, spec[:near], now) if spec[:near] && coach.trips_start_place_id.nil?
+      top_up_points!(coach, spec[:points], now) if spec[:points]
+      added
+    end
+  end
+
+  def self.make_explore_coach!(spec, now)
+    ActiveRecord::Base.transaction do
+      user = User.create!(name: spec[:name], email: spec[:email], roles: %w[coach])
+      coach = CoachProfile.create!(user: user, tags: spec[:tags], verified_at: (now if spec[:verified]))
+      spec[:rates].each do |name, cents|
+        sport = Sport.find_by("lower(name) = ?", name.downcase) || Sport.create!(name: name)
+        CoachSport.create!(coach_profile: coach, sport: sport, hourly_rate_cents: cents)
+      end
+      EXPLORE_HOURS.each { |weekday, from, to| WeeklyAvailability.create!(coach_profile: coach, weekday: weekday, start_minute: from, end_minute: to) }
+      user
+    end
+  end
+
+  # Where the trips start: the first place Google suggests for the words. Only while place search works;
+  # without it the coach has no position and comes after the others, as a coach whose start was only typed.
+  def self.place_explore_coach!(coach, words, now)
+    return unless Places.working?
+
+    suggestion = Places.suggest(words).first
+    coach.update!(trips_start_place: Places.pick(suggestion.google_place_id, now: now)) if suggestion
+  rescue Places::Unavailable, Places::NotFound
+    nil
+  end
+
+  # The points are staff's, "added by" the coach's own made-up account, so they need no staff member.
+  def self.top_up_points!(coach, wanted, now)
+    (wanted - coach.penalty_points.reload.then { PenaltyPoint.count_now(_1.to_a, now) }).times do
+      coach.penalty_points.create!(reason: "added_by_staff", added_by: coach.user, note: "Sample coach kept at 5 points", given_at: now)
+    end
+  end
+
   # Lets Lisa sign in with the coach's password where the sample week was loaded before she could (11 Dec
   # 2026). Returns whether it changed anything.
   def self.let_lisa_sign_in!(password)

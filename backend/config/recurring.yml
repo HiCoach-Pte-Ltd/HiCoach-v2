@@ -42,6 +42,10 @@ development:
     class: ClearPlacePositionsJob
     queue: default
     schedule: "47 3 * * * Asia/Singapore"
+  trip_start_positions:
+    class: TripStartPositionsJob
+    queue: default
+    schedule: "59 3 * * * Asia/Singapore"
   clear_disagreement_files:
     class: ClearDisagreementFilesJob
     queue: default
@@ -114,6 +118,10 @@ production:
     class: ClearPlacePositionsJob
     queue: default
     schedule: "47 3 * * * Asia/Singapore"
+  trip_start_positions:
+    class: TripStartPositionsJob
+    queue: default
+    schedule: "59 3 * * * Asia/Singapore"
   clear_disagreement_files:
     class: ClearDisagreementFilesJob
     queue: default

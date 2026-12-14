@@ -535,3 +535,5 @@ None of the first ten pieces waits on him. They are built with the choices above
 - The admin panel's settings page, until Joshua says what it holds.
 
 ## Progress
+
+- 14 Dec 2026: piece 1 built (`Explore::Search`, `Explore::Areas` with 34 areas, `Explore::Sports`, `Explore::Listed`, `TripStartPositionsJob` at 03:59 every day, and the four sample coaches added by `staging:sample_week`), in review. Gap choices 1 and 4 to 7 are in `docs/requirements.md`, "Find a coach, 14 Dec 2026", and in the roadmap's "Decisions made for Joshua".
