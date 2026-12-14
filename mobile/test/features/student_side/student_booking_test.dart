@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/calendar/phone_calendar.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
@@ -192,6 +193,10 @@ class _FakeVideo extends VideoPlayerController {
 
   final bool fails;
 
+  /// Off: play() is refused as a browser refuses one made outside a tap,
+  /// which video_player turns into an error after the load.
+  bool tapped = true;
+
   @override
   Future<void> initialize() async {
     if (fails) throw Exception('403 from the bucket');
@@ -203,7 +208,11 @@ class _FakeVideo extends VideoPlayerController {
   }
 
   @override
-  Future<void> play() async => value = value.copyWith(isPlaying: true);
+  Future<void> play() async => value = tapped
+      ? value.copyWith(isPlaying: true)
+      : const VideoPlayerValue.erroneous(
+          "NotAllowedError: The request is not allowed by the user agent.",
+        );
 
   @override
   Future<void> pause() async => value = value.copyWith(isPlaying: false);
@@ -1379,7 +1388,6 @@ void main() {
       expect(made.single.dataSource, startsWith('https://storage.googleapis'));
       expect(made.single.value.isInitialized, isTrue);
       expect(made.single.value.isPlaying, isTrue);
-      expect(find.bySemanticsLabel(watch), findsOneWidget);
 
       await _tap(t, find.byTooltip('Pause'));
       expect(made.single.value.isPlaying, isFalse);
@@ -1389,6 +1397,54 @@ void main() {
       await _tap(t, find.byTooltip('Back'));
       expect(find.text('Book Daniel Reyes'), findsOneWidget);
       expect(made, hasLength(1));
+    });
+
+    testPhone('in the browser it opens paused on Play: a play() the browser '
+        'refuses after the load is never made', (t) async {
+      final made = <_FakeVideo>[];
+      await _book(
+        t,
+        _app(
+          web: true,
+          video: (url) {
+            final video = _FakeVideo(url)..tapped = false;
+            made.add(video);
+            return video;
+          },
+        ),
+      );
+      await _tap(t, find.widgetWithText(OutlinedButton, watch));
+      expect(made.single.value.isInitialized, isTrue);
+      expect(find.text(coachVideoFailed), findsNothing);
+      expect(find.byTooltip('Play'), findsOneWidget);
+      made.single.tapped = true;
+      await _tap(t, find.byTooltip('Play'));
+      expect(made.single.value.isPlaying, isTrue);
+      expect(find.byTooltip('Pause'), findsOneWidget);
+    });
+
+    testPhone('buttons on Ink ring Emerald 400 on focus', (t) async {
+      await _book(t, _app(video: (url) => _FakeVideo(url)));
+      final c = HiCoachColors.brand;
+      BorderSide? focused(ButtonStyle? style) =>
+          style?.side?.resolve({WidgetState.focused});
+      final band = t.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, watch),
+      );
+      expect(focused(band.style)?.color, c.emerald400);
+      expect(band.style?.side?.resolve({})?.color, c.line);
+      final seal = t.widget<TextButton>(find.widgetWithText(TextButton, badge));
+      expect(focused(seal.style)?.color, c.emerald400);
+      await _tap(t, find.widgetWithText(OutlinedButton, watch));
+      for (final tip in ['Back', 'Pause']) {
+        final button = t.widget<IconButton>(
+          find.ancestor(
+            of: find.byTooltip(tip),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(focused(button.style)?.color, c.emerald400, reason: tip);
+      }
     });
 
     testPhone("a video that doesn't load says so, with the way back", (

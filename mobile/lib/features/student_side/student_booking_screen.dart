@@ -942,8 +942,8 @@ class _Band extends StatelessWidget {
           // Only behind its button: nothing of the video loads before.
           if ((title, screen?.coachVideo) case (null, final video?))
             OutlinedButton.icon(
-              onPressed: () =>
-                  openCoachVideo(context, url: video.url, label: video.label),
+              style: inkFocusRing(c, rest: BorderSide(color: c.line)),
+              onPressed: () => openCoachVideo(context, url: video.url),
               icon: const Icon(Symbols.play_arrow_rounded, size: 20),
               label: Text(video.label),
             ),

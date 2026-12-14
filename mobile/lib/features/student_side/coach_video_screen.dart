@@ -3,9 +3,11 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import 'booking_coach.dart' show inkFocusRing;
 
 /// Makes the player for a coach's showcase video. Tests replace it, so no
 /// test reaches the bucket.
@@ -14,31 +16,30 @@ final coachVideoPlayerProvider = Provider<VideoPlayerController Function(Uri)>(
 );
 
 /// The app's own words, as the API sends none for the app (hicoach.app's
-/// page asks for a reload instead).
-const coachVideoFailed = "This video didn't load. Try again later.";
+/// page asks for a reload instead). Opening the coach's page again reads the
+/// screen again, which hands out a new signed link.
+const coachVideoFailed =
+    "This video didn't load. Go back and open the coach's page again.";
 
 /// Opens the coach's showcase video. Nothing of it loads before this.
-Future<void> openCoachVideo(
-  BuildContext context, {
-  required String url,
-  required String label,
-}) => Navigator.of(context).push<void>(
-  MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (_) => CoachVideoScreen(url: url, label: label),
-  ),
-);
+Future<void> openCoachVideo(BuildContext context, {required String url}) =>
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => CoachVideoScreen(url: url),
+      ),
+    );
 
-/// The showcase video on Ink, played because its button was pressed, with
-/// play and pause. A link that ran out or a file the phone can't play says
+/// The showcase video on Ink, with play and pause. On a phone it plays
+/// because its button was pressed. In the browser it opens paused on Play:
+/// a browser may refuse a play() made after the load, outside the press
+/// (Safari's NotAllowedError), and video_player reports that as an error.
+/// A link that ran out or a file the phone can't play says
 /// [coachVideoFailed] with the way back.
 class CoachVideoScreen extends ConsumerStatefulWidget {
-  const CoachVideoScreen({super.key, required this.url, required this.label});
+  const CoachVideoScreen({super.key, required this.url});
 
   final String url;
-
-  /// "Watch Daniel's video", what a screen reader hears for the player.
-  final String label;
 
   @override
   ConsumerState<CoachVideoScreen> createState() => _CoachVideoState();
@@ -72,7 +73,7 @@ class _CoachVideoState extends ConsumerState<CoachVideoScreen> {
     final player = _player!;
     try {
       await player.initialize();
-      if (mounted) await player.play();
+      if (mounted && !ref.read(isWebProvider)) await player.play();
     } on Object {
       if (mounted) setState(() => _failed = true);
     }
@@ -99,6 +100,7 @@ class _CoachVideoState extends ConsumerState<CoachVideoScreen> {
                 padding: const EdgeInsets.all(HiCoachShape.space8),
                 child: IconButton(
                   tooltip: 'Back',
+                  style: inkFocusRing(c),
                   onPressed: () => Navigator.of(context).pop(),
                   icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
                 ),
@@ -140,6 +142,7 @@ class _CoachVideoState extends ConsumerState<CoachVideoScreen> {
           ),
         ),
         OutlinedButton(
+          style: inkFocusRing(c, rest: BorderSide(color: c.line)),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Back'),
         ),
@@ -156,17 +159,15 @@ class _CoachVideoState extends ConsumerState<CoachVideoScreen> {
     spacing: HiCoachShape.space12,
     children: [
       Flexible(
-        child: Semantics(
-          label: widget.label,
-          child: AspectRatio(
-            aspectRatio: value.aspectRatio,
-            child: VideoPlayer(player),
-          ),
+        child: AspectRatio(
+          aspectRatio: value.aspectRatio,
+          child: VideoPlayer(player),
         ),
       ),
       IconButton(
         key: const ValueKey('coach-video-play'),
         tooltip: value.isPlaying ? 'Pause' : 'Play',
+        style: inkFocusRing(c),
         iconSize: 32,
         onPressed: value.isPlaying ? player.pause : player.play,
         icon: Icon(

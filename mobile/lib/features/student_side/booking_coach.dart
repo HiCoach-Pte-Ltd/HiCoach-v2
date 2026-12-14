@@ -6,6 +6,16 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'booking_models.dart';
 
+/// The 2px focus ring for a button on Ink: Emerald 400, as the theme's
+/// Emerald 700 barely shows there. [rest] is the edge without focus.
+ButtonStyle inkFocusRing(HiCoachColors c, {BorderSide? rest}) => ButtonStyle(
+  side: WidgetStateProperty.resolveWith(
+    (states) => states.contains(WidgetState.focused)
+        ? BorderSide(color: c.emerald400, width: 2)
+        : rest,
+  ),
+);
+
 /// The verified badge on the Ink band (docs/brand.md: the 26px Emerald 500
 /// seal and "Verified Coach"). A tap shows or hides the API's line under it;
 /// a screen reader hears the spoken label and the line together.
@@ -33,7 +43,7 @@ class _CoachBadgeButtonState extends State<CoachBadgeButton> {
           offset: const Offset(-HiCoachShape.space4, 0),
           child: TextButton(
             onPressed: () => setState(() => _open = !_open),
-            style: ButtonStyle(
+            style: inkFocusRing(c).copyWith(
               minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
               padding: const WidgetStatePropertyAll(
                 EdgeInsets.symmetric(horizontal: HiCoachShape.space4),
@@ -50,12 +60,6 @@ class _CoachBadgeButtonState extends State<CoachBadgeButton> {
               backgroundColor: WidgetStateProperty.resolveWith(
                 (states) =>
                     states.contains(WidgetState.pressed) ? c.ink2 : null,
-              ),
-              // On Ink the usual Emerald 700 ring would barely show.
-              side: WidgetStateProperty.resolveWith(
-                (states) => states.contains(WidgetState.focused)
-                    ? BorderSide(color: c.emerald400, width: 2)
-                    : null,
               ),
             ),
             child: Semantics(
