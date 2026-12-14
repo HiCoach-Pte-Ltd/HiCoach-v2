@@ -156,6 +156,61 @@ class SampleWorldTest < ActiveSupport::TestCase
     end
   end
 
+  test "four made-up coaches for Find a coach are added when missing, can't sign in, and are listed except the one at 5 points" do
+    assert_equal 4, SampleWorld.add_explore_coaches!(now: t("2026-12-14 10:00"))
+    assert_equal 0, SampleWorld.add_explore_coaches!(now: t("2026-12-14 10:00")), "running again adds nothing"
+
+    users = User.where(email: SampleWorld::EXPLORE_EMAILS)
+    assert_equal 4, users.count
+    assert users.all? { _1.email.end_with?("@example.sg") && _1.encrypted_password.blank? && _1.google_uid.nil? && _1.apple_uid.nil? && _1.whatsapp_number.nil? }
+    assert_equal 0, users.select { _1.valid_password?("") }.size
+
+    travel_to(t("2026-12-14 10:00")) do
+      listed = Explore::Search.call(now: Time.current).cards
+      assert_equal [ "Ethan Goh", "Nadia Rahim", "Siti Aminah" ], listed.map(&:name).sort
+      assert_equal [ "Ethan Goh" ], listed.select(&:verified).map(&:name)
+      ethan = listed.find { _1.name == "Ethan Goh" }
+      assert_equal %w[pickleball tennis], ethan.sports.map { _1[:key] }
+      assert_equal [ "tennis", "pickleball" ], Explore::Sports.call(now: Time.current).map(&:key)
+      assert User.find_by!(email: "raymond.teo@example.sg").coach_profile.hidden_from_search?(Time.current)
+    end
+  end
+
+  test "the sample coaches are put on the map while place search works, and the one with no place stays without" do
+    with_places do |google|
+      google.define_singleton_method(:suggest) { |text, session: nil| [ Places::Suggestion.new(google_place_id: "ChIJfarrer02", name: text, address: "Singapore") ] }
+      SampleWorld.add_explore_coaches!(now: t("2026-12-14 10:00"))
+    end
+    placed = SampleWorld::EXPLORE_EMAILS.to_h { [ _1, User.find_by!(email: _1).coach_profile.trips_start_place&.google_place_id ] }
+    assert_equal [ "ChIJfarrer02" ] * 3 + [ nil ], placed.values_at("nadia.rahim@example.sg", "ethan.goh@example.sg", "raymond.teo@example.sg", "siti.aminah@example.sg")
+  end
+
+  test "the coach at 5 points is given the points again once they have run out" do
+    SampleWorld.add_explore_coaches!(now: t("2026-12-14 10:00"))
+    raymond = User.find_by!(email: "raymond.teo@example.sg").coach_profile
+    assert raymond.hidden_from_search?(t("2026-12-14 11:00"))
+    assert_not raymond.hidden_from_search?(t("2026-12-30 11:00")), "points reset after 14 days"
+
+    assert_equal 0, SampleWorld.add_explore_coaches!(now: t("2026-12-30 11:00"))
+    assert raymond.reload.hidden_from_search?(t("2026-12-30 12:00"))
+    assert_equal 5, PenaltyPoint.count_now(raymond.penalty_points.to_a, t("2026-12-30 12:00"))
+    SampleWorld.add_explore_coaches!(now: t("2026-12-30 12:00"))
+    assert_equal 10, raymond.penalty_points.count, "points still counting are not added again"
+  end
+
+  test "nothing is added in production unless it is the test server" do
+    Rails.env.stub(:production?, true) do
+      assert_equal 0, SampleWorld.add_explore_coaches!
+    end
+    assert_equal 0, User.where(email: SampleWorld::EXPLORE_EMAILS).count
+  end
+
+  test "reloading Daniel's sample week leaves the four coaches alone" do
+    SampleWorld.add_explore_coaches!(now: t("2026-12-14 10:00"))
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    assert_equal 4, User.where(email: SampleWorld::EXPLORE_EMAILS).count
+  end
+
   test "an anchor that is not a Saturday is refused" do
     assert_raises(ArgumentError) { SampleWorld.load!(anchor_saturday: Date.new(2026, 12, 13)) }
   end
