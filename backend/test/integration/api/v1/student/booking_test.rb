@@ -43,10 +43,18 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
   end
 
   test "the booking screen: the coach, the lengths with their price, the days and starts, and the form's words" do
+    key = "coaches/#{daniel.id}/video/rally.mp4"
+    daniel.update!(verified_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)
     screen = ask
     assert_response :ok
     assert_matches_example "student_booking.json", screen
     assert_equal [ "Daniel Reyes", [ "Tennis · S$80 an hour" ], "open", nil ], [ screen.dig("coach", "name"), screen["price_lines"], screen["state"], screen["state_line"] ]
+    # Slice 11, piece 3: the video through a signed link that runs out (Coach::Media::READ_LINK), the badge
+    # with its words and line, and the tags in CoachProfile::TAGS order.
+    assert_equal [ "https://storage.example.test/#{key}?expires_in=21600", "Watch Daniel's video", true,
+                   { "label" => "Verified Coach", "spoken" => "Verified coach", "line" => "HiCoach has checked this coach." },
+                   [ "Balls Provided", "Kid-Friendly" ] ],
+                 screen["coach"].values_at("video_url", "video_label", "verified", "badge", "tags")
     assert_equal [ [ 30, "30 min", false ], [ 60, "1 h", true ], [ 90, "1 h 30 min", false ], [ 120, "2 h", false ] ],
                  screen["lengths"].map { _1.values_at("minutes", "label", "current") }
     assert_equal [ "1 h, S$80" ], screen["length_price_lines"]
@@ -64,6 +72,12 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "1 h 30 min, S$120" ], longer["length_price_lines"]
     assert_equal "Daniel isn't free 9:00 to 10:30 am.",
                  longer["days"].find { _1["date"] == "2026-12-13" }["parts"].flat_map { _1["starts"] }.find { _1["starts_at"] == SUNDAY }["taken_line"]
+  end
+
+  test "a coach without a video, tags or the badge: the fields are there, empty" do
+    coach = ask["coach"]
+    assert_equal [ nil, nil, false, nil, [] ], coach.values_at("video_url", "video_label", "verified", "badge", "tags")
+    assert_equal %w[badge tags verified video_label video_url], (coach.keys & %w[video_url video_label verified badge tags]).sort
   end
 
   test "Lisa asks for a lesson for Chloe and sees it; the same request sent again is the same answer" do
