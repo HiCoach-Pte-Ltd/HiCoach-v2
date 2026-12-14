@@ -19,10 +19,12 @@ import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_models.dart';
+import 'booking_coach.dart';
 import 'booking_custom.dart';
 import 'booking_details.dart';
 import 'booking_models.dart';
 import 'calendar_offer_card.dart';
+import 'coach_video_screen.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
 
@@ -842,8 +844,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   }
 }
 
-/// The dark top: Back, and the coach with their price, or the request's
-/// heading on the details step once the API has it.
+/// The dark top: Back, and the coach with their price, badge and tags and
+/// the button to their video (as on hicoach.app's booking page), or the
+/// request's heading on the details step once the API has it.
 class _Band extends StatelessWidget {
   const _Band({
     required this.screen,
@@ -927,10 +930,22 @@ class _Band extends StatelessWidget {
                             color: c.greyOnDark,
                           ),
                         ),
+                      if (screen.coachBadge case final badge?)
+                        CoachBadgeButton(badge: badge),
+                      if (screen.coachTags.isNotEmpty)
+                        CoachTagChips(tags: screen.coachTags),
                     ],
                   ),
                 ),
               ],
+            ),
+          // Only behind its button: nothing of the video loads before.
+          if ((title, screen?.coachVideo) case (null, final video?))
+            OutlinedButton.icon(
+              onPressed: () =>
+                  openCoachVideo(context, url: video.url, label: video.label),
+              icon: const Icon(Symbols.play_arrow_rounded, size: 20),
+              label: Text(video.label),
             ),
         ],
       ),

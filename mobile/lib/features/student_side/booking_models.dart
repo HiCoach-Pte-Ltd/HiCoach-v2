@@ -15,6 +15,11 @@ class BookingScreen {
   BookingScreen.fromJson(Map<String, dynamic> j)
     : coachName = jsonString(jsonMap(j, 'coach'), 'name'),
       coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
+      coachVideo = _video(jsonMap(j, 'coach')),
+      coachBadge = _badge(jsonMap(j, 'coach')),
+      coachTags = jsonMap(j, 'coach').containsKey('tags')
+          ? jsonStrings(jsonMap(j, 'coach'), 'tags')
+          : const [],
       priceLines = jsonStrings(j, 'price_lines'),
       state = jsonString(j, 'state'),
       stateLine = jsonOptString(j, 'state_line'),
@@ -68,6 +73,30 @@ class BookingScreen {
 
   final String coachName;
   final String? coachPhotoUrl;
+
+  /// The showcase video, a signed link that runs out within 6 hours, and its
+  /// button's words ("Watch Daniel's video"). Null without a video, and from
+  /// a server older than slice 11's piece 3.
+  final ({String url, String label})? coachVideo;
+
+  /// Null unless the coach is verified.
+  final CoachBadge? coachBadge;
+
+  /// The coach's tags in their fixed order ("Balls Provided").
+  final List<String> coachTags;
+
+  static ({String url, String label})? _video(Map<String, dynamic> coach) {
+    if (!coach.containsKey('video_url')) return null;
+    final url = jsonOptString(coach, 'video_url');
+    final label = jsonOptString(coach, 'video_label');
+    return url == null || label == null ? null : (url: url, label: label);
+  }
+
+  static CoachBadge? _badge(Map<String, dynamic> coach) {
+    if (!coach.containsKey('badge')) return null;
+    final badge = jsonOptMap(coach, 'badge');
+    return badge == null ? null : CoachBadge.fromJson(badge);
+  }
 
   /// "Tennis · S$80 an hour".
   final List<String> priceLines;
@@ -140,6 +169,19 @@ class BookingScreen {
 
   /// "Ask Daniel".
   final String button;
+}
+
+/// The verified badge: "Verified Coach", "Verified coach" for a screen
+/// reader, and the line a tap shows ("HiCoach has checked this coach.").
+class CoachBadge {
+  CoachBadge.fromJson(Map<String, dynamic> j)
+    : label = jsonString(j, 'label'),
+      spoken = jsonString(j, 'spoken'),
+      line = jsonString(j, 'line');
+
+  final String label;
+  final String spoken;
+  final String line;
 }
 
 class BookingDay {
