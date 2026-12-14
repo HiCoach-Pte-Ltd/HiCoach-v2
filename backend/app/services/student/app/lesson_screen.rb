@@ -21,7 +21,7 @@ module Student
           own_request: Changes.own_request(@page.own_request_card), report_weather: report_weather,
           report_no_show: report_no_show, take_back_no_show: take_back_no_show,
           disagreement: DisagreementScreen.box(@page.disagreement, @lesson), report_disagreement: report_disagreement,
-          add_disagreement_files: add_disagreement_files }
+          add_disagreement_files: add_disagreement_files, review: App::Home.review(@page.review_link, coach) }
       end
 
       private

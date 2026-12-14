@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -217,6 +218,15 @@ class _Coach extends StatelessWidget {
                   ],
                 );
               },
+            ),
+          // Under Book and Message, as on hicoach.app's Home; the star is
+          // what the rate screen asks for.
+          if (coach.review case final review?)
+            TextButton.icon(
+              onPressed: () => context.push(Routes.studentReview(review.slug)),
+              style: TextButton.styleFrom(foregroundColor: c.emerald700),
+              icon: const Icon(Symbols.star_rounded, size: 20),
+              label: Text(review.label),
             ),
         ],
       ),

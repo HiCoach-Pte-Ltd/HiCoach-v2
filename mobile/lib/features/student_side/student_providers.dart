@@ -9,6 +9,7 @@ import '../lesson/reschedule_options.dart' show isoDate;
 import 'account_models.dart';
 import 'booking_models.dart';
 import 'holiday_models.dart';
+import 'review_models.dart';
 import 'student_models.dart';
 
 // Each is dropped when its screen is left, so every visit starts from the API.
@@ -286,6 +287,94 @@ final bookingScreenProvider = FutureProvider.autoDispose
             ),
       ),
     );
+
+/// Rating coach [slug]: the login's own review of them, read, saved and
+/// deleted at one address (there is no review id).
+String reviewPath(String slug) => '/api/v1/student/coaches/$slug/review';
+
+final reviewScreenProvider = AsyncNotifierProvider.autoDispose
+    .family<ReviewController, ReviewScreen, String>(
+      ReviewController.new,
+      retry: (_, _) => null,
+    );
+
+/// The rate screen. Saving and deleting answer with the API's notice and the
+/// screen as it now reads; Home, the lessons, the booking screens and the
+/// coach's reviews are read again, so "Rate Daniel" and the rating are right.
+/// Each throws the API's refusal, and the screen stays as it was.
+class ReviewController extends AsyncNotifier<ReviewScreen> {
+  ReviewController(this.slug);
+
+  final String slug;
+
+  @override
+  Future<ReviewScreen> build() async => ReviewScreen.fromJson(
+    await ref.watch(apiClientProvider).get(reviewPath(slug)),
+  );
+
+  /// [stars] is null until one is picked: the API says what to pick. Sent
+  /// twice, the API keeps one review.
+  Future<String> save(int? stars, String words) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .put(reviewPath(slug), body: {'stars': stars, 'words': words});
+    return _answer(json).notice;
+  }
+
+  /// [gone] once the coach's screens are gone (their account switched off):
+  /// the review is deleted all the same.
+  Future<({String notice, bool gone})> delete() async =>
+      _answer(await ref.read(apiClientProvider).delete(reviewPath(slug)));
+
+  ({String notice, bool gone}) _answer(Map<String, dynamic> json) {
+    final notice = jsonString(json, 'notice');
+    final screen = switch (jsonOptMap(json, 'screen')) {
+      final s? => ReviewScreen.fromJson(s),
+      null => null,
+    };
+    if (!ref.mounted) return (notice: notice, gone: screen == null);
+    if (screen != null) state = AsyncData(screen);
+    ref
+      ..invalidate(studentHomeProvider)
+      ..invalidate(studentLessonProvider)
+      ..invalidate(bookingScreenProvider)
+      ..invalidate(coachReviewsProvider);
+    return (notice: notice, gone: screen == null);
+  }
+}
+
+/// Every review of coach [slug] that shows, 20 at a time.
+final coachReviewsProvider = AsyncNotifierProvider.autoDispose
+    .family<CoachReviewsController, ReviewsPage, String>(
+      CoachReviewsController.new,
+      retry: (_, _) => null,
+    );
+
+class CoachReviewsController extends AsyncNotifier<ReviewsPage> {
+  CoachReviewsController(this.slug);
+
+  final String slug;
+
+  @override
+  Future<ReviewsPage> build() => _page(1);
+
+  /// "Older reviews": adds the next 20 to the ones shown.
+  Future<void> showMore() async {
+    final next = state.value?.nextPage;
+    if (next == null) return;
+    final older = await _page(next);
+    final shown = ref.mounted ? state.value : null;
+    // Read again from the start meanwhile: this page may not follow on.
+    if (shown == null || shown.nextPage != next) return;
+    state = AsyncData(shown.followedBy(older));
+  }
+
+  Future<ReviewsPage> _page(int page) async => ReviewsPage.fromJson(
+    await ref
+        .read(apiClientProvider)
+        .get('/api/v1/student/coaches/$slug/reviews', query: {'page': '$page'}),
+  );
+}
 
 final pastLessonsProvider =
     AsyncNotifierProvider.autoDispose<PastLessonsController, PastLessons>(

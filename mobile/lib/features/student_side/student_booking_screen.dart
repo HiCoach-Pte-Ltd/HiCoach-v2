@@ -25,6 +25,7 @@ import 'booking_details.dart';
 import 'booking_models.dart';
 import 'calendar_offer_card.dart';
 import 'coach_video_screen.dart';
+import 'review_widgets.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
 
@@ -561,7 +562,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                 ),
                               ]
                             : !screen.open
-                            ? _shut(screen)
+                            ? [..._shut(screen), ..._reviews(screen)]
                             : _step == _Step.custom
                             ? _customStep()
                             : _step == _Step.details
@@ -582,7 +583,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                   onRetry: () => _readDetails(screen),
                                 ),
                               ]
-                            : _times(screen),
+                            : [..._times(screen), ..._reviews(screen)],
                       ),
                     ),
                   ],
@@ -644,6 +645,37 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     if ((screen.webLabel, screen.webUrl) case (final label?, final url?))
       FilledButton(onPressed: () => _open(url), child: Text(label)),
   ];
+
+  /// The newest reviews after the times, so they don't push booking down,
+  /// with "Show all reviews" while more show in all. With none there is no
+  /// section: the rating under the name says "No reviews yet".
+  List<Widget> _reviews(BookingScreen screen) {
+    final reviews = screen.reviews;
+    if (reviews == null || reviews.newest.isEmpty) return const [];
+    return [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space12,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              reviews.heading,
+              style: HiCoachText.labelStrong.copyWith(
+                color: context.colors.grey,
+              ),
+            ),
+          ),
+          for (final review in reviews.newest) ReviewCard(review),
+          if (reviews.more)
+            OutlinedButton(
+              onPressed: () => context.push(Routes.studentReviews(widget.slug)),
+              child: Text(reviews.allLabel),
+            ),
+        ],
+      ),
+    ];
+  }
 
   /// The custom time: loading and failed until its first answer, then the
   /// day, start and end with the answer.
@@ -923,6 +955,9 @@ class _Band extends StatelessWidget {
                           style: HiCoachText.title2.copyWith(color: c.paper),
                         ),
                       ),
+                      // Under the heading, as on hicoach.app's booking page.
+                      if (screen.reviews case final reviews?)
+                        RatingLine(reviews.rating, onDark: true),
                       for (final price in screen.priceLines)
                         Text(
                           price,

@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import '../lesson/lesson_details.dart' show DisagreeForm, DisagreementInfo;
+import 'review_models.dart';
 
 // What GET /api/v1/student/... answers (docs/api/README.md). Every sentence is
 // written by the backend and shown as it is.
@@ -118,7 +119,8 @@ class StudentCoach {
       name = jsonString(j, 'name'),
       photoUrl = jsonOptString(j, 'photo_url'),
       creditLines = jsonStrings(j, 'credit_lines'),
-      closedLine = jsonOptString(j, 'closed_line');
+      closedLine = jsonOptString(j, 'closed_line'),
+      review = ReviewLink.of(j);
 
   /// Their address, which opens their booking screen.
   final String slug;
@@ -131,6 +133,10 @@ class StudentCoach {
   /// Null, or what to say in place of Book for a coach who can't be booked
   /// now ("This coach isn't taking bookings on HiCoach right now.").
   final String? closedLine;
+
+  /// "Rate Daniel" or "Change your review"; null while the login can't rate
+  /// the coach.
+  final ReviewLink? review;
 }
 
 /// The lessons that are over or were cancelled, newest first.
@@ -249,7 +255,8 @@ class StudentLesson {
       addDisagreementFiles = switch (jsonOptMap(j, 'add_disagreement_files')) {
         final r? => jsonString(r, 'label'),
         null => null,
-      };
+      },
+      review = ReviewLink.of(j);
 
   /// A change's answer: `{"notice", "lesson"}`.
   StudentLesson.changed(Map<String, dynamic> j)
@@ -331,6 +338,10 @@ class StudentLesson {
   /// "Add photos or PDFs", while the family can add files to what it sent;
   /// it opens the same screen.
   final String? addDisagreementFiles;
+
+  /// "Rate Daniel" or "Change your review" on a lesson that was taught, while
+  /// the login may rate the coach; else null.
+  final ReviewLink? review;
 }
 
 /// A report on a lesson, read before it is sent (`GET .../no_show`, and

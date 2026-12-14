@@ -151,7 +151,7 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
           : [
               if (calendarOffer case final words?)
                 CalendarOfferCard(words, onPressed: openCalendar),
-              if (lesson.notice case final notice?) _Notice(notice),
+              if (lesson.notice case final notice?) StudentNotice(notice),
               if (refusal != null && !shownAt.contains(refusal.at))
                 StudentRefusal(refusal.message),
               for (final alert in lesson.alerts) _Alert(alert),
@@ -251,6 +251,14 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                         label: label,
                         onTap: _disagree,
                       ),
+                    // The star is what the rate screen asks for.
+                    if (lesson.review case final review?)
+                      HcLessonAction(
+                        icon: Symbols.star_rounded,
+                        label: review.label,
+                        onTap: () =>
+                            context.push(Routes.studentReview(review.slug)),
+                      ),
                     if (buttons.cancel case final label?)
                       HcLessonAction(
                         icon: Symbols.cancel_rounded,
@@ -291,9 +299,9 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
   }
 }
 
-/// What the API said about the change just made.
-class _Notice extends StatelessWidget {
-  const _Notice(this.text);
+/// What the API said about the change just made (also the rate screen's).
+class StudentNotice extends StatelessWidget {
+  const StudentNotice(this.text, {super.key});
 
   final String text;
 

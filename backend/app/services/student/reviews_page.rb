@@ -39,6 +39,8 @@ module Student
     # Past the last page (an old link): the page goes back to the first.
     def past_the_end? = page > 1 && reviews.empty?
 
-    def older_path = ("#{path}?page=#{page + 1}" if rating.count > page * Reviews::Shown::PER_PAGE)
+    # The page "Older reviews" opens; nil on the last.
+    def next_page = (page + 1 if rating.count > page * Reviews::Shown::PER_PAGE)
+    def older_path = ("#{path}?page=#{next_page}" if next_page)
   end
 end

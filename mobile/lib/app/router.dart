@@ -19,6 +19,7 @@ import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_disagreement_screen.dart';
 import '../features/student_side/student_move_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
+import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/student_side/student_weather_screen.dart';
@@ -140,6 +141,11 @@ abstract final class Routes {
 
   /// Booking a coach, by their address, from their card on Home.
   static String studentBook(String slug) => '/my/coaches/$slug/book';
+
+  /// Rating a coach, from a taught lesson and their card on Home; and every
+  /// review of them, from their booking screen. Opened with `push`.
+  static String studentReview(String slug) => '/my/coaches/$slug/review';
+  static String studentReviews(String slug) => '/my/coaches/$slug/reviews';
   static const studentMessages = '/my/messages';
 
   /// The chat with a coach, by the coach's address, so it opens before there
@@ -622,6 +628,16 @@ GoRouter buildRouter({
         path: '/my/coaches/:slug/book',
         builder: (_, state) =>
             StudentBookingScreen(slug: state.pathParameters['slug']!),
+      ),
+      GoRoute(
+        path: '/my/coaches/:slug/review',
+        builder: (_, state) =>
+            StudentReviewScreen(slug: state.pathParameters['slug']!),
+      ),
+      GoRoute(
+        path: '/my/coaches/:slug/reviews',
+        builder: (_, state) =>
+            StudentReviewsScreen(slug: state.pathParameters['slug']!),
       ),
       GoRoute(
         path: Routes.studentMessages,

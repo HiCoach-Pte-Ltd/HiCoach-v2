@@ -31,7 +31,8 @@
     "take_back_no_show": null,
     "disagreement": null,
     "report_disagreement": null,
-    "add_disagreement_files": null
+    "add_disagreement_files": null,
+    "review": null
   },
   "approve": null,
   "calendar_offer": {
