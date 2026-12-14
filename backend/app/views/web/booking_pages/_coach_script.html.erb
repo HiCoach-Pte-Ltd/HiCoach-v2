@@ -1,0 +1,51 @@
+<%# The coach's badge and showcase video (_coach). A tap on the badge shows or hides its line; Escape hides it,
+    also while the pointer is over it. The video's button appears only here, with JavaScript to make the
+    player: pressing it is the first time the file is asked for, and it plays because it was pressed, never
+    by itself. A file that doesn't load, mostly a link run out by then (the page left open for hours), gives
+    the server's line instead of a broken player.
+    shortcut: no new link is fetched, the line asks for a reload; add a request for a fresh signed link if
+    people meet it often. %>
+<script>
+  (function () {
+    var badge = document.querySelector("[data-book-badge]");
+    if (badge) {
+      var show = function (open) { badge.setAttribute("aria-expanded", String(open)); };
+      badge.addEventListener("click", function () { show(badge.getAttribute("aria-expanded") !== "true"); });
+      document.addEventListener("click", function (event) { if (!badge.contains(event.target)) show(false); });
+      document.addEventListener("keydown", function (event) {
+        if (event.key !== "Escape") return;
+        show(false);
+        badge.setAttribute("data-quiet", "");
+      });
+      badge.addEventListener("mouseleave", function () { badge.removeAttribute("data-quiet"); });
+      badge.addEventListener("blur", function () { badge.removeAttribute("data-quiet"); show(false); });
+    }
+
+    var box = document.querySelector("[data-book-video]");
+    var play = box && box.querySelector("button[data-src]");
+    if (!play) return;
+
+    play.hidden = false;
+    play.addEventListener("click", function () {
+      var video = document.createElement("video");
+      video.controls = true;
+      video.playsInline = true;
+      video.setAttribute("aria-label", play.textContent.trim());
+      video.addEventListener("loadedmetadata", function () {
+        if (video.videoWidth && video.videoHeight) video.style.setProperty("--ratio", String(video.videoWidth / video.videoHeight));
+      });
+      video.addEventListener("error", function () {
+        var line = document.createElement("p");
+        line.className = "web-error";
+        line.setAttribute("role", "alert");
+        line.textContent = box.getAttribute("data-gone");
+        box.replaceChildren(line);
+      });
+      video.src = play.getAttribute("data-src");
+      box.replaceChildren(video);
+      video.focus();
+      var started = video.play();
+      if (started && started.catch) started.catch(function () {});
+    });
+  })();
+</script>

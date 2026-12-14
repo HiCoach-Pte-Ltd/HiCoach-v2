@@ -889,8 +889,54 @@ button.web-head-back { background: none; border: 0; }
 .web-book-welcome .web-button { margin-top: 0; }
 .web-book-welcome-line { color: var(--ink); }
 @media (min-width: 720px) {
-  .web-book-message, .web-book-welcome .web-button { align-self: flex-start; width: auto; }
+  .web-book-message, .web-book-welcome .web-button, .web-book-play { align-self: flex-start; width: auto; }
 }
+
+/* The badge as on the Find a coach card, as a button whose line shows under it on hover, keyboard focus or a
+   tap, over what follows rather than pushing it down. The words keep a tight focus ring and pressed fill;
+   an invisible edge (::after) makes the tap target 44px tall without covering the lines around them. */
+.web-book-badge { position: relative; margin: var(--space-1) 0 0; }
+.web-book-verified {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 -4px; padding: 0 4px;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--emerald-700); font: 600 14px/20px var(--font-body);
+  cursor: pointer;
+}
+.web-book-verified::after { content: ""; position: absolute; inset: -12px 0; }
+.web-book-verified:focus-visible { outline-offset: 2px; }
+@media (hover: hover) {
+  .web-book-verified:hover > span[aria-hidden] { text-decoration: underline; text-underline-offset: 3px; }
+}
+.web-book-verified:active { background: var(--paper-2); }
+.web-head .web-book-verified { color: var(--emerald-400); }
+.web-head .web-book-verified:active { background: var(--ink-2); }
+.web-book-verified-line {
+  display: none; position: absolute; z-index: 5; top: calc(100% + var(--space-2)); left: 0; width: max-content;
+  max-width: min(280px, calc(100vw - 2 * var(--gutter))); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm);
+  background: var(--ink); color: var(--paper); font: 500 14px/20px var(--font-body); box-shadow: var(--shadow-card);
+}
+.web-head .web-book-verified-line { background: var(--paper); color: var(--ink); }
+.web-book-verified[aria-expanded="true"] + .web-book-verified-line,
+.web-book-verified:focus-visible + .web-book-verified-line { display: block; }
+@media (hover: hover) {
+  .web-book-verified:hover + .web-book-verified-line { display: block; }
+}
+.web-book-verified[data-quiet] + .web-book-verified-line { display: none; }
+.web-book-tags { margin-top: var(--space-2); }
+
+/* The showcase video: a button until it is pressed, then the player at the video's own shape (--ratio, set
+   from the file once it is read; 16:9 until then), as wide as the box allows and no taller than most of the
+   screen. */
+.web-book-play { gap: var(--space-2); margin-top: 0; color: var(--ink); }
+.web-book-play[hidden] { display: none; }
+.web-book-play .web-icon { width: 20px; height: 20px; }
+.web-head .web-book-play { background: var(--paper); border-color: var(--paper); }
+.web-head .web-book-play:hover { background: var(--paper-2); }
+.web-book-video video {
+  --ratio: 1.7778;
+  display: block; width: min(100%, 640px, calc(70vh * var(--ratio))); aspect-ratio: var(--ratio); border-radius: var(--radius-md);
+  background: var(--ink);
+}
+.web-head .web-book-video video { background: var(--ink-2); }
 
 .web-book .web-classes { margin: 0; }
 .web-book .web-more { margin: var(--space-2) 0 0; }

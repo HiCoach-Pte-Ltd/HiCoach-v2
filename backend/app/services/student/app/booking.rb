@@ -98,7 +98,10 @@ module Student
 
       def self.coach(page)
         coach = page.coach
-        { id: coach.id, slug: coach.slug, name: page.coach_name, first_name: page.coach_first_name, photo_url: page.coach_photo_url }
+        video_url = page.video_url
+        { id: coach.id, slug: coach.slug, name: page.coach_name, first_name: page.coach_first_name, photo_url: page.coach_photo_url,
+          video_url: video_url, video_label: (page.video_label if video_url),
+          verified: page.verified?, badge: page.badge&.to_h, tags: page.tag_labels }
       end
 
       # state: open, closed, stopped, owes (a lesson unpaid) or card (no card yet). state_line says why

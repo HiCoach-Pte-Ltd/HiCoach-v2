@@ -81,6 +81,30 @@ module Student
     # "Tennis · S$80 an hour" for each sport the coach has a rate for.
     def price_lines = sports.map { |_, label| label }
 
+    # The verified badge's words, from the Find a coach card (Explore::Search), and the line that tapping,
+    # hovering or a screen reader gives (plan, gap choice 9; Recommended, its wording for Joshua to confirm).
+    Badge = Data.define(:label, :spoken, :line)
+    BADGE_LINE = "HiCoach has checked this coach.".freeze
+
+    def verified? = @coach.verified?
+
+    # nil unless HiCoach staff gave the coach the badge.
+    def badge
+      Badge.new(label: Explore::Search::VERIFIED, spoken: Explore::Search::VERIFIED_SPOKEN, line: BADGE_LINE) if verified?
+    end
+
+    # The coach's tags in CoachProfile::TAGS order ("Balls Provided", "Kid-Friendly"); [] without any.
+    def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
+
+    # The showcase video (spec, "Photo and showcase video"): a signed link that runs out after
+    # Coach::Media::READ_LINK, as the photo's does; nil without a video, or while no link can be signed.
+    def video_url = @coach.video_link
+    def video_label = "Watch #{coach_first_name}'s video"
+    # Said in place of the player when the file doesn't load: mostly a link run out by the time play is
+    # pressed (a page left open for hours), which the page read again replaces. The browser can't tell that
+    # apart from a file it can't play, so the line names neither.
+    def video_gone_line = "This video didn't load. Reload the page to try again."
+
     # [sport id, label] for the form, when there is more than one to choose from.
     def sports
       @sports ||= Requests::Book.coach_sports(@coach).map { [ _1.sport_id, "#{_1.sport.name} · #{Copy.money(_1.hourly_rate_cents)} an hour" ] }
