@@ -1,7 +1,8 @@
 <%# A coach on Find a coach (Explore::Search::Card): the photo, the name, the badge, the rating, the sports with
     their rates, the distance from the area picked and the tags, then the heart. The whole card opens the coach's
     booking page; the link itself is the name, so a screen reader hears each coach by name. The heart sits above
-    the card's link. Locals: favourite_ids (the coaches the signed-in login has a heart on), return_to (this page
+    the card's link. Locals: favourite_ids (the coaches the signed-in login has a heart on), own_coach_id (the
+    signed-in coach's own card, which has no heart), return_to (this page
     with its filters, where the heart comes back to), anchor (the list's cards carry the id the heart comes back
     to; "Your favourites" doesn't, so each id is on the page once). %>
 <li class="web-explore-card"<% if anchor %> id="coach-<%= card.slug %>"<% end %>>
@@ -26,5 +27,7 @@
       </ul>
     <% end %>
   </div>
-  <%= render "web/shared/heart", slug: card.slug, name: card.name, on: favourite_ids.include?(card.coach_id), return_to: return_to %>
+  <% unless card.coach_id == own_coach_id %>
+    <%= render "web/shared/heart", slug: card.slug, name: card.name, on: favourite_ids.include?(card.coach_id), return_to: return_to %>
+  <% end %>
 </li>

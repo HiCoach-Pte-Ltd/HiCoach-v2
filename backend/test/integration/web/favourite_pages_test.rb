@@ -135,14 +135,19 @@ class WebFavouritePagesTest < ActionDispatch::IntegrationTest
     assert_select "button.web-heart .web-sr", "Remove Ada Low from your favourites"
   end
 
-  test "the coach's own page and a closed coach's page have no heart" do
+  test "the coach's own page and card and a closed coach's page have no heart" do
     ada = make_coach("Ada Low")
     make_coach("No Hours", hours: false)
+    make_coach("Bea Tan")
     ada.user.update!(password: "correct-horse", whatsapp_number: "+6591230099")
     sign_in_as(ada.user, return_to: "/ada-low")
     get "/ada-low"
     assert_select "h1.web-book-title", "Ada Low", "her own page"
     assert_select "button.web-heart", 0
+    get "/explore"
+    assert_select "#coach-ada-low", 1
+    assert_select "#coach-ada-low button.web-heart", 0, "her own card"
+    assert_select "#coach-bea-tan button.web-heart", 1
     get "/no-hours"
     assert_select ".web-box p", /isn't taking bookings here yet/
     assert_select "button.web-heart", 0
