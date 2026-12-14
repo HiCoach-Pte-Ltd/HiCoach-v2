@@ -12,7 +12,10 @@ class TripStartPositionsJob < ApplicationJob
     now = Time.current
     # Uncached: the job reads who is switched off and who has points now, not what it read an hour ago.
     ActiveRecord::Base.uncached do
-      Explore::Listed.coaches(now: now).filter_map(&:trips_start_place).uniq.each do |place|
+      # The one that has waited longest first (never read: first of all), so a run Google cuts short has read
+      # those; the id only settles a tie.
+      places = Explore::Listed.coaches(now: now).filter_map(&:trips_start_place).uniq
+      places.sort_by { [ _1.position_fetched_at || Time.at(0), _1.id ] }.each do |place|
         next if place.position?(now)
 
         Places.refresh(place, now: now)
