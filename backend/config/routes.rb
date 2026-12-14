@@ -167,8 +167,8 @@ Rails.application.routes.draw do
           get :file
         end
         resource :students_away, only: :show, controller: "students_away", format: false
-        # Reporting a review about the coach (spec, "Find a coach, 14 Dec 2026").
-        resources :reviews, only: [], format: false do
+        # The reviews about the coach, and reporting one (spec, "Find a coach, 14 Dec 2026").
+        resources :reviews, only: :index, format: false do
           post :report, on: :member
         end
         resources :withdrawals, only: :create, format: false

@@ -113,9 +113,9 @@ module Push
 
       # Reviews (slice 11, piece 4): the coach told of a new review, "Lisa rated you 5 stars.", from the
       # notice's data, so it says what happened even after the review is changed or deleted. It opens the
-      # coach's Home until the app has a Reviews screen (piece 6).
+      # coach's Reviews screen (piece 6b); an app older than that opens Home for an address it doesn't know.
       def review_left
-        [ "New review", "#{Copy.first_name(@data.fetch('author_name'))} rated you #{Reviews.stars(@data.fetch('stars'))}.", "/home" ]
+        [ "New review", "#{Copy.first_name(@data.fetch('author_name'))} rated you #{Reviews.stars(@data.fetch('stars'))}.", "/settings/reviews" ]
       end
     end
   end

@@ -14,23 +14,24 @@ class Api::V1::Coach::ReviewReportsTest < ActionDispatch::IntegrationTest
   def send_report(params = { reason: "We never met." }, headers: auth(:daniel), id: review.id) = post(path(id), params: params, headers: headers, as: :json)
   def error = response.parsed_body["error"]
 
-  test "Daniel reports a review about him: 200, the report's id and the line, and the report is kept" do
+  test "Daniel reports a review about him: 200 and the line, and the report is kept" do
     send_report
     assert_response :ok
-    report = ReviewReport.find(response.parsed_body["id"])
-    assert_equal({ "id" => report.id, "line" => "Thanks. HiCoach will look at this review." }, response.parsed_body)
+    report = ReviewReport.find_by!(review: review)
+    assert_equal({ "line" => "Thanks. HiCoach will look at this review.",
+                   "report" => { "line" => "You reported this review. HiCoach will look at it." } }, response.parsed_body)
     assert_equal [ review.id, users(:daniel).id, "We never met." ], [ report.review_id, report.reporter_id, report.reason ]
   end
 
   test "without a reason, and the same request twice keeps one report" do
     headers = auth(:daniel)
     send_report({}, headers: headers)
-    first = response.parsed_body["id"]
+    first = response.parsed_body
     send_report({}, headers: headers)
     assert_response :ok
-    assert_equal first, response.parsed_body["id"]
+    assert_equal first, response.parsed_body
     assert_equal 1, ReviewReport.where(review: review).count
-    assert_nil ReviewReport.find(first).reason
+    assert_nil ReviewReport.find_by!(review: review).reason
   end
 
   test "another coach's review, or an id that is no review, is not found, and nothing is kept" do
@@ -51,12 +52,16 @@ class Api::V1::Coach::ReviewReportsTest < ActionDispatch::IntegrationTest
     assert_equal 0, ReviewReport.count
   end
 
-  test "a review staff already hid answers 200 and keeps nothing new" do
+  test "a review staff already hid answers as a live one does, so the coach can't tell, and keeps nothing new" do
+    send_report({}, id: make_review(daniel).id)
+    live = response.parsed_body
     Reviews::Hide.call(review: review, staff: users(:marcus), reason: "Abuse", now: Time.current)
     send_report
     assert_response :ok
-    assert_equal({ "id" => nil, "line" => "Thanks. HiCoach will look at this review." }, response.parsed_body)
-    assert_equal 0, ReviewReport.count
+    assert_equal live, response.parsed_body
+    assert_equal({ "line" => "Thanks. HiCoach will look at this review.",
+                   "report" => { "line" => "You reported this review. HiCoach will look at it." } }, response.parsed_body)
+    assert_equal 0, ReviewReport.where(review: review).count
   end
 
   test "a switched-off coach can't report, and is told why" do

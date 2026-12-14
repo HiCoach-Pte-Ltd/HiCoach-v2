@@ -39,7 +39,7 @@ class Reviews::WriteTest < ActiveSupport::TestCase
       notice = notices.sole
       assert_equal [ "coach", review.id, "Lisa Moh", 5 ], [ notice.side, notice.data["review_id"], notice.data["author_name"], notice.data["stars"] ]
       message = Push::Words.for(notice)
-      assert_equal [ "New review", "Lisa rated you 5 stars.", "/home", false, "other" ],
+      assert_equal [ "New review", "Lisa rated you 5 stars.", "/settings/reviews", false, "other" ],
                    [ message.title, message.body, message.address, message.alarm, message.channel ]
       assert_equal [ "Lisa rated you 5 stars." ], push.sent.map { _1.last.body }
     end

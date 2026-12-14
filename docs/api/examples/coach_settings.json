@@ -83,5 +83,6 @@
     "surcharges": "Saved for when distance charges are added to prices. Until then no distance charge is added.",
     "custom_times": "Students can ask for a time of their own, even outside your weekly hours. You accept or decline it."
   },
-  "response_time": null
+  "response_time": null,
+  "rating_line": "No reviews yet"
 }

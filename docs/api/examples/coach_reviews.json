@@ -1,0 +1,37 @@
+{
+  "title": "Reviews",
+  "rating": {
+    "line": "4.5 (2 reviews)",
+    "spoken": "Rated 4.5 out of 5 from 2 reviews",
+    "count": 2
+  },
+  "reviews": [
+    {
+      "id": "8d5b1f4e-6a2c-4b8e-9f3d-2c1a7e6b5d40",
+      "author": "Tom O.",
+      "stars": 5,
+      "stars_spoken": "5 out of 5 stars",
+      "words": null,
+      "changed": "Mon 14 Dec",
+      "report": null
+    },
+    {
+      "id": "3f9e2a7c-1b4d-4e6f-8a0b-5c7d9e1f2a36",
+      "author": "Lisa M.",
+      "stars": 4,
+      "stars_spoken": "4 out of 5 stars",
+      "words": "Patient with Chloe.",
+      "changed": "Sat 12 Dec",
+      "report": null
+    }
+  ],
+  "page": 1,
+  "next_page": null,
+  "older_label": "Older reviews",
+  "empty_line": "No reviews yet. Students who have had a lesson with you can rate you from their lesson.",
+  "report_label": "Report",
+  "report_title": "Report this review",
+  "report_hint": "Tell HiCoach why, if you like. Up to 300 characters.",
+  "report_send": "Send report",
+  "reason_max": 300
+}

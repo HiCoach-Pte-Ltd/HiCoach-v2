@@ -95,11 +95,13 @@ class ReviewStars extends StatelessWidget {
 }
 
 /// One review: who wrote it and when it last changed on one row, the stars,
-/// then the words with their line breaks.
+/// then the words with their line breaks, and [footer] under them (the
+/// coach's Report).
 class ReviewCard extends StatelessWidget {
-  const ReviewCard(this.review, {super.key});
+  const ReviewCard(this.review, {super.key, this.footer});
 
   final ShownReview review;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +136,7 @@ class ReviewCard extends StatelessWidget {
           ReviewStars(stars: review.stars, spoken: review.starsSpoken),
           if (review.words case final words?)
             Text(words, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          ?footer,
         ],
       ),
     );
