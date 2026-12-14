@@ -7,9 +7,11 @@ module Admin
   class ReviewsController < BaseController
     LIST_SIZE = 100
     VIEWS = %w[reported dealt_with].freeze
-    # A refused reason comes back this long at most: enough for one that was too long, small enough for the
-    # session cookie.
+    # A refused reason comes back this long at most, enough for one that was too long; and not at all when it
+    # would take more than TYPED_BYTES of the session cookie (emoji and control characters take 6 to 12 bytes
+    # each once written into it), so the refusal never overflows the cookie.
     TYPED_MAX = ReviewReport::REASON_MAX * 2
+    TYPED_BYTES = 1_500
 
     # GET /reviews?view=reported|dealt_with
     def index
@@ -28,7 +30,8 @@ module Admin
     rescue ::Requests::Refused => e
       # What was typed comes back in that review's reason field.
       flash[:hide_review_id] = review.id
-      flash[:hide_reason] = params[:reason].to_s.first(TYPED_MAX)
+      typed = params[:reason].to_s.first(TYPED_MAX)
+      flash[:hide_reason] = typed if typed.to_json.bytesize <= TYPED_BYTES
       redirect_to back_to(review), alert: e.message
     end
 
@@ -43,7 +46,8 @@ module Admin
     def leave
       report = ReviewReport.find(params[:id])
       ::Reviews::Leave.call(report: report, staff: current_staff, now: Time.current)
-      redirect_to back_to(report.review), notice: "Report left."
+      # Another staff member may have dealt with it from an older page (a hiding closes it as "hidden").
+      redirect_to back_to(report.review), notice: report.reload.outcome == "left" ? "Report left." : "Already dealt with."
     end
 
     private

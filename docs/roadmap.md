@@ -90,6 +90,9 @@ Smaller, found while building:
   Found 14 Dec (slice 11, piece 3a). Not yet tried with a real iPhone file. A fix needs the app to send a
   format every browser plays, or the video to be converted after upload (which costs money, so it is
   Joshua's call).
+- The admin panel's top bar runs off the side of a phone-width screen (390px) on every admin page: the page
+  becomes 1154px wide and the links past the edge are light on light. Staff use a computer, so it waits, but the
+  bar should wrap or become a menu. Found 14 Dec (slice 11, piece 5b).
 - Fixed 14 Dec: the daily job that reads coaches' trip-start positions again (slice 11, piece 1) read them in
   no set order, so one of its tests passed or failed by chance and failed on `main` after piece 2's merge.
   It now reads the place that has waited longest first, which is also the right order when Google stops a

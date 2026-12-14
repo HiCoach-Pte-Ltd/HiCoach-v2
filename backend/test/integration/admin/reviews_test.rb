@@ -78,6 +78,29 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_select "input[name=reason][aria-invalid=true][value='#{long}']"
     assert_not review.reload.hidden?
     assert_equal 1, ReviewReport.open.count
+
+    post "/admin/reviews/#{review.id}/hide", params: { reason: "\u{1F600}" * 600 }
+    assert_redirected_to "/admin/reviews"
+    assert_equal ::Reviews::REASON_LONG, flash[:alert]
+    follow_redirect!
+    assert_select "input[name=reason][aria-invalid=true][value='']"
+  end
+
+  test "leaving a report another staff member already closed by hiding says so" do
+    review = make_review(daniel)
+    open = report(review)
+    ::Reviews::Hide.call(review: review, staff: @sam, reason: "Names another student.", now: NOW)
+
+    post "/admin/review_reports/#{open.id}/leave"
+    assert_equal "Already dealt with.", flash[:notice]
+    assert_equal "hidden", open.reload.outcome
+  end
+
+  test "past the oldest 100 open reports, the list says so" do
+    (Admin::ReviewsController::LIST_SIZE + 1).times { report(make_review(daniel)) }
+    get "/admin/reviews"
+    assert_equal 100, rows.size
+    assert_select "p.admin-hint", "Showing the oldest 100. Deal with these to see the rest."
   end
 
   test "leaving a report closes it as left, keeps the review showing, and Dealt with says who and when" do
