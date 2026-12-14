@@ -1118,3 +1118,71 @@ button.web-action { cursor: pointer; }
    what the page is for. */
 .web-app-offer { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); }
 .web-app-offer .web-button { margin-top: 0; }
+
+/* =============================================================================
+   Find a coach, hicoach.app/explore (web/explore; spec, "Find a coach, 14 Dec 2026"). The filters in a Paper
+   box, then the coaches as Paper cards with a Line edge (docs/brand.md, "Cards"). Phone first: one column; from
+   720px two cards a row; from 960px the filters at the left of the cards, as a list page on a computer has them.
+   The sport and tag choices are the booking page's chips (.web-slot), so a pick looks the same everywhere.
+   ============================================================================= */
+.web-main-explore { max-width: 1080px; }
+.web-explore { display: flex; flex-direction: column; gap: var(--space-5); }
+.web-explore-intro .web-page-title { margin-top: 0; }
+.web-explore-filters { gap: var(--space-5); }
+.web-explore-filters .web-button { margin-top: 0; }
+.web-explore-group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.web-explore-group legend { padding: 0; margin-bottom: var(--space-2); }
+/* The rules above give these a display, so the hidden attribute needs its own. */
+.web-explore-group[hidden], .web-explore-filters .web-slot[hidden], .web-explore-search[hidden] { display: none; }
+.web-explore-search {
+  min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: var(--radius-md);
+  background: var(--paper); font: 400 16px var(--font-body); color: var(--ink);
+}
+.web-explore-search::placeholder { color: var(--grey); opacity: 1; }
+.web-explore-search:focus { border-color: var(--emerald-700); box-shadow: 0 0 0 3px var(--emerald-100); }
+.web-explore-filters .web-hint:empty { display: none; }
+/* The keyboard's place shows on the whole chip, not only on its small box. */
+.web-explore-filters .web-slot:has(input:focus-visible) { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+
+.web-explore-results { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.web-explore-cards { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.web-explore-card {
+  position: relative; display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; padding: var(--space-4);
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.web-explore-card:hover { border-color: var(--grey); }
+.web-explore-card:active { background: var(--emerald-50); border-color: var(--emerald-600); }
+.web-explore-card .web-avatar { width: 56px; height: 56px; font-size: 20px; }
+.web-explore-card-words { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.web-explore-name { margin: 0; font: 600 18px/24px var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+/* The name is the link, and its ::after covers the card, so the whole card opens the booking page. Its
+   focus ring is drawn around the card. */
+.web-explore-link { color: var(--ink); text-decoration: none; }
+.web-explore-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-lg); }
+.web-explore-card:hover .web-explore-link { text-decoration: underline; }
+.web-explore-link:focus-visible { outline: none; }
+.web-explore-link:focus-visible::after { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+.web-explore-verified { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--emerald-700); font: 600 14px/20px var(--font-body); }
+.web-explore-seal { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--emerald-500); color: var(--ink); }
+.web-explore-seal .web-icon { width: 14px; height: 14px; }
+/* The price in Sora, as the brand's coach card has it. */
+.web-explore-line { margin: 0; font: 600 15px/22px var(--font-display); letter-spacing: -0.01em; }
+.web-explore-distance { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-explore-distance .web-icon { width: 16px; height: 16px; margin-top: 2px; }
+.web-explore-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: var(--space-1) 0 0; padding: 0; list-style: none; }
+.web-explore-tags li {
+  padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-2);
+  font: 500 12px/16px var(--font-body); color: var(--ink);
+}
+.web-explore-results .web-explore-more { margin-top: var(--space-2); }
+.web-explore-more[aria-disabled="true"] { color: var(--grey); cursor: progress; }
+.web-explore-none { margin-top: 0; gap: var(--space-3); }
+.web-explore-none .web-empty-text { font-size: 16px; line-height: 24px; }
+.web-explore-none .web-button { margin-top: 0; }
+@media (min-width: 720px) {
+  .web-explore-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 960px) {
+  .web-explore { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: var(--space-6) var(--space-8); }
+  .web-explore-intro { grid-column: 1 / -1; }
+}

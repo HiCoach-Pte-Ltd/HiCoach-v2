@@ -1,0 +1,172 @@
+require "test_helper"
+require Rails.root.join("test/support/explore_world")
+
+# Find a coach in a browser, hicoach.app/explore (spec, "Find a coach, 14 Dec 2026"). The fixture coaches have
+# no rate, so only the coaches a test makes are listed.
+class WebExplorePagesTest < ActionDispatch::IntegrationTest
+  include ExploreWorld
+
+  setup { travel_to(t("2026-12-14 10:00")) }
+
+  def cards = css_select("li.web-explore-card")
+  def names = css_select("li.web-explore-card .web-explore-link").map(&:text)
+
+  test "signed out, the page lists the coaches who can be booked, each card opening the booking page" do
+    make_coach("Ada Low", rates: { "Tennis" => 8000, "Pickleball" => 6000 }, tags: %w[kid_friendly balls_provided], verified: true)
+    make_coach("Ben Ong", rates: { "Tennis" => 7000 })
+    make_coach("No Hours", hours: false)
+
+    get "/explore"
+    assert_response :ok
+    assert_select "title", "Find a coach · HiCoach"
+    assert_select "main h1", "Find a coach"
+    assert_equal [ "Ada Low", "Ben Ong" ], names, "the verified coach first, and no coach who can't be booked"
+    assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
+    assert_select "meta[name=robots][content='noindex, nofollow']"
+
+    ada = cards.first
+    assert_select ada, "a.web-explore-link[href='/ada-low']", "Ada Low"
+    assert_select ada, ".web-explore-verified span[aria-hidden=true]", "Verified Coach"
+    assert_select ada, ".web-explore-verified .web-sr", "Verified coach"
+    assert_equal [ "Pickleball, S$60 an hour", "Tennis, S$80 an hour" ], css_select(ada, ".web-explore-line").map(&:text)
+    assert_equal [ "Balls Provided", "Kid-Friendly" ], css_select(ada, ".web-explore-tags li").map(&:text)
+    assert_select ada, ".web-explore-distance", 0
+    assert_select cards.last, ".web-explore-verified", 0
+
+    get "/ada-low"
+    assert_response :ok, "the card's address is the booking page"
+  end
+
+  test "signed in, the same page, with no tab marked" do
+    make_coach("Ada Low")
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/explore" }
+    assert_redirected_to "/explore"
+    follow_redirect!
+    assert_response :ok
+    assert_equal [ "Ada Low" ], names
+    assert_select "nav.web-tabs a[aria-current]", 0
+  end
+
+  test "the sport in the address keeps the coaches with a rate for it, and only then shows the tags" do
+    make_coach("Ada Low", rates: { "Tennis" => 8000, "Pickleball" => 6000 })
+    make_coach("Ben Ong")
+
+    get "/explore"
+    assert_select "input[name=sport][value=''][checked]"
+    assert_equal [ "Tennis", "Pickleball" ], css_select("input[name=sport]:not([value=''])").map { _1.parent.at_css("span").text },
+                 "the sports with most coaches first"
+    assert_select "fieldset[hidden][disabled] input[name=tags]", 6
+
+    get "/explore?sport=pickleball"
+    assert_equal [ "Ada Low" ], names
+    assert_equal [ "Pickleball, S$60 an hour" ], css_select(".web-explore-line").map(&:text)
+    assert_select "input[name=sport][value=pickleball][checked]"
+    assert_select "fieldset:not([hidden]) input[name=tags]", 6
+  end
+
+  test "the tags in the address keep the coaches with every one of them" do
+    make_coach("Kid And Balls", tags: %w[kid_friendly balls_provided])
+    make_coach("Kid Only", tags: %w[kid_friendly])
+    make_coach("Bare")
+
+    get "/explore?sport=tennis&tags=kid_friendly"
+    assert_equal [ "Kid And Balls", "Kid Only" ], names.sort
+    get "/explore?sport=tennis&tags=kid_friendly&tags=balls_provided"
+    assert_equal [ "Kid And Balls" ], names
+    assert_select "input[name=tags][value=kid_friendly][checked]"
+    assert_select "input[name=tags][value=balls_provided][checked]"
+    assert_select "input[name=tags][value=trial_class]:not([checked])"
+  end
+
+  test "the area in the address puts the nearest first, and only then do cards give a distance" do
+    make_coach("Kallang Coach", place: :kallang)
+    make_coach("Farrer Coach", place: :farrer, verified: true)
+    make_coach("Nowhere Coach")
+
+    get "/explore?area=geylang"
+    assert_equal [ "Kallang Coach", "Farrer Coach", "Nowhere Coach" ], names
+    assert_equal [ "About 2 km from Geylang", "About 5 km from Geylang" ], css_select(".web-explore-distance").map { _1.text.strip }
+    assert_select "select[name=area] option[value=geylang][selected]"
+    assert_select "select[name=area] option:first-child[value='']", "Anywhere in Singapore"
+
+    get "/explore"
+    assert_select ".web-explore-distance", 0
+  end
+
+  test "values that aren't on the page's lists are left out, not an error" do
+    make_coach("Ada Low", tags: %w[kid_friendly])
+    make_coach("Ben Ong")
+
+    [ "/explore?sport=squash&tags=no_such_tag&area=atlantis&page=junk", "/explore?tags=trial_class",
+      "/explore?sport%5B%5D=tennis&area%5B%5D=bedok&page%5B%5D=2", "/explore?sport=&area=&tags=" ].each do |path|
+      get path
+      assert_response :ok, path
+      assert_equal 2, names.size, "#{path}: every coach, as with no filters"
+      assert_select "input[name=sport][value=''][checked]"
+      assert_select ".web-explore-distance", 0
+    end
+
+    get "/explore?sport=tennis&tags=no_such_tag&tags=kid_friendly"
+    assert_equal [ "Ada Low" ], names, "an unknown tag beside a known one is left out"
+  end
+
+  test "a coach at 5 penalty points isn't on the page" do
+    make_coach("Ada Low")
+    give_points(make_coach("Pointy Coach"), 5)
+
+    get "/explore"
+    assert_equal [ "Ada Low" ], names
+    get "/pointy-coach"
+    assert_response :ok, "the coach's own page still opens for the students they have"
+  end
+
+  test "Show more coaches opens the next 20 with the same filters" do
+    25.times { make_coach("Coach #{format('%02d', _1)}", place: :kallang) }
+
+    get "/explore?sport=tennis&area=geylang"
+    assert_equal 20, cards.size
+    more = css_select("a.web-explore-more").sole
+    assert_equal "Show more coaches", more.text.strip
+    assert_equal "/explore?sport=tennis&area=geylang&page=2", more["href"]
+    first = names
+
+    get more["href"]
+    assert_equal 5, cards.size
+    assert_empty names & first, "the next page brings coaches not shown yet"
+    assert_select "a.web-explore-more", 0
+
+    get "/explore?sport=tennis&area=geylang&page=9"
+    assert_redirected_to "/explore?sport=tennis&area=geylang", "an old link past the last page opens the first"
+  end
+
+  test "with nothing found, the page says so and its button clears the tags, keeping the sport and the area" do
+    make_coach("Ada Low", tags: %w[kid_friendly])
+
+    get "/explore?sport=tennis&tags=kid_friendly&tags=trial_class&area=tampines"
+    assert_response :ok
+    assert_empty cards
+    assert_select ".web-explore-none p", "No coaches match. Try fewer tags or another area."
+    assert_select ".web-explore-none a.web-button[href=?]", "/explore?sport=tennis&area=tampines", "Clear the tags"
+
+    get css_select(".web-explore-none a").sole["href"]
+    assert_equal [ "Ada Low" ], names
+  end
+
+  test "with no coach listed at all, the page says so with no button" do
+    get "/explore"
+    assert_response :ok
+    assert_select ".web-explore-none p", "No coaches are in Find a coach yet. If you have a coach, open the link to their booking page."
+    assert_select ".web-explore-none a", 0
+  end
+
+  test "too many requests from one address answer with the slow-down page" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      Web::BaseController::REQUESTS_A_MINUTE.times { get "/explore" }
+      assert_response :ok
+      get "/explore"
+    end
+    assert_response :too_many_requests
+    assert_select "h1", "Try again in a minute"
+  end
+end

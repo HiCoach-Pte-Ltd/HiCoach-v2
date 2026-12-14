@@ -537,3 +537,4 @@ None of the first ten pieces waits on him. They are built with the choices above
 ## Progress
 
 - 14 Dec 2026: piece 1 built (`Explore::Search`, `Explore::Areas` with 34 areas, `Explore::Sports`, `Explore::Listed`, `TripStartPositionsJob` at 03:59 every day, and the four sample coaches added by `staging:sample_week`), in review. Gap choices 1 and 4 to 7 are in `docs/requirements.md`, "Find a coach, 14 Dec 2026", and in the roadmap's "Decisions made for Joshua".
+- 14 Dec 2026: piece 2 built (`Web::ExploreController` at `/explore`, its views, two Stimulus controllers loaded without Turbo, each card's `sport_lines` in `Explore::Search`), in review. Its choices are in `docs/requirements.md`, "Find a coach, 14 Dec 2026"; the website's "Find a coach" links are left as they are.

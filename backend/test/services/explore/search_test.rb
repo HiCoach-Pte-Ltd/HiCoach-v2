@@ -24,6 +24,15 @@ class Explore::SearchTest < ActiveSupport::TestCase
     assert_nil card.photo_link
   end
 
+  test "the card's sport lines: the sport picked, or the first two and how many more" do
+    make_coach("Many Sports", rates: { "Tennis" => 8000, "Pickleball" => 6000, "Padel" => 5050 })
+
+    assert_equal [ "Padel, S$50.50 an hour", "Pickleball, S$60 an hour", "and 1 more" ], search.cards.sole.sport_lines
+    assert_equal [ "Tennis, S$80 an hour" ], search(sport: "tennis").cards.sole.sport_lines
+    make_coach("One Sport")
+    assert_equal [ "Tennis, S$80 an hour" ], search.cards.find { _1.name == "One Sport" }.sport_lines
+  end
+
   test "a coach without a rate or without weekly hours is not listed" do
     make_coach("No Hours", hours: false)
     make_coach("No Rate", rates: {})
