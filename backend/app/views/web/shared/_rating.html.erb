@@ -1,0 +1,16 @@
+<%# A coach's rating (Reviews::Rating): a filled star and "4.8 (12 reviews)", which a screen reader hears as
+    "Rated 4.8 out of 5 from 12 reviews"; with none, "No reviews yet" and no star. Locals: rating; href to
+    make it a link (the booking page's to its reviews); size: :large for the reviews page's own line. %>
+<% size = local_assigns[:size] %>
+<p class="web-rating<%= " web-rating-large" if size == :large %><%= " web-rating-none" unless rating.any? %>">
+  <% if rating.any? %>
+    <% words = capture do %><%= icon(:star_fill) %><span aria-hidden="true"><%= rating.line %></span><span class="web-sr"><%= rating.spoken %></span><% end %>
+    <% if local_assigns[:href] %>
+      <a class="web-rating-link" href="<%= href %>"><%= words %></a>
+    <% else %>
+      <%= words %>
+    <% end %>
+  <% else %>
+    <%= rating.line %>
+  <% end %>
+</p>

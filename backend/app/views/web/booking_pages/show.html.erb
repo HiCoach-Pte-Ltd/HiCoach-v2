@@ -317,6 +317,20 @@
     <% end %>
   <% end %>
 
+  <%# The newest reviews that show, after the times so they don't push booking down; the rating at the top
+      links here. With none, the rating says "No reviews yet" and there is no section. %>
+  <% if (reviews = @page.reviews).any? %>
+    <section class="web-section web-reviews" id="book-reviews" aria-labelledby="book-reviews-title">
+      <h2 class="web-section-label" id="book-reviews-title"><%= Student::BookingPage::REVIEWS_HEADING %></h2>
+      <ul class="web-reviews-list">
+        <%= render partial: "web/shared/review", collection: reviews %>
+      </ul>
+      <% if @page.more_reviews? %>
+        <a class="web-button web-button-secondary web-reviews-all" href="<%= @page.reviews_path %>"><%= Student::BookingPage::ALL_REVIEWS_LABEL %></a>
+      <% end %>
+    </section>
+  <% end %>
+
   <% unless state == :own %>
     <%= render "web/shared/app_offer", offer: Student::AppOffer.booking_page(@page.coach.slug) %>
   <% end %>

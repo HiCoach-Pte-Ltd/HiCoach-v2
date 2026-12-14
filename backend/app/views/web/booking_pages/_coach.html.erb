@@ -1,11 +1,13 @@
 <%# The coach at the top of the booking page, as the app's booking screen has it: the photo, "Book Daniel
-    Reyes", what a lesson costs, the verified badge and the tags (as on the Find a coach card), how fast the
-    coach replies, the showcase video behind a button, then Message. In the Ink band for someone signed in,
-    in a Paper box for someone signed out (show.html.erb). %>
+    Reyes", the rating (a link to the reviews at the foot of the page, when there are any), what a lesson
+    costs, the verified badge and the tags (as on the Find a coach card), how fast the coach replies, the
+    showcase video behind a button, then Message. In the Ink band for someone signed in, in a Paper box for
+    someone signed out (show.html.erb). %>
 <div class="web-person web-book-coach">
   <%= render "web/shared/avatar", photo: page.coach_photo_url, name: page.coach_name %>
   <div class="web-person-words">
     <h1 class="web-book-title"><%= page.heading %></h1>
+    <%= render "web/shared/rating", rating: page.rating, href: "#book-reviews" %>
     <% page.price_lines.each do |line| %>
       <p class="web-book-coach-line"><%= line %></p>
     <% end %>

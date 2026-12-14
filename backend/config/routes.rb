@@ -163,6 +163,10 @@ Rails.application.routes.draw do
           get :file
         end
         resource :students_away, only: :show, controller: "students_away", format: false
+        # Reporting a review about the coach (spec, "Find a coach, 14 Dec 2026").
+        resources :reviews, only: [], format: false do
+          post :report, on: :member
+        end
         resources :withdrawals, only: :create, format: false
         resource :bank_account, only: %i[show update], format: false
         # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.
@@ -526,4 +530,6 @@ Rails.application.routes.draw do
   get ":slug/custom", to: "web/booking_pages#custom", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/custom/check", to: "web/booking_pages#check", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/money", to: "web/booking_pages#money", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  # Every review of the coach that shows (spec, "Find a coach, 14 Dec 2026").
+  get ":slug/reviews", to: "web/booking_pages#reviews", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
 end

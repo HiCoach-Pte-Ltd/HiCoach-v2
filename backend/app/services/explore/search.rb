@@ -27,8 +27,8 @@ module Explore
     # sports: [{ key:, name:, rate_cents: }] by name; sport_lines: what the card says about them ("Tennis,
     # S$80 an hour"): only the sport picked, or the first two and "and 1 more"; tags: [{ key:, label: }] in
     # CoachProfile::TAGS order; distance_km is a whole number (0 is under 1 km), nil without an area or a
-    # position.
-    Card = Data.define(:coach_id, :slug, :name, :photo_link, :sports, :sport_lines, :tags, :verified, :distance_km, :distance_line)
+    # position. rating: the coach's Reviews::Rating, read for the whole page at once.
+    Card = Data.define(:coach_id, :slug, :name, :photo_link, :sports, :sport_lines, :tags, :verified, :distance_km, :distance_line, :rating)
     Result = Data.define(:cards, :page, :more)
     MAX_PAGE = 10_000
 
@@ -50,7 +50,9 @@ module Explore
       rows = Listed.coaches(now: @now).filter_map { |coach| row(coach) }
       rows = rows.sort_by { order_key(_1) }
       from = (@page - 1) * PER_PAGE
-      Result.new(cards: rows.slice(from, PER_PAGE).to_a.map { card(_1) }, page: @page, more: rows.size > from + PER_PAGE)
+      shown = rows.slice(from, PER_PAGE).to_a
+      ratings = Reviews::Rating.many(shown.map { _1.coach.id })
+      Result.new(cards: shown.map { card(_1, ratings.fetch(_1.coach.id)) }, page: @page, more: rows.size > from + PER_PAGE)
     end
 
     private
@@ -80,14 +82,14 @@ module Explore
       end
     end
 
-    def card(row)
+    def card(row, rating)
       coach = row.coach
       km = row.km&.round
       Card.new(coach_id: coach.id, slug: coach.slug, name: coach.user.name, photo_link: coach.photo_link,
                sports: row.sports.map { { key: Sports.key(_1.sport), name: _1.sport.name, rate_cents: _1.hourly_rate_cents } },
                sport_lines: sport_lines(row.sports),
                tags: CoachProfile::TAGS.filter_map { |key, label| { key: key, label: label } if coach.tags.include?(key) },
-               verified: coach.verified?, distance_km: km, distance_line: km && distance_line(km))
+               verified: coach.verified?, distance_km: km, distance_line: km && distance_line(km), rating: rating)
     end
 
     def sport_lines(sports)

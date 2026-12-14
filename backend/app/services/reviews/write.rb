@@ -8,6 +8,11 @@ module Reviews
   # unless the coach turned that notice off in the Notifications settings (coach_profiles.review_notices).
   # A change tells nobody, nor a review written again after deleting one, so changing the stars back and
   # forth, or deleting and saving, is never a stream of pushes (Recommended: Claude's choice, 14 Dec 2026).
+  #
+  # A hiding outlives the review (Recommended: Claude's choice, 14 Dec 2026): when the author's last
+  # moderation for this coach is a hiding, a review written again after deleting the hidden one starts
+  # hidden, with that hiding's staff, time and reason, and the kept moderations are tied to it (no new row).
+  # A change keeps the hiding as it is. The author is never told; only staff see that a review is hidden.
   module Write
     Written = Data.define(:review, :made)
 
@@ -30,10 +35,15 @@ module Reviews
         review = Review.create_or_find_by!(author_id: author.id, coach_profile_id: coach.id) do |made|
           made.stars = stars
           made.words = words
+          hiding = ReviewModeration.latest(author_id: author.id, coach_profile_id: coach.id)
+          if hiding&.action == "hidden"
+            made.assign_attributes(hidden_at: hiding.created_at, hidden_by_id: hiding.staff_id, hidden_reason: hiding.reason)
+          end
         end
         made = review.previously_new_record?
         review.update!(stars: stars, words: words) unless made
-        tell(coach, author, review) if made
+        ReviewModeration.where(author_id: author.id, coach_profile_id: coach.id, review_id: nil).update_all(review_id: review.id) if made
+        tell(coach, author, review) if made && !review.hidden?
         Written.new(review: review, made: made)
       end
     end

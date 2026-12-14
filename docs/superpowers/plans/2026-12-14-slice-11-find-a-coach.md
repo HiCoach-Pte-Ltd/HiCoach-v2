@@ -177,7 +177,10 @@ Joshua's answers to the money questions.
    - Try on the test site as Lisa: rate Daniel from one of Chloe's taught lessons; change it; read Daniel's notice
      through `GET /api/v1/notifications` as Daniel.
 
-5. **Reviews: shown, reported and hidden (server, web and admin panel).**
+5. **Reviews: shown, reported and hidden (server, web and admin panel).** Split in two pull requests (14 Dec
+   2026): 5a, the server, hicoach.app's pages and the API (the rating, the cards, the booking page, the
+   reviews page, the booking screen's data, the report, and the services `Reviews::Hide`, `Reviews::Show` and
+   `Reviews::Leave`); 5b, the admin panel's screens, which call those services.
    - For Tom: a rating on each card and the reviews on the booking page. For Daniel: he can report a review he
      thinks breaks the rules. For staff: a "Reported reviews" list where they hide one with a reason, or leave it.
    - `Reviews::Rating` (the average of shown reviews to one decimal, and how many); the cards (`Explore::Search`)
@@ -541,3 +544,4 @@ None of the first ten pieces waits on him. They are built with the choices above
 - 14 Dec 2026: piece 3a built (the server and hicoach.app: `Student::BookingPage#badge`, `#tag_labels` and `#video_url`, the same in `coach` of the app's booking screen, and `_coach.html.erb` with `_coach_script.html.erb`), in review. Gap choice 9 and the badge's line are in `docs/requirements.md`, "Find a coach, 14 Dec 2026"; 3b, the app's booking screen, is next.
 - 14 Dec 2026: piece 3b built (the app's booking screen: `BookingScreen` reads `coach.video_url`, `video_label`, `badge` and `tags`, `CoachBadgeButton` and `CoachTagChips` in `booking_coach.dart`, the player in `coach_video_screen.dart`), in review. Its choices, the failed video's words among them, are in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
 - 14 Dec 2026: piece 4 built (`Review`, `Reviews::Allowed`, `Reviews::Write`, `Reviews::Delete`, the notice `review_left` with its switch `review_notices`, `Web::ReviewsController` at `/home/reviews/:slug` with `Student::ReviewPage`, and the links on a taught lesson's page and the Home coach card), in review. Its choices are in `docs/requirements.md`, "Find a coach, 14 Dec 2026"; the app's switch for the notice waits on piece 6.
+- 14 Dec 2026: piece 5a built (`Reviews::Rating` and `Reviews::Shown`, the rating on the cards and the booking page, the newest 5 reviews there and every one at `/:slug/reviews`, `rating`, `reviews` and `all_reviews_count` in the app's booking screen, `POST /api/v1/coach/reviews/:id/report` with `review_reports`, and `Reviews::Hide`, `Reviews::Show` and `Reviews::Leave` with `review_moderations`), in review. Its choices are in `docs/requirements.md`, "Find a coach, 14 Dec 2026"; 5b, the admin panel's screens, is next.

@@ -11,7 +11,7 @@ module Student
 
       # The booking screen for one coach at one length.
       def self.screen(page)
-        { coach: coach(page), price_lines: page.price_lines, **state(page),
+        { coach: coach(page), **reviews(page), price_lines: page.price_lines, **state(page),
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
           length_price_lines: page.length_price_lines,
@@ -102,6 +102,14 @@ module Student
         { id: coach.id, slug: coach.slug, name: page.coach_name, first_name: page.coach_first_name, photo_url: page.coach_photo_url,
           video_url: video_url, video_label: (page.video_label if video_url),
           verified: page.verified?, badge: page.badge&.to_h, tags: page.tag_labels }
+      end
+
+      # The coach's rating and the newest reviews that show, as on the booking page (slice 11, piece 5; the
+      # app shows them from piece 6). all_reviews_count: how many show in all.
+      def self.reviews(page)
+        rating = page.rating
+        { rating: { line: rating.line, spoken: rating.spoken, average: rating.average_text, count: rating.count },
+          reviews: page.reviews.map(&:to_h), all_reviews_count: rating.count }
       end
 
       # state: open, closed, stopped, owes (a lesson unpaid) or card (no card yet). state_line says why

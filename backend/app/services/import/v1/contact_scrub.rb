@@ -139,6 +139,8 @@ module Import
         "A time, not an address." =>
           %w[calendar_connections.token_expires_at notifications.emailed_at notifications.email_skipped_at
              users.reminder_emails_stopped_at],
+        "When staff dealt with a coach's report of a review, and which staff login: \"handled\", not a social handle." =>
+          %w[review_reports.handled_at review_reports.handled_by_id],
         # The job queue's, the cache's and the live connection's own tables (db/queue_schema.rb,
         # cache_schema.rb, cable_schema.rb). A queued job's arguments can name a mail's recipient.
         "Rails' own job queue, cache and live connection. The import writes none of them and queues no job." =>

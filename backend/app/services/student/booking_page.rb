@@ -93,6 +93,16 @@ module Student
       Badge.new(label: Explore::Search::VERIFIED, spoken: Explore::Search::VERIFIED_SPOKEN, line: BADGE_LINE) if verified?
     end
 
+    # The coach's rating (Reviews::Rating) under the heading, and the newest reviews that show at the foot of
+    # the page, with "Show all reviews" opening hicoach.app/daniel-reyes/reviews when there are more.
+    REVIEWS_HEADING = "Reviews".freeze
+    ALL_REVIEWS_LABEL = "Show all reviews".freeze
+
+    def rating = @rating ||= Reviews::Rating.for(@coach)
+    def reviews = @reviews ||= Reviews::Shown.list(@coach, now: @now, limit: Reviews::Shown::NEWEST)
+    def more_reviews? = rating.count > Reviews::Shown::NEWEST
+    def reviews_path = "#{path}/reviews"
+
     # The coach's tags in CoachProfile::TAGS order ("Balls Provided", "Kid-Friendly"); [] without any.
     def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
 

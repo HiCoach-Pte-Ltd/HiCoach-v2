@@ -1,0 +1,10 @@
+<%# One review as others see it (Reviews::Shown::Item): who wrote it ("Lisa M."), the day it was last
+    changed, the stars and the words. The stars are piece 4's: filled up to the review's and outlined after,
+    so the count is told by shape and not only by colour; a screen reader hears "4 out of 5 stars". %>
+<li class="web-review-item">
+  <p class="web-review-top"><span class="web-review-author"><%= review.author %></span><span class="web-review-changed"><%= review.changed %></span></p>
+  <p class="web-review-stars"><span class="web-sr"><%= review.stars_spoken %></span><% Review::STARS.each do |star| %><%= icon(star <= review.stars ? :star_fill : :star) %><% end %></p>
+  <% if review.words %>
+    <p class="web-review-words"><%= review.words %></p>
+  <% end %>
+</li>
