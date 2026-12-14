@@ -479,6 +479,13 @@ Rails.application.routes.draw do
     post "home/weeks/:id", to: "skipped_weeks#create"
     get "home/requests/:id", to: "home#weekly_request", as: :student_weekly_request_page
     post "home/requests/:id/take_back", to: "home#take_back_weekly"
+    # Rating a coach (spec, "Find a coach, 14 Dec 2026"): the form, saving it, deleting it.
+    scope "home/reviews/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do
+      get "", to: "reviews#show", as: :review_page
+      post "", to: "reviews#save"
+      patch "", to: "reviews#save"
+      delete "", to: "reviews#destroy"
+    end
     # Turning a package's auto-renew off or on (Packages::Renew).
     post "account/packages/:id/auto_renew_off", to: "package_renewals#off"
     post "account/packages/:id/auto_renew_on", to: "package_renewals#on"

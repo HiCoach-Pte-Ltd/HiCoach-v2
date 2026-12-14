@@ -76,7 +76,8 @@ class Push::WordsTest < ActiveSupport::TestCase
       minutes_left: 120, expires_on: "2027-03-31", previous_expires_on: "2027-01-31", bank_account: "DBS account ending 1234",
       rate_cents: 9000, previous_rate_cents: 8000, new_booking_rate_cents: 9000, previous_new_booking_rate_cents: 8000,
       starts_on: "2026-12-24", ends_on: "2026-12-27", was_starts_on: "2026-12-21", was_ends_on: "2026-12-27", reason: "coach",
-      lessons: [ { lesson_id: lesson.id, starts_at: at.("2026-12-19 09:00"), charged: false } ]
+      lessons: [ { lesson_id: lesson.id, starts_at: at.("2026-12-19 09:00"), charged: false } ],
+      author_name: "Lisa Moh", stars: 5
     }
     # Kinds that read a key in a shape of their own.
     only = { "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "class_place_missed" => { reason: "declined" },

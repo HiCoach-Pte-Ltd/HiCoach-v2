@@ -151,6 +151,14 @@ module Student
       "/home/lessons/#{@lesson.id}/cancel" if Lessons::CancelByStudent.cancellable?(@lesson, now: @now)
     end
 
+    # "Rate Daniel", or "Change your review", on a lesson that has been taught, once the login may rate
+    # the coach (ReviewPage.link); else nil.
+    def review_link
+      return @review_link if defined?(@review_link)
+
+      @review_link = (ReviewPage.link(@user, coach, now: @now) if Reviews::Allowed.taught?(@lesson, @now))
+    end
+
     # Where "Take back request" posts, for a booking the coach hasn't answered; else nil.
     def take_back_path
       "/home/lessons/#{@lesson.id}/take_back" if Requests::TakeBack.open?(@lesson, @user)

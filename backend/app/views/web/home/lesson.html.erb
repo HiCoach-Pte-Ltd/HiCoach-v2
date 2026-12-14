@@ -109,6 +109,9 @@
     <% if @page.disagree_path && !@page.disagreement.any? %>
       <a class="web-action" href="<%= @page.disagree_path %>"><%= @page.disagreement.open_label %><%= icon(:flag) %></a>
     <% end %>
+    <% if (review = @page.review_link) %>
+      <a class="web-action" href="<%= review.path %>"><%= review.label %><%= icon(:star) %></a>
+    <% end %>
     <% if @page.cancel_path %>
       <a class="web-action web-action-danger" href="<%= @page.cancel_path %>"><%= Student::LessonPage::CANCEL_LABEL %><%= icon(:close) %></a>
     <% end %>

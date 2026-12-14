@@ -1233,3 +1233,30 @@ button.web-action { cursor: pointer; }
   .web-explore { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: var(--space-6) var(--space-8); }
   .web-explore-intro { grid-column: 1 / -1; }
 }
+
+/* =============================================================================
+   Rating a coach (web/reviews): the stars and the words in one Paper box, the button last.
+   Each star is a radio button hidden behind its 48px label; the stars up to the one picked
+   are filled in Emerald 700 (4.92:1 on Paper), the rest outlined in Grey, so the choice is
+   told by shape as well as colour. The keyboard ring goes round the star in focus.
+   ============================================================================= */
+.web-review { gap: var(--space-5); }
+.web-review .web-button { margin-top: 0; }
+.web-stars { margin: 0; padding: 0; border: 0; min-width: 0; }
+.web-stars legend { padding: 0; margin-bottom: var(--space-1); }
+.web-stars-row { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: calc(-1 * var(--space-1)); }
+.web-star {
+  display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
+  border-radius: var(--radius-md); color: var(--grey); cursor: pointer;
+}
+.web-star .web-icon { width: 36px; height: 36px; }
+.web-star .web-icon + .web-icon { display: none; }
+.web-star:hover { background: var(--emerald-50); }
+.web-star:active { background: var(--emerald-100); }
+.web-star-input:checked + .web-star, .web-star:has(~ .web-star-input:checked) { color: var(--emerald-700); }
+.web-star-input:checked + .web-star .web-icon, .web-star:has(~ .web-star-input:checked) .web-icon { display: none; }
+.web-star-input:checked + .web-star .web-icon + .web-icon, .web-star:has(~ .web-star-input:checked) .web-icon + .web-icon { display: block; }
+.web-star-input:focus-visible + .web-star { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+/* "Rate Daniel" under Book and Message on a coach's card on Home. */
+.web-coach-review { align-self: flex-start; gap: var(--space-2); margin: calc(-1 * var(--space-2)) 0; }
+.web-coach-review .web-icon { width: 20px; height: 20px; }

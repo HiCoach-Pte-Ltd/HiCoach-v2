@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_14_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -333,6 +333,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
     t.datetime "requests_snoozed_until"
     t.boolean "custom_times", default: true, null: false
     t.boolean "daily_briefing", default: true, null: false
+    t.boolean "review_notices", default: true, null: false
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["trips_start_place_id"], name: "index_coach_profiles_on_trips_start_place_id"
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true
@@ -1154,6 +1155,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
     t.index ["requested_by_id"], name: "index_reschedule_requests_on_requested_by_id"
   end
 
+  create_table "reviews", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "author_id", null: false
+    t.integer "stars", null: false
+    t.text "words"
+    t.datetime "hidden_at"
+    t.uuid "hidden_by_id"
+    t.text "hidden_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_reviews_on_author_id"
+    t.index ["coach_profile_id", "author_id"], name: "index_reviews_on_coach_profile_id_and_author_id", unique: true
+    t.check_constraint "char_length(words) <= 600", name: "reviews_words"
+    t.check_constraint "stars >= 1 AND stars <= 5", name: "reviews_stars"
+  end
+
   create_table "route_request_counts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.date "month", null: false
     t.integer "requests", default: 0, null: false
@@ -1551,6 +1568,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
   add_foreign_key "reschedule_requests", "lessons"
   add_foreign_key "reschedule_requests", "users", column: "answered_by_id"
   add_foreign_key "reschedule_requests", "users", column: "requested_by_id"
+  add_foreign_key "reviews", "coach_profiles"
+  add_foreign_key "reviews", "users", column: "author_id"
+  add_foreign_key "reviews", "users", column: "hidden_by_id"
   add_foreign_key "series_periods", "recurring_series"
   add_foreign_key "series_periods", "reschedule_requests"
   add_foreign_key "series_weeks", "coach_holidays"
