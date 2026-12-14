@@ -1,9 +1,12 @@
 module Admin
   # Coaches in the admin panel (spec, "Admin panel sign-in", coaches piece, Decided 9 Dec 2026): the
-  # list, and one coach's page with the verified badge, penalty points, sports, photo and video.
+  # list, and one coach's page with the verified badge, penalty points, sports, photo and video, and every
+  # review of the coach (slice 11, piece 5b; the changes are Admin::ReviewsController's).
   class CoachesController < BaseController
     LIST_SIZE = 100
     VIEWS = %w[all hidden verified].freeze
+    # The coach's page lists the newest reviews, shown and hidden, then a link to every one (?reviews=all).
+    REVIEWS_SHOWN = 20
 
     # GET /coaches?view=all|hidden|verified&q=
     def index
@@ -33,6 +36,10 @@ module Admin
       @points = @coach.penalty_points.includes(:lesson, :group_class, :added_by, :removed_by).order(given_at: :desc)
       @verifications = @coach.verifications.includes(:staff).order(created_at: :desc)
       @other_sports = Sport.order(Arel.sql("lower(name)"))
+      reviews = @coach.reviews.includes({ author: :coach_profile }, :hidden_by, :reports, moderations: :staff).order(updated_at: :desc, id: :desc)
+      @reviews_count = @coach.reviews.count
+      @all_reviews = params[:reviews] == "all"
+      @reviews = @all_reviews ? reviews : reviews.limit(REVIEWS_SHOWN)
     end
   end
 end

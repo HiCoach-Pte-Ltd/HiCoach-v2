@@ -1,0 +1,45 @@
+<% content_for :title, "Reported reviews" %>
+<h1 class="admin-title">Reported reviews</h1>
+
+<nav class="admin-tabs" aria-label="Review reports">
+  <%= link_to admin_reviews_path(view: "reported"), class: ("is-current" if @view == "reported") do %>
+    Reported <span class="admin-count"><%= @reported_count %></span>
+  <% end %>
+  <%= link_to "Dealt with", admin_reviews_path(view: "dealt_with"), class: ("is-current" if @view == "dealt_with") %>
+</nav>
+
+<% if @view == "reported" %>
+  <p class="admin-hint">A coach asked HiCoach to look at a review about them. Hide it with a reason, or leave it showing.
+    Nobody is told either way: only staff see that a review is hidden. Oldest first.</p>
+<% else %>
+  <p class="admin-hint">Reports staff have hidden or left, most recent first. Every review of a coach, hidden or not, is on the coach's page.</p>
+<% end %>
+
+<% if @reports.empty? %>
+  <p class="admin-empty"><%= @view == "reported" ? "No reports are waiting." : "No report has been dealt with yet." %></p>
+<% else %>
+  <table class="admin-table">
+    <thead><tr><th>Coach</th><th>Review</th><th>Reported</th><th><%= @view == "reported" ? "Actions" : "Dealt with" %></th></tr></thead>
+    <tbody>
+      <% @reports.each do |report| %>
+        <% review = report.review %>
+        <tr>
+          <td><%= link_to review.coach_profile.user.name, admin_coach_path(review.coach_profile, anchor: "reviews"), class: "admin-review-author" %></td>
+          <td class="admin-review"><%= render "admin/reviews/review", review: review %></td>
+          <td>
+            <%= sg_time(report.created_at) %>
+            <p class="admin-text admin-review-reason"><%= report.reason || "No reason given" %></p>
+          </td>
+          <td>
+            <% if report.handled_at %>
+              <span class="admin-muted"><%= report.outcome == "hidden" ? "Hidden" : "Left" %> by <%= report.handled_by&.name %>, <%= sg_time(report.handled_at) %></span>
+            <% else %>
+              <%= render "admin/reviews/hide_form", review: review, from: nil %>
+              <%= button_to "Leave it", leave_admin_review_report_path(report), method: :post, class: "admin-link-button" %>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% end %>

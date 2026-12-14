@@ -313,6 +313,16 @@ Rails.application.routes.draw do
       resources :chat_reports, only: [] do
         post :dealt_with, on: :member
       end
+      # Reviews coaches reported, and hiding or showing one again (Admin::ReviewsController).
+      resources :reviews, only: :index do
+        member do
+          post :hide
+          post :show_again
+        end
+      end
+      resources :review_reports, only: [], controller: "reviews" do
+        post :leave, on: :member
+      end
       resources :coaches, only: %i[index show] do
         resource :verification, only: %i[create destroy], controller: "coach_verifications"
         resources :penalty_points, only: %i[create destroy]
