@@ -90,8 +90,10 @@ Smaller, found while building:
   link on the website points at `/home` any more. Until v2 opens, the student's way in is the test site's
   sign-in, at Google's long address; at launch it becomes hicoach.app/home (`website/README.md`).
 - "Find a coach", at the top and the foot of hicoach.app and on its "page isn't here" page, leads to
-  `/explore`, which says the page isn't there: finding a coach is slice 11 and isn't built. Found 12 Dec. Until
-  slice 11 the link should go, or lead to a page that says what is coming.
+  `/explore`, which says the page isn't there. Found 12 Dec. The page is built (slice 11, piece 2) and runs on
+  the test site, but hicoach.app reaches it only once the backend is live and `firebase.json` gets its rewrites
+  (`website/README.md`). Until then the link stays as it is: pointing it at the test site would show real
+  visitors made-up coaches (Recommended: Claude's choice, 14 Dec 2026).
 - Fixed 12 Dec: a switched-off student's lesson that was already booked could still be held and charged, and
   their package could still renew. Switching off now cancels what the account has booked, free, and no card
   of a switched-off account is held or charged (spec, "Accounts that are switched off").
@@ -438,7 +440,7 @@ Smaller, found while building:
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
 - Who is listed in Find a coach, and in what order, 14 Dec 2026 (slice 11, piece 1; Recommended: Claude's choice): a coach is listed once they can be booked (a sport with a rate, weekly hours), unless they have 5 or more penalty points or their account is switched off, and can't leave; the student picks an area from a fixed list of Singapore towns, nothing goes to Google; coaches are measured in a straight line from the area's centre to where their trips start, to the whole km, and one with no position comes last; with an area the nearest comes first, otherwise verified first then an order that changes daily; the search box lists sports with a listed coach, most coaches first, and tags need all to match, 20 a page. Worded in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
-- The Find a coach page, 14 Dec 2026 (slice 11, piece 2; Recommended: Claude's choice): the area is a dropdown, tags in the address without a sport are left out, "Show more coaches" adds the next 20 under the ones shown, the empty page's words, and the badge reads "Verified Coach" as `docs/brand.md` decided (the plan's gap choice 9 said "Verified"). Worded in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
+- The Find a coach page, 14 Dec 2026 (slice 11, piece 2; Recommended: Claude's choice): the area is a dropdown, tags in the address without a sport are left out, "Show more coaches" adds the next 20 under the ones shown, the empty page's words, and the badge reads "Verified Coach" as `docs/brand.md` decided (the plan's gap choice 9 said "Verified"). Worded in `docs/requirements.md`, "Find a coach, 14 Dec 2026". The website's "Find a coach" links stay as they are until the backend is live, rather than point real visitors at the test site's made-up coaches (roadmap, "To fix").
 - The "Report" button, 12 Dec 2026: Joshua asked for the lesson's "Disagree" button to say "Report". It does, for Lisa on the lesson's page and for Daniel in the coach app, since both read one label. Claude's choices on top: the page it opens is titled "Report a problem with this lesson" (it was "Disagree about this lesson"), and what is sent keeps the name "Disagreement" on the lesson and in the admin panel, with sentences like "Lisa disagrees about this lesson", because the word there says what it is rather than which button to press. Changing those too is a few lines.
 
 - "Sign in" on hicoach.app, 12 Dec 2026: clicking the word opens a page of its own, `/sign-in`, with two rows, Coach and Student or parent; the menu that opens under the word on a computer stays. Until v2 opens, "Student or parent" leads to the test site's sign-in, as "Coach" already leads to the test coach app. The other choice was to keep students away from the test site until launch and send them to "Get the app"; say so and it is a one-line change.

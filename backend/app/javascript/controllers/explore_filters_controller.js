@@ -12,14 +12,15 @@ export default class extends Controller {
     this.picked()
   }
 
-  // Only the sports whose name has the letters typed; "Any sport" only while the box is empty.
+  // Only the sports whose name has the letters typed; "Any sport" only while the box is empty. The sport
+  // picked stays shown, so what is sent is always on screen.
   narrow() {
     const typed = this.searchTarget.value.trim().toLowerCase()
     let left = 0
     this.optionTargets.forEach((option) => {
       const name = option.dataset.name
       const shown = typed === "" || (name !== "" && name.includes(typed))
-      option.hidden = !shown
+      option.hidden = !shown && !option.querySelector("input").checked
       if (shown && name !== "") left += 1
     })
     this.statusTarget.textContent = typed !== "" && left === 0 ? this.statusTarget.dataset.none : ""
@@ -28,7 +29,8 @@ export default class extends Controller {
   // Enter in the box picks the one sport left and shows its coaches; it never sends the box itself.
   enter(event) {
     event.preventDefault()
-    const left = this.optionTargets.filter((option) => !option.hidden && option.dataset.name !== "")
+    const typed = this.searchTarget.value.trim().toLowerCase()
+    const left = this.optionTargets.filter((option) => option.dataset.name !== "" && option.dataset.name.includes(typed))
     if (left.length !== 1) return
 
     left[0].querySelector("input").checked = true

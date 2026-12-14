@@ -36,8 +36,13 @@ module Web
     end
 
     # The address as sent: tags=a&tags=b is two tags (Rails' params would keep only the last). Rails has
-    # already answered 400 to an address it can't read (a broken %-code).
-    def query = @query ||= Rack::Utils.parse_query(request.query_string)
+    # already answered 400 to an address it can't read (a broken %-code); one with more parts than Rack reads
+    # counts as no filters.
+    def query
+      @query ||= Rack::Utils.parse_query(request.query_string)
+    rescue Rack::QueryParser::QueryLimitError
+      @query = {}
+    end
     def all_values(name) = Array(query[name]).grep(String)
     def first_value(name) = all_values(name).first
   end

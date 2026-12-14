@@ -98,7 +98,8 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     make_coach("Ben Ong")
 
     [ "/explore?sport=squash&tags=no_such_tag&area=atlantis&page=junk", "/explore?tags=trial_class",
-      "/explore?sport%5B%5D=tennis&area%5B%5D=bedok&page%5B%5D=2", "/explore?sport=&area=&tags=" ].each do |path|
+      "/explore?sport%5B%5D=tennis&area%5B%5D=bedok&page%5B%5D=2", "/explore?sport=&area=&tags=",
+      "/explore?sport=tennis&#{'a=1&' * 5000}" ].each do |path|
       get path
       assert_response :ok, path
       assert_equal 2, names.size, "#{path}: every coach, as with no filters"
@@ -108,6 +109,9 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
 
     get "/explore?sport=tennis&tags=no_such_tag&tags=kid_friendly"
     assert_equal [ "Ada Low" ], names, "an unknown tag beside a known one is left out"
+
+    get "/explore?sport=tennis&page=99999999999999999999"
+    assert_redirected_to "/explore?sport=tennis", "a page number too big to be real is past the last page"
   end
 
   test "a coach at 5 penalty points isn't on the page" do

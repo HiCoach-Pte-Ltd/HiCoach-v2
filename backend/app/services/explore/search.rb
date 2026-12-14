@@ -30,6 +30,7 @@ module Explore
     # position.
     Card = Data.define(:coach_id, :slug, :name, :photo_link, :sports, :sport_lines, :tags, :verified, :distance_km, :distance_line)
     Result = Data.define(:cards, :page, :more)
+    MAX_PAGE = 10_000
 
     def self.call(sport: nil, tags: [], area: nil, page: 1, now: Time.current)
       new(sport: sport, tags: tags, area: area, page: page, now: now).call
@@ -39,7 +40,8 @@ module Explore
       @sport = sport.to_s.presence
       @tags = Array(tags).map(&:to_s).uniq
       @area = Areas.find(area)
-      @page = [ page.to_i, 1 ].max
+      # Capped so a made-up page number in an address can't overflow the slice; no list is that long.
+      @page = page.to_i.clamp(1, MAX_PAGE)
       @now = now
       @day = now.in_time_zone(ZONE).to_date.iso8601
     end

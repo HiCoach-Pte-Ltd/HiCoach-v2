@@ -17,7 +17,8 @@ export default class extends Controller {
     link.textContent = link.dataset.loading
     try {
       const response = await fetch(link.href, { headers: { Accept: "text/html" }, credentials: "same-origin" })
-      if (!response.ok) throw new Error(`status ${response.status}`)
+      // Redirected: the list changed since (a new day's order, a coach gone), so the plain page is opened.
+      if (!response.ok || response.redirected) throw new Error(`status ${response.status}`)
 
       const page = new DOMParser().parseFromString(await response.text(), "text/html")
       const cards = Array.from(page.querySelectorAll('[data-more-coaches-target="list"] > li'))
