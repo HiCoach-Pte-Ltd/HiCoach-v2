@@ -1,8 +1,8 @@
 <%# The coach at the top of the booking page, as the app's booking screen has it: the photo, "Book Daniel
     Reyes", the rating (a link to the reviews at the foot of the page, when there are any), what a lesson
     costs, the verified badge and the tags (as on the Find a coach card), how fast the coach replies, the
-    showcase video behind a button, then Message. In the Ink band for someone signed in, in a Paper box for
-    someone signed out (show.html.erb). %>
+    showcase video behind a button, then Message; the heart at the right of the name. In the Ink band for
+    someone signed in, in a Paper box for someone signed out (show.html.erb). %>
 <div class="web-person web-book-coach">
   <%= render "web/shared/avatar", photo: page.coach_photo_url, name: page.coach_name %>
   <div class="web-person-words">
@@ -32,6 +32,9 @@
       <p class="web-book-coach-line web-reply-time"><%= reply_time %></p>
     <% end %>
   </div>
+  <% if page.heart? %>
+    <%= render "web/shared/heart", slug: page.coach.slug, name: page.coach_name, on: page.favourite?, return_to: request.fullpath %>
+  <% end %>
 </div>
 <% if (video_url = page.video_url) %>
   <%# Nothing of the video loads until it is asked for: the button only carries the signed link, and the

@@ -46,16 +46,27 @@ module Explore
       @day = now.in_time_zone(ZONE).to_date.iso8601
     end
 
+    # The cards of these coaches as given, in their order, with the distance from the area: "Your favourites"
+    # (Favourites::For), which no sport or tag narrows.
+    def self.cards(coaches, area: nil, now: Time.current)
+      new(sport: nil, tags: [], area: area, page: 1, now: now).cards_of(coaches)
+    end
+
     def call
       rows = Listed.coaches(now: @now).filter_map { |coach| row(coach) }
       rows = rows.sort_by { order_key(_1) }
       from = (@page - 1) * PER_PAGE
-      shown = rows.slice(from, PER_PAGE).to_a
-      ratings = Reviews::Rating.many(shown.map { _1.coach.id })
-      Result.new(cards: shown.map { card(_1, ratings.fetch(_1.coach.id)) }, page: @page, more: rows.size > from + PER_PAGE)
+      Result.new(cards: cards(rows.slice(from, PER_PAGE).to_a), page: @page, more: rows.size > from + PER_PAGE)
     end
 
+    def cards_of(coaches) = cards(coaches.map { row(_1) })
+
     private
+
+    def cards(rows)
+      ratings = Reviews::Rating.many(rows.map { _1.coach.id })
+      rows.map { card(_1, ratings.fetch(_1.coach.id)) }
+    end
 
     Row = Data.define(:coach, :sports, :km)
 

@@ -1221,7 +1221,29 @@ button.web-action { cursor: pointer; }
   padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-2);
   font: 500 12px/16px var(--font-body); color: var(--ink);
 }
+.web-explore-favourites + .web-section-label { margin-top: var(--space-3); }
 .web-explore-results .web-explore-more { margin-top: var(--space-2); }
+
+/* The heart (web/shared/_heart): a 48px round button at the right of a card or of the coach on a booking page,
+   above the card's link (z-index), so pressing it never opens the booking page. Grey outline while the coach
+   isn't a favourite (5.31:1 on Paper), the filled heart in Emerald 700 once they are (4.92:1); on the Ink band
+   Grey on Dark and Emerald 400. Its name says which, so the fill is never the only sign. */
+.web-heart-form { position: relative; z-index: 1; flex: none; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 auto; }
+.web-heart {
+  display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--grey); cursor: pointer;
+}
+.web-heart .web-icon { width: 24px; height: 24px; }
+/* Pressing the heart presses only the heart, not the card around it. */
+.web-explore-card:has(.web-heart:active) { background: var(--paper); border-color: var(--line); }
+.web-heart-on { color: var(--emerald-700); }
+.web-heart:hover { background: var(--paper-2); }
+.web-heart:active { background: var(--emerald-50); }
+.web-heart:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 0; }
+.web-head .web-heart { color: var(--grey-on-dark); }
+.web-head .web-heart-on { color: var(--emerald-400); }
+.web-head .web-heart:hover, .web-head .web-heart:active { background: var(--ink-2); }
+.web-head .web-heart:focus-visible { outline-color: var(--emerald-400); }
 .web-explore-more[aria-disabled="true"] { color: var(--grey); cursor: progress; }
 .web-explore-none { margin-top: 0; gap: var(--space-3); }
 .web-explore-none .web-empty-text { font-size: 16px; line-height: 24px; }

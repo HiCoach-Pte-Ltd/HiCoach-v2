@@ -1,0 +1,19 @@
+<%# The heart on a Find a coach card and on a booking page (Web::FavouritesController): a real button in a form,
+    48px, named for what pressing it does ("Add Daniel Reyes to your favourites"), and come back to return_to.
+    Outlined while the coach isn't a favourite, filled in Emerald once they are. Signed out it opens the sign-in
+    that comes back to the page; nothing is added on the way.
+    Locals: slug, name, on (a favourite now), return_to (the page's address with its filters). %>
+<% label = Favourites.heart_label(name, on) %>
+<% if current_user %>
+  <%= form_with url: "/#{slug}/favourite", method: (on ? :delete : :post), class: "web-heart-form" do %>
+    <input type="hidden" name="return_to" value="<%= return_to %>">
+    <button type="submit" class="web-heart<%= " web-heart-on" if on %>" title="<%= label %>">
+      <%= icon(on ? :favorite_fill : :favorite) %><span class="web-sr"><%= label %></span>
+    </button>
+  <% end %>
+<% else %>
+  <form class="web-heart-form" action="/<%= slug %>/favourite" method="get">
+    <input type="hidden" name="return_to" value="<%= return_to %>">
+    <button type="submit" class="web-heart" title="<%= label %>"><%= icon(:favorite) %><span class="web-sr"><%= label %></span></button>
+  </form>
+<% end %>
