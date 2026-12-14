@@ -13,14 +13,14 @@ module Api
 
         # POST /api/v1/coach/reviews/:id/report {reason}: asks HiCoach to look at the review (Reviews::Report).
         # Sent again, it answers the same report. report is what the review now shows in place of the Report
-        # button, also for a review staff already hid, as only staff see that. 422 review_reason for a reason
-        # over 300 characters.
+        # button. A review staff already hid answers the same, with no id, so only staff see that it was hidden.
+        # 422 review_reason for a reason over 300 characters.
         def report
           review = Review.find_by(id: params[:id], coach_profile_id: coach_profile.id)
           return render_error(:not_found, "not_found", NOT_FOUND) unless review
 
           reported = ::Reviews::Report.call(review: review, coach: coach_profile, reason: params[:reason], now: Time.current)
-          render json: { id: reported.report&.id, line: reported.line, report: ::Coach::ReviewsScreen::REPORTED }
+          render json: { line: reported.line, report: ::Coach::ReviewsScreen::REPORTED }
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end
