@@ -107,7 +107,8 @@ module SampleWorld
   end
 
   # Four made-up coaches for Find a coach to list (slice 11), who can't sign in: no password, no Google or
-  # Apple id, no phone number. Their addresses end in @example.sg, which no one can receive mail at.
+  # Apple id, no phone number. Their addresses end in @example.sg, and Emails.sample? stops any sign-in code
+  # or email to them.
   # name, email, hourly rates by sport (cents), tags, what to search Google Maps for to place where their
   # trips start (nil: no place, so no distance), verified, penalty points.
   EXPLORE_COACHES = [
@@ -134,6 +135,9 @@ module SampleWorld
       added = user.nil?
       user ||= make_explore_coach!(spec, now)
       coach = user.coach_profile
+      # Someone at one of these addresses who isn't a coach (staff removed the profile) is left alone.
+      next false unless coach
+
       place_explore_coach!(coach, spec[:near], now) if spec[:near] && coach.trips_start_place_id.nil?
       top_up_points!(coach, spec[:points], now) if spec[:points]
       added

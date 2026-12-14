@@ -94,7 +94,7 @@ class Explore::SearchTest < ActiveSupport::TestCase
     make_coach("Close Coach", place: :farrer)
     card = search(area: "novena").cards.sole
     assert_equal 1, card.distance_km
-    # A point 400 m from Kallang Tennis Centre's area centre.
+    # A point about 445 m from Novena's area centre.
     coach = CoachProfile.find_by!(slug: "close-coach")
     coach.trips_start_place.update!(latitude: 1.3204, longitude: 103.8478)
     assert_equal [ 0, "Under 1 km from Novena" ], search(area: "novena").cards.sole.to_h.values_at(:distance_km, :distance_line)

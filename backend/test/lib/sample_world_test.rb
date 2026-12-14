@@ -176,6 +176,14 @@ class SampleWorldTest < ActiveSupport::TestCase
     end
   end
 
+  test "someone at a sample coach's address who is no longer a coach is left as they are" do
+    nadia = User.create!(name: "Nadia Rahim", email: "nadia.rahim@example.sg", roles: %w[student])
+
+    assert_equal 3, SampleWorld.add_explore_coaches!(now: t("2026-12-14 10:00"))
+    assert_nil nadia.reload.coach_profile
+    assert_equal 1, User.where(email: "nadia.rahim@example.sg").count
+  end
+
   test "the sample coaches are put on the map while place search works, and the one with no place stays without" do
     with_places do |google|
       google.define_singleton_method(:suggest) { |text, session: nil| [ Places::Suggestion.new(google_place_id: "ChIJfarrer02", name: text, address: "Singapore") ] }

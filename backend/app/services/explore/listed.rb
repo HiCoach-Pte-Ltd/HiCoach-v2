@@ -2,8 +2,8 @@ module Explore
   # Who is in Find a coach (spec, "Find a coach, 14 Dec 2026", 1): a coach a student could book now.
   # They have a sport with a rate and weekly hours (Requests::Book.open?), their account isn't switched
   # off (Identity::Access) and they have fewer than 5 penalty points (CoachProfile#hidden_from_search?).
-  # Nothing else is checked, and a coach can't leave. The cards, the sports list, the group classes and the
-  # daily position job all ask here, so they never disagree.
+  # Nothing else is checked, and a coach can't leave. The cards, the sports list and the daily position job
+  # all ask here, so they never disagree; the group classes will too (piece 9).
   module Listed
     # shortcut: the rule runs one coach at a time (a few queries each), fine for the 58 coaches of v1;
     # move it into one query once there are thousands.
