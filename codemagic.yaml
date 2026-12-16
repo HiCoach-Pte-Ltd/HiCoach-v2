@@ -14,7 +14,8 @@
 # Where the app lives
 #   The Flutter app is in mobile/ (this repo also holds backend/). Every script
 #   below runs inside mobile/ because of `working_directory`. Artifact paths are
-#   NOT affected by working_directory, so they start with mobile/.
+#   counted from mobile/ too (seen 16 Dec 2026: with a mobile/ prefix Codemagic
+#   found no files, so nothing was ever published).
 #
 # One-time setup in Codemagic (the names must match exactly)
 #   a. Android upload keystore
@@ -205,12 +206,12 @@ workflows:
             --export-options-plist=/Users/builder/export_options.plist
 
     # ---------------------------------------------------------------------------
-    # Files kept with each build in Codemagic (paths are from the repo root)
+    # Files kept with each build in Codemagic (paths are from mobile/, the working_directory)
     # ---------------------------------------------------------------------------
     artifacts:
-      - mobile/build/app/outputs/bundle/release/*.aab   # Android upload file
-      - mobile/build/ios/ipa/*.ipa                      # iOS upload file
-      - mobile/build/debug-info/**                      # symbols for crash reports
+      - build/app/outputs/bundle/release/*.aab   # Android upload file
+      - build/ios/ipa/*.ipa                      # iOS upload file
+      - build/debug-info/**                      # symbols for crash reports
       - /tmp/xcodebuild_logs/*.log                      # iOS build logs, for debugging
 
     # ---------------------------------------------------------------------------
