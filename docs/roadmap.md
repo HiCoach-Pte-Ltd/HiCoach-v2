@@ -212,7 +212,11 @@ Smaller, found while building:
   lost, sending again shows "That can't be sent now…" with the way back, instead of simply showing the lesson
   as the API's README says. Adding files again the same way shows a file refusal under the files.
 - Fixed 16 Dec: `Coach::BookingPage::RESERVED` now lists hicoach.app's own pages, and a test keeps it in step with the
-  website, the server's routes and the app's list (from the review of #364, found 13 Dec).
+  website, the server's routes and the app's list (from the review of #364, found 13 Dec). Still open: the address
+  a new coach is given from their name (`CoachProfile#generate_slug`) checks only that it is free, not that it is
+  reserved or at least 3 letters, so a coach named "Home" or "Support" gets one of hicoach.app's own addresses, and
+  a name with no Latin letters fails to save. The v1 import writes with `insert_all` and must make its addresses by
+  the same rules (found 16 Dec).
 - From the review of #368 (found 13 Dec): a push is not checked again when its job runs, so a booking request
   already answered, or a hold already fixed, is still pushed if the job runs late. Jobs normally run within
   seconds.
