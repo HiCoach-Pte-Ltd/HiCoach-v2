@@ -109,6 +109,19 @@ module Push
                              "#{Copy.day_year(on('previous_expires_on'))}.", "/my/packages" ]
       end
 
+      # HiCoach removed the coach: what the unused credit was worth goes back to the card (Packages::PayBack).
+      def package_paid_back
+        coach = package_coach
+        credit = "#{Copy.duration(@data.fetch('minutes'))} of #{@data.fetch('sport_name').downcase} credit with #{coach}"
+        cents = @data.fetch("amount_cents")
+        back = if cents.positive?
+          "#{Copy.money(cents)} is going back to the card you paid with: what that credit was worth, without HiCoach's fee. " \
+            "It can take a few days to show."
+        end
+        [ "#{coach} is no longer on HiCoach", [ "#{@data.fetch('coach_name')} is no longer on HiCoach, so your #{credit} can't be used.", back ].compact.join(" "),
+          "/my/packages" ]
+      end
+
       def package_link = (package_link_screen(@data["link_url"]) if @data["link_url"])
 
       def package_title = Copy.package_title(@data.fetch("hours"), @data.fetch("sport_name"))

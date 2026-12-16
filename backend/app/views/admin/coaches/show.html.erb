@@ -3,7 +3,8 @@
 <% content_for :title, user.name %>
 <p class="admin-back"><%= link_to "← Coaches", admin_coaches_path %></p>
 <h1 class="admin-title"><%= user.name %>
-  <% if user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
+  <% if @coach.removed_at %><span class="admin-pill admin-pill-danger">Removed</span>
+  <% elsif user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
   <% if @coach.verified? %><span class="admin-pill">Verified</span><% end %>
   <% if points >= PenaltyPoint::HIDDEN_AT %><span class="admin-pill admin-pill-danger">Hidden from search</span><% end %>
 </h1>
@@ -15,6 +16,7 @@
   The account number is with Airwallex only.</p>
 
 <%= render "admin/shared/account_switch", user: user %>
+<%= render "removal", coach: @coach, now: @now %>
 
 <section class="admin-card" id="badge">
   <h2 class="admin-subtitle">Verified badge</h2>

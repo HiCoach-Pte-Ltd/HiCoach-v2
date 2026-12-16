@@ -11,13 +11,15 @@
 # First, whatever a switched-off account still has open is closed (SwitchedOff.sweep): a booking that
 # was going through as the account was switched off, or something that couldn't be closed then. It
 # goes first so that such a request is closed as HiCoach's cancellation, never lapsed as one the
-# coach missed. It runs here because this job runs whether or not payments are on.
+# coach missed. It runs here because this job runs whether or not payments are on. Credit that
+# closing gives back to a student of a removed coach is paid back straight after (Packages::PayBack.sweep).
 class LapseRequestsJob < ApplicationJob
   queue_as :default
 
   def perform
     now = Time.current
     SwitchedOff.sweep(now: now)
+    Packages::PayBack.sweep(now: now)
     Requests::Lapse.new(now: now).call
     LessonLinks::Expire.new(now: now).call
     Weather::AcceptUnanswered.new(now: now).call

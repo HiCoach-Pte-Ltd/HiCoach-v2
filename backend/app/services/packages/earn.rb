@@ -11,6 +11,9 @@ module Packages
   #   with the last of the credit, so the coach always receives the whole amount.
   #
   # Nothing is owed for a purchase on a site where payments are off: no money was taken.
+  #
+  # Credit paid back to the student because the coach was removed (PayBack) never pays the coach: it
+  # counts towards the package being finished, and its money is no longer held.
   module Earn
     # The student has just paid.
     def self.bought(purchase, now:)
@@ -46,8 +49,9 @@ module Packages
         next if !purchase.paid? || purchase.settled?
 
         earned = purchase.earned_minutes + minutes
-        last = earned >= purchase.minutes
-        cents = last ? purchase.coach_cents - purchase.paid_out_cents : purchase.hour_cents * minutes / 60
+        last = earned + purchase.credit_batch.paid_back_minutes >= purchase.minutes
+        held = purchase.coach_cents - purchase.paid_out_cents - purchase.paid_back_cents
+        cents = last ? held : purchase.hour_cents * minutes / 60
         if cents.positive?
           CoachEarning.create!(coach_profile: purchase.coach_profile, lesson: lesson, package_purchase: purchase, source: source,
                                amount_cents: cents, earned_at: now)
