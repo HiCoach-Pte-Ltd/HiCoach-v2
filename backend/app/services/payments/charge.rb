@@ -115,8 +115,15 @@ module Payments
         cents = [ amount, payment.amount_cents ].min
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
+        # What is owed for the lesson is locked once the money is taken (never while Airwallex is asked), in
+        # the order Sync takes the two: the payment, then what is owed. So staff covering the coach in the
+        # same instant (Unpaid.cover, under that lock) and this charge can't both pay the coach, and what
+        # was owed is marked paid with the charge, not in a later step that might never run.
+        owed = @lesson.reload_unpaid_charge
+        owed&.lock!
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
-        self.class.earn(@lesson, cents, now: @now) unless @lesson.reload_unpaid_charge&.covered?
+        self.class.earn(@lesson, cents, now: @now) unless owed&.covered?
+        owed.update!(paid_at: @now) if owed && !owed.paid?
       end
       true
     rescue AccountOff
