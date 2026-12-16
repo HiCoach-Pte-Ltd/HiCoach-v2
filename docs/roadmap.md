@@ -171,6 +171,9 @@ Smaller, found while building:
   29px at 200%, the greeting breaks mid-word ("Evenin / g, Daniel") and the tab bar cuts its labels ("Sche",
   "Stude"). Found 12 Dec. Seen again 13 Dec while building slice 8 piece 8: at 200% on a 390 by 844 phone the
   page is also taller than the screen and overflows at the bottom, besides the money band's 29px sideways.
+- More of the coach app at 200% text, found 16 Dec in a test: the Schedule week view's key runs 105px off the
+  side (`mobile/lib/features/schedule/week_view.dart:281`) and a lesson card's weekly mark 185px
+  (`mobile/lib/core/widgets/lesson_card.dart:23`).
 - The app's sign-in screen with very large text on a small phone (320 by 640 at 200%) runs off the bottom of
   the screen instead of scrolling. Found 13 Dec in a test while building slice 8 piece 2.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
@@ -243,8 +246,8 @@ Smaller, found while building:
 
 ### To build: the rest, by slice
 
-- **Slice 2:** after a coach removes or changes a holiday, a button beside each lesson that stays cancelled,
-  to send that student a lesson link (decided 7 Dec 2026; it waited for lesson links, which are built).
+- **Slice 2:** built 16 Dec 2026: after a coach removes or changes a holiday, a "Send lesson link" button
+  beside each lesson that stays cancelled. Tried in tests and screenshots only, not on the test site yet.
 - **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
   Apple); a disputed lesson's evidence gathered into one file for staff; a student disputing a package
   payment with their bank.
@@ -451,6 +454,10 @@ Smaller, found while building:
 ### Decisions made for Joshua
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
+
+- The "Send lesson link" button after a holiday change, 16 Dec 2026 (slice 2; Recommended: Claude's choice): only on
+  the done screen; New lesson opens with the student, sport, length, place and court filled in, and the old time
+  only when it is still ahead; no button for a lesson with no payer.
 
 - Who is listed in Find a coach, and in what order, 14 Dec 2026 (slice 11, piece 1; Recommended: Claude's choice): a coach is listed once they can be booked (a sport with a rate, weekly hours), unless they have 5 or more penalty points or their account is switched off, and can't leave; the student picks an area from a fixed list of Singapore towns, nothing goes to Google; coaches are measured in a straight line from the area's centre to where their trips start, to the whole km, and one with no position comes last; with an area the nearest comes first, otherwise verified first then an order that changes daily; the search box lists sports with a listed coach, most coaches first, and tags need all to match, 20 a page. Worded in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
 - The Find a coach page, 14 Dec 2026 (slice 11, piece 2; Recommended: Claude's choice): the area is a dropdown, tags in the address without a sport are left out, "Show more coaches" adds the next 20 under the ones shown, the empty page's words, and the badge reads "Verified Coach" as `docs/brand.md` decided (the plan's gap choice 9 said "Verified"). Worded in `docs/requirements.md`, "Find a coach, 14 Dec 2026". The website's "Find a coach" links stay as they are until the backend is live, rather than point real visitors at the test site's made-up coaches (roadmap, "To fix").
