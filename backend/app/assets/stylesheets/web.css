@@ -1248,12 +1248,16 @@ button.web-action { cursor: pointer; }
 .web-explore-none { margin-top: 0; gap: var(--space-3); }
 .web-explore-none .web-empty-text { font-size: 16px; line-height: 24px; }
 .web-explore-none .web-button { margin-top: 0; }
+/* The group classes under the coaches: the label, a hint and the rows in one box. */
+.web-explore-classes { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.web-explore-classes .web-section-label, .web-explore-classes .web-hint, .web-explore-classes .web-empty-text { margin: 0; }
 @media (min-width: 720px) {
   .web-explore-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 960px) {
   .web-explore { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: var(--space-6) var(--space-8); }
   .web-explore-intro { grid-column: 1 / -1; }
+  .web-explore-classes { grid-column: 2; }
 }
 
 /* =============================================================================

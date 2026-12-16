@@ -31,6 +31,8 @@ module Web
       # A coach signed in sees no heart on their own card, as on their own booking page.
       @own_coach_id = current_user&.coach_profile&.id
       @favourites = @result.page == 1 ? ::Explore::Search.cards(::Favourites::For.coaches(current_user), area: @area&.key, now: now) : []
+      # The "Anyone" group classes under the coaches, on the first page only (slice 11, piece 9).
+      @classes = ::Explore::Classes.call(current_user, sport: @sport&.key, area: @area&.key, now: now) if @result.page == 1
       @return_to = explore_path(page: (@result.page if @result.page > 1))
     end
 

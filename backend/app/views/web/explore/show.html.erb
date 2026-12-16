@@ -93,4 +93,33 @@
       </div>
     <% end %>
   </section>
+
+  <%# The "Anyone" group classes of the coaches above, for the sport picked (Explore::Classes), on the first page.
+      Each row is as on the coach's booking page, with the coach under the title, and opens the class's page. %>
+  <% if @classes %>
+    <section class="web-explore-classes" aria-labelledby="explore-classes">
+      <h2 class="web-section-label" id="explore-classes"><%= Explore::Words::CLASSES %></h2>
+      <% if @classes.any? %>
+        <p class="web-hint"><%= Explore::Words::CLASSES_LINE %></p>
+        <ul class="web-rows-list">
+          <% @classes.each do |row| %>
+            <% item = row.item %>
+            <li>
+              <a class="web-past web-book-class" href="<%= item.path %>">
+                <span class="web-past-when"><%= item.when_line %></span>
+                <span class="web-past-title"><%= item.title %></span>
+                <span class="web-past-line"><%= Explore::Words.with_coach(row.coach_name) %></span>
+                <span class="web-past-line"><%= item.location_name %></span>
+                <span class="web-past-state"><%= item.places_line %></span>
+                <span class="web-past-line"><%= item.price_line %></span>
+                <% if item.first_line %><span class="web-past-line"><%= item.first_line %></span><% end %>
+              </a>
+            </li>
+          <% end %>
+        </ul>
+      <% else %>
+        <p class="web-empty-text"><%= Explore::Words.no_classes(@sport) %></p>
+      <% end %>
+    </section>
+  <% end %>
 </div>

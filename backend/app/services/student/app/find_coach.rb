@@ -26,8 +26,9 @@ module Student
           favourites_heading: Favourites::SECTION, favourites: favourites,
           coaches_heading: Explore::Words::COACHES, coaches: cards(@result.cards),
           page: @result.page, next_page: (@result.page + 1 if @result.more), more_label: Explore::Words::MORE,
-          empty: empty }
-        # Piece 9 adds the "Anyone" group classes here (Explore::Classes), beside the coaches.
+          empty: empty,
+          classes_heading: Explore::Words::CLASSES, classes_line: Explore::Words::CLASSES_LINE, classes: classes,
+          classes_empty: Explore::Words.no_classes(@sport) }
       end
 
       private
@@ -44,6 +45,19 @@ module Student
         return [] unless @result.page == 1
 
         cards(Explore::Search.cards(Favourites::For.coaches(@user), area: @area&.key, now: @now))
+      end
+
+      # The "Anyone" group classes for the sport picked (Explore::Classes, slice 11, piece 9), on the first page
+      # only, as hicoach.app shows them. A row opens the class's page on hicoach.app (web_url).
+      def classes
+        return [] unless @result.page == 1
+
+        Explore::Classes.call(@user, sport: @sport&.key, area: @area&.key, now: @now).map do |row|
+          item = row.item
+          { title: item.title, coach_line: Explore::Words.with_coach(row.coach_name), coach_slug: row.coach_slug,
+            when_line: item.when_line, location_name: item.location_name, places_line: item.places_line,
+            price_line: item.price_line, first_line: item.first_line, web_url: WebAddress.url(item.path.delete_prefix("/")) }
+        end
       end
 
       # What shows in place of the cards when there are none: with tags ticked, the way to clear them.
