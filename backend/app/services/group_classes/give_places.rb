@@ -116,7 +116,7 @@ module GroupClasses
     end
 
     def still_there?(wait)
-      wait.reload.status == "waiting" && @class.reload.joined < @class.capacity && WaitingList.gives?(@class, @now)
+      wait.reload.status == "waiting" && wait.automatic? && @class.reload.joined < @class.capacity && WaitingList.gives?(@class, @now)
     end
 
     # Not given after all: the places are nobody's again, and the money held for them is let go. A

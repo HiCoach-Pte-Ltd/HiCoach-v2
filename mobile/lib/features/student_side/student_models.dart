@@ -757,8 +757,7 @@ class ClassLearner {
   final String line;
 }
 
-/// What joining a class, or its waiting list, asks first: who, the lines
-/// under it, the button, or what stops it for now on hicoach.app.
+/// One of the family's learners in line (GroupClassPage.waits).
 typedef ClassWait = ({
   String learnerId,
   String line,
@@ -766,6 +765,8 @@ typedef ClassWait = ({
   ({String way, String button, String apiPath})? otherWay,
 });
 
+/// What joining a class, or its waiting list, asks first: who, the lines
+/// under it, the button, or what stops it for now on hicoach.app.
 class ClassJoinStep {
   ClassJoinStep.fromJson(Map<String, dynamic> j)
     : apiPath = jsonString(j, 'api_path'),

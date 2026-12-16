@@ -143,7 +143,10 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_equal [ 1, 1 ], [ told(:lisa, "class_place_open").count, told(:nina, "class_place_open").count ]
       assert_empty told(:lisa, "class_place_given")
       assert_equal "Automatic joining has stopped. We'll tell you when there's a place.", wait_line(group_class, :lisa, at: late)
-      assert_nil GroupClasses::Page.new(group_class, users(:lisa), now: late).my_wait_rows.sole.other_way
+      # The spec lets her change way at any time (Decided); now nothing is held for it either.
+      assert_equal "automatic", GroupClasses::Page.new(group_class, users(:nina), now: late).my_wait_rows.sole.other_way
+      change_way(group_class, :nina, "automatic", at: late)
+      assert_equal [ "automatic", 3 ], [ wait_of(:nina).way, fake.held.size ]
       assert_equal "class_list_closed", refusal { queue_up(group_class, :alex, at: late) }
       assert_equal :joined, join(group_class, :alex, at: late).status
       assert_equal 4, fake.held.size
@@ -281,6 +284,43 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert in_class?(group_class, :lisa)
       assert_equal [ 4, "given" ], [ fake.held.size, wait_of(:lisa).status ]
       assert_equal 1, told(:lisa, "class_place_given").count
+    end
+  end
+
+  test "changing to tell while the card is being held: the place isn't hers, what was held is let go, and she is told instead" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      leave(group_class, :marcus, at: now + 1.hour)
+      lisa, learner_id, hold = users(:lisa), own(:lisa).id, fake.method(:confirm_hold)
+      fake.define_singleton_method(:confirm_hold) do |*args, **kwargs|
+        hold.call(*args, **kwargs).tap { GroupClasses::WaitingList.change_way(group_class, lisa, learner_id, way: "tell", now: Time.current) }
+      end
+      give(group_class, at: now + 1.hour)
+
+      assert_not in_class?(group_class, :lisa)
+      assert_equal [ "waiting", "tell" ], [ wait_of(:lisa).status, wait_of(:lisa).way ]
+      assert_equal 3, fake.held.size, "what was held for her is let go"
+      assert_empty told(:lisa, "class_place_given")
+      assert_equal 1, told(:lisa, "class_place_open").count
+    end
+  end
+
+  test "leaving the list while the card is being held: the place isn't hers and what was held is let go" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      leave(group_class, :marcus, at: now + 1.hour)
+      lisa, learner_id, hold = users(:lisa), own(:lisa).id, fake.method(:confirm_hold)
+      fake.define_singleton_method(:confirm_hold) do |*args, **kwargs|
+        hold.call(*args, **kwargs).tap { GroupClasses::WaitingList.leave(group_class, lisa, learner_id, now: Time.current) }
+      end
+      give(group_class, at: now + 1.hour)
+
+      assert_not in_class?(group_class, :lisa)
+      assert_equal "left", wait_of(:lisa).status
+      assert_equal 3, fake.held.size, "what was held for her is let go"
+      assert_empty told(:lisa, "class_place_given")
     end
   end
 

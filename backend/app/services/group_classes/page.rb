@@ -190,8 +190,8 @@ module GroupClasses
     end
 
     # One of this account's learners on the waiting list: where they stand, the button that takes
-    # them off it, and the other way to wait they can change to (way and its button), while
-    # automatic joining runs.
+    # them off it, and the other way to wait they can change to (way and its button). The spec lets
+    # them change at any time; in the last 3 hours both ways are told.
     MyWait = Data.define(:learner_id, :line, :button, :other_way, :other_button)
 
     def my_wait_rows
@@ -203,14 +203,13 @@ module GroupClasses
       # A place nobody is given: whoever in line could take it can have it now.
       free = gives && @joined < @group_class.capacity && !WaitingList.next_for(@group_class, line) ? WaitingList.takers(@group_class, line) : []
       my_waits.map do |wait|
-        other = (GroupClassWait::WAYS - [ wait.way ]).first if gives
+        other = (GroupClassWait::WAYS - [ wait.way ]).first
         words = if !gives then told_line(wait, stopped: wait.automatic?)
         elsif wait.automatic? then stands(wait, automatic.index(wait.learner_id).to_i)
         elsif free.include?(wait) then place_now_line(wait)
         else told_line(wait)
         end
-        MyWait.new(learner_id: wait.learner_id, line: words, other_way: other,
-                   other_button: (other_button(wait, other) if other),
+        MyWait.new(learner_id: wait.learner_id, line: words, other_way: other, other_button: other_button(wait, other),
                    button: own?(wait) ? "Leave the waiting list" : "Take #{Copy.first_name(wait.learner.name)} off the waiting list")
       end
     end

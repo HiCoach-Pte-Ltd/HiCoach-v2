@@ -99,11 +99,10 @@ module Student
           blocked: blocked("Add a card to join") }
       end
 
-      # Someone in line: where they stand, leaving, and changing to the other way (sent to wait_way as way) while
-      # that is offered.
+      # Someone in line: where they stand, leaving, and changing to the other way (sent to wait_way as way).
       def wait_row(row)
         { learner_id: row.learner_id, line: row.line, button: row.button,
-          other_way: ({ way: row.other_way, button: row.other_button, api_path: "#{api_path}/wait_way" } if row.other_way) }
+          other_way: { way: row.other_way, button: row.other_button, api_path: "#{api_path}/wait_way" } }
       end
 
       # The waiting list's form, with what joining it means first, and the two ways to pick from (sent as way).
