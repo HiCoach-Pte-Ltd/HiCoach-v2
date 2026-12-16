@@ -5,7 +5,8 @@
 # has no row yet and holds its time all the same (GroupClasses::WeeklyHolds). A student who joins
 # is a member, with a place in every week's class. listed: anyone can find it (GroupClass#anyone?).
 # monthly_price_cents: what a student who pays monthly pays for a month of it (GroupClasses::Monthly);
-# nil when every student pays for each class. started_by and the distance charge are as a class's own
+# nil when every student pays for each class, as for every series made since monthly payments were
+# taken out (16 Dec 2026). started_by and the distance charge are as a class's own
 # (GroupClass), copied to each week.
 class GroupClassSeries < ApplicationRecord
   include LinkCode

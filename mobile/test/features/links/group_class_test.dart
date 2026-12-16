@@ -294,20 +294,14 @@ void main() {
     expect(GroupClassDetails.fromJson(old).repeatsLine, isNull);
   });
 
-  test('a class says what a month costs and who pays monthly', () {
+  test('a class says who pays monthly', () {
     final j = weeklyExample();
-    (j['group_class'] as Map<String, dynamic>)
-      ..['monthly_line'] = r'S$180 a month'
-      ..['students'] = [
-        {'learner_name': 'Priya', 'payer_name': null, 'pays_monthly': true},
-        {'learner_name': 'Ben', 'payer_name': null},
-      ];
+    (j['group_class'] as Map<String, dynamic>)['students'] = [
+      {'learner_name': 'Priya', 'payer_name': null, 'pays_monthly': true},
+      {'learner_name': 'Ben', 'payer_name': null},
+    ];
     final details = GroupClassDetails.fromJson(j);
-    expect(details.monthlyLine, r'S$180 a month');
     expect(details.students.map((s) => s.paysMonthly), [true, false]);
-    // A server from before monthly payments does not send the line.
-    (j['group_class'] as Map<String, dynamic>).remove('monthly_line');
-    expect(GroupClassDetails.fromJson(j).monthlyLine, isNull);
   });
 
   group('New lesson, Group class', () {
@@ -684,34 +678,20 @@ void main() {
       expect(body['starts_at'], '2026-12-13T09:00:00+08:00');
     });
 
-    testPhone('a weekly class can have a price for a month', (t) async {
-      final app = await openClassForm(t, classApp());
-      const label = r'Price for a month (S$), if you want one';
-      expect(find.text(label), findsNothing);
-      await tapText(t, 'Repeats');
-      await typeIn(t, 'Place', 'Kallang Tennis Centre');
-      await typeIn(t, label, 'lots');
-      await tapText(t, 'Create class link');
-      expect(
-        find.text('Type a monthly price, such as 180, or leave it empty.'),
-        findsOneWidget,
-      );
-      expect(app.requestsTo('POST', classesPath), isEmpty);
-
-      // More than an hourly rate can be.
-      await typeIn(t, label, '1,250');
-      await t.pump(const Duration(milliseconds: 500));
-      await t.pumpAndSettle();
-      expect(
-        app
-            .requestsTo('GET', '/api/v1/coach/price_advice')
-            .last
-            .queryParameters,
-        {'rate_cents': '125000', 'per': 'month', 'duration_minutes': '60'},
-      );
-      await tapText(t, 'Create class link');
-      expect(sentBody(app, 'POST', classesPath)['monthly_price_cents'], 125000);
-    });
+    testPhone(
+      'a weekly class has no monthly price: students pay for each class',
+      (t) async {
+        final app = await openClassForm(t, classApp());
+        await tapText(t, 'Repeats');
+        expect(find.textContaining('month'), findsNothing);
+        await typeIn(t, 'Place', 'Kallang Tennis Centre');
+        await tapText(t, 'Create class link');
+        expect(
+          sentBody(app, 'POST', classesPath).containsKey('monthly_price_cents'),
+          isFalse,
+        );
+      },
+    );
 
     testPhone('a time the coach cannot use shows why', (t) async {
       await openClassForm(

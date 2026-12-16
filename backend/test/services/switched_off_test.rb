@@ -196,9 +196,9 @@ class SwitchedOffTest < ActiveJob::TestCase
   test "paying monthly for a weekly class stops: the student leaves it and the next month isn't taken" do
     give_card(users(:marcus))
     with_payments do |fake|
-      group_class = make_class(repeats: true, monthly_price_cents: 18_000)
+      group_class = make_class(repeats: true)
       series = group_class.group_class_series
-      GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, monthly: true, myself: true).call
+      pay_monthly_as_before(group_class, users(:marcus))
       paid = fake.captured.dup
       assert_equal 1, paid.size, "December's classes that are left"
       member = series.members.find_by!(learner: learners(:marcus))
@@ -220,8 +220,8 @@ class SwitchedOffTest < ActiveJob::TestCase
 
   # 1 Jan: the bank wants Marcus to approve January of a weekly class he pays monthly.
   def january_waiting_for_marcus(fake)
-    group_class = make_class(repeats: true, monthly_price_cents: 18_000)
-    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, monthly: true, myself: true).call
+    group_class = make_class(repeats: true)
+    pay_monthly_as_before(group_class, users(:marcus))
     travel_to t("2026-12-31 03:23")
     GroupClasses::ExtendWeekly.new(group_class.group_class_series, now: Time.current).call
     fake.needs_action = true
@@ -533,9 +533,9 @@ class SwitchedOffTest < ActiveJob::TestCase
     give_card(users(:marcus))
     with_payments do |fake|
       purchase = Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), sarah, now: Time.current, auto_renew: true).call
-      group_class = make_class(repeats: true, monthly_price_cents: 18_000)
+      group_class = make_class(repeats: true)
       series = group_class.group_class_series
-      GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, monthly: true, myself: true).call
+      pay_monthly_as_before(group_class, users(:marcus))
       fake.captured.clear
       only_mark_off(sarah)
       only_mark_off(users(:marcus))
@@ -769,8 +769,8 @@ class SwitchedOffTest < ActiveJob::TestCase
       began_for = read_while_off(sarah, marcus, daniel)
 
       lesson = lesson_for
-      weekly = make_class(repeats: true, monthly_price_cents: 18_000)
-      GroupClasses::Join.new(weekly, marcus, now: Time.current, monthly: true, myself: true).call
+      weekly = make_class(repeats: true)
+      pay_monthly_as_before(weekly, marcus)
       join(make_class(by: mei, starts_at: "2026-12-21T08:00:00+08:00"), :sarah_koh)
       wait = GroupClassWait.create!(group_class: make_class(by: mei, starts_at: "2026-12-22T08:00:00+08:00"),
                                     learner: learners(:sarah_koh), payer: sarah)

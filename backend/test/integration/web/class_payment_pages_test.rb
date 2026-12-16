@@ -103,35 +103,56 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     response.parsed_body
   end
 
-  # A weekly class at S$180 a month, from Wed 16 Dec: 3 of December's 5 Wednesdays are left.
+  # A weekly class from Wed 16 Dec that was given a price of S$180 a month before monthly payments were
+  # taken out (spec, Group classes, "Paying"): 3 of December's 5 Wednesdays are left.
   def make_monthly
-    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: true, monthly_price_cents: 18_000,
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: true,
                location_name: "Kallang Tennis Centre", capacity: 4, min_students: 2, title: "Beginners' clinic",
                rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 },
                         { students: 4, hourly_rate_cents: 5500 } ] }
     GroupClass.where(id: @class.id).update_all(status: "cancelled")
     @class = GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+    @class.group_class_series.update!(monthly_price_cents: 18_000)
   end
 
   def path = "/g/#{(@class.group_class_series || @class).display_code}"
 
-  test "a weekly class can be joined paying monthly, and stopped" do
+  test "a weekly class with a monthly price is paid for each class: the page offers nothing monthly" do
     make_monthly
     give_card(lisa)
     with_payments do |fake|
       travel_to(now) do
         sign_in_lisa
         get path
-        assert_includes shown, "How do you want to pay?"
-        assert_includes shown, "S$108 for each student now, for the 3 classes left in December. Then S$180 on the 1st of each month."
-        assert_includes shown, "A class you miss isn't refunded. Neither is one that weather cancels or stops."
+        assert_includes shown, "You can cancel a week for free until 24 hours before its class."
+        [ "monthly", "How do you want to pay?", "If you pay for each class", "comes off your next month" ].each { assert_not_includes shown, _1 }
 
+        # An older page's form still sending pay=monthly joins paying for each class.
         post "#{path}/join", params: { myself: "1", pay: "monthly" }
         follow_redirect!
         assert_includes shown, "Your place is booked"
+        assert_equal [ [ 6000 ], [] ], [ fake.held.map(&:last), fake.captured ]
+        assert_empty ClassMonth.all
+        assert_not_includes shown, "Pay monthly for your place?"
+
+        post "#{path}/pay_monthly", params: { learner_id: Learner.find_by!(user: lisa).id }
+        assert_response :not_found
+        assert_not @class.group_class_series.members.sole.pays_monthly
+      end
+    end
+  end
+
+  test "someone who paid monthly before sees it, and can stop" do
+    make_monthly
+    give_card(lisa)
+    with_payments do |fake|
+      travel_to(now) do
+        pay_monthly_as_before(@class, lisa, now: now)
+        assert_equal [ 10_800 ], fake.captured.map(&:last)
+        sign_in_lisa
+        get path
         assert_includes shown, "You pay monthly: S$180 on the 1st of each month."
         assert_includes shown, "Just this class is Wed 16 Dec. It isn't refunded. If you stop, your place is kept until Thu 31 Dec and you aren't charged again."
-        assert_equal [ 10_800 ], fake.captured.map(&:last)
 
         post "#{path}/leave", params: { learner_id: Learner.find_by!(user: lisa).id, scope: "every_week" }
         follow_redirect!
@@ -141,36 +162,15 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "someone who pays for each class can change to paying monthly on the page" do
-    make_monthly
-    give_card(lisa)
-    with_payments do |fake|
-      travel_to(now) do
-        sign_in_lisa
-        post "#{path}/join", params: { myself: "1" }
-        get path
-        assert_includes shown, "Pay monthly for your place?"
-        assert_includes shown, "S$108 now, for the 3 classes left in December."
-        post "#{path}/pay_monthly", params: { learner_id: Learner.find_by!(user: lisa).id }
-        follow_redirect!
-        assert_includes shown, "You pay monthly: S$180 on the 1st of each month."
-        assert_not_includes shown, "Pay monthly for your place?"
-        assert_equal [ 10_800 ], fake.captured.map(&:last)
-      end
-    end
-  end
-
-  test "the bank's approval for a month has its own page, for whoever pays it only" do
+  test "the bank's approval for a month started before has its own page, for whoever pays it only" do
     make_monthly
     give_card(lisa)
     with_payments do |fake|
       fake.needs_action = true
       travel_to(now) do
+        page = "/account/pay/month/#{pay_monthly_as_before(@class, lisa, now: now).id}"
         sign_in_lisa
-        post "#{path}/join", params: { myself: "1", pay: "monthly" }
-        page = URI(response.location).path
-        assert_match %r{\A/account/pay/month/}, page
-        follow_redirect!
+        get page
         assert_includes shown, "Pay for December"
         assert_includes shown, "S$108 for the 3 classes left in December is taken from your card."
         assert_equal({ "done" => true }, approve_on(fake, page))

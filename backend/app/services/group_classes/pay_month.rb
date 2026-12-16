@@ -1,7 +1,8 @@
 module GroupClasses
   # Takes a student's payment for one month of a weekly class (spec, "Monthly subscriptions", Joshua,
   # 11 Dec 2026): when they join, for the classes left, and on the 1st of each month after that
-  # (Subscriptions). Classes the coach cancelled earlier come off it.
+  # (Subscriptions). Classes the coach cancelled earlier come off it. Joining monthly was taken out
+  # (Monthly); a joining payment started before then still finishes here.
   #
   # The amount is held on the card first and taken only once the payment can go ahead, as for a
   # package (Packages::Buy), so someone whose place went meanwhile is never charged. When their bank

@@ -398,11 +398,6 @@ class _Body extends StatelessWidget {
                             'when the class starts.',
                   style: HiCoachText.caption.copyWith(color: c.grey),
                 ),
-                if (details.monthlyLine != null)
-                  Text(
-                    'Or a student pays monthly: ${details.monthlyLine}.',
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                  ),
               ],
             ),
             if (description != null)

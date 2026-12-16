@@ -4,8 +4,8 @@ module Student
     # sentence as it writes it, for the class the card opens (for a weekly class, that week). state is the page's:
     # open, joined, waiting, full, started, taken or cancelled. join and wait are what the app asks before joining the
     # class or its waiting list, as hicoach.app's forms do. "Bring a friend", adding a card and the bank's approval stay
-    # on hicoach.app: they carry the website's words, and web_url opens it. Paying monthly is left out (spec: dropped,
-    # 11 Dec 2026), and so is a learner who pays monthly.
+    # on hicoach.app: they carry the website's words, and web_url opens it. A learner who still pays monthly (from
+    # before monthly payments were taken out, spec: dropped 11 Dec 2026) is left out of what can be cancelled.
     class ClassScreen
       # The class with this id, or nil when this login may not read it: its family (Family) has a place in it
       # (also one being paid for or given from the waiting list, and one it cancelled late), comes every week
@@ -65,8 +65,7 @@ module Student
       def rows
         return [] unless details?
 
-        @page.rows.reject { _1.first == "Or monthly" }
-             .map { |label, value| { label: label, value: value, maps_url: (Places.maps_url(@class) if label == "Place") } }
+        @page.rows.map { |label, value| { label: label, value: value, maps_url: (Places.maps_url(@class) if label == "Place") } }
       end
 
       # The page's two boxes under the rows.

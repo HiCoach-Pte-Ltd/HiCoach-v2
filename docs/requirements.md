@@ -1057,7 +1057,7 @@ Group lessons are bookable, not only a tag on a coach's profile, and v2 has them
 - Students join in two ways: the coach sends a link to each student, who confirms separately; or students find the class in the app and join while there is space.
 - The coach can hide a group class from particular students.
 - The coach decides what happens when a class is not full, for example whether a 2-person class that only 1 student joins is charged as a private lesson.
-- Paying (Decided, Joshua, 11 Dec 2026: "keep them simple"): a group class is paid like a normal booking, per class, for a one-off class or each week of a weekly class. There are no monthly subscriptions and no packages for classes. This replaces the monthly subscription below, which was built on 11 Dec 2026 and is to be taken out.
+- Paying (Decided, Joshua, 11 Dec 2026: "keep them simple"): a group class is paid like a normal booking, per class, for a one-off class or each week of a weekly class. There are no monthly subscriptions and no packages for classes. This replaces the monthly subscription below, which was built on 11 Dec 2026 and taken out on 16 Dec 2026: nobody can choose to pay monthly on hicoach.app or in the app, and a coach can't give a class a monthly price. Students who paid monthly before then keep their months, refunds and places as built; what happens to them next waits on Joshua (`docs/roadmap.md`, "Questions for Joshua").
 
 Joshua's answers of 8 Dec 2026 (Decided unless marked):
 
@@ -1073,7 +1073,7 @@ Joshua's answers of 8 Dec 2026 (Decided unless marked):
   - If only one student joins, it runs as a private lesson at the coach's one-student rate.
   - With rates by class size these come down to one setting (Decided, Joshua, 8 Dec 2026, with the check moved from 24 hours before to the night before): "Needs at least N students", from 1 to the capacity. With 1 the class always runs, and a student alone pays the one-student rate. With more, the class is cancelled the night before if fewer have joined, and nobody is charged. The night before is 8 pm on the day before the class, Singapore time (Decided, Joshua, 8 Dec 2026).
   - A class is also cancelled, with nobody charged, when the coach cancels it, or when the student who started it cancels it (Decided, Joshua, 8 Dec 2026; see "A student starts a class" below).
-- One-off classes and classes that repeat every week are both built. Monthly subscriptions were built on 11 Dec 2026 and are dropped (Decided, Joshua, 11 Dec 2026); they are to be taken out.
+- One-off classes and classes that repeat every week are both built. Monthly subscriptions were built on 11 Dec 2026 and are dropped (Decided, Joshua, 11 Dec 2026); they were taken out on 16 Dec 2026 (see "Paying" above).
   - Joining a weekly class the coach made (Decided, Joshua, 8 Dec 2026, replacing the earlier answer that the student chooses on the link page): the coach has already set the class as weekly, so the student only accepts or declines. A student who joins has a place in every week's class until they leave it, as with a recurring lesson. The choice between every week and one class is for a student who starts a class when booking a time (see "A student starts a class" below).
   - Weekly classes (Decided, Joshua, 8 Dec 2026):
     - A weekly class runs every week until the coach stops it. That is the default; the coach can set an end date when creating it.
@@ -1242,7 +1242,7 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
     - Someone who isn't signed in can still see the class, on the booking page and through its link, because HiCoach doesn't know who they are. It is gone for them once they sign in.
     - The coach can show the class to them again on the same screen.
 - The coach's reasons for cancelling a class are a lesson's new ones: "Weather" and "I'm not able to make it", with its optional why ("Sick", "Family emergency" or "No longer able to make it"). This replaces "Other" with a typed reason. The students see the why ("Daniel's reason: Sick"), and the penalty point rules stay as they are. Built (11 Dec 2026). Classes cancelled before then keep the words the coach typed.
-- Monthly subscriptions (Dropped, Decided, Joshua, 11 Dec 2026: group classes are paid per class only, like normal bookings; the subscription built on 11 Dec 2026 is to be taken out. Kept below as the record of what was built).
+- Monthly subscriptions (Dropped, Decided, Joshua, 11 Dec 2026: group classes are paid per class only, like normal bookings; the subscription built on 11 Dec 2026 was taken out on 16 Dec 2026, apart from what still runs for students who paid monthly before. Kept below as the record of what was built).
   - What it covers: every week of one weekly class, for a monthly price the coach sets, such as S$180. The price is the same in a month with four classes and in one with five.
   - When it is charged: on the 1st of each month, for that month. A student who starts partway through pays for the classes left: joining before the last 3 of December's 5 classes costs 3/5 of S$180, S$108.
   - A class the student misses is not refunded.

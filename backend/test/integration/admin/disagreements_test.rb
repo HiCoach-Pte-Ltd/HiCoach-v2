@@ -92,7 +92,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
   test "a refund for a class of a month paid monthly that failed is sent again from the same page" do
     CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre",
-               capacity: 2, monthly_price_cents: 18_000, rates: (1..2).map { { students: _1, hourly_rate_cents: 6000 } } }
+               capacity: 2, rates: (1..2).map { { students: _1, hourly_rate_cents: 6000 } } }
     group_class = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
     month = ClassMonth.create!(group_class_series: group_class.group_class_series, learner: learners(:chloe), payer: users(:lisa),
                                month: Date.new(2026, 12, 1), value_cents: 10_800, amount_cents: 10_800, status: "paid", intent_id: "int_month")

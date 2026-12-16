@@ -21,8 +21,9 @@ module GroupClasses
   # weekly class who cancelled this week's place still shows as joined: they have the later weeks.
   # Someone with one week's place from the waiting list is in that week only; a later week of theirs
   # has a page of its own (?week=2026-12-30), where they can cancel it.
-  # A weekly class with a monthly price (spec, "Monthly subscriptions") lets the student choose how to
-  # pay, and says what isn't refunded before they do. Someone paying for each class can change to it.
+  # A class is paid for each class only (spec, Group classes, "Paying", Joshua, 11 Dec 2026). Someone
+  # who paid monthly before monthly payments were taken out still sees how their month stands
+  # (month_lines, months_to_pay) and can stop paying (my_monthly_learner).
   # Every sentence is written here; the view shows it as given.
   class Page
     # How many children's names the join form asks for at once.
@@ -134,7 +135,7 @@ module GroupClasses
     def cancel_line
       return unless Payments.on? && self.class.open?(@group_class, @now)
       if @series
-        return "#{monthly_price ? 'If you pay for each class, you' : 'You'} can cancel a week for free until #{window_line} its class. " \
+        return "You can cancel a week for free until #{window_line} its class. " \
                "After that you pay for that week's place."
       end
 
@@ -230,8 +231,7 @@ module GroupClasses
         [ "Length", Copy.duration(@group_class.duration_minutes) ],
         [ "Place", @group_class.location_name ],
         [ "Places", "#{@joined} of #{@group_class.capacity} taken" ],
-        [ "Price", price_range ],
-        *([ [ "Or monthly", monthly_price ] ] if monthly_price)
+        [ "Price", price_range ]
       ]
     end
 
@@ -246,9 +246,7 @@ module GroupClasses
     # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
     # with 2 in the class, S$75 with 3 or S$82.50 with 4.", or with many sizes "Each student pays
     # S$40 to S$90, by how many are in the class.".
-    def price_line = "#{class_price_line}#{" Or pay #{monthly_price}." if monthly_price}"
-
-    def class_price_line = Price.line(rates)
+    def price_line = Price.line(rates)
 
     # "Daniel adds a S$20 distance charge for this place, split among the students.", or nil.
     def distance_line
@@ -296,38 +294,6 @@ module GroupClasses
       "#{held}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card."
     end
 
-    # "S$180 a month", or nil for a class that isn't paid monthly.
-    def monthly_price = ("#{Copy.money(@series.monthly_price_cents)} a month" if @series&.monthly_price_cents)
-
-    # Whether the join form asks how to pay: not when one of theirs only wants this week back.
-    def pay_choice? = !monthly_price.nil? && !back_for_this_week?
-
-    # Under "Pay monthly": "S$108 for each student now, for the 3 classes left in December. Then S$180
-    # on the 1st of each month." learner: one of theirs who changes to it; nil for anyone new.
-    def month_line(learner = nil)
-      return "#{monthly_price}. On this test site you join without paying." unless Payments.on?
-
-      today = @now.in_time_zone.to_date
-      month = today.beginning_of_month
-      left = Monthly.classes_to_pay(@series, learner, joining: true, now: @now).size
-      price = Copy.money(@series.monthly_price_cents)
-      goes_on = @series.ends_on.nil? || @series.ends_on >= month.next_month
-      return "Nothing is taken now. #{price} is taken on #{month.next_month.strftime('%-d %B')}, then on the 1st of each month." if left.zero?
-
-      all = left == Monthly.weeks_in(@series, month)
-      "#{Copy.money(Monthly.value_cents(@series, month, left))}#{' for each student' if learner.nil?} now, for " \
-        "#{all ? month.strftime('%B') : "the #{left == 1 ? 'class' : "#{left} classes"} left in #{month.strftime('%B')}"}." \
-        "#{" Then #{price} on the 1st of each month." if goes_on}"
-    end
-
-    # What isn't refunded, read before paying monthly.
-    def month_notes
-      [ "A month costs the same with 4 classes in it as with 5.",
-        "A class you miss isn't refunded. Neither is one that weather cancels or stops.",
-        "A class #{coach_first_name} cancels comes off your next month, or goes back to your card if there isn't one.",
-        "You can stop at any time, and keep your place to the end of the month you've paid for." ]
-    end
-
     # How each of this account's learners who pays monthly stands: "You pay monthly: S$180 on the 1st of
     # each month.", "... S$45 for cancelled classes comes off the next payment.", or "You have stopped
     # paying monthly. Your place is yours until Thu 31 Dec."
@@ -342,18 +308,6 @@ module GroupClasses
         back = ClassMonthShare.waiting_back.where(class_months: { group_class_series_id: @series.id, learner_id: member.learner_id }).sum(:cents)
         "#{own ? 'You pay' : "#{name}'s place is paid"} monthly: #{Copy.money(@series.monthly_price_cents)} on the 1st of each month." \
           "#{" #{Copy.money(back)} for a class that was cancelled comes off the next payment." if back.positive?}"
-      end
-    end
-
-    # This account's learners who pay for each class and could pay monthly instead.
-    MySwitch = Data.define(:id, :button, :title, :line)
-
-    def switches
-      return [] unless monthly_price && !@one_week && self.class.open?(@group_class, @now) && @series.status == "active"
-
-      my_members.select { !_1.pays_monthly && _1.payer_id == @user.id }.map do |member|
-        whose = own?(member) ? "your place" : "#{Copy.first_name(member.learner.name)}'s place"
-        MySwitch.new(id: member.learner_id, button: "Pay monthly for #{whose}", title: "Pay monthly for #{whose}?", line: month_line(member.learner))
       end
     end
 

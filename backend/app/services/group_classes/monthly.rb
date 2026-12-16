@@ -6,18 +6,12 @@ module GroupClasses
   # paid for isn't paid for either.
   #
   # PayMonth takes the money, and Subscriptions does the rest of it on time.
+  #
+  # Nobody can start paying monthly any more (spec, Group classes, "Paying", Joshua, 11 Dec 2026: paid
+  # per class only), and no new class gets a monthly price. This and PayMonth, Subscriptions and
+  # ClassMonth stay for the students who paid monthly before that: their months, refunds and the
+  # coach's earnings. What happens to them is a question for Joshua (docs/roadmap.md).
   module Monthly
-    # The most classes a month can have.
-    MOST_WEEKS = 5
-
-    # The lowest price a class can be given: one class of five still covers its own fee.
-    def self.min_price_cents(duration_minutes)
-      MOST_WEEKS * (1..).find { _1 >= Fees.monthly_fee_cents(_1, duration_minutes) }
-    end
-
-    # The most: what five classes would cost at the most an hourly rate can be.
-    def self.max_price_cents(duration_minutes) = MOST_WEEKS * CoachSport::MAX_RATE_CENTS * duration_minutes / 60
-
     # How many times the class's weekday comes in a month: 4 or 5. month: its first day.
     def self.weeks_in(series, month) = (month..month.end_of_month).count { _1.cwday == series.weekday }
 

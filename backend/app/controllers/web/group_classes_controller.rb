@@ -18,28 +18,17 @@ module Web
       LessonEvent.seen!(@group_class, current_user) if current_user && @group_class.places.exists?(payer: current_user)
     end
 
-    # POST /g/:code/join {myself, child_names: [], child_birth_years: [], pay}: pay "monthly" for a
-    # weekly class with a monthly price; anything else pays for each class.
+    # POST /g/:code/join {myself, child_names: [], child_birth_years: []}: a class is paid for each
+    # class (spec, Group classes, "Paying").
     def join
       return redirect_to(page_path) unless current_user
 
       result = GroupClasses::Join.new(@group_class, current_user, now: Time.current, myself: params[:myself],
                                                                   child_names: params[:child_names],
-                                                                  child_birth_years: params[:child_birth_years],
-                                                                  monthly: params[:pay] == "monthly").call
+                                                                  child_birth_years: params[:child_birth_years]).call
       joined(result)
     rescue Requests::Refused => e
       flash[:join_error] = e.message
-      redirect_to page_path
-    end
-
-    # POST /g/:code/pay_monthly {learner_id}: someone in the weekly class changes to paying monthly.
-    def pay_monthly
-      return redirect_to(page_path) unless current_user
-
-      joined(GroupClasses::Subscribe.new(@group_class, current_user, now: Time.current).switch(params[:learner_id]))
-    rescue Requests::Refused => e
-      flash[:leave_error] = e.message
       redirect_to page_path
     end
 
@@ -91,12 +80,12 @@ module Web
     # The bank wants to approve the payment with the student: that page, which then finishes joining.
     def joined(result)
       return redirect_to(page_path) unless result.status == :needs_approval
-      return redirect_to(month_payment_page_path(result.month.id, return_to: page_path)) if result.month
 
       redirect_to class_payment_page_path(result.place.id, return_to: page_path)
     end
 
-    # Whether the learner who was just taken out of every week keeps a place for a month that is paid.
+    # Whether the learner who was just taken out of every week keeps a place for a month that is paid
+    # (someone who paid monthly before monthly payments were taken out).
     def stopped_monthly?
       @group_class.group_class_series.members.monthly.where.not(leaves_on: nil).exists?(learner_id: params[:learner_id].to_s)
     end

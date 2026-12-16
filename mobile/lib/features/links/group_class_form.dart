@@ -11,7 +11,6 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
-import '../../core/widgets/price_advice.dart';
 import '../places/place_field.dart';
 import '../schedule/week_view.dart' show sgDay;
 import 'class_rate_boxes.dart';
@@ -48,10 +47,6 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   final _title = TextEditingController();
   final _description = TextEditingController();
   final _prerequisite = TextEditingController();
-
-  /// What a month of a weekly class costs a student who pays monthly; empty
-  /// when students only pay for each class.
-  final _monthly = TextEditingController();
 
   /// One rate box for each class size the coach has looked at.
   final _rates = <int, TextEditingController>{};
@@ -130,13 +125,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   @override
   void dispose() {
     _place.dispose();
-    for (final c in [
-      _title,
-      _description,
-      _prerequisite,
-      _monthly,
-      ..._rates.values,
-    ]) {
+    for (final c in [_title, _description, _prerequisite, ..._rates.values]) {
       c.dispose();
     }
     super.dispose();
@@ -269,13 +258,10 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       for (final n in _sizes)
         if (parseRateCents(_rate(n).text) == null) n,
     };
-    final monthly = _repeats ? _monthly.text.trim() : '';
     final missing = _place.name.isEmpty
         ? 'Type the place.'
         : bad.isNotEmpty
         ? 'Type a rate for every class size.'
-        : monthly.isNotEmpty && parsePriceCents(monthly) == null
-        ? 'Type a monthly price, such as 180, or leave it empty.'
         : null;
     setState(() {
       _badRates = bad;
@@ -304,8 +290,6 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
                     'hourly_rate_cents': parseRateCents(_rate(n).text),
                   },
               ],
-              if (monthly.isNotEmpty)
-                'monthly_price_cents': parsePriceCents(monthly),
               'title': _title.text.trim(),
               'description': _description.text.trim(),
               'prerequisite': _prerequisite.text.trim(),
@@ -351,8 +335,6 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         ),
         LinkSection(title: 'Class size', children: _size(context)),
         LinkSection(title: 'Rates', children: _rateBoxes(context)),
-        if (_repeats)
-          LinkSection(title: 'Pay monthly', children: _monthlyBox(context)),
         LinkSection(title: 'About the class', children: _about(context)),
         if (_error != null)
           Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
@@ -566,41 +548,6 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         badSizes: _badRates,
         onTyped: _rateTyped,
         enabled: !_sending,
-      ),
-    ];
-  }
-
-  /// The price of a month, which students can choose instead of paying for
-  /// each class.
-  List<Widget> _monthlyBox(BuildContext context) {
-    final caption = HiCoachText.caption.copyWith(color: context.colors.grey);
-    return [
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          HcTextField(
-            label: r'Price for a month (S$), if you want one',
-            controller: _monthly,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          ),
-          RateAdvice(
-            controller: _monthly,
-            monthMinutes: _length,
-            enabled: !_sending,
-          ),
-        ],
-      ),
-      Text(
-        'Each student then chooses: pay for each class, or pay this on the '
-        '1st of each month. It is the same with 4 classes in a month as '
-        'with 5. Leave it empty if students only pay for each class.',
-        style: caption,
-      ),
-      Text(
-        "You can't change this price later. If you cancel a class, students "
-        'who pay monthly get that part back, unless you cancel for the '
-        'weather.',
-        style: caption,
       ),
     ];
   }

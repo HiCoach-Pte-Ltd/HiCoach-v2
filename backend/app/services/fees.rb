@@ -68,12 +68,6 @@ module Fees
     price_cents - monthly_fee_cents(price_cents, minutes)
   end
 
-  # The price to charge to receive at least this much from a month with this many minutes.
-  def self.monthly_price_to_receive_cents(wanted_cents, minutes)
-    check!(wanted_cents)
-    whole_dollars_from(wanted_cents) { monthly_coach_receives_cents(_1, minutes) >= wanted_cents }
-  end
-
   # The lowest price a package of this many hours can have: the smallest one its fee doesn't
   # exceed, so a coach never loses money on a sale. At that price the coach receives S$0.
   def self.package_minimum_cents(hours)

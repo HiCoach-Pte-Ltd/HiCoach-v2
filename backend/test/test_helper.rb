@@ -93,6 +93,26 @@ module ActiveSupport
                             expiry_month: 12, expiry_year: 2030 }.merge(attributes))
     end
 
+    # Someone who paid monthly for a weekly class before monthly payments were taken out (spec, Group
+    # classes, "Paying", 11 Dec 2026): the series gets its monthly price and the learner pays the rest of
+    # this month, as joining monthly did. Returns the ClassMonth, or nil when nothing was paid (payments
+    # off, or no class left this month). learner: the user's own when not given.
+    def pay_monthly_as_before(group_class, user, learner: nil, price_cents: 18_000, now: Time.current)
+      series = group_class.group_class_series
+      unless series.monthly_price_cents
+        series.update!(monthly_price_cents: price_cents)
+        GroupClasses::ExtendWeekly.new(series, now: now).call
+      end
+      learner ||= Learner.find_by(user: user) || Learner.create!(user: user, name: user.name)
+      month = CoachLock.with(series.coach_profile) do
+        made = GroupClasses::PayMonth.open(series, learner: learner, payer: user, joining: true, now: now) if Payments.on?
+        GroupClasses::PayMonth.give(series, learner, user, now: now) if made.nil?
+        made
+      end
+      GroupClasses::PayMonth.new(month, now: now).call if month
+      month
+    end
+
     # Credit a fixture user has with Daniel for tennis, as if bought in a package. Lessons booked for
     # them afterwards reserve from it (Credits::Settle).
     def give_credit(user, minutes, expires_on: Date.new(2030, 1, 1), **attributes)
