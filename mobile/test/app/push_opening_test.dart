@@ -416,6 +416,38 @@ void main() {
       expect(_at(app), Routes.studentLesson(_lesson));
     });
 
+    testPhone('the package pushes open "Your packages" and the package link '
+        "screen, and an older server's web address opens the same", (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, sides: const ['student']);
+      await app.pump(t);
+
+      // A renewal declined or waiting for the bank (the link's screen shows
+      // the server's line and its hicoach.app button).
+      phone.tap(
+        _notice(
+          '/my/package-links/K7QM4-XP2RD',
+          kind: 'package_renewal_declined',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentPackageLink('K7QM4-XP2RD'));
+
+      // A package renewed, or renewing soon.
+      phone.tap(_notice('/my/packages', kind: 'package_renewed'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentPackages);
+
+      phone.tap(
+        _notice(
+          'https://hicoach.app/p/K7QM4-XP2RD',
+          kind: 'package_renewal_needs_approval',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentPackageLink('K7QM4-XP2RD'));
+    });
+
     testPhone('a page the app does not show opens in the browser, and the '
         'app stays where it was', (t) async {
       final sharing = FakeSharing();

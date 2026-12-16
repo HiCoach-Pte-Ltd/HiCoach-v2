@@ -74,7 +74,7 @@ module Push
       # Home's "Your 10 hours of tennis renews automatically.", an hour before it does.
       def package_renews_soon
         [ "Your package renews soon", "Your #{package_title} with #{package_coach} renews automatically for " \
-                                      "#{Copy.money(@data.fetch('price_cents'))} when its last hour is booked.", "/my/home" ]
+                                      "#{Copy.money(@data.fetch('price_cents'))} when its last hour is booked.", "/my/packages" ]
       end
 
       def package_renewed
@@ -84,19 +84,19 @@ module Push
           [ "Your #{package_title} with #{package_coach} renewed#{cents.positive? ? ": #{Copy.money(cents)} was charged to your card" : ''}.",
             ("It paid for #{paid} #{paid == 1 ? 'lesson' : 'lessons'} you owed." if paid.positive?),
             ("#{Copy.credits(@data['minutes_left']).upcase_first} is left to book with #{package_coach}." if @data["minutes_left"]) ].compact.join(" "),
-          "/my/home" ]
+          "/my/packages" ]
       end
 
       # As the urgent email for a declined renewal says it ("Your package with Daniel didn't renew"), with why.
-      # A new price opens Home, not the email's package link: that link is the student's own, and a push
-      # passes through Google and stays on the phone.
+      # The package's link screen is where it is bought again (at a new price, or with a card added on hicoach.app).
+      # A package that is gone, or an account switched off, has no link to buy through: Home.
       def package_renewal_stopped
         coach = package_coach
         why, address =
           case @data.fetch("reason")
-          when "price_changed" then [ "#{coach} has changed it. You can buy it again at the new price.", nil ]
+          when "price_changed" then [ "#{coach} has changed it. You can buy it again at the new price.", package_link ]
           when "account_stopped" then [ Copy.refusal("account_stopped"), nil ]
-          when "no_card" then [ "You have no saved card. Add a card, then buy it again.", WebAddress.url("account/card") ]
+          when "no_card" then [ "You have no saved card. Add a card, then buy it again.", package_link ]
           else [ "#{coach} doesn't offer it now.", nil ]
           end
         [ "Your package with #{coach} didn't renew", "Your #{package_title} with #{coach} didn't renew. #{why}", address || "/my/home" ]
@@ -106,8 +106,10 @@ module Push
       def credit_extended
         [ "Credit extended", "Your #{Copy.duration(@data.fetch('minutes_left'))} of #{@data.fetch('sport_name').downcase} credit with " \
                              "#{package_coach} now expires on #{Copy.day_year(on('expires_on'))}. It was " \
-                             "#{Copy.day_year(on('previous_expires_on'))}.", "/my/home" ]
+                             "#{Copy.day_year(on('previous_expires_on'))}.", "/my/packages" ]
       end
+
+      def package_link = (package_link_screen(@data["link_url"]) if @data["link_url"])
 
       def package_title = Copy.package_title(@data.fetch("hours"), @data.fetch("sport_name"))
       def package_coach = Copy.first_name(@data.fetch("coach_name"))
