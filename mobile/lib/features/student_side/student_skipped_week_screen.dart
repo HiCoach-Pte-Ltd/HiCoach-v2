@@ -171,9 +171,10 @@ class _StudentSkippedWeekScreenState
       ..showSnackBar(
         SnackBar(content: Text([sent.notice, ?sent.approve?.line].join('\n'))),
       );
-    // hicoach.app's page for the bank's approval, as booking opens it.
-    if (sent.approve case final approve?) {
-      if (Uri.tryParse(approve.webUrl) case final uri?) {
+    // hicoach.app's page for the bank's approval, as booking opens it. The
+    // other parent gets none: the line says the payer approves it.
+    if (sent.approve?.webUrl case final url?) {
+      if (Uri.tryParse(url) case final uri?) {
         ref.read(sharingProvider).open(uri);
       }
     }

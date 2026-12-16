@@ -474,7 +474,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       ..showSnackBar(
         SnackBar(content: Text([sent.notice, ?sent.approve?.line].join('\n'))),
       );
-    if (sent.approve case final approve?) _open(approve.webUrl);
+    if (sent.approve?.webUrl case final url?) _open(url);
     final landsOn = switch (sent) {
       BookingSent(lessonId: final id?) => Routes.studentLesson(id),
       BookingSent(weeklyRequestId: final id?) => Routes.studentWeeklyRequest(

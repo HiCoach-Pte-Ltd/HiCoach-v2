@@ -172,10 +172,16 @@ module Student
     end
 
     # A booking whose hold the bank wants to approve with the person: the line above "Approve the
-    # payment", or nil.
+    # payment", or nil. For the other parent, who can't approve Lisa's card (another time for a skipped week
+    # is held on the weekly lesson's payer), it says whose bank it is and who can approve.
     def approve_booking_line
-      return if other_payer
       return unless @lesson.status == "waiting_for_coach" && @lesson.card_payments.any? { _1.status == "needs_action" }
+
+      if other_payer
+        payer = Copy.first_name(other_payer.name)
+        return "#{payer}'s bank wants #{payer} to approve the payment for this lesson. Ask #{payer} to approve it now, so the " \
+               "lesson can go ahead when #{coach_first_name} accepts."
+      end
 
       "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when " \
         "#{coach_first_name} accepts."
@@ -223,11 +229,15 @@ module Student
       return waiting_weather_line(report) if report&.answerable?
       # A lesson cancelled after the coach's no (a no-show, say) is charged as its cancellation says, not in full.
       if report&.status == "declined"
-        return @lesson.status == "cancelled" ? nil : "#{coach_first_name} said no to the weather report, so the lesson is charged in full."
+        return @lesson.status == "cancelled" ? nil : "#{coach_first_name} said no to the weather report, so #{declined_outcome}."
       end
 
       stopped_line(@lesson.weather_report) if @lesson.weather_report
     end
+
+    # What a "no" to a weather report leaves: before the lesson starts it goes ahead as booked; once it
+    # has started or ended, it is charged in full (spec, "A student's weather report").
+    def declined_outcome = @now < @lesson.starts_at ? "the lesson goes ahead as booked" : "the lesson is charged in full"
 
     # The address of the page that says the coach didn't show up; nil when that can't be reported now
     # (from 10 minutes into the lesson until it ends).
@@ -350,7 +360,7 @@ module Student
         who = if cancellation.cancelled_by_id == coach.user_id then "#{coach_first_name}, because you asked,"
         else who_did(cancellation.cancelled_by)
         end
-        charge = cancellation.charged? ? "It was a late cancellation, so the lesson is charged." : "Nothing is charged."
+        charge = late_charge(cancellation)
         why = Copy.cancel_detail("student", cancellation.detail)
         [ "#{who} cancelled #{this_lesson(on)}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
@@ -376,6 +386,15 @@ module Student
       end
       what = @named ? "#{@named} for the weather" : "this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}"
       "#{coach_first_name} cancelled #{what}. #{money}"
+    end
+
+    # "It was a late cancellation, so the lesson is charged." and, when the coach gave credit back
+    # afterwards (Waivers::Set), "Daniel gave back 1 h 30 min of credit."; or "Nothing is charged."
+    def late_charge(cancellation)
+      return "Nothing is charged." unless cancellation.charged?
+
+      gave = " #{coach_first_name} gave back #{Copy.credits(cancellation.waived_minutes)}." if cancellation.waived_minutes.to_i.positive?
+      "It was a late cancellation, so the lesson is charged.#{gave}"
     end
 
     def this_lesson(on) = @named || "this lesson on #{on}"
@@ -405,7 +424,7 @@ module Student
       whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
       holiday = cancellation.student_holiday
       dates = ", #{HolidaysPage.dates(holiday.starts_on, holiday.ends_on)}" if holiday
-      charge = cancellation.charged? ? "It was a late cancellation, so the lesson is charged." : "Nothing is charged."
+      charge = late_charge(cancellation)
       "This lesson was cancelled for #{whose} holiday#{dates}. #{charge}"
     end
 

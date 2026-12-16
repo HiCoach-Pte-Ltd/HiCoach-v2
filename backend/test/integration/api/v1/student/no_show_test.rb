@@ -289,7 +289,7 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 10:00")
     Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: Time.current).call
     Weather::AnswerStudentReport.new(lesson, agree: false, now: Time.current, by: users(:daniel)).call
-    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson is charged in full."
+    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson goes ahead as booked."
 
     travel_to t("2026-12-12 11:12")
     report

@@ -227,6 +227,8 @@ class Push::WordsTest < ActiveSupport::TestCase
 
     on_today = "/my/lessons/#{today.id}"
     assert_nil words(marcus, "weather_reported", lesson: today), "no report, nothing to push"
+    assert_equal "Daniel said no to the weather report for your lesson on Sat 12 Dec, so the lesson goes ahead as booked.",
+                 words(marcus, "weather_report_declined", lesson: today, data: { answered: true }).body, "before the lesson starts"
     travel_to t("2026-12-12 09:30")
     Weather::Report.new(coach, today, stopped_at: t("2026-12-12 09:20"), now: Time.current).call
     assert_equal [ "Weather stopped play", "Daniel reported that weather stopped play at 9:20 am in your lesson on Sat 12 Dec: 30 min played. " \
