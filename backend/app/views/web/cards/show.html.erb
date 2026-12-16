@@ -4,7 +4,7 @@
 <%# design/student, Card, Card-none and Card-owed: the Ink band with the way back (to the booking that sent the
     person here, else Account), then what is owed in the amber box with Pay now, the card as a fact row, and
     the button that opens Airwallex's card form (the script below is unchanged). %>
-<%= render "web/shared/head", title: "Your card", sheet: false,
+<%= render "web/shared/head", title: Student::CardPage::TITLE, sheet: false,
       **(current_user ? { back_path: @return_to || "/account", back_label: @return_to ? "Back to your booking" : "Account" } : {}) %>
 
 <div class="web-detail web-card-page">
@@ -16,48 +16,45 @@
   <% else %>
     <% if flash[:card_error] %><p class="web-error" role="alert"><%= flash[:card_error] %></p><% end %>
     <% if flash[:card_paid] %><p class="web-notice" role="status"><%= flash[:card_paid] %></p><% end %>
-    <% if @owed.any? %>
+    <%# Every sentence is Student::CardPage's, which the app's screen reads too. %>
+    <% if @page.owed.any? %>
       <section class="web-ask" aria-labelledby="card-owed">
         <h2 class="web-box-title" id="card-owed"><%= @page.owed_title %></h2>
-        <% @owed.each do |charge| %>
+        <% @page.owed.each do |charge| %>
           <p><%= @page.line(charge) %>
-            <% if charge.reason == "needs_approval" %>
-              <a href="<%= approval_path(charge.subject, return_to: "/account/card") %>">Approve it with your bank</a>
+            <% if @page.approve?(charge) %>
+              <a href="<%= approval_path(charge.subject, return_to: "/account/card") %>"><%= Student::CardPage::APPROVE %></a>
             <% end %></p>
         <% end %>
-        <% if @card && !@expired %>
-          <p class="web-hint">You can't book another lesson until this is paid. Pay now with your card, or use a
-            different card: it is taken from the card you add.</p>
+        <p class="web-hint"><%= @page.owed_hint %></p>
+        <% if @page.pay_button %>
           <%= form_with url: "/account/card/pay", method: :post do %>
             <% if @return_to %><input type="hidden" name="return_to" value="<%= @return_to %>"><% end %>
             <button type="submit" class="web-button"><%= @page.pay_button %></button>
           <% end %>
-        <% else %>
-          <p class="web-hint">You can't book another lesson until this is paid. It is taken from the card you add.</p>
         <% end %>
       </section>
     <% end %>
 
-    <% if @card %>
+    <% if @page.card %>
       <dl class="web-facts">
         <div class="web-fact web-card-fact">
-          <dt><%= icon(:card) %><%= @card.label %></dt>
-          <dd>Expires <%= @card.expiry_label %></dd>
+          <dt><%= icon(:card) %><%= @page.card.label %></dt>
+          <dd><%= @page.expiry_line %></dd>
         </div>
       </dl>
-      <% if @expired %>
-        <p class="web-error" role="alert">This card has expired. Add a new one to keep booking lessons.</p>
+      <% if @page.expired_line %>
+        <p class="web-error" role="alert"><%= @page.expired_line %></p>
       <% end %>
     <% else %>
-      <p>Lessons are paid by card. Add yours once and it is used for every lesson you book.</p>
+      <p><%= @page.none_line %></p>
     <% end %>
 
     <p class="web-error" id="card-error" role="alert" hidden></p>
     <div id="card-form" class="web-card-form" hidden></div>
-    <button type="button" class="web-button<%= " web-button-secondary" if @card && !@expired %>" id="card-start"
-            data-busy="Opening the card form" data-return="<%= @return_to %>"><%= @card ? "Use a different card" : "Add a card" %></button>
-    <p class="web-hint"><% if @owed.empty? %>Nothing is taken when you add a card. <% end %>Your card details go straight to Airwallex, the
-      payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken.</p>
+    <button type="button" class="web-button<%= " web-button-secondary" if @page.usable? %>" id="card-start"
+            data-busy="<%= Student::CardPage::OPENING %>" data-return="<%= @return_to %>"><%= @page.add_button %></button>
+    <p class="web-hint"><%= @page.facts_line %></p>
 
     <script>
       (function () {
@@ -114,7 +111,7 @@
 
         function failed(event) {
           var detail = event && event.detail;
-          say((detail && detail.error && detail.error.message) || "That card couldn't be saved. Check the details and try again.");
+          say((detail && detail.error && detail.error.message) || "<%= script_text Student::CardPage::FORM_FAILED %>");
         }
 
         button.addEventListener("click", function () {
