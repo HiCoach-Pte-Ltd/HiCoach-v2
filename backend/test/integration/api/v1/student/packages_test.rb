@@ -41,7 +41,8 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Your packages", "Daniel Reyes", nil ], [ body["title"], coach["name"], body["none_line"] ]
     assert_equal [ "10 h of tennis credit, expires 11 Dec 2027" ], coach["credit_lines"]
     assert_equal [ { "id" => @purchase.id, "line" => "Your 10 hours of tennis renews automatically.", "button" => "Turn off",
-                     "auto_renew" => true, "api_path" => off_path, "web_url" => nil } ], coach["packages"]
+                     "auto_renew" => true, "renew_now_line" => nil, "api_path" => off_path, "web_url" => nil } ],
+                 coach["packages"]
 
     get "/api/v1/student/home", headers: lisa_headers
     card = body["coaches"].find { _1["id"] == daniel.id }
@@ -103,6 +104,15 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     # A 10-hour lesson for Chloe on Mon 14 Dec reserves all of it.
     create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 18:00"))
     assert_equal 0, @purchase.credit_batch.reload.left_minutes
+    # She is told what turning it on does before she turns it on, at the package's own price.
+    with_payments do
+      get PACKAGES, headers: lisa_headers
+      assert_equal [ "Turn on", "Turning this on buys the next package now: S$955 from your card." ],
+                   packages.sole.values_at("button", "renew_now_line")
+    end
+    # With payments off turning it on takes nothing, so nothing is said of a card being charged.
+    get PACKAGES, headers: lisa_headers
+    assert_nil packages.sole["renew_now_line"]
 
     perform_enqueued_jobs(only: RenewPackageJob) do
       2.times do
@@ -113,6 +123,29 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     end
     renewal = PackagePurchase.find_by!(renewed_from: @purchase)
     assert_equal [ 1, renewal.id ], [ PackagePurchase.where(renewed_from: @purchase).count, packages.sole["id"] ]
+  end
+
+  test "turning on says nothing of buying while credit is left, a request waits for the coach, or the price went up" do
+    give_card(lisa)
+    @purchase.update!(auto_renew: false)
+    get PACKAGES, headers: lisa_headers
+    assert_nil packages.sole["renew_now_line"]
+
+    # Daniel hasn't answered the 10-hour request yet: it renews only once he accepts.
+    create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 18:00"))
+    assert_equal 0, @purchase.credit_batch.reload.left_minutes
+    get PACKAGES, headers: lisa_headers
+    assert_nil packages.sole["renew_now_line"]
+
+    Lesson.where(status: "waiting_for_coach").update_all(status: "confirmed")
+    with_payments do
+      get PACKAGES, headers: lisa_headers
+      assert_equal "Turning this on buys the next package now: S$955 from your card.", packages.sole["renew_now_line"]
+      # A higher price is asked about first, by email, not charged.
+      @package.update!(price_cents: 99_000)
+      get PACKAGES, headers: lisa_headers
+      assert_nil packages.sole["renew_now_line"]
+    end
   end
 
   test "a package whose credit has ended has no switch, and can't be turned on" do

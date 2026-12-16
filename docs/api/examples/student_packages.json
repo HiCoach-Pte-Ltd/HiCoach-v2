@@ -14,6 +14,7 @@
           "line": "Your 10 hours of tennis renews automatically.",
           "button": "Turn off",
           "auto_renew": true,
+          "renew_now_line": null,
           "api_path": "/api/v1/student/packages/00000000-0000-4000-8000-000000000501/auto_renew_off",
           "web_url": null
         }
