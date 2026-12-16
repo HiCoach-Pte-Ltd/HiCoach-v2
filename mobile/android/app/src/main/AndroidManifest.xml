@@ -75,6 +75,7 @@
                 <data android:path="/account/children"/>
                 <data android:path="/account/holidays"/>
                 <data android:path="/account/calendar"/>
+                <data android:path="/explore"/>
                 <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"/>
                 <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/cancel"/>
                 <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/move"/>

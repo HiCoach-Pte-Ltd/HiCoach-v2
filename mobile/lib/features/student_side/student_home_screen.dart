@@ -43,11 +43,20 @@ class StudentHomeScreen extends ConsumerWidget {
               ),
             ]
           : home.isNew
-          ? const [
-              HcEmptyStateCard(
-                title: 'No lessons yet',
-                text: "Open your coach's link, or ask for one.",
-              ),
+          ? [
+              if (home.findCoach case final find?)
+                HcEmptyStateCard(
+                  key: const ValueKey('home-find-coach'),
+                  title: find.title,
+                  text: find.line,
+                  actionLabel: find.button,
+                  onAction: () => context.push(Routes.studentFind),
+                )
+              else
+                const HcEmptyStateCard(
+                  title: 'No lessons yet',
+                  text: "Open your coach's link, or ask for one.",
+                ),
             ]
           : [
               if (home.waitingForYou.isNotEmpty)
