@@ -116,20 +116,20 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
         end
         assert_empty fake.captured.select { _1.first == hold }, "Lisa's card was charged before the charging check ran"
 
-        # 2. Daniel is told: a phone notice and the notice in his list.
-        travel_to(t("2026-12-15 15:05")) do
-          told = [ "Lesson cancelled", "Lisa cancelled Chloe's lesson on Wed 16 Dec, 9:00 am. Counts as Lisa's late cancellation." ]
-          assert_equal [ told + [ "/lessons/#{lesson.id}" ] ], pushed(push, users(:daniel))
-          assert_equal [ told + [ "coach" ] ], notices(daniel_headers).select { _1.first == "Lesson cancelled" }
-        end
-
-        # 3. The jobs run as production schedules them (charges every 5 minutes from :01, holds from :02):
+        # 2. The jobs run as production schedules them (charges every 5 minutes from :01, holds from :02):
         # Lisa is charged once, from her one hold.
         travel_to(t("2026-12-15 15:01")) { CardChargesJob.perform_now }
         travel_to(t("2026-12-15 15:02")) { CardHoldsJob.perform_now }
         travel_to(t("2026-12-15 15:06")) { CardChargesJob.perform_now }
         assert_equal [ [ hold, charge_cents ] ], fake.captured.select { _1.first == hold }, "Lisa wasn't charged the lesson's price once"
         assert_equal [ hold ], holds_on(fake, lisa_card), "a second hold was placed on Lisa's card"
+
+        # 3. Daniel is told: a phone notice and the notice in his list.
+        travel_to(t("2026-12-15 15:07")) do
+          told = [ "Lesson cancelled", "Lisa cancelled Chloe's lesson on Wed 16 Dec, 9:00 am. Counts as Lisa's late cancellation." ]
+          assert_equal [ told + [ "/lessons/#{lesson.id}" ] ], pushed(push, users(:daniel))
+          assert_equal [ told + [ "coach" ] ], notices(daniel_headers).select { _1.first == "Lesson cancelled" }
+        end
 
         travel_to(t("2026-12-15 15:10")) do
           get "/home/lessons/#{lesson.id}"
@@ -153,16 +153,16 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
           assert_equal "#{Copy.money(receives_cents)} available from Fri 18 Dec", pending&.fetch("line")
         end
 
+        # Cancelling does not run the lesson's own charge: the lesson is not charged again at its end time.
+        travel_to(t("2026-12-16 10:01")) { CardChargesJob.perform_now }
+        assert_equal 1, fake.captured.count { _1.first == hold }, "Lisa was charged again when the lesson's time passed"
+
         # The lesson would have ended at 10 am on Wed 16 Dec, so the money is Daniel's to withdraw 48 hours later.
         before = travel_to(t("2026-12-18 09:59")) { wallet(daniel_headers) }
         assert before["pending"].any? { _1["available_on"] == "2026-12-18" }, "Daniel's money stopped pending before 48 hours"
         after = travel_to(t("2026-12-18 10:01")) { wallet(daniel_headers) }
         assert_equal receives_cents, after["available_cents"] - before["available_cents"]
         assert_nil after["pending"].find { _1["available_on"] == "2026-12-18" }
-
-        # Cancelling does not run the lesson's own charge: the lesson is not charged again at its end time.
-        travel_to(t("2026-12-16 10:01")) { CardChargesJob.perform_now }
-        assert_equal 1, fake.captured.count { _1.first == hold }, "Lisa was charged again when the lesson's time passed"
         assert_empty ActionMailer::Base.deliveries, "a late cancellation sent an email (spec: Channels, 9 Dec 2026)"
       end
     end
@@ -227,6 +227,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
           assert_not_includes css_select("h2").map(&:text), "Daniel asks to move this lesson"
 
           perform_enqueued_jobs { post "/home/lessons/#{lesson.id}/requests/#{request_id}/accept" }
+          assert_redirected_to "/home/lessons/#{lesson.id}"
           follow_redirect!
           assert_includes css_select("[role=alert]").map(&:text), "That request isn't waiting for an answer any more."
           [ "accept", "decline" ].each do |answer|
@@ -250,6 +251,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
 
           get "/api/v1/coach/schedule", headers: daniel_headers
           row = response.parsed_body["lessons"].find { _1["id"] == lesson.id }
+          assert row, "Daniel's schedule doesn't show Chloe's lesson"
           assert_equal [ "confirmed", "2026-12-17T17:00:00+08:00" ], row.values_at("status", "starts_at")
           get "/api/v1/coach/lessons/#{lesson.id}", headers: daniel_headers
           assert_equal [ "2026-12-17T17:00:00+08:00", "2026-12-16T09:00:00+08:00" ],
@@ -258,10 +260,12 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
 
         # 7. The card hold moves with the lesson (spec, Rescheduling 8): it is the same one hold, not taken at the
         # old end time, and taken once at the new one.
+        travel_to(t("2026-12-13 10:42")) { CardHoldsJob.perform_now }
         assert_equal [ hold ], holds_on(fake, lisa_card), "moving the lesson placed a second hold on Lisa's card"
         travel_to(t("2026-12-16 10:01")) { CardChargesJob.perform_now }
         assert_empty fake.captured.select { _1.first == hold }, "Lisa was charged at the lesson's old end time"
         travel_to(t("2026-12-17 18:01")) { CardChargesJob.perform_now }
+        travel_to(t("2026-12-17 18:06")) { CardChargesJob.perform_now }
         assert_equal [ [ hold, charge_cents ] ], fake.captured.select { _1.first == hold }, "Lisa wasn't charged once at the new end time"
         assert_empty ActionMailer::Base.deliveries, "moving a lesson sent an email (spec: Channels, 9 Dec 2026)"
       end
@@ -291,6 +295,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
         end
 
         # 2. Wed 16 Dec, 7:30 am: 1.5 hours before. Daniel's sheet says what happens to Lisa, and he cancels.
+        points_before = PenaltyPoint.where(coach_profile: daniel).count
         travel_to(t("2026-12-16 07:30")) do
           get "/api/v1/coach/lessons/#{lesson.id}/cancellation_preview", params: { reason: "weather" }, headers: daniel_headers
           assert_response :ok
@@ -300,24 +305,24 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
           perform_enqueued_jobs { post "/api/v1/coach/lessons/#{lesson.id}/cancellation", params: { reason: "weather" }, headers: daniel_headers, as: :json }
           assert_response :ok, "Daniel couldn't cancel for weather: #{response.body}"
           assert_equal "cancelled", response.parsed_body.dig("lesson", "status")
-          assert_equal 0, PenaltyPoint.where(coach_profile: daniel).count, "a weather cancellation gave Daniel a penalty point"
+          assert_equal points_before, PenaltyPoint.where(coach_profile: daniel).count, "a weather cancellation gave Daniel a penalty point"
         end
         assert_empty fake.captured.select { _1.first == hold }, "Lisa's card was charged before the charging check ran"
 
-        # 3. Lisa is told, in her phone and her list, what it means for her card and credit.
-        travel_to(t("2026-12-16 07:35")) do
-          told = [ "Chloe's lesson on Wed 16 Dec is cancelled",
-                   "Daniel cancelled Chloe's lesson on Wed 16 Dec, 9:00 am for the weather. It is charged, and 1 h of credit comes back to book with Daniel again." ]
-          assert_equal [ told + [ "/my/lessons/#{lesson.id}" ] ], pushed(push, lisa)
-          assert_equal [ told + [ "student" ] ], notices(lisa_headers).select { _1.first == told.first }
-        end
-
-        # 4. The jobs run as production schedules them; Lisa's card is charged once, from the one hold.
+        # 3. The jobs run as production schedules them; Lisa's card is charged once, from the one hold.
         travel_to(t("2026-12-16 07:31")) { CardChargesJob.perform_now }
         travel_to(t("2026-12-16 07:32")) { CardHoldsJob.perform_now }
         travel_to(t("2026-12-16 07:36")) { CardChargesJob.perform_now }
         assert_equal [ [ hold, charge_cents ] ], fake.captured.select { _1.first == hold }, "Lisa wasn't charged the lesson's price once"
         assert_equal [ hold ], holds_on(fake, lisa_card), "a second hold was placed on Lisa's card"
+
+        # 4. Lisa is told, in her phone and her list, what it means for her card and credit.
+        travel_to(t("2026-12-16 07:37")) do
+          told = [ "Chloe's lesson on Wed 16 Dec is cancelled",
+                   "Daniel cancelled Chloe's lesson on Wed 16 Dec, 9:00 am for the weather. It is charged, and 1 h of credit comes back to book with Daniel again." ]
+          assert_equal [ told + [ "/my/lessons/#{lesson.id}" ] ], pushed(push, lisa)
+          assert_equal [ told + [ "student" ] ], notices(lisa_headers).select { _1.first == told.first }
+        end
 
         # 5. What Lisa sees: the lesson cancelled for weather, charged, with the hour back as credit.
         travel_to(t("2026-12-16 07:40")) do
@@ -329,7 +334,9 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
           assert_equal [ "Cancelled", [ sentence ] ], response.parsed_body.values_at("status", "lines")
           get "/api/v1/student/home", headers: lisa_headers
           credit = response.parsed_body["coaches"].find { _1["slug"] == "daniel-reyes" }["credit_lines"]
-          assert credit.first.start_with?("1 h of credit until"), "Lisa's home doesn't show the hour of credit: #{credit.inspect}"
+          batch = CreditBatch.find_by!(payer: lisa, coach_profile: daniel)
+          assert_equal [ "1 h of credit until #{Credits.expiry_day(batch.expires_on, Time.current)}" ], credit,
+                       "Lisa's home doesn't show the hour of credit"
 
           # 6. What Daniel sees: the lesson cancelled for weather, and his wallet's line, pending 48 hours.
           get "/api/v1/coach/lessons/#{lesson.id}", headers: daniel_headers
@@ -340,8 +347,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
           assert_equal [ receives_cents, "2026-12-16", "2026-12-18" ], row.values_at("amount_cents", "dated_on", "available_on")
         end
 
-        # Lisa's credit is the lesson's length, an hour with Daniel, and her card is not charged again at the lesson's time.
-        assert_equal [ 60 ], CreditBatch.where(payer: lisa).pluck(:minutes)
+        # Her card is not charged again at the lesson's time.
         travel_to(t("2026-12-16 10:01")) { CardChargesJob.perform_now }
         assert_equal 1, fake.captured.count { _1.first == hold }, "Lisa was charged again when the lesson's time passed"
         assert_empty ActionMailer::Base.deliveries, "a weather cancellation sent an email (spec: Channels, 9 Dec 2026)"
