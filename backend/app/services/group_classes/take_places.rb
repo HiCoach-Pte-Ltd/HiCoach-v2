@@ -18,8 +18,10 @@ module GroupClasses
         CoachStudent.find_or_create_by!(coach_profile: coach, payer: payer, learner: learner) { _1.joined_on = now.in_time_zone.to_date }
         payer.update!(roles: payer.roles | [ learner.user_id == payer.id ? "student" : "parent" ])
       end
-      # Their place in line is done with. One week of a weekly class keeps it, for the rest.
-      WaitingList.waits(classes.first).where(learner: learners).finish!("given", now: now) if every_week || !classes.first.weekly?
+      # Their places in line are done with. A class that is full again has no open place anyone was
+      # told of: the next one that opens is told afresh.
+      WaitingList.waits(classes).where(learner: learners).finish!("given", now: now)
+      WaitingList.waits(classes.select { _1.joined >= _1.capacity }).update_all(told_at: nil)
       classes.each { LateCancel.free_taken(_1) }
       # A one-off class holds the coach's time from its first student on.
       empty.each { Requests::DeclineCompeting.call(coach, starts_at: _1.starts_at, ends_at: _1.ends_at, except: [], now: now) }

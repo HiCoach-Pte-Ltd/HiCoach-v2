@@ -96,6 +96,7 @@ Rails.application.routes.draw do
             post :join
             post :wait
             post :leave
+            post :wait_way
             post :stop_waiting
           end
         end
@@ -447,6 +448,7 @@ Rails.application.routes.draw do
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
     post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page
     post "g/:code/wait", to: "group_classes#wait", as: :wait_for_group_class_page
+    post "g/:code/wait_way", to: "group_classes#wait_way", as: :wait_way_for_group_class_page
     post "g/:code/stop_waiting", to: "group_classes#stop_waiting", as: :stop_waiting_for_group_class_page
     post "auth/password", to: "sessions#create"
     post "auth/google", to: "sessions#google"

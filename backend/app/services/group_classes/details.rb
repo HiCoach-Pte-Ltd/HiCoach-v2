@@ -58,9 +58,9 @@ module GroupClasses
         joined_line: group_class.joined_line(joined), lines: [ *started_lines(group_class), *lines(group_class, joined), starter_note(group_class) ].compact,
         rates: Price.rows(group_class),
         students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now) },
-        waiting_line: waiting_line(group_class, waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
+        waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
-        cancel_line: cancel_line(joined + late.size, group_class.weekly? ? 0 : waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
+        cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
         late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
         calendar_file_url: (LessonCalendarFile.url(group_class) if LessonCalendarFile.offered?(group_class, now: now)),
@@ -74,12 +74,12 @@ module GroupClasses
         pays_monthly: who.is_a?(GroupClassPlace) && who.monthly }
     end
 
-    # "When a place opens, the first in line gets it, until 2 hours before the class."
-    def self.waiting_line(group_class, waiting)
+    # What the list does with a place that opens, for the coach.
+    def self.waiting_line(waiting)
       return if waiting.zero?
-      return "When a place opens, the first in line gets it, until 2 hours before the class." unless group_class.weekly?
 
-      "When a place opens, for one week or for every week, the first in line gets it, until 2 hours before the class."
+      "When a place opens, the first in line who chose to join automatically gets it, until 3 hours before the class. " \
+        "The others are told, and the first to join gets it."
     end
 
     def self.cancel_choices(group_class, now)

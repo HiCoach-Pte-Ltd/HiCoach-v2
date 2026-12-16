@@ -189,16 +189,41 @@ module GroupClasses
       end
     end
 
-    # One of this account's learners on the waiting list, where they stand, and the button that takes
-    # them off it.
-    MyWait = Data.define(:learner_id, :line, :button)
+    # One of this account's learners on the waiting list: where they stand, the button that takes
+    # them off it, and the other way to wait they can change to (way and its button), while
+    # automatic joining runs.
+    MyWait = Data.define(:learner_id, :line, :button, :other_way, :other_button)
 
     def my_wait_rows
-      line = my_waits.any? ? WaitingList.line(@group_class).map(&:learner_id) : []
+      return [] if my_waits.empty?
+
+      gives = WaitingList.gives?(@group_class, @now)
+      line = WaitingList.line(@group_class)
+      automatic = line.select(&:automatic?).map(&:learner_id)
+      # A place nobody is given: whoever in line could take it can have it now.
+      free = gives && @joined < @group_class.capacity && !WaitingList.next_for(@group_class, line) ? WaitingList.takers(@group_class, line) : []
       my_waits.map do |wait|
-        MyWait.new(learner_id: wait.learner_id, line: stands(wait, line.index(wait.learner_id).to_i),
+        other = (GroupClassWait::WAYS - [ wait.way ]).first if gives
+        words = if !gives then told_line(wait, stopped: wait.automatic?)
+        elsif wait.automatic? then stands(wait, automatic.index(wait.learner_id).to_i)
+        elsif free.include?(wait) then "There's a place now#{" for #{wait.learner.name}" unless own?(wait)}. Choose \"#{WAY_LABELS.fetch('automatic')}\" to take it."
+        else told_line(wait)
+        end
+        MyWait.new(learner_id: wait.learner_id, line: words, other_way: other,
+                   other_button: (other_button(wait, other) if other),
                    button: own?(wait) ? "Leave the waiting list" : "Take #{Copy.first_name(wait.learner.name)} off the waiting list")
       end
+    end
+
+    # The two ways to wait, as the form offers them: [way, label, what it means].
+    WAY_LABELS = { "automatic" => "Join automatically", "tell" => "Tell me when there's a place" }.freeze
+    WAY_QUESTION = "When a place opens".freeze
+
+    def wait_ways
+      paid = Payments.on?
+      [ [ "automatic", WAY_LABELS.fetch("automatic"),
+          "You're in the class as soon as a place opens and you're first in line#{", and it's charged to your card like any class" if paid}." ],
+        [ "tell", WAY_LABELS.fetch("tell"), "We tell you and everyone else who asked. #{'Nothing is held. ' if paid}The first to join the class gets the place." ] ]
     end
 
     WAIT_BUTTON = "Join the waiting list".freeze
@@ -207,19 +232,16 @@ module GroupClasses
 
     # Whether the waiting list can be joined: the class is full, and places are still given.
     def can_wait?
-      !@one_week && self.class.open?(@group_class, @now) && !can_join? && WaitingList.open?(@group_class, @now)
+      !@one_week && self.class.open?(@group_class, @now) && !can_join? && WaitingList.gives?(@group_class, @now)
     end
 
     # What joining the list means (spec, "The waiting list"): read before joining it.
     def wait_lines
-      paid = Payments.on?
-      hours = WaitingList::CLOSES_BEFORE.in_hours.to_i
-      [ "If a place opens and you're next, you're in the class straight away#{" and it's charged to your card like any class" if paid}. " \
-        "We'll tell you when it happens. You can leave the list at any time.",
-        ("The list gives what opens: one week when someone gives up one week, or every week when someone leaves the class. " \
-         "After one week you stay in line for the rest." if @series),
-        "Places are given until #{hours} hours before #{@series ? 'each' : 'the'} class.",
-        ("Nothing is held on your card until you have a place. Then you can cancel it for free for at least an hour." if paid) ].compact
+      hours = WaitingList::AUTOMATIC_UNTIL.in_hours.to_i
+      [ "Choose what happens when a place opens. You can change your choice or leave the list at any time.",
+        ("This list is for the class on #{Copy.day(@group_class.starts_at)} only. Each week has its own list." if @series),
+        "Automatic joining stops #{hours} hours before the class. After that, everyone on the list is told when a place opens.",
+        ("A place you get automatically is told to you at once, and you can cancel it for free for at least an hour." if Payments.on?) ].compact
     end
 
     # Label and value pairs for the class.
@@ -346,7 +368,7 @@ module GroupClasses
       return @can_join if defined?(@can_join)
 
       @can_join = !@one_week && self.class.open?(@group_class, @now) && spaces_left.positive? &&
-                  !WaitingList.ahead?(@group_class, @now, one_week: back_for_this_week?)
+                  !WaitingList.ahead?(@group_class, @now)
     end
 
     # In this class; for a weekly class in every week too, unless one of theirs only wants this week back.
@@ -419,12 +441,23 @@ module GroupClasses
       "#{who} on the waiting list"
     end
 
-    # "You're next in line for a place every week.", or "2 people are ahead of Chloe Moh."
+    # "You're next in line.", or "2 people are ahead of Chloe Moh.": among those who join automatically.
     def stands(wait, ahead)
       name = own?(wait) ? "you" : wait.learner.name
       if ahead.positive? then "#{people(ahead)} ahead of #{name}."
-      else "#{own?(wait) ? "You're" : "#{name} is"} next in line#{' for a place every week' if @series}."
+      else "#{own?(wait) ? "You're" : "#{name} is"} next in line."
       end
+    end
+
+    # "We'll tell you when there's a place for Chloe Moh." stopped: they had picked to join automatically.
+    def told_line(wait, stopped: false)
+      line = "We'll tell you when there's a place#{" for #{wait.learner.name}" unless own?(wait)}."
+      stopped ? "Automatic joining has stopped. #{line}" : line
+    end
+
+    # "Change to "Tell me when there's a place"", with " for Chloe" for a child.
+    def other_button(wait, way)
+      "Change to \"#{WAY_LABELS.fetch(way)}\"#{" for #{Copy.first_name(wait.learner.name)}" unless own?(wait)}"
     end
 
     # A weekly class: one of theirs comes every week, but not to this one.
@@ -648,7 +681,7 @@ module GroupClasses
       return :cancelled if @group_class.status == "cancelled"
       return :joined if my_places.any? || my_members.any?
       return :started unless @group_class.starts_at > @now
-      return :waiting if my_waits.any? && WaitingList.open?(@group_class, @now)
+      return :waiting if my_waits.any?
 
       can_join? ? :open : :full
     end
