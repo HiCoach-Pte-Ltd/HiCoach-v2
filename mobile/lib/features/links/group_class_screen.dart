@@ -398,11 +398,6 @@ class _Body extends StatelessWidget {
                             'when the class starts.',
                   style: HiCoachText.caption.copyWith(color: c.grey),
                 ),
-                if (details.monthlyLine != null)
-                  Text(
-                    'Or a student pays monthly: ${details.monthlyLine}.',
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                  ),
               ],
             ),
             if (description != null)
@@ -557,7 +552,8 @@ class _StudentList extends StatelessWidget {
 }
 
 /// "Chloe", with "Lisa Moh pays" under it when a parent pays, and "Pays
-/// monthly" or "Lisa Moh pays monthly" for someone who pays by the month.
+/// monthly" or "Lisa Moh pays monthly" for someone whose month, paid before
+/// monthly payments were taken out, covers this class.
 class _StudentRow extends StatelessWidget {
   const _StudentRow({required this.student, required this.first});
 

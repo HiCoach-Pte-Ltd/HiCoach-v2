@@ -93,6 +93,42 @@ module ActiveSupport
                             expiry_month: 12, expiry_year: 2030 }.merge(attributes))
     end
 
+    # A month of a weekly class as the code of before 16 Dec 2026 left it, when a student could pay for
+    # a month at a time (monthly payments are taken out; spec, "Paying"). S$36 a class, S$34.03 of it the
+    # coach's, for each class of the month still to come.
+    # - "paid": one payment took it (at the stand-in for Airwallex while payments are on). The learner
+    #   is in the class paying monthly, with a place marked monthly in every week made so far.
+    # - "unpaid": the payment on the 1st didn't go through; they are in the class the same way.
+    # - "starting": they are joining with it, and their bank hasn't approved it: no place yet.
+    def give_month(series, learner:, payer:, now:, status: "paid")
+      first = now.in_time_zone.to_date.beginning_of_month
+      weeks = series.group_classes.where(status: "open").where("starts_at > ?", now).order(:starts_at).to_a
+      classes = weeks.select { _1.starts_at.in_time_zone.to_date <= first.end_of_month }
+      amount = 3600 * classes.size
+      if status == "paid"
+        intent = "int_month_#{SecureRandom.hex(4)}"
+        if Payments.on?
+          intent = Payments.gateway.create_payment(customer_id: payer.airwallex_customer_id, amount_cents: amount, order_id: "class-month")
+          Payments.gateway.confirm_hold(intent, customer_id: payer.airwallex_customer_id, consent_id: payer.payment_cards.first.consent_id)
+          Payments.gateway.capture(intent, amount)
+        end
+      end
+      month = ClassMonth.create!(group_class_series: series, learner: learner, payer: payer, month: first, joining: status != "unpaid",
+                                 value_cents: amount, amount_cents: amount, status: status, intent_id: intent,
+                                 paid_at: (now if status == "paid"), failure_code: ("declined" if status == "unpaid"))
+      classes.each { month.shares.create!(group_class: _1, cents: 3600, coach_cents: 3403) }
+      return month if status == "starting"
+
+      series.members.find_or_initialize_by(learner: learner).update!(payer: payer, status: "confirmed", pays_monthly: true)
+      weeks.each do |week|
+        place = week.places.find_or_initialize_by(learner: learner)
+        place.update!(payer: payer, status: "confirmed")
+        place.update_columns(monthly: true)
+        month.shares.where(group_class: week).update_all(group_class_place_id: place.id) if status == "paid"
+      end
+      month
+    end
+
     # Credit a fixture user has with Daniel for tennis, as if bought in a package. Lessons booked for
     # them afterwards reserve from it (Credits::Settle).
     def give_credit(user, minutes, expires_on: Date.new(2030, 1, 1), **attributes)

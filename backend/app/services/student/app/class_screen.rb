@@ -65,8 +65,7 @@ module Student
       def rows
         return [] unless details?
 
-        @page.rows.reject { _1.first == "Or monthly" }
-             .map { |label, value| { label: label, value: value, maps_url: (Places.maps_url(@class) if label == "Place") } }
+        @page.rows.map { |label, value| { label: label, value: value, maps_url: (Places.maps_url(@class) if label == "Place") } }
       end
 
       # The page's two boxes under the rows.

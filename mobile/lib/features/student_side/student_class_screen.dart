@@ -9,9 +9,11 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../links/link_form_widgets.dart' show LinkDropdown;
 import 'student_lesson_screen.dart'
     show StudentFact, StudentNote, StudentPageBand;
 import 'student_models.dart';
@@ -21,8 +23,9 @@ import 'student_providers.dart';
 /// A group class the family is in (spec, "The app's class page"), in every
 /// state the API gives, in hicoach.app's words and order: how it stands, a
 /// payment the bank wants approved, each place in line with its button, the
-/// class's details, joining (on hicoach.app for now), Message (the app's chat
-/// with the coach) and each place that can be cancelled, which asks first.
+/// class's details, joining it or its waiting list (who, in a sheet), Message
+/// (the app's chat with the coach) and each place that can be cancelled,
+/// which asks first.
 class StudentClassScreen extends ConsumerStatefulWidget {
   const StudentClassScreen({super.key, required this.id});
 
@@ -33,10 +36,13 @@ class StudentClassScreen extends ConsumerStatefulWidget {
 }
 
 class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
-  /// The cancel sheet is open, or leaving the line is on its way, so a second
-  /// tap does nothing.
+  /// A sheet is open, or leaving the line is on its way, so a second tap does
+  /// nothing.
   bool _busy = false;
-  String? _refusal;
+
+  /// Why the last answer was refused, and the hicoach.app page that fixes it
+  /// (a card, money owed, the bank's approval) when there is one.
+  _Refusal? _refusal;
 
   AsyncNotifierProvider<GroupClassController, GroupClassPage> get _provider =>
       groupClassProvider(widget.id);
@@ -47,22 +53,26 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
     if (uri != null) ref.read(sharingProvider).open(uri);
   }
 
-  Future<void> _leave(ClassLearner learner) async {
+  /// Opens a sheet, and shows the refusal it gives back.
+  Future<void> _sheet(WidgetBuilder builder) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _refusal = null;
     });
-    final refusal = await showLessonSheet<String>(
-      context,
-      (_) => _LeaveSheet(id: widget.id, learner: learner),
-    );
+    final refusal = await showLessonSheet<_Refusal>(context, builder);
     if (!mounted) return;
     setState(() {
       _busy = false;
       _refusal = refusal;
     });
   }
+
+  Future<void> _leave(ClassLearner learner) =>
+      _sheet((_) => _LeaveSheet(id: widget.id, learner: learner));
+
+  Future<void> _join(String title, ClassJoinStep step) =>
+      _sheet((_) => _JoinSheet(id: widget.id, title: title, step: step));
 
   /// hicoach.app takes a place in line back without asking, so the app does
   /// too.
@@ -82,7 +92,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message);
       }
-      setState(() => _refusal = refusalMessage(e));
+      setState(() => _refusal = (message: refusalMessage(e), webUrl: null));
       // The class may have changed meanwhile (left on another phone).
       if (e is ApiError && e.status >= 400) ref.invalidate(_provider);
     } finally {
@@ -110,7 +120,14 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
               ),
             ]
           : [
-              if (_refusal case final refusal?) StudentRefusal(refusal),
+              if (_refusal case final refusal?) ...[
+                StudentRefusal(refusal.message),
+                if (refusal.webUrl case final url?)
+                  FilledButton(
+                    onPressed: () => _open(url),
+                    child: const Text(openOnTheWebsite),
+                  ),
+              ],
               for (final line in page.lines)
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
               for (final wait in page.waits)
@@ -141,11 +158,15 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       StudentNote.lines(label: note.label, lines: note.lines),
                   ],
                 ),
-              for (final label in [?page.joinLabel, ?page.waitLabel])
-                FilledButton(
-                  onPressed: () => _open(page.webUrl),
-                  child: Text(label, textAlign: TextAlign.center),
-                ),
+              for (final (label, step) in [
+                (page.joinLabel, page.join),
+                (page.waitLabel, page.wait),
+              ])
+                if ((label, step) case (final label?, final step?))
+                  FilledButton(
+                    onPressed: _busy ? null : () => _join(label, step),
+                    child: Text(label, textAlign: TextAlign.center),
+                  ),
               HcLessonActionBar(
                 actions: [
                   HcLessonAction(
@@ -168,16 +189,20 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   }
 }
 
-/// Says the API's notice, and goes back to where the person came from when
-/// the class is no longer theirs to open.
+typedef _Refusal = ({String message, String? webUrl});
+
+/// Says the API's notice, if any, and goes back to where the person came from
+/// when the class is no longer theirs to open.
 void _answered(
-  ({String notice, bool gone}) answer,
+  ({String? notice, bool gone}) answer,
   ScaffoldMessengerState messenger,
   GoRouter router,
 ) {
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(answer.notice)));
+  if (answer.notice case final notice?) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(notice)));
+  }
   if (!answer.gone) return;
   router.canPop() ? router.pop() : router.go(Routes.studentLessons);
 }
@@ -312,7 +337,7 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
       }
       if (e is ApiError && e.status == 409) {
         ref.invalidate(provider);
-        navigator.pop(e.message);
+        navigator.pop<_Refusal>((message: e.message, webUrl: null));
         return;
       }
       setState(() {
@@ -377,6 +402,272 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Joining the class or its waiting list, as hicoach.app's form asks: who
+/// (the login, each of its children, a new child with a birth year), the
+/// lines under it and the API's button. Sent once; joined, it says the API's
+/// notice, if any, and the page shows the class as it now reads. A card to
+/// add, money owed or the bank's approval closes the sheet and is given back
+/// to the page with hicoach.app's page for it; another refusal the class has
+/// moved on from (full meanwhile) closes it too, and the page reads the class
+/// again. What the person can fix (nobody ticked, a birth year) or try again
+/// (no connection) stays here. While something stops joining for now, the
+/// sheet says so with its button to hicoach.app instead.
+class _JoinSheet extends ConsumerStatefulWidget {
+  const _JoinSheet({required this.id, required this.title, required this.step});
+
+  final String id;
+
+  /// The page's button: "Add to the class", "Join the waiting list".
+  final String title;
+  final ClassJoinStep step;
+
+  @override
+  ConsumerState<_JoinSheet> createState() => _JoinSheetState();
+}
+
+class _JoinSheetState extends ConsumerState<_JoinSheet> {
+  late bool _myself = widget.step.who.myselfTicked;
+  final _children = <String>{};
+
+  /// New children, by name and birth year; an empty name is left out.
+  final _newChildren = <({TextEditingController name, int? year})>[];
+
+  /// On its way: everything is off until it lands, so a double tap sends
+  /// once.
+  bool _sending = false;
+  String? _refusal;
+
+  @override
+  void initState() {
+    super.initState();
+    final who = widget.step.who;
+    // Nobody to tick: the child's name is asked for at once.
+    if (!who.myselfTicked && who.children.isEmpty) _addChild();
+  }
+
+  @override
+  void dispose() {
+    for (final child in _newChildren) {
+      child.name.dispose();
+    }
+    super.dispose();
+  }
+
+  void _addChild() =>
+      _newChildren.add((name: TextEditingController(), year: null));
+
+  Map<String, dynamic> get _body {
+    final typed = [
+      for (final child in _newChildren)
+        if (child.name.text.trim() case final name when name.isNotEmpty)
+          (name: name, year: child.year),
+    ];
+    return {
+      'myself': _myself,
+      'child_names': [..._children, for (final c in typed) c.name],
+      'child_birth_years': [
+        for (final _ in _children) null,
+        for (final c in typed) c.year,
+      ],
+    };
+  }
+
+  Future<void> _send() async {
+    if (_sending) return;
+    setState(() {
+      _sending = true;
+      _refusal = null;
+    });
+    final provider = groupClassProvider(widget.id);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    try {
+      final answer = await ref
+          .read(provider.notifier)
+          .join(widget.step.apiPath, _body);
+      navigator.pop();
+      _answered(answer, messenger, router);
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 404) {
+        return leaveGoneLesson(context, e.message, fromSheet: true);
+      }
+      final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
+      // shortcut: the class isn't read again on coming back from
+      // hicoach.app (pulling down reads it), until the card and the bank's
+      // approval are in the app (piece A5).
+      if (e is ApiError && e.status >= 400 && webUrl == null) {
+        ref.invalidate(provider);
+      }
+      if (e is ApiError && e.status == 409) {
+        navigator.pop<_Refusal>((message: e.message, webUrl: webUrl));
+        return;
+      }
+      setState(() {
+        _sending = false;
+        _refusal = refusalMessage(e);
+      });
+    }
+  }
+
+  void _open(String url) {
+    Navigator.of(context).pop();
+    final uri = Uri.tryParse(url);
+    if (uri != null) ref.read(sharingProvider).open(uri);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final step = widget.step;
+    final blocked = step.blocked;
+    return SafeArea(
+      // Large text can make it taller than the phone.
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space24,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
+          children: [
+            const SheetGrabber(),
+            Semantics(
+              header: true,
+              child: Text(
+                blocked == null ? step.who.label : widget.title,
+                style: HiCoachText.title2.copyWith(color: c.ink),
+              ),
+            ),
+            if (blocked == null) ..._who(c),
+            for (final line in step.lines)
+              Text(line, style: HiCoachText.label.copyWith(color: c.ink2)),
+            if (blocked != null) ...[
+              Text(
+                blocked.line,
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+              FilledButton(
+                onPressed: () => _open(blocked.webUrl),
+                child: Text(blocked.button, textAlign: TextAlign.center),
+              ),
+            ] else ...[
+              if (_refusal case final refusal?) StudentRefusal(refusal),
+              FilledButton(
+                onPressed: _sending ? null : _send,
+                child: _sending
+                    ? _Sending(label: step.button)
+                    : Text(step.button, textAlign: TextAlign.center),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The login, its children to tick, each new child's name and year, and
+  /// "Add a child" while the form takes another.
+  List<Widget> _who(HiCoachColors c) {
+    final who = widget.step.who;
+    final newChild = who.newChild;
+    final hint = HiCoachText.label.copyWith(color: c.ink2);
+    Widget tick(String label, bool value, ValueChanged<bool> onChanged) =>
+        // Its own Material: a ListTile can't draw its ink through the list's
+        // coloured box. Merged, so the name and the tick are read as one.
+        MergeSemantics(
+          child: Material(
+            type: MaterialType.transparency,
+            child: CheckboxListTile(
+              value: value,
+              onChanged: _sending ? null : (on) => onChanged(on == true),
+              controlAffinity: ListTileControlAffinity.leading,
+              activeColor: c.emerald700,
+              title: Text(
+                label,
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+            ),
+          ),
+        );
+    return [
+      HcList(
+        children: [
+          tick(who.myself, _myself, (on) => setState(() => _myself = on)),
+          for (final name in who.children)
+            tick(
+              name,
+              _children.contains(name),
+              (on) => setState(
+                () => on ? _children.add(name) : _children.remove(name),
+              ),
+            ),
+        ],
+      ),
+      for (final (i, child) in _newChildren.indexed) ...[
+        HcTextField(
+          label: newChild.nameLabel,
+          controller: child.name,
+          enabled: !_sending,
+          maxLength: newChild.maxLength,
+          textCapitalization: TextCapitalization.words,
+        ),
+        LinkDropdown<int?>(
+          label: newChild.birthYearLabel,
+          value: child.year,
+          items: {
+            null: 'Choose a year',
+            for (final y in newChild.years) y: '$y',
+          },
+          onChanged: (y) =>
+              setState(() => _newChildren[i] = (name: child.name, year: y)),
+        ),
+        Text(newChild.birthYearHint, style: hint),
+      ],
+      if (_children.length + _newChildren.length < who.mostChildren)
+        OutlinedButton.icon(
+          onPressed: _sending ? null : () => setState(_addChild),
+          icon: const Icon(Symbols.add_rounded, size: 18),
+          label: Text(newChild.button),
+        ),
+    ];
+  }
+}
+
+/// The button's words with a spinner while the answer is on its way; still
+/// with the phone's reduce-motion setting.
+class _Sending extends StatelessWidget {
+  const _Sending({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: HiCoachShape.space8,
+      children: [
+        SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            value: still ? 0.75 : null,
+            color: context.colors.grey,
+            semanticsLabel: 'Sending',
+          ),
+        ),
+        Flexible(child: Text(label, textAlign: TextAlign.center)),
+      ],
     );
   }
 }

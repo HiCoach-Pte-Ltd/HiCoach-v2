@@ -1058,6 +1058,14 @@ Group lessons are bookable, not only a tag on a coach's profile, and v2 has them
 - The coach can hide a group class from particular students.
 - The coach decides what happens when a class is not full, for example whether a 2-person class that only 1 student joins is charged as a private lesson.
 - Paying (Decided, Joshua, 11 Dec 2026: "keep them simple"): a group class is paid like a normal booking, per class, for a one-off class or each week of a weekly class. There are no monthly subscriptions and no packages for classes. This replaces the monthly subscription below, which was built on 11 Dec 2026 and is to be taken out.
+  - Taken out 16 Dec 2026. Nobody can start paying monthly: hicoach.app's class page has no "Pay monthly" choice and no "Or monthly" price, a choice sent from a page opened before the change is refused ("This class is paid for each time, not monthly."), the coach's class form has no monthly price, and one sent by an older app is not read. A monthly price a coach set before stays in the database and is shown to nobody.
+  - Students who had already paid for a month (Recommended: Claude's choice, 16 Dec 2026; the rules above don't say):
+    - The month they paid runs to its end, on the terms they paid under. Its classes are theirs and are not held or charged again. The coach receives each class's share 48 hours after it ends. A class the coach cancels goes back to the student's card, since there is no next month for it to come off. A class weather cancels is not refunded.
+    - No new month is taken on the 1st. A month that was waiting to be paid is dropped, with nothing taken and its payment let go.
+    - From then on the student keeps the place and pays for each class, like everyone else in it: the most a place could cost is held 6 days before each class and the class's price is charged when it ends. A class the paid month doesn't cover is paid this way from the start, so a class early in the next month gets its hold in the last days of the paid month.
+    - The class page tells them: "December is paid for. From 1 January you pay for each class." Cancelling "The entire series" keeps the place to the end of the month paid for and takes nothing more for it; a class after the month that is given up late costs what any late cancel costs. No notice is sent about the change; that waits for Joshua.
+    - A payment that the student's bank was approving at the moment of the change is still taken if the bank approves it, and that month runs to its end in the same way.
+    - The tables and columns of monthly payments stay until no paid month has a class left, then go with Joshua's say.
 
 Joshua's answers of 8 Dec 2026 (Decided unless marked):
 
@@ -1270,7 +1278,7 @@ The app's class page, its server part built 12 Dec 2026 (Recommended: Claude's c
 - Who can open it: the family with a place in it, one being paid for or given from the waiting list, or one cancelled late and still paid for; a family that comes every week to the weekly class; and a family on its waiting list. Anyone else, the coach included, and a login the class is hidden from, is told it isn't there.
 - Each learner with a place has "Cancel Chloe's place", and it asks what hicoach.app's pop-up asks, with the same choices and what a late cancel costs. A later week of a weekly class can be cancelled from its own page in the app.
 - Each learner in line says where they stand, with "Leave the waiting list".
-- Joining, joining the waiting list, "Bring a friend" and approving a payment with the bank open hicoach.app until the app has the card (piece A5). Joining and the waiting list moved into the API on 16 Dec 2026; see below. Paying monthly isn't shown or offered, and a learner who pays monthly cancels on hicoach.app.
+- Joining, joining the waiting list, "Bring a friend" and approving a payment with the bank open hicoach.app until the app has the card (piece A5). Joining and the waiting list moved into the API and the app on 16 Dec 2026; see below. Paying monthly isn't shown or offered, and a learner who pays monthly cancels on hicoach.app.
 - Cancelling or leaving the line sent twice answers as the first time did, and nothing more is charged or told to the coach.
 - The screen in the app (Recommended: Claude's choice, 12 Dec 2026) follows hicoach.app's order: how the class stands, each place in line, a payment the bank wants approved, the description, rows and notes, then joining. "Message Daniel" and each "Cancel Chloe's place" sit together at the bottom, as Message and Cancel do on a lesson's page. Leaving the line sends at once, as on hicoach.app; cancelling a place asks first in a sheet with one button per choice.
 - After cancelling or leaving the line (Recommended: Claude's choice, 12 Dec 2026), the app says the server's notice and shows the class as it now reads, for example with what a late cancel costs. When the family has nothing left in the class, it goes back to Home or Lessons instead.
@@ -1284,6 +1292,13 @@ Joining a class and its waiting list in the app's API, built 16 Dec 2026 (Recomm
 - When the bank wants to approve the hold, the app is told "Your bank wants to approve this payment with you." (a package's sentence) with hicoach.app's approval page for the place, which finishes joining. Recommended: Claude's choice, 16 Dec 2026.
 - Joining the waiting list sent again for the same people already in line, or given their place from it, answers as the first time did; someone named who joined the class another way is still refused. Recommended: Claude's choice, 16 Dec 2026.
 - Tom, Chloe's other parent, adding Chloe pays with his own card, as hicoach.app has him do: the one who joins pays. Recommended: Claude's choice, 16 Dec 2026.
+
+The app's join sheet, built 16 Dec 2026 (Recommended: Claude's choice, 16 Dec 2026, where the rules above are silent):
+
+- "Join the class", "Add to the class" and the waiting list's button open a sheet in the app: "Who is joining?" with "Me" and each child to tick, "Add a child" for a child's name and birth year, the lines under it and the API's button. A child's name is asked for at once when there is nobody to tick. "Add a child" shows while the children ticked and typed are fewer than the form takes (`most_children`); a child's name left empty is not sent. Recommended: Claude's choice, 16 Dec 2026.
+- While a card or a lesson to pay for stops joining (`blocked`), the sheet shows the page's button as its heading, the lines, the reason and its button to hicoach.app, and nothing to tick. Recommended: Claude's choice, 16 Dec 2026.
+- A card to add, money owed or the bank's approval refused on sending closes the sheet; the page shows the sentence with "Open hicoach.app". Any other refusal the class has moved on from (full, closed meanwhile) closes the sheet too, and the page shows the sentence and reads the class again. What the person can fix (nobody ticked, a birth year missing) or try again (no connection) stays in the sheet with its sentence. Recommended: Claude's choice, 16 Dec 2026.
+- The sheet has no close button: it closes by dragging it down, tapping outside it or going back, as the API gives no words for one. Recommended: Claude's choice, 16 Dec 2026.
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026
 
