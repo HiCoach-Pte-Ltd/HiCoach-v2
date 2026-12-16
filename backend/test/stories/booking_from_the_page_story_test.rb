@@ -54,10 +54,10 @@ class BookingFromThePageStoryTest < ActionDispatch::IntegrationTest
 
           # -- Daniel sees it in Requests in the coach app --
           get "/api/v1/coach/requests", headers: auth(:daniel)
-          request = response.parsed_body["requests"].find { _1["id"] == lesson_id }
-          assert request, "Daniel's Requests don't list Lisa's booking"
+          asked = response.parsed_body["requests"].find { _1["id"] == lesson_id }
+          assert asked, "Daniel's Requests don't list Lisa's booking"
           assert_equal [ "Chloe", "Lisa Moh", "2026-12-14T07:00:00+08:00", "2026-12-14T08:30:00+08:00", "waiting_for_coach" ],
-                       request["lesson"].values_at("learner_name", "payer_name", "starts_at", "ends_at", "status")
+                       asked["lesson"].values_at("learner_name", "payer_name", "starts_at", "ends_at", "status")
 
           # -- He accepts it --
           post "/api/v1/coach/bookings/#{lesson_id}/accept", headers: auth(:daniel)
