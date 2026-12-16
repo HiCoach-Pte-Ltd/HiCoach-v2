@@ -21,6 +21,7 @@ class BookingScreen {
       coachTags = jsonMap(j, 'coach').containsKey('tags')
           ? jsonStrings(jsonMap(j, 'coach'), 'tags')
           : const [],
+      coachHeart = _heart(jsonMap(j, 'coach')),
       reviews = BookingReviews.of(j),
       priceLines = jsonStrings(j, 'price_lines'),
       state = jsonString(j, 'state'),
@@ -86,6 +87,19 @@ class BookingScreen {
 
   /// The coach's tags in their fixed order ("Balls Provided").
   final List<String> coachTags;
+
+  /// The heart (slice 11, piece 8): whether the coach is a favourite and its
+  /// name for a screen reader; null while the screen shows no heart, and from
+  /// a server older than piece 8.
+  final ({bool on, String label})? coachHeart;
+
+  static ({bool on, String label})? _heart(Map<String, dynamic> coach) =>
+      coach['heart'] == true
+      ? (
+          on: jsonBool(coach, 'favourite'),
+          label: jsonString(coach, 'heart_label'),
+        )
+      : null;
 
   /// The coach's rating and newest reviews; null from a server older than
   /// slice 11's piece 6a.

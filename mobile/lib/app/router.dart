@@ -6,6 +6,8 @@ import '../core/auth/session_controller.dart';
 import '../core/sharing/sharing.dart';
 import '../features/students/student_screen.dart';
 import '../features/students/students_screen.dart';
+import '../features/student_side/find_coach_models.dart';
+import '../features/student_side/find_coach_screen.dart';
 import '../features/student_side/student_booking_screen.dart';
 import '../features/student_side/student_calendar_screen.dart';
 import '../features/student_side/student_chat_screen.dart';
@@ -140,8 +142,14 @@ abstract final class Routes {
   /// `push`, as a lesson's.
   static String studentSkippedWeek(String id) => '/my/weeks/$id';
 
-  /// Booking a coach, by their address, from their card on Home.
+  /// Booking a coach, by their address, from their card on Home and on Find
+  /// a coach.
   static String studentBook(String slug) => '/my/coaches/$slug/book';
+
+  /// Find a coach, from Home and Account (opened with `push`), and from a
+  /// hicoach.app/explore link with its filters in the query
+  /// (`?sport=tennis&tags=kid_friendly&area=tampines`).
+  static const studentFind = '/my/find';
 
   /// Rating a coach, from a taught lesson and their card on Home; and every
   /// review of them, from their booking screen. Opened with `push`.
@@ -642,6 +650,11 @@ GoRouter buildRouter({
         path: '/my/weeks/:id',
         builder: (_, state) =>
             StudentSkippedWeekScreen(id: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: Routes.studentFind,
+        builder: (_, state) =>
+            FindCoachScreen(query: FindCoachQuery.fromUri(state.uri)),
       ),
       GoRoute(
         path: '/my/coaches/:slug/book',

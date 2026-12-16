@@ -49,6 +49,7 @@ const _mapped = {
   '/account/holidays': '/my/account/holidays',
   '/account/calendar': '/my/account/calendar',
   '/sign-in': '/home',
+  '/explore': '/my/find',
 };
 
 /// Pages the app doesn't show (paying, the card, a package, joining a class,
@@ -60,7 +61,7 @@ const _browser = [
   '/account/pay/$_lesson',
   '/parent/K7QM4-XP2RD',
   '/emails/stop/abc',
-  '/explore',
+  '/explore/tennis',
   '/privacy',
   '/terms',
   '/get',
@@ -145,6 +146,7 @@ ResponseBody _reply(RequestOptions o, List<String> sides) => switch ((
     200,
     _example('booking'),
   ),
+  ('GET', '/api/v1/student/explore') => jsonReply(200, _example('explore')),
   ('GET', '/api/v1/student/lesson_links/K7QM4-XP2RD') => jsonReply(
     200,
     _example('lesson_link'),
@@ -195,6 +197,22 @@ void main() {
       });
     }
 
+    test(
+      'Find a coach keeps the sport, the tags and the area, not the page',
+      () {
+        expect(
+          appScreenFor(
+            _link(
+              '/explore?sport=tennis&tags=kid_friendly&tags=balls_provided'
+              '&area=tampines&page=2&other=x',
+            ),
+          ),
+          '/my/find?sport=tennis&tags=kid_friendly&tags=balls_provided'
+          '&area=tampines',
+        );
+      },
+    );
+
     test('only hicoach.app addresses are its links', () {
       expect(isWebLink(_link('/daniel-reyes')), isTrue);
       expect(isWebLink(Uri.parse('http://hicoach.app/home')), isTrue);
@@ -212,6 +230,25 @@ void main() {
       await _tapLink(t, app, '/daniel-reyes?length=90');
       expect(_at(app), '/my/coaches/daniel-reyes/book');
       expect(find.text('Book Daniel Reyes'), findsOneWidget);
+    });
+
+    testPhone('hicoach.app/explore opens Find a coach, asking with its '
+        'filters', (t) async {
+      final app = _app();
+      await app.pump(t);
+      await _tapLink(
+        t,
+        app,
+        '/explore?sport=tennis&tags=kid_friendly&area=tampines',
+      );
+      expect(_at(app), '/my/find?sport=tennis&tags=kid_friendly&area=tampines');
+      final asked = app.requestsTo('GET', '/api/v1/student/explore').single;
+      expect(asked.queryParameters, {
+        'sport': 'tennis',
+        'tags[]': ['kid_friendly'],
+        'area': 'tampines',
+      });
+      expect(find.text('Find a coach'), findsOneWidget);
     });
 
     testPhone('a lesson link opens the lesson Daniel sent', (t) async {
