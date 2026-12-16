@@ -3,8 +3,6 @@ require "test_helper"
 # Accepting a lesson the coach sent, in the app (piece A7, server part): the same services as hicoach.app's
 # /l/CODE. Sat 12 Dec 2026, 8:45 am. Daniel sent Lisa a lesson for her daughter Chloe on Wed 16 Dec at 8:00 am.
 class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
-  include ExampleMatching
-
   def coach = coach_profiles(:daniel)
 
   setup do
@@ -40,6 +38,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
   end
 
   test "Lisa accepts Chloe's lesson: it is booked, Daniel is told, Lisa is a parent, and the screen reads booked" do
+    users(:lisa).update!(roles: [])
     post path("accept"), headers: auth(:lisa)
     assert_response :ok
     body = response.parsed_body
@@ -47,7 +46,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     assert_equal [ "confirmed", "Your lesson is booked" ], body["lesson_link"].values_at("state", "title")
     assert_nil body["lesson_link"]["accept"]
     assert_equal "confirmed", lesson.status
-    assert_includes users(:lisa).reload.roles, "parent"
+    assert_equal [ "parent" ], users(:lisa).reload.roles
     assert_equal 1, Notification.where(user: users(:daniel), kind: "link_confirmed").count
   end
 
@@ -95,12 +94,13 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
 
   test "a new student's own name is offered as typed, and the account becomes a student" do
     @link = make_link(student: { new: true })
+    users(:lisa).update!(roles: [])
     assert_equal [ "Your name", "Lisa Moh" ], accept_screen.dig("accept", "name").values_at("label", "value")
     assert_nil response.parsed_body.dig("accept", "birth_year")
     post path("accept"), params: { learner_name: "Lisa Moh" }, headers: auth(:lisa)
     assert_response :ok
     assert_equal "Lisa Moh", lesson.learner.name
-    assert_includes users(:lisa).reload.roles, "student"
+    assert_equal [ "student" ], users(:lisa).reload.roles
   end
 
   test "Lisa's credit pays first: nothing is held on her card, and the credit is used" do
@@ -170,7 +170,8 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     give_card(users(:lisa))
     with_payments do
       UnpaidCharge.stub(:owing_by?, true) do
-        assert_equal "Pay for it", accept_screen.dig("accept", "blocked", "button")
+        assert_equal [ "A lesson you've had isn't paid for yet. Pay for it before you book another.", "Pay for it" ],
+                     accept_screen.dig("accept", "blocked").values_at("line", "button")
         post path("accept"), headers: auth(:lisa)
       end
       assert_equal [ 409, "payment_owed" ], [ response.status, error["code"] ]
@@ -229,6 +230,18 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     assert_equal "link_closed", error["code"]
   end
 
+  test "place search that stops before the pick refuses it, and the place stays unset" do
+    @link = make_link(starts_at: "2026-12-17T08:00:00+08:00", place_chosen_by: "student", location_name: "")
+    with_places do |fake|
+      get "/api/v1/places", params: { q: "kallang tennis", session: "s1" }, headers: auth(:lisa)
+      ticket = response.parsed_body["suggestions"].first["ticket"]
+      fake.down = true
+      post path("place"), params: { ticket: ticket, session: "s1" }, headers: auth(:lisa)
+    end
+    assert_equal [ 409, "places_unavailable" ], [ response.status, error["code"] ]
+    assert_nil lesson.place_id
+  end
+
   test "a place can't be picked for a link whose place Daniel chose" do
     post path("place"), params: { ticket: "x" }, headers: auth(:lisa)
     assert_response :conflict
@@ -249,10 +262,16 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
 
   test "a time taken meanwhile closes the link as taken, and the coach is told" do
     create_confirmed(learner: :marcus, starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
+    users(:lisa).update!(roles: [])
     post path("accept"), headers: auth(:lisa)
     assert_response :ok
     assert_equal [ "taken", "This time has been taken" ], response.parsed_body["lesson_link"].values_at("state", "title")
     assert_equal "Someone else booked this time before it was confirmed. Pick a new time on Daniel's booking page.", response.parsed_body["notice"]
+    assert_equal 1, Notification.where(kind: "link_taken").count
+    assert_empty users(:lisa).reload.roles
+
+    post path("accept"), headers: auth(:lisa)
+    assert_equal [ 409, "link_closed" ], [ response.status, error["code"] ]
     assert_equal 1, Notification.where(kind: "link_taken").count
   end
 
@@ -273,6 +292,17 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     assert_equal [ 409, "link_own" ], [ response.status, error["code"] ]
     assert_equal "waiting_for_student", lesson.status
     assert_equal 0, Notification.where(kind: "link_confirmed").count
+  end
+
+  test "once Lisa has accepted, anyone else who sends it is told the link has closed and sees nothing of the lesson" do
+    post path("accept"), headers: auth(:lisa)
+    assert_response :ok
+    [ :marcus, :daniel ].each do |other|
+      post path("accept"), headers: auth(other)
+      assert_response :conflict
+      assert_equal({ "error" => { "code" => "link_closed", "message" => Copy.refusal("link_closed") } }, response.parsed_body)
+    end
+    assert_equal 1, Notification.where(kind: "link_confirmed").count
   end
 
   test "an unknown code is not found, signed out is refused, and a link Daniel took back is closed" do
