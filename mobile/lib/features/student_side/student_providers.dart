@@ -10,6 +10,7 @@ import 'account_models.dart';
 import 'booking_models.dart';
 import 'find_coach_models.dart';
 import 'holiday_models.dart';
+import 'package_models.dart';
 import 'review_models.dart';
 import 'student_models.dart';
 
@@ -542,6 +543,34 @@ class ChildrenController extends AsyncNotifier<ChildrenScreen> {
     if (!ref.mounted) return notice;
     state = AsyncData(screen);
     ref.invalidate(studentAccountProvider);
+    return notice;
+  }
+}
+
+final studentPackagesProvider =
+    AsyncNotifierProvider.autoDispose<
+      StudentPackagesController,
+      StudentPackages
+    >(StudentPackagesController.new, retry: (_, _) => null);
+
+/// "Your packages". Switching a package's auto-renew answers with the API's
+/// notice and the whole screen, shown as it comes; Home is read again, as its
+/// coach card links here only while there is a switch. Throws the API's
+/// refusal, and the screen stays as it was.
+class StudentPackagesController extends AsyncNotifier<StudentPackages> {
+  @override
+  Future<StudentPackages> build() async => StudentPackages.fromJson(
+    await ref.watch(apiClientProvider).get('/api/v1/student/packages'),
+  );
+
+  /// Posts the package's `api_path`.
+  Future<String> send(String apiPath) async {
+    final json = await ref.read(apiClientProvider).post(apiPath);
+    final notice = jsonString(json, 'notice');
+    final screen = StudentPackages.fromJson(jsonMap(json, 'screen'));
+    if (!ref.mounted) return notice;
+    state = AsyncData(screen);
+    ref.invalidate(studentHomeProvider);
     return notice;
   }
 }

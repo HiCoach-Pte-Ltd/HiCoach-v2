@@ -65,6 +65,16 @@ module Packages
       end
     end
 
+    # What turning auto-renew on would take from the card at once, in cents: the package's price when its
+    # credit is used up (no request waiting for the coach holds the last of it) and it would renew as it is
+    # (why_not); else nil. The student is told before they turn it on (Student::App::PackagesScreen).
+    def price_now_cents
+      batch = @purchase.credit_batch
+      return if batch.nil? || batch.left_minutes.positive? || waiting_for_coach?(batch) || why_not
+
+      package.price_cents
+    end
+
     private
 
     def package = @purchase.package
