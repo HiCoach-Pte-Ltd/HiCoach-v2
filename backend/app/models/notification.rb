@@ -18,7 +18,7 @@ class Notification < ApplicationRecord
     student_weather_reported weather_report_accepted weather_report_declined
     no_show_reported no_show_withdrawn no_show_accepted no_show_declined rain_before_lesson
     lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added lesson_disagreement_decided
-    lesson_cancelled_account_off review_left
+    lesson_cancelled_account_off review_left lesson_booked_by_coach
   ].freeze
   CHANNELS = %w[in_app push email].freeze
   # The side of the app it is for, set by Notify.record (Push::Words#side); empty on older rows.

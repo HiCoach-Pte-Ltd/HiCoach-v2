@@ -59,6 +59,7 @@ class LinkCheck {
     required this.priceLine,
     required this.hourlyRateCents,
     required this.usualHourlyRateCents,
+    this.confirm,
   });
 
   /// Why the link can't be sent for this time (the API's sentence), or null.
@@ -75,6 +76,10 @@ class LinkCheck {
   /// The coach's rate for the sport, which the rate box starts with.
   final int usualHourlyRateCents;
 
+  /// What the API says about booking it as confirmed for the student picked;
+  /// null when it says nothing.
+  final ConfirmOffer? confirm;
+
   factory LinkCheck.fromJson(Map<String, dynamic> j) {
     final refusal = jsonOptMap(j, 'refusal');
     return LinkCheck(
@@ -84,6 +89,53 @@ class LinkCheck {
       priceLine: jsonString(j, 'price_line'),
       hourlyRateCents: jsonInt(j, 'hourly_rate_cents'),
       usualHourlyRateCents: jsonInt(j, 'usual_hourly_rate_cents'),
+      // Read only when sent, so a response from before it existed still loads.
+      confirm: j['confirm'] is Map<String, dynamic>
+          ? ConfirmOffer.fromJson(j['confirm'] as Map<String, dynamic>)
+          : null,
+    );
+  }
+}
+
+/// Booking a lesson as confirmed, paid with the student's credit, as the
+/// check words it (docs/requirements.md, "Lessons the coach confirms"). Every
+/// sentence is the API's.
+class ConfirmOffer {
+  const ConfirmOffer({
+    required this.allowed,
+    required this.line,
+    this.button,
+    this.question,
+    this.lines = const [],
+    this.heading,
+    this.priceNote,
+  });
+
+  /// False: [line] says why it goes out as a lesson link instead.
+  final bool allowed;
+  final String line;
+
+  /// The button's words, and the sheet that asks first: its question and
+  /// what it says. Sent only when [allowed].
+  final String? button;
+  final String? question;
+  final List<String> lines;
+
+  /// The form's heading and the note under its price, which then speak of
+  /// sending it and of booking it as confirmed. Sent only when [allowed].
+  final String? heading;
+  final String? priceNote;
+
+  factory ConfirmOffer.fromJson(Map<String, dynamic> j) {
+    final allowed = jsonBool(j, 'allowed');
+    return ConfirmOffer(
+      allowed: allowed,
+      line: jsonString(j, 'line'),
+      button: allowed ? jsonString(j, 'button') : null,
+      question: allowed ? jsonString(j, 'question') : null,
+      lines: allowed ? jsonStrings(j, 'lines') : const [],
+      heading: allowed ? jsonString(j, 'heading') : null,
+      priceNote: allowed ? jsonString(j, 'price_note') : null,
     );
   }
 }
