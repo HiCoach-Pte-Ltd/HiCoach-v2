@@ -117,6 +117,10 @@ Rails.application.routes.draw do
             post :auto_renew_on, action: :on
           end
         end
+        # A package the coach sent, by its link's code, and buying it (Api::V1::Student::PackageLinksController).
+        resources :package_links, only: :show, param: :code, format: false do
+          post :buy, on: :member
+        end
         # The Account tab, and "Your children" as on hicoach.app/account/children (Api::V1::Student::ChildrenController).
         resource :account, only: :show, format: false
         # "Your card" as on hicoach.app/account/card (Api::V1::Student::CardsController): the screen, what

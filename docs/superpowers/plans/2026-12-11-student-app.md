@@ -562,3 +562,11 @@ goes back to Joshua, with the website's page as the way out.
   `blocked` and the `card_needed` / `payment_owed` / `card_needs_approval` refusals give the sentence and a button to
   `web_url`; another 409 closes the sheet and reads the class again; a 422 or no connection stays in the sheet. Tests
   in `student_class_test.dart` (Joining group). Choices are in the spec under "The app's join sheet".
+- 16 Dec 2026: A7, buying a package the coach sent, the server. `GET /api/v1/student/package_links/:code` is
+  hicoach.app's /p/CODE page in its words (`Student::App::PackageLinkScreen` over `PackageLinks::Page`: rows with the
+  price, terms, the "Renew automatically" box, what paying does, the button, `blocked`); `POST .../buy {auto_renew}`
+  calls `Packages::Buy` unchanged, one at a time per link, and answers sent twice as the first time. `card_needed`,
+  `payment_owed` and `card_needs_approval` carry `web_url` (the card page, or the link with the bank's form open). A
+  stranger, the coach and Tom get 404, as hicoach.app gives them nothing of the package. Tests:
+  `package_link_buy_test.rb` (13) and `package_link_buy_locks_test.rb`. The app's screen (opening /p/CODE in the app,
+  the Buy sheet) is still to do.

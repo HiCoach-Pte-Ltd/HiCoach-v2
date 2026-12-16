@@ -1,0 +1,251 @@
+require "test_helper"
+
+# Buying a package the coach sent, in the app (piece A7, server part): the same service and sentences as hicoach.app's
+# /p/CODE. Sat 12 Dec 2026, 8:45 am. Daniel sends Lisa, who pays for Chloe, his 10 hours of tennis for S$955. Tom Lee
+# is Chloe's father; Marcus Tan is from another family.
+class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
+  def coach = coach_profiles(:daniel)
+  def lisa = users(:lisa)
+  def chloe = learners(:chloe)
+  def body = response.parsed_body
+  def error = body["error"].values_at("code", "message", "web_url")
+  def screen = body["package_link"] || body
+  def purchases = PackagePurchase.where(package_link: @link)
+  def credit(user = lisa) = CreditBatch.where(payer: user, coach_profile: coach)
+
+  def path(action = nil) = [ "/api/v1/student/package_links/#{@link.display_code}", action ].compact.join("/")
+  def card_page = "https://hicoach.app/account/card?return_to=/p/#{@link.display_code}"
+  def send_buy(params = {}, headers: auth(:lisa)) = post(path("buy"), params: params, headers: headers, as: :json)
+
+  def auth(name)
+    users(name).update!(password: "correct-horse") if users(name).encrypted_password.blank?
+    super
+  end
+
+  def tom
+    @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse").tap do |user|
+      ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), user, now: Time.current)
+    end
+  end
+
+  def tom_headers
+    post "/api/v1/sessions", params: { email: tom.email, password: "correct-horse" }, as: :json
+    bearer(response.parsed_body.fetch("token"))
+  end
+
+  setup do
+    travel_to t("2026-12-12 08:45")
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CoachStudent.create!(coach_profile: coach, payer: lisa, learner: chloe, joined_on: Date.new(2026, 9, 1))
+    @package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    @link = PackageLink.create!(coach_profile: coach, package: @package, payer: lisa, learner: chloe)
+  end
+
+  test "Lisa reads the package as hicoach.app's page writes it, with the box, what paying does and the button" do
+    give_card(lisa)
+    with_payments do
+      get path, headers: auth(:lisa)
+      assert_response :ok
+      assert_matches_example "student_package_link.json", body
+      assert_equal [ "open", "10 hours of tennis with Daniel Reyes", nil ], body.values_at("state", "title", "intro")
+      assert_equal [ [ "Package", "10 hours of tennis" ], [ "Price", "S$955 · S$95.50 an hour" ], [ "Use it by", "11 Dec 2027" ] ],
+                   body["rows"].map { _1.values_at("label", "value") }
+      assert_equal "It pays for your tennis lessons with Daniel, of any length, until it is used up. " \
+                   "Credit you haven't used by 11 Dec 2027 is lost, and it can't be refunded.", body["terms"]
+      buy = body["buy"]
+      assert_equal [ path("buy"), nil, "Pay S$955", "S$955 is taken from your card now.", "Paying with Visa ending 4242", card_page ],
+                   buy.values_at("api_path", "blocked", "button", "payment_line", "paying_with", "card_url")
+      assert_equal [ "Renew automatically", true ], buy["auto_renew"].values_at("label", "checked")
+      assert_match(/\AWhen your last hour is booked, we buy this package again at Daniel's price then\./, buy["auto_renew"]["hint"])
+      assert_equal [ "https://hicoach.app/p/#{@link.display_code}", "https://hicoach.app/chat/#{coach.slug}", nil ],
+                   body.values_at("web_url", "chat_url", "book_button")
+    end
+  end
+
+  test "Lisa buys with her saved card: taken once, the credit at once; sent again it answers the same and takes nothing more" do
+    give_card(lisa)
+    with_payments do |fake|
+      2.times do
+        send_buy
+        assert_response :ok
+        assert_equal "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027.", body["notice"]
+        assert_equal [ "bought", "Your package is bought", nil, "Book a lesson with Daniel" ],
+                     screen.values_at("state", "title", "buy", "book_button")
+      end
+      purchase = purchases.sole
+      assert_equal [ "paid", 95_500, true ], [ purchase.status, purchase.charged_cents, purchase.auto_renew ]
+      assert_equal [ [ purchase.intent_id, 95_500 ] ], fake.captured
+      assert_empty fake.held
+      assert_equal 600, credit.sole.minutes
+      assert_equal 1, Notification.where(user: coach.user, kind: "package_bought").count
+
+      get path, headers: auth(:lisa)
+      assert_equal "bought", body["state"]
+    end
+  end
+
+  test "with Renew automatically unchecked the package bought doesn't renew" do
+    give_card(lisa)
+    with_payments do
+      send_buy({ auto_renew: false })
+      assert_response :ok
+      assert_not purchases.sole.auto_renew
+    end
+  end
+
+  test "on a site with payments off Lisa gets the credit without paying, once" do
+    get path, headers: auth(:lisa)
+    assert_equal [ "Get this package", nil, nil, path("buy") ], body["buy"].values_at("button", "paying_with", "card_url", "api_path")
+    assert_match(/on this test site you get the credit without paying/, body["buy"]["payment_line"])
+    2.times do
+      send_buy
+      assert_response :ok
+      assert_equal "bought", screen["state"]
+    end
+    assert_equal [ 0 ], purchases.map(&:charged_cents)
+    assert_equal 600, credit.sole.minutes
+  end
+
+  test "without a card the screen says to add one, and buying is refused with hicoach.app's card page" do
+    with_payments do |fake|
+      get path, headers: auth(:lisa)
+      assert_equal({ "line" => "Packages are paid by card. Nothing is taken when you add it.", "button" => "Add a card to buy",
+                     "web_url" => card_page }, body["buy"]["blocked"])
+      assert_equal [ nil, nil ], body["buy"].values_at("paying_with", "card_url")
+      assert_nil body["buy"]["api_path"]
+
+      send_buy
+      assert_response :conflict
+      assert_equal [ "card_needed", "Add a card before you buy.", card_page ], error
+      assert_empty purchases
+      assert_empty fake.captured
+    end
+  end
+
+  test "someone with a lesson that isn't paid for pays for it first, on hicoach.app's card page" do
+    give_card(lisa)
+    old = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: old, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+    with_payments do |fake|
+      get path, headers: auth(:lisa)
+      assert_equal [ "A lesson you've had isn't paid for yet. Pay for it before you buy a package.", "Pay for it", card_page ],
+                   body["buy"]["blocked"].values_at("line", "button", "web_url")
+
+      send_buy
+      assert_response :conflict
+      assert_equal [ "payment_owed", Copy.refusal("package_owed"), card_page ], error
+      assert_empty purchases
+      assert_empty fake.captured
+    end
+  end
+
+  test "when the bank wants to approve it, nothing is taken and web_url opens hicoach.app's approval form with the box kept" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      send_buy({ auto_renew: false })
+      assert_response :conflict
+      assert_equal [ "card_needs_approval", "Your bank wants to approve this payment with you.",
+                     "https://hicoach.app/p/#{@link.display_code}?approve=1&auto_renew=0" ], error
+      assert_empty fake.captured
+      assert_equal [ "failed" ], purchases.map(&:status)
+      assert_empty credit
+
+      # That page, signed in on hicoach.app, opens with the bank's form and the box as it was.
+      lisa.update!(password: "correct-horse")
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse" }
+      get "/p/#{@link.display_code}?approve=1&auto_renew=0"
+      assert_select "#pay-start[data-auto-renew='0']", text: "Approve with your bank"
+      get "/p/#{@link.display_code}"
+      assert_select "#pay-start", count: 0
+    end
+  end
+
+  test "a declined card buys nothing and says so; its hold is let go" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.decline_with = "card_declined"
+      send_buy
+      assert_response :conflict
+      assert_equal [ "package_card_declined", Copy.refusal("package_card_declined"), nil ], error
+      purchase = purchases.sole
+      assert_equal [ "failed", [ purchase.intent_id ] ], [ purchase.status, fake.released ]
+      assert_empty fake.captured
+      assert_empty credit
+    end
+  end
+
+  test "a login HiCoach stopped from booking can't buy" do
+    BookingStop.create!(user: lisa, stopped_by: lisa, reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
+    get path, headers: auth(:lisa)
+    assert_equal({ "line" => Copy.refusal("account_stopped"), "button" => nil, "web_url" => nil }, body["buy"]["blocked"])
+    send_buy
+    assert_response :conflict
+    assert_equal [ "account_stopped", Copy.refusal("account_stopped"), nil ], error
+    assert_empty purchases
+  end
+
+  test "a closed link says so and can't be bought" do
+    @package.update!(status: "paused")
+    get path, headers: auth(:lisa)
+    assert_response :ok
+    assert_equal [ "closed", "This link has closed", "Ask Daniel for a new link if you'd like to buy a package.", [], nil, nil ],
+                 body.values_at("state", "title", "intro", "rows", "buy", "terms")
+    send_buy
+    assert_response :conflict
+    assert_equal [ "package_link_closed", Copy.refusal("package_link_closed"), nil ], error
+    assert_empty purchases
+  end
+
+  test "a stranger, the coach and Tom, Chloe's second parent, get not found; nothing is bought" do
+    give_card(users(:marcus))
+    give_card(tom)
+    with_payments do |fake|
+      [ auth(:marcus), auth(:daniel), tom_headers ].each do |headers|
+        get path, headers: headers
+        assert_response :not_found
+        send_buy({}, headers: headers)
+        assert_response :not_found
+        assert_equal "not_found", body.dig("error", "code")
+      end
+      get "/api/v1/student/package_links/AAAAA-BBBBB", headers: auth(:lisa)
+      assert_response :not_found
+      assert_empty purchases
+      assert_empty fake.captured
+    end
+    get path
+    assert_response :unauthorized
+  end
+
+  # Request limits count in the cache, and tests run with none: this gives the block a real one.
+  test "buying is limited to hicoach.app's 10 tries a minute for each login" do
+    @package.update!(status: "paused")
+    lisas = auth(:lisa)
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      10.times { send_buy({}, headers: lisas) }
+      assert_response :conflict
+      send_buy({}, headers: lisas)
+      assert_response :too_many_requests
+      assert_equal "slow_down", body.dig("error", "code")
+      get path, headers: lisas
+      assert_response :ok
+    end
+  end
+
+  test "a link for a new student is bought by whoever buys first; then it is not found for anyone else" do
+    @link.update!(payer: nil, learner: nil)
+    marcus = users(:marcus)
+    get path, headers: auth(:marcus)
+    assert_equal "open", body["state"]
+    send_buy({}, headers: auth(:marcus))
+    assert_response :ok
+    assert_equal 600, credit(marcus).sole.minutes
+
+    get path, headers: auth(:lisa)
+    assert_response :not_found
+    send_buy
+    assert_response :not_found
+    assert_empty credit
+  end
+end

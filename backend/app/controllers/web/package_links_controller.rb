@@ -21,8 +21,10 @@ module Web
     # GET /p/:code
     def show
       @page = PackageLinks::Page.new(@link, current_user, now: Time.current)
-      @approve = flash[:package_approve].present?
-      @auto_renew = flash[:package_auto_renew] != "0"
+      # The app opens ?approve=1&auto_renew=0 when the bank wants to approve the payment (web_url of
+      # Api::V1::Student::PackageLinksController#buy): it can't set this page's flash.
+      @approve = flash[:package_approve].present? || params[:approve] == "1"
+      @auto_renew = (flash[:package_auto_renew] || params[:auto_renew]) != "0"
     end
 
     # POST /p/:code/buy: the one click. The saved card pays, or on a site with payments off nothing does.
