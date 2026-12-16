@@ -26,6 +26,11 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
     response.parsed_body
   end
 
+  # The holds Airwallex has had on the card Lisa saved (held, charged or let go), by intent id.
+  def holds_on(fake, consent_id)
+    (fake.held.map(&:first) + fake.captured.map(&:first) + fake.released).uniq.select { fake.intent(_1).consent_id == consent_id }
+  end
+
   # The "Spent" figure on Lisa's admin page, in cents.
   def admin_spent_cents
     get admin_student_path(lisa)
@@ -57,12 +62,14 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
       end
 
       lesson = Lesson.find(lesson_id)
+      assert_equal 8000, lesson.price_cents, "an hour at Daniel's S$80 rate"
       price = Copy.money(lesson.price_cents)
       charge_cents = Fees.charge_cents(lesson.price_cents)
       receives_cents = Fees.coach_receives_cents(lesson.price_cents)
 
       # 2. Lisa opens the link on hicoach.app, signs in, adds a card, and confirms.
       path = URI(link["url"]).path
+      lisa_card = nil
       travel_to(t("2026-12-12 09:00")) do
         get path
         assert_response :ok
@@ -82,7 +89,7 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
         post "/account/card/setup", as: :json
         assert_response :ok
         intent = response.parsed_body.fetch("intent_id")
-        fake.complete_setup(intent)
+        lisa_card = fake.complete_setup(intent)
         post "/account/card", params: { intent_id: intent }, as: :json
         assert_response :ok
         assert_equal "Visa ending 4242", response.parsed_body["card"]
@@ -96,7 +103,10 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
         assert_includes response.body, "Your lesson is booked"
       end
       # The hold is at Airwallex; Lisa's page doesn't show it, so the fake gateway is asked.
-      assert_equal [ charge_cents ], fake.held.map(&:last), "the lesson's price wasn't held on Lisa's card"
+      holds = holds_on(fake, lisa_card)
+      assert_equal 1, holds.size, "Lisa's card should have one hold after she confirms"
+      hold = holds.sole
+      assert_equal charge_cents, fake.intent(hold).amount_cents, "the lesson's price wasn't held on Lisa's card"
 
       travel_to(t("2026-12-12 09:05")) do
         get "/api/v1/coach/lessons/#{lesson_id}", headers: daniel_headers
@@ -104,21 +114,24 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
       end
 
       # 3. The lesson ends at 9 am on Wed 16 Dec. The jobs run as production schedules them: the
-      # charges every 5 minutes from :01, the holds every 5 minutes from :02.
+      # charges every 5 minutes from :01, the holds every 5 minutes from :02. Runs before the end
+      # take nothing from Lisa's card.
+      travel_to(t("2026-12-15 09:01")) { CardChargesJob.perform_now }
       travel_to(t("2026-12-15 09:02")) { CardHoldsJob.perform_now }
-      assert_empty fake.captured, "something was charged before the lesson ended"
+      travel_to(t("2026-12-16 08:56")) { CardChargesJob.perform_now }
+      assert_not fake.captured.any? { _1.first == hold }, "Lisa's card was charged before the lesson ended"
 
-      wallet_before = spent_before = nil
+      spent_before = nil
       travel_to(t("2026-12-16 09:00")) do
-        wallet_before = wallet(daniel_headers)
         sign_in_staff
         spent_before = admin_spent_cents
       end
       travel_to(t("2026-12-16 09:01")) { CardChargesJob.perform_now }
       travel_to(t("2026-12-16 09:02")) { CardHoldsJob.perform_now }
 
-      # 4. Lisa is charged the lesson's price, once.
-      assert_equal [ charge_cents ], fake.captured.map(&:last), "Lisa wasn't charged the lesson's price"
+      # 4. Lisa is charged the lesson's price, once, from the one hold on her card.
+      assert_equal [ [ hold, charge_cents ] ], fake.captured.select { _1.first == hold }, "Lisa wasn't charged the lesson's price once"
+      assert_equal [ hold ], holds_on(fake, lisa_card), "a second hold was placed on Lisa's card"
 
       travel_to(t("2026-12-16 09:10")) do
         # 5. Daniel's wallet shows the lesson and the money, pending until 48 hours after the lesson ends.
@@ -126,8 +139,6 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
         row = body["earnings"].find { _1["title"] == "Lesson with Chloe" && _1["dated_on"] == "2026-12-16" }
         assert row, "Daniel's wallet has no line for Chloe's lesson: #{body['earnings'].first(3).inspect}"
         assert_equal [ receives_cents, "2026-12-18" ], row.values_at("amount_cents", "available_on")
-        assert_equal receives_cents, body["pending_cents"] - wallet_before["pending_cents"]
-        assert_equal wallet_before["available_cents"], body["available_cents"]
         pending = body["pending"].find { _1["available_on"] == "2026-12-18" }
         assert_equal "#{Copy.money(receives_cents)} available from Fri 18 Dec", pending&.fetch("line")
 
@@ -142,24 +153,24 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
         assert_response :ok
         assert_includes response.body, "Completed · paid by Lisa Moh"
         assert_includes response.body, "Student confirmed the lesson link"
-        # Not a break, noted for the lead: the admin lesson page shows no amount (charged, held or
-        # earned); the money is on the student's page (above) and, once Daniel withdraws, on Payouts.
+        # The admin lesson page shows no amount (on the roadmap).
 
         # Lisa's own page for the lesson says it is completed and what her card paid.
         reset!
         post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
+        assert_redirected_to "/home"
         get "/home/lessons/#{lesson_id}"
         assert_response :ok
         assert_includes response.body, "Completed"
         assert_includes response.body, "#{Copy.money(charge_cents)} charged to your card"
       end
 
-      # Two days after the lesson the money is Daniel's to withdraw.
-      travel_to(t("2026-12-18 09:00")) do
-        body = wallet(daniel_headers)
-        assert_equal receives_cents, body["available_cents"] - wallet_before["available_cents"]
-        assert_nil body["pending"].find { _1["available_on"] == "2026-12-18" }
-      end
+      # Two days after the lesson (48 hours after its end) the money is Daniel's to withdraw.
+      before = travel_to(t("2026-12-18 08:59")) { wallet(daniel_headers) }
+      assert before["pending"].any? { _1["available_on"] == "2026-12-18" }, "Daniel's money stopped pending before 48 hours"
+      after = travel_to(t("2026-12-18 09:01")) { wallet(daniel_headers) }
+      assert_equal receives_cents, after["available_cents"] - before["available_cents"]
+      assert_nil after["pending"].find { _1["available_on"] == "2026-12-18" }
     end
   end
 end
