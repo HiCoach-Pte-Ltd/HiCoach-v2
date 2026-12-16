@@ -29,8 +29,10 @@ module Payments
     end
 
     # The same for a student's place in a group class that has ended. payment is nil when the payer
-    # has no card left to try.
+    # has no card left to try. Nil when the place's money has been taken (another run charged it meanwhile).
     def self.record_class(place, payment, now:, reason: nil)
+      return nil if place.card_payments.exists?(status: "charged")
+
       reason ||= payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
       charge = UnpaidCharge.create_with(payer: place.payer, amount_cents: GroupClasses::Price.place_cents(place), reason: reason)
                            .find_or_create_by!(group_class_place: place)
