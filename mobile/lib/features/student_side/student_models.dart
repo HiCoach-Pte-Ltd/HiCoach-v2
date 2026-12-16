@@ -93,7 +93,15 @@ class StudentHome {
       waitingForYou = jsonList(j, 'waiting_for_you', AgendaCard.fromJson),
       waitingForCoach = jsonList(j, 'waiting_for_coach', AgendaCard.fromJson),
       coaches = jsonList(j, 'coaches', StudentCoach.fromJson),
-      unreadMessages = jsonInt(j, 'unread_messages');
+      unreadMessages = jsonInt(j, 'unread_messages'),
+      findCoach = switch (jsonOptMap(j, 'find_coach')) {
+        final f? => (
+          title: jsonString(f, 'title'),
+          line: jsonString(f, 'line'),
+          button: jsonString(f, 'button'),
+        ),
+        null => null,
+      };
 
   /// "Sat 12 Dec".
   final String today;
@@ -104,6 +112,10 @@ class StudentHome {
 
   /// The number on the Messages tab.
   final int unreadMessages;
+
+  /// "No lessons yet" and its "Find a coach" button, for someone with no
+  /// coach at all (the server's `Student::HasCoach`); null otherwise.
+  final ({String title, String line, String button})? findCoach;
 
   /// Nothing booked or asked for, and no coach.
   bool get isNew =>

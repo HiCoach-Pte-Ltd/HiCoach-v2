@@ -49,6 +49,8 @@ Rails.application.routes.draw do
       namespace :student do
         resource :profile, only: :create, format: false
         resource :home, only: :show, format: false
+        # Find a coach, as hicoach.app/explore (Api::V1::Student::ExploreController).
+        resource :explore, only: :show, format: false, controller: "explore"
         resources :lessons, only: %i[index show], format: false do
           get :history, on: :collection
           # Changing a lesson (Api::V1::Student::LessonChangesController).

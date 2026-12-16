@@ -223,6 +223,13 @@ class StudentAccountScreen extends ConsumerWidget {
                 const SizedBox(height: HiCoachShape.space16),
                 HcList(
                   children: [
+                    // For everyone with a student side, coach or none.
+                    _Row(
+                      key: const ValueKey('account-find-coach'),
+                      icon: Symbols.person_search_rounded,
+                      name: 'Find a coach',
+                      onTap: () => context.push(Routes.studentFind),
+                    ),
                     _Row(
                       key: const ValueKey('account-notifications'),
                       icon: Symbols.notifications_rounded,
