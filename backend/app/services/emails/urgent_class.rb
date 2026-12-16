@@ -5,8 +5,7 @@ module Emails
                class_place_open class_month_unpaid class_month_lost].freeze
 
     # The place it is about, or the month of a weekly class (ClassMonth); or the place in line, for
-    # someone the waiting list passed over, or who has every week from now on but none of the weeks made
-    # so far. Each names who learns and pays.
+    # someone the waiting list passed over or told of a place. Each names who learns and pays.
     def self.place(notification)
       data = notification.data
       return ClassMonth.find_by(id: data["class_month_id"]) if data["class_month_id"]
