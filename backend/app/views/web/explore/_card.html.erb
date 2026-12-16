@@ -1,0 +1,33 @@
+<%# A coach on Find a coach (Explore::Search::Card): the photo, the name, the badge, the rating, the sports with
+    their rates, the distance from the area picked and the tags, then the heart. The whole card opens the coach's
+    booking page; the link itself is the name, so a screen reader hears each coach by name. The heart sits above
+    the card's link. Locals: favourite_ids (the coaches the signed-in login has a heart on), own_coach_id (the
+    signed-in coach's own card, which has no heart), return_to (this page
+    with its filters, where the heart comes back to), anchor (the list's cards carry the id the heart comes back
+    to; "Your favourites" doesn't, so each id is on the page once). %>
+<li class="web-explore-card"<% if anchor %> id="coach-<%= card.slug %>"<% end %>>
+  <%= render "web/shared/avatar", photo: card.photo_link, name: card.name %>
+  <div class="web-explore-card-words">
+    <h3 class="web-explore-name"><a class="web-explore-link" href="/<%= card.slug %>"><%= card.name %></a></h3>
+    <% if card.verified %>
+      <p class="web-explore-verified"><span class="web-explore-seal"><%= icon(:check) %></span><span aria-hidden="true"><%= Explore::Search::VERIFIED %></span><span class="web-sr"><%= Explore::Search::VERIFIED_SPOKEN %></span></p>
+    <% end %>
+    <%= render "web/shared/rating", rating: card.rating %>
+    <% card.sport_lines.each do |line| %>
+      <p class="web-explore-line"><%= line %></p>
+    <% end %>
+    <% if card.distance_line %>
+      <p class="web-explore-distance"><%= icon(:place) %><span><%= card.distance_line %></span></p>
+    <% end %>
+    <% if card.tags.any? %>
+      <ul class="web-explore-tags" aria-label="Tags">
+        <% card.tags.each do |tag| %>
+          <li><%= tag[:label] %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </div>
+  <% unless card.coach_id == own_coach_id %>
+    <%= render "web/shared/heart", slug: card.slug, name: card.name, on: favourite_ids.include?(card.coach_id), return_to: return_to %>
+  <% end %>
+</li>

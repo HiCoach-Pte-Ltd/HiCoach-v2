@@ -3,13 +3,16 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/calendar/phone_calendar.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
 import 'package:hi_coach/features/student_side/booking_models.dart';
 import 'package:hi_coach/features/student_side/calendar_offer_card.dart';
+import 'package:hi_coach/features/student_side/coach_video_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/fake_phone_calendar.dart';
@@ -183,6 +186,38 @@ class _FakeSharing implements Sharing {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+/// A player that never reaches the bucket: it opens at once as a 16:9 video,
+/// or fails as a run-out link does.
+class _FakeVideo extends VideoPlayerController {
+  _FakeVideo(super.url, {this.fails = false}) : super.networkUrl();
+
+  final bool fails;
+
+  /// Off: play() is refused as a browser refuses one made outside a tap,
+  /// which video_player turns into an error after the load.
+  bool tapped = true;
+
+  @override
+  Future<void> initialize() async {
+    if (fails) throw Exception('403 from the bucket');
+    value = value.copyWith(
+      isInitialized: true,
+      duration: const Duration(seconds: 30),
+      size: const Size(1280, 720),
+    );
+  }
+
+  @override
+  Future<void> play() async => value = tapped
+      ? value.copyWith(isPlaying: true)
+      : const VideoPlayerValue.erroneous(
+          "NotAllowedError: The request is not allowed by the user agent.",
+        );
+
+  @override
+  Future<void> pause() async => value = value.copyWith(isPlaying: false);
+}
+
 /// Lisa's phone, signed in. [reply] answers first; the examples the rest.
 /// A request [wait] gives a future for answers once it completes.
 TestApp _app({
@@ -193,11 +228,13 @@ TestApp _app({
   Future<void>? Function(RequestOptions)? wait,
   PhoneCalendar? iphone,
   bool web = false,
+  VideoPlayerController Function(Uri)? video,
 }) => TestApp(
   token: 'tok',
   web: web,
   overrides: [
     if (sharing != null) sharingProvider.overrideWithValue(sharing),
+    if (video != null) coachVideoPlayerProvider.overrideWithValue(video),
     if (iphone != null) phoneCalendarProvider.overrideWithValue(iphone),
   ],
   reply: (o) async {
@@ -877,6 +914,23 @@ void main() {
       expect(find.text('test message for place_pick'), findsOneWidget);
     });
 
+    testPhone('a court typed before a place is refused at the place row', (
+      t,
+    ) async {
+      await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(422, 'detail_needs_place')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('Where?'), findsOneWidget);
+      expect(find.text('test message for detail_needs_place'), findsOneWidget);
+    });
+
     testPhone('no card: the message, and hicoach.app\'s card page opens', (
       t,
     ) async {
@@ -1243,6 +1297,217 @@ void main() {
       await _tapText(t, 'Try again');
       expect(find.text(_free), findsOneWidget);
       expect(_nextOn(t), isTrue);
+    });
+  });
+
+  group("The coach's badge, tags and video", () {
+    const badge = 'Verified Coach';
+    const line = 'HiCoach has checked this coach.';
+    const watch = "Watch Daniel's video";
+
+    Map<String, dynamic> coach(Map<String, dynamic> changes) {
+      final screen = _screen();
+      return {
+        ...screen,
+        'coach': {...screen['coach'] as Map<String, dynamic>, ...changes},
+      };
+    }
+
+    const without = {
+      'video_url': null,
+      'video_label': null,
+      'verified': false,
+      'badge': null,
+      'tags': <String>[],
+    };
+
+    test('the model reads them, and copes with a server without them', () {
+      final full = BookingScreen.fromJson(_screen());
+      expect(full.coachBadge?.label, badge);
+      expect(full.coachBadge?.spoken, 'Verified coach');
+      expect(full.coachBadge?.line, line);
+      expect(full.coachTags, ['Balls Provided', 'Kid-Friendly']);
+      expect(full.coachVideo?.label, watch);
+      expect(full.coachVideo?.url, startsWith('https://storage.googleapis'));
+
+      final none = BookingScreen.fromJson(coach(without));
+      expect(none.coachBadge, isNull);
+      expect(none.coachTags, isEmpty);
+      expect(none.coachVideo, isNull);
+
+      final older = _screen();
+      (older['coach'] as Map).removeWhere((k, _) => without.containsKey(k));
+      final old = BookingScreen.fromJson(older);
+      expect(old.coachBadge, isNull);
+      expect(old.coachTags, isEmpty);
+      expect(old.coachVideo, isNull);
+    });
+
+    testPhone('under the price: the badge, its line on a tap, the tags and '
+        'the video button', (t) async {
+      await _book(t, _app());
+      expect(find.text('Tennis · S\$80 an hour'), findsOneWidget);
+      expect(find.text(badge), findsOneWidget);
+      expect(find.text('Balls Provided'), findsOneWidget);
+      expect(find.text('Kid-Friendly'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, watch), findsOneWidget);
+      // In that order, as on hicoach.app.
+      final price = t.getTopLeft(find.text('Tennis · S\$80 an hour')).dy;
+      final seal = t.getTopLeft(find.text(badge)).dy;
+      final tags = t.getTopLeft(find.text('Balls Provided')).dy;
+      expect(price < seal && seal < tags, isTrue);
+
+      expect(find.text(line), findsNothing);
+      await _tapText(t, badge);
+      expect(find.text(line), findsOneWidget);
+      await _tapText(t, badge);
+      expect(find.text(line), findsNothing);
+    });
+
+    testPhone('a screen reader hears the badge with its line, as a 44px '
+        'button', (t) async {
+      final semantics = t.ensureSemantics();
+      await _book(t, _app());
+      final button = find.widgetWithText(TextButton, badge);
+      expect(t.getSize(button).height, greaterThanOrEqualTo(44));
+      final data = t.getSemantics(button).getSemanticsData();
+      expect(data.label, 'Verified coach. $line');
+      expect(data.flagsCollection.isButton, isTrue);
+      final video = find.widgetWithText(OutlinedButton, watch);
+      expect(t.getSize(video).height, greaterThanOrEqualTo(48));
+      expect(t.getSemantics(video).getSemanticsData().label, contains(watch));
+      semantics.dispose();
+    });
+
+    testPhone('a coach without them shows none of them', (t) async {
+      await _book(t, _app(screen: coach(without)));
+      expect(find.text('Book Daniel Reyes'), findsOneWidget);
+      expect(find.text(badge), findsNothing);
+      expect(find.text('Balls Provided'), findsNothing);
+      expect(find.text(watch), findsNothing);
+    });
+
+    testPhone('nothing of the video loads until its button is pressed; then '
+        'it plays, pauses and goes back', (t) async {
+      final made = <_FakeVideo>[];
+      await _book(
+        t,
+        _app(
+          video: (url) {
+            final video = _FakeVideo(url);
+            made.add(video);
+            return video;
+          },
+        ),
+      );
+      expect(made, isEmpty);
+      await _tap(t, find.widgetWithText(OutlinedButton, watch));
+      expect(made.single.dataSource, startsWith('https://storage.googleapis'));
+      expect(made.single.value.isInitialized, isTrue);
+      expect(made.single.value.isPlaying, isTrue);
+
+      await _tap(t, find.byTooltip('Pause'));
+      expect(made.single.value.isPlaying, isFalse);
+      await _tap(t, find.byTooltip('Play'));
+      expect(made.single.value.isPlaying, isTrue);
+
+      await _tap(t, find.byTooltip('Back'));
+      expect(find.text('Book Daniel Reyes'), findsOneWidget);
+      expect(made, hasLength(1));
+    });
+
+    testPhone('in the browser it opens paused on Play: a play() the browser '
+        'refuses after the load is never made', (t) async {
+      final made = <_FakeVideo>[];
+      await _book(
+        t,
+        _app(
+          web: true,
+          video: (url) {
+            final video = _FakeVideo(url)..tapped = false;
+            made.add(video);
+            return video;
+          },
+        ),
+      );
+      await _tap(t, find.widgetWithText(OutlinedButton, watch));
+      expect(made.single.value.isInitialized, isTrue);
+      expect(find.text(coachVideoFailed), findsNothing);
+      expect(find.byTooltip('Play'), findsOneWidget);
+      made.single.tapped = true;
+      await _tap(t, find.byTooltip('Play'));
+      expect(made.single.value.isPlaying, isTrue);
+      expect(find.byTooltip('Pause'), findsOneWidget);
+    });
+
+    testPhone('buttons on Ink ring Emerald 400 on focus', (t) async {
+      await _book(t, _app(video: (url) => _FakeVideo(url)));
+      final c = HiCoachColors.brand;
+      BorderSide? focused(ButtonStyle? style) =>
+          style?.side?.resolve({WidgetState.focused});
+      final band = t.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, watch),
+      );
+      expect(focused(band.style)?.color, c.emerald400);
+      expect(band.style?.side?.resolve({})?.color, c.line);
+      final seal = t.widget<TextButton>(find.widgetWithText(TextButton, badge));
+      expect(focused(seal.style)?.color, c.emerald400);
+      await _tap(t, find.widgetWithText(OutlinedButton, watch));
+      for (final tip in ['Back', 'Pause']) {
+        final button = t.widget<IconButton>(
+          find.ancestor(
+            of: find.byTooltip(tip),
+            matching: find.byType(IconButton),
+          ),
+        );
+        expect(focused(button.style)?.color, c.emerald400, reason: tip);
+      }
+    });
+
+    testPhone("a video that doesn't load says so, with the way back", (
+      t,
+    ) async {
+      await _book(t, _app(video: (url) => _FakeVideo(url, fails: true)));
+      await _tap(t, find.widgetWithText(OutlinedButton, watch));
+      expect(find.text(coachVideoFailed), findsOneWidget);
+      expect(find.byTooltip('Pause'), findsNothing);
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Back'));
+      expect(find.text('Book Daniel Reyes'), findsOneWidget);
+    });
+
+    testWidgets('they fit a small phone at 2x text', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = _app(
+        video: (url) => _FakeVideo(url, fails: true),
+        screen: coach({
+          'tags': [
+            'Balls Provided',
+            'Kid-Friendly',
+            'Trial Class',
+            'Group Lessons',
+            'Court Provided',
+            'Court Booking Required',
+          ],
+        }),
+      );
+      await app.pump(t);
+      await t.scrollUntilVisible(
+        find.widgetWithText(FilledButton, 'Book'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await _tap(t, find.widgetWithText(FilledButton, 'Book'));
+      await _tapText(t, badge);
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('Court Booking Required'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await _tap(t, find.widgetWithText(OutlinedButton, watch));
+      expect(find.text(coachVideoFailed), findsOneWidget);
+      expect(t.takeException(), isNull);
     });
   });
 

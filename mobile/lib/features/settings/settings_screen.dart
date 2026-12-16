@@ -41,6 +41,8 @@ class SettingsScreen extends ConsumerWidget {
         : null;
     // "DBS / POSB account ending 4321" once the coach has added one.
     final bankLine = ref.watch(bankAccountProvider).value?.currentLine;
+    // "4.8 (12 reviews)", once the settings have loaded.
+    final ratingLine = ref.watch(settingsProvider).value?.ratingLine;
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -170,6 +172,13 @@ class SettingsScreen extends ConsumerWidget {
                         sub: 'Share it with students',
                         onTap: () => context.push(Routes.inviteFrom(0)),
                       ),
+                      HcListRow(
+                        key: const ValueKey('settings-reviews'),
+                        icon: Symbols.star_rounded,
+                        title: 'Reviews',
+                        sub: ratingLine,
+                        onTap: () => context.push(Routes.settingsReviews),
+                      ),
                     ],
                   ),
                   const SizedBox(height: HiCoachShape.space24),
@@ -250,7 +259,7 @@ class _Rules extends ConsumerWidget {
                 vertical: HiCoachShape.space24,
               ),
               child: Center(
-                child: CircularProgressIndicator(color: c.emerald500),
+                child: CircularProgressIndicator(color: c.emerald700),
               ),
             ),
         ],

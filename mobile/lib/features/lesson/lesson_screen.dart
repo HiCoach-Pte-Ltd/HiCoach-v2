@@ -102,7 +102,7 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
                       onRetry: () => ref.invalidate(lessonDetailsProvider(id)),
                     )
                   : Center(
-                      child: CircularProgressIndicator(color: c.emerald500),
+                      child: CircularProgressIndicator(color: c.emerald700),
                     ),
             ),
           ],

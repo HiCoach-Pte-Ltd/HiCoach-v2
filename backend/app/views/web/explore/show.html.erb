@@ -1,0 +1,96 @@
+<% content_for :title, "Find a coach · HiCoach" %>
+<% content_for :main_class, "web-main-explore" %>
+<%# Stimulus for the sport box and "Show more coaches" (app/javascript/explore.js), without Turbo. A browser
+    without import maps gets the plain form and link. %>
+<% content_for :head do %>
+  <%= javascript_inline_importmap_tag %>
+  <%= javascript_import_module_tag "explore" %>
+<% end %>
+
+<%# Find a coach (spec, "Find a coach, 14 Dec 2026"): the filters, then the coaches as cards. On a phone one
+    column; on a computer the filters at the left of the cards. Every line of a card is Explore::Search's. %>
+<div class="web-explore">
+  <div class="web-explore-intro">
+    <h1 class="web-page-title"><%= Explore::Words::TITLE %></h1>
+    <p class="web-page-sub"><%= Explore::Words::LINE %></p>
+  </div>
+
+  <form class="web-box web-explore-filters" action="/explore" method="get" role="search" aria-label="Find a coach"
+        data-controller="explore-filters" data-action="submit->explore-filters#send">
+    <fieldset class="web-explore-group" data-action="change->explore-filters#picked">
+      <legend class="web-label" id="explore-sport"><%= Explore::Words::SPORT %></legend>
+      <input type="search" class="web-explore-search" placeholder="Type a sport" autocomplete="off" hidden
+             aria-labelledby="explore-sport" aria-describedby="explore-sport-status" data-explore-filters-target="search"
+             data-action="input->explore-filters#narrow keydown.enter->explore-filters#enter">
+      <p class="web-hint" id="explore-sport-status" role="status" data-explore-filters-target="status"
+         data-none="No sport matches that. Clear the box to see every sport."></p>
+      <div class="web-slots">
+        <label class="web-slot" data-explore-filters-target="option" data-name="">
+          <input type="radio" name="sport" value=""<%= " checked" unless @sport %>> <span><%= Explore::Words::ANY_SPORT %></span>
+        </label>
+        <% @sports.each do |sport| %>
+          <label class="web-slot" data-explore-filters-target="option" data-name="<%= sport.name.downcase %>">
+            <input type="radio" name="sport" value="<%= sport.key %>"<%= " checked" if sport == @sport %>> <span><%= sport.name %></span>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+
+    <%# The tags once a sport is picked (spec, "Student web app"). %>
+    <fieldset class="web-explore-group" data-explore-filters-target="tags" aria-describedby="explore-tags-hint"<%= " hidden disabled" unless @sport %>>
+      <legend class="web-label"><%= Explore::Words::TAGS %></legend>
+      <p class="web-hint" id="explore-tags-hint"><%= Explore::Words::TAGS_HINT %></p>
+      <div class="web-slots">
+        <% CoachProfile::TAGS.each do |key, label| %>
+          <label class="web-slot">
+            <input type="checkbox" name="tags" value="<%= key %>"<%= " checked" if @tags.include?(key) %>> <span><%= label %></span>
+          </label>
+        <% end %>
+      </div>
+    </fieldset>
+
+    <div class="web-field">
+      <label class="web-label" for="explore-area"><%= Explore::Words::AREA %></label>
+      <select id="explore-area" name="area" aria-describedby="explore-area-hint">
+        <option value=""><%= Explore::Words::ANYWHERE %></option>
+        <% Explore::Areas::LIST.each do |area| %>
+          <option value="<%= area.key %>"<%= " selected" if area == @area %>><%= area.name %></option>
+        <% end %>
+      </select>
+      <p class="web-hint" id="explore-area-hint"><%= Explore::Words::AREA_HINT %></p>
+    </div>
+
+    <button type="submit" class="web-button">Show coaches</button>
+  </form>
+
+  <section class="web-explore-results" aria-labelledby="explore-coaches" data-controller="more-coaches">
+    <%# The signed-in login's favourites first (Favourites::For), for nobody else and only when there are any.
+        A favourite is also in the list under it, where the order puts them. %>
+    <% if @favourites.any? %>
+      <h2 class="web-section-label" id="explore-favourites"><%= Favourites::SECTION %></h2>
+      <ul class="web-explore-cards web-explore-favourites" aria-labelledby="explore-favourites">
+        <%= render partial: "card", collection: @favourites, locals: { favourite_ids: @favourite_ids, own_coach_id: @own_coach_id, return_to: @return_to, anchor: false } %>
+      </ul>
+    <% end %>
+    <h2 class="web-section-label" id="explore-coaches"><%= Explore::Words::COACHES %></h2>
+    <% if @result.cards.any? %>
+      <ul class="web-explore-cards" data-more-coaches-target="list">
+        <%= render partial: "card", collection: @result.cards, locals: { favourite_ids: @favourite_ids, own_coach_id: @own_coach_id, return_to: @return_to, anchor: true } %>
+      </ul>
+      <% if @more_path %>
+        <a class="web-button web-button-secondary web-explore-more" href="<%= @more_path %>" data-loading="Loading coaches…"
+           data-more-coaches-target="more" data-action="more-coaches#load"><%= Explore::Words::MORE %></a>
+      <% end %>
+      <p class="web-sr" role="status" data-more-coaches-target="status" data-shown="More coaches shown."></p>
+    <% elsif @tags.any? %>
+      <div class="web-empty web-explore-none">
+        <p class="web-empty-text"><%= Explore::Words::NO_MATCH %></p>
+        <a class="web-button" href="<%= explore_path(tags: []) %>"><%= Explore::Words::CLEAR_TAGS %></a>
+      </div>
+    <% else %>
+      <div class="web-empty web-explore-none">
+        <p class="web-empty-text"><%= Explore::Words::NONE_YET %></p>
+      </div>
+    <% end %>
+  </section>
+</div>

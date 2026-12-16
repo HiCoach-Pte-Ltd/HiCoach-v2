@@ -2,7 +2,8 @@ module Coach
   # The coach's booking page address (spec, "Link addresses"): hicoach.app/ plus a readable name the
   # coach can change. The old address keeps forwarding to the new one and is never given to another
   # coach (spec, 7 Dec 2026). Rules (plan ruling, 7 Dec 2026): 3 to 30 lowercase letters, digits and
-  # single hyphens, starting and ending with a letter or digit, and not one of the site's own words.
+  # single hyphens, starting and ending with a letter or digit, and not one of the site's own words (this
+  # list, the website's pages and the app's own top-level routes; a test keeps all three and the phone app's copy in step).
   class BookingPage
     LENGTH = (3..30)
     RESERVED = %w[
@@ -10,6 +11,7 @@ module Coach
       book booking bookings lesson lessons package packages invite student students parent parents assets rails
       cable web www app hicoach support contact pay payments wallet settings account chat card cards home
       unread messages
+      get investors roadmap g auth calendar emails webhooks
     ].freeze
 
     def initialize(coach_profile)

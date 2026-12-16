@@ -41,6 +41,17 @@ module Student
     def reply_time_line = Chat::ResponseTime.new(@coach).line
     def message_label = "Message #{coach_first_name}"
 
+    # The heart (Favourites; slice 11, piece 7): whether the signed-in login keeps this coach in "Your
+    # favourites", and whether the page shows the heart: for anyone but the coach, while the coach can be
+    # added, or to take away one already kept.
+    def favourite?
+      return @favourite if defined?(@favourite)
+
+      @favourite = @user.present? && Favourite.exists?(user_id: @user.id, coach_profile_id: @coach.id)
+    end
+
+    def heart? = @coach.user_id != @user&.id && (favourite? || Favourites.addable?(@coach, @user))
+
     # The heading in the band, as the app's booking screen has it; the coach's own page keeps the name.
     def heading = state == :own ? coach_name : "Book #{coach_name}"
     # The way back for someone signed in: the Home tab, where the coach's card has "Book".
@@ -80,6 +91,40 @@ module Student
 
     # "Tennis · S$80 an hour" for each sport the coach has a rate for.
     def price_lines = sports.map { |_, label| label }
+
+    # The verified badge's words, from the Find a coach card (Explore::Search), and the line that tapping,
+    # hovering or a screen reader gives (plan, gap choice 9; Recommended, its wording for Joshua to confirm).
+    Badge = Data.define(:label, :spoken, :line)
+    BADGE_LINE = "HiCoach has checked this coach.".freeze
+
+    def verified? = @coach.verified?
+
+    # nil unless HiCoach staff gave the coach the badge.
+    def badge
+      Badge.new(label: Explore::Search::VERIFIED, spoken: Explore::Search::VERIFIED_SPOKEN, line: BADGE_LINE) if verified?
+    end
+
+    # The coach's rating (Reviews::Rating) under the heading, and the newest reviews that show at the foot of
+    # the page, with "Show all reviews" opening hicoach.app/daniel-reyes/reviews when there are more.
+    REVIEWS_HEADING = "Reviews".freeze
+    ALL_REVIEWS_LABEL = "Show all reviews".freeze
+
+    def rating = @rating ||= Reviews::Rating.for(@coach)
+    def reviews = @reviews ||= Reviews::Shown.list(@coach, now: @now, limit: Reviews::Shown::NEWEST)
+    def more_reviews? = rating.count > Reviews::Shown::NEWEST
+    def reviews_path = "#{path}/reviews"
+
+    # The coach's tags in CoachProfile::TAGS order ("Balls Provided", "Kid-Friendly"); [] without any.
+    def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
+
+    # The showcase video (spec, "Photo and showcase video"): a signed link that runs out after
+    # Coach::Media::READ_LINK, as the photo's does; nil without a video, or while no link can be signed.
+    def video_url = @coach.video_link
+    def video_label = "Watch #{coach_first_name}'s video"
+    # Said in place of the player when the file doesn't load: mostly a link run out by the time play is
+    # pressed (a page left open for hours), which the page read again replaces. The browser can't tell that
+    # apart from a file it can't play, so the line names neither.
+    def video_gone_line = "This video didn't load. Reload the page to try again."
 
     # [sport id, label] for the form, when there is more than one to choose from.
     def sports

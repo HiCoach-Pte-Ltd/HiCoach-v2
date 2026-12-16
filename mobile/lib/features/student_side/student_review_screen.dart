@@ -1,0 +1,415 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/widgets/avatar.dart';
+import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/ink_band.dart';
+import 'review_models.dart';
+import 'review_widgets.dart';
+import 'student_lesson_screen.dart' show StudentNotice;
+import 'student_page.dart';
+import 'student_providers.dart';
+
+/// Rating coach [slug] (slice 11, piece 6a), from "Rate Daniel" on a taught
+/// lesson or on the coach's card on Home: five stars and a few words, saved
+/// at once, changed in place or deleted with no question first, as on
+/// hicoach.app. Before a lesson is taught, the API's reason and "Book a
+/// lesson" stand in place of the form. Every word is the API's.
+class StudentReviewScreen extends ConsumerStatefulWidget {
+  const StudentReviewScreen({super.key, required this.slug});
+
+  final String slug;
+
+  @override
+  ConsumerState<StudentReviewScreen> createState() => _ReviewState();
+}
+
+class _ReviewState extends ConsumerState<StudentReviewScreen> {
+  /// The stars picked; null until one is.
+  int? _stars;
+  final _words = TextEditingController();
+
+  /// The form shows the review as last read once, then what is picked and
+  /// typed.
+  bool _filled = false;
+
+  /// A save or delete is on its way: the form is off until it lands, so a
+  /// double tap sends once.
+  bool _sending = false;
+  String? _notice;
+  String? _refusal;
+
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
+
+  void _fill(ReviewScreen screen) {
+    _stars = screen.review?.stars;
+    _words.text = screen.review?.words ?? '';
+  }
+
+  Future<void> _send(
+    Future<({String notice, bool gone})> Function(ReviewController) send,
+  ) async {
+    if (_sending) return;
+    final provider = reviewScreenProvider(widget.slug);
+    setState(() {
+      _sending = true;
+      _notice = null;
+      _refusal = null;
+    });
+    try {
+      final answer = await send(ref.read(provider.notifier));
+      if (!mounted) return;
+      // The coach's screens are gone: back, with the API's notice.
+      if (answer.gone) return _leave(answer.notice);
+      setState(() {
+        _notice = answer.notice;
+        if (ref.read(provider).value case final screen?) _fill(screen);
+      });
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      setState(() => _refusal = refusalMessage(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _save() => _send(
+    (c) async => (notice: await c.save(_stars, _words.text), gone: false),
+  );
+
+  Future<void> _delete() => _send((c) => c.delete());
+
+  void _leave(String notice) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(notice)));
+    context.canPop() ? context.pop() : context.go(Routes.studentHome);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = reviewScreenProvider(widget.slug);
+    final state = ref.watch(provider);
+    final screen = state.value;
+    if (screen != null && !_filled) {
+      _filled = true;
+      _fill(screen);
+    }
+    return StudentBandPage(
+      onRefresh: () => ref.refresh(provider.future),
+      band: ReviewBand(title: screen?.title, coach: screen?.coach),
+      children: screen == null
+          ? [
+              StudentNotLoaded(
+                state: state,
+                failed: state.error is ApiError
+                    ? refusalMessage(state.error!)
+                    : "Couldn't load your review.",
+                onRetry: () => ref.invalidate(provider),
+              ),
+            ]
+          : _body(screen),
+    );
+  }
+
+  List<Widget> _body(ReviewScreen screen) {
+    final c = context.colors;
+    final review = screen.review;
+    return [
+      if (_notice case final notice?) StudentNotice(notice),
+      if (screen.refusal case final refusal?) ...[
+        Text(refusal.line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+        OutlinedButton(
+          onPressed: () => context.push(Routes.studentBook(refusal.booking)),
+          child: Text(refusal.bookLabel),
+        ),
+      ] else ...[
+        if (review != null)
+          Text(
+            review.writtenLine,
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
+        Container(
+          padding: const EdgeInsets.all(HiCoachShape.space16),
+          decoration: BoxDecoration(
+            color: c.paper,
+            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: HiCoachShape.space16,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: HiCoachShape.space4,
+                children: [
+                  Text(
+                    screen.starsLegend,
+                    style: HiCoachText.label.copyWith(color: c.ink),
+                  ),
+                  // Out by the buttons' padding, so the first star lines up
+                  // with the words under it.
+                  Transform.translate(
+                    offset: const Offset(-HiCoachShape.space4, 0),
+                    child: Wrap(
+                      spacing: HiCoachShape.space4,
+                      children: [
+                        for (final choice in screen.starChoices)
+                          StarButton(
+                            spoken: choice.spoken,
+                            filled: (_stars ?? 0) >= choice.value,
+                            selected: _stars == choice.value,
+                            onPressed: _sending
+                                ? null
+                                : () => setState(() {
+                                    _stars = choice.value;
+                                    _refusal = null;
+                                  }),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: HiCoachShape.space4,
+                children: [
+                  HcTextField(
+                    label: screen.wordsLabel,
+                    controller: _words,
+                    enabled: !_sending,
+                    maxLength: screen.wordsMax,
+                    maxLines: 6,
+                    keyboardType: TextInputType.multiline,
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                  Text(
+                    screen.wordsHint,
+                    style: HiCoachText.caption.copyWith(color: c.grey),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (_refusal case final refusal?) StudentRefusal(refusal),
+        FilledButton(
+          onPressed: _sending ? null : _save,
+          child: Text(screen.saveLabel),
+        ),
+        // At once, with no question first, as on hicoach.app.
+        if (review != null)
+          OutlinedButton(
+            onPressed: _sending ? null : _delete,
+            style: dangerButtonStyle(c, ready: !_sending),
+            child: Text(screen.deleteLabel),
+          ),
+      ],
+    ];
+  }
+}
+
+/// One of the five stars: a 48px button a screen reader hears as "4 stars",
+/// selected when it is the one picked. The stars up to the one picked are
+/// filled in Emerald 700 and the rest outlined in Grey, as on hicoach.app, so
+/// the choice never rests on colour alone.
+class StarButton extends StatelessWidget {
+  const StarButton({
+    super.key,
+    required this.spoken,
+    required this.filled,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String spoken;
+  final bool filled;
+  final bool selected;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return MergeSemantics(
+      child: Semantics(
+        label: spoken,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        child: IconButton(
+          onPressed: onPressed,
+          style:
+              IconButton.styleFrom(
+                minimumSize: const Size.square(HiCoachShape.tapTarget),
+                fixedSize: const Size.square(HiCoachShape.tapTarget),
+                padding: EdgeInsets.zero,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(HiCoachShape.radiusMd),
+                  ),
+                ),
+                hoverColor: c.emerald50,
+                highlightColor: c.emerald100,
+              ).copyWith(
+                side: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.focused)
+                      ? BorderSide(color: c.emerald700, width: 2)
+                      : null,
+                ),
+              ),
+          icon: Icon(
+            Symbols.star_rounded,
+            fill: filled ? 1 : 0,
+            size: 36,
+            color: filled ? c.emerald700 : c.grey,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Every review of coach [slug] that shows (slice 11, piece 6a), from "Show
+/// all reviews" on their booking screen: the rating, then the reviews, the
+/// last changed first, 20 at a time with "Older reviews" for the next.
+class StudentReviewsScreen extends ConsumerStatefulWidget {
+  const StudentReviewsScreen({super.key, required this.slug});
+
+  final String slug;
+
+  @override
+  ConsumerState<StudentReviewsScreen> createState() => _ReviewsState();
+}
+
+class _ReviewsState extends ConsumerState<StudentReviewsScreen> {
+  bool _loadingMore = false;
+  String? _moreFailed;
+
+  Future<void> _more() async {
+    if (_loadingMore) return;
+    setState(() {
+      _loadingMore = true;
+      _moreFailed = null;
+    });
+    try {
+      await ref.read(coachReviewsProvider(widget.slug).notifier).showMore();
+    } on Object catch (e) {
+      if (mounted) setState(() => _moreFailed = refusalMessage(e));
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = coachReviewsProvider(widget.slug);
+    final state = ref.watch(provider);
+    final page = state.value;
+    return StudentBandPage(
+      onRefresh: () => ref.refresh(provider.future),
+      band: ReviewBand(title: page?.heading, coach: page?.coach),
+      children: page == null
+          ? [
+              StudentNotLoaded(
+                state: state,
+                failed: state.error is ApiError
+                    ? refusalMessage(state.error!)
+                    : "Couldn't load the reviews.",
+                onRetry: () => ref.invalidate(provider),
+              ),
+            ]
+          : [
+              RatingLine(page.rating),
+              for (final review in page.reviews) ReviewCard(review),
+              if (_moreFailed case final failed?) StudentRefusal(failed),
+              if (page.nextPage != null)
+                OutlinedButton(
+                  onPressed: _loadingMore ? null : _more,
+                  child: Text(page.olderLabel),
+                ),
+            ],
+    );
+  }
+}
+
+/// The dark top of both review screens: Back, then the coach's photo beside
+/// the heading and the coach's name, once the API has them.
+class ReviewBand extends StatelessWidget {
+  const ReviewBand({super.key, required this.title, required this.coach});
+
+  final String? title;
+  final ReviewCoach? coach;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final (title, coach) = (this.title, this.coach);
+    return HcInkBand(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        HiCoachShape.space12,
+        HiCoachShape.space20,
+        HiCoachShape.space20,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [
+          Transform.translate(
+            offset: const Offset(-HiCoachShape.space12, 0),
+            child: IconButton(
+              tooltip: 'Back',
+              onPressed: () => context.canPop()
+                  ? context.pop()
+                  : context.go(Routes.studentHome),
+              icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+            ),
+          ),
+          if ((title, coach) case (final title?, final coach?))
+            Row(
+              spacing: HiCoachShape.space12,
+              children: [
+                HcAvatar(
+                  name: coach.name,
+                  photoUrl: coach.photoUrl,
+                  onDark: true,
+                  size: 48,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          style: HiCoachText.title2.copyWith(color: c.paper),
+                        ),
+                      ),
+                      Text(
+                        coach.name,
+                        style: HiCoachText.label.copyWith(color: c.greyOnDark),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+}

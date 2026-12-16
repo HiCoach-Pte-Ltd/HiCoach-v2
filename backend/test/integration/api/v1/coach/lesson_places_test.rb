@@ -54,6 +54,13 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
   def newest(model) = model.where.not(id: @ids_before.fetch(model)).order(:created_at).last
   def newest_lesson = newest(Lesson)
 
+  test "NUL characters are taken out of the lesson's notes and title before they are saved" do
+    lesson = lessons(:chloe_today)
+    edit(lesson, title: "Serve\u0000s", note_for_student: "Bring\u0000 water", private_note: "Knee\u0000 strap")
+    assert_response :ok
+    assert_equal [ "Serves", "Bring water", "Knee strap" ], lesson.reload.values_at(:title, :coach_note_for_student, :coach_private_note)
+  end
+
   test "while place search is on, a new lesson's place must be picked" do
     with_places do
       assert_no_difference -> { Lesson.count } do

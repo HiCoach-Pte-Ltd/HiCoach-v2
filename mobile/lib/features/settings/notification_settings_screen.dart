@@ -14,22 +14,28 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
 
-/// The coach's daily briefing switch (`GET /api/v1/me/notifications`).
+/// The coach's two switches (`GET /api/v1/me/notifications`): the daily
+/// briefing and the notice of a new review.
 class NotificationSettings {
   const NotificationSettings({
     required this.coach,
     required this.dailyBriefing,
+    this.reviewNotices,
   });
 
   factory NotificationSettings.fromJson(Map<String, dynamic> json) =>
       NotificationSettings(
         coach: json['coach'] as bool,
         dailyBriefing: json['daily_briefing'] as bool? ?? false,
+        reviewNotices: json['review_notices'] as bool?,
       );
 
-  /// A coach with a profile: only they have a daily briefing.
+  /// A coach with a profile: only they have these switches.
   final bool coach;
   final bool dailyBriefing;
+
+  /// Null from a server older than slice 11's piece 4: no switch shows.
+  final bool? reviewNotices;
 }
 
 final notificationSettingsProvider =
@@ -51,10 +57,15 @@ class NotificationSettingsController
 
   /// Turns the daily briefing on or off. Throws ApiError when it fails; the
   /// saved switch stays as it was.
-  Future<void> setBriefing(bool on) async {
+  Future<void> setBriefing(bool on) => _set('daily_briefing', on);
+
+  /// Turns the notice of a new review on or off, as [setBriefing].
+  Future<void> setReviewNotices(bool on) => _set('review_notices', on);
+
+  Future<void> _set(String name, bool on) async {
     final json = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/me/notifications', body: {'daily_briefing': on});
+        .patch('/api/v1/me/notifications', body: {name: on});
     final saved = NotificationSettings.fromJson(json);
     if (ref.mounted) state = AsyncData(saved);
   }
@@ -70,10 +81,11 @@ final phoneNoticesProvider = FutureProvider.autoDispose<PhoneNotices?>(
 /// "Notifications" (spec, "Slice 8's choices", the settings screen): opened
 /// from the coach's "Your profile and settings" and the student's Account
 /// tab. It shows whether this phone shows notifications, with a way to turn
-/// them on; for a coach, whether the alarm can show and the "Daily briefing
-/// at 8 pm" switch, the only notice anyone can turn off. In the browser it
-/// says notices come through the phone app, as the web app has neither
-/// push nor the daily briefing.
+/// them on; for a coach, whether the alarm can show, the "Daily briefing at
+/// 8 pm" switch and the "New reviews" switch, the only notices anyone can
+/// turn off. In the browser it says notices come through the phone app, as
+/// the web app has neither push nor the daily briefing, and a coach has the
+/// "New reviews" switch there too.
 class NotificationSettingsScreen extends ConsumerStatefulWidget {
   const NotificationSettingsScreen({
     super.key,
@@ -156,16 +168,20 @@ class _NotificationSettingsScreenState
                     ),
                   ),
                   const SizedBox(height: HiCoachShape.space24),
-                  if (web)
+                  if (web) ...[
                     Text(
                       'Notifications come through the HiCoach app on your '
                       'phone. Open this screen in the app to check them.',
                       key: const ValueKey('notifications-web'),
                       style: HiCoachText.bodyText.copyWith(color: c.ink),
-                    )
-                  else ...[
+                    ),
+                    if (coach) ...[
+                      const SizedBox(height: HiCoachShape.space24),
+                      const _Switches(briefing: false),
+                    ],
+                  ] else ...[
                     _ThisPhone(coachSide: coach),
-                    if (coach) const _Briefing(),
+                    if (coach) const _Switches(briefing: true),
                   ],
                   const SizedBox(height: HiCoachShape.space24),
                   Text(
@@ -322,51 +338,26 @@ class _ThisPhoneState extends ConsumerState<_ThisPhone> {
   }
 }
 
-/// The "Daily briefing at 8 pm" switch, saved as soon as it is switched. It
-/// moves at once; a save that fails puts it back and says why.
-class _Briefing extends ConsumerStatefulWidget {
-  const _Briefing();
+/// The coach's switches: "Daily briefing at 8 pm" ([briefing]: on a phone
+/// only, as the web app has no briefing) and, under it, "New reviews", which
+/// also stops the notice in the list of notices, so the browser has it too.
+class _Switches extends ConsumerWidget {
+  const _Switches({required this.briefing});
+
+  final bool briefing;
 
   @override
-  ConsumerState<_Briefing> createState() => _BriefingState();
-}
-
-class _BriefingState extends ConsumerState<_Briefing> {
-  /// The value shown while a save is on its way.
-  bool? _sending;
-  String? _error;
-
-  Future<void> _switch(bool on) async {
-    setState(() {
-      _sending = on;
-      _error = null;
-    });
-    try {
-      await ref.read(notificationSettingsProvider.notifier).setBriefing(on);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on Object {
-      if (mounted) {
-        setState(
-          () => _error = "Couldn't save. Check your connection and try again.",
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _sending = null);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final state = ref.watch(notificationSettingsProvider);
     final settings = state.value;
+    final controller = ref.read(notificationSettingsProvider.notifier);
     if (settings == null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HiCoachShape.space8,
         children: [
-          const HcSectionLabel('Daily briefing'),
+          HcSectionLabel(briefing ? 'Daily briefing' : 'Reviews'),
           if (state.hasError) ...[
             Text(
               "Couldn't load your notification settings.",
@@ -386,17 +377,107 @@ class _BriefingState extends ConsumerState<_Briefing> {
                 vertical: HiCoachShape.space24,
               ),
               child: Center(
-                child: CircularProgressIndicator(color: c.emerald500),
+                child: CircularProgressIndicator(color: c.emerald700),
               ),
             ),
         ],
       );
     }
     if (!settings.coach) return const SizedBox.shrink();
+    final reviews = settings.reviewNotices;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const HcSectionLabel('Daily briefing'),
+        if (briefing)
+          _Switch(
+            key: const ValueKey('briefing'),
+            section: 'Daily briefing',
+            switchKey: 'briefing',
+            title: 'Daily briefing at 8 pm',
+            line:
+                "Tomorrow's lessons and group classes, the evening "
+                'before.',
+            value: settings.dailyBriefing,
+            save: controller.setBriefing,
+          ),
+        if (briefing && reviews != null)
+          const SizedBox(height: HiCoachShape.space24),
+        // The words are the app's, as the briefing's are: the endpoint
+        // sends none (Recommended: Claude's choice, 14 Dec 2026).
+        if (reviews != null)
+          _Switch(
+            key: const ValueKey('reviews'),
+            section: 'Reviews',
+            switchKey: 'review-notices',
+            title: 'New reviews',
+            line: 'When a student rates you.',
+            value: reviews,
+            save: controller.setReviewNotices,
+          ),
+      ],
+    );
+  }
+}
+
+/// One switch, saved as soon as it is switched. It moves at once; a save
+/// that fails puts it back and says why, and an answer shows what the server
+/// saved.
+class _Switch extends StatefulWidget {
+  const _Switch({
+    super.key,
+    required this.section,
+    required this.switchKey,
+    required this.title,
+    required this.line,
+    required this.value,
+    required this.save,
+  });
+
+  final String section;
+
+  /// Names its keys: `<switchKey>-switch` and `<switchKey>-line`.
+  final String switchKey;
+  final String title;
+  final String line;
+  final bool value;
+  final Future<void> Function(bool on) save;
+
+  @override
+  State<_Switch> createState() => _SwitchState();
+}
+
+class _SwitchState extends State<_Switch> {
+  /// The value shown while a save is on its way.
+  bool? _sending;
+  String? _error;
+
+  Future<void> _switch(bool on) async {
+    setState(() {
+      _sending = on;
+      _error = null;
+    });
+    try {
+      await widget.save(on);
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _error = "Couldn't save. Check your connection and try again.",
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HcSectionLabel(widget.section),
         const SizedBox(height: HiCoachShape.space8),
         HcList(
           children: [
@@ -405,18 +486,16 @@ class _BriefingState extends ConsumerState<_Briefing> {
             Material(
               type: MaterialType.transparency,
               child: SwitchListTile(
-                key: const ValueKey('briefing-switch'),
-                value: _sending ?? settings.dailyBriefing,
+                key: ValueKey('${widget.switchKey}-switch'),
+                value: _sending ?? widget.value,
                 onChanged: _sending == null ? _switch : null,
                 title: Text(
-                  'Daily briefing at 8 pm',
+                  widget.title,
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
                 subtitle: Text(
-                  _error ??
-                      "Tomorrow's lessons and group classes, the evening "
-                          'before.',
-                  key: const ValueKey('briefing-line'),
+                  _error ?? widget.line,
+                  key: ValueKey('${widget.switchKey}-line'),
                   style: HiCoachText.label.copyWith(
                     color: _error == null ? c.grey : c.danger,
                   ),

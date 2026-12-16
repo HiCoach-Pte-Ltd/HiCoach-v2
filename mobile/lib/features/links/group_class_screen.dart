@@ -153,7 +153,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
                           ref.invalidate(groupClassProvider(widget.id)),
                     )
                   : Center(
-                      child: CircularProgressIndicator(color: c.emerald500),
+                      child: CircularProgressIndicator(color: c.emerald700),
                     ),
             ),
           ],

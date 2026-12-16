@@ -39,7 +39,7 @@ const _kept = {
   'chat', 'card', 'cards', 'home', 'unread', 'messages',
   // The website's own pages (website/public), and other addresses of one
   // word that are not a coach.
-  'get', 'investors', 'roadmap', 'g', 'auth', 'calendar', 'emails',
+  'get', 'investors', 'roadmap', 'g', 'auth', 'calendar', 'emails', 'webhooks',
 };
 
 /// A lesson's, weekly request's or skipped week's id (the server's ids are
@@ -90,9 +90,22 @@ String? appScreenFor(Uri link) {
     ['account', 'holidays'] => Routes.studentHolidays,
     ['account', 'calendar'] => Routes.studentCalendar,
     ['l', final code] when _code.hasMatch(code) => Routes.studentLink(code),
+    ['explore'] => _findCoach(link),
     // A coach's booking page, and its custom time.
     [final slug] ||
     [final slug, 'custom'] when isCoachSlug(slug) => Routes.studentBook(slug),
     _ => null,
   };
+}
+
+/// Find a coach with hicoach.app/explore's filters, the sport, the tags
+/// (`tags=a&tags=b`) and the area; its page number is left behind.
+String _findCoach(Uri link) {
+  final query = {
+    for (final key in const ['sport', 'tags', 'area'])
+      key: ?link.queryParametersAll[key],
+  };
+  return query.isEmpty
+      ? Routes.studentFind
+      : Uri(path: Routes.studentFind, queryParameters: query).toString();
 }

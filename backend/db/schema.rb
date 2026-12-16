@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -333,6 +333,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
     t.datetime "requests_snoozed_until"
     t.boolean "custom_times", default: true, null: false
     t.boolean "daily_briefing", default: true, null: false
+    t.boolean "review_notices", default: true, null: false
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["trips_start_place_id"], name: "index_coach_profiles_on_trips_start_place_id"
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true
@@ -498,6 +499,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
     t.integer "wrong_tries", default: 0, null: false
     t.index ["expires_at"], name: "index_email_codes_on_expires_at"
     t.index ["purpose", "email"], name: "index_email_codes_on_purpose_and_email", unique: true
+  end
+
+  create_table "favourites", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.uuid "coach_profile_id", null: false
+    t.datetime "created_at", null: false
+    t.index ["coach_profile_id"], name: "index_favourites_on_coach_profile_id"
+    t.index ["user_id", "coach_profile_id"], name: "index_favourites_on_user_id_and_coach_profile_id", unique: true
   end
 
   create_table "group_class_hidings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -845,6 +854,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
     t.datetime "updated_at", null: false
     t.datetime "email_skipped_at"
     t.string "side"
+    t.string "title"
+    t.text "body"
     t.index ["coach_holiday_id"], name: "index_notifications_on_coach_holiday_id"
     t.index ["lesson_id"], name: "index_notifications_on_lesson_id"
     t.index ["recurring_series_id"], name: "index_notifications_on_recurring_series_id"
@@ -1154,6 +1165,52 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
     t.index ["requested_by_id"], name: "index_reschedule_requests_on_requested_by_id"
   end
 
+  create_table "review_moderations", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "review_id"
+    t.uuid "author_id", null: false
+    t.uuid "coach_profile_id", null: false
+    t.uuid "staff_id", null: false
+    t.string "action", null: false
+    t.text "reason"
+    t.datetime "created_at", null: false
+    t.index ["author_id", "coach_profile_id", "created_at"], name: "index_review_moderations_on_author_and_coach"
+    t.index ["review_id"], name: "index_review_moderations_on_review_id"
+    t.check_constraint "action::text = ANY (ARRAY['hidden'::character varying, 'shown'::character varying]::text[])", name: "review_moderations_action"
+  end
+
+  create_table "review_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "review_id", null: false
+    t.uuid "reporter_id", null: false
+    t.text "reason"
+    t.datetime "handled_at"
+    t.uuid "handled_by_id"
+    t.string "outcome"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["reporter_id"], name: "index_review_reports_on_reporter_id"
+    t.index ["review_id"], name: "index_review_reports_on_review_id"
+    t.index ["review_id"], name: "index_review_reports_open", unique: true, where: "(handled_at IS NULL)"
+    t.check_constraint "(handled_at IS NULL) = (outcome IS NULL)", name: "review_reports_handled"
+    t.check_constraint "char_length(reason) <= 300", name: "review_reports_reason"
+    t.check_constraint "outcome::text = ANY (ARRAY['hidden'::character varying, 'left'::character varying]::text[])", name: "review_reports_outcome"
+  end
+
+  create_table "reviews", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "author_id", null: false
+    t.integer "stars", null: false
+    t.text "words"
+    t.datetime "hidden_at"
+    t.uuid "hidden_by_id"
+    t.text "hidden_reason"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_reviews_on_author_id"
+    t.index ["coach_profile_id", "author_id"], name: "index_reviews_on_coach_profile_id_and_author_id", unique: true
+    t.check_constraint "char_length(words) <= 600", name: "reviews_words"
+    t.check_constraint "stars >= 1 AND stars <= 5", name: "reviews_stars"
+  end
+
   create_table "route_request_counts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.date "month", null: false
     t.integer "requests", default: 0, null: false
@@ -1449,6 +1506,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
   add_foreign_key "disagreements", "users", column: "decided_by_id"
   add_foreign_key "disagreements", "users", column: "opened_by_id"
   add_foreign_key "disagreements", "users", column: "replied_by_id"
+  add_foreign_key "favourites", "coach_profiles"
+  add_foreign_key "favourites", "users"
   add_foreign_key "group_class_hidings", "group_class_series"
   add_foreign_key "group_class_hidings", "group_classes"
   add_foreign_key "group_class_hidings", "learners"
@@ -1551,6 +1610,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_13_230000) do
   add_foreign_key "reschedule_requests", "lessons"
   add_foreign_key "reschedule_requests", "users", column: "answered_by_id"
   add_foreign_key "reschedule_requests", "users", column: "requested_by_id"
+  add_foreign_key "review_moderations", "coach_profiles", on_delete: :cascade
+  add_foreign_key "review_moderations", "reviews", on_delete: :nullify
+  add_foreign_key "review_moderations", "users", column: "author_id", on_delete: :cascade
+  add_foreign_key "review_moderations", "users", column: "staff_id"
+  add_foreign_key "review_reports", "reviews", on_delete: :cascade
+  add_foreign_key "review_reports", "users", column: "handled_by_id"
+  add_foreign_key "review_reports", "users", column: "reporter_id"
+  add_foreign_key "reviews", "coach_profiles"
+  add_foreign_key "reviews", "users", column: "author_id"
+  add_foreign_key "reviews", "users", column: "hidden_by_id"
   add_foreign_key "series_periods", "recurring_series"
   add_foreign_key "series_periods", "reschedule_requests"
   add_foreign_key "series_weeks", "coach_holidays"

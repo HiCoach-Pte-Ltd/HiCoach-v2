@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import '../lesson/lesson_details.dart' show DisagreeForm, DisagreementInfo;
+import 'review_models.dart';
 
 // What GET /api/v1/student/... answers (docs/api/README.md). Every sentence is
 // written by the backend and shown as it is.
@@ -92,7 +93,15 @@ class StudentHome {
       waitingForYou = jsonList(j, 'waiting_for_you', AgendaCard.fromJson),
       waitingForCoach = jsonList(j, 'waiting_for_coach', AgendaCard.fromJson),
       coaches = jsonList(j, 'coaches', StudentCoach.fromJson),
-      unreadMessages = jsonInt(j, 'unread_messages');
+      unreadMessages = jsonInt(j, 'unread_messages'),
+      findCoach = switch (jsonOptMap(j, 'find_coach')) {
+        final f? => (
+          title: jsonString(f, 'title'),
+          line: jsonString(f, 'line'),
+          button: jsonString(f, 'button'),
+        ),
+        null => null,
+      };
 
   /// "Sat 12 Dec".
   final String today;
@@ -103,6 +112,10 @@ class StudentHome {
 
   /// The number on the Messages tab.
   final int unreadMessages;
+
+  /// "No lessons yet" and its "Find a coach" button, for someone with no
+  /// coach at all (the server's `Student::HasCoach`); null otherwise.
+  final ({String title, String line, String button})? findCoach;
 
   /// Nothing booked or asked for, and no coach.
   bool get isNew =>
@@ -118,7 +131,12 @@ class StudentCoach {
       name = jsonString(j, 'name'),
       photoUrl = jsonOptString(j, 'photo_url'),
       creditLines = jsonStrings(j, 'credit_lines'),
-      closedLine = jsonOptString(j, 'closed_line');
+      closedLine = jsonOptString(j, 'closed_line'),
+      packagesLabel = switch (jsonOptMap(j, 'packages')) {
+        final p? => jsonString(p, 'label'),
+        null => null,
+      },
+      review = ReviewLink.of(j);
 
   /// Their address, which opens their booking screen.
   final String slug;
@@ -131,6 +149,14 @@ class StudentCoach {
   /// Null, or what to say in place of Book for a coach who can't be booked
   /// now ("This coach isn't taking bookings on HiCoach right now.").
   final String? closedLine;
+
+  /// "Your packages", which opens that screen, while the login has a package
+  /// with this coach whose auto-renew can be switched; else null.
+  final String? packagesLabel;
+
+  /// "Rate Daniel" or "Change your review"; null while the login can't rate
+  /// the coach.
+  final ReviewLink? review;
 }
 
 /// The lessons that are over or were cancelled, newest first.
@@ -249,7 +275,8 @@ class StudentLesson {
       addDisagreementFiles = switch (jsonOptMap(j, 'add_disagreement_files')) {
         final r? => jsonString(r, 'label'),
         null => null,
-      };
+      },
+      review = ReviewLink.of(j);
 
   /// A change's answer: `{"notice", "lesson"}`.
   StudentLesson.changed(Map<String, dynamic> j)
@@ -331,6 +358,10 @@ class StudentLesson {
   /// "Add photos or PDFs", while the family can add files to what it sent;
   /// it opens the same screen.
   final String? addDisagreementFiles;
+
+  /// "Rate Daniel" or "Change your review" on a lesson that was taught, while
+  /// the login may rate the coach; else null.
+  final ReviewLink? review;
 }
 
 /// A report on a lesson, read before it is sent (`GET .../no_show`, and
@@ -470,7 +501,10 @@ class LessonLinkPage {
         ),
         null => null,
       },
-      webUrl = jsonString(j, 'web_url'),
+      accept = switch (jsonOptMap(j, 'accept')) {
+        final a? => LinkAccept.fromJson(a),
+        null => null,
+      },
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
 
   /// "Wed 16 Dec, 8:00 am", or "Wednesdays at 8:00 am, from Wed 16 Dec".
@@ -494,11 +528,97 @@ class LessonLinkPage {
   /// What Decline asks first: "Decline this lesson?".
   final ({String question, String line, String button, String keep})? decline;
 
-  /// Where it is accepted, on hicoach.app, until the app does it itself.
-  final String webUrl;
+  /// What Accept asks for first, or why it can't be accepted yet; null
+  /// unless the link waits for this login.
+  final LinkAccept? accept;
 
   /// The coach's address, which opens the chat with them ("Message Daniel").
   final String coachSlug;
+}
+
+/// The link's `accept`: the inputs hicoach.app's form has (each null when it
+/// isn't asked for), or in [blocked] what stops this login accepting for now.
+class LinkAccept {
+  LinkAccept.fromJson(Map<String, dynamic> j)
+    : blocked = switch (jsonOptMap(j, 'blocked')) {
+        final b? => (
+          line: jsonString(b, 'line'),
+          button: jsonOptString(b, 'button'),
+          webUrl: jsonOptString(b, 'web_url'),
+        ),
+        null => null,
+      },
+      name = switch (jsonOptMap(j, 'name')) {
+        final n? => (
+          label: jsonString(n, 'label'),
+          hint: jsonString(n, 'hint'),
+          value: jsonOptString(n, 'value'),
+          max: jsonInt(n, 'max_length'),
+        ),
+        null => null,
+      },
+      birthYear = switch (jsonOptMap(j, 'birth_year')) {
+        final y? => (
+          label: jsonString(y, 'label'),
+          years: switch (y['years']) {
+            final List<dynamic> v when v.every((y) => y is int) =>
+              v.cast<int>(),
+            final v => throw FormatException(
+              '"years" must be whole numbers: $v',
+            ),
+          },
+        ),
+        null => null,
+      },
+      place = switch (jsonOptMap(j, 'place')) {
+        final p? => LinkPlace.fromJson(p),
+        null => null,
+      };
+
+  /// "Lessons are paid by card. …", with "Add a card" and hicoach.app's card
+  /// page; an account that can't book has no button.
+  final ({String line, String? button, String? webUrl})? blocked;
+
+  /// A new student's own name, or a new child's, with the name to offer.
+  final ({String label, String hint, String? value, int max})? name;
+
+  /// A new child's, one of [years].
+  final ({String label, List<int> years})? birthYear;
+  final LinkPlace? place;
+}
+
+/// A place the student chooses: picked from the search while [search] is
+/// on (`POST .../place`), otherwise typed.
+class LinkPlace {
+  LinkPlace.fromJson(Map<String, dynamic> j)
+    : label = jsonString(j, 'label'),
+      search = jsonBool(j, 'search'),
+      hint = jsonOptString(j, 'hint'),
+      picked = switch (jsonOptMap(j, 'picked')) {
+        final p? => (
+          name: jsonString(p, 'name'),
+          address: jsonOptString(p, 'address'),
+        ),
+        null => null,
+      },
+      typeHint = jsonString(j, 'type_hint'),
+      detailLabel = jsonString(j, 'detail_label'),
+      detailMax = jsonInt(j, 'detail_max_length');
+
+  /// "Where would you like the lesson?"
+  final String label;
+  final bool search;
+
+  /// The coach's distance charge, said before a place is picked.
+  final String? hint;
+
+  /// The place picked so far; it is kept, and a typed one is ignored.
+  final ({String name, String? address})? picked;
+
+  /// "For example, Condo court, East Coast", under a place that is typed.
+  final String typeHint;
+  final String detailLabel;
+  final int detailMax;
 }
 
 /// A group class the family is in (`GET /api/v1/student/group_classes/:id`),

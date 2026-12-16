@@ -1,0 +1,32 @@
+{
+  "notice": "Thanks. Your review of Daniel is saved.",
+  "screen": {
+    "title": "Rate Daniel",
+    "coach": {
+      "slug": "daniel-reyes",
+      "name": "Daniel Reyes",
+      "first_name": "Daniel",
+      "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+    },
+    "allowed": true,
+    "refusal": null,
+    "review": {
+      "stars": 5,
+      "words": "Patient with Chloe.",
+      "written_line": "You rated Daniel 5 stars. Last changed Sat 12 Dec."
+    },
+    "stars_legend": "Your rating",
+    "star_choices": [
+      { "value": 1, "spoken": "1 star" },
+      { "value": 2, "spoken": "2 stars" },
+      { "value": 3, "spoken": "3 stars" },
+      { "value": 4, "spoken": "4 stars" },
+      { "value": 5, "spoken": "5 stars" }
+    ],
+    "words_label": "A few words, if you like",
+    "words_hint": "Up to 600 characters.",
+    "words_max": 600,
+    "save_label": "Save review",
+    "delete_label": "Delete review"
+  }
+}

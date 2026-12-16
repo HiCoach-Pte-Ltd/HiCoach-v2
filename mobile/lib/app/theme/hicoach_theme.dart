@@ -95,6 +95,9 @@ ThemeData buildHiCoachTheme() {
       grade: 0,
       opticalSize: 24,
     ),
+    // Emerald 700 on Paper is 5:1; Emerald 500 is 2.3:1, under the 3:1 a
+    // loading circle needs.
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.emerald700),
     appBarTheme: AppBarTheme(
       backgroundColor: c.paper,
       foregroundColor: c.ink,

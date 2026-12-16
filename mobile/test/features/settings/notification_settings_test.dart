@@ -61,12 +61,17 @@ TestApp _app({
       account?.call() ?? jsonReply(200, readExample('student_account')),
     ('GET', _path) =>
       settings?.call() ??
-          jsonReply(200, {'coach': true, 'daily_briefing': true}),
+          jsonReply(200, {
+            'coach': true,
+            'daily_briefing': true,
+            'review_notices': true,
+          }),
     ('PATCH', _path) =>
       patch?.call() ??
           jsonReply(200, {
             'coach': true,
-            'daily_briefing': (o.data as Map)['daily_briefing'],
+            'daily_briefing': (o.data as Map)['daily_briefing'] ?? true,
+            'review_notices': (o.data as Map)['review_notices'] ?? true,
           }),
     _ => errorReply(404, 'not_found'),
   },
@@ -99,6 +104,8 @@ Future<void> _openAsStudent(WidgetTester t, TestApp app) async {
 }
 
 Finder get _switch => find.byKey(const ValueKey('briefing-switch'));
+Finder get _reviewsSwitch =>
+    find.byKey(const ValueKey('review-notices-switch'));
 
 bool _switchOn(WidgetTester t) => t.widget<SwitchListTile>(_switch).value;
 
@@ -466,14 +473,81 @@ void main() {
   });
 
   testPhone('in the browser the screen says notices come through the phone '
-      'app', (t) async {
+      'app, and a coach has only the new reviews switch', (t) async {
     final app = _app(web: true);
     await _openAsCoach(t, app);
     expect(find.text(_webLine), findsOneWidget);
     expect(find.text(_coachAlways), findsOneWidget);
     expect(find.byKey(const ValueKey('phone-notifications')), findsNothing);
     expect(_switch, findsNothing);
-    expect(app.requestsTo('GET', _path), isEmpty);
+    expect(_reviewsSwitch, findsOneWidget);
+  });
+
+  group('the new reviews switch', () {
+    testPhone('is under the daily briefing, with its words', (t) async {
+      await _openAsCoach(t, _app());
+      expect(
+        t.getTopLeft(_reviewsSwitch).dy,
+        greaterThan(t.getTopLeft(_switch).dy),
+      );
+      expect(
+        _row('review-notices-switch'),
+        'New reviews / When a student '
+        'rates you.',
+      );
+      expect(t.widget<SwitchListTile>(_reviewsSwitch).value, isTrue);
+    });
+
+    testPhone('turning it off sends review_notices and shows what the '
+        'server saved', (t) async {
+      // The first answer keeps it on: the switch shows the server's answer,
+      // not what was tapped.
+      var keptOn = true;
+      final app = _app(
+        patch: () => jsonReply(200, {
+          'coach': true,
+          'daily_briefing': true,
+          'review_notices': keptOn,
+        }),
+      );
+      await _openAsCoach(t, app);
+      await t.tap(_reviewsSwitch);
+      await t.pumpAndSettle();
+      expect(t.widget<SwitchListTile>(_reviewsSwitch).value, isTrue);
+
+      keptOn = false;
+      await t.tap(_reviewsSwitch);
+      await t.pumpAndSettle();
+      expect(t.widget<SwitchListTile>(_reviewsSwitch).value, isFalse);
+      expect(_switchOn(t), isTrue);
+      expect(
+        [for (final r in app.requestsTo('PATCH', _path)) r.data],
+        [
+          {'review_notices': false},
+          {'review_notices': false},
+        ],
+      );
+    });
+
+    testPhone('a save that fails puts it back and says why', (t) async {
+      await _openAsCoach(t, _app(patch: _failed));
+      await t.tap(_reviewsSwitch);
+      await t.pumpAndSettle();
+      expect(t.widget<SwitchListTile>(_reviewsSwitch).value, isTrue);
+      expect(find.text('Something went wrong.'), findsOneWidget);
+    });
+
+    testPhone('a server without the switch shows none', (t) async {
+      await _openAsCoach(
+        t,
+        _app(
+          settings: () =>
+              jsonReply(200, {'coach': true, 'daily_briefing': true}),
+        ),
+      );
+      expect(_switch, findsOneWidget);
+      expect(_reviewsSwitch, findsNothing);
+    });
   });
 
   testPhone('at twice the text size it fits, and the switch is a labelled '

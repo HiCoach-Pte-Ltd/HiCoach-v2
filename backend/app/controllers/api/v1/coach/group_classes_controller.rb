@@ -77,7 +77,7 @@ module Api
         # is now, who was told, and the sentence that says so, with any penalty point.
         def cancel
           result = ::GroupClasses::Cancel.new(coach_profile, group_class, scope: params[:scope], reason: params[:reason],
-                                                                           detail: params[:detail], note: params[:note],
+                                                                           detail: params[:detail], note: text_param(:note),
                                                                            now: Time.current).call
           render json: { group_class: ::GroupClasses::Details.call(result.group_class), told_names: result.told_names,
                          points: result.points, said: result.said }

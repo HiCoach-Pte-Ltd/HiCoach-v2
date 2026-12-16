@@ -15,6 +15,10 @@ class User < ApplicationRecord
   has_many :calendar_busy_blocks, dependent: :destroy
   has_many :notifications, dependent: :delete_all
   has_many :payment_cards, dependent: :destroy
+  # The reviews of coaches the login wrote.
+  has_many :reviews, foreign_key: :author_id, inverse_of: :author, dependent: :delete_all
+  # The coaches the login keeps in "Your favourites".
+  has_many :favourites, dependent: :delete_all
   # The record of who switched the account off and on is never deleted with it: deleting the user is refused.
   has_many :account_switches, dependent: :restrict_with_exception
 

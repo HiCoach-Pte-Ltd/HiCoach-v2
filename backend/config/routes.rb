@@ -49,6 +49,8 @@ Rails.application.routes.draw do
       namespace :student do
         resource :profile, only: :create, format: false
         resource :home, only: :show, format: false
+        # Find a coach, as hicoach.app/explore (Api::V1::Student::ExploreController).
+        resource :explore, only: :show, format: false, controller: "explore"
         resources :lessons, only: %i[index show], format: false do
           get :history, on: :collection
           # Changing a lesson (Api::V1::Student::LessonChangesController).
@@ -84,6 +86,8 @@ Rails.application.routes.draw do
         # A lesson the coach sent, by its link's code, and declining it (Api::V1::Student::LessonLinksController).
         resources :lesson_links, only: :show, param: :code, format: false do
           post :decline, on: :member
+          post :accept, on: :member
+          post :place, on: :member
         end
         # A group class by its id, giving up a place and leaving its waiting list (Api::V1::Student::GroupClassesController).
         resources :group_classes, only: :show, format: false do
@@ -103,8 +107,28 @@ Rails.application.routes.draw do
             delete :block, action: :unblock
           end
         end
+        # "Your packages", and turning a package's auto-renew off and on (Api::V1::Student::PackagesController).
+        resources :packages, only: :index, format: false do
+          member do
+            post :auto_renew_off, action: :off
+            post :auto_renew_on, action: :on
+          end
+        end
         # The Account tab, and "Your children" as on hicoach.app/account/children (Api::V1::Student::ChildrenController).
         resource :account, only: :show, format: false
+        # "Your card" as on hicoach.app/account/card (Api::V1::Student::CardsController): the screen, what
+        # Airwallex's card screen needs to start, saving the card it checked, and paying what is owed.
+        resource :card, only: %i[show create], format: false do
+          post :setup
+          post :pay
+        end
+        # Approving a payment with the bank, as on hicoach.app/account/pay/<lesson> and /account/pay/class/<place>
+        # (Api::V1::Student::PaymentsController).
+        scope "payments/:kind/:id", controller: "payments", constraints: { kind: /lessons|class_places/ } do
+          get "", action: :show, format: false
+          post "setup", action: :setup, format: false
+          post "", action: :create, format: false
+        end
         resources :children, only: %i[index create update destroy], format: false do
           member do
             post :parent_link
@@ -130,6 +154,12 @@ Rails.application.routes.draw do
             get :details
             post :place
           end
+          # Rating the coach, and every review of them that shows, as on hicoach.app/home/reviews/daniel-reyes and
+          # hicoach.app/daniel-reyes/reviews (Api::V1::Student::ReviewsController).
+          resource :review, only: %i[show update destroy], format: false
+          resources :reviews, only: :index, format: false
+          # Keeping the coach in "Your favourites", as the heart on hicoach.app does (Api::V1::Student::FavouritesController).
+          resource :favourite, only: %i[update destroy], format: false
         end
       end
       namespace :coach do
@@ -163,6 +193,10 @@ Rails.application.routes.draw do
           get :file
         end
         resource :students_away, only: :show, controller: "students_away", format: false
+        # The reviews about the coach, and reporting one (spec, "Find a coach, 14 Dec 2026").
+        resources :reviews, only: :index, format: false do
+          post :report, on: :member
+        end
         resources :withdrawals, only: :create, format: false
         resource :bank_account, only: %i[show update], format: false
         # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.
@@ -309,6 +343,16 @@ Rails.application.routes.draw do
       resources :chat_reports, only: [] do
         post :dealt_with, on: :member
       end
+      # Reviews coaches reported, and hiding or showing one again (Admin::ReviewsController).
+      resources :reviews, only: :index do
+        member do
+          post :hide
+          post :show_again
+        end
+      end
+      resources :review_reports, only: [], controller: "reviews" do
+        post :leave, on: :member
+      end
       resources :coaches, only: %i[index show] do
         resource :verification, only: %i[create destroy], controller: "coach_verifications"
         resources :penalty_points, only: %i[create destroy]
@@ -445,6 +489,8 @@ Rails.application.routes.draw do
     post "account/holidays/:id/change", to: "holidays#change"
     get "parent/:code", to: "parent_links#show"
     post "parent/:code/join", to: "parent_links#join"
+    # Find a coach (spec, "Find a coach, 14 Dec 2026"), open signed out; before the booking page's :slug.
+    get "explore", to: "explore#show", as: :explore_page
     # The student's home and a lesson's own page (spec, "Student side, 8 Dec 2026").
     get "home", to: "home#show", as: :student_home_page
     # The other three tabs, as in the app (Joshua, 12 Dec 2026). Lessons' history stays at home/history.
@@ -477,6 +523,13 @@ Rails.application.routes.draw do
     post "home/weeks/:id", to: "skipped_weeks#create"
     get "home/requests/:id", to: "home#weekly_request", as: :student_weekly_request_page
     post "home/requests/:id/take_back", to: "home#take_back_weekly"
+    # Rating a coach (spec, "Find a coach, 14 Dec 2026"): the form, saving it, deleting it.
+    scope "home/reviews/:slug", constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ } do
+      get "", to: "reviews#show", as: :review_page
+      post "", to: "reviews#save"
+      patch "", to: "reviews#save"
+      delete "", to: "reviews#destroy"
+    end
     # Turning a package's auto-renew off or on (Packages::Renew).
     post "account/packages/:id/auto_renew_off", to: "package_renewals#off"
     post "account/packages/:id/auto_renew_on", to: "package_renewals#on"
@@ -517,4 +570,10 @@ Rails.application.routes.draw do
   get ":slug/custom", to: "web/booking_pages#custom", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/custom/check", to: "web/booking_pages#check", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/money", to: "web/booking_pages#money", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  # Every review of the coach that shows (spec, "Find a coach, 14 Dec 2026").
+  get ":slug/reviews", to: "web/booking_pages#reviews", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  # The heart: keeping the coach in "Your favourites", and the sign-in it opens signed out (Web::FavouritesController).
+  get ":slug/favourite", to: "web/favourites#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  post ":slug/favourite", to: "web/favourites#create", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  delete ":slug/favourite", to: "web/favourites#destroy", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
 end

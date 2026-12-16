@@ -22,12 +22,18 @@ on:
       - "backend/**"
       - ".github/workflows/backend.yml"
       - "docs/api/examples/**"
+      # Coach::BookingPage::RESERVED is checked against these (test/services/coach/booking_page_reserved_test.rb).
+      - "website/public/*.html"
+      - "mobile/lib/app/web_links.dart"
   push:
     branches: [main]
     paths:
       - "backend/**"
       - ".github/workflows/backend.yml"
       - "docs/api/examples/**"
+      # Coach::BookingPage::RESERVED is checked against these (test/services/coach/booking_page_reserved_test.rb).
+      - "website/public/*.html"
+      - "mobile/lib/app/web_links.dart"
 
 # Least privilege: the jobs only need to read the code.
 permissions:

@@ -71,8 +71,14 @@
       "credit_lines": [
         "3 h of credit until 1 Oct 2027"
       ],
-      "closed_line": null
+      "packages": null,
+      "closed_line": null,
+      "review": {
+        "label": "Rate Daniel",
+        "slug": "daniel-reyes"
+      }
     }
   ],
-  "unread_messages": 2
+  "unread_messages": 2,
+  "find_coach": null
 }

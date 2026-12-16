@@ -19,7 +19,12 @@ class CoachSettings {
     required this.lines,
     required this.responseTime,
     this.customTimes = true,
+    this.ratingLine,
   });
+
+  /// The coach's rating, "4.8 (12 reviews)" or "No reviews yet", under
+  /// Settings' Reviews row. Null from a server older than slice 11's 6b.
+  final String? ratingLine;
 
   /// Whether students can ask for a custom time on the booking page (spec,
   /// "A custom time, 11 Dec 2026"). On until the coach turns it off.
@@ -138,6 +143,10 @@ class CoachSettings {
           : true,
       lines: SettingsLines.fromJson(jsonMap(json, 'lines')),
       responseTime: switch (json['response_time']) {
+        final String line => line,
+        _ => null,
+      },
+      ratingLine: switch (json['rating_line']) {
         final String line => line,
         _ => null,
       },

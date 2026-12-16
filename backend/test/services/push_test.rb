@@ -34,6 +34,22 @@ class PushTest < ActiveSupport::TestCase
     end
   end
 
+  test "a push sent after the lesson moved, a try again say, still says the time the notice was about" do
+    travel_to t("2026-12-12 08:45")
+    give_phone(daniel)
+    give_phone(users(:priya))
+
+    with_push do |fake|
+      booking_requested
+      Notify.record(user: users(:priya), kind: "booking_accepted", lesson: request)
+      request.update!(starts_at: t("2026-12-17 17:00"), ends_at: t("2026-12-17 18:00"))
+      perform_enqueued_jobs
+
+      assert_equal [ "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "Daniel accepted your lesson on Tue 15 Dec, 6:00 pm." ],
+                   fake.sent.map { _1.last.body }
+    end
+  end
+
   test "a kind with no words yet is not pushed, and a switched-off account's cancelled lesson never is" do
     give_phone(users(:priya))
 

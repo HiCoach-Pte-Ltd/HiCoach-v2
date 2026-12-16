@@ -1,16 +1,48 @@
 <%# The coach at the top of the booking page, as the app's booking screen has it: the photo, "Book Daniel
-    Reyes", what a lesson costs, how fast the coach replies, then Message. In the Ink band for someone
-    signed in, in a Paper box for someone signed out (show.html.erb). %>
+    Reyes", the rating (a link to the reviews at the foot of the page, when there are any), what a lesson
+    costs, the verified badge and the tags (as on the Find a coach card), how fast the coach replies, the
+    showcase video behind a button, then Message; the heart at the right of the name. In the Ink band for
+    someone signed in, in a Paper box for someone signed out (show.html.erb). %>
 <div class="web-person web-book-coach">
   <%= render "web/shared/avatar", photo: page.coach_photo_url, name: page.coach_name %>
   <div class="web-person-words">
     <h1 class="web-book-title"><%= page.heading %></h1>
+    <%= render "web/shared/rating", rating: page.rating, href: "#book-reviews" %>
     <% page.price_lines.each do |line| %>
       <p class="web-book-coach-line"><%= line %></p>
+    <% end %>
+    <% if (badge = page.badge) %>
+      <%# The badge's line shows on hover, on keyboard focus and on a tap (aria-expanded, _coach_script); a
+          screen reader hears it as the button's description. %>
+      <p class="web-book-badge">
+        <button type="button" class="web-book-verified" aria-expanded="false" aria-describedby="book-verified-line" data-book-badge>
+          <span class="web-explore-seal"><%= icon(:check) %></span><span aria-hidden="true"><%= badge.label %></span><span class="web-sr"><%= badge.spoken %></span>
+        </button>
+        <span class="web-book-verified-line" id="book-verified-line" role="tooltip"><%= badge.line %></span>
+      </p>
+    <% end %>
+    <% if (tags = page.tag_labels).any? %>
+      <ul class="web-explore-tags web-book-tags" aria-label="Tags">
+        <% tags.each do |tag| %>
+          <li><%= tag %></li>
+        <% end %>
+      </ul>
     <% end %>
     <% if (reply_time = page.reply_time_line) %>
       <p class="web-book-coach-line web-reply-time"><%= reply_time %></p>
     <% end %>
   </div>
+  <% if page.heart? %>
+    <%= render "web/shared/heart", slug: page.coach.slug, name: page.coach_name, on: page.favourite?, return_to: request.fullpath %>
+  <% end %>
 </div>
+<% if (video_url = page.video_url) %>
+  <%# Nothing of the video loads until it is asked for: the button only carries the signed link, and the
+      player is made when it is pressed (_coach_script). Without JavaScript the link opens the video itself. %>
+  <div class="web-book-video" data-book-video data-gone="<%= page.video_gone_line %>">
+    <button type="button" class="web-button web-button-secondary web-book-play" data-src="<%= video_url %>" hidden><%= icon(:play) %><span><%= page.video_label %></span></button>
+    <noscript><a class="web-button web-button-secondary web-book-play" href="<%= video_url %>"><%= icon(:play) %><span><%= page.video_label %></span></a></noscript>
+  </div>
+<% end %>
 <a class="web-button web-button-secondary web-book-message" href="<%= page.chat_path %>"><%= icon(:messages) %><span><%= page.message_label %></span></a>
+<%= render "coach_script" if page.verified? || video_url %>

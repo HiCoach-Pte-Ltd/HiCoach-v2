@@ -5,6 +5,7 @@ module Web
   # "https://hicoach.app", never the path with the code (spec, "Link addresses"). Older browsers are
   # welcome here (the coach app's modern-browser rule doesn't apply).
   class BaseController < ActionController::Base
+    include TextParams
     layout "web"
 
     # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one address.
@@ -103,10 +104,12 @@ module Web
       subject.is_a?(GroupClassPlace) ? class_payment_page_path(subject.id, **query) : payment_page_path(subject.id, **query)
     end
 
-    # Only an address on this site: "/l/K7QM4-XP2RD", never "//elsewhere" or "https://...".
+    # Only an address on this site: "/l/K7QM4-XP2RD", never "//elsewhere" or "https://...". It may keep an
+    # encoded query, as Find a coach's filters are ("/explore?sport=tennis&tags=kid_friendly"; slice 11,
+    # piece 7), whose characters can't lead off the site.
     def safe_return_path(path)
       path = path.to_s
-      path.match?(%r{\A/[A-Za-z0-9/_-]*\z}) && !path.start_with?("//") ? path : nil
+      path.match?(%r{\A/[A-Za-z0-9/_-]*(?:\?[A-Za-z0-9_.+%&=-]*)?\z}) && !path.start_with?("//") ? path : nil
     end
   end
 end

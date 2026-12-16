@@ -25,6 +25,15 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to PAGE
   end
 
+  test "a child's name with a NUL character is added without it" do
+    at_sample_time do
+      sign_in_as_lisa
+      post PAGE, params: { name: "Eth\u0000an", birth_year: "2019" }
+    end
+    assert_redirected_to PAGE
+    assert Learner.exists?(name: "Ethan")
+  end
+
   test "Lisa sees Chloe with her age this year, and Chloe can't be removed" do
     at_sample_time do
       sign_in_as_lisa

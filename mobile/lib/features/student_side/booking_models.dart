@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import 'review_models.dart';
 
 // What /api/v1/student/coaches/:slug/booking answers (docs/api/README.md,
 // "Booking"). Every word and amount is the backend's and is shown as it is.
@@ -15,6 +16,13 @@ class BookingScreen {
   BookingScreen.fromJson(Map<String, dynamic> j)
     : coachName = jsonString(jsonMap(j, 'coach'), 'name'),
       coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
+      coachVideo = _video(jsonMap(j, 'coach')),
+      coachBadge = _badge(jsonMap(j, 'coach')),
+      coachTags = jsonMap(j, 'coach').containsKey('tags')
+          ? jsonStrings(jsonMap(j, 'coach'), 'tags')
+          : const [],
+      coachHeart = _heart(jsonMap(j, 'coach')),
+      reviews = BookingReviews.of(j),
       priceLines = jsonStrings(j, 'price_lines'),
       state = jsonString(j, 'state'),
       stateLine = jsonOptString(j, 'state_line'),
@@ -68,6 +76,47 @@ class BookingScreen {
 
   final String coachName;
   final String? coachPhotoUrl;
+
+  /// The showcase video, a signed link that runs out within 6 hours, and its
+  /// button's words ("Watch Daniel's video"). Null without a video, and from
+  /// a server older than slice 11's piece 3.
+  final ({String url, String label})? coachVideo;
+
+  /// Null unless the coach is verified.
+  final CoachBadge? coachBadge;
+
+  /// The coach's tags in their fixed order ("Balls Provided").
+  final List<String> coachTags;
+
+  /// The heart (slice 11, piece 8): whether the coach is a favourite and its
+  /// name for a screen reader; null while the screen shows no heart, and from
+  /// a server older than piece 8.
+  final ({bool on, String label})? coachHeart;
+
+  static ({bool on, String label})? _heart(Map<String, dynamic> coach) =>
+      coach['heart'] == true
+      ? (
+          on: jsonBool(coach, 'favourite'),
+          label: jsonString(coach, 'heart_label'),
+        )
+      : null;
+
+  /// The coach's rating and newest reviews; null from a server older than
+  /// slice 11's piece 6a.
+  final BookingReviews? reviews;
+
+  static ({String url, String label})? _video(Map<String, dynamic> coach) {
+    if (!coach.containsKey('video_url')) return null;
+    final url = jsonOptString(coach, 'video_url');
+    final label = jsonOptString(coach, 'video_label');
+    return url == null || label == null ? null : (url: url, label: label);
+  }
+
+  static CoachBadge? _badge(Map<String, dynamic> coach) {
+    if (!coach.containsKey('badge')) return null;
+    final badge = jsonOptMap(coach, 'badge');
+    return badge == null ? null : CoachBadge.fromJson(badge);
+  }
 
   /// "Tennis · S$80 an hour".
   final List<String> priceLines;
@@ -140,6 +189,44 @@ class BookingScreen {
 
   /// "Ask Daniel".
   final String button;
+}
+
+/// The rating under the coach's name, and the newest 5 reviews after the
+/// times, with "Show all reviews" when more show in all.
+class BookingReviews {
+  BookingReviews.fromJson(Map<String, dynamic> j)
+    : rating = CoachRating.fromJson(jsonMap(j, 'rating')),
+      newest = jsonList(j, 'reviews', ShownReview.fromJson),
+      allCount = jsonInt(j, 'all_reviews_count'),
+      heading = jsonString(j, 'reviews_heading'),
+      allLabel = jsonString(j, 'all_reviews_label');
+
+  static BookingReviews? of(Map<String, dynamic> j) =>
+      j.containsKey('reviews_heading') ? BookingReviews.fromJson(j) : null;
+
+  final CoachRating rating;
+  final List<ShownReview> newest;
+  final int allCount;
+
+  /// "Reviews".
+  final String heading;
+
+  /// "Show all reviews": only while more show than [newest] holds.
+  final String allLabel;
+  bool get more => allCount > newest.length;
+}
+
+/// The verified badge: "Verified Coach", "Verified coach" for a screen
+/// reader, and the line a tap shows ("HiCoach has checked this coach.").
+class CoachBadge {
+  CoachBadge.fromJson(Map<String, dynamic> j)
+    : label = jsonString(j, 'label'),
+      spoken = jsonString(j, 'spoken'),
+      line = jsonString(j, 'line');
+
+  final String label;
+  final String spoken;
+  final String line;
 }
 
 class BookingDay {

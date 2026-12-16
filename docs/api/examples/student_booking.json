@@ -4,8 +4,26 @@
     "slug": "daniel-reyes",
     "name": "Daniel Reyes",
     "first_name": "Daniel",
-    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp",
+    "video_url": "https://storage.googleapis.com/hicoach-media/coaches/00000000-0000-4000-8000-000000000020/video/2f1c.mp4?X-Goog-Expires=21600&X-Goog-Signature=...",
+    "video_label": "Watch Daniel's video",
+    "verified": true,
+    "badge": { "label": "Verified Coach", "spoken": "Verified coach", "line": "HiCoach has checked this coach." },
+    "tags": ["Balls Provided", "Kid-Friendly"],
+    "favourite": false,
+    "heart_label": "Add Daniel Reyes to your favourites",
+    "heart": true
   },
+  "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
+  "reviews": [
+    { "id": "00000000-0000-4000-8000-000000000501", "author": "Lisa M.", "stars": 5, "stars_spoken": "5 out of 5 stars",
+      "words": "Patient with Chloe, and every lesson has a plan.", "changed": "Mon 14 Dec" },
+    { "id": "00000000-0000-4000-8000-000000000502", "author": "Priya L.", "stars": 4, "stars_spoken": "4 out of 5 stars",
+      "words": null, "changed": "Sat 12 Dec" }
+  ],
+  "all_reviews_count": 12,
+  "reviews_heading": "Reviews",
+  "all_reviews_label": "Show all reviews",
   "price_lines": ["Tennis · S$80 an hour"],
   "state": "open",
   "state_line": null,

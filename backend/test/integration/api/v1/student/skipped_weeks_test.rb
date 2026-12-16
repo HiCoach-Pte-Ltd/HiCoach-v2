@@ -185,9 +185,6 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     ask(time, note: "Mornings\u0000 are best")
     assert_response :ok
     assert_equal "Mornings are best", asked.sole.student_note_for_coach
-
-    # The same reading on hicoach.app's page and in the app.
-    [ { "a" => 1 }, [ 1, 2 ], 5, nil ].each { assert_nil Student::SkippedWeekPage.note_sent(_1), _1.inspect }
   end
 
   test "refusals answer with the code and hicoach.app's sentence, and ask nothing" do

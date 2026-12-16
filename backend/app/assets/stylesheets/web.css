@@ -889,8 +889,55 @@ button.web-head-back { background: none; border: 0; }
 .web-book-welcome .web-button { margin-top: 0; }
 .web-book-welcome-line { color: var(--ink); }
 @media (min-width: 720px) {
-  .web-book-message, .web-book-welcome .web-button { align-self: flex-start; width: auto; }
+  .web-book-message, .web-book-welcome .web-button, .web-book-play { align-self: flex-start; width: auto; }
 }
+
+/* The badge as on the Find a coach card, as a button whose line shows under it on hover, keyboard focus or a
+   tap, over what follows rather than pushing it down. The words keep a tight focus ring and pressed fill;
+   an invisible edge (::after) makes the tap target 44px tall without covering the lines around them. */
+.web-book-badge { position: relative; margin: var(--space-1) 0 0; }
+.web-book-verified {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; margin: 0 0 0 -4px; padding: 0 4px;
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--emerald-700); font: 600 14px/20px var(--font-body);
+  cursor: pointer;
+}
+.web-book-verified::after { content: ""; position: absolute; inset: -12px 0; }
+.web-book-verified:focus-visible { outline-offset: 2px; }
+@media (hover: hover) {
+  .web-book-verified:hover > span[aria-hidden] { text-decoration: underline; text-underline-offset: 3px; }
+}
+.web-book-verified:active { background: var(--paper-2); }
+.web-head .web-book-verified { color: var(--emerald-400); }
+.web-head .web-book-verified:active { background: var(--ink-2); }
+.web-book-verified-line {
+  display: none; position: absolute; z-index: 5; top: calc(100% + var(--space-2)); left: 0; width: max-content;
+  max-width: min(280px, calc(100vw - 2 * var(--gutter))); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm);
+  background: var(--ink); color: var(--paper); font: 500 14px/20px var(--font-body); box-shadow: var(--shadow-card);
+}
+.web-head .web-book-verified-line { background: var(--paper); color: var(--ink); }
+.web-book-verified[aria-expanded="true"] + .web-book-verified-line,
+.web-book-verified:focus-visible + .web-book-verified-line { display: block; }
+@media (hover: hover) {
+  /* The line stays while the pointer moves onto it (the badge's ::after spans the gap). */
+  .web-book-verified:hover + .web-book-verified-line, .web-book-verified-line:hover { display: block; }
+}
+.web-book-verified[data-quiet] + .web-book-verified-line { display: none; }
+.web-book-tags { margin-top: var(--space-2); }
+
+/* The showcase video: a button until it is pressed, then the player at the video's own shape (--ratio, set
+   from the file once it is read; 16:9 until then), as wide as the box allows and no taller than most of the
+   screen. */
+.web-book-play { gap: var(--space-2); margin-top: 0; color: var(--ink); }
+.web-book-play[hidden] { display: none; }
+.web-book-play .web-icon { width: 20px; height: 20px; }
+.web-head .web-book-play { background: var(--paper); border-color: var(--paper); }
+.web-head .web-book-play:hover { background: var(--paper-2); }
+.web-book-video video {
+  --ratio: 1.7778;
+  display: block; width: min(100%, 640px, calc(70vh * var(--ratio))); aspect-ratio: var(--ratio); border-radius: var(--radius-md);
+  background: var(--ink);
+}
+.web-head .web-book-video video { background: var(--ink-2); }
 
 .web-book .web-classes { margin: 0; }
 .web-book .web-more { margin: var(--space-2) 0 0; }
@@ -1118,3 +1165,162 @@ button.web-action { cursor: pointer; }
    what the page is for. */
 .web-app-offer { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-4); }
 .web-app-offer .web-button { margin-top: 0; }
+
+/* =============================================================================
+   Find a coach, hicoach.app/explore (web/explore; spec, "Find a coach, 14 Dec 2026"). The filters in a Paper
+   box, then the coaches as Paper cards with a Line edge (docs/brand.md, "Cards"). Phone first: one column; from
+   720px two cards a row; from 960px the filters at the left of the cards, as a list page on a computer has them.
+   The sport and tag choices are the booking page's chips (.web-slot), so a pick looks the same everywhere.
+   ============================================================================= */
+.web-main-explore { max-width: 1080px; }
+.web-explore { display: flex; flex-direction: column; gap: var(--space-5); }
+.web-explore-intro .web-page-title { margin-top: 0; }
+.web-explore-filters { gap: var(--space-5); }
+.web-explore-filters .web-button { margin-top: 0; }
+.web-explore-group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
+.web-explore-group legend { padding: 0; margin-bottom: var(--space-2); }
+/* The rules above give these a display, so the hidden attribute needs its own. */
+.web-explore-group[hidden], .web-explore-filters .web-slot[hidden], .web-explore-search[hidden] { display: none; }
+.web-explore-search {
+  min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: var(--radius-md);
+  background: var(--paper); font: 400 16px var(--font-body); color: var(--ink);
+}
+.web-explore-search::placeholder { color: var(--grey); opacity: 1; }
+.web-explore-search:focus { border-color: var(--emerald-700); box-shadow: 0 0 0 3px var(--emerald-100); }
+.web-explore-filters .web-hint:empty { display: none; }
+/* The keyboard's place shows on the whole chip, not only on its small box. */
+.web-explore-filters .web-slot:has(input:focus-visible) { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+
+.web-explore-results { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.web-explore-cards { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.web-explore-card {
+  position: relative; display: flex; align-items: flex-start; gap: var(--space-3); min-width: 0; padding: var(--space-4);
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.web-explore-card:hover { border-color: var(--grey); }
+.web-explore-card:active { background: var(--emerald-50); border-color: var(--emerald-600); }
+.web-explore-card .web-avatar { width: 56px; height: 56px; font-size: 20px; }
+.web-explore-card-words { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.web-explore-name { margin: 0; font: 600 18px/24px var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+/* The name is the link, and its ::after covers the card, so the whole card opens the booking page. Its
+   focus ring is drawn around the card. */
+.web-explore-link { color: var(--ink); text-decoration: none; }
+.web-explore-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius-lg); }
+.web-explore-card:hover .web-explore-link { text-decoration: underline; }
+.web-explore-link:focus-visible { outline: none; }
+.web-explore-link:focus-visible::after { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+.web-explore-verified { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--emerald-700); font: 600 14px/20px var(--font-body); }
+.web-explore-seal { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--emerald-500); color: var(--ink); }
+.web-explore-seal .web-icon { width: 14px; height: 14px; }
+/* The price in Sora, as the brand's coach card has it. */
+.web-explore-line { margin: 0; font: 600 15px/22px var(--font-display); letter-spacing: -0.01em; }
+.web-explore-distance { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-explore-distance .web-icon { width: 16px; height: 16px; margin-top: 2px; }
+.web-explore-tags { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: var(--space-1) 0 0; padding: 0; list-style: none; }
+.web-explore-tags li {
+  padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-2);
+  font: 500 12px/16px var(--font-body); color: var(--ink);
+}
+.web-explore-favourites + .web-section-label { margin-top: var(--space-3); }
+.web-explore-results .web-explore-more { margin-top: var(--space-2); }
+
+/* The heart (web/shared/_heart): a 48px round button at the right of a card or of the coach on a booking page,
+   above the card's link (z-index), so pressing it never opens the booking page. Grey outline while the coach
+   isn't a favourite (5.31:1 on Paper), the filled heart in Emerald 700 once they are (4.92:1); on the Ink band
+   Grey on Dark and Emerald 400. Its name says which, so the fill is never the only sign. */
+.web-heart-form { position: relative; z-index: 1; flex: none; margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 auto; }
+.web-heart {
+  display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%;
+  background: none; color: var(--grey); cursor: pointer;
+}
+.web-heart .web-icon { width: 24px; height: 24px; }
+/* Pressing the heart presses only the heart, not the card around it. */
+.web-explore-card:has(.web-heart:active) { background: var(--paper); border-color: var(--line); }
+.web-heart-on { color: var(--emerald-700); }
+.web-heart:hover { background: var(--paper-2); }
+.web-heart:active { background: var(--emerald-50); }
+.web-heart:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 0; }
+.web-head .web-heart { color: var(--grey-on-dark); }
+.web-head .web-heart-on { color: var(--emerald-400); }
+.web-head .web-heart:hover, .web-head .web-heart:active { background: var(--ink-2); }
+.web-head .web-heart:focus-visible { outline-color: var(--emerald-400); }
+.web-explore-more[aria-disabled="true"] { color: var(--grey); cursor: progress; }
+.web-explore-none { margin-top: 0; gap: var(--space-3); }
+.web-explore-none .web-empty-text { font-size: 16px; line-height: 24px; }
+.web-explore-none .web-button { margin-top: 0; }
+@media (min-width: 720px) {
+  .web-explore-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 960px) {
+  .web-explore { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: var(--space-6) var(--space-8); }
+  .web-explore-intro { grid-column: 1 / -1; }
+}
+
+/* =============================================================================
+   Rating a coach (web/reviews): the stars and the words in one Paper box, the button last.
+   Each star is a radio button hidden behind its 48px label; the stars up to the one picked
+   are filled in Emerald 700 (4.92:1 on Paper), the rest outlined in Grey, so the choice is
+   told by shape as well as colour. The keyboard ring goes round the star in focus.
+   ============================================================================= */
+.web-review { gap: var(--space-5); }
+.web-review .web-button { margin-top: 0; }
+.web-stars { margin: 0; padding: 0; border: 0; min-width: 0; }
+.web-stars legend { padding: 0; margin-bottom: var(--space-1); }
+.web-stars-row { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: calc(-1 * var(--space-1)); }
+.web-star {
+  display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
+  border-radius: var(--radius-md); color: var(--grey); cursor: pointer;
+}
+.web-star .web-icon { width: 36px; height: 36px; }
+.web-star .web-icon + .web-icon { display: none; }
+.web-star:hover { background: var(--emerald-50); }
+.web-star:active { background: var(--emerald-100); }
+.web-star-input:checked + .web-star, .web-star:has(~ .web-star-input:checked) { color: var(--emerald-700); }
+.web-star-input:checked + .web-star .web-icon, .web-star:has(~ .web-star-input:checked) .web-icon { display: none; }
+.web-star-input:checked + .web-star .web-icon + .web-icon, .web-star:has(~ .web-star-input:checked) .web-icon + .web-icon { display: block; }
+.web-star-input:focus-visible + .web-star { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+/* "Rate Daniel" under Book and Message on a coach's card on Home. */
+.web-coach-review { align-self: flex-start; gap: var(--space-2); margin: calc(-1 * var(--space-2)) 0; }
+.web-coach-review .web-icon { width: 20px; height: 20px; }
+
+/* =============================================================================
+   Ratings and reviews as students see them (web/shared/_rating, _review): the rating in Sora, as the brand
+   sets numbers, after piece 4's filled star in Emerald 700 (4.92:1 on Paper; Emerald 400 on the Ink band).
+   On the booking page it links to the reviews at the foot of the page; an invisible edge (::after) makes the
+   link 44px tall without moving the lines around it. Each review is a Paper card on Paper 2: who and when
+   on one row, the stars, then the words with their line breaks.
+   ============================================================================= */
+.web-rating { display: inline-flex; align-items: center; gap: 4px; margin: 0; color: var(--ink); font: 600 14px/20px var(--font-display); }
+.web-rating .web-icon { flex: none; width: 16px; height: 16px; color: var(--emerald-700); }
+.web-rating-none { color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-rating-link {
+  position: relative; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--radius-sm);
+  color: inherit; text-decoration: underline; text-underline-offset: 3px;
+}
+.web-rating-link::after { content: ""; position: absolute; inset: -12px 0; }
+.web-rating-link:hover { text-decoration-thickness: 2px; }
+.web-rating-link:active { background: var(--paper-2); }
+.web-head .web-rating { color: var(--paper); }
+.web-head .web-rating .web-icon { color: var(--emerald-400); }
+.web-head .web-rating-none { color: var(--grey-on-dark); }
+.web-head .web-rating-link:active { background: var(--ink-2); }
+.web-rating-large { font-size: 20px; line-height: 26px; }
+.web-rating-large .web-icon { width: 24px; height: 24px; }
+
+.web-reviews { margin: 0; scroll-margin-top: var(--space-4); }
+.web-reviews-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.web-review-item {
+  display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; padding: var(--space-4);
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.web-review-item p { margin: 0; }
+.web-review-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.web-review-author { color: var(--ink); font: 600 16px/24px var(--font-body); overflow-wrap: anywhere; }
+.web-review-changed { color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
+.web-review-stars { display: flex; gap: 2px; color: var(--emerald-700); }
+.web-review-stars .web-icon { width: 20px; height: 20px; }
+.web-review-words { color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
+.web-reviews .web-reviews-all { margin-top: var(--space-1); }
+@media (min-width: 720px) {
+  .web-reviews .web-reviews-all, .web-reviews-page .web-button { align-self: flex-start; width: auto; }
+}

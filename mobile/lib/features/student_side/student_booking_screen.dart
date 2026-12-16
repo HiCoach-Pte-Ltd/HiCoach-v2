@@ -19,15 +19,19 @@ import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_models.dart';
+import 'booking_coach.dart';
 import 'booking_custom.dart';
 import 'booking_details.dart';
 import 'booking_models.dart';
 import 'calendar_offer_card.dart';
+import 'coach_video_screen.dart';
+import 'review_widgets.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
 
 const _placeRefusals = {
   'place_pick',
+  'detail_needs_place',
   'place_not_found',
   'places_unavailable',
   'link_distance_unmeasured',
@@ -531,6 +535,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     _Band(
+                      slug: widget.slug,
                       screen: screen,
                       title: details?.title ?? custom?.title,
                       line: details?.line ?? custom?.withLine,
@@ -559,7 +564,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                 ),
                               ]
                             : !screen.open
-                            ? _shut(screen)
+                            ? [..._shut(screen), ..._reviews(screen)]
                             : _step == _Step.custom
                             ? _customStep()
                             : _step == _Step.details
@@ -580,7 +585,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                   onRetry: () => _readDetails(screen),
                                 ),
                               ]
-                            : _times(screen),
+                            : [..._times(screen), ..._reviews(screen)],
                       ),
                     ),
                   ],
@@ -642,6 +647,37 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     if ((screen.webLabel, screen.webUrl) case (final label?, final url?))
       FilledButton(onPressed: () => _open(url), child: Text(label)),
   ];
+
+  /// The newest reviews after the times, so they don't push booking down,
+  /// with "Show all reviews" while more show in all. With none there is no
+  /// section: the rating under the name says "No reviews yet".
+  List<Widget> _reviews(BookingScreen screen) {
+    final reviews = screen.reviews;
+    if (reviews == null || reviews.newest.isEmpty) return const [];
+    return [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space12,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              reviews.heading,
+              style: HiCoachText.labelStrong.copyWith(
+                color: context.colors.grey,
+              ),
+            ),
+          ),
+          for (final review in reviews.newest) ReviewCard(review),
+          if (reviews.more)
+            OutlinedButton(
+              onPressed: () => context.push(Routes.studentReviews(widget.slug)),
+              child: Text(reviews.allLabel),
+            ),
+        ],
+      ),
+    ];
+  }
 
   /// The custom time: loading and failed until its first answer, then the
   /// day, start and end with the answer.
@@ -842,16 +878,20 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   }
 }
 
-/// The dark top: Back, and the coach with their price, or the request's
-/// heading on the details step once the API has it.
+/// The dark top: Back, and the coach with their price, badge and tags and
+/// the button to their video (as on hicoach.app's booking page), or the
+/// request's heading on the details step once the API has it. The heart sits
+/// at the right of the coach, as on hicoach.app's booking page.
 class _Band extends StatelessWidget {
   const _Band({
+    required this.slug,
     required this.screen,
     required this.title,
     required this.line,
     required this.onBack,
   });
 
+  final String slug;
   final BookingScreen? screen;
   final String? title;
   final String? line;
@@ -920,6 +960,9 @@ class _Band extends StatelessWidget {
                           style: HiCoachText.title2.copyWith(color: c.paper),
                         ),
                       ),
+                      // Under the heading, as on hicoach.app's booking page.
+                      if (screen.reviews case final reviews?)
+                        RatingLine(reviews.rating, onDark: true),
                       for (final price in screen.priceLines)
                         Text(
                           price,
@@ -927,10 +970,29 @@ class _Band extends StatelessWidget {
                             color: c.greyOnDark,
                           ),
                         ),
+                      if (screen.coachBadge case final badge?)
+                        CoachBadgeButton(badge: badge),
+                      if (screen.coachTags.isNotEmpty)
+                        CoachTagChips(tags: screen.coachTags),
                     ],
                   ),
                 ),
+                if (screen.coachHeart case final heart?)
+                  FavouriteHeart(
+                    slug: slug,
+                    on: heart.on,
+                    label: heart.label,
+                    onDark: true,
+                  ),
               ],
+            ),
+          // Only behind its button: nothing of the video loads before.
+          if ((title, screen?.coachVideo) case (null, final video?))
+            OutlinedButton.icon(
+              style: inkFocusRing(c, rest: BorderSide(color: c.line)),
+              onPressed: () => openCoachVideo(context, url: video.url),
+              icon: const Icon(Symbols.play_arrow_rounded, size: 20),
+              label: Text(video.label),
             ),
         ],
       ),

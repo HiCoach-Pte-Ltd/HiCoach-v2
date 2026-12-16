@@ -43,10 +43,19 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
   end
 
   test "the booking screen: the coach, the lengths with their price, the days and starts, and the form's words" do
+    key = "coaches/#{daniel.id}/video/rally.mp4"
+    daniel.update!(verified_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)
+    Review.create!(coach_profile: daniel, author: users(:priya), stars: 5, words: "Patient with Chloe.")
     screen = ask
     assert_response :ok
     assert_matches_example "student_booking.json", screen
     assert_equal [ "Daniel Reyes", [ "Tennis · S$80 an hour" ], "open", nil ], [ screen.dig("coach", "name"), screen["price_lines"], screen["state"], screen["state_line"] ]
+    # Slice 11, piece 3: the video through a signed link that runs out (Coach::Media::READ_LINK), the badge
+    # with its words and line, and the tags in CoachProfile::TAGS order.
+    assert_equal [ "https://storage.example.test/#{key}?expires_in=21600", "Watch Daniel's video", true,
+                   { "label" => "Verified Coach", "spoken" => "Verified coach", "line" => "HiCoach has checked this coach." },
+                   [ "Balls Provided", "Kid-Friendly" ] ],
+                 screen["coach"].values_at("video_url", "video_label", "verified", "badge", "tags")
     assert_equal [ [ 30, "30 min", false ], [ 60, "1 h", true ], [ 90, "1 h 30 min", false ], [ 120, "2 h", false ] ],
                  screen["lengths"].map { _1.values_at("minutes", "label", "current") }
     assert_equal [ "1 h, S$80" ], screen["length_price_lines"]
@@ -64,6 +73,36 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "1 h 30 min, S$120" ], longer["length_price_lines"]
     assert_equal "Daniel isn't free 9:00 to 10:30 am.",
                  longer["days"].find { _1["date"] == "2026-12-13" }["parts"].flat_map { _1["starts"] }.find { _1["starts_at"] == SUNDAY }["taken_line"]
+  end
+
+  # Slice 11, piece 5: what the app's booking screen shows from piece 6.
+  test "the rating, the newest 5 reviews that show as others see them, and how many show in all" do
+    reviews = (1..7).map do |n|
+      author = User.create!(name: "Ana#{n} Tan", email: "ana#{n}@example.sg", roles: [])
+      Review.create!(coach_profile: daniel, author: author, stars: n == 7 ? 1 : 4, words: ("Clear drills." if n == 1),
+                     updated_at: Time.current - n.hours)
+    end
+    reviews.last.update!(hidden_at: Time.current, hidden_by: users(:marcus), hidden_reason: "Abuse")
+    screen = ask
+    assert_equal({ "line" => "4.0 (6 reviews)", "spoken" => "Rated 4.0 out of 5 from 6 reviews", "average" => "4.0", "count" => 6 }, screen["rating"])
+    assert_equal 6, screen["all_reviews_count"]
+    assert_equal [ "Reviews", "Show all reviews" ], screen.values_at("reviews_heading", "all_reviews_label")
+    assert_equal reviews.first(5).map(&:id), screen["reviews"].map { _1["id"] }
+    assert_equal({ "id" => reviews.first.id, "author" => "Ana1 T.", "stars" => 4, "stars_spoken" => "4 out of 5 stars",
+                   "words" => "Clear drills.", "changed" => "Sat 12 Dec" }, screen["reviews"].first)
+    assert_nil screen["reviews"].second["words"]
+  end
+
+  test "with no reviews: No reviews yet, a null average and an empty list" do
+    screen = ask
+    assert_equal({ "line" => "No reviews yet", "spoken" => "No reviews yet", "average" => nil, "count" => 0 }, screen["rating"])
+    assert_equal [ [], 0 ], screen.values_at("reviews", "all_reviews_count")
+  end
+
+  test "a coach without a video, tags or the badge: the fields are there, empty" do
+    coach = ask["coach"]
+    assert_equal [ nil, nil, false, nil, [] ], coach.values_at("video_url", "video_label", "verified", "badge", "tags")
+    assert_equal %w[badge tags verified video_label video_url], (coach.keys & %w[video_url video_label verified badge tags]).sort
   end
 
   test "Lisa asks for a lesson for Chloe and sees it; the same request sent again is the same answer" do
@@ -84,6 +123,18 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
 
     send_it(params.merge(note: "Forehand"))
     assert_refused :conflict, "book_asked_already"
+  end
+
+  test "a note or place with a NUL character is kept without it, and a note that isn't text is no note" do
+    send_it(times: [ SUNDAY ], learner_id: learners(:chloe).id, note: "Back\u0000hand", location_name: "Condo\u0000 court")
+    assert_response :ok
+    lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+    assert_equal [ "Backhand", "Condo court" ], [ lesson.student_note_for_coach, lesson.location_name ]
+    lesson.destroy!
+
+    send_it(times: [ SUNDAY ], learner_id: learners(:chloe).id, note: { "a" => 1 })
+    assert_response :ok
+    assert_nil Lesson.find_by!(payer: lisa, status: "waiting_for_coach").student_note_for_coach
   end
 
   test "while payments are on, the same request sent twice holds the card once" do
@@ -280,6 +331,11 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
         assert_match(/\ADaniel adds a S\$30 distance charge/, response.parsed_body["charge_line"])
         post "#{BOOKING}/place", params: { ticket: "made-up" }, headers: auth(:lisa), as: :json
         assert_refused :unprocessable_entity, "place_pick"
+
+        send_it({ times: [ SUNDAY ], location_detail: "Court 3" })
+        assert_refused :unprocessable_entity, "detail_needs_place"
+        assert_equal "Add the place first, then the court or meeting point.", response.parsed_body.dig("error", "message")
+        assert_nil Lesson.find_by(payer: lisa, created_via: "student_booking")
 
         params = { times: [ SUNDAY ], place_ticket: ticket, place_charge_cents: 3000, place_session: "typing-1", location_detail: "Court 3" }
         2.times { send_it(params) }

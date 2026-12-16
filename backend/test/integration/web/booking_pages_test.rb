@@ -191,6 +191,20 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(value="2026-12-13T09:00:00+08:00")
   end
 
+  test "a note or place with a NUL character is kept without it, and a note that isn't text is no note" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id,
+                                     location_name: "Condo\u0000 court", note: "Serve\u0000 practice" }
+      lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+      assert_equal [ "Serve practice", "Condo court" ], [ lesson.student_note_for_coach, lesson.location_name ]
+      lesson.destroy!
+
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id, note: [ "a" ] }
+      assert_nil Lesson.find_by!(payer: lisa, status: "waiting_for_coach").student_note_for_coach
+    end
+  end
+
   test "Lisa asks for one lesson for Chloe and lands on its page" do
     at_sample_time do
       sign_in_as_lisa
@@ -363,6 +377,57 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes welcome.text, "Anyone can see Daniel's free times. Sign in to ask for one, and you come back to this page."
     assert_equal "Sign in to book", welcome.css("a[href='#sign-in']").sole.text.strip
     assert_equal 1, css_select("#sign-in").size
+  end
+
+  # Slice 11, piece 3 (plan, gap choice 9): the badge with its line, the tags and the showcase video.
+  test "signed out, the page shows the badge and its line, the tags in their usual order and the video behind a button" do
+    key = "coaches/#{coach.id}/video/rally.mp4"
+    coach.update!(verified_at: t("2026-12-01 10:00"), tags: %w[court_booking_required kid_friendly balls_provided], video_key: key)
+    at_sample_time { get PAGE }
+    welcome = css_select(".web-book-welcome").sole
+
+    badge = welcome.css("button.web-book-verified").sole
+    assert_equal [ "Verified coach", "Verified Coach" ], [ badge.css(".web-sr").text, badge.css("span[aria-hidden=true]").text ]
+    line = welcome.css("##{badge['aria-describedby']}").sole
+    assert_equal [ "HiCoach has checked this coach.", "false" ], [ line.text, badge["aria-expanded"] ]
+    assert_equal [ "Balls Provided", "Kid-Friendly", "Court Booking Required" ], welcome.css(".web-book-tags li").map(&:text)
+
+    # The signed link runs out (Coach::Media::READ_LINK, 6 hours), and only the button and its fallback link
+    # carry it: no player, and nothing the browser would fetch, until the button is pressed.
+    url = "https://storage.example.test/#{key}?expires_in=21600"
+    play = welcome.css(".web-book-video button.web-book-play").sole
+    assert_equal [ url, "Watch Daniel's video", true ], [ play["data-src"], play.text.strip, play.has_attribute?("hidden") ]
+    assert_includes welcome.css(".web-book-video noscript").sole.inner_html, %(href="#{url}")
+    assert_not_includes response.body, "<video"
+    assert_not_includes response.body, "<source"
+    assert_no_match(/\ssrc="#{Regexp.escape(url)}"/, response.body)
+    assert_includes response.body, %(data-gone="This video didn&#39;t load. Reload the page to try again.")
+  end
+
+  test "a coach without a video, tags or the badge shows none of them, and no empty place for them" do
+    at_sample_time { get PAGE }
+    assert_select ".web-book-verified", 0
+    assert_select ".web-book-tags", 0
+    assert_select ".web-book-video", 0
+    assert_not_includes response.body, "HiCoach has checked this coach."
+    assert_not_includes response.body, "data-book-badge"
+
+    coach.update!(tags: [ "trial_class" ])
+    at_sample_time { get PAGE }
+    assert_select ".web-book-verified", 0, "tags alone don't make the coach verified"
+    assert_equal [ "Trial Class" ], css_select(".web-book-tags li").map(&:text)
+  end
+
+  test "signed in, the badge, the tags and the video are in the Ink band with the coach" do
+    coach.update!(verified_at: t("2026-12-01 10:00"), tags: %w[kid_friendly], video_key: "coaches/#{coach.id}/video/rally.mov")
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+    end
+    head = css_select("header.web-head").sole
+    assert_equal 1, head.css("button.web-book-verified").size
+    assert_equal [ "Kid-Friendly" ], head.css(".web-book-tags li").map(&:text)
+    assert_equal "https://storage.example.test/coaches/#{coach.id}/video/rally.mov?expires_in=21600", head.css("button.web-book-play").sole["data-src"]
   end
 
   test "signed out, asking goes back to the page" do
@@ -588,6 +653,13 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
           post "#{PAGE}/place", params: { ticket: "made-up" }, as: :json
           assert_response :unprocessable_entity
           assert_equal "place_pick", response.parsed_body.dig("error", "code")
+
+          post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], location_detail: "Court 3" }
+          assert_redirected_to(/#{PAGE}/)
+          follow_redirect!
+          assert_includes response.body, "Add the place first, then the court or meeting point."
+          assert_select "details.web-pick[open] input[name=location_detail][value=?]", "Court 3"
+          assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
 
           post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id, location_name: "Kallang Tennis Centre",
                                          place_ticket: ticket, place_charge_cents: "3000", place_session: "typing-1", location_detail: "Court 3" }

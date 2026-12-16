@@ -243,7 +243,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
                           )
                         : Center(
                             child: CircularProgressIndicator(
-                              color: c.emerald500,
+                              color: c.emerald700,
                             ),
                           )
                   : _Picker(
@@ -503,7 +503,7 @@ class _Picker extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.all(HiCoachShape.space24),
                   child: Center(
-                    child: CircularProgressIndicator(color: c.emerald500),
+                    child: CircularProgressIndicator(color: c.emerald700),
                   ),
                 )
               else if (error != null)

@@ -1,0 +1,11 @@
+<%# Hiding a review needs a reason (Reviews::Hide). A refused one comes back typed, in this review's field only. %>
+<% refused = flash[:hide_review_id] == review.id %>
+<%= form_with url: hide_admin_review_path(review), method: :post, class: "admin-row-form" do %>
+  <% if from %><input type="hidden" name="from" value="<%= from %>"><% end %>
+  <label class="admin-review-hide">
+    <span class="admin-muted">Why hide it?</span>
+    <input type="text" name="reason" required maxlength="<%= ReviewReport::REASON_MAX %>"
+           value="<%= flash[:hide_reason] if refused %>" <% if refused %>aria-invalid="true" autofocus<% end %>>
+  </label>
+  <button type="submit" class="admin-link-button admin-danger">Hide</button>
+<% end %>

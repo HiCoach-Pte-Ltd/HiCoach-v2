@@ -104,7 +104,7 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
                     ? _NoDates(onPick: () => context.go(Routes.holiday))
                     : preview.isLoading
                     ? Center(
-                        child: CircularProgressIndicator(color: c.emerald500),
+                        child: CircularProgressIndicator(color: c.emerald700),
                       )
                     : _Failed(
                         error: preview.error,

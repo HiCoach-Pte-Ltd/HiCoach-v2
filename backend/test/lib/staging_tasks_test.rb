@@ -1,5 +1,6 @@
 require "test_helper"
 require "rake"
+require Rails.root.join("db/seeds/sample_world")
 
 class StagingTasksTest < ActiveSupport::TestCase
   KEYS = %w[HICOACH_STAGING ONLY_IF_MISSING SAMPLE_COACH_PASSWORD].freeze
@@ -28,6 +29,19 @@ class StagingTasksTest < ActiveSupport::TestCase
     output = run_task(HICOACH_STAGING: "1", ONLY_IF_MISSING: "1")
     assert_match "already loaded", output
     assert_equal lessons_before, Lesson.count
+  end
+
+  test "both ways it adds the four sample coaches for Find a coach when they are missing" do
+    output = run_task(HICOACH_STAGING: "1", ONLY_IF_MISSING: "1")
+    assert_match "4 sample coaches", output
+    assert_equal 4, User.where(email: SampleWorld::EXPLORE_EMAILS).count
+    Rake::Task["staging:sample_week"].reenable
+    assert_match "0 sample coaches", run_task(HICOACH_STAGING: "1", ONLY_IF_MISSING: "1")
+
+    User.where(email: SampleWorld::EXPLORE_EMAILS).find_each { _1.coach_profile.destroy! && _1.destroy! }
+    Rake::Task["staging:sample_week"].reenable
+    run_task(HICOACH_STAGING: "1", SAMPLE_COACH_PASSWORD: "sample-pass")
+    assert_equal 4, User.where(email: SampleWorld::EXPLORE_EMAILS).count
   end
 
   test "needs the sample coach's password, then loads the sample week" do

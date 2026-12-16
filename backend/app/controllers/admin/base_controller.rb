@@ -6,6 +6,7 @@ module Admin
   # they sign in afresh. Laid out for a computer;
   # kept out of search engines.
   class BaseController < ActionController::Base
+    include TextParams
     layout "admin"
 
     # Sign-in attempts are slowed down: this many a minute from one address.
@@ -13,7 +14,7 @@ module Admin
 
     before_action :keep_private
     before_action :require_staff
-    helper_method :current_staff, :google_client_id, :sg_time, :holds_warning
+    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning
 
     # The card holds check runs every 5 minutes; this late, staff are warned on every page.
     HOLDS_LATE_AFTER = 30.minutes
@@ -80,6 +81,11 @@ module Admin
     # "Tue 8 Dec, 3:05 pm" in Singapore time.
     def sg_time(time)
       time&.in_time_zone("Asia/Singapore")&.strftime("%a %-d %b %Y, %-l:%M %P")
+    end
+
+    # "Tue 8 Dec 2026" in Singapore time.
+    def sg_day(time)
+      time&.in_time_zone("Asia/Singapore")&.strftime("%a %-d %b %Y")
     end
   end
 end

@@ -1,8 +1,8 @@
 module Push
   class Words
     # Holidays and families: the coach's holiday told to the families it cancels lessons for, a student's
-    # holiday told to the coach and the family, and a parent joining or removed. Dates and lines are the
-    # holiday screens' (Coach::HolidayLines).
+    # holiday told to the coach and the family, a parent joining or removed, and a coach's new review.
+    # Dates and lines are the holiday screens' (Coach::HolidayLines).
     module People
       private
 
@@ -109,6 +109,13 @@ module Push
       def parent_removed
         [ "Removed as a parent", "#{Copy.first_name(@data.fetch('parent_name'))} removed you as a parent of " \
                                  "#{Copy.first_name(@data.fetch('learner_name'))}. Lessons you booked stay yours.", "/my/home" ]
+      end
+
+      # Reviews (slice 11, piece 4): the coach told of a new review, "Lisa rated you 5 stars.", from the
+      # notice's data, so it says what happened even after the review is changed or deleted. It opens the
+      # coach's Reviews screen (piece 6b); an app older than that opens Home for an address it doesn't know.
+      def review_left
+        [ "New review", "#{Copy.first_name(@data.fetch('author_name'))} rated you #{Reviews.stars(@data.fetch('stars'))}.", "/settings/reviews" ]
       end
     end
   end

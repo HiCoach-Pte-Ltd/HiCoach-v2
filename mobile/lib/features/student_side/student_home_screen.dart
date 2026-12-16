@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -42,11 +43,20 @@ class StudentHomeScreen extends ConsumerWidget {
               ),
             ]
           : home.isNew
-          ? const [
-              HcEmptyStateCard(
-                title: 'No lessons yet',
-                text: "Open your coach's link, or ask for one.",
-              ),
+          ? [
+              if (home.findCoach case final find?)
+                HcEmptyStateCard(
+                  key: const ValueKey('home-find-coach'),
+                  title: find.title,
+                  text: find.line,
+                  actionLabel: find.button,
+                  onAction: () => context.push(Routes.studentFind),
+                )
+              else
+                const HcEmptyStateCard(
+                  title: 'No lessons yet',
+                  text: "Open your coach's link, or ask for one.",
+                ),
             ]
           : [
               if (home.waitingForYou.isNotEmpty)
@@ -217,6 +227,21 @@ class _Coach extends StatelessWidget {
                   ],
                 );
               },
+            ),
+          if (coach.packagesLabel case final label?)
+            TextButton(
+              onPressed: () => context.push(Routes.studentPackages),
+              style: TextButton.styleFrom(foregroundColor: c.emerald700),
+              child: Text(label, semanticsLabel: '$label, ${coach.name}'),
+            ),
+          // Under Book and Message, as on hicoach.app's Home; the star is
+          // what the rate screen asks for.
+          if (coach.review case final review?)
+            TextButton.icon(
+              onPressed: () => context.push(Routes.studentReview(review.slug)),
+              style: TextButton.styleFrom(foregroundColor: c.emerald700),
+              icon: const Icon(Symbols.star_rounded, size: 20),
+              label: Text(review.label),
             ),
         ],
       ),
