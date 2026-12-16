@@ -2,8 +2,22 @@ module Payments
   # The page where a student pays (web/payments; the student pages' look, piece 6b): the coach's photo and name
   # in the Ink band, what is paid for under it ("Tennis lesson", or the class's name), then the fact rows.
   # Included by Approval (and so ClassApproval) and MonthApproval, which give occasion, when_line, learner_name,
-  # amount_cents and reason, and the page's sentences (title, money_line, deadline_line, button_label).
+  # amount_cents and reason, and the page's sentences (title, money_line, deadline_line, button_label). The
+  # sentences every such page has are here, so hicoach.app's page and the app's screen say the same.
   module PageBand
+    # The button while Airwallex's form opens, and the way out.
+    OPENING = "Opening the payment form".freeze
+    NOT_NOW = "Not now".freeze
+    # Where a card's details go, wherever one is typed: "Your card" says it too (Student::CardPage).
+    SAFE = "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your " \
+           "card number. Only cards issued in Singapore are taken.".freeze
+
+    # In place of the payment, when nothing is waiting any more.
+    def nothing_line = "There is nothing to approve for this #{noun}."
+
+    # Under the button: SAFE, and on the test site that only test cards work.
+    def safe_line = "#{SAFE}#{' This test site only takes test cards.' if Payments.gateway.env == 'sandbox'}"
+
     def coach_name = occasion.coach_profile.user.name
     def coach_photo_url = occasion.coach_profile.photo_link
     def about = coach_name

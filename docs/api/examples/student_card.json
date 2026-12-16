@@ -1,0 +1,35 @@
+{
+  "payments_on": true,
+  "title": "Your card",
+  "off_line": null,
+  "card": {
+    "label": "Visa ending 4242",
+    "brand": "visa",
+    "last4": "4242",
+    "expiry": "12/30",
+    "expiry_line": "Expires 12/30",
+    "expired": false,
+    "expired_line": null
+  },
+  "none_line": null,
+  "owed": {
+    "title": "S$80 to pay",
+    "lines": [
+      {
+        "line": "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted to approve the payment.",
+        "approve": {
+          "kind": "lesson",
+          "id": "00000000-0000-4000-8000-000000000310",
+          "label": "Approve it with your bank",
+          "api_path": "/api/v1/student/payments/lessons/00000000-0000-4000-8000-000000000310"
+        }
+      }
+    ],
+    "hint": "You can't book another lesson until this is paid. Pay now with your card, or use a different card: it is taken from the card you add.",
+    "pay_button": "Pay S$80 now"
+  },
+  "add_button": "Use a different card",
+  "opening_label": "Opening the card form",
+  "form_failed_line": "That card couldn't be saved. Check the details and try again.",
+  "facts_line": "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken."
+}

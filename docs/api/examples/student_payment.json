@@ -1,0 +1,20 @@
+{
+  "kind": "lesson",
+  "id": "00000000-0000-4000-8000-000000000311",
+  "title": "Approve your payment",
+  "coach": { "name": "Daniel Reyes", "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp" },
+  "about": "Tennis lesson",
+  "deadline_line": "Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled.",
+  "rows": [
+    { "label": "When", "value": "Tue 15 Dec, 10:00 am" },
+    { "label": "For", "value": "Chloe" },
+    { "label": "Amount", "value": "S$80" }
+  ],
+  "nothing_line": null,
+  "money_line": "Your bank wants to approve this payment with you. S$80 is held on your card, not taken. It is charged when the lesson ends.",
+  "button": "Approve with your bank",
+  "opening_label": "Opening the payment form",
+  "failed_line": "The payment wasn't approved. Try again, or use a different card.",
+  "facts_line": "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken.",
+  "not_now_label": "Not now"
+}

@@ -16,14 +16,18 @@ class StudentAccountApiTest < ActionDispatch::IntegrationTest
     super
   end
 
-  test "Lisa's tab: her name, Chloe, holidays, Google Calendar and her WhatsApp number, in the drawing's order" do
-    with_google_calendar do
-      get ACCOUNT, headers: auth(:lisa)
+  test "Lisa's tab: her name, her card, Chloe, holidays, Google Calendar and her WhatsApp number, in the drawing's order" do
+    give_card(lisa)
+    with_payments do
+      with_google_calendar do
+        get ACCOUNT, headers: auth(:lisa)
+      end
     end
     assert_response :ok
     assert_matches_example "student_account.json", body
-    assert_equal %w[name children holidays google_calendar whatsapp], body.keys
+    assert_equal %w[name card children holidays google_calendar whatsapp], body.keys
     assert_equal "Lisa Moh", body["name"]
+    assert_equal({ "label" => "Your card", "line" => "Visa ending 4242", "api_path" => "/api/v1/student/card" }, body["card"])
     assert_equal({ "label" => "Your children", "line" => "Chloe", "count" => 1,
                    "children" => [ { "id" => learners(:chloe).id, "name" => "Chloe", "age_line" => "9 this year" } ] }, body["children"])
     assert_equal({ "label" => "Holidays", "line" => "No holidays set.", "api_path" => "/api/v1/student/holidays",
@@ -51,6 +55,17 @@ class StudentAccountApiTest < ActionDispatch::IntegrationTest
 
       get ACCOUNT, headers: auth(:marcus)
       assert_equal [ "not_connected", "Not connected" ], body["google_calendar"].values_at("state", "line")
+    end
+  end
+
+  test "the card's row: left out while payments are off, with no line before a card is saved, and each login's own" do
+    give_card(lisa)
+    get ACCOUNT, headers: auth(:lisa)
+    assert_nil body["card"]
+
+    with_payments do
+      get ACCOUNT, headers: auth(:marcus)
+      assert_equal({ "label" => "Your card", "line" => nil, "api_path" => "/api/v1/student/card" }, body["card"])
     end
   end
 
