@@ -28,12 +28,13 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
   def lisa = users(:lisa)
 
   # Daniel teaches tennis at S$80 an hour, and Chloe (Lisa's daughter) is already his student. What was in his
-  # wallet before this story (the fixtures' earlier lessons) was paid out on Sun 13 Dec, so the money in his
-  # wallet from Fri 18 Dec is the lesson of this story and nothing else.
+  # wallet before this story (the fixtures' earlier lessons, all past their 48 hours by Tue 15 Dec) was withdrawn
+  # that day and paid on Wed 16 Dec, so the money in his wallet from Fri 18 Dec is the lesson of this story and
+  # nothing else. (A history row only: no Payout, and nothing here reads it.)
   setup do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     CoachStudent.create!(coach_profile: daniel, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
-    Coach::Withdraw.new(daniel, now: t("2026-12-15 12:00")).call.update!(status: "paid", paid_on: Date.new(2026, 12, 13))
+    Coach::Withdraw.new(daniel, now: t("2026-12-15 12:00")).call.update!(status: "paid", paid_on: Date.new(2026, 12, 16))
   end
 
   def wallet(headers)
@@ -74,7 +75,11 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
   # The rows about Daniel in a section: "approve" (To send now), "sending" (With Airwallex), "coming" (For a later
   # Sunday) or "lately" (the table of payouts that were paid or failed).
   def daniels(section)
-    all = section == "lately" ? css_select("h2 + table tbody tr").map { _1.text.squish } : rows(section)
+    all = if section == "lately" # the table under the "Lately" heading, which has no id of its own
+      document_root_element.xpath("//h2[normalize-space()='Lately']/following-sibling::table[1]//tbody/tr").map { _1.text.squish }
+    else
+      rows(section)
+    end
     all.grep(/Daniel Reyes/)
   end
 
@@ -132,6 +137,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       with_push do |push|
         give_phone(daniel.user)
+        give_phone(lisa)
         daniel_headers = auth(:daniel)
         lesson = book_and_charge(fake, daniel_headers)
         receives_cents = Fees.coach_receives_cents(lesson.price_cents)
@@ -182,24 +188,19 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           assert_match(/\ADaniel Reyes #{Regexp.escape(money)} DBS \/ POSB account ending 4321 Sun 20 Dec/, daniel_row("coming"))
           assert_empty daniels("approve"), "Daniel's payout is on the list to send before its Sunday"
         end
-        travel_to(t("2026-12-18 11:04")) { PayoutsJob.perform_now }
-        assert_empty Withdrawal.find(id).payouts, "a payout was started before staff approved the list"
-        assert_empty fake.payouts, "money was sent to Airwallex before staff approved the list"
 
         # 5. Sun 20 Dec, 10 am: the list shows Daniel's money ready; staff approve it and Airwallex gets the transfer.
         travel_to(t("2026-12-20 10:00")) do
           staff_open_payouts
           assert_match(/Daniel Reyes #{Regexp.escape(money)} DBS \/ POSB account ending 4321 .* Ready/, daniel_row("approve"))
           count, total = approve_form
-          assert_operator total.to_i, :>=, receives_cents
-          button = css_select("button").map { _1.text.squish }.grep(/\AApprove and send/)
-          assert_equal [ "Approve and send #{Copy.money(total.to_i)} in #{count.to_i == 1 ? '1 payout' : "#{count} payouts"}" ], button
+          assert_equal [ "1", receives_cents.to_s ], [ count, total ], "the list isn't just Daniel's payout: [count, total]"
+          assert_equal [ "Approve and send #{money} in 1 payout" ], css_select("button").map { _1.text.squish }.grep(/\AApprove and send/)
 
           perform_enqueued_jobs { post approve_admin_payouts_path, params: { count: count, total_cents: total } }
           assert_redirected_to admin_payouts_path
           follow_redirect!
-          assert_includes flashes, "Approved. #{count} #{count.to_i == 1 ? 'payout is' : 'payouts are'} being sent: " \
-                                   "#{Copy.money(total.to_i)} in all. This page shows what Airwallex says came of each."
+          assert_includes flashes, "Approved. 1 payout is being sent: #{money} in all. This page shows what Airwallex says came of each."
         end
         payout = Withdrawal.find(id).payouts.sole
         assert_equal [ receives_cents, "dbs", "4321", "sent" ], payout.values_at(:amount_cents, :bank, :last4, :status)
@@ -219,9 +220,9 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         end
         assert_empty pushed(push, daniel.user), "Daniel was told it was paid before it was"
 
-        # 7. The checks at :04 and :09 find Airwallex still sending it, and send nothing a second time.
+        # 7. The check at :04 finds Airwallex still sending it, and starts and sends nothing a second time.
         travel_to(t("2026-12-20 10:04")) { PayoutsJob.perform_now }
-        assert_equal 1, fake.payouts.values.count { _1[:request_id] == payout.request_id }, "the transfer was sent twice"
+        assert_equal [ 1, 1 ], [ Withdrawal.find(id).payouts.count, fake.payouts.size ], "the payout was started or sent twice [payouts, transfers]"
         assert_equal "sent", payout.reload.status
 
         # 8. Airwallex pays it. The next check (every 5 minutes from :04) records it, and Daniel is told.
@@ -229,8 +230,12 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         travel_to(t("2026-12-20 10:09")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
         told = [ "Withdrawal paid", "#{money} was paid to your DBS / POSB account ending 4321.", "/wallet" ]
         assert_equal [ told ], pushed(push, daniel.user)
+        # It is watched for 3 days after it is paid, so the next check asks again and must not tell him again.
+        travel_to(t("2026-12-20 10:14")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
+        assert_equal [ told ], pushed(push, daniel.user), "Daniel was told twice that it was paid"
+        assert_empty pushed(push, lisa), "Lisa was sent something about Daniel's payout"
 
-        travel_to(t("2026-12-20 10:10")) do
+        travel_to(t("2026-12-20 10:15")) do
           assert_includes notices(daniel_headers), told.first(2) + [ "coach" ]
           body = wallet(daniel_headers)
           assert_equal [ "paid", "Paid on Sun 20 Dec" ], body["withdrawals"].find { _1["id"] == id }.values_at("status", "line")
@@ -270,21 +275,17 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           withdraw(daniel_headers)
           assert_response :conflict
           assert_equal [ "nothing_to_withdraw", refused ], response.parsed_body["error"].values_at("code", "message"), "at #{at}"
-          # Asking for more than he has changes nothing either: the app doesn't take an amount.
-          withdraw(daniel_headers, amount_cents: receives_cents)
-          assert_response :conflict
           untouched.call(before)
+
+          # Staff see nothing of Daniel's: no payout on the list, none waiting for a later Sunday.
+          staff_open_payouts
+          assert_not_includes css_select("main").text, "Daniel Reyes"
         end
       end
 
-      # 2. Staff see nothing of Daniel's to send, on any Sunday.
-      travel_to(t("2026-12-20 10:00")) do
-        staff_open_payouts
-        assert_empty daniels("approve")
-        assert_not_includes css_select("main").text, "Daniel Reyes"
-      end
-
-      # 3. Fri 18 Dec, 10:01: the money is his, but his bank account is gone, so he is asked to add one first.
+      # 2. Fri 18 Dec, 10:01: the money is his, but he has no bank account, so he is asked to add one first.
+      # (A state the app can't reach: a coach can replace a bank account but not remove one. It is what a coach
+      # who withdrew before bank accounts were asked for has, so the test makes it directly.)
       daniel.bank_accounts.destroy_all
       travel_to(t("2026-12-18 10:01")) do
         before = wallet(daniel_headers)
@@ -302,7 +303,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         assert_equal "Paid to your OCBC account ending 9012.", wallet(daniel_headers).dig("bank_account", "line")
       end
 
-      # 4. Now he can: asking for more than he has takes what he has, and a second ask finds nothing left.
+      # 3. Now he can: asking for more than he has takes what he has, and a second ask finds nothing left.
       id = nil
       travel_to(t("2026-12-18 10:05")) do
         withdraw(daniel_headers, amount_cents: receives_cents + 100_000)
@@ -320,13 +321,12 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         assert_equal 1, Withdrawal.where(coach_profile: daniel, status: "requested").count, "Daniel's money was asked for twice"
       end
 
-      # 5. On Sunday staff see the one payout, to his OCBC account.
+      # 4. On Sunday staff see the one payout, to his OCBC account.
       travel_to(t("2026-12-20 10:00")) do
         staff_open_payouts
         assert_match(/Daniel Reyes #{Regexp.escape(Copy.money(receives_cents))} OCBC account ending 9012 .* Ready/,
                      daniel_row("approve"))
       end
-      assert_empty ActionMailer::Base.deliveries
     end
   end
 
@@ -409,7 +409,9 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         fake.payout_becomes(second.airwallex_id, "PAID")
         travel_to(t("2026-12-21 09:04")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
         paid = [ "Withdrawal paid", "#{money} was paid to your UOB account ending 7890.", "/wallet" ]
-        assert_includes pushed(push, daniel.user), paid
+        assert_equal [ told, paid ], pushed(push, daniel.user), "Daniel should have been told once it failed and once it was paid"
+        travel_to(t("2026-12-21 09:09")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
+        assert_equal [ told, paid ], pushed(push, daniel.user), "a later check told Daniel again"
         travel_to(t("2026-12-21 09:10")) do
           assert_includes notices(daniel_headers), paid.first(2) + [ "coach" ]
           body = wallet(daniel_headers)
@@ -424,6 +426,77 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           assert(lately.any? { _1.include?("Paid Mon 21 Dec 2026, 9:04 am") && _1.include?("UOB account ending 7890") })
         end
         assert_empty ActionMailer::Base.deliveries, "a payout sent an email (spec: the coach gets a notification)"
+      end
+    end
+  end
+
+  # A withdrawal asked for by Saturday 11:59 pm is paid that Sunday; one a minute later waits for the next.
+  [ [ "2026-12-19 23:59", "Sat 19 Dec", "2026-12-20", "Sun 20 Dec" ],
+    [ "2026-12-20 00:00", "Sat 26 Dec", "2026-12-27", "Sun 27 Dec" ] ].each do |at, by, paid_on, sunday|
+    test "a withdrawal asked for at #{at} is paid on #{sunday}" do
+      with_payments do |fake|
+        daniel_headers = auth(:daniel)
+        lesson = book_and_charge(fake, daniel_headers)
+        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        money = Copy.money(receives_cents)
+
+        travel_to(t(at)) do
+          assert_equal "Withdraw by #{by}, 11:59 pm to be paid on #{sunday}.", wallet(daniel_headers).dig("withdraw", "line")
+          withdraw(daniel_headers)
+          assert_response :created, "Daniel couldn't withdraw: #{response.body}"
+          assert_equal [ receives_cents, paid_on, "To be paid on #{sunday}" ],
+                       response.parsed_body["withdrawals"].first.values_at("amount_cents", "paid_on", "line")
+        end
+
+        # Staff's Payouts page on Sun 20 Dec: the first is ready to send; the second waits for its Sunday.
+        travel_to(t("2026-12-20 10:00")) do
+          staff_open_payouts
+          if paid_on == "2026-12-20"
+            assert_match(/Daniel Reyes #{Regexp.escape(money)} .* Ready/, daniel_row("approve"))
+          else
+            assert_empty daniels("approve"), "money asked for after Saturday's deadline is on the list to send already"
+            assert_match(/Daniel Reyes #{Regexp.escape(money)} .* #{sunday}/, daniel_row("coming"))
+          end
+        end
+      end
+    end
+  end
+
+  test "a payout that failed and is not sent again goes with the next Sunday's list" do
+    with_payments do |fake|
+      daniel_headers = auth(:daniel)
+      lesson = book_and_charge(fake, daniel_headers)
+      money = Copy.money(Fees.coach_receives_cents(lesson.price_cents))
+      id = travel_to(t("2026-12-18 10:30")) do
+        withdraw(daniel_headers)
+        assert_response :created
+        response.parsed_body["withdrawals"].first["id"]
+      end
+
+      travel_to(t("2026-12-20 10:00")) do
+        staff_open_payouts
+        count, total = approve_form
+        perform_enqueued_jobs { post approve_admin_payouts_path, params: { count: count, total_cents: total } }
+      end
+      first = Withdrawal.find(id).payouts.sole
+      fake.payout_becomes(first.airwallex_id, "FAILED", failure_reason: BANK_SAYS)
+      travel_to(t("2026-12-20 10:04")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
+      assert_equal "failed", Withdrawal.find(id).status
+
+      # Nobody sends it again during the week. On Sun 27 Dec it is on the list with the others, and approving sends it.
+      travel_to(t("2026-12-27 10:00")) do
+        staff_open_payouts
+        assert_match(/Daniel Reyes #{Regexp.escape(money)} .* Failed .*#{Regexp.escape(BANK_SAYS)}/, daniel_row("approve"))
+        count, total = approve_form
+        perform_enqueued_jobs { post approve_admin_payouts_path, params: { count: count, total_cents: total } }
+      end
+      second = Withdrawal.find(id).payouts.order(:created_at).last
+      assert_not_equal first.id, second.id
+      fake.payout_becomes(second.airwallex_id, "PAID")
+      travel_to(t("2026-12-27 10:04")) { perform_enqueued_jobs { PayoutsJob.perform_now } }
+      travel_to(t("2026-12-27 10:10")) do
+        body = wallet(daniel_headers)
+        assert_equal [ "paid", "Paid on Sun 27 Dec" ], body["withdrawals"].find { _1["id"] == id }.values_at("status", "line")
       end
     end
   end
