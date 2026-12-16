@@ -62,8 +62,8 @@ Smaller, found while building:
 - The student pages' design audit (`docs/reviews/2026-12-09-student-pages-design-audit.md`): Joshua picked
   6 of its 23 findings and they are fixed. The other 17 wait for him to pick; some may have been fixed
   since by other work.
-- The loading circle on the coach's screens is too pale to see easily (2.12 to 1, where 3 to 1 is the
-  minimum). The student's screens use the darker one.
+- Fixed 16 Dec: the loading circle on the coach's screens is too pale to see easily (2.12 to 1, where 3 to 1
+  is the minimum); the coach's screens now use the student's darker Emerald 700 (the theme's default too).
 - On the booking page, a "Court or meeting point" typed without a place is dropped without a word (found
   on the test site, 12 Dec). The box should only take text once a place is given, or say that it needs one.
 - In the coach's request pop-up a lesson's length reads "1 hr 15 min" and its credit "1 h 15 min" on the
@@ -74,8 +74,8 @@ Smaller, found while building:
 - On the test site the front address `/` says the page doesn't exist, because the website that sits there in
   real life isn't part of the test site. The sign-in code page and the forgotten password pages fall back to
   it when opened with nowhere to return to. Found 12 Dec.
-- On the app's booking times, a screen reader says the last day twice ('Sat 9 Jan Sat 9 Jan') when the last
-  row holds one day. Found 12 Dec.
+- Fixed 16 Dec: on the app's booking times, a screen reader said the last day twice ('Sat 9 Jan Sat 9 Jan')
+  when the last row held one day; a one-day strip now has no week label of its own.
 - A lesson cancelled late whose credit the coach later gave back reads "It was a late cancellation, so the
   lesson is charged." above a Payment row saying "1 h 30 min of credit used, 1 h 30 min of credit came back"
   (found on the test site, 12 Dec). Both are true, but the page never says who gave the credit back or why.
@@ -181,13 +181,15 @@ Smaller, found while building:
   can't be sent doesn't lose the message"). It now makes its chat before the live server is swapped out.
 - Fixed 12 Dec: the import's test that no email is sent failed now and then, when a package renewal test
   had run before it in the same process and left its email behind. It now starts with no emails kept.
-- The student app's tab bar cuts its labels with very large text ("Messag", "Accoun" at 200%). Found 12 Dec.
+- Fixed 16 Dec: the student app's tab bar cut its labels with very large text ("Messag", "Accoun" at 200%);
+  the labels of both tab bars now stop growing at 120% and stay whole (a Recommended in `docs/requirements.md`, "Student screens in the phone app", waiting for
+  Joshua as `docs/brand.md` says not to clamp text).
 - The coach app's Home with very large text: the earnings row (Month to date beside Wallet) overflows by
   29px at 200%, the greeting breaks mid-word ("Evenin / g, Daniel") and the tab bar cuts its labels ("Sche",
-  "Stude"). Found 12 Dec. Seen again 13 Dec while building slice 8 piece 8: at 200% on a 390 by 844 phone the
+  "Stude"; the tab bar is fixed 16 Dec, the rest is not). Found 12 Dec. Seen again 13 Dec while building slice 8 piece 8: at 200% on a 390 by 844 phone the
   page is also taller than the screen and overflows at the bottom, besides the money band's 29px sideways.
-- The app's sign-in screen with very large text on a small phone (320 by 640 at 200%) runs off the bottom of
-  the screen instead of scrolling. Found 13 Dec in a test while building slice 8 piece 2.
+- Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
+  the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
   "Couldn't load this class." instead, so nobody reads it today. Found 12 Dec.
 - A holiday's dates have no limit, so one ending in a far year (9999) makes setting, previewing or changing it

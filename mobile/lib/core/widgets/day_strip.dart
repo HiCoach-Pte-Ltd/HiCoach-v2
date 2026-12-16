@@ -59,7 +59,8 @@ class HcDayStrip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
-      label: label,
+      // One day is named by its own button; the week's label would say it twice.
+      label: days.length == 1 ? null : label,
       child: Row(
         spacing: HiCoachShape.space4,
         children: [

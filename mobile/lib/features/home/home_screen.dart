@@ -124,7 +124,7 @@ class HomeScreen extends ConsumerWidget {
       body = _LoadFailed(onRetry: () => ref.invalidate(homeControllerProvider));
     } else {
       // Loading, or a 401 that the session is already acting on.
-      body = Center(child: CircularProgressIndicator(color: c.emerald500));
+      body = Center(child: CircularProgressIndicator(color: c.emerald700));
     }
 
     return Scaffold(
@@ -543,7 +543,7 @@ class _WideHome extends StatelessWidget {
     } else {
       content = Padding(
         padding: const EdgeInsets.only(top: HiCoachShape.space40),
-        child: Center(child: CircularProgressIndicator(color: c.emerald500)),
+        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
       );
     }
     return ListView(

@@ -151,7 +151,7 @@ class SetupLoading extends StatelessWidget {
     if (error == null) {
       return Padding(
         padding: const EdgeInsets.only(top: HiCoachShape.space40),
-        child: Center(child: CircularProgressIndicator(color: c.emerald500)),
+        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
       );
     }
     return Padding(

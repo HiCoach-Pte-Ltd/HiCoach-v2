@@ -67,7 +67,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     } else {
       children = [
         const SizedBox(height: HiCoachShape.space40),
-        Center(child: CircularProgressIndicator(color: c.emerald500)),
+        Center(child: CircularProgressIndicator(color: c.emerald700)),
       ];
     }
 
