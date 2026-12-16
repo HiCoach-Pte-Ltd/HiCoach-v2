@@ -19,6 +19,15 @@ module Push
           "/my/lessons/#{@lesson.id}" ]
       end
 
+      # The coach booked a lesson the student had agreed to, as confirmed (Lessons::BookConfirmed).
+      def lesson_booked_by_coach
+        return unless @lesson
+
+        [ "#{whose.upcase_first} lesson is booked",
+          "#{coach_first} booked #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}, paid with your credit. " \
+          "Free to cancel until #{Copy.day_time(at('free_until'))}.", "/my/lessons/#{@lesson.id}" ]
+      end
+
       # "Daniel couldn't take this time" (the lesson page), and the coach's other times (spec, "Booking a lesson").
       def booking_declined
         return unless @lesson

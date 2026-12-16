@@ -23,6 +23,7 @@ import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart' show CoachSport, CoachSports;
+import 'book_confirmed_sheet.dart';
 import 'group_class_form.dart';
 import 'link_form_widgets.dart';
 import 'link_models.dart';
@@ -313,6 +314,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           .firstOrNull;
       if (_chosen == null && !_newStudent && match != null) {
         setState(() => _chosen = match);
+        _studentChanged();
       }
     } on ApiError {
       // The coach picks from the list instead.
@@ -346,6 +348,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           _newStudent = true;
         }
       });
+      _studentChanged();
     } on ApiError catch (e, s) {
       if (mounted) setState(() => _students = AsyncError(e, s));
     } on FormatException catch (e, s) {
@@ -353,11 +356,20 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     }
   }
 
+  /// The check also says whether the lesson can be booked as confirmed for
+  /// the student picked, so it is asked again when the student changes. The
+  /// first check waits for the sports.
+  void _studentChanged() {
+    if (_check != null) _runCheck();
+  }
+
   /// Reads what the API says about the time and the place (refusal,
-  /// warnings, and the price with any distance charge).
+  /// warnings, and the price with any distance charge), and about booking
+  /// it as confirmed for the student picked.
   Future<void> _runCheck() async {
     final seq = ++_checkSeq;
     final place = _checkedPlace = _placeForCheck;
+    final chosen = _chosen;
     setState(() => _check = const AsyncLoading());
     try {
       final json = await ref
@@ -372,6 +384,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               if (_customRate != null) 'hourly_rate_cents': '$_customRate',
               'place_chosen_by': _studentChoosesPlace ? 'student' : 'coach',
               'place_id': ?place,
+              if (chosen != null) ...{
+                'student[learner_id]': chosen.learnerId,
+                'student[payer_id]': chosen.payerId,
+              },
             },
           );
       if (mounted && seq == _checkSeq) {
@@ -441,20 +457,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     return null;
   }
 
-  Future<void> _send() async {
-    final missing = _missing;
-    if (missing != null) {
-      setState(() => _error = missing);
-      return;
-    }
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
+  /// What the form sends, for a lesson link and for a lesson booked as
+  /// confirmed alike.
+  Map<String, dynamic> _formBody() {
     final chosen = _chosen;
-    final rate = _customRate;
-    final chatId = widget.chatId;
-    final form = <String, dynamic>{
+    return {
       'student': chosen == null
           ? {'new': true, 'for_child': _forChild}
           : {'learner_id': chosen.learnerId, 'payer_id': chosen.payerId},
@@ -468,8 +475,68 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       'title': _title.text.trim(),
       'note_for_student': _note.text.trim(),
       'private_note': _private.text.trim(),
-      'hourly_rate_cents': ?rate,
+      'hourly_rate_cents': ?_customRate,
     };
+  }
+
+  /// Books the lesson as confirmed, paid with the student's credit
+  /// (docs/requirements.md, "Lessons the coach confirms"), once the coach
+  /// has said yes to the sheet. The API decides whether it can be, and says
+  /// what the student was told.
+  Future<void> _bookConfirmed(ConfirmOffer offer) async {
+    final missing = _missing;
+    if (missing != null) {
+      setState(() => _error = missing);
+      return;
+    }
+    final sure = await showBookConfirmedSheet(context, offer);
+    if (sure != true || !mounted) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .post('/api/v1/coach/lessons', body: _formBody());
+      final lessonId = json['lesson_id'];
+      final notice = json['notice'];
+      if (lessonId is! String || notice is! String) {
+        throw const FormatException('lesson_id or notice is missing');
+      }
+      ref
+        ..invalidate(scheduleProvider)
+        ..invalidate(homeControllerProvider);
+      if (!mounted) return;
+      context.go(Routes.lesson(lessonId));
+      messenger?.showSnackBar(SnackBar(content: Text(notice)));
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      if (mounted) {
+        setState(
+          () =>
+              _error = 'The server sent something the app does not understand.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _send() async {
+    final missing = _missing;
+    if (missing != null) {
+      setState(() => _error = missing);
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final chatId = widget.chatId;
+    final form = _formBody();
     try {
       if (chatId != null) {
         // The card lands in the chat, which is the screen under this one.
@@ -605,6 +672,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final c = context.colors;
     final check = _check?.value;
     final refusal = check?.refusal;
+    // Only for the student the check was asked about.
+    final offer = _chosen == null ? null : check?.confirm;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
@@ -659,6 +728,24 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             ),
           ],
         ),
+        if (offer != null)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space8,
+            children: [
+              Text(
+                offer.line,
+                style: HiCoachText.label.copyWith(
+                  color: offer.allowed ? c.ink : c.grey,
+                ),
+              ),
+              if (offer.allowed)
+                OutlinedButton(
+                  onPressed: _sending ? null : () => _bookConfirmed(offer),
+                  child: Text(offer.button ?? ''),
+                ),
+            ],
+          ),
       ],
     );
   }
@@ -686,11 +773,14 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                       : chosen.detail),
             selected: true,
             trailing: TextButton(
-              onPressed: () => setState(() {
-                _chosen = null;
-                _newStudent = false;
-                _forChild = false;
-              }),
+              onPressed: () {
+                setState(() {
+                  _chosen = null;
+                  _newStudent = false;
+                  _forChild = false;
+                });
+                _studentChanged();
+              },
               child: const Text('Change'),
             ),
           ),
@@ -750,10 +840,13 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               title: chatId != null && s.forChild ? s.learnerName : s.name,
               subtitle: chatId != null && s.forChild ? s.learnerAge : s.detail,
               selected: false,
-              onTap: () => setState(() {
-                _chosen = s;
-                _error = null;
-              }),
+              onTap: () {
+                setState(() {
+                  _chosen = s;
+                  _error = null;
+                });
+                _studentChanged();
+              },
             ),
         _ChoiceTile(
           title: chatId == null ? 'New student' : 'Someone new',
