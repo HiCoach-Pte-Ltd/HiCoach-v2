@@ -4,9 +4,10 @@ module Student
     # 11 Dec 2026"): hicoach.app's link page (LessonLinks::Page), every sentence as it writes it, shaped
     # like a lesson's own page (LessonScreen) where it fits. state is the page's: waiting, other_account,
     # confirmed, booked, taken, declined, expired or cancelled (yours for the coach who sent it).
-    # question, buttons and decline are there only while this login may answer it. web_url is the link's page
-    # on hicoach.app, where it is accepted until the app does it itself; chat_url the chat with the coach there,
-    # until the app has its own (piece A8).
+    # question, buttons, accept and decline are there only while this login may answer it. accept is what the
+    # app asks for before Accept (the page's confirm form: name, birth year, place) or, in blocked, why it can't
+    # yet and which hicoach.app page does it. web_url is the link's page on hicoach.app; chat_url the chat with
+    # the coach there, until the app has its own (piece A8).
     class LinkScreen
       def initialize(page)
         @page = page
@@ -23,7 +24,7 @@ module Student
           lines: lines, rows: rows, notes: notes, payment_line: (@page.payment_line.presence if waiting?),
           buttons: { accept: (@page.confirm_button if waiting?), decline: (LessonLinks::Page::DECLINE_BUTTON if waiting?),
                      message: @page.message_label },
-          decline: (decline if waiting?), web_url: @link.url, chat_url: WebAddress.url(@page.chat_path.delete_prefix("/")) }
+          accept: (accept if waiting?), decline: (decline if waiting?), web_url: @link.url, chat_url: WebAddress.url(@page.chat_path.delete_prefix("/")) }
       end
 
       private
@@ -49,6 +50,43 @@ module Student
 
         [ { label: @page.note_label, text: @page.note_for_student } ]
       end
+
+      # The two lines hicoach.app's link page writes in its own view, in the same words.
+      CARD_LINE = "Lessons are paid by card. Nothing is taken when you add it.".freeze
+      OWES_LINE = "A lesson you've had isn't paid for yet. Pay for it before you book another.".freeze
+      NAME_MAX = LessonLinks::Confirm::NAME_MAX
+
+      # The confirm form's inputs, each nil when the page doesn't ask for it, as the website's form shows them.
+      def accept
+        { api_path: "/api/v1/student/lesson_links/#{@link.display_code}/accept", blocked: blocked,
+          name: (name if @page.needs_name?), birth_year: (birth_year if @page.needs_birth_year?),
+          place: (place if @page.needs_place?) }
+      end
+
+      def name
+        { label: @page.name_label, hint: @page.name_hint, value: @page.default_name, max_length: NAME_MAX }
+      end
+
+      def birth_year = { label: "Your child's birth year", years: @page.birth_years }
+
+      # search: pick from Google's suggestions (GET /api/v1/places, then place_path); otherwise type it as location_name.
+      def place
+        picked = @page.picked_place
+        { label: "Where would you like the lesson?", search: @page.place_search?, hint: (@page.place_hint if picked.nil?),
+          picked: (picked && { name: @lesson.location_name, address: picked.address }),
+          type_hint: "For example, Condo court, East Coast", detail_label: "Court or meeting point (optional)",
+          detail_max_length: Places::Choice::DETAIL_MAX, place_path: "/api/v1/student/lesson_links/#{@link.display_code}/place" }
+      end
+
+      # What stops this login accepting for now, with the hicoach.app page that fixes it; nil when nothing does.
+      def blocked
+        if @page.stopped? then { line: Copy.refusal("account_stopped"), button: nil, web_url: nil }
+        elsif @page.owes? then { line: OWES_LINE, button: "Pay for it", web_url: card_url }
+        elsif @page.card_missing? then { line: CARD_LINE, button: @page.add_card_button, web_url: card_url }
+        end
+      end
+
+      def card_url = WebAddress.url(@page.card_page.delete_prefix("/"))
 
       def decline
         { question: @page.decline_question, line: @page.decline_line, button: LessonLinks::Page::DECLINE_BUTTON,

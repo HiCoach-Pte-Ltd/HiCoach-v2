@@ -1,10 +1,10 @@
 module Api
   module V1
     module Student
-      # A lesson, or a weekly lesson, the coach sent (spec, "A lesson the coach sends, 11 Dec 2026"): its page
-      # and declining it, the same services and sentences as hicoach.app's /l/CODE. The code is the one a
-      # "Waiting for you" card carries as its id. Accepting stays on hicoach.app (web_url) for now: it can need
-      # a name, a place picked from search, a card or the bank's approval, which the app's next piece builds.
+      # A lesson, or a weekly lesson, the coach sent (spec, "A lesson the coach sends, 11 Dec 2026"): its page,
+      # accepting (with the place picked first, where the student chooses it) and declining it, the same services
+      # and sentences as hicoach.app's /l/CODE. The code is the one a "Waiting for you" card carries as its id.
+      # What the app can't do yet (add a card, approve a hold with the bank) answers with web_url, hicoach.app's page.
       class LessonLinksController < StudentController
         before_action :find_link
 
@@ -20,6 +20,28 @@ module Api
           page.state == :declined && page.declined_by_viewer? ? declined : refused(e)
         end
 
+        # POST /api/v1/student/lesson_links/:code/place {ticket, session}: the place picked from the suggestions
+        # (GET /api/v1/places), saved with the coach's distance charge before accepting. Answers the page.
+        def place
+          ::LessonLinks::ChoosePlace.new(@link, current_user, now: Time.current, ticket: params[:ticket], session: params[:session]).call
+          render json: { lesson_link: screen }
+        rescue ::Requests::Refused => e
+          refused(e)
+        end
+
+        # POST /api/v1/student/lesson_links/:code/accept {learner_name, birth_year, location_name, location_detail}.
+        # Sent again by the one it booked for (a double tap, or an answer lost), it answers as the first time did;
+        # nothing more is held and the coach isn't told again.
+        def accept
+          result = ::LessonLinks::Confirm.new(@link, current_user, now: Time.current, learner_name: params[:learner_name],
+                                              birth_year: params[:birth_year], location_name: params[:location_name],
+                                              location_detail: params[:location_detail]).call
+          current_user.update!(roles: current_user.roles | [ @link.for_child ? "parent" : "student" ]) if result.status == :confirmed
+          answered
+        rescue ::Requests::Refused => e
+          page.state == :confirmed ? answered : refused(e)
+        end
+
         private
 
         def find_link
@@ -31,7 +53,19 @@ module Api
         def screen = ::Student::App::LinkScreen.new(page).call
         def declined = render(json: { notice: page.declined_notice, lesson_link: screen })
 
-        def refused(error) = render_error(error.http_status, error.code, error.message)
+        # The booked page's sentence, or why the time was taken meanwhile.
+        def answered = render(json: { notice: page.state == :confirmed ? page.confirmed_line : page.intro, lesson_link: screen })
+
+        # The card to add and the bank's approval are on hicoach.app until the app has them: web_url opens that page,
+        # which comes back to this link's.
+        def refused(error)
+          return_to = "/l/#{@link.display_code}"
+          web_url = case error.code
+          when "card_needed", "payment_owed" then WebAddress.url("account/card?#{{ return_to: return_to }.to_query}")
+          when "card_needs_approval" then WebAddress.url("account/pay/#{@link.first_lesson.id}?#{{ return_to: return_to }.to_query}")
+          end
+          render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status
+        end
       end
     end
   end
