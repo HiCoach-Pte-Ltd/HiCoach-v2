@@ -111,7 +111,9 @@ jobs:
     # Keep the major version the same as the production Cloud SQL database.
     services:
       postgres:
-        image: postgres:17
+        # The official image from Amazon's public mirror: Docker Hub limits
+        # anonymous pulls from GitHub's runners and fails the job with 429.
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
