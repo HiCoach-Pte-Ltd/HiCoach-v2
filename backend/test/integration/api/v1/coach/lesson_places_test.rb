@@ -61,6 +61,14 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Serves", "Bring water", "Knee strap" ], lesson.reload.values_at(:title, :coach_note_for_student, :coach_private_note)
   end
 
+  test "a title or note sent as a list or an object changes nothing" do
+    lesson = lessons(:chloe_today)
+    lesson.update!(title: "Serves", coach_note_for_student: "Bring water")
+    edit(lesson, title: [ "a" ], note_for_student: { "x" => "a" })
+    assert_response :ok
+    assert_equal [ "Serves", "Bring water" ], lesson.reload.values_at(:title, :coach_note_for_student)
+  end
+
   test "while place search is on, a new lesson's place must be picked" do
     with_places do
       assert_no_difference -> { Lesson.count } do

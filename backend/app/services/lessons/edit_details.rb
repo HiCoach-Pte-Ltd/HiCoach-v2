@@ -55,9 +55,9 @@ module Lessons
     def read_changes
       changes = {}
       FIELDS.each do |key, (column, max)|
-        next unless @params.key?(key)
+        next unless @params[key].is_a?(String) || (@params.key?(key) && @params[key].nil?)
 
-        value = @params[key].to_s.strip.presence
+        value = @params[key]&.strip.presence
         refuse("text_too_long") if value && value.length > max
         changes[column] = value || (NOTE_COLUMNS.include?(column) ? "" : nil)
       end

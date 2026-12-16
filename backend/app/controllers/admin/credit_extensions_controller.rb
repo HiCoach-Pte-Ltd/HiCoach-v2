@@ -9,7 +9,7 @@ module Admin
       rescue Date::Error
         nil
       end
-      ExtendCredit.call(batch, to: to, reason: params[:reason], by: current_staff, now: Time.current)
+      ExtendCredit.call(batch, to: to, reason: text_param(:reason), by: current_staff, now: Time.current)
       redirect_to admin_student_path(batch.payer, anchor: "money"),
                   notice: "#{batch.payer.name}'s #{batch.sport.name.downcase} credit with #{batch.coach_profile.user.name} " \
                           "now lasts until #{to.strftime('%a %-d %b %Y')}."

@@ -8,7 +8,7 @@ module Admin
     # POST /admin/accounts/:account_id/switch {reason}
     def create
       act do
-        AccountSwitches.off(user, reason: params[:reason], by: current_staff, now: Time.current)
+        AccountSwitches.off(user, reason: text_param(:reason), by: current_staff, now: Time.current)
         off = "#{user.name}'s account is switched off."
         SwitchedOff::Booked.new(user, now: Time.current).left_line ? { alert: "#{off} #{LEFT}" } : { notice: off }
       end

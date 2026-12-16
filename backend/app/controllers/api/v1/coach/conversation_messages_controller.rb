@@ -12,7 +12,7 @@ module Api
           card = params[:card].presence
           return render_error(:unprocessable_entity, "invalid_message", Copy.refusal("card_unknown")) unless [ nil, "booking_page" ].include?(card)
 
-          text = card ? ::Chat::Cards.preview(card) : params[:text]
+          text = card ? ::Chat::Cards.preview(card) : text_param(:text)
           sent(::Chat::Post.new(@conversation, sender: current_user, as: "coach", text: text, card: card, now: now).call, now)
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

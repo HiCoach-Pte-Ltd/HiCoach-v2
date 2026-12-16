@@ -142,15 +142,16 @@ class CoachProfile < ApplicationRecord
     errors.add(:slug, :taken) if CoachProfileOldSlug.where(slug: slug).where.not(coach_profile_id: id).exists?
   end
 
-  # "Daniel Reyes" -> daniel-reyes, then daniel-reyes-2, -3 ... until free.
+  # "Daniel Reyes" -> daniel-reyes, then daniel-reyes-2, -3 ... until it is free and one the coach could
+  # have picked (Coach::BookingPage.usable?: 3 to 30 characters, not a word of the site's own). A name
+  # with no Latin letters starts from "coach" (itself a site word, so "coach-2").
   def generate_slug
-    base = user&.name.to_s.parameterize
-    return if base.blank?
-
+    base = user&.name.to_s.parameterize.first(Coach::BookingPage::LENGTH.max).presence || "coach"
     candidate = base
     n = 2
-    while CoachProfile.exists?(slug: candidate) || CoachProfileOldSlug.exists?(slug: candidate)
-      candidate = "#{base}-#{n}"
+    until Coach::BookingPage.usable?(candidate) && !CoachProfile.exists?(slug: candidate) && !CoachProfileOldSlug.exists?(slug: candidate)
+      suffix = "-#{n}"
+      candidate = base.first(Coach::BookingPage::LENGTH.max - suffix.length).chomp("-") + suffix
       n += 1
     end
     self.slug = candidate

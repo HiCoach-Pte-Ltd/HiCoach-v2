@@ -21,20 +21,20 @@ module Web
 
     # POST /account/children {name, birth_year}
     def create
-      child = ::Children.add(current_user, name: params[:name], birth_year: params[:birth_year], now: Time.current)
+      child = ::Children.add(current_user, name: text_param(:name), birth_year: params[:birth_year], now: Time.current)
       flash[:notice] = ::Student::ChildrenPage.added_notice(child)
       redirect_to PATH
     rescue Requests::Refused => e
       flash[:add_error] = e.message
       flash[:add_error_field] = ::Student::ChildrenPage.field(e.code)
-      flash[:add_name] = params[:name].to_s.first(::Children::NAME_MAX)
+      flash[:add_name] = text_param(:name).to_s.first(::Children::NAME_MAX)
       flash[:add_year] = params[:birth_year].to_s.first(4)
       redirect_to PATH
     end
 
     # POST /account/children/:id {name, birth_year}
     def update
-      ::Children.change(current_user, @child, name: params[:name], birth_year: params[:birth_year], now: Time.current)
+      ::Children.change(current_user, @child, name: text_param(:name), birth_year: params[:birth_year], now: Time.current)
       flash[:notice] = ::Student::ChildrenPage.changed_notice(@child)
       redirect_to PATH
     rescue Requests::Refused => e
@@ -80,7 +80,7 @@ module Web
       flash[:child_error_id] = @child.id
       flash[:child_error_field] = ::Student::ChildrenPage.field(error.code)
       if typed
-        flash[:child_name] = params[:name].to_s.first(::Children::NAME_MAX)
+        flash[:child_name] = text_param(:name).to_s.first(::Children::NAME_MAX)
         flash[:child_year] = params[:birth_year].to_s.first(4)
       end
       redirect_to PATH

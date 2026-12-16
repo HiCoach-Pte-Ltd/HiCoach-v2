@@ -33,9 +33,9 @@ module Web
       return redirect_to(page_path) unless current_user
 
       result = LessonLinks::Confirm.new(@link, current_user, now: Time.current,
-                                        learner_name: params[:learner_name], birth_year: params[:birth_year],
-                                        location_name: params[:location_name],
-                                        location_detail: params[:location_detail]).call
+                                        learner_name: text_param(:learner_name), birth_year: params[:birth_year],
+                                        location_name: text_param(:location_name),
+                                        location_detail: text_param(:location_detail)).call
       if result.status == :confirmed
         current_user.update!(roles: current_user.roles | [ @link.for_child ? "parent" : "student" ])
       end
@@ -78,10 +78,10 @@ module Web
 
     # What was typed in the confirm form, for the page shown next.
     def keep_typed
-      flash[:learner_name] = params[:learner_name].to_s.first(LessonLinks::Confirm::NAME_MAX).presence
+      flash[:learner_name] = text_param(:learner_name).to_s.first(LessonLinks::Confirm::NAME_MAX).presence
       flash[:birth_year] = params[:birth_year].to_s.first(4).presence
-      flash[:location_name] = params[:location_name].to_s.first(LessonLinks::Form::PLACE_MAX).presence
-      flash[:location_detail] = params[:location_detail].to_s.first(Places::Choice::DETAIL_MAX).presence
+      flash[:location_name] = text_param(:location_name).to_s.first(LessonLinks::Form::PLACE_MAX).presence
+      flash[:location_detail] = text_param(:location_detail).to_s.first(Places::Choice::DETAIL_MAX).presence
     end
   end
 end

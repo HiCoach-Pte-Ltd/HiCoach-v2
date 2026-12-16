@@ -4,7 +4,7 @@ module Admin
     # POST /coaches/:coach_id/penalty_points {note}
     def create
       act do
-        PenaltyPoints.new(coach, by: current_staff).add!(params[:note])
+        PenaltyPoints.new(coach, by: current_staff).add!(text_param(:note))
         "Point added. #{coach.user.name} has #{points_line}."
       end
     end
@@ -12,7 +12,7 @@ module Admin
     # DELETE /coaches/:coach_id/penalty_points/:id {note}
     def destroy
       act do
-        PenaltyPoints.new(coach, by: current_staff).remove!(coach.penalty_points.find(params[:id]), params[:note])
+        PenaltyPoints.new(coach, by: current_staff).remove!(coach.penalty_points.find(params[:id]), text_param(:note))
         "Point removed. #{coach.user.name} has #{points_line}."
       end
     end

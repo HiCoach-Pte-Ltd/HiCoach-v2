@@ -11,7 +11,7 @@ module Admin
     def update
       sport = Sport.find(params[:id])
       old = sport.name
-      Sports.new.rename!(sport, params[:name])
+      Sports.new.rename!(sport, text_param(:name))
       redirect_to admin_sports_path, notice: "#{old} is now #{sport.name}."
     rescue Refused => e
       redirect_to admin_sports_path, alert: e.message
