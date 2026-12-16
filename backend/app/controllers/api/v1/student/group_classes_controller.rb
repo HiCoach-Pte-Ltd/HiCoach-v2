@@ -1,10 +1,10 @@
 module Api
   module V1
     module Student
-      # A group class's page, giving up a place and leaving its waiting list (spec, "Group classes"): the same
-      # services and sentences as hicoach.app's /g/CODE. The id is the one a card of kind group_class carries.
-      # Joining, joining the waiting list, "Bring a friend" and the bank's approval stay on hicoach.app (web_url)
-      # for now: they need a card, which the app's piece A5 brings.
+      # A group class's page, joining it or its waiting list, giving up a place and leaving the waiting list (spec,
+      # "Group classes"): the same services and sentences as hicoach.app's /g/CODE. The id is the one a card of kind
+      # group_class carries. Adding a card, paying what is owed and the bank's approval stay on hicoach.app: those
+      # refusals carry web_url, its page, until the app's piece A5 brings the card. So does "Bring a friend".
       class GroupClassesController < StudentController
         before_action :find_class
 
@@ -13,6 +13,33 @@ module Api
           # A student in the class opening it after it was cancelled is when they saw it (LessonEvent).
           LessonEvent.seen!(@group_class, current_user) if @group_class.places.exists?(payer: current_user)
           render json: screen
+        end
+
+        # POST /api/v1/student/group_classes/:id/join {myself, child_names: [], child_birth_years: []}: as hicoach.app's
+        # join (Web::GroupClassesController#join), paying for each class. Sent again (a double tap, or an answer lost),
+        # nobody is in it twice, so it answers as the first time did: nothing more is held and the coach isn't told again.
+        def join
+          result = ::GroupClasses::Join.new(class_to_join, current_user, now: Time.current, myself: params[:myself],
+                                            child_names: params[:child_names], child_birth_years: params[:child_birth_years]).call
+          return answer(nil) unless result.status == :needs_approval
+
+          approval_url = WebAddress.url("account/pay/class/#{result.place.id}?#{{ return_to: page_path }.to_query}")
+          render json: { error: { code: "card_needs_approval", message: Copy.refusal("package_needs_approval"), web_url: approval_url } },
+                 status: :conflict
+        rescue ::Requests::Refused => e
+          refused(e)
+        end
+
+        # POST /api/v1/student/group_classes/:id/wait {myself, child_names: [], child_birth_years: []}: as hicoach.app's
+        # wait, and what is open already is given at once. Sent again for those in line already, it answers the same.
+        def wait
+          now = Time.current
+          ::GroupClasses::JoinWaitingList.new(class_to_join, current_user, now: now, myself: params[:myself],
+                                              child_names: params[:child_names], child_birth_years: params[:child_birth_years]).call
+          ::GroupClasses::GivePlaces.new(class_to_join, now: now).call
+          answer(nil)
+        rescue ::Requests::Refused => e
+          e.code == "class_in_line" && in_line_already? ? answer(nil) : refused(e)
         end
 
         # POST /api/v1/student/group_classes/:id/leave {learner_id, scope}: scope this_class, or every_week for a
@@ -41,8 +68,37 @@ module Api
 
         # A login whose family only had a place or a place in line may send leave and stop_waiting again.
         def find_class
-          @group_class = ::Student::App::ClassScreen.find(current_user, params[:id], now: Time.current, had: action_name != "show")
+          @group_class = ::Student::App::ClassScreen.find(current_user, params[:id], now: Time.current,
+                                                          had: %w[leave stop_waiting].include?(action_name))
           not_found unless @group_class
+        end
+
+        # The class hicoach.app's page for this id joins (Web::GroupClassesController#find_class): a weekly class's next
+        # class, or another week of it the family has a place in, whose page is its ?week= one.
+        def class_to_join = @class_to_join ||= week? || !series ? @group_class : series.class_to_show(Time.current)
+        def series = @group_class.group_class_series
+        def page_path = week? ? ::GroupClasses::Page.week_path(@group_class) : "/g/#{@group_class.shared_code}"
+
+        def week?
+          return @week if defined?(@week)
+
+          @week = !series.nil? && @group_class != series.class_to_show(Time.current) && @group_class.status == "open" &&
+                  Family.places(current_user).confirmed.exists?(group_class: @group_class)
+        end
+
+        # Everyone named is on this class's waiting list for this family already: the same wait sent again.
+        def in_line_already?
+          line = ::GroupClasses::WaitingList.waits(class_to_join).where(id: Family.waits(current_user).select(:id)).includes(:learner).map(&:learner)
+          myself = ActiveModel::Type::Boolean.new.cast(params[:myself])
+          names = Array(params[:child_names]).map { _1.to_s.strip }.compact_blank
+          (!myself || line.any? { _1.user_id == current_user.id }) && names.all? { |name| line.any? { _1.user_id.nil? && _1.name.casecmp?(name) } }
+        end
+
+        # The service's own sentence. A card to add or a lesson to pay for first is on hicoach.app's card page until the
+        # app has it: web_url opens it, and it comes back to the class's page.
+        def refused(error)
+          web_url = WebAddress.url("account/card?#{{ return_to: page_path }.to_query}") if %w[card_needed payment_owed].include?(error.code)
+          render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status
         end
 
         def screen = ::Student::App::ClassScreen.new(@group_class.reload, current_user, now: Time.current).call

@@ -1266,10 +1266,20 @@ The app's class page, its server part built 12 Dec 2026 (Recommended: Claude's c
 - Who can open it: the family with a place in it, one being paid for or given from the waiting list, or one cancelled late and still paid for; a family that comes every week to the weekly class; and a family on its waiting list. Anyone else, the coach included, and a login the class is hidden from, is told it isn't there.
 - Each learner with a place has "Cancel Chloe's place", and it asks what hicoach.app's pop-up asks, with the same choices and what a late cancel costs. A later week of a weekly class can be cancelled from its own page in the app.
 - Each learner in line says where they stand, with "Leave the waiting list".
-- Joining, joining the waiting list, "Bring a friend" and approving a payment with the bank open hicoach.app until the app has the card (piece A5). Paying monthly isn't shown or offered, and a learner who pays monthly cancels on hicoach.app.
+- Joining, joining the waiting list, "Bring a friend" and approving a payment with the bank open hicoach.app until the app has the card (piece A5). Joining and the waiting list moved into the API on 16 Dec 2026; see below. Paying monthly isn't shown or offered, and a learner who pays monthly cancels on hicoach.app.
 - Cancelling or leaving the line sent twice answers as the first time did, and nothing more is charged or told to the coach.
 - The screen in the app (Recommended: Claude's choice, 12 Dec 2026) follows hicoach.app's order: how the class stands, each place in line, a payment the bank wants approved, the description, rows and notes, then joining. "Message Daniel" and each "Cancel Chloe's place" sit together at the bottom, as Message and Cancel do on a lesson's page. Leaving the line sends at once, as on hicoach.app; cancelling a place asks first in a sheet with one button per choice.
 - After cancelling or leaving the line (Recommended: Claude's choice, 12 Dec 2026), the app says the server's notice and shows the class as it now reads, for example with what a late cancel costs. When the family has nothing left in the class, it goes back to Home or Lessons instead.
+
+Joining a class and its waiting list in the app's API, built 16 Dec 2026 (Recommended: Claude's choice, 16 Dec 2026, where the rules above are silent):
+
+- The app's join and waiting list call the same services as hicoach.app's, with the same choices: the login itself, its children by name, and a new child with a birth year. Paying monthly isn't offered. A weekly class is joined as hicoach.app's page for that card joins it. Recommended: Claude's choice, 16 Dec 2026.
+- Who can join from the app is who can open the class there (above). Someone with only the link joins on hicoach.app. Recommended: Claude's choice, 16 Dec 2026.
+- The join step lists the login's children by name beside "Me", so the app can offer them to tick; hicoach.app has the names typed. A new child is still typed, with a birth year. Recommended: Claude's choice, 16 Dec 2026.
+- Joined, the answer carries no sentence of its own, as hicoach.app shows none: the class as it now reads says who is in it. Recommended: Claude's choice, 16 Dec 2026.
+- When the bank wants to approve the hold, the app is told "Your bank wants to approve this payment with you." (a package's sentence) with hicoach.app's approval page for the place, which finishes joining. Recommended: Claude's choice, 16 Dec 2026.
+- Joining the waiting list sent again for the same people already in line answers as the first time did; someone named who is in the class already is still refused. Recommended: Claude's choice, 16 Dec 2026.
+- Tom, Chloe's other parent, adding Chloe pays with his own card, as hicoach.app has him do: the one who joins pays. Recommended: Claude's choice, 16 Dec 2026.
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026
 
