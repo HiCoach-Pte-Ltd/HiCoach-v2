@@ -386,8 +386,9 @@ module Requests
       charge_for_far_places
       with_google do |places|
         assert_equal "place_pick", refusal(t("2026-12-13 09:00"), location_name: "Condo court").code
+        assert_equal "detail_needs_place", refusal(t("2026-12-13 09:00"), location_detail: "Court 3").code
         assert_equal [ nil, nil, 0 ],
-                     book(t("2026-12-13 09:00"), location_detail: "Court 3").lessons.sole.then { [ _1.location_name, _1.location_detail, _1.surcharge_cents ] }
+                     book(t("2026-12-13 09:00")).lessons.sole.then { [ _1.location_name, _1.location_detail, _1.surcharge_cents ] }
         places.down = true
         assert_equal [ "Condo court", nil, 0 ],
                      book(t("2026-12-16 07:00"), location_name: "Condo court").lessons.sole.then { [ _1.location_name, _1.place_id, _1.surcharge_cents ] }

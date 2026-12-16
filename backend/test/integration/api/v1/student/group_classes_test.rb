@@ -97,6 +97,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     end
     get "/api/v1/student/group_classes/nonsense", headers: auth(:lisa)
     assert_response :not_found
+    assert_equal "That class isn't in your schedule.", response.parsed_body.dig("error", "message")
     assert_equal 1, group_class.joined
   end
 

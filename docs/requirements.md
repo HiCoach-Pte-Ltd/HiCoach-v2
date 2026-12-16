@@ -486,6 +486,7 @@ Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead o
   - If the coach's charge for the place has gone up between the page showing it and the student asking, nothing is asked: "Daniel's distance charge for this place is now S$40 a lesson. Pick the place again to see it, then ask." A charge that has gone down is simply taken.
   - When Google can't measure the distance the place isn't taken, as on a lesson link. While place search isn't working the place is typed as before and has no charge.
   - The student can add the optional "Court or meeting point" line (up to 60 characters).
+  - A "Court or meeting point" typed with no place is refused, and what was typed is kept: "Add the place first, then the court or meeting point." (`detail_needs_place`, on hicoach.app's booking page and in the app, from the server). Recommended: Claude's choice, 16 Dec 2026.
 
 ### Charging and credits (Decided)
 

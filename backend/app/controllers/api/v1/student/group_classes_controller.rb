@@ -74,6 +74,8 @@ module Api
           not_found unless @group_class
         end
 
+        def not_found = render_error(:not_found, "not_found", Copy.refusal("group_class_not_found"))
+
         # The class hicoach.app's page for this id joins (Web::GroupClassesController#find_class): a weekly class's next
         # class, or another week of it the family has a place in, whose page is its ?week= one.
         def class_to_join = @class_to_join ||= week? || !series ? @group_class : series.class_to_show(Time.current)

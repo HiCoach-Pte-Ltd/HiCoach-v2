@@ -146,7 +146,8 @@
         <%# The details as three rows that show what is set and open when tapped (spec, "Simpler booking
             screens", 11 Dec 2026). Without JavaScript a row keeps its opening words. %>
         <div class="web-picks">
-          <details class="web-pick">
+          <%# Open when a court or meeting point came back without a place (detail_needs_place), so what was typed shows. %>
+          <details class="web-pick"<%= " open" if kept["location_detail"].present? && kept["location_name"].blank? %>>
             <summary>
               <span class="web-pick-name"><%= @page.place_row %></span>
               <span class="web-pick-value" data-book-row="place" data-empty="<%= @page.place_unset %>" data-needed="<%= @page.place_needed %>"><%= @page.place_unset %></span>
