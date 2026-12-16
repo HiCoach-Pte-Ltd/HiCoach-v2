@@ -1,19 +1,21 @@
 module GroupClasses
-  # What has to happen on time for students who pay monthly for a weekly class (spec, "Monthly
-  # subscriptions", Joshua, 11 Dec 2026). ClassPaymentsJob runs it every 5 minutes:
+  # Runs out the months of weekly classes that students paid for before monthly payments were taken
+  # out (spec, "Paying": classes are paid one at a time; "Monthly subscriptions" is what was built).
+  # No new month is taken. ClassPaymentsJob runs it every 5 minutes:
   #
-  # - A subscription that was stopped ends after the last day paid for.
-  # - On the 1st, each student is charged for the month (PayMonth). One whose card is declined, or
-  #   whose bank wants to approve it, is told at once (class_month_unpaid) and can pay on a page of
-  #   its own; if it still isn't paid at ClassMonth#pay_by, they lose their place (class_month_lost).
-  # - Once a class is over the coach receives each student's share of it (class_month), whether or not
-  #   the student came and whatever the weather did.
-  # - A class the coach cancelled comes off the student's next month (PayMonth.open). With no next month
-  #   it goes back to the card.
-  # - A student whose account is switched off isn't charged (Identity::Access.check_payer!). They left
-  #   the class when it was switched off; one who didn't leaves here the same way (SwitchedOff::Close).
+  # - A month already paid runs to its end: the place is the student's, and once a class is over the
+  #   coach receives the student's share of it (class_month), whether or not the student came and
+  #   whatever the weather did.
+  # - A class the coach cancelled goes back to the student's card.
+  # - A month that was still to be paid is dropped, with nothing taken.
+  # - From then on the student keeps the place and pays for each class, like everyone else: a place
+  #   that no paid month covers is held and charged as any other (to_per_class).
+  # - Someone who cancelled the entire series leaves after the last day paid for.
   #
   # What Airwallex can't be reached for is left for the next run.
+  #
+  # shortcut: runs out what existed at the change, delete with the class_months tables once no paid
+  # month has a class to come and no share waits to go back.
   class Subscriptions
     # Marks the shares of cancelled classes as the students' again: all but for weather, which is
     # their own risk. Returns { payer id => cents } for what they have paid. Run it inside the coach's lock.
@@ -26,7 +28,7 @@ module GroupClasses
       ClassMonthShare.of_paid_months.where(id: ids).group("class_months.payer_id").sum(:cents)
     end
 
-    # A student stops paying monthly: they keep their place up to the end of the month they have paid
+    # A student with a paid month cancels the entire series: they keep their place up to the end of the month they have paid
     # for, and the places after that are given up. With no month paid for, they leave now. Returns the
     # last day, or nil when they have left. Run it inside the coach's lock.
     def self.stop(member, now:)
@@ -55,8 +57,8 @@ module GroupClasses
     def call
       end_stopped
       settle_open
-      charge_the_month
-      lose_unpaid
+      drop_unpaid
+      to_per_class
       earn
       send_back
     end
@@ -78,69 +80,25 @@ module GroupClasses
       end
     end
 
-    def charge_the_month
-      to_open.each { |member| open(member) }
-      ClassMonth.where(status: "starting", joining: false).includes(:payer).find_each do |month|
-        # Got past the switching off: SwitchedOff.sweep takes them out of the class, as it would have then.
-        next if Identity::Access.refused_now?(month.payer)
-
-        trying("month #{month.id} not charged for yet") { PayMonth.new(month, now: @now).call }
-        tell_unpaid(month) if month.status == "unpaid"
+    # A month taken on the 1st that wasn't paid: nothing is taken for it now, and its payment is let go.
+    def drop_unpaid
+      ClassMonth.open.where(joining: false).find_each do |month|
+        locked(month) { PayMonth.fail!(month, "monthly_ended") if month.reload.open? }
       end
     end
 
-    # Everyone paying monthly with no payment for this month. A payer who was never set up to pay by
-    # card is left alone: they joined before payments were on.
-    def to_open
-      has_one = ClassMonth.where(month: @today.beginning_of_month).where.not(status: "failed")
-                          .where("class_months.group_class_series_id = group_class_members.group_class_series_id " \
-                                 "AND class_months.learner_id = group_class_members.learner_id")
-      GroupClassMember.monthly.where(leaves_on: nil).joins(:group_class_series).where(group_class_series: { status: "active" })
-                      .where.not(group_class_series: { monthly_price_cents: nil }).where(has_one.arel.exists.not)
-                      .includes(:learner, :payer, group_class_series: :coach_profile).select { _1.payer.airwallex_customer_id }
-    end
-
-    def open(member)
-      series = member.group_class_series
-      CoachLock.with(series.coach_profile) do
-        next unless member.reload.status == "confirmed" && member.leaves_on.nil?
-
-        PayMonth.open(series, learner: member.learner, payer: member.payer, joining: false, now: @now)
-      end
-    end
-
-    def lose_unpaid
-      ClassMonth.where(status: "unpaid").includes(:payer, :learner, shares: :group_class).find_each do |month|
-        by = month.pay_by
-        next if by && @now < by
-
-        locked(month) { lose(month, told: !by.nil?) if month.reload.status == "unpaid" }
-      end
-    end
-
-    # told: false when the coach has cancelled every class of the month, so there is nothing to pay or lose.
-    def lose(month, told:)
-      data = about(month)
-      PayMonth.fail!(month, "not_paid")
-      return unless told
-
-      member = month.group_class_series.members.confirmed.find_by(learner: month.learner) or return
-      self.class.places_after(member, nil, @now).each { _1.update!(status: "cancelled", cancelled_at: @now, cancelled_reason: "card") }
-      member.update!(status: "cancelled", cancelled_at: @now)
-      [ month.payer, month.coach_profile.user ].each { Notify.record(user: _1, kind: "class_month_lost", data: data) }
-    end
-
-    def tell_unpaid(month)
-      by = month.pay_by or return
-      Notify.record(user: month.payer, kind: "class_month_unpaid",
-                    data: about(month).merge(amount_cents: month.amount_cents, pay_by: by.in_time_zone.iso8601, reason: month.failure_code))
-    end
-
-    def about(month)
-      first = month.first_class || month.group_class_series.class_to_show(@now)
-      { group_class_id: first.id, class_month_id: month.id, title: first.shown_title, starts_at: first.starts_at.in_time_zone.iso8601,
-        month: month.month.iso8601, learner_name: month.learner.name, payer_name: month.payer.name,
-        coach_name: month.coach_profile.user.name }
+    # A place that no paid month covers is paid for as any other, so ClassPaymentsJob holds and charges
+    # it. Once their paid month is over the student is in the class like everyone else.
+    def to_per_class
+      covered = ClassMonthShare.of_paid_months.where("class_month_shares.group_class_id = group_class_places.group_class_id " \
+                                                     "AND class_months.learner_id = group_class_places.learner_id")
+      GroupClassPlace.confirmed.where(monthly: true).where(covered.arel.exists.not)
+                     .where(group_class_id: GroupClass.where(status: "open").where("starts_at > ?", @now).select(:id))
+                     .update_all(monthly: false, updated_at: @now)
+      paid = ClassMonth.paid.where(month: @today.beginning_of_month..)
+                       .where("class_months.group_class_series_id = group_class_members.group_class_series_id " \
+                              "AND class_months.learner_id = group_class_members.learner_id")
+      GroupClassMember.monthly.where(leaves_on: nil).where(paid.arel.exists.not).update_all(pays_monthly: false, updated_at: @now)
     end
 
     def earn
@@ -163,8 +121,6 @@ module GroupClasses
         [ share.class_month.group_class_series, share.class_month.learner, share.class_month.payer ]
       end
       waiting.each do |(series, learner, payer), shares|
-        next if Monthly.next_month?(series, learner, @now)
-
         CoachLock.with(series.coach_profile) { refund(series, learner, payer, shares.map(&:id)) }
       end
       CardRefundsJob.perform_later if CardRefund.where(status: "starting").where.not(class_month_id: nil).exists?

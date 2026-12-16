@@ -14,9 +14,9 @@
 # - still_counts: whether the coach chose that the student still counts towards the class size, which
 #   sets what the others pay. nil until the coach chooses; the student counts meanwhile.
 #
-# monthly: the student pays monthly, so the month's payment covers it (GroupClasses::Monthly). It is
-# never held or charged for, and giving it up never costs more. It goes by how they pay when they
-# take the place.
+# monthly: a month the student paid before monthly payments were taken out covers it
+# (GroupClasses::Monthly). It is never held or charged for, and giving it up never costs more. A
+# place no paid month covers is paid for as any other.
 #
 # free_until: a place from the waiting list can be given up free until then, however close the class is.
 class GroupClassPlace < ApplicationRecord
@@ -82,10 +82,7 @@ class GroupClassPlace < ApplicationRecord
   private
 
   def paid_monthly?
-    return false unless group_class.weekly?
-
-    member = GroupClassMember.monthly.find_by(group_class_series_id: group_class.group_class_series_id, learner_id: learner_id)
-    !member.nil? && member.there_on?(group_class.starts_at.in_time_zone.to_date)
+    ClassMonthShare.of_paid_months.exists?(group_class_id: group_class_id, class_months: { learner_id: learner_id })
   end
 
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.

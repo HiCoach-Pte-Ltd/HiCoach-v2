@@ -1058,6 +1058,14 @@ Group lessons are bookable, not only a tag on a coach's profile, and v2 has them
 - The coach can hide a group class from particular students.
 - The coach decides what happens when a class is not full, for example whether a 2-person class that only 1 student joins is charged as a private lesson.
 - Paying (Decided, Joshua, 11 Dec 2026: "keep them simple"): a group class is paid like a normal booking, per class, for a one-off class or each week of a weekly class. There are no monthly subscriptions and no packages for classes. This replaces the monthly subscription below, which was built on 11 Dec 2026 and is to be taken out.
+  - Taken out 16 Dec 2026. Nobody can start paying monthly: hicoach.app's class page has no "Pay monthly" choice and no "Or monthly" price, a choice sent from a page opened before the change is refused ("This class is paid for each time, not monthly."), the coach's class form has no monthly price, and one sent by an older app is not read. A monthly price a coach set before stays in the database and is shown to nobody.
+  - Students who had already paid for a month (Recommended: Claude's choice, 16 Dec 2026; the rules above don't say):
+    - The month they paid runs to its end, on the terms they paid under. Its classes are theirs and are not held or charged again. The coach receives each class's share 48 hours after it ends. A class the coach cancels goes back to the student's card, since there is no next month for it to come off. A class weather cancels is not refunded.
+    - No new month is taken on the 1st. A month that was waiting to be paid is dropped, with nothing taken and its payment let go.
+    - From then on the student keeps the place and pays for each class, like everyone else in it: the most a place could cost is held 6 days before each class and the class's price is charged when it ends. A class the paid month doesn't cover is paid this way from the start, so a class early in the next month gets its hold in the last days of the paid month.
+    - The class page tells them: "December is paid for. From 1 January you pay for each class." Cancelling "The entire series" keeps the place to the end of the month paid for and takes nothing more. No notice is sent about the change; that waits for Joshua.
+    - A payment that the student's bank was approving at the moment of the change is still taken if the bank approves it, and that month runs to its end in the same way.
+    - The tables and columns of monthly payments stay until no paid month has a class left, then go with Joshua's say.
 
 Joshua's answers of 8 Dec 2026 (Decided unless marked):
 

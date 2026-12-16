@@ -61,7 +61,7 @@ module IconsHelper
     "When" => :event, "Length" => :waiting, "For" => :person, "Use it by" => :date_range,
     # A group class's rows (GroupClasses::Page#rows) and a payment's (web/payments).
     "Next class" => :lessons, "This class" => :lessons, "Until" => :date_range, "Places" => :group,
-    "Or monthly" => :payments, "Amount" => :payments
+    "Amount" => :payments
   }.freeze
 
   def icon(name)

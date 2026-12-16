@@ -1,8 +1,10 @@
 require "test_helper"
 
-# Monthly subscriptions to a weekly class (spec, "Monthly subscriptions", Joshua, 11 Dec 2026), at his
-# price of S$180 a month. The class is 1 hour every Wednesday at 8:00 am from 16 Dec 2026: December has
-# 5 Wednesdays, 3 of them left, and January has 4.
+# Monthly payments are taken out of group classes (spec, "Paying", Joshua, 11 Dec 2026): a class is paid
+# for each time. Nobody can start paying monthly, and a student who paid a month before the change
+# (give_month) keeps it to its end, then keeps the place and pays for each class.
+# The class is 1 hour every Wednesday at 8:00 am from 16 Dec 2026, at S$60 a student: December has 3
+# Wednesdays left, paid for at S$36 each, and the week of 6 Jan is made already.
 class GroupClasses::MonthlyTest < ActiveSupport::TestCase
   # Sat 12 Dec 2026, 8:45 am Singapore time: the sample world's "now".
   def now = t("2026-12-12 08:45")
@@ -13,25 +15,32 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
     @class = make_weekly
     @series = @class.group_class_series
+    # The price the coach had set for a month, before the change.
+    @series.update!(monthly_price_cents: 18_000)
     give_card(users(:marcus))
   end
 
   def make_weekly(**overrides)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre",
-               capacity: 4, min_students: 1, title: "Beginners' clinic", monthly_price_cents: 18_000,
+               capacity: 4, min_students: 1, title: "Beginners' clinic",
                rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } } }.merge(overrides)
     GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
   end
 
-  def join(user = :marcus, at: now, monthly: true, **who)
-    who = { myself: true } if who.empty?
-    travel_to(at) { GroupClasses::Join.new(@class, users(user), now: at, monthly: monthly, **who).call }
+  # Paying for each class.
+  def join(user = :marcus, at: now)
+    travel_to(at) { GroupClasses::Join.new(@class, users(user), now: at, myself: true).call }
+  end
+
+  # Marcus paid for what is left of December before the change: S$108 for its 3 classes.
+  def paid_december(status: "paid")
+    travel_to(now) { give_month(@series, learner: marcus, payer: users(:marcus), now: now, status: status) }
   end
 
   def week(date) = @series.group_classes.find_by!(starts_at: t("#{date} 08:00"))
   def run_job(at) = travel_to(at) { ClassPaymentsJob.perform_now }
 
-  # January's classes are made before the 1st, then its payments are taken.
+  # January's classes are made before the 1st, as every week's are.
   def start_january
     travel_to(t("2026-12-31 03:23")) { GroupClasses::ExtendWeekly.new(@series, now: Time.current).call }
     run_job(t("2027-01-01 00:05"))
@@ -61,45 +70,63 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
   def member = @series.members.find_by!(learner: marcus)
   def earned = CoachEarning.where(source: "class_month").order(:created_at).pluck(:amount_cents)
 
-  test "the price is from what one class of five needs to cover its fee, to five at the highest rate" do
-    assert_equal [ 520, 500_000 ], [ GroupClasses::Monthly.min_price_cents(60), GroupClasses::Monthly.max_price_cents(60) ]
-    assert_equal "class_monthly_price", refusal { make_weekly(starts_at: "2026-12-17T08:00:00+08:00", monthly_price_cents: 519) }
-    assert_nil make_weekly(starts_at: "2026-12-18T08:00:00+08:00", monthly_price_cents: nil).group_class_series.monthly_price_cents
-  end
-
-  test "joining partway pays for the classes left, and the coach gets each class's part once it is over" do
+  test "nobody can start paying monthly: a monthly price isn't read from the coach, and joining pays for each class" do
+    assert_nil make_weekly(starts_at: "2026-12-18T08:00:00+08:00", monthly_price_cents: 18_000).group_class_series.monthly_price_cents
     with_payments do |fake|
       assert_equal :joined, join.status
-      assert_equal [ 10_800 ], fake.captured.map(&:last), "3 of 5 of S$180"
-      assert_equal [ true ], @series.group_classes.flat_map { _1.places.pluck(:monthly) }.uniq
-      assert_equal true, told(:daniel, "class_joined").sole.data["pays_monthly"]
+      assert_equal [ 6000 ], fake.held.map(&:last), "held for the class, as for any class within 6 days"
+      assert_equal [ [ false ], false, 0 ], [ GroupClassPlace.where(learner: marcus).pluck(:monthly).uniq, member.pays_monthly, ClassMonth.count ]
+      run_job(t("2026-12-16 09:00"))
+      assert_equal [ 6000 ], fake.captured.map(&:last)
+      assert_equal [ 5684 ], CoachEarning.where(source: "class_charge").pluck(:amount_cents), "S$60 less 3.6% and S$1"
+    end
+  end
 
+  test "a month already paid runs to its end: no class of it is held or charged, and the coach gets each class's part" do
+    with_payments do |fake|
+      paid_december
       run_job(t("2026-12-14 08:00"))
-      assert_empty fake.held, "no class is held for"
+      assert_empty fake.held, "no class of December is held for"
       run_job(t("2026-12-16 08:55"))
       assert_empty earned
       run_job(t("2026-12-16 09:00"))
       assert_equal [ 3403 ], earned
       run_job(t("2026-12-30 09:05"))
-      # S$108 less 3.6% (S$3.89), S$0.50 and S$1.50 for 3 hours is S$102.11.
-      assert_equal [ 3403, 3403, 3405 ], earned.sort
-      assert_equal 1, fake.captured.size
+      assert_equal [ 3403, 3403, 3403 ], earned
+      assert_equal [ 10_800 ], fake.captured.map(&:last), "only what was paid before"
+      assert_empty CoachEarning.where(source: "class_charge")
+      assert_empty CardRefund.all
     end
   end
 
-  test "on the 1st the whole month is paid, the same with four classes, and only once" do
+  test "no new month is taken: the student keeps the place and pays for each class after the month" do
     with_payments do |fake|
-      join
+      paid_december
+      run_job(t("2026-12-14 08:00"))
+      january = week("2027-01-06").places.find_by!(learner: marcus)
+      assert_equal [ false, "confirmed", true ], [ january.monthly, january.status, member.pays_monthly ], "6 Jan isn't paid for by December"
+      assert_equal [ true ], GroupClassPlace.where(learner: marcus).where.not(id: january.id).pluck(:monthly).uniq
+
       start_january
       run_job(t("2027-01-01 00:10"))
-      assert_equal [ 10_800, 18_000 ], fake.captured.map(&:last)
-      assert_equal [ [ 4500 ] * 4, 17_102 ], [ month("2027-01-01").shares.pluck(:cents), month("2027-01-01").shares.sum(:coach_cents) ]
+      assert_equal [ 10_800 ], fake.captured.map(&:last), "nothing is taken on the 1st"
+      assert_equal [ 6000 ], fake.held.map(&:last), "the hold for 6 Jan, 6 days before it"
+      assert_equal [ "confirmed", false ], [ member.status, member.pays_monthly ]
+      assert_empty ClassMonth.where(month: Date.new(2027, 1, 1))
+      assert_empty Notification.where(kind: %w[class_month_unpaid class_month_lost class_place_lost])
+      assert_equal [ false ], @series.group_classes.where("starts_at > ?", t("2027-01-01 00:00")).flat_map { _1.places.pluck(:monthly) }.uniq
+
+      run_job(t("2027-01-06 09:00"))
+      assert_equal [ 10_800, 6000 ], fake.captured.map(&:last), "6 Jan is charged as a class"
+      assert_equal [ 5684 ], CoachEarning.where(source: "class_charge").pluck(:amount_cents)
+      run_job(t("2027-01-06 09:05"))
+      assert_equal [ 2, 3 ], [ fake.captured.size, earned.size ], "nothing twice"
     end
   end
 
-  test "a week given up isn't refunded and costs nothing more, and the coach still gets its part" do
+  test "a week of the paid month given up isn't refunded and costs nothing more, and the coach still gets its part" do
     with_payments do |fake|
-      join
+      paid_december
       at = t("2026-12-16 07:00")
       travel_to(at) { GroupClasses::Leave.new(@class, users(:marcus), learner_id: marcus.id, scope: "this_class", now: at).call }
       assert_nil @class.places.sole.late_charge_cents
@@ -109,47 +136,66 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
-  test "a class the coach cancels comes off the next month" do
+  test "back for a week they gave up: the paid month covers it again, and nothing is held" do
     with_payments do |fake|
-      join
-      cancel(week("2026-12-23"))
-      assert_equal 3600, told(:marcus, "class_cancelled").sole.data["month_back_cents"]
-      start_january
-      assert_equal [ 10_800, 14_400 ], fake.captured.map(&:last)
-      assert_equal 17_102, month("2027-01-01").shares.sum(:coach_cents), "January is worth the same to the coach"
-      assert_equal 2, earned.size, "nothing for the cancelled class"
-      assert_empty CardRefund.all
+      paid_december
+      at = t("2026-12-14 07:00")
+      travel_to(at) { GroupClasses::Leave.new(@class, users(:marcus), learner_id: marcus.id, scope: "this_class", now: at).call }
+      assert_equal :joined, join(at: at + 1.hour).status
+      assert_equal [ "confirmed", true ], @class.places.sole.then { [ _1.status, _1.monthly ] }
+      run_job(at + 2.hours)
+      assert_empty fake.held
     end
   end
 
-  test "with no next month it goes back to the card" do
+  test "a week the paid month doesn't cover, given up and joined again, is held for at once like any class" do
     with_payments do |fake|
-      join
-      stop
-      cancel(week("2026-12-23"), at: t("2026-12-18 10:00"))
-      run_job(t("2026-12-18 10:05"))
+      paid_december
+      january = week("2027-01-06")
+      at = t("2026-12-31 10:00")
+      travel_to(at) do
+        GroupClasses::Leave.new(january, users(:marcus), learner_id: marcus.id, scope: "this_class", now: at).call
+        assert_equal :joined, GroupClasses::Join.new(january, users(:marcus), now: at, myself: true).call.status
+      end
+      assert_equal [ "confirmed", false ], january.places.find_by!(learner: marcus).then { [ _1.status, _1.monthly ] }
+      assert_equal [ 6000 ], fake.held.map(&:last)
+    end
+  end
+
+  test "a class of the paid month that the coach cancels goes back to the card, once" do
+    with_payments do |fake|
+      paid = paid_december
+      cancel(week("2026-12-23"))
+      assert_equal 3600, told(:marcus, "class_cancelled").sole.data["month_back_cents"]
+      page = GroupClasses::Page.new(week("2026-12-23"), users(:marcus), now: t("2026-12-17 10:01"), one_week: true)
+      assert_includes page.intro, "S$36 of the month you paid goes back to your card."
+      run_job(t("2026-12-17 10:05"))
       refund = CardRefund.sole
-      assert_equal [ 3600, month("2026-12-01") ], [ refund.amount_cents, refund.class_month ]
+      assert_equal [ 3600, paid ], [ refund.amount_cents, refund.class_month ]
       CardRefundsJob.perform_now
       assert_equal [ 3600 ], fake.refunds.values.map { _1[:amount_cents] }
-      run_job(t("2026-12-18 10:10"))
+      run_job(t("2026-12-17 10:10"))
+      start_january
       assert_equal 1, CardRefund.count
+      run_job(t("2026-12-30 09:05"))
+      assert_equal 2, earned.size, "nothing for the cancelled class"
     end
   end
 
   test "weather gives nothing back, before the class or during it" do
     with_payments do
-      join
+      paid_december
       cancel(@class, reason: "weather", at: t("2026-12-16 07:00"))
       run_job(t("2026-12-16 09:00"))
       assert_equal [ 3403 ], earned
       assert_nil told(:marcus, "class_cancelled").sole.data["month_back_cents"]
+      assert_empty CardRefund.all
     end
   end
 
-  test "stopping keeps the place to the end of the month paid for, and nothing more is charged" do
+  test "cancelling the entire series keeps the place to the end of the month paid for, and nothing more is charged" do
     with_payments do |fake|
-      join
+      paid_december
       stop
       assert_equal Date.new(2026, 12, 31), member.leaves_on
       assert_equal "2026-12-31", told(:daniel, "class_left").sole.data["last_day"]
@@ -158,79 +204,67 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       assert_equal "class_no_place", refusal { stop(at: t("2026-12-17 11:00")) }
 
       start_january
-      assert_equal [ "cancelled", 1 ], [ member.status, fake.captured.size ]
+      assert_equal [ "cancelled", 1, [] ], [ member.status, fake.captured.size, fake.held ]
       assert_not week("2027-01-13").places.confirmed.exists?(learner: marcus)
     end
   end
 
-  test "a payment declined on the 1st is told at once, and the place goes 24 hours before the first class" do
+  test "a month that wasn't paid on the 1st is dropped: nothing is taken, and the place is paid for each class" do
     with_payments do |fake|
-      join
-      fake.decline_with = "issuer_declined"
-      start_january
-      note = told(:marcus, "class_month_unpaid").sole
-      assert_equal [ 18_000, "2027-01-05T08:00:00+08:00" ], note.data.values_at("amount_cents", "pay_by")
-      assert_equal [ "unpaid", "confirmed" ], [ month("2027-01-01").status, member.status ]
+      paid_december
+      travel_to(t("2026-12-31 03:23")) { GroupClasses::ExtendWeekly.new(@series, now: Time.current).call }
+      at = t("2027-01-01 00:02")
+      january = travel_to(at) { give_month(@series, learner: marcus, payer: users(:marcus), now: at, status: "unpaid") }
+      intent = travel_to(at) { Payments::MonthApproval.new(january, users(:marcus), now: at).start.fetch(:intent_id) }
 
-      run_job(t("2027-01-05 07:55"))
-      assert_equal "confirmed", member.status
-      run_job(t("2027-01-05 08:00"))
-      assert_equal [ "failed", "cancelled" ], [ month("2027-01-01").status, member.status ]
-      assert_not week("2027-01-06").places.confirmed.exists?(learner: marcus)
-      assert_equal [ 1, 1 ], [ told(:marcus, "class_month_lost").count, told(:daniel, "class_month_lost").count ]
-      run_job(t("2027-01-05 08:05"))
-      assert_equal [ 1, 1 ], [ told(:marcus, "class_month_unpaid").count, fake.captured.size ]
+      run_job(t("2027-01-01 00:05"))
+      assert_equal [ "failed", "monthly_ended" ], [ january.reload.status, january.failure_code ]
+      assert_includes fake.released, intent, "the payment they had opened is let go"
+      assert_empty january.shares
+      assert_equal [ "confirmed", false ], [ member.status, member.pays_monthly ]
+      assert_equal [ false ], GroupClassPlace.confirmed.where(learner: marcus, group_class: @series.group_classes.where("starts_at > ?", at)).pluck(:monthly).uniq
+      run_job(t("2027-01-01 00:10"))
+      assert_equal [ [ 10_800 ], [ 6000 ] ], [ fake.captured.map(&:last), fake.held.map(&:last) ], "only the hold for 6 Jan's class"
+      assert_empty Notification.where(kind: "class_month_lost")
     end
   end
 
-  test "an unpaid month can be paid on its page" do
+  test "a payment the bank approved while the change went in is taken, and that month runs to its end" do
     with_payments do |fake|
-      join
-      fake.decline_with = "issuer_declined"
-      start_january
-      fake.decline_with = nil
-      travel_to(t("2027-01-02 10:00")) do
-        page = Payments::MonthApproval.new(month("2027-01-01"), users(:marcus), now: Time.current)
-        assert_equal [ :month, t("2027-01-05 08:00") ], [ page.reason, page.approve_by ]
-        intent = page.start.fetch(:intent_id)
-        fake.approve(intent)
-        assert_predicate page.finish(intent), :paid?
-      end
-      run_job(t("2027-01-05 08:00"))
-      assert_equal [ "confirmed", [ 10_800, 18_000 ] ], [ member.status, fake.captured.map(&:last) ]
-    end
-  end
-
-  test "a declined card joins nobody" do
-    with_payments do |fake|
-      fake.decline_with = "issuer_declined"
-      assert_equal "card_declined", refusal { join }
-      assert_equal [ "failed", 0, [] ], [ month("2026-12-01").status, @class.joined, @series.members.to_a ]
-    end
-  end
-
-  test "the bank's approval comes before the place, and one nobody finishes is dropped" do
-    with_payments do |fake|
-      fake.needs_action = true
-      result = join
-      assert_equal [ :needs_approval, 0 ], [ result.status, @class.joined ]
-      intent = travel_to(now + 1.minute) { Payments::MonthApproval.new(result.month, users(:marcus), now: Time.current).start.fetch(:intent_id) }
+      starting = paid_december(status: "starting")
+      intent = travel_to(now + 1.minute) { Payments::MonthApproval.new(starting, users(:marcus), now: Time.current).start.fetch(:intent_id) }
       # They approved it and closed the page: the job finishes it.
       fake.approve(intent)
       run_job(now + 5.minutes)
+      run_job(now + 10.minutes)
       assert_equal [ 1, [ 10_800 ] ], [ @class.joined, fake.captured.map(&:last) ]
+      assert_equal [ true, true, true, false ], @series.group_classes.order(:starts_at).map { _1.places.find_by!(learner: marcus).monthly }
+      assert_empty fake.held, "6 Jan's class is more than 6 days away"
 
       give_card(users(:priya))
-      left = join(:priya).month
+      left = travel_to(now) { give_month(@series, learner: learners(:priya), payer: users(:priya), now: now, status: "starting") }
       run_job(now + 30.minutes)
       assert_equal [ "failed", 1 ], [ left.reload.status, @class.joined ]
     end
   end
 
-  test "money taken for a month that was given up goes back" do
+  test "someone paying for each class whose month the bank approved isn't charged for those classes too" do
     with_payments do |fake|
       join
-      paid = month("2026-12-01")
+      assert_equal [ 6000 ], fake.held.map(&:last)
+      starting = paid_december(status: "starting")
+      intent = travel_to(now + 1.minute) { Payments::MonthApproval.new(starting, users(:marcus), now: Time.current).start.fetch(:intent_id) }
+      fake.approve(intent)
+      run_job(now + 5.minutes)
+      assert_equal [ [], [ 10_800 ] ], [ fake.held, fake.captured.map(&:last) ], "the hold on the class is let go"
+      run_job(t("2026-12-16 09:00"))
+      assert_equal [ 10_800 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "money taken for a month that was given up goes back" do
+    with_payments do |fake|
+      paid = paid_december
       paid.update!(status: "failed")
       2.times { GroupClasses::PayMonth.settle(paid, now: now) }
       assert_equal [ 10_800 ], paid.card_refunds.pluck(:amount_cents)
@@ -238,35 +272,11 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
-  test "someone who pays for each class changes to monthly, and the hold on their class is let go" do
-    with_payments do |fake|
-      join(monthly: false)
-      assert_equal [ 6000 ], fake.held.map(&:last)
-      travel_to(now) { GroupClasses::Subscribe.new(@class, users(:marcus), now: now).switch(marcus.id) }
-      run_job(now + 5.minutes)
-      assert_equal [ [], [ 10_800 ] ], [ fake.held, fake.captured.map(&:last) ]
-      assert member.pays_monthly
-    end
-  end
-
-  test "changing to monthly is refused while the coach's account is switched off: nothing is paid and the hold stays" do
-    with_payments do |fake|
-      join(monthly: false)
-      users(:daniel).update_columns(switched_off_at: now)
-
-      code = travel_to(now) { refusal { GroupClasses::Subscribe.new(@class, users(:marcus), now: now).switch(marcus.id) } }
-
-      assert_equal "coach_off", code
-      assert_equal [ [ 6000 ], [] ], [ fake.held.map(&:last), fake.captured ]
-      assert_not member.pays_monthly
-    end
-  end
-
-  test "a class with both: the subscriber counts towards the size, and only the other is charged for it" do
+  test "a class with both: the one with a paid month counts towards the size, and only the other is charged for it" do
     give_card(users(:priya))
     with_payments do |fake|
-      join
-      join(:priya, monthly: false)
+      paid_december
+      join(:priya)
       assert_equal 2, @class.counted
       expected = Coach::ExpectedEarnings.new(coach, now: now).classes(@class.starts_at..@class.starts_at).sole.last
       run_job(t("2026-12-16 09:00"))
@@ -275,24 +285,55 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
-  test "a class with no monthly price, or a one-off class, can't be joined monthly" do
-    @series.update!(monthly_price_cents: nil)
-    with_payments { assert_equal "class_not_monthly", refusal { join } }
+  # The whole run, 12 Dec to 14 Jan, with the job every 3 hours: Marcus paid December before the change,
+  # Priya pays for each class. Every class a student is in is paid for in exactly one way.
+  test "over the change of month nobody pays for a class twice, and no class a student had goes unpaid" do
+    give_card(users(:priya))
+    with_payments do |fake|
+      paid_december
+      join(:priya)
+      at = now
+      while at < t("2027-01-14 00:00")
+        at += 3.hours
+        travel_to(at) do
+          GroupClasses::ExtendWeekly.new(@series, now: at).call
+          ClassPaymentsJob.perform_now
+        end
+        both = GroupClassPlace.where(id: ClassMonthShare.of_paid_months.select(:group_class_place_id))
+                              .where(id: CardPayment.where(status: %w[held charged]).select(:group_class_place_id))
+        assert_empty both, "at #{at}: a class of the paid month is held or charged for as well"
+      end
+
+      ended = @series.group_classes.where(ends_at: ..at).order(:starts_at)
+      assert_equal %w[2026-12-16 2026-12-23 2026-12-30 2027-01-06 2027-01-13], ended.map { _1.starts_at.in_time_zone.to_date.iso8601 }
+      paid = ended.map { |c| [ marcus, learners(:priya) ].map { |who| CoachEarning.where(group_class_place: c.places.find_by!(learner: who)).pluck(:source) } }
+      assert_equal [ [ [ "class_month" ], [ "class_charge" ] ] ] * 3 + [ [ [ "class_charge" ], [ "class_charge" ] ] ] * 2, paid
+      # Marcus: December once, then 6 and 13 Jan. Priya: all five classes. Each class at S$60, the rate for 2.
+      assert_equal [ 10_800 + 2 * 6000, 5 * 6000 ],
+                   [ users(:marcus), users(:priya) ].map { |user| fake.captured.sum { |id, cents| payer_of(id) == user ? cents : 0 } }
+      assert_empty fake.held
+      assert_empty CardRefund.all
+      assert_empty UnpaidCharge.all
+    end
+  end
+
+  # Whose payment at the stand-in for Airwallex this is: a month's, or a place's.
+  def payer_of(intent_id)
+    (ClassMonth.find_by(intent_id: intent_id) || CardPayment.find_by!(intent_id: intent_id)).payer
   end
 
   # Joshua, 12 Dec 2026: no card of a switched-off account is charged.
   test "an account switched off after its bank approved the month isn't charged, and gets no place" do
     with_payments do |fake|
-      fake.needs_action = true
-      result = join
-      intent = travel_to(now + 1.minute) { Payments::MonthApproval.new(result.month, users(:marcus), now: Time.current).start.fetch(:intent_id) }
+      starting = paid_december(status: "starting")
+      intent = travel_to(now + 1.minute) { Payments::MonthApproval.new(starting, users(:marcus), now: Time.current).start.fetch(:intent_id) }
       fake.approve(intent)
       users(:marcus).update_columns(switched_off_at: now)
 
       run_job(now + 5.minutes)
       assert_empty fake.captured
       assert_empty fake.held
-      assert_equal [ 0, "failed", "account_switched_off" ], [ @class.joined, month("2026-12-01").status, month("2026-12-01").failure_code ]
+      assert_equal [ 0, "failed", "account_switched_off" ], [ @class.joined, starting.reload.status, starting.failure_code ]
     end
   end
 end
