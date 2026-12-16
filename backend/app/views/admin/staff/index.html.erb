@@ -13,6 +13,7 @@
   <button type="submit" class="admin-button">Add</button>
 <% end %>
 
+<div class="admin-table-scroll" role="region" tabindex="0" aria-label="Staff">
 <table class="admin-table">
   <thead><tr><th>Email</th><th>Name</th><th>Added</th><th>Last signed in</th><th>Approves payouts</th><th></th></tr></thead>
   <tbody>
@@ -43,9 +44,11 @@
     <% end %>
   </tbody>
 </table>
+</div>
 
 <% if @removed.any? %>
   <h2 class="admin-subtitle">Removed</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Removed staff">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Email</th><th>Removed</th></tr></thead>
     <tbody>
@@ -54,4 +57,5 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>

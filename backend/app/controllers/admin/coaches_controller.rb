@@ -7,6 +7,8 @@ module Admin
     VIEWS = %w[all hidden verified].freeze
     # The coach's page lists the newest reviews, shown and hidden, then a link to every one (?reviews=all).
     REVIEWS_SHOWN = 20
+    # The coach's page shows this many of the latest earnings.
+    EARNINGS_SHOWN = 5
 
     # GET /coaches?view=all|hidden|verified&q=
     def index
@@ -35,6 +37,7 @@ module Admin
       @now = Time.current
       @points = @coach.penalty_points.includes(:lesson, :group_class, :added_by, :removed_by).order(given_at: :desc)
       @verifications = @coach.verifications.includes(:staff).order(created_at: :desc)
+      @wallet = Coach::Wallet.new(@coach, now: @now).call
       @other_sports = Sport.order(Arel.sql("lower(name)"))
       reviews = @coach.reviews.includes({ author: :coach_profile }, :hidden_by, :reports, moderations: :staff).order(updated_at: :desc, id: :desc)
       @reviews_count = @coach.reviews.count

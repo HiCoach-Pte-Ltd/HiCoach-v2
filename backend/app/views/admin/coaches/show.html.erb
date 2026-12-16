@@ -18,6 +18,33 @@
 <%= render "admin/shared/account_switch", user: user %>
 <%= render "removal", coach: @coach, now: @now %>
 
+<section class="admin-card" id="earnings">
+  <h2 class="admin-subtitle">Earnings</h2>
+  <dl class="admin-facts">
+    <dt>Available to withdraw</dt><dd><%= Copy.signed_money(@wallet[:available_cents]) %></dd>
+    <dt>Pending</dt><dd><%= Copy.signed_money(@wallet[:pending_cents]) %></dd>
+  </dl>
+  <% if @wallet[:earnings].empty? %>
+    <p class="admin-empty">Nothing earned yet.</p>
+  <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Latest earnings">
+      <table class="admin-table">
+        <thead><tr><th>For</th><th>Earned</th><th>Amount</th></tr></thead>
+        <tbody>
+          <% @wallet[:earnings].first(Admin::CoachesController::EARNINGS_SHOWN).each do |earning| %>
+            <tr>
+              <td><%= earning[:title] %></td>
+              <td><%= sg_time(Time.zone.parse(earning[:earned_at])) %></td>
+              <td><%= Copy.signed_money(earning[:amount_cents]) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+  <p class="admin-hint">After HiCoach's fee, as the coach sees it in their wallet. Withdrawals are on <%= link_to "Payouts", admin_payouts_path %>.</p>
+</section>
+
 <section class="admin-card" id="badge">
   <h2 class="admin-subtitle">Verified badge</h2>
   <% if @coach.verified? %>

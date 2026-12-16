@@ -19,6 +19,7 @@
 <% if @rows.empty? %>
   <p class="admin-empty"><%= @query.empty? ? "No students here." : "No student matches “#{@query}”." %></p>
 <% else %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Students">
   <table class="admin-table">
     <thead><tr><th>Student</th><th>WhatsApp</th><th>Children</th><th>Coaches</th><th>Credit left</th><th>Owes</th></tr></thead>
     <tbody>
@@ -35,6 +36,7 @@
       <% end %>
     </tbody>
   </table>
+  </div>
   <% if @rows.size == Admin::Students::LIST_SIZE %>
     <p class="admin-hint">The newest <%= Admin::Students::LIST_SIZE %> are shown. Search to find someone else.</p>
   <% end %>

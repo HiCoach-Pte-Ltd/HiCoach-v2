@@ -1,0 +1,112 @@
+require "test_helper"
+
+# The money a lesson's admin page shows, for lessons that went through the real holds, charges,
+# refunds and decisions. Sarah Koh pays for her own lesson with Daniel, Tue 15 Dec, 10:00 to 11:00, S$80.
+module Admin
+  class LessonMoneyTest < ActiveJob::TestCase
+    def sarah = users(:sarah_koh)
+    def daniel = coach_profiles(:daniel)
+
+    def staff
+      @staff ||= User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: [ "admin" ], password: "correct-horse").tap do |user|
+        StaffMember.create!(email: user.email, user: user, approves_payouts: true)
+      end
+    end
+
+    attr_reader :lesson
+
+    def book(credit: 0, **attributes)
+      travel_to t("2026-12-12 08:45")
+      give_card(sarah) if sarah.payment_cards.empty?
+      give_credit(sarah, credit) if credit.positive?
+      @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"), **attributes)
+    end
+
+    def hold
+      travel_to t("2026-12-12 09:00")
+      Payments::PlaceHold.new(lesson, now: Time.current).call if Payments::PlaceHold.due?(lesson, Time.current)
+    end
+
+    def teach(**attributes)
+      book(**attributes)
+      hold
+      travel_to t("2026-12-15 11:01")
+      CardChargesJob.perform_now
+    end
+
+    def decide_all_back
+      travel_to t("2026-12-15 12:00")
+      disagreement = Disagreements::Write.new(lesson.reload, user: sarah, side: "student", text: "It was half the time.", now: Time.current).call
+      travel_to t("2026-12-15 15:00")
+      Disagreements::Decide.new(disagreement.reload, choice: "refunded-60", decision: "The photos show it.", by: staff, now: Time.current).call
+    end
+
+    def lines
+      fresh = Lesson.includes(:unpaid_charge, card_payments: :card_refunds).find(lesson.id)
+      LessonMoney.new(fresh).lines.map { "#{_1.label}: #{_1.value}" }
+    end
+
+    test "a lesson charged at its end shows the charge and the coach's earning after the fee" do
+      with_payments do
+        teach
+        assert_equal [ "Charged to the card: S$80", "Coach's earning: S$76.12" ], lines
+      end
+    end
+
+    test "a lesson HiCoach gave all of back: the refund where it stands, and the coach bears the fee" do
+      with_payments do |fake|
+        teach
+        decide_all_back
+        assert_equal [ "Charged to the card: S$80", "Given back to the card: S$80, not with Airwallex yet",
+                       "Coach's earning: S$76.12", "Off the coach for what went back to the card: -S$80",
+                       "Coach's earning in all: -S$3.88" ], lines
+        CardRefundsJob.perform_now
+        fake.refund_becomes(fake.refunds.keys.sole, "ACCEPTED")
+        CardRefundsJob.perform_now
+        assert_includes lines, "Given back to the card: S$80, sent to the card"
+      end
+    end
+
+    test "a lesson paid with credit that HiCoach gave back: the credit both ways and no card" do
+      with_payments do
+        teach(credit: 60)
+        decide_all_back
+        assert_equal [ "Paid with credit: 1 h", "Given back as credit: 1 h" ], lines
+      end
+    end
+
+    test "the hour paid with credit and the distance charge by card" do
+      with_payments do
+        teach(credit: 60, surcharge_cents: 1000, surcharge_km: 5)
+        assert_equal [ "Charged to the card: S$10", "Paid with credit: 1 h", "Coach's earning: S$8.64" ], lines
+      end
+    end
+
+    test "a hold not yet charged shows what is held" do
+      with_payments do
+        book
+        hold
+        assert_equal [ "Held on the card: S$80" ], lines
+      end
+    end
+
+    test "a card that said no: what is owed, then HiCoach paying the coach meanwhile" do
+      with_payments do |fake|
+        fake.decline_with = "insufficient_funds"
+        teach
+        assert_equal [ "Owed: S$80 (insufficient funds)" ], lines
+        Payments::Unpaid.cover(lesson.reload.unpaid_charge, by: staff, now: Time.current)
+        assert_equal [ "Owed: S$80 (insufficient funds), HiCoach paid the coach meanwhile", "Coach's earning: S$76.12" ], lines
+      end
+    end
+
+    test "a debt paid to the coach in cash says so, with no earning" do
+      with_payments do |fake|
+        fake.decline_with = "insufficient_funds"
+        teach
+        Payments::Unpaid.mark_paid(lesson.reload.unpaid_charge, to: "coach", by: staff, now: Time.current)
+        assert_equal [ "Was owed: S$80 (insufficient funds), paid to the coach outside the app" ], lines
+      end
+    end
+  end
+end
