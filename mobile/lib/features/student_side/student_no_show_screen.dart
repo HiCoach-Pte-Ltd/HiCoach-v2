@@ -30,10 +30,6 @@ class _StudentNoShowScreenState extends ConsumerState<StudentNoShowScreen> {
   /// A failure, said above the button, where it is seen without scrolling.
   String? _refusal;
 
-  /// The server's sentence once a no-show can't be reported on the lesson
-  /// (also a second send after one whose answer was lost).
-  String? _closed;
-
   void _leave() => leaveReport(context, widget.id);
 
   Future<void> _send() async {
@@ -52,16 +48,15 @@ class _StudentNoShowScreenState extends ConsumerState<StudentNoShowScreen> {
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message);
       }
-      final closed = e is ApiError && e.code == 'not_reportable';
+      // Not reportable any more, also a second send after one whose answer
+      // was lost: the lesson shows how it stands.
+      if (e is ApiError && e.code == 'not_reportable') {
+        return showReportedLesson(context, ref, widget.id, e.message);
+      }
       setState(() {
         _sending = false;
-        if (closed) {
-          _closed = refusalMessage(e);
-        } else {
-          _refusal = refusalMessage(e);
-        }
+        _refusal = refusalMessage(e);
       });
-      if (closed) refreshReportedLesson(ref, widget.id);
     }
   }
 
@@ -70,7 +65,6 @@ class _StudentNoShowScreenState extends ConsumerState<StudentNoShowScreen> {
     listenToReport(ref, context, noShowScreenProvider(widget.id), widget.id);
     return StudentReportPage(
       state: ref.watch(noShowScreenProvider(widget.id)),
-      closed: _closed,
       sending: _sending,
       refusal: _refusal,
       onBack: _leave,

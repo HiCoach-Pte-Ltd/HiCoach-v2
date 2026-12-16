@@ -45,6 +45,9 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
   bool _sending = false;
   String? _refusal;
 
+  /// The refusal said in the list, scrolled into view when it shows.
+  final _refusalKey = GlobalKey();
+
   ({String id, String? scope, String? untilOn}) get _key =>
       (id: widget.id, scope: _scope, untilOn: _untilOn);
 
@@ -104,7 +107,22 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
           ref.invalidate(moveSheetProvider(_key));
         }
       });
+      _showRefusal();
     }
+  }
+
+  /// Brings the refusal into view, at once with reduced motion.
+  void _showRefusal() {
+    final still = MediaQuery.disableAnimationsOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _refusalKey.currentContext;
+      if (target == null || !target.mounted) return;
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.3,
+        duration: still ? Duration.zero : const Duration(milliseconds: 250),
+      );
+    });
   }
 
   @override
@@ -116,7 +134,9 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       }
     });
     final state = ref.watch(moveSheetProvider(_key));
-    final sheet = state.isLoading ? null : state.value;
+    // A re-read after "no longer free" keeps the times shown, so the refusal
+    // can be scrolled to; only the first read and a failed one have none.
+    final sheet = state.hasError ? null : state.value;
     final picking = sheet != null && sheet.button != null;
     return Scaffold(
       backgroundColor: c.paper2,
@@ -245,7 +265,8 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
           keyboardType: TextInputType.multiline,
           textCapitalization: TextCapitalization.sentences,
         ),
-      if (_refusal case final refusal?) StudentRefusal(refusal),
+      if (_refusal case final refusal?)
+        KeyedSubtree(key: _refusalKey, child: StudentRefusal(refusal)),
     ];
   }
 }
@@ -406,9 +427,20 @@ class MoveFooter extends StatelessWidget {
             spacing: HiCoachShape.space4,
             children: [
               if (refusal case final refusal?)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: HiCoachShape.space4),
-                  child: StudentRefusal(refusal),
+                // A long sentence at large text scrolls inside this much, so
+                // it never crowds the times out.
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * 0.15,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: HiCoachShape.space4,
+                      ),
+                      child: StudentRefusal(refusal),
+                    ),
+                  ),
                 ),
               if (button case final button?)
                 FilledButton(onPressed: onSend, child: Text(button)),

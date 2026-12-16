@@ -32,6 +32,22 @@ void refreshReportedLesson(WidgetRef ref, String id) => ref
   ..invalidate(studentHomeProvider)
   ..invalidate(comingUpProvider);
 
+/// A report sent again after one whose answer was lost, or one that can't be
+/// made any more: the lesson is read again and shown, as the API's README
+/// says, with the API's [message] to read, when there is one.
+void showReportedLesson(
+  BuildContext context,
+  WidgetRef ref,
+  String id,
+  String? message,
+) {
+  final messenger = ScaffoldMessenger.of(context);
+  refreshReportedLesson(ref, id);
+  leaveReport(context, id);
+  messenger.hideCurrentSnackBar();
+  if (message != null) messenger.showSnackBar(SnackBar(content: Text(message)));
+}
+
 /// The code a report screen is refused with once it can't be sent any more.
 const notReportable = 'not_reportable';
 
@@ -57,14 +73,13 @@ void listenToReport(
 /// [state]: the dark band
 /// with Back, the question, the lesson's time, the coach and whose lesson it
 /// is; then the intro lines, what [below] adds, and the bottom bar with the
-/// API's button and back label. Once the report can't be made ([closed], or
-/// said on opening) the API's sentence stands in for all of it, with the way
+/// API's button and back label. Once the report can't be made (said on
+/// opening) the API's sentence stands in for all of it, with the way
 /// back. Every word is the API's.
 class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
   const StudentReportPage({
     super.key,
     required this.state,
-    required this.closed,
     required this.sending,
     required this.onBack,
     required this.onRetry,
@@ -79,9 +94,6 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
   /// The code the screen is refused with on opening once nothing can be
   /// sent: `cant_disagree` for a disagreement.
   final String closedCode;
-
-  /// The API's sentence when the report was refused as no longer possible.
-  final String? closed;
 
   /// The report is on its way: the way back is off until it lands.
   final bool sending;
@@ -101,9 +113,9 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final error = state.error;
-    final closed =
-        this.closed ??
-        (error is ApiError && error.code == closedCode ? error.message : null);
+    final closed = error is ApiError && error.code == closedCode
+        ? error.message
+        : null;
     // A re-read keeps what was shown until it lands.
     final screen = state.hasError ? null : state.value;
     return Scaffold(
