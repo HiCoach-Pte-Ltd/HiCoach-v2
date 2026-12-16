@@ -644,7 +644,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
           assert_redirected_to(/#{PAGE}/)
           follow_redirect!
           assert_includes response.body, "Add the place first, then the court or meeting point."
-          assert_includes response.body, %(value="Court 3")
+          assert_select "details.web-pick[open] input[name=location_detail][value=?]", "Court 3"
           assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
 
           post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id, location_name: "Kallang Tennis Centre",

@@ -19,6 +19,7 @@ module Copy
     "too_late" => "The time to answer that request has passed.",
     "not_skippable" => "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the series isn't running.",
     "not_found" => "That lesson isn't in your schedule.",
+    "group_class_not_found" => "That class isn't in your schedule.",
     "request_not_found" => "That request isn't yours to answer.",
     "series_not_found" => "That series isn't in your schedule.",
     "not_reschedulable" => "That lesson can't be rescheduled: it has started, or it isn't confirmed.",
@@ -48,7 +49,6 @@ module Copy
     # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
     "late_cancel_answered" => "There's nothing to choose for this student any more: you've chosen, the class has started, or both choices now cost the same.",
     # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
-    "group_class_not_found" => "That class isn't in your schedule.",
     "class_not_reportable" => "Weather can be reported once for a class, while it is on and a student is in it.",
     "no_show_answered" => "That report has already been answered, or it was taken back.",
     # Disagreeing about a lesson, and answering the other side (Disagreements::Write)

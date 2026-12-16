@@ -387,7 +387,6 @@ module Requests
       with_google do |places|
         assert_equal "place_pick", refusal(t("2026-12-13 09:00"), location_name: "Condo court").code
         assert_equal "detail_needs_place", refusal(t("2026-12-13 09:00"), location_detail: "Court 3").code
-        assert_equal "Add the place first, then the court or meeting point.", Copy.refusal("detail_needs_place")
         assert_equal [ nil, nil, 0 ],
                      book(t("2026-12-13 09:00")).lessons.sole.then { [ _1.location_name, _1.location_detail, _1.surcharge_cents ] }
         places.down = true
