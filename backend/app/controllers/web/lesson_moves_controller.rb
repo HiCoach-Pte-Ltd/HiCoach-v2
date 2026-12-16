@@ -24,7 +24,7 @@ module Web
     # POST /home/lessons/:id/move {times: [ISO 8601], note, scope, until_on}: scope until or
     # all_later changes the weekly lesson from this one, with one new time.
     def create
-      ::Reschedules::Ask.new(current_user, @lesson, times: times_param, note: params[:note], scope: params[:scope],
+      ::Reschedules::Ask.new(current_user, @lesson, times: times_param, note: text_param(:note), scope: params[:scope],
                                                     until_on: until_on_param, now: Time.current).call
       flash[:notice] = ::Student::MovePage.sent_notice(@lesson)
       redirect_to lesson_path

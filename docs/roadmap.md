@@ -199,11 +199,12 @@ Smaller, found while building:
   another time for her skipped week, and the bank wants Lisa to approve the card hold, the app's answer
   sends Tom to the approval page for Lisa's card, with no line saying whose card it is
   (`LessonPage#approve_booking_line` is empty for someone who isn't the payer). Not tested yet. Found 12 Dec.
-- A note with a NUL character gives a server error, and a note sent as a list or an object is saved as
-  that text, on the pages and endpoints that pass the note straight on: booking a lesson, moving a
-  lesson, cancelling, and the coach's cancelling and group class forms (search the controllers for
-  `params[:note]`). Fixed for another time for a skipped week only (`Student::SkippedWeekPage.note_sent`,
-  12 Dec), where it was found. Found 12 Dec.
+- Fixed 16 Dec: NUL characters are taken out of everything a page or the app sends, in the web, API and admin base
+  controllers (`TextParams`), so no name, note or place holding one is a server error. A note sent as a list or an
+  object is no note on booking, moving, cancelling, and the coach's lesson and group class cancelling
+  (`TextParams#text_param`) (found 12 Dec). Still open: other text fields read with `.to_s` save a list or an
+  object as its text, such as a child's name sent as `["a"]` ("[\"a\"] is added."), and the coach's lesson title
+  and notes (found 16 Dec).
 - On the app's screen for moving a lesson, after "That time isn't free any more" the times are read again
   behind a spinner, so on a slow connection the screen doesn't scroll to what was said. Fixed for another
   time for a skipped week, where it was found (the times stay shown while they are read again). A refusal
@@ -221,9 +222,12 @@ Smaller, found while building:
 - From the review of #362 (found 13 Dec): in the app, when a report reached the server but its answer was
   lost, sending again shows "That can't be sent now…" with the way back, instead of simply showing the lesson
   as the API's README says. Adding files again the same way shows a file refusal under the files.
-- From the review of #364 (found 13 Dec): a coach can take a booking page name that is one of hicoach.app's
-  own pages (`get`, `investors`, `roadmap`, `g`, `auth`, `calendar`, `emails`). The backend's
-  `Coach::BookingPage::RESERVED` doesn't list them, while the app treats them as hicoach.app's pages.
+- Fixed 16 Dec: `Coach::BookingPage::RESERVED` now lists hicoach.app's own pages, and a test keeps it in step with the
+  website, the server's routes and the app's list (from the review of #364, found 13 Dec). Still open: the address
+  a new coach is given from their name (`CoachProfile#generate_slug`) checks only that it is free, not that it is
+  reserved or at least 3 letters, so a coach named "Home" or "Support" gets one of hicoach.app's own addresses, and
+  a name with no Latin letters fails to save. The v1 import writes with `insert_all` and must make its addresses by
+  the same rules (found 16 Dec).
 - From the review of #368 (found 13 Dec): a push is not checked again when its job runs, so a booking request
   already answered, or a hold already fixed, is still pushed if the job runs late. Jobs normally run within
   seconds.

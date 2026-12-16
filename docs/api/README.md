@@ -12,6 +12,8 @@ Authorization: Bearer <token>
 
 A token lasts 30 days and is valid until it expires or the user signs out (`DELETE /api/v1/session`). Each sign-in makes its own token, so signing out on one device does not sign out another. The app keeps the token in secure storage.
 
+Text sent to any endpoint has its NUL characters taken out before it is read.
+
 ## Errors
 
 Every error, from every endpoint, has this shape:

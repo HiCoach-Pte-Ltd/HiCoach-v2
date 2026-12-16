@@ -21,7 +21,7 @@ module Api
 
         # POST /api/v1/student/lessons/:id/cancel {scope, note}
         def cancel
-          lessons = ::Lessons::CancelByStudent.new(current_user, @lesson, scope: params[:scope], note: params[:note], now: Time.current).call
+          lessons = ::Lessons::CancelByStudent.new(current_user, @lesson, scope: params[:scope], note: text_param(:note), now: Time.current).call
           done ::Student::CancelPage.done_notice(lessons, Copy.first_name(@lesson.coach_profile.user.name))
         end
 
@@ -34,7 +34,7 @@ module Api
 
         # POST /api/v1/student/lessons/:id/move {times: [ISO 8601], scope, until_on, note}
         def move
-          ::Reschedules::Ask.new(current_user, @lesson, times: times_param, note: params[:note], scope: params[:scope],
+          ::Reschedules::Ask.new(current_user, @lesson, times: times_param, note: text_param(:note), scope: params[:scope],
                                                         until_on: until_on_param, now: Time.current).call
           done ::Student::MovePage.sent_notice(@lesson)
         end
