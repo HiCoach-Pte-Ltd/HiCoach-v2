@@ -21,6 +21,7 @@ import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_disagreement_screen.dart';
 import '../features/student_side/student_move_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
+import '../features/student_side/student_packages_screen.dart';
 import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
@@ -156,6 +157,9 @@ abstract final class Routes {
   static String studentReview(String slug) => '/my/coaches/$slug/review';
   static String studentReviews(String slug) => '/my/coaches/$slug/reviews';
   static const studentMessages = '/my/messages';
+
+  /// "Your packages", from a coach's card on Home. Opened with `push`.
+  static const studentPackages = '/my/packages';
 
   /// The chat with a coach, by the coach's address, so it opens before there
   /// is a chat ("Message Daniel"). Opened with `push`, so Back returns to
@@ -670,6 +674,10 @@ GoRouter buildRouter({
         path: '/my/coaches/:slug/reviews',
         builder: (_, state) =>
             StudentReviewsScreen(slug: state.pathParameters['slug']!),
+      ),
+      GoRoute(
+        path: Routes.studentPackages,
+        builder: (_, _) => const StudentPackagesScreen(),
       ),
       GoRoute(
         path: Routes.studentMessages,
