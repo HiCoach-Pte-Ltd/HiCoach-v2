@@ -193,12 +193,12 @@ class SwitchedOffTest < ActiveJob::TestCase
     end
   end
 
-  test "paying monthly for a weekly class stops: the student leaves it and the next month isn't taken" do
+  test "a month of a weekly class paid before monthly payments were taken out: the student leaves the class and nothing more is taken" do
     give_card(users(:marcus))
     with_payments do |fake|
-      group_class = make_class(repeats: true, monthly_price_cents: 18_000)
+      group_class = make_class(repeats: true)
       series = group_class.group_class_series
-      GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, monthly: true, myself: true).call
+      give_month(series, learner: learners(:marcus), payer: users(:marcus), now: Time.current)
       paid = fake.captured.dup
       assert_equal 1, paid.size, "December's classes that are left"
       member = series.members.find_by!(learner: learners(:marcus))
@@ -218,24 +218,23 @@ class SwitchedOffTest < ActiveJob::TestCase
     end
   end
 
-  # 1 Jan: the bank wants Marcus to approve January of a weekly class he pays monthly.
-  def january_waiting_for_marcus(fake)
-    group_class = make_class(repeats: true, monthly_price_cents: 18_000)
-    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, monthly: true, myself: true).call
+  # 1 Jan, as the code of before monthly payments were taken out left it: January of a weekly class
+  # wasn't paid, and waits for Marcus.
+  def january_waiting_for_marcus
+    series = make_class(repeats: true).group_class_series
+    give_month(series, learner: learners(:marcus), payer: users(:marcus), now: Time.current)
     travel_to t("2026-12-31 03:23")
-    GroupClasses::ExtendWeekly.new(group_class.group_class_series, now: Time.current).call
-    fake.needs_action = true
-    run_jobs(t("2027-01-01 00:05"))
-    ClassMonth.find_by!(learner: learners(:marcus), month: Date.new(2027, 1, 1))
+    GroupClasses::ExtendWeekly.new(series, now: Time.current).call
+    travel_to t("2027-01-01 00:02")
+    give_month(series, learner: learners(:marcus), payer: users(:marcus), now: Time.current, status: "unpaid")
   end
 
   test "a month of a class the student was about to pay with their bank is dropped, and its payment is let go at Airwallex" do
     marcus = users(:marcus)
     give_card(marcus)
     with_payments do |fake|
-      january = january_waiting_for_marcus(fake)
-      assert_equal [ "unpaid", "approval" ], [ january.status, january.failure_code ]
-      # He opens the page to approve it.
+      january = january_waiting_for_marcus
+      # He opens the page to pay it.
       intent = GroupClasses::PayMonth.new(january, now: Time.current).start.fetch(:intent_id)
 
       switch_off(marcus)
@@ -533,9 +532,8 @@ class SwitchedOffTest < ActiveJob::TestCase
     give_card(users(:marcus))
     with_payments do |fake|
       purchase = Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), sarah, now: Time.current, auto_renew: true).call
-      group_class = make_class(repeats: true, monthly_price_cents: 18_000)
-      series = group_class.group_class_series
-      GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, monthly: true, myself: true).call
+      series = make_class(repeats: true).group_class_series
+      give_month(series, learner: learners(:marcus), payer: users(:marcus), now: Time.current)
       fake.captured.clear
       only_mark_off(sarah)
       only_mark_off(users(:marcus))
@@ -550,23 +548,16 @@ class SwitchedOffTest < ActiveJob::TestCase
       travel_to t("2026-12-31 03:23")
       GroupClasses::ExtendWeekly.new(series, now: Time.current).call
       travel_to t("2027-01-01 00:05")
-      january = CoachLock.with(coach) do
-        GroupClasses::PayMonth.open(series, learner: learners(:marcus), payer: users(:marcus), joining: false, now: Time.current)
-      end
-      assert_raises(Payments::AccountOff) { GroupClasses::PayMonth.new(january, now: Time.current).call }
-      assert_empty fake.held
-      # What came off earlier months can cover a month, so that nothing is to be taken. It isn't given either.
-      january.update_columns(amount_cents: 0)
 
-      # The job doesn't try, and Marcus leaves the class, as he would have when the account was switched off.
+      # No month is taken any more, and the place isn't held for as a class either: Marcus leaves the
+      # class, as he would have when the account was switched off.
       run_jobs(jobs: PAYMENT_JOBS)
       assert_empty fake.captured
       assert_empty fake.held
-      assert_equal "starting", january.reload.status
       run_jobs
       assert_empty fake.captured
       assert_empty fake.held
-      assert_equal [ "failed", "stopped" ], [ january.reload.status, january.failure_code ]
+      assert_empty ClassMonth.where(month: Date.new(2027, 1, 1))
       assert_equal "cancelled", series.members.find_by!(learner: learners(:marcus)).status
       assert_empty Notification.where(kind: %w[class_month_unpaid class_month_lost package_renewal_declined])
     end
@@ -769,8 +760,8 @@ class SwitchedOffTest < ActiveJob::TestCase
       began_for = read_while_off(sarah, marcus, daniel)
 
       lesson = lesson_for
-      weekly = make_class(repeats: true, monthly_price_cents: 18_000)
-      GroupClasses::Join.new(weekly, marcus, now: Time.current, monthly: true, myself: true).call
+      weekly = make_class(repeats: true)
+      give_month(weekly.group_class_series, learner: learners(:marcus), payer: marcus, now: Time.current)
       join(make_class(by: mei, starts_at: "2026-12-21T08:00:00+08:00"), :sarah_koh)
       wait = GroupClassWait.create!(group_class: make_class(by: mei, starts_at: "2026-12-22T08:00:00+08:00"),
                                     learner: learners(:sarah_koh), payer: sarah)
@@ -793,10 +784,10 @@ class SwitchedOffTest < ActiveJob::TestCase
     marcus = users(:marcus)
     give_card(marcus)
     with_payments do |fake|
-      january = january_waiting_for_marcus(fake)
+      january = january_waiting_for_marcus
 
       assert SwitchedOff.close(read_while_off(marcus), now: Time.current)
-      assert_equal [ "unpaid", "approval" ], [ january.reload.status, january.failure_code ]
+      assert_equal "unpaid", january.reload.status
     end
   end
 

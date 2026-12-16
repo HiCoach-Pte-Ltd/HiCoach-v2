@@ -1,37 +1,16 @@
 module GroupClasses
-  # Takes a student's payment for one month of a weekly class (spec, "Monthly subscriptions", Joshua,
-  # 11 Dec 2026): when they join, for the classes left, and on the 1st of each month after that
-  # (Subscriptions). Classes the coach cancelled earlier come off it.
+  # A student's payment for one month of a weekly class (spec, "Monthly subscriptions", built 11 Dec
+  # 2026). No month is started any more (spec, "Paying": classes are paid one at a time). What is
+  # left finishes the payments that were under way when monthly payments were taken out: one the
+  # bank approved is taken and the student joins for that month (settle), on a page of its own
+  # (Payments::MonthApproval) or from Airwallex's message about it; the rest are given up (fail!).
   #
-  # The amount is held on the card first and taken only once the payment can go ahead, as for a
-  # package (Packages::Buy), so someone whose place went meanwhile is never charged. When their bank
-  # wants to approve it they do that on a page of its own (Payments::MonthApproval), and Airwallex's
-  # message about the payment runs the same check (settle) if they close it too soon.
+  # shortcut: kept only for payments under way at the change, delete with the class_months tables
+  # once no ClassMonth is open and no paid month has a class to come.
   class PayMonth
     NOT_SINGAPORE = Packages::Buy::NOT_SINGAPORE
     # What settle refuses a student who is joining for, besides their card.
     GONE = %w[class_full class_closed].freeze
-
-    # The ClassMonth to pay, with the classes it covers; nil when none is left this month. Run it
-    # inside the coach's lock.
-    def self.open(series, learner:, payer:, joining:, now:)
-      month = now.in_time_zone.to_date.beginning_of_month
-      # An earlier try at joining that wasn't finished.
-      ClassMonth.open.where(group_class_series: series, learner: learner, month: month, joining: true).find_each { fail!(_1, "replaced") }
-      classes = Monthly.classes_to_pay(series, learner, joining: joining, now: now)
-      return if classes.empty?
-
-      value = Monthly.value_cents(series, month, classes.size)
-      coach = [ Fees.monthly_coach_receives_cents(value, classes.size * series.duration_minutes), 0 ].max
-      back = to_take_off(series, learner, payer, value)
-      record = ClassMonth.create!(group_class_series: series, learner: learner, payer: payer, month: month, joining: joining,
-                                  value_cents: value, amount_cents: to_charge(value - back.sum(&:cents)))
-      classes.zip(Monthly.split(value, classes.size), Monthly.split(coach, classes.size)) do |group_class, cents, coach_cents|
-        record.shares.create!(group_class: group_class, cents: cents, coach_cents: coach_cents)
-      end
-      ClassMonthShare.where(id: back.map(&:id)).update_all(taken_off_id: record.id, updated_at: now)
-      record
-    end
 
     # Brings a month in line with what Airwallex says about its payment. Raises Payments::Unavailable.
     def self.settle(month, now:)
@@ -72,18 +51,6 @@ module GroupClasses
       month.update!(status: "failed", failure_code: code)
       release(month.intent_id) if let_go
     end
-
-    # The shares waiting to go back to this student, oldest first, as long as they fit in the price.
-    # The rest waits for the month after.
-    def self.to_take_off(series, learner, payer, value)
-      shares = ClassMonthShare.waiting_back.where(class_months: { group_class_series_id: series.id, learner_id: learner.id, payer_id: payer.id })
-                              .includes(:group_class).sort_by { _1.group_class.starts_at }
-      left = value
-      shares.take_while { (left -= _1.cents) >= 0 }
-    end
-
-    # Less than the least a card can be charged isn't taken at all.
-    def self.to_charge(cents) = cents < Fees::MINIMUM_CHARGE_CENTS ? 0 : cents
 
     def self.take(month, intent, now)
       refusal = why_gone(month, now) if month.joining
@@ -135,7 +102,7 @@ module GroupClasses
       month
     end
 
-    # The student is in the weekly class and pays monthly from now on. The coach is told when they are
+    # The student is in the weekly class, with this month paid for. The coach is told when they are
     # new to it (class_joined). Run it inside the coach's lock.
     def self.give(series, learner, payer, now:)
       new_here = !series.members.confirmed.exists?(learner: learner)
@@ -161,34 +128,11 @@ module GroupClasses
       true
     end
 
-    private_class_method :after_failing, :to_take_off, :to_charge, :take, :why_gone, :card_taken?, :grant
+    private_class_method :after_failing, :take, :why_gone, :card_taken?, :grant
 
     def initialize(month, now:)
       @month = month
       @now = now
-    end
-
-    # Takes it from the payer's saved card. The month is then paid, or:
-    # - joining: "starting" while the bank wants to approve it, else failed;
-    # - on the 1st: "unpaid". failure_code says why ("approval", "no_card" or the bank's own).
-    # Raises Payments::Unavailable; for a payer whose account is switched off too (AccountOff), whose
-    # card is never held or charged.
-    def call
-      return CoachLock.with(@month.coach_profile) { self.class.send(:grant, @month, @now) } if @month.amount_cents.zero?
-
-      payer = @month.payer
-      Identity::Access.check_payer!(payer)
-      card = payer.usable_card(@now.in_time_zone.to_date)
-      return not_paid("no_card") unless card && payer.airwallex_customer_id
-
-      # One from an earlier run that never got an answer goes first, so the card is never held twice.
-      gateway.release(@month.intent_id) if @month.intent_id
-      @month.update!(intent_id: gateway.create_payment(customer_id: payer.airwallex_customer_id, amount_cents: @month.amount_cents,
-                                                       order_id: "class-month-#{@month.id}"))
-      hold = gateway.confirm_hold(@month.intent_id, customer_id: payer.airwallex_customer_id, consent_id: card.consent_id)
-      return self.class.settle(@month, now: @now) if hold.status == "held"
-
-      not_paid(hold.status == "needs_action" ? "approval" : hold.failure_code.presence || "declined")
     end
 
     # What Airwallex's form needs for the payer to pay it on its page, with a payment of its own.
@@ -206,16 +150,5 @@ module GroupClasses
     private
 
     def gateway = Payments.gateway
-
-    # The try itself is let go; the student pays with a fresh one on the page.
-    def not_paid(code)
-      if @month.joining && code != "approval"
-        self.class.fail!(@month, code)
-      else
-        self.class.release(@month.intent_id)
-        @month.update!(status: @month.joining ? "starting" : "unpaid", failure_code: code, intent_id: nil)
-      end
-      @month
-    end
   end
 end

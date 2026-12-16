@@ -314,7 +314,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Class place cancelled", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50.",
                    coach_side, false ], said(words(daniel, "class_left", data: left.merge(late_charge_cents: 5000)))
     assert_equal "Chloe's place in Beginners' clinic is cancelled from Wed 16 Dec on.", words(daniel, "class_left", data: left.merge(every_week: true)).body
-    assert_equal "Chloe has stopped paying monthly for Beginners' clinic. Chloe's place is kept until Thu 31 Dec.",
+    assert_equal "Chloe has cancelled the entire series of Beginners' clinic. Chloe's place is kept until Thu 31 Dec, which is paid for.",
                  words(daniel, "class_left", data: left.merge(every_week: true, last_day: "2026-12-31")).body
     assert_equal "HiCoach cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. Nothing is charged.",
                  words(daniel, "class_left", data: left.merge(account_switched_off: true)).body
