@@ -66,20 +66,29 @@ module Payments
       end
     end
 
-    # The whole amount was taken (HiCoach never asked for part of it: a payment it takes from itself is
-    # held first). Paid only where the lesson or place is owed for, on a card HiCoach takes, and nothing
-    # else has paid it meanwhile.
+    # Paid only where the lesson or place is owed for, the amount taken is the amount HiCoach asked for, the
+    # card is one HiCoach takes, and nothing else has paid it meanwhile. What is owed is marked paid here,
+    # under its own lock (Airwallex's message may be all that ever arrives: the app can be closed before it
+    # says the screen finished), so staff can't cover or mark paid a lesson whose money has come, and whether
+    # HiCoach covered the coach is read under that lock too.
     def record_taken(intent)
       subject = @payment.subject
       owed = subject.unpaid_charge
-      if owed && !owed.paid? && card_taken?(intent) && !subject.card_payments.exists?(status: "charged")
+      paid = owed&.with_lock do
+        next false if owed.paid? || intent.amount_cents != @payment.amount_cents || !card_taken?(intent)
+        next false if subject.card_payments.exists?(status: "charged")
+
         @payment.update!(status: "charged", charged_cents: @payment.amount_cents, settled_at: @now)
+        owed.update!(paid_at: @now)
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
         Charge.earn(subject, @payment.amount_cents, now: @now) unless owed.covered?
-      else
-        Rails.logger.error("Payment #{@payment.id} for #{subject.class.name.underscore.humanize.downcase} #{subject.id}: Airwallex took " \
-                           "#{@payment.amount_cents} cents that was only to be held. It isn't recorded as paid: staff must look at it.")
+        true
       end
+      return if paid
+
+      Rails.logger.error("Payment #{@payment.id} for #{subject.class.name.underscore.humanize.downcase} #{subject.id}: Airwallex took " \
+                         "#{intent.amount_cents} cents where HiCoach asked for #{@payment.amount_cents} to be held. " \
+                         "It isn't recorded as paid: staff must look at it.")
     end
 
     # The card the student's bank approved the payment on: one issued in Singapore or, when Airwallex

@@ -228,4 +228,63 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       assert_equal 0, UnpaidCharge.count
     end
   end
+
+  # Sarah pays for the unpaid lesson on Airwallex's screen, which takes the money where it should have held
+  # it, and the app is closed before it tells HiCoach: only Airwallex's own message arrives (Payments::Sync).
+  # Returns the payment, as HiCoach still has it: waiting for the bank.
+  def taken_by_the_screen(fake, charge)
+    intent = Payments::Approval.new(charge.lesson, sarah, now: later).start.fetch(:intent_id)
+    fake.approve(intent)
+    fake.intent_becomes(intent, "SUCCEEDED")
+    charge.lesson.card_payments.find_by!(intent_id: intent)
+  end
+
+  test "money Airwallex's screen took for an unpaid lesson, heard of only from Airwallex: it is paid, and HiCoach can't cover it too" do
+    with_payments do |fake|
+      charge = owed(fake)
+      payment = taken_by_the_screen(fake, charge)
+      Payments::Sync.new(payment, now: later).call
+
+      assert_equal [ "charged", 8000 ], [ payment.reload.status, payment.charged_cents ]
+      assert_equal later, charge.reload.paid_at
+      assert_not UnpaidCharge.owing_by?(sarah)
+      error = assert_raises(Admin::Refused) { Payments::Unpaid.cover(charge, by: approver, now: later) }
+      assert_equal "That lesson is paid already.", error.message
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(charge.lesson)
+
+      # Airwallex's message a second time, and Pay now after it, change nothing; HiCoach took nothing itself.
+      Payments::Sync.new(payment, now: later + 1.hour).call
+      assert_empty pay(at: later + 1.day)
+      assert_equal later, charge.reload.paid_at
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(charge.lesson)
+      assert_empty fake.captured
+    end
+  end
+
+  test "money Airwallex's screen took for a lesson HiCoach had covered: it is paid, and the coach isn't paid again" do
+    with_payments do |fake|
+      charge = owed(fake)
+      Payments::Unpaid.cover(charge, by: approver, now: later)
+      Payments::Sync.new(taken_by_the_screen(fake, charge), now: later).call
+
+      assert charge.reload.paid?
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(charge.lesson)
+    end
+  end
+
+  test "an amount Airwallex took that isn't the one HiCoach asked for is recorded as nothing, and staff are told" do
+    with_payments do |fake|
+      charge = owed(fake)
+      payment = taken_by_the_screen(fake, charge)
+      logged = []
+      fake.stub(:intent, fake.intent(payment.intent_id).with(amount_cents: 5000)) do
+        Rails.logger.stub(:error, ->(line) { logged << line }) { Payments::Sync.new(payment, now: later).call }
+      end
+
+      assert_equal [ "needs_action", nil ], [ payment.reload.status, payment.charged_cents ]
+      assert_not charge.reload.paid?
+      assert_empty earnings(charge.lesson)
+      assert_equal 1, logged.grep(/5000 cents/).size
+    end
+  end
 end
