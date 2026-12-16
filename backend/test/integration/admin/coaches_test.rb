@@ -17,12 +17,12 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     CoachEarning.where(coach_profile: coach).delete_all
     coach.withdrawals.delete_all
     lesson = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-01 10:00"), ends_at: t("2026-12-01 11:00"), status: "completed")
-    CoachEarning.create!(coach_profile: coach, lesson: lesson, amount_cents: 7712, source: "lesson_charge", earned_at: t("2026-12-01 11:05"))
+    CoachEarning.create!(coach_profile: coach, lesson: lesson, amount_cents: 7612, source: "lesson_charge", earned_at: t("2026-12-01 11:05"))
     at_sample_time { get "/admin/coaches/#{coach.id}" }
     section = CGI.unescapeHTML(response.body[/<section class="admin-card" id="earnings">.*?<\/section>/m].to_s.gsub(/<[^>]+>/, " "))
-    assert_match(/Available to withdraw\s*S\$77\.12/, section)
+    assert_match(/Available to withdraw\s*S\$76\.12/, section)
     assert_includes section, "Lesson with Chloe"
-    assert_includes section, "S$77.12"
+    assert_includes section, "S$76.12"
   end
 
   test "a coach with no earnings says so" do
@@ -32,7 +32,7 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
   end
 
   test "the lists put their tables in a region that scrolls from the keyboard on a narrow screen" do
-    %w[coaches students response_times sports staff].each do |page|
+    %w[coaches students response_times sports staff lessons?q=Daniel].each do |page|
       get "/admin/#{page}"
       assert_response :ok
       assert_match(/<div class="admin-table-scroll" role="region" tabindex="0" aria-label="[^"]+">\s*<table/, response.body, page)

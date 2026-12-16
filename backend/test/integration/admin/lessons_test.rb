@@ -41,13 +41,13 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     lesson = money_lesson
     CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged",
                         amount_cents: 8000, charged_cents: 8000, intent_id: "int_money", settled_at: t("2026-12-10 11:05"))
-    CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, amount_cents: 7712, source: "lesson_charge",
+    CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, amount_cents: 7612, source: "lesson_charge",
                          earned_at: t("2026-12-10 11:05"))
     sign_in_staff
     get admin_lesson_path(lesson)
     assert_response :ok
     assert_match(/Charged to the card\s*S\$80\b/, money_section)
-    assert_match(/Coach's earning\s*S\$77\.12/, money_section)
+    assert_match(/Coach's earning\s*S\$76\.12/, money_section)
     assert_no_match(/Owed|Held on the card/, money_section)
   end
 
@@ -63,12 +63,13 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     payment = CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged",
                                   amount_cents: 8000, charged_cents: 8000, intent_id: "int_refunded", settled_at: t("2026-12-10 11:05"))
     CardRefund.create!(card_payment: payment, amount_cents: 8000, status: "done", request_id: "refund-1")
-    CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, amount_cents: 7712, source: "lesson_charge", earned_at: t("2026-12-10 11:05"))
+    CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, amount_cents: 7612, source: "lesson_charge", earned_at: t("2026-12-10 11:05"))
     CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, amount_cents: -8000, source: "refund", earned_at: t("2026-12-12 09:00"))
     sign_in_staff
     get admin_lesson_path(lesson)
-    assert_match(/Given back to the card\s*S\$80\b/, money_section)
-    assert_match(/Taken from the coach after a refund\s*-S\$80\b/, money_section)
+    assert_match(/Given back to the card\s*S\$80, sent to the card/, money_section)
+    assert_match(/Off the coach for what went back to the card\s*-S\$80\b/, money_section)
+    assert_match(/Coach's earning in all\s*-S\$3\.88/, money_section)
   end
 
   test "an unpaid lesson shows what is owed, and a held one what is held" do

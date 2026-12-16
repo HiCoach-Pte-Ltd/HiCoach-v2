@@ -1,15 +1,23 @@
 module Admin
   # The money a lesson's admin page shows (roadmap, 16 Dec 2026): what the records already hold, in
   # words. Nothing is worked out here: owed, held and charged are the card payment's and the unpaid
-  # charge's own amounts, credit is what the lesson reserved, a refund is what HiCoach sent back, and
-  # the coach's earnings are the coach's wallet rows for this lesson.
+  # charge's own amounts, credit is what the lesson reserved and the credit batches given back for it,
+  # a refund is each CardRefund with where it stands, and the coach's earnings are the coach's wallet
+  # rows for this lesson, added up when there is more than one.
   class LessonMoney
     Line = Data.define(:label, :value)
 
     EARNING_LABELS = {
       "lesson_charge" => "Coach's earning", "cancellation_charge" => "Coach's earning for the late cancellation",
-      "package_credit_used" => "Coach's earning from the package", "refund" => "Taken from the coach after a refund",
+      "package_credit_used" => "Coach's earning from the package", "refund" => "Off the coach for what went back to the card",
       "chargeback" => "Taken from the coach for a disputed payment", "chargeback_returned" => "Returned to the coach after a dispute"
+    }.freeze
+
+    # How an unpaid charge stopped being owed (UnpaidCharge#paid_to); a charge paid by card has no
+    # line of its own, the card's charge says it.
+    SETTLED = {
+      "hicoach" => "paid to HiCoach outside the app", "coach" => "paid to the coach outside the app",
+      UnpaidCharge::NOBODY => "let go when HiCoach decided a disagreement", UnpaidCharge::CREDIT => "paid with a renewed package's credit"
     }.freeze
 
     def initialize(lesson)
@@ -18,14 +26,26 @@ module Admin
 
     # Lines in the order staff read them; empty when no money is recorded for the lesson.
     def lines
-      [ *owed, *held, *charged, *credit, *refunds, *credit_back, *earnings ]
+      [ *owed, *waiting, *held, *charged, *credit, *refunds, *credit_back, *earnings ]
     end
 
     private
 
     def owed
       charge = @lesson.unpaid_charge
-      Line.new("Owed", "#{Copy.money(charge.amount_cents)} (#{charge.reason.tr('_', ' ')})") if charge && !charge.paid?
+      return unless charge
+
+      cents = "#{Copy.money(charge.amount_cents)} (#{charge.reason.tr('_', ' ')})"
+      if !charge.paid?
+        Line.new("Owed", charge.covered? ? "#{cents}, HiCoach paid the coach meanwhile" : cents)
+      elsif SETTLED.key?(charge.paid_to)
+        Line.new("Was owed", "#{cents}, #{SETTLED.fetch(charge.paid_to)}")
+      end
+    end
+
+    def waiting
+      payment = @lesson.card_payments.find { _1.status == "needs_action" }
+      Line.new("Waiting for the bank's approval", Copy.money(payment.amount_cents)) if payment
     end
 
     def held
@@ -44,19 +64,21 @@ module Admin
     end
 
     def refunds
-      cents = @lesson.card_payments.sum(&:refunded_cents)
-      Line.new("Given back to the card", Copy.money(cents)) if cents.positive?
+      @lesson.card_payments.flat_map(&:card_refunds).sort_by(&:created_at).map do |refund|
+        Line.new("Given back to the card", "#{Copy.money(refund.amount_cents)}, #{refund.standing}")
+      end
     end
 
     def credit_back
-      minutes = (@lesson.credit_refund || @lesson.cancellation || @lesson.weather_report)&.credit_back_minutes.to_i
+      minutes = CreditBatch.where(lesson_id: @lesson.id).sum(:minutes)
       Line.new("Given back as credit", Copy.duration(minutes)) if minutes.positive?
     end
 
     def earnings
-      CoachEarning.where(lesson: @lesson).order(:earned_at, :id).map do |earning|
-        Line.new(EARNING_LABELS.fetch(earning.source, earning.source.tr("_", " ").capitalize), Copy.signed_money(earning.amount_cents))
-      end
+      rows = CoachEarning.where(lesson: @lesson).order(:earned_at, :id).to_a
+      lines = rows.map { Line.new(EARNING_LABELS.fetch(_1.source, _1.source.tr("_", " ").capitalize), Copy.signed_money(_1.amount_cents)) }
+      lines << Line.new("Coach's earning in all", Copy.signed_money(rows.sum(&:amount_cents))) if rows.size > 1
+      lines
     end
   end
 end

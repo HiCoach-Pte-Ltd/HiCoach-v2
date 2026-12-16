@@ -108,7 +108,7 @@ Smaller, found while building:
 - Fixed 16 Dec: the admin panel's top bar wraps onto more lines on a phone (390px), the links are 44px tall and
   the page is no longer 1154px wide; the tab strips (Chats, Reviews, Coaches, Students) wrap too. The five pages whose tables
   didn't fit (Coaches 492, Students 649, Response times 517, Sports 498, Staff 549) are fixed too: see below.
-- Fixed 16 Dec: on a phone (390px) the tables of the Coaches, Students, Response times, Sports and Staff pages scroll
+- Fixed 16 Dec: on a phone (390px) the tables of the Coaches, Students, Response times, Sports and Staff pages, and the Lessons page's search results (483px), scroll
   sideways inside their own box (a focusable region with a label), so every page in the admin bar is 390px wide.
   The computer view is unchanged.
 - The app's sheet for joining a group class lists every child to tick, even one who already has a place (Chloe).
