@@ -154,9 +154,8 @@ module Lessons
       assert_equal "confirmed", book(at: t("2026-12-15 08:00")).status
     end
 
-    test "a weekly lesson, a place left to the student or a distance charge can't be booked as confirmed" do
+    test "a place left to the student or a distance charge can't be booked as confirmed" do
       credit(600)
-      assert_equal "confirm_weekly", refusal(repeats: true).code
       assert_equal "confirm_place", refusal(place_chosen_by: "student", location_name: "").code
 
       # S$30 from 5 km; the fake trip is 7.2 km.
@@ -330,7 +329,6 @@ module Lessons
       credit(30)
       assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover this lesson. Send it as a lesson link." }, offer)
       assert_equal({ allowed: false, line: Copy.refusal("confirm_notice") }, offer(starts_at: "2026-12-13T08:30:00+08:00", duration_minutes: 30))
-      assert_equal({ allowed: false, line: Copy.refusal("confirm_weekly") }, offer(repeats: true))
     end
   end
 end

@@ -65,6 +65,10 @@ class RecurringSeries < ApplicationRecord
     update!(rate_cents: next_rate_cents, next_rate_cents: nil, next_rate_from: nil, price_change: nil)
   end
 
+  # A weekly lesson the coach booked as confirmed (Lessons::BookConfirmed) is free to cancel until 24
+  # hours after the one who pays was told (coach_confirmed_at); nil for every other.
+  def free_cancel_until = coach_confirmed_at && coach_confirmed_at + Lessons::BookConfirmed::FREE_FOR
+
   # The coach answers a series request by its first lesson's deadline, the booking rule (Lesson.answer_by_for).
   def answer_by
     Lesson.answer_by_for(first_starts_at, asked_at: created_at)

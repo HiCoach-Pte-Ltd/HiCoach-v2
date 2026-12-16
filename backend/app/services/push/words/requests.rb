@@ -19,13 +19,32 @@ module Push
           "/my/lessons/#{@lesson.id}" ]
       end
 
-      # The coach booked a lesson the student had agreed to, as confirmed (Lessons::BookConfirmed).
+      # The coach booked a lesson the student had agreed to, as confirmed (Lessons::BookConfirmed): one
+      # lesson, or a weekly lesson, told with its first lesson.
       def lesson_booked_by_coach
         return unless @lesson
 
+        free = "Free to cancel until #{Copy.day_time(at('free_until'))}."
+        if series
+          return [ "#{whose.upcase_first} weekly lesson is booked",
+                   "#{coach_first} booked #{whose} weekly lesson, #{Prices::Lines.series_when(series)} from #{Copy.day(@lesson.starts_at)}. " \
+                   "It is paid with your credit, and by card once the credit runs out. #{free}", "/my/lessons/#{@lesson.id}" ]
+        end
         [ "#{whose.upcase_first} lesson is booked",
-          "#{coach_first} booked #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}, paid with your credit. " \
-          "Free to cancel until #{Copy.day_time(at('free_until'))}.", "/my/lessons/#{@lesson.id}" ]
+          "#{coach_first} booked #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}, paid with your credit. #{free}",
+          "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # A week of a weekly lesson the coach booked as confirmed went to the student as a lesson link:
+      # the credit doesn't cover it and they have no saved card (Series::WeekAsLink).
+      def week_sent_as_link
+        return unless @lesson
+
+        payer = Copy.first_name(@data.fetch("payer_name"))
+        whose_lesson = @data["learner_name"] == @data["payer_name"] ? "the" : "#{Copy.first_name(@data['learner_name'])}'s"
+        [ "Lesson sent as a lesson link",
+          "#{payer}'s credit doesn't cover #{whose_lesson} lesson on #{Copy.day_time(at('starts_at'))}, and #{payer} has no saved card. " \
+          "It was sent to #{payer} as a lesson link to accept and pay.", "/lessons/#{@lesson.id}" ]
       end
 
       # "Daniel couldn't take this time" (the lesson page), and the coach's other times (spec, "Booking a lesson").

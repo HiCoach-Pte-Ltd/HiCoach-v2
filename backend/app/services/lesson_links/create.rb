@@ -45,6 +45,15 @@ module LessonLinks
         rate_cents: form.rate_cents, **coach.booked_settings, **quote.columns }
     end
 
+    # The same for a weekly lesson: its weekday and time are its first lesson's.
+    def self.series_columns(coach, form, quote)
+      local = form.starts_at.in_time_zone
+      { coach_profile: coach, sport: form.sport, weekday: local.to_date.cwday, start_minute: local.hour * 60 + local.min,
+        duration_minutes: form.duration_minutes, starts_on: local.to_date, location_name: form.location_name,
+        place: form.place, location_detail: form.location_detail, court_booker: form.court_booker, title: form.title,
+        rate_cents: form.rate_cents, **coach.booked_settings, **quote.columns }
+    end
+
     private
 
     def make_lesson(learner, payer, starts_at, series: nil)
@@ -55,15 +64,8 @@ module LessonLinks
     end
 
     def make_series(learner, payer, check)
-      local = @form.starts_at.in_time_zone
-      series = RecurringSeries.create!(coach_profile: @coach, sport: @form.sport, learner: learner, payer: payer,
-                                       weekday: local.to_date.cwday, start_minute: local.hour * 60 + local.min,
-                                       duration_minutes: @form.duration_minutes, starts_on: local.to_date,
-                                       ends_on: check.ends_on,
-                                       status: "waiting_for_student", location_name: @form.location_name,
-                                       place: @form.place, location_detail: @form.location_detail,
-                                       court_booker: @form.court_booker, title: @form.title, rate_cents: @form.rate_cents,
-                                       **@coach.booked_settings, **@quote.columns)
+      series = RecurringSeries.create!(**self.class.series_columns(@coach, @form, @quote), learner: learner, payer: payer,
+                                       ends_on: check.ends_on, status: "waiting_for_student")
       check.free_weeks.each { make_lesson(learner, payer, _1, series: series) }
       series
     end
