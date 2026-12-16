@@ -345,5 +345,50 @@ module Packages
       book(3, 3, 3, 1)
       assert_equal [ 600, 600 ], credit.map(&:minutes)
     end
+
+    # Sarah owes for an hour that ended and for one with a S$15 distance charge, which credit never pays.
+    def owed_for(day, **more)
+      lesson = create_confirmed(learner: :sarah_koh, starts_at: t("#{day} 09:00"), ends_at: t("#{day} 10:00"), status: "completed", **more)
+      Payments::Unpaid.record(lesson, nil, now: lesson.ends_at)
+      lesson
+    end
+
+    test "an unpaid lesson whose late card payment is already held is left to the card, and paying owed lessons twice pays once" do
+      with_payments do |fake|
+        first = buy(fake)
+        held = owed_for("2026-12-08")
+        Payments::PlaceHold.new(held, now: now).call
+        plain = owed_for("2026-12-09")
+
+        paid = PayOwed.call(first, now: now)
+        assert_equal [ plain.starts_at.iso8601 ], paid.pluck("starts_at")
+        assert_not held.reload.unpaid_charge.paid?
+        assert_equal [ 0, [ "held" ] ], [ held.reserved_credit_minutes, held.card_payments.pluck(:status) ]
+
+        assert_empty PayOwed.call(first, now: now)
+        assert_equal 1, CoachEarning.where(lesson: plain).count
+        assert_equal 540, first.credit_batch.reload.left_minutes
+
+        # The card pays the held one, as CardChargesJob does within 5 minutes.
+        CardChargesJob.perform_now
+        assert_equal [ [ "lesson_charge", 7612 ] ], CoachEarning.where(lesson: held).pluck(:source, :amount_cents)
+        assert_equal [ true, nil ], held.reload.unpaid_charge.then { [ _1.paid?, _1.paid_to ] }
+      end
+    end
+
+    test "credit paid the hour while Pay now was reading what she owed: the card takes the distance charge only" do
+      with_payments do |fake|
+        first = buy(fake)
+        far = owed_for("2026-12-09", surcharge_cents: 1_500)
+        # What Pay now has in hand, read before the credit came.
+        stale = UnpaidCharge.includes(:lesson).find(far.unpaid_charge.id).tap(&:lesson)
+        PayOwed.call(first, now: now)
+
+        assert Payments::Unpaid.settle(stale, now: now).paid?
+        assert_equal [ Fees.charge_cents(1_500) ], fake.captured.map(&:last)
+        assert_equal %w[lesson_charge package_credit_used], CoachEarning.where(lesson: far).order(:source).pluck(:source)
+        assert_equal Fees.coach_receives_cents(Fees.charge_cents(1_500)), CoachEarning.find_by!(lesson: far, source: "lesson_charge").amount_cents
+      end
+    end
   end
 end

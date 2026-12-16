@@ -77,6 +77,12 @@ module Payments
     # Two calls for the same lesson at once (Pay now tapped twice, or tapped as CardChargesJob runs) take
     # the money once: the one that finds the other's charge lets its own hold go and answers with that
     # charge (take).
+    #
+    # What is still owed for a lesson (an UnpaidCharge) can be settled another way while this is on its way:
+    # a renewed package's credit (Packages::PayOwed), a disagreement decided for the student
+    # (Disagreements::GiveBack), staff marking it paid (Unpaid.mark_paid). Each of them and this charge read
+    # what is owed under its lock: they leave a lesson alone whose money is held, and this one takes nothing
+    # for a lesson they settled (still_owed?). So the lesson is paid for one way, never two.
     def call
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
@@ -103,6 +109,11 @@ module Payments
     # False when Airwallex no longer has the hold: nothing was taken and it is recorded as let go.
     def take(payment)
       Identity::Access.check_payer!(payment.payer)
+      unless still_owed?
+        ReleaseHold.new(payment, now: @now).call
+        return true
+      end
+
       payment.with_lock do
         next unless payment.held?
 
@@ -119,6 +130,12 @@ module Payments
         # the order Sync takes the two: the payment, then what is owed. So staff covering the coach in the
         # same instant (Unpaid.cover, under that lock) and this charge can't both pay the coach, and what
         # was owed is marked paid with the charge, not in a later step that might never run.
+        #
+        # Staff covering a lesson of an account switched off a moment ago (SwitchedOff.cover) record what is
+        # owed under the lesson's lock, so it may not be there to read yet. The lesson's row is locked first,
+        # with the lock the earning's own insert takes on it (its foreign key): that waits for the cover to
+        # end, and what is owed is read after, covered or not.
+        @lesson.class.where(id: @lesson.id).lock("FOR KEY SHARE").pick(:id)
         owed = @lesson.reload_unpaid_charge
         owed&.lock!
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
@@ -132,6 +149,26 @@ module Payments
       raise if Sync.new(payment, now: @now).call.held?
 
       false
+    end
+
+    # False when what was owed for the lesson has been settled another way since this charge began, or
+    # credit now pays for all of it: nothing is taken, and the hold is let go. Read under the lock of what
+    # is owed, in a short transaction of its own that ends before Airwallex is asked. By then this lesson's
+    # hold is on record, so whoever locks what is owed after this sees the hold and leaves the lesson to
+    # the card. The lesson is read again too: credit may have paid part of it (PayOwed), and the rest is
+    # what is taken.
+    def still_owed?
+      owed = @lesson.reload_unpaid_charge
+      return true unless owed
+
+      owed.with_lock do
+        # Another call's charge paid it: take lets this hold go and answers with that charge.
+        next true if @lesson.card_payments.exists?(status: "charged")
+
+        @lesson.reload
+        @amount = nil
+        !owed.paid? && amount.positive?
+      end
     end
   end
 end

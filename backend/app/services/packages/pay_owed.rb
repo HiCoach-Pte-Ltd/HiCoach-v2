@@ -10,7 +10,8 @@ module Packages
   #   the lesson reads as paid with credit, and a bank approval still open for it is let go.
   # - Not touched: lessons with another coach or in another sport, places in group classes (credit
   #   doesn't pay for them), and lessons HiCoach has already paid the coach for (covered), whose
-  #   money is HiCoach's.
+  #   money is HiCoach's. A lesson whose late card payment is already held is left to the card
+  #   (Recommended: Claude's choice, 16 Dec 2026): CardChargesJob takes it within 5 minutes.
   module PayOwed
     # Returns what was paid: [{ "starts_at" => iso8601, "minutes" => n }].
     def self.call(purchase, now:)
@@ -21,23 +22,31 @@ module Packages
       charges.filter_map { pay(_1, batch.reload, now) }
     end
 
+    # Under the lock of what is owed, read again there: a lesson paid meanwhile, covered by HiCoach, or with
+    # money held on the card that a charge is about to take, is left as it is (Payments::Unpaid.card_paying?).
+    # The charge reads what is owed under the same lock before it takes anything, so a lesson is never paid
+    # with credit and by card.
     def self.pay(charge, batch, now)
-      lesson = charge.lesson
-      unpaid_minutes = lesson.duration_minutes - Lessons::Payment.new(lesson, now: now).credit_minutes
-      minutes = [ unpaid_minutes, batch.left_minutes ].min
-      return unless minutes.positive?
+      charge.with_lock do
+        lesson = charge.lesson
+        next if charge.paid? || charge.covered? || Payments::Unpaid.card_paying?(charge)
 
-      use = CreditUse.create!(credit_batch: batch, lesson: lesson, minutes: minutes, status: "used")
-      lesson.update_columns(reserved_credit_minutes: lesson.reserved_credit_minutes + minutes)
-      Earn.used(use, lesson, now: now)
-      cents = Lessons::Payment.new(lesson, now: now).card_cents
-      if cents.zero?
-        charge.update!(paid_at: now, paid_to: UnpaidCharge::CREDIT)
-        let_go_approvals(lesson, now)
-      else
-        charge.update!(amount_cents: cents)
+        unpaid_minutes = lesson.duration_minutes - Lessons::Payment.new(lesson, now: now).credit_minutes
+        minutes = [ unpaid_minutes, batch.left_minutes ].min
+        next unless minutes.positive?
+
+        use = CreditUse.create!(credit_batch: batch, lesson: lesson, minutes: minutes, status: "used")
+        lesson.update_columns(reserved_credit_minutes: lesson.reserved_credit_minutes + minutes)
+        Earn.used(use, lesson, now: now)
+        cents = Lessons::Payment.new(lesson, now: now).card_cents
+        if cents.zero?
+          charge.update!(paid_at: now, paid_to: UnpaidCharge::CREDIT)
+          let_go_approvals(lesson, now)
+        else
+          charge.update!(amount_cents: cents)
+        end
+        { "starts_at" => lesson.starts_at.iso8601, "minutes" => minutes }
       end
-      { "starts_at" => lesson.starts_at.iso8601, "minutes" => minutes }
     end
 
     def self.let_go_approvals(lesson, now)
