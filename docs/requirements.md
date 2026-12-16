@@ -2117,6 +2117,7 @@ Details (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 - Asked about a weekly lesson (Decided, Joshua, 11 Dec 2026, as a comment on the drawing): when "Repeat every week" is off, the app asks before the request is sent: "Make this a weekly lesson?" Details (Recommended): it names the day, the times, the price of each lesson and how to cancel; "Repeat every week" sends the weekly request and "Just this lesson" sends the single one; with the switch on it isn't asked; it asks on every booking.
 - The card number is typed into Airwallex's own screen inside the app, so HiCoach never sees it. A trial on real phones comes first, because Airwallex's guide doesn't say how the bank's approval works in the app. If the trial fails, Joshua is asked again.
 - The browser version of the app shows the student side on the test site, for trying it out. At cutover a student or parent who signs in at coach.hicoach.app is sent to hicoach.app/home, which has every page, the card included.
+- Large text and the bottom tab bars (Recommended: Claude's choice, 16 Dec 2026 (waits for Joshua: brand.md says don't clamp text)). The labels of the coach's five tabs and the student's four stop growing at 120%, so "Schedule" and "Messages" stay whole at 200% on a 390px phone. The icon, the tap target and everything else keep scaling, and a screen reader still hears the full word. Everything else lets its container grow.
 
 ### The length of a booked lesson, 11 Dec 2026
 

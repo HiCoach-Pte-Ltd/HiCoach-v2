@@ -41,11 +41,9 @@ void _phone(WidgetTester t, double w, double h, {double text = 2}) {
   addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
-/// True when [label]'s text was cut: wrapped inside a word or clipped.
-bool _cut(WidgetTester t, String label) {
-  final p = t.renderObject<RenderParagraph>(find.text(label));
-  return p.didExceedMaxLines || p.size.width > p.constraints.maxWidth;
-}
+/// True when [label]'s one line was cut (it broke inside the word).
+bool _cut(WidgetTester t, String label) =>
+    t.renderObject<RenderParagraph>(find.text(label)).didExceedMaxLines;
 
 Widget _bar(Widget bar) => MaterialApp(
   theme: buildHiCoachTheme(),

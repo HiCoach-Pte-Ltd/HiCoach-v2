@@ -173,7 +173,8 @@ Smaller, found while building:
 - Fixed 12 Dec: the import's test that no email is sent failed now and then, when a package renewal test
   had run before it in the same process and left its email behind. It now starts with no emails kept.
 - Fixed 16 Dec: the student app's tab bar cut its labels with very large text ("Messag", "Accoun" at 200%);
-  the labels of both tab bars now stop growing at 120% and stay whole (see `docs/brand.md`, "Design rules").
+  the labels of both tab bars now stop growing at 120% and stay whole (a Recommended in `docs/requirements.md`, "Student screens in the phone app", waiting for
+  Joshua as `docs/brand.md` says not to clamp text).
 - The coach app's Home with very large text: the earnings row (Month to date beside Wallet) overflows by
   29px at 200%, the greeting breaks mid-word ("Evenin / g, Daniel") and the tab bar cuts its labels ("Sche",
   "Stude"; the tab bar is fixed 16 Dec, the rest is not). Found 12 Dec. Seen again 13 Dec while building slice 8 piece 8: at 200% on a 390 by 844 phone the

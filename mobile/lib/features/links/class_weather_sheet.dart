@@ -126,7 +126,7 @@ class _ClassWeatherSheetState extends ConsumerState<_ClassWeatherSheet> {
                           dimension: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: c.emerald500,
+                            color: c.emerald700,
                           ),
                         ),
                       ),

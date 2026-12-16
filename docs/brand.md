@@ -107,12 +107,6 @@ look" below; Joshua has not been asked): ENERGY 2 (balanced: one Ink band and la
 loud), RHYTHM 2 (consistent screens with a few deliberate breaks), MOTION 1 (small motion only).
 The admin panel: ENERGY 1, RHYTHM 1, MOTION 1.
 
-Large text and the bottom tab bar (Recommended: Claude's choice, 16 Dec 2026; Joshua has not been asked):
-"Typography" says not to clamp text. The one exception is the labels of the app's bottom tab bars
-(coach: five tabs; student: four), which stop growing at 120%, so "Schedule" and "Messages" stay whole
-at 200% on a 390px phone. The icon, the tap target and everything else keep scaling, and a screen
-reader still hears the full word. Everything else lets its container grow.
-
 ## Logo
 
 One SVG, coloured in code (`fill="currentColor"`); never ship recoloured PNGs.
