@@ -181,6 +181,7 @@ module Copy
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_not_singapore" => "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.",
     "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
+    "cards_off" => "Cards can't be added here yet.",
     "card_hold_unavailable" => "Your card couldn't be checked right now. Try again in a minute.",
     "card_declined" => "Your card was declined, so the lesson isn't booked. Change your card and confirm again.",
     "card_needs_approval" => "Your bank wants to approve this payment with you. Approve it, then confirm again.",

@@ -97,6 +97,15 @@ Smaller, found while building:
 - The admin panel's page for a lesson shows its state and who paid ("Completed · paid by Lisa Moh") but no
   amount: nothing charged, held or earned. The coach's admin page shows no earnings either. Staff find the
   money on the student's admin page and on Payouts. Found 16 Dec (story 1).
+- Money for an unpaid lesson can still be paid to the coach twice in two rare races, both older than the card
+  API work. First, paying an owed lesson with credit (`Packages::PayOwed`, `pay_owed.rb:35`) or a disagreement's
+  give-back (`give_back.rb:130`) changes the unpaid charge without its lock while a card charge is being taken.
+  Second, staff switch an account off and cover a lesson in the instant between `check_payer!` and the capture
+  (`charge.rb:105`). A `with_lock` on the unpaid charge closes the first. Found 16 Dec (the card API's review).
+- When Airwallex's card screen takes money that HiCoach only meant to hold (a lesson still ahead), HiCoach doesn't
+  record it as paid and logs an error for staff. The payment then stays "waiting for the bank" until staff act. A spare
+  hold can also stay on a card if Airwallex can't be reached while HiCoach lets it go. What happens to that money
+  waits on Joshua (see "Questions for Joshua"). Found 16 Dec (the card API's review).
 - The admin panel's top bar runs off the side of a phone-width screen (390px) on every admin page: the page
   becomes 1154px wide and the links past the edge are light on light. Staff use a computer, so it waits, but the
   bar should wrap or become a menu. Found 14 Dec (slice 11, piece 5b).
@@ -446,7 +455,7 @@ admin panel), in `backend/test/integration/stories/`, and then a try on the test
 | 5. Daniel and Lisa chat, and a lesson made from the chat appears for both | Not started | Not tried |
 | 6. Lisa disagrees about a lesson, staff decide in the admin panel, and both see the outcome and the money move | Built 16 Dec (`disagreement_test.rb`, three parts: staff give back 30 min, staff leave it as it is, a no-show charged after all): no dead end. The admin steps run with Google sign-in stubbed. A wrong refund, a missing notice and money released while the disagreement is open each make it fail. Not covered: refunds paid partly with credit, a failed refund sent again, and weekly lessons | Not tried yet (admin steps can't run on the test site) |
 | 7. Chloe joins a group class, with the waiting list | Not started | Not tried |
-| 8. Daniel withdraws, and staff see the payout | Not started | Not tried |
+| 8. Daniel withdraws, and staff see the payout | Built 16 Dec (`withdraw_payout_test.rb`): no dead end. It covers a withdrawal approved on Sunday and paid, the withdraw-by deadline on both sides, refusals (money still in its 48 hours, no bank account, a second ask), and a payout the bank turns away being sent again or going with the next Sunday's list. The admin steps run with Google sign-in stubbed. A wrong amount, a missing staff row, the 48-hour rule and a wrong notice address each make it fail. Not covered: a wallet below zero after a chargeback, holding a payout back, and the balance refusal (the admin Payouts tests have those) | Not tried yet (admin steps can't run on the test site) |
 
 The admin panel's steps run only on a computer with Google's sign-in stood in for, never on the test site
 (staff sign in with Google only).
@@ -456,6 +465,10 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - The move from v1: four of the findings' section 9 questions are left for him, 9.16 to 9.19 (students charged and not refunded, and credit never paid for; coaches owed money who never connected Stripe; weekly lessons to check by hand; hot slots and weather requests still open at cutover). They are asked as one message once the rehearsal copy gives the counts. The other 16 are decided or chosen (see "Decisions made for Joshua").
 - Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
   decision 34).
+- Airwallex's card screen took money that HiCoach only meant to hold for a lesson still ahead. Should HiCoach
+  send it back at once, as it already does for money taken after a class payment was given up
+  (`GroupClasses::PayMonth.after_failing`)? Recommended: yes, send it back and hold the card again. Until then,
+  staff are told by an error line (16 Dec, the card API).
 - Should there be a "Student didn't show up" button? Without one, no-shows can't be counted (spec, Coach
   Insights).
 - Which of the student pages' other 17 design findings should be fixed?
