@@ -153,6 +153,23 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     end
   end
 
+  # The money was taken and the coach earned, but the step after it, marking what was owed as paid, never
+  # ran (the server stopped between the two).
+  test "a lesson whose money has been taken can't be covered as well, even while it still reads as owing" do
+    with_payments do |fake|
+      charge = owed(fake)
+      ended = charge.lesson
+      assert_equal "charged", Payments::Charge.new(ended, now: later).call.status
+      assert_not charge.reload.paid?
+
+      error = assert_raises(Admin::Refused) { Payments::Unpaid.cover(charge, by: approver, now: later) }
+      assert_equal "That lesson is paid already.", error.message
+      assert_not charge.reload.covered?
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(ended)
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+    end
+  end
+
   test "paid to HiCoach outside the app: the coach earns as usual and the payer can book again" do
     with_payments do |fake|
       charge = owed(fake)

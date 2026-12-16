@@ -58,11 +58,13 @@ module Payments
     end
 
     # HiCoach pays the coach their usual earning now (its hold check failed, not the coach); the
-    # payer still owes, and what they pay later is HiCoach's. Raises Admin::Refused.
+    # payer still owes, and what they pay later is HiCoach's. Raises Admin::Refused. Refused too when the
+    # money has been taken though this still reads as owing (the step that marks it paid never ran): the
+    # coach earned with that charge.
     def self.cover(charge, by:, now:)
       approver!(by)
       charge.with_lock do
-        raise Admin::Refused, "That lesson is paid already." if charge.paid?
+        raise Admin::Refused, "That lesson is paid already." if charge.paid? || charge.subject.card_payments.exists?(status: "charged")
         raise Admin::Refused, "HiCoach has covered that lesson already." if charge.covered?
 
         charge.update!(covered_at: now, covered_by: by)
