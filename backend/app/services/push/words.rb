@@ -198,8 +198,13 @@ module Push
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email
       message = Emails::Urgent.message(@notification)
-      [ message.subject, message.lines.join(" "), message.url ]
+      address = Emails::Urgent::PACKAGE_KINDS.include?(@kind) ? package_link_screen(message.url) : message.url
+      [ message.subject, message.lines.join(" "), address ]
     end
+
+    # The app's screen for a package link ("https://hicoach.app/p/K7QM4-XP2RD"), which shows the server's own line
+    # and its hicoach.app button for the card or the bank. The email keeps the web address.
+    def package_link_screen(url) = "/my/package-links/#{URI(url).path.delete_prefix('/p/')}"
 
     # A coach's requests and reports. Each opens the Requests list, where it is answered.
 
