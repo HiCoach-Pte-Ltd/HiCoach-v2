@@ -60,6 +60,9 @@ module Holidays
       assert_equal points, coach.penalty_points.count
       assert_includes result[:staying_line], "Chloe, Sat 12 Dec"
       assert_includes result[:staying_line], "Alex, Sun 13 Dec"
+      chloe = lessons(:chloe_today)
+      assert_equal({ learner_id: chloe.learner_id, payer_id: chloe.payer_id, sport_id: chloe.sport_id },
+                   result[:staying].find { _1[:id] == chloe.id }.slice(:learner_id, :payer_id, :sport_id))
       assert_includes result[:what_happens], Coach::HolidayLines::NOTICE_STAYS
     end
 

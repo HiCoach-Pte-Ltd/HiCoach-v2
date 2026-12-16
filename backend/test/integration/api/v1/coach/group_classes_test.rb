@@ -196,6 +196,19 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal [], response.parsed_body["group_classes"]
   end
 
+  test "cancelling with a note that has a NUL character or isn't text is not a server error" do
+    [ "Court\u0000 closed", [ "a" ], { "a" => 1 } ].each do |note|
+      create_class
+      id = response.parsed_body.dig("group_class", "id")
+      GroupClasses::Join.new(GroupClass.find(id), users(:marcus), now: t("2026-12-12 08:45"), myself: true).call
+      at_sample_time do
+        post "/api/v1/coach/group_classes/#{id}/cancel", params: { reason: "other", detail: "unwell", note: note }, headers: auth(:daniel), as: :json
+      end
+      assert_response :ok, note.inspect
+      assert_not_includes GroupClass.find(id).attributes.values.join, "\u0000"
+    end
+  end
+
   test "the details name who is in the class, and cancelling it tells them and answers it cancelled" do
     create_class
     id = response.parsed_body.dig("group_class", "id")

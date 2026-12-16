@@ -19,6 +19,10 @@ import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 const answerOnTheWebsite = 'Answer on hicoach.app for now.';
 const fixOnTheWebsite = 'Do this on hicoach.app for now.';
 
+/// The button under a refusal that hicoach.app fixes (a card, the bank's
+/// approval), whose answer names no button.
+const openOnTheWebsite = 'Open hicoach.app';
+
 /// A change found the lesson gone (`404`): says so in the API's [message] and
 /// goes back to Lessons, which no longer lists it. From a sheet, the sheet
 /// closes first.

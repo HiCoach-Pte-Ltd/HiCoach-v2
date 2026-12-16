@@ -23,6 +23,30 @@ class HolidayChangeDone {
       );
 }
 
+/// A lesson that stays cancelled, with who it was for and the sport, so the
+/// coach can send that student a lesson link. [payerId] is null for a link
+/// nobody has claimed yet: there is no one to send to.
+class StayingLesson {
+  const StayingLesson({
+    required this.card,
+    required this.learnerId,
+    required this.payerId,
+    required this.sportId,
+  });
+
+  final LessonCard card;
+  final String learnerId;
+  final String? payerId;
+  final String sportId;
+
+  factory StayingLesson.fromJson(Map<String, dynamic> json) => StayingLesson(
+    card: HolidayChange._card(json),
+    learnerId: jsonString(json, 'learner_id'),
+    payerId: jsonOptString(json, 'payer_id'),
+    sportId: jsonString(json, 'sport_id'),
+  );
+}
+
 /// The answer of `GET /api/v1/coach/holidays/:id/change_preview`, and of
 /// `DELETE` / `PATCH /api/v1/coach/holidays/:id` (the same, with [done] set),
 /// parsed strictly. The app shows the API's sentences as given.
@@ -61,7 +85,7 @@ class HolidayChange {
   final String? backLine;
 
   /// The lessons in the freed days that stay cancelled.
-  final List<LessonCard> staying;
+  final List<StayingLesson> staying;
   final String? stayingLine;
 
   /// For days added: what they cancel, as a new holiday's review shows it.
@@ -86,7 +110,7 @@ class HolidayChange {
       warning: jsonOptString(json, 'warning'),
       back: jsonList(json, 'back', _card),
       backLine: jsonOptString(json, 'back_line'),
-      staying: jsonList(json, 'staying', _card),
+      staying: jsonList(json, 'staying', StayingLesson.fromJson),
       stayingLine: jsonOptString(json, 'staying_line'),
       cancelled: jsonList(json, 'cancelled', HolidayLesson.fromJson),
       classes: HolidayClass.listFromJson(json),

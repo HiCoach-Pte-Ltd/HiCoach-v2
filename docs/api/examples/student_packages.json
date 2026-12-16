@@ -1,0 +1,24 @@
+{
+  "title": "Your packages",
+  "coaches": [
+    {
+      "name": "Daniel Reyes",
+      "first_name": "Daniel",
+      "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp",
+      "credit_lines": [
+        "10 h of tennis credit, expires 11 Dec 2027"
+      ],
+      "packages": [
+        {
+          "id": "00000000-0000-4000-8000-000000000501",
+          "line": "Your 10 hours of tennis renews automatically.",
+          "button": "Turn off",
+          "auto_renew": true,
+          "api_path": "/api/v1/student/packages/00000000-0000-4000-8000-000000000501/auto_renew_off",
+          "web_url": null
+        }
+      ]
+    }
+  ],
+  "none_line": null
+}

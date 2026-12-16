@@ -207,7 +207,7 @@ class _Choice extends StatelessWidget {
                   dimension: 24,
                   child: busy
                       ? CircularProgressIndicator(
-                          color: c.emerald500,
+                          color: c.emerald700,
                           strokeWidth: 3,
                         )
                       : Icon(Symbols.chevron_right_rounded, color: c.grey),

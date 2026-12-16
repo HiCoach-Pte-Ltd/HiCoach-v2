@@ -71,7 +71,7 @@ class _InsightsFrameState<T> extends ConsumerState<InsightsFrame<T>> {
         onRetry: () => ref.invalidate(provider),
       );
     } else if (page == null) {
-      body = Center(child: CircularProgressIndicator(color: c.emerald500));
+      body = Center(child: CircularProgressIndicator(color: c.emerald700));
     } else {
       body = AnimatedOpacity(
         opacity: state.value == null ? 0.5 : 1,

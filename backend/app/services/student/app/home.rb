@@ -42,15 +42,23 @@ module Student
       end
 
       # slug: the coach's address, hicoach.app/daniel-reyes. closed_line: nil, or what to say in place
-      # of "Book" for a coach who can't be booked now (their credit lines still show).
+      # of "Book" for a coach who can't be booked now (their credit lines still show). packages: the link to
+      # "Your packages" while the login has a package with them whose auto-renew can be switched, as hicoach.app's
+      # coach card has the switch; else nil.
       def coaches
         @agenda.coaches.map do |coach|
           name = coach.user.name
           { id: coach.id, slug: coach.slug, name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-            credit_lines: credit_lines(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
+            credit_lines: credit_lines(coach), packages: packages(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
             # shortcut: three small queries a coach card, as on hicoach.app's Home; batch them if a family ever has many coaches.
             review: self.class.review(ReviewPage.link(@user, coach, now: @now), coach) }
         end
+      end
+
+      def packages(coach)
+        return if (@web_home ||= Student::Home.new(@user, now: @now)).renewals(coach).empty?
+
+        { label: PackagesScreen::TITLE, api_path: PackagesScreen::PATH }
       end
 
       # "3 h of credit until 1 Oct 2027"; with credit in more than one sport each names its own.

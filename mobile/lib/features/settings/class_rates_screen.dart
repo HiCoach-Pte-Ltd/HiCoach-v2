@@ -134,7 +134,7 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
         title: 'Group class rates',
         children: [
           if (sports.isLoading)
-            Center(child: CircularProgressIndicator(color: c.emerald500))
+            Center(child: CircularProgressIndicator(color: c.emerald700))
           else ...[
             Text(
               sports.hasError

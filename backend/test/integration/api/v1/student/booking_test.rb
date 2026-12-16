@@ -125,6 +125,18 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_refused :conflict, "book_asked_already"
   end
 
+  test "a note or place with a NUL character is kept without it, and a note that isn't text is no note" do
+    send_it(times: [ SUNDAY ], learner_id: learners(:chloe).id, note: "Back\u0000hand", location_name: "Condo\u0000 court")
+    assert_response :ok
+    lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+    assert_equal [ "Backhand", "Condo court" ], [ lesson.student_note_for_coach, lesson.location_name ]
+    lesson.destroy!
+
+    send_it(times: [ SUNDAY ], learner_id: learners(:chloe).id, note: { "a" => 1 })
+    assert_response :ok
+    assert_nil Lesson.find_by!(payer: lisa, status: "waiting_for_coach").student_note_for_coach
+  end
+
   test "while payments are on, the same request sent twice holds the card once" do
     with_payments do |fake|
       give_card(lisa)
