@@ -321,9 +321,8 @@ module SwitchedOff
           write(member, status: "cancelled", cancelled_at: @now) if member.reload.status == "confirmed" && off?(member)
         end
       end
-      @booked.waits.includes(:group_class, :group_class_series).each do |wait|
-        coach = (wait.group_class || wait.group_class_series).coach_profile
-        one(wait, coach) { GroupClassWait.where(id: wait.id).finish!("left", now: @now) if off?(wait) }
+      @booked.waits.includes(:group_class).each do |wait|
+        one(wait, wait.group_class.coach_profile) { GroupClassWait.where(id: wait.id).finish!("left", now: @now) if off?(wait) }
       end
     end
 

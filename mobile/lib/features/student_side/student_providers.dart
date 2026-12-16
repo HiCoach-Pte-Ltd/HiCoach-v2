@@ -189,6 +189,13 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
   Future<({String? notice, bool gone})> stopWaiting(String learnerId) =>
       _send('$_path/stop_waiting', {'learner_id': learnerId});
 
+  /// Changes [learnerId], in line, to the other [way] of waiting.
+  Future<({String? notice, bool gone})> changeWay(
+    String apiPath,
+    String learnerId,
+    String way,
+  ) => _send(apiPath, {'learner_id': learnerId, 'way': way});
+
   /// Joins the class or its waiting list at the step's [apiPath], for who
   /// [body] names.
   Future<({String? notice, bool gone})> join(

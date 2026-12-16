@@ -27,7 +27,7 @@ module Student
       end
 
       def self.had?(group_class, user)
-        Family.places(user).exists?(group_class: group_class) || GroupClassWait.for_class(group_class).exists?(id: Family.waits(user).select(:id))
+        Family.places(user).exists?(group_class: group_class) || GroupClassWait.where(group_class: group_class).exists?(id: Family.waits(user).select(:id))
       end
       private_class_method :had?
 
@@ -44,7 +44,7 @@ module Student
         { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.day_time(@class.starts_at),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
           lines: [ @page.intro, @page.weather_line, *@page.given_lines, *@page.late_lines ].compact,
-          waits: @page.my_wait_rows.map { { learner_id: _1.learner_id, line: _1.line, button: _1.button } },
+          waits: @page.my_wait_rows.map { wait_row(_1) },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button, message: @page.message_label },
           join: (join_step if @page.can_join?), wait: (wait_step if wait_button),
@@ -95,12 +95,21 @@ module Student
       # The join form: who, the lines under it (what is held on the card, and when), and its button.
       def join_step
         { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?),
-          lines: [ @page.weekly_line, @page.payment_line ].compact, button: @page.join_button, blocked: blocked("Add a card to join") }
+          lines: [ @page.weekly_line, @page.payment_line ].compact, ways: nil, button: @page.join_button,
+          blocked: blocked("Add a card to join") }
       end
 
-      # The waiting list's form, with what joining it means first.
+      # Someone in line: where they stand, leaving, and changing to the other way (sent to wait_way as way).
+      def wait_row(row)
+        { learner_id: row.learner_id, line: row.line, button: row.button,
+          other_way: { way: row.other_way, button: row.other_button, api_path: "#{api_path}/wait_way" } }
+      end
+
+      # The waiting list's form, with what joining it means first, and the two ways to pick from (sent as way).
       def wait_step
         { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?), lines: @page.wait_lines,
+          ways: { label: GroupClasses::Page::WAY_QUESTION,
+                  options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
           button: GroupClasses::Page::WAIT_BUTTON, blocked: blocked("Add a card to join the waiting list") }
       end
 

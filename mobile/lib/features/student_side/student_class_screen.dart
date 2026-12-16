@@ -74,9 +74,11 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   Future<void> _join(String title, ClassJoinStep step) =>
       _sheet((_) => _JoinSheet(id: widget.id, title: title, step: step));
 
-  /// hicoach.app takes a place in line back without asking, so the app does
-  /// too.
-  Future<void> _stopWaiting(String learnerId) async {
+  /// hicoach.app takes a place in line back, and changes its way of waiting,
+  /// without asking, so the app does too.
+  Future<void> _changeWait(
+    Future<({String? notice, bool gone})> Function(GroupClassController) send,
+  ) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -85,14 +87,15 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     try {
-      final answer = await ref.read(_provider.notifier).stopWaiting(learnerId);
+      final answer = await send(ref.read(_provider.notifier));
       _answered(answer, messenger, router);
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message);
       }
-      setState(() => _refusal = (message: refusalMessage(e), webUrl: null));
+      final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
+      setState(() => _refusal = (message: refusalMessage(e), webUrl: webUrl));
       // The class may have changed meanwhile (left on another phone).
       if (e is ApiError && e.status >= 400) ref.invalidate(_provider);
     } finally {
@@ -132,9 +135,17 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
               for (final wait in page.waits)
                 _WaitBox(
-                  line: wait.line,
-                  button: wait.button,
-                  onTap: _busy ? null : () => _stopWaiting(wait.learnerId),
+                  wait: wait,
+                  onLeave: _busy
+                      ? null
+                      : () => _changeWait((c) => c.stopWaiting(wait.learnerId)),
+                  onOtherWay: switch (wait.otherWay) {
+                    final other? when !_busy => () => _changeWait(
+                      (c) =>
+                          c.changeWay(other.apiPath, wait.learnerId, other.way),
+                    ),
+                    _ => null,
+                  },
                 ),
               for (final approval in page.approvals)
                 _ApprovalBox(
@@ -249,20 +260,21 @@ class _ApprovalBox extends StatelessWidget {
   }
 }
 
-/// One of the family's learners in line: where they stand, and the button
-/// that takes them off it.
+/// One of the family's learners in line: where they stand, the button that
+/// changes them to the other way of waiting while the API offers it, and the
+/// button that takes them off the list.
 class _WaitBox extends StatelessWidget {
   const _WaitBox({
-    required this.line,
-    required this.button,
-    required this.onTap,
+    required this.wait,
+    required this.onLeave,
+    required this.onOtherWay,
   });
 
-  final String line;
-  final String button;
+  final ClassWait wait;
 
   /// Null while a change is on its way.
-  final VoidCallback? onTap;
+  final VoidCallback? onLeave;
+  final VoidCallback? onOtherWay;
 
   @override
   Widget build(BuildContext context) {
@@ -280,10 +292,18 @@ class _WaitBox extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space12,
           children: [
-            Text(line, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+            Text(
+              wait.line,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
+            if (wait.otherWay case final other?)
+              OutlinedButton(
+                onPressed: onOtherWay,
+                child: Text(other.button, textAlign: TextAlign.center),
+              ),
             OutlinedButton(
-              onPressed: onTap,
-              child: Text(button, textAlign: TextAlign.center),
+              onPressed: onLeave,
+              child: Text(wait.button, textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -407,7 +427,8 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
 }
 
 /// Joining the class or its waiting list, as hicoach.app's form asks: who
-/// (the login, each of its children, a new child with a birth year), the
+/// (the login, each of its children, a new child with a birth year), for the
+/// waiting list which of its two ways (neither picked to start with), the
 /// lines under it and the API's button. Sent once; joined, it says the API's
 /// notice, if any, and the page shows the class as it now reads. A card to
 /// add, money owed or the bank's approval closes the sheet and is given back
@@ -432,6 +453,10 @@ class _JoinSheet extends ConsumerStatefulWidget {
 class _JoinSheetState extends ConsumerState<_JoinSheet> {
   late bool _myself = widget.step.who.myselfTicked;
   final _children = <String>{};
+
+  /// The way to wait that is picked, sent as `way`; the API says so when
+  /// none is.
+  String? _way;
 
   /// New children, by name and birth year; an empty name is left out.
   final _newChildren = <({TextEditingController name, int? year})>[];
@@ -467,6 +492,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
           (name: name, year: child.year),
     ];
     return {
+      if (widget.step.ways != null) 'way': _way,
       'myself': _myself,
       'child_names': [..._children, for (final c in typed) c.name],
       'child_birth_years': [
@@ -549,6 +575,12 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
               ),
             ),
             if (blocked == null) ..._who(c),
+            if (step.ways case final ways? when blocked == null)
+              _Ways(
+                ways: ways,
+                picked: _way,
+                onPicked: _sending ? null : (way) => setState(() => _way = way),
+              ),
             for (final line in step.lines)
               Text(line, style: HiCoachText.label.copyWith(color: c.ink2)),
             if (blocked != null) ...[
@@ -640,5 +672,73 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
           label: Text(newChild.button),
         ),
     ];
+  }
+}
+
+/// "When a place opens": the waiting list's two ways, each with what it
+/// means under its name, one to pick.
+class _Ways extends StatelessWidget {
+  const _Ways({
+    required this.ways,
+    required this.picked,
+    required this.onPicked,
+  });
+
+  final ({
+    String label,
+    List<({String way, String label, String line})> options,
+  })
+  ways;
+  final String? picked;
+
+  /// Null while the answer is on its way.
+  final ValueChanged<String>? onPicked;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space8,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            ways.label,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+        ),
+        RadioGroup<String>(
+          groupValue: picked,
+          onChanged: (way) {
+            if (way != null) onPicked?.call(way);
+          },
+          child: HcList(
+            children: [
+              for (final option in ways.options)
+                // Its own Material, and merged, as the ticks above.
+                MergeSemantics(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: RadioListTile<String>(
+                      value: option.way,
+                      enabled: onPicked != null,
+                      activeColor: c.emerald700,
+                      title: Text(
+                        option.label,
+                        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                      ),
+                      subtitle: Text(
+                        option.line,
+                        style: HiCoachText.label.copyWith(color: c.ink2),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

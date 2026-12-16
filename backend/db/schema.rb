@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -596,18 +596,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
   end
 
   create_table "group_class_waits", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "group_class_id"
-    t.uuid "group_class_series_id"
+    t.uuid "group_class_id", null: false
     t.uuid "learner_id", null: false
     t.uuid "payer_id", null: false
     t.string "status", default: "waiting", null: false
     t.datetime "ended_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "way", default: "automatic", null: false
+    t.datetime "told_at"
     t.index ["group_class_id", "learner_id"], name: "index_group_class_waits_on_class_and_learner", unique: true, where: "((status)::text = 'waiting'::text)"
     t.index ["group_class_id"], name: "index_group_class_waits_on_group_class_id"
-    t.index ["group_class_series_id", "learner_id"], name: "index_group_class_waits_on_series_and_learner", unique: true, where: "((status)::text = 'waiting'::text)"
-    t.index ["group_class_series_id"], name: "index_group_class_waits_on_group_class_series_id"
     t.index ["learner_id"], name: "index_group_class_waits_on_learner_id"
     t.index ["payer_id"], name: "index_group_class_waits_on_payer_id"
   end
@@ -1521,7 +1520,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
   add_foreign_key "group_class_series", "places"
   add_foreign_key "group_class_series", "sports"
   add_foreign_key "group_class_series", "learners", column: "started_by_id"
-  add_foreign_key "group_class_waits", "group_class_series"
   add_foreign_key "group_class_waits", "group_classes"
   add_foreign_key "group_class_waits", "learners"
   add_foreign_key "group_class_waits", "users", column: "payer_id"
