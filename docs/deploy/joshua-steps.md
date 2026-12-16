@@ -22,7 +22,11 @@ developer.apple.com → Account → Certificates, IDs & Profiles → Identifiers
 (some may already be on), then **Save**, and confirm the dialog about profiles.
 
 Unblocks the iPhone test build: the app asks for all four, and Apple refuses to sign it until the App ID
-has them. Then tell Claude; it starts the build.
+has them. Then tell Claude; it starts the build. (Claude's test build of 16 Dec 2026: everything passed,
+the Android build included, up to "Build iOS app (IPA)", which failed after signing was set up, as on 14 Dec.
+Codemagic keeps no logs or files of a failed build that its API can read, so the cause is inferred: the
+signing profile comes from the App ID, and Associated Domains and Time Sensitive Notifications were added
+to the app after the App ID was last changed.)
 
 ## 2. Firebase: six values into Codemagic (10 minutes)
 
