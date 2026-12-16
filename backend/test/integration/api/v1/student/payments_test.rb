@@ -259,6 +259,80 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Airwallex's screen holds the money only because the app tells it to (auto_capture false). If an app
+  # ever doesn't, Airwallex takes the money as the bank approves, and no hold is ever seen.
+  test "an unpaid lesson whose money Airwallex's screen took, not held, is paid once and never asked for again" do
+    give_card(lisa)
+    lesson = chloes_lesson(status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "needs_approval")
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(path(lesson), headers)["intent_id"]
+      fake.approve(intent)
+      fake.intent_becomes(intent, "SUCCEEDED")
+
+      finish(path(lesson), headers, intent)
+      assert_response :ok
+      assert_equal t("2026-12-12 08:45"), owed.reload.paid_at
+      assert_equal [ [ "charged", 8000, 8000 ] ], lesson.card_payments.pluck(:status, :amount_cents, :charged_cents)
+      assert_equal [ 7612 ], daniel.coach_earnings.where(lesson: lesson).pluck(:amount_cents)
+      before = money
+
+      # Sent again, and Pay now after it: nothing more is recorded, and HiCoach takes nothing itself.
+      finish(path(lesson), headers, intent)
+      assert_response :ok
+      post "/api/v1/student/card/pay", headers: headers
+      assert_response :ok
+      assert_equal before, money
+      assert_empty fake.captured
+
+      get "/api/v1/student/card", headers: headers
+      assert_nil body["owed"]
+    end
+  end
+
+  test "an unpaid place in a class whose money Airwallex's screen took is paid once the same way" do
+    give_card(lisa)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-10T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 2, title: "Beginners' clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: t("2026-12-08 08:45")).call
+    place = group_class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    owed = UnpaidCharge.create!(group_class_place: place, payer: lisa, amount_cents: 6000, reason: "needs_approval")
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(place_path(place), headers)["intent_id"]
+      fake.approve(intent)
+      fake.intent_becomes(intent, "SUCCEEDED")
+
+      finish(place_path(place), headers, intent)
+      assert_response :ok
+      assert owed.reload.paid?
+      assert_equal [ [ "charged", 6000 ] ], place.card_payments.pluck(:status, :charged_cents)
+      assert_equal 1, CoachEarning.where(group_class_place: place).count
+      assert_empty fake.captured
+    end
+  end
+
+  test "money Airwallex's screen took for a lesson that only needed a hold is not recorded as paid, and staff are told" do
+    give_card(lisa)
+    lesson = chloes_lesson
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(path(lesson), headers)["intent_id"]
+      fake.approve(intent)
+      fake.intent_becomes(intent, "SUCCEEDED")
+      logged = []
+
+      Rails.logger.stub(:error, ->(line) { logged << line }) { finish(path(lesson), headers, intent) }
+      assert_response :conflict
+      assert_equal "payment_not_approved", error.first
+      assert_equal %w[needs_action], lesson.card_payments.pluck(:status)
+      assert_equal 0, CoachEarning.where(lesson: lesson).count
+      assert_equal 1, logged.grep(/#{lesson.id}.*8000 cents/).size
+    end
+  end
+
   test "a place in a class that is still unpaid is approved and paid the same way, by whoever pays for it" do
     give_card(lisa)
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)

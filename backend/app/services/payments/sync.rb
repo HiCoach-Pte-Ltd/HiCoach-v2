@@ -14,8 +14,14 @@ module Payments
   # - Held at Airwallex after the student's bank approved it, but on a card that isn't Singapore's
   #   (Airwallex's form lets a student type any card): recorded as failed and let go at once. Only
   #   cards issued in Singapore are taken (decided 9 Dec 2026).
+  # - Taken at Airwallex, while HiCoach was still waiting for the student's bank: Airwallex's form in the
+  #   browser, or its card screen in the app, took the money as the bank approved, where it should have
+  #   held it (holding is theirs to ask for: auto_capture false). For a lesson or place that is owed for,
+  #   that is the payment the approval was for, so it is recorded as charged with the coach's earning, as
+  #   Charge records one, and is never asked for again. For one that only needed a hold nothing is
+  #   recorded as paid and staff are told: what happens to money taken early isn't decided.
   #
-  # A charge is never made or undone here.
+  # HiCoach never takes money here, and no charge is undone.
   class Sync
     def initialize(payment, now:)
       @payment = payment
@@ -33,6 +39,7 @@ module Payments
         when "REQUIRES_CAPTURE" then stray = record_held(intent)
         when "REQUIRES_CUSTOMER_ACTION" then @payment.update!(status: "needs_action") if @payment.status == "starting"
         when "CANCELLED" then @payment.update!(status: "released", settled_at: @now) if open?
+        when "SUCCEEDED" then record_taken(intent) if %w[starting needs_action].include?(@payment.status)
         end
       end
       Payments.gateway.release(@payment.intent_id) if stray
@@ -56,6 +63,22 @@ module Payments
         false
       else
         %w[failed released].include?(@payment.status)
+      end
+    end
+
+    # The whole amount was taken (HiCoach never asked for part of it: a payment it takes from itself is
+    # held first). Paid only where the lesson or place is owed for, on a card HiCoach takes, and nothing
+    # else has paid it meanwhile.
+    def record_taken(intent)
+      subject = @payment.subject
+      owed = subject.unpaid_charge
+      if owed && !owed.paid? && card_taken?(intent) && !subject.card_payments.exists?(status: "charged")
+        @payment.update!(status: "charged", charged_cents: @payment.amount_cents, settled_at: @now)
+        # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
+        Charge.earn(subject, @payment.amount_cents, now: @now) unless owed.covered?
+      else
+        Rails.logger.error("Payment #{@payment.id} for #{subject.class.name.underscore.humanize.downcase} #{subject.id}: Airwallex took " \
+                           "#{@payment.amount_cents} cents that was only to be held. It isn't recorded as paid: staff must look at it.")
       end
     end
 
