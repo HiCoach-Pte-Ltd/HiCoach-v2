@@ -11,6 +11,9 @@ module GroupClasses
       @way = way
     end
 
+    # Who has a place in this class already, for the waiting list: anyone with this week's place, a member or not.
+    def self.in_ids(group_class) = group_class.places.confirmed.pluck(:learner_id)
+
     # The learners now in line who weren't. Refused as joining the class is, and: class_way,
     # class_list_closed, class_in_line (all of them are in the class or in line already).
     def call
@@ -21,7 +24,7 @@ module GroupClasses
         check
         refuse("class_list_closed") unless WaitingList.gives?(@class, @now)
 
-        there = @class.places.confirmed.pluck(:learner_id) + WaitingList.waits(@class).pluck(:learner_id)
+        there = self.class.in_ids(@class) + WaitingList.waits(@class).pluck(:learner_id)
         fresh = wanted_learners.reject { there.include?(_1.id) }
         refuse("class_in_line") if fresh.empty?
 

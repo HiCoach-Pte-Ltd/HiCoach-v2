@@ -64,12 +64,48 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     step = body["join"]
     assert_equal [ "#{path(group_class)}/join", "Add to the class", nil ], step.values_at("api_path", "button", "blocked")
     assert_equal [ true, nil ], [ step.key?("ways"), step["ways"] ]
-    assert_equal [ "Who is joining?", { "label" => "Me, Lisa Moh", "ticked" => true } ], step["who"].values_at("label", "myself")
-    assert_includes step.dig("who", "children"), "Chloe"
+    assert_equal [ "Who is joining?", { "label" => "Me, Lisa Moh", "ticked" => true, "in" => false } ], step["who"].values_at("label", "myself")
+    assert_equal [ { "name" => "Chloe", "in" => true } ], step.dig("who", "children")
     assert_equal [ "Add a child", "A child's name", "That child's birth year", 80, 3 ],
                  [ *step.dig("who", "new_child").values_at("button", "name_label", "birth_year_label", "max_length"), step.dig("who", "most_children") ]
     assert_equal [ "Payment comes in a later update: on this test site you join without paying." ], step["lines"]
     assert_nil body["wait"]
+  end
+
+  test "the sheet says who has a place already: Chloe for Lisa and for Tom, not a child with none, nor one in line" do
+    group_class = make_class(capacity: 2)
+    Children.find_or_add(lisa, name: "Ethan", birth_year: 2016, now: Time.current)
+    join_chloe(group_class)
+    # Tom is Chloe's other parent, not Ethan's.
+    { auth(:lisa) => { "Chloe" => true, "Ethan" => false }, tom_headers => { "Chloe" => true } }.each do |headers, expected|
+      get path(group_class), headers: headers
+      assert_equal expected, body.dig("join", "who", "children").to_h { [ _1["name"], _1["in"] ] }
+    end
+    get path(group_class), headers: auth(:lisa)
+    assert_equal false, body.dig("join", "who", "myself", "in")
+
+    # Full now. Ethan in line is not "in"; Chloe still is.
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    send_wait(group_class, { child_names: [ "Ethan" ] })
+    assert_response :ok
+    get path(group_class), headers: auth(:lisa)
+    assert_equal({ "Chloe" => true, "Ethan" => false }, body.dig("wait", "who", "children").to_h { [ _1["name"], _1["in"] ] })
+  end
+
+  # Chloe comes every week; Ethan has this week's place only, as the waiting list gives one.
+  test "a weekly class: one with this week's place only can still join every week, but is in for the waiting list" do
+    group_class = make_class(repeats: true, capacity: 3)
+    join_chloe(group_class)
+    ethan = Children.find_or_add(lisa, name: "Ethan", birth_year: 2016, now: Time.current)
+    CoachLock.with(coach) { GroupClasses::TakePlaces.call([ ethan ], payer: lisa, classes: [ group_class ], now: Time.current) }
+    get path(group_class), headers: auth(:lisa)
+    assert_equal({ "Chloe" => true, "Ethan" => false }, body.dig("join", "who", "children").to_h { [ _1["name"], _1["in"] ] })
+
+    # Marcus takes the last place this week: only the waiting list is offered.
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    get path(group_class), headers: auth(:lisa)
+    assert_nil body["join"]
+    assert_equal({ "Chloe" => true, "Ethan" => true }, body.dig("wait", "who", "children").to_h { [ _1["name"], _1["in"] ] })
   end
 
   test "Lisa adds herself: the place is booked and Daniel is told; sent twice, it answers the same and tells him once" do
@@ -84,7 +120,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     assert_equal [ nil, "joined", "Your places are booked" ], [ body["notice"], *body["group_class"].values_at("state", "title") ]
     assert_equal 2, group_class.reload.joined
     assert_equal 2, class_joined.count
-    assert_equal({ "label" => "Me, Lisa Moh", "ticked" => false }, body.dig("group_class", "join", "who", "myself"))
+    assert_equal({ "label" => "Me, Lisa Moh", "ticked" => false, "in" => true }, body.dig("group_class", "join", "who", "myself"))
   end
 
   test "with a card, joining holds it once, even sent twice" do
@@ -392,7 +428,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       GroupClasses::Leave.new(group_class, lisa, learner_id: chloe.id, scope: "this_class", now: Time.current).call
       headers = tom_headers
       get path(group_class), headers: headers
-      assert_equal [ "Add to the class", [ "Chloe" ] ], [ body.dig("join", "button"), body.dig("join", "who", "children") ]
+      assert_equal [ "Add to the class", [ { "name" => "Chloe", "in" => false } ] ], [ body.dig("join", "button"), body.dig("join", "who", "children") ]
 
       send_join(group_class, { child_names: [ "Chloe" ] }, headers: headers)
       assert_response :conflict

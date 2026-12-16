@@ -65,8 +65,8 @@
     "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/join",
     "who": {
       "label": "Who is joining?",
-      "myself": { "label": "Me, Lisa Moh", "ticked": true },
-      "children": [ "Chloe" ],
+      "myself": { "label": "Me, Lisa Moh", "ticked": true, "in": false },
+      "children": [ { "name": "Chloe", "in": false } ],
       "new_child": {
         "button": "Add a child",
         "name_label": "A child's name",

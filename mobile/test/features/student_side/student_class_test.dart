@@ -732,6 +732,120 @@ void main() {
       expect(app.requestsTo('GET', _homePath), hasLength(2));
     });
 
+    testPhone('a child who has a place is ticked, says so, can not be changed '
+        'and is not sent again', (t) async {
+      final semantics = t.ensureSemantics();
+      final page = _page(
+        _class({
+          'join': step({
+            'who': who({
+              'children': [
+                {'name': 'Chloe', 'in': true},
+                {'name': 'Ethan', 'in': false},
+              ],
+            }),
+          }),
+        }),
+      );
+      final sent = answering(
+        joinPath,
+        () => jsonReply(200, {
+          'notice': null,
+          'group_class': _class({'join': null}),
+        }),
+      );
+      final app = await _open(t, _app(reply: (o) => sent(o) ?? page(o)));
+      await openSheet(t);
+      expect(inSheet(find.text('Has a place')), findsOneWidget);
+      expect(
+        t.getSemantics(inSheet(find.text('Chloe'))),
+        isSemantics(
+          label: 'Chloe\nHas a place',
+          hasCheckedState: true,
+          isChecked: true,
+          hasTapAction: false,
+        ),
+      );
+      // Tapping her changes nothing; Ethan can be ticked.
+      await _tap(t, inSheet(find.text('Chloe')));
+      await _tap(t, inSheet(find.text('Ethan')));
+      final ticks = t.widgetList<CheckboxListTile>(
+        inSheet(find.byType(CheckboxListTile)),
+      );
+      expect([for (final c in ticks) c.value], [true, true, true]);
+      await _tap(t, send);
+      expect(_sent(app, 'join'), {
+        'myself': true,
+        'child_names': ['Ethan'],
+        'child_birth_years': [null],
+      });
+      semantics.dispose();
+    });
+
+    testWidgets('one with a place fits a 390x844 phone at 200% text', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(
+        t,
+        _app(
+          reply: _page(
+            _class({
+              'join': step({
+                'who': who({
+                  'children': [
+                    {'name': 'Chloe', 'in': true},
+                  ],
+                }),
+              }),
+            }),
+          ),
+        ),
+      );
+      await openSheet(t);
+      expect(t.takeException(), isNull);
+      expect(inSheet(find.text('Has a place')), findsOneWidget);
+      for (final tile in t.widgetList(inSheet(find.byType(CheckboxListTile)))) {
+        expect(t.getSize(find.byWidget(tile)).height, greaterThanOrEqualTo(48));
+      }
+    });
+
+    testPhone('everyone listed has a place: all ticked and fixed, and a new '
+        "child's name is asked for", (t) async {
+      await _open(
+        t,
+        _app(
+          reply: _page(
+            _class({
+              'join': step({
+                'who': who({
+                  'myself': {
+                    'label': 'Me, Lisa Moh',
+                    'ticked': false,
+                    'in': true,
+                  },
+                  'children': [
+                    {'name': 'Chloe', 'in': true},
+                  ],
+                }),
+              }),
+            }),
+          ),
+        ),
+      );
+      await openSheet(t);
+      expect(inSheet(find.text('Has a place')), findsNWidgets(2));
+      final ticks = t.widgetList<CheckboxListTile>(
+        inSheet(find.byType(CheckboxListTile)),
+      );
+      expect([for (final c in ticks) c.value], [true, true]);
+      expect(inSheet(find.text("A child's name")), findsOneWidget);
+    });
+
     testPhone('a new child is asked for at once when there is nobody to '
         'tick', (t) async {
       await _open(
@@ -741,7 +855,11 @@ void main() {
             _class({
               'join': step({
                 'who': who({
-                  'myself': {'label': 'Me, Lisa Moh', 'ticked': false},
+                  'myself': {
+                    'label': 'Me, Lisa Moh',
+                    'ticked': false,
+                    'in': false,
+                  },
                   'children': <Object>[],
                 }),
               }),
