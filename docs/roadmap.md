@@ -238,12 +238,10 @@ Smaller, found while building:
   seconds.
 - From the review of #368 (found 13 Dec): a fault other than a busy Firebase while sending one push (for
   example a notice missing a word's data) leaves no row in the push log; it shows only as a failed job.
-- From the review of #376 (found 13 Dec): two urgent package pushes, a renewal declined and a renewal that
-  needs approval, open the urgent email's button address, which is the student's own package link. That
-  link travels in the push. Both stay so now that the app has "Your packages" (16 Dec): a renewal that needs
-  approval is paid through the link until A5, and a declined renewal is bought again through it, with another
-  card; the package it was for has been renewed once and can't be switched any more, so "Your packages" no
-  longer lists it and would show nothing to do.
+- Fixed 16 Dec (from the review of #376): the package pushes now open the app's package screens, not the urgent email's web link.
+  A renewal declined, one that needs the bank's approval, and a renewal stopped for a new price or a missing card open the
+  package link's screen (`/my/package-links/<code>`), where the server's line and its hicoach.app button for the card or the bank
+  are; renewing soon, renewed and credit extended open "Your packages". The email keeps its link. An older app opens Home.
 - Fixed 12 Dec: one app test failed now and then when the whole suite ran
   (`mobile/test/features/lesson/disagreement_files_test.dart`, "a photo goes as a JPEG"). It stopped waiting
   once the photo's upload was asked for, but the photo's row appears only after the upload finishes, and it
