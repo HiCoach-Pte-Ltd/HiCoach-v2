@@ -718,23 +718,23 @@ class _SendLink extends ConsumerWidget {
     final first = card.learnerName.trim().split(' ').first;
     final startsAt = SgFormat.toSingapore(card.startsAt);
     final ahead = card.startsAt.isAfter(ref.read(clockProvider)());
-    return Semantics(
-      button: true,
-      label: 'Send $first a lesson link for ${_when(card)}',
-      excludeSemantics: true,
-      child: OutlinedButton(
-        onPressed: () => context.push(
-          Routes.lessonLinkFor(
-            lesson.learnerId,
-            lesson.payerId!,
-            tab: HcTabBar.scheduleIndex,
-            sportId: lesson.sportId,
-            minutes: card.duration.inMinutes,
-            date: ahead ? startsAt.toIso8601String().substring(0, 10) : null,
-            start: ahead ? startsAt.hour * 60 + startsAt.minute : null,
-          ),
+    // The button keeps its own tap and focus for a screen reader; the label
+    // adds the time, for a student with two lessons in the list.
+    return OutlinedButton(
+      onPressed: () => context.push(
+        Routes.lessonLinkFor(
+          lesson.learnerId,
+          lesson.payerId!,
+          tab: HcTabBar.scheduleIndex,
+          sportId: lesson.sportId,
+          minutes: card.duration.inMinutes,
+          date: ahead ? startsAt.toIso8601String().substring(0, 10) : null,
+          start: ahead ? startsAt.hour * 60 + startsAt.minute : null,
         ),
-        child: Text('Send $first a lesson link'),
+      ),
+      child: Text(
+        'Send $first a lesson link',
+        semanticsLabel: 'Send $first a lesson link for ${_when(card)}',
       ),
     );
   }

@@ -479,6 +479,55 @@ void main() {
       );
     });
 
+    testPhone('a screen reader can press it, and it opens New lesson', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      await removeWithStaying(t);
+      final button = find.bySemanticsLabel(
+        'Send Marcus a lesson link for Sat 19 Dec, 9:00 am',
+      );
+      await t.ensureVisible(button);
+      await t.pumpAndSettle();
+      expect(
+        t.getSemantics(button),
+        matchesSemantics(
+          label: 'Send Marcus a lesson link for Sat 19 Dec, 9:00 am',
+          isButton: true,
+          hasTapAction: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasFocusAction: true,
+        ),
+      );
+      t.semantics.tap(
+        find.semantics.byLabel(
+          'Send Marcus a lesson link for Sat 19 Dec, 9:00 am',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Change'), findsOneWidget, reason: 'New lesson opened');
+      semantics.dispose();
+    });
+
+    testPhone('at twice the text size it fits and stays a full tap target', (
+      t,
+    ) async {
+      await removeWithStaying(t);
+      // Only once on the done screen: Home and Schedule on the way have their
+      // own overflow at this size.
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      await t.ensureVisible(link('Marcus'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull, reason: 'nothing overflows');
+      final size = t.getSize(link('Marcus'));
+      expect(size.height, greaterThanOrEqualTo(48));
+      expect(size.width, lessThanOrEqualTo(390 - 2 * 16));
+    });
+
     testPhone('opens New lesson for that student, sport, length and time', (
       t,
     ) async {
