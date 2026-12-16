@@ -220,6 +220,8 @@ module Copy
     "package_link_closed" => "This package can't be bought through this link any more.",
     "package_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card before you buy a package.",
     "package_card_needed" => "Add a card before you buy.",
+    "renew_card_needed" => "Add a card to turn it on.",
+    "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_needs_approval" => "Your bank wants to approve this payment with you."
   }.freeze
