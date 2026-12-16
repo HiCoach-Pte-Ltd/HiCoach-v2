@@ -88,6 +88,7 @@ module Payments
       paid = nil
       charge.with_lock do
         next if (paid = paid_already(charge, now))
+        raise Admin::Refused, "A card payment for that #{charge.noun} is going through right now. Look again in a minute." if card_paying?(charge)
         if to == "coach" && charge.covered?
           raise Admin::Refused, "HiCoach has paid the coach for this #{charge.noun} already, so the money is HiCoach's: " \
                                 "ask the coach to pass it on, then mark it paid to HiCoach."
@@ -100,6 +101,13 @@ module Payments
 
       charge
     end
+
+    # Whether a card is paying for what is owed, or has paid: money held for it that a charge is about to
+    # take (Charge), begun since the caller let the open payments go, or money taken. Read under the charge's
+    # lock, past the query cache. Whoever would settle what is owed another way (credit, a disagreement, paid
+    # outside the app) then leaves it to the card. Charge reads what is owed under the same lock once its hold
+    # is on record and before it takes anything, so one of the two always sees the other.
+    def self.card_paying?(charge) = CardPayment.uncached { charge.subject.card_payments.exists?(status: %w[held charged]) }
 
     # "That lesson is paid already." when it is, nil while it is owed. Called under the charge's lock. Money
     # the card paid whose mark was never made (rows from before the charge made it itself) is marked paid
