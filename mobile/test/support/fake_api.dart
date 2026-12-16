@@ -137,6 +137,7 @@ class TestApp {
     SocialSignIn? social,
     TokenStore? store,
     TokenStore? lastSide,
+    TokenStore? lastArea,
     this.now,
     this.web = false,
     this.alarm = false,
@@ -149,6 +150,7 @@ class TestApp {
   }) : tokens = store ?? InMemoryTokenStore(),
        fullScreenAsked = fullScreenAsked ?? InMemoryTokenStore(),
        lastSide = lastSide ?? InMemoryTokenStore(),
+       lastArea = lastArea ?? InMemoryTokenStore(),
        adapter = FakeAdapter(reply),
        social = social ?? FakeSocialSignIn(),
        referrer = referrer ?? FakeInstallReferrer(null),
@@ -173,6 +175,9 @@ class TestApp {
 
   /// The side used last on this phone, as the app keeps it.
   final TokenStore lastSide;
+
+  /// The area picked last on Find a coach, as the app keeps it.
+  final TokenStore lastArea;
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -200,6 +205,7 @@ class TestApp {
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
       lastSideStoreProvider.overrideWithValue(lastSide),
+      lastAreaStoreProvider.overrideWithValue(lastArea),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       if (now != null) clockProvider.overrideWithValue(() => now!),

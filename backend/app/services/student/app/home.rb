@@ -19,7 +19,15 @@ module Student
         { first_name: Copy.first_name(@user.name), today: Copy.day(@now),
           next_lesson: @agenda.upcoming.first&.then { @cards.booked(_1) },
           waiting_for_you: waiting_for_you, waiting_for_coach: waiting_for_coach, coaches: coaches,
-          unread_messages: Chat::Unread.total_for_person(@user) }
+          unread_messages: Chat::Unread.total_for_person(@user), find_coach: find_coach }
+      end
+
+      # "No lessons yet" with the "Find a coach" button, for someone with no coach at all (Student::Home.find_coach?);
+      # nil for everyone else, who finds it under Account.
+      def find_coach
+        return unless Student::Home.find_coach?(@user)
+
+        { title: Student::Home::NEW_TITLE, line: Student::Home::FIND_LINE, button: Explore::Words::TITLE }
       end
 
       private
