@@ -76,6 +76,19 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
     assert_select "a.web-keep[href=?]", "/home/lessons/#{today.id}", "Keep the lessons"
   end
 
+  test "a note with a NUL character is kept without it, and a note that isn't text is no note" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "/home/lessons/#{dec_19.id}/cancel", params: { scope: "this_lesson", note: "School\u0000 camp" }
+      assert_redirected_to "/home/lessons/#{dec_19.id}"
+      assert_equal "School camp", dec_19.reload.cancellation.note
+
+      post "/home/lessons/#{today.id}/cancel", params: { scope: "this_lesson", note: [ "a", "b" ] }
+      assert_redirected_to "/home/lessons/#{today.id}"
+      assert_nil today.reload.cancellation.note
+    end
+  end
+
   test "cancelling one lesson: it is cancelled, Daniel is told and the page says so" do
     at_sample_time do
       sign_in_as_lisa

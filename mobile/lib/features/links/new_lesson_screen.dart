@@ -57,6 +57,10 @@ class NewLessonScreen extends ConsumerStatefulWidget {
     this.chatId,
     this.learnerId,
     this.payerId,
+    this.sportId,
+    this.length,
+    this.date,
+    this.start,
   });
 
   /// The tab to go back to.
@@ -69,6 +73,14 @@ class NewLessonScreen extends ConsumerStatefulWidget {
   /// learner and who pays for them.
   final String? learnerId;
   final String? payerId;
+
+  /// The sport, length, Singapore day and start (minutes into it) to begin
+  /// with, from a lesson that stays cancelled after a holiday. Each is used
+  /// only when the form offers it, and the day only when it is not past.
+  final String? sportId;
+  final int? length;
+  final DateTime? date;
+  final int? start;
 
   @override
   ConsumerState<NewLessonScreen> createState() => _NewLessonScreenState();
@@ -139,7 +151,21 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   @override
   void initState() {
     super.initState();
-    _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
+    final today = sgDay(ref.read(clockProvider)());
+    _date = today.add(const Duration(days: 1));
+    _sportId = widget.sportId;
+    final length = widget.length;
+    if (length != null && linkLengths.contains(length)) _length = length;
+    final date = widget.date;
+    final start = widget.start;
+    if (date != null &&
+        !date.isBefore(today) &&
+        start != null &&
+        linkStartMinutes.contains(start)) {
+      _date = date;
+      _start = start;
+      _timePicked = true;
+    }
     _startAtNextFree();
     final chatId = widget.chatId;
     final learnerId = widget.learnerId;

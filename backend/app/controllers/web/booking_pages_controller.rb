@@ -95,12 +95,12 @@ module Web
                                                           custom: custom_param,
                                                           sport_id: params[:sport_id],
                                                           repeat: params[:repeat], learner_id: params[:learner_id],
-                                                          child_name: params[:child_name], child_birth_year: params[:child_birth_year],
-                                                          location_name: params[:location_name], court_booker: params[:court_booker],
-                                                          note: params[:note], place_ticket: params[:place_ticket],
+                                                          child_name: text_param(:child_name), child_birth_year: params[:child_birth_year],
+                                                          location_name: text_param(:location_name), court_booker: text_param(:court_booker),
+                                                          note: text_param(:note), place_ticket: params[:place_ticket],
                                                           place_charge_cents: params[:place_charge_cents],
                                                           place_session: params[:place_session],
-                                                          location_detail: params[:location_detail],
+                                                          location_detail: text_param(:location_detail),
                                                           class_size: params[:class_size]).call
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.
       if result.approve

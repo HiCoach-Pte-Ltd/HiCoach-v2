@@ -220,7 +220,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       );
     } else {
-      body = Center(child: CircularProgressIndicator(color: c.emerald500));
+      body = Center(child: CircularProgressIndicator(color: c.emerald700));
     }
 
     return Scaffold(

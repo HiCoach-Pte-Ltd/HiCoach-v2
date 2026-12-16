@@ -88,7 +88,7 @@ class HolidaysScreen extends ConsumerWidget {
                             ),
                             child: Center(
                               child: CircularProgressIndicator(
-                                color: c.emerald500,
+                                color: c.emerald700,
                               ),
                             ),
                           )

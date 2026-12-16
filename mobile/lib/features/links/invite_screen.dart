@@ -241,7 +241,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
                       ),
                     )
                   : Center(
-                      child: CircularProgressIndicator(color: c.emerald500),
+                      child: CircularProgressIndicator(color: c.emerald700),
                     ),
             ),
           ],

@@ -192,7 +192,7 @@ class _HideClassSheetState extends ConsumerState<_HideClassSheet> {
                           dimension: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: c.emerald500,
+                            color: c.emerald700,
                           ),
                         ),
                       ),

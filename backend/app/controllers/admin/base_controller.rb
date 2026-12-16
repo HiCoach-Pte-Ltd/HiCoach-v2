@@ -6,6 +6,7 @@ module Admin
   # they sign in afresh. Laid out for a computer;
   # kept out of search engines.
   class BaseController < ActionController::Base
+    include TextParams
     layout "admin"
 
     # Sign-in attempts are slowed down: this many a minute from one address.

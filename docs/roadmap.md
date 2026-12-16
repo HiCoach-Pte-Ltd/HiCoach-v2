@@ -24,7 +24,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Piece | State | What is left |
 | --- | --- | --- |
 | Slice 1: foundations, sign-in, Home, Schedule | Built. Forgotten password built 12 Dec, in the app and on hicoach.app; tried on a computer with a mail server that delivers nowhere. When it goes live, everyone signed in to hicoach.app with a password is signed out once and signs in again (Google and Apple accounts stay in): hicoach.app's sign-in now ends when the password changes, and a sign-in from before can't show that it hasn't | A real email through Amazon SES has not been tried |
-| Slice 2: coach journeys | Built | One button (see To build) |
+| Slice 2: coach journeys | Built, with the holiday "send a lesson link" button (16 Dec 2026) | Nothing |
 | Slice 3: lesson links and the student's page | Built | Nothing |
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
 | Slice 5: packages and credits | Mostly built. Credit that arrives after booking is reserved at once for the lessons already booked (built 12 Dec) | PayNow; buying from the booking page; a coach who leaves; turning auto-renew on and off in the app (built 16 Dec, server and screen: "Your packages" from Home's coach card, which says before "Turn on" when that buys the next package now and asks first; not yet tried on the test site) |
@@ -62,8 +62,8 @@ Smaller, found while building:
 - The student pages' design audit (`docs/reviews/2026-12-09-student-pages-design-audit.md`): Joshua picked
   6 of its 23 findings and they are fixed. The other 17 wait for him to pick; some may have been fixed
   since by other work.
-- The loading circle on the coach's screens is too pale to see easily (2.12 to 1, where 3 to 1 is the
-  minimum). The student's screens use the darker one.
+- Fixed 16 Dec: the loading circle on the coach's screens is too pale to see easily (2.12 to 1, where 3 to 1
+  is the minimum); the coach's screens now use the student's darker Emerald 700 (the theme's default too).
 - On the booking page, a "Court or meeting point" typed without a place is dropped without a word (found
   on the test site, 12 Dec). The box should only take text once a place is given, or say that it needs one.
 - In the coach's request pop-up a lesson's length reads "1 hr 15 min" and its credit "1 h 15 min" on the
@@ -74,8 +74,8 @@ Smaller, found while building:
 - On the test site the front address `/` says the page doesn't exist, because the website that sits there in
   real life isn't part of the test site. The sign-in code page and the forgotten password pages fall back to
   it when opened with nowhere to return to. Found 12 Dec.
-- On the app's booking times, a screen reader says the last day twice ('Sat 9 Jan Sat 9 Jan') when the last
-  row holds one day. Found 12 Dec.
+- Fixed 16 Dec: on the app's booking times, a screen reader said the last day twice ('Sat 9 Jan Sat 9 Jan')
+  when the last row held one day; a one-day strip now has no week label of its own.
 - A lesson cancelled late whose credit the coach later gave back reads "It was a late cancellation, so the
   lesson is charged." above a Payment row saying "1 h 30 min of credit used, 1 h 30 min of credit came back"
   (found on the test site, 12 Dec). Both are true, but the page never says who gave the credit back or why.
@@ -181,13 +181,15 @@ Smaller, found while building:
   can't be sent doesn't lose the message"). It now makes its chat before the live server is swapped out.
 - Fixed 12 Dec: the import's test that no email is sent failed now and then, when a package renewal test
   had run before it in the same process and left its email behind. It now starts with no emails kept.
-- The student app's tab bar cuts its labels with very large text ("Messag", "Accoun" at 200%). Found 12 Dec.
+- Fixed 16 Dec: the student app's tab bar cut its labels with very large text ("Messag", "Accoun" at 200%);
+  the labels of both tab bars now stop growing at 120% and stay whole (a Recommended in `docs/requirements.md`, "Student screens in the phone app", waiting for
+  Joshua as `docs/brand.md` says not to clamp text).
 - The coach app's Home with very large text: the earnings row (Month to date beside Wallet) overflows by
   29px at 200%, the greeting breaks mid-word ("Evenin / g, Daniel") and the tab bar cuts its labels ("Sche",
-  "Stude"). Found 12 Dec. Seen again 13 Dec while building slice 8 piece 8: at 200% on a 390 by 844 phone the
+  "Stude"; the tab bar is fixed 16 Dec, the rest is not). Found 12 Dec. Seen again 13 Dec while building slice 8 piece 8: at 200% on a 390 by 844 phone the
   page is also taller than the screen and overflows at the bottom, besides the money band's 29px sideways.
-- The app's sign-in screen with very large text on a small phone (320 by 640 at 200%) runs off the bottom of
-  the screen instead of scrolling. Found 13 Dec in a test while building slice 8 piece 2.
+- Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
+  the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
   "Couldn't load this class." instead, so nobody reads it today. Found 12 Dec.
 - A holiday's dates have no limit, so one ending in a far year (9999) makes setting, previewing or changing it
@@ -197,11 +199,12 @@ Smaller, found while building:
   another time for her skipped week, and the bank wants Lisa to approve the card hold, the app's answer
   sends Tom to the approval page for Lisa's card, with no line saying whose card it is
   (`LessonPage#approve_booking_line` is empty for someone who isn't the payer). Not tested yet. Found 12 Dec.
-- A note with a NUL character gives a server error, and a note sent as a list or an object is saved as
-  that text, on the pages and endpoints that pass the note straight on: booking a lesson, moving a
-  lesson, cancelling, and the coach's cancelling and group class forms (search the controllers for
-  `params[:note]`). Fixed for another time for a skipped week only (`Student::SkippedWeekPage.note_sent`,
-  12 Dec), where it was found. Found 12 Dec.
+- Fixed 16 Dec: NUL characters are taken out of everything a page or the app sends, in the web, API and admin base
+  controllers (`TextParams`), so no name, note or place holding one is a server error. A note sent as a list or an
+  object is no note on booking, moving, cancelling, and the coach's lesson and group class cancelling
+  (`TextParams#text_param`) (found 12 Dec). Still open: other text fields read with `.to_s` save a list or an
+  object as its text, such as a child's name sent as `["a"]` ("[\"a\"] is added."), and the coach's lesson title
+  and notes (found 16 Dec).
 - On the app's screen for moving a lesson, after "That time isn't free any more" the times are read again
   behind a spinner, so on a slow connection the screen doesn't scroll to what was said. Fixed for another
   time for a skipped week, where it was found (the times stay shown while they are read again). A refusal
@@ -219,9 +222,12 @@ Smaller, found while building:
 - From the review of #362 (found 13 Dec): in the app, when a report reached the server but its answer was
   lost, sending again shows "That can't be sent now…" with the way back, instead of simply showing the lesson
   as the API's README says. Adding files again the same way shows a file refusal under the files.
-- From the review of #364 (found 13 Dec): a coach can take a booking page name that is one of hicoach.app's
-  own pages (`get`, `investors`, `roadmap`, `g`, `auth`, `calendar`, `emails`). The backend's
-  `Coach::BookingPage::RESERVED` doesn't list them, while the app treats them as hicoach.app's pages.
+- Fixed 16 Dec: `Coach::BookingPage::RESERVED` now lists hicoach.app's own pages, and a test keeps it in step with the
+  website, the server's routes and the app's list (from the review of #364, found 13 Dec). Still open: the address
+  a new coach is given from their name (`CoachProfile#generate_slug`) checks only that it is free, not that it is
+  reserved or at least 3 letters, so a coach named "Home" or "Support" gets one of hicoach.app's own addresses, and
+  a name with no Latin letters fails to save. The v1 import writes with `insert_all` and must make its addresses by
+  the same rules (found 16 Dec).
 - From the review of #368 (found 13 Dec): a push is not checked again when its job runs, so a booking request
   already answered, or a hold already fixed, is still pushed if the job runs late. Jobs normally run within
   seconds.
@@ -250,7 +256,7 @@ Smaller, found while building:
 | The rain forecast on lesson cards comes from NEA, not OpenWeather (Joshua, 12 Dec 2026: "The OpenWeather forecast is very inaccurate, so I think for the forecast, let's just use NEA's forecast") | Spec, "Weather on the lesson card", top of the section | Built 12 Dec and tried on the test site the same day, in the published app as Daniel: the card for Sun 13 Dec 7:00 am read "No rain forecast" (it read "23%" before), the credit read "Weather data: NEA" and its sheet opened. Not seen there yet: a card on a day NEA forecasts rain. NEA's own page could not be read from the build machine, so the words were not compared with it. The server reads NEA's 2-hour forecast every 15 minutes and its 24-hour forecast every 30 minutes again, and lesson and class cards say NEA's words when they mean rain ("Thundery showers · no rain as of 3:55 pm") or "No rain forecast"; the lesson's page says "NEA's forecast: thundery showers". The API's `chance` became `forecast`. OpenWeather's code, its table, its key in the deploy, its credit and its logo are gone, and the credit line reads "Weather data: NEA". The two forecast feeds were read from their shape in the code of 9 Dec 2026, since this session couldn't reach data.gov.sg |
 | The group class waiting list offers "Join automatically" or "Tell me when there's a place" | Spec, Group classes, "The waiting list: two choices" | Not started. The single list is what runs |
 | A student books by length (30 min to 2 h), and can ask for a custom time | Spec, "The length of a booked lesson" and "A custom time" | Booking by length built 12 Dec on the server and hicoach.app's booking page: starts on the hour and the half hour, a lesson beside another keeps its length after the travel time (the shortened "45 min" times and their lower price are gone), the simpler layout. Moving a lesson and another time for a skipped week start on the half hour too. The custom time built 12 Dec on the server and hicoach.app (its own page, at once saying whether the coach is free, one lesson, outside the weekly hours allowed), with "Outside your weekly hours" on the coach's request and the coach app's "Custom times" switch. The booking page's details step built 12 Dec: "Place", "Court booking" and "Note" as three rows that open, and one line about the money that the server works out from what the booking would hold. The booking API for the app built 12 Dec (`/api/v1/student/coaches/:slug/booking`: the screen, the custom time, the details step with the weekly question, the place's charge, and sending, where the same request sent twice books and holds once). The app's booking screens built 12 Dec, the custom time's among them, and the weekly request's own page in the app |
-| A student declines a lesson the coach sends | Spec, "A lesson the coach sends" | Built 12 Dec on the server and hicoach.app, then in the app: a "Waiting for you" card opens the lesson's screen, with "Accept this lesson?", Accept (on hicoach.app until accepting moves into the app) and Decline, which asks first. Accepting in the app's API is built on the server, 16 Dec (`POST /api/v1/student/lesson_links/:code/accept` and `/place`, the same services as hicoach.app, with the card and the bank's approval handed to hicoach.app). Still to build: accepting's screens in the app, after A5 the card |
+| A student declines a lesson the coach sends | Spec, "A lesson the coach sends" | Built 12 Dec on the server and hicoach.app, then in the app: a "Waiting for you" card opens the lesson's screen, with "Accept this lesson?", Accept (on hicoach.app until accepting moves into the app) and Decline, which asks first. Accepting in the app's API is built on the server, 16 Dec (`POST /api/v1/student/lesson_links/:code/accept` and `/place`, the same services as hicoach.app, with the card and the bank's approval handed to hicoach.app). Accepting's screen in the app built 16 Dec: what Accept asks for (a new child's name and birth year, the place picked from search or typed) in the amber box, the notice, the card and owed-lesson lines with their hicoach.app button, and refusals at the top. Still to build: after A5, the card in the app |
 | Packages that renew by themselves | Spec, Lesson packages, "Auto-renew" | Built on the server and hicoach.app (the box when buying, turning it off, the renewal itself). Not in the app yet |
 | A coach books a lesson as already confirmed, paid with the student's credit | On the same branch | Rules written; not built |
 | Requests for the same time shown as a stack of cards | On the branch `claude/vigilant-feynman-tnohfh`, not in the spec on `main` yet | Built on 11 Dec; no pull request, and it now clashes with `main` |
@@ -260,8 +266,8 @@ Smaller, found while building:
 
 ### To build: the rest, by slice
 
-- **Slice 2:** after a coach removes or changes a holiday, a button beside each lesson that stays cancelled,
-  to send that student a lesson link (decided 7 Dec 2026; it waited for lesson links, which are built).
+- **Slice 2:** nothing left. The button after a coach removes or changes a holiday ("Send Marcus a lesson
+  link" under each lesson that stays cancelled) was built 16 Dec 2026.
 - **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
   Apple); a disputed lesson's evidence gathered into one file for staff; a student disputing a package
   payment with their bank.
@@ -269,7 +275,8 @@ Smaller, found while building:
   leaves or is removed, with students' unused credit paid back.
 - **Slice 7, the student app** (`docs/superpowers/plans/2026-12-11-student-app.md`), in order: A5 the
   card; A6 booking; A7 what the coach sends (a group class's page and its screen in the app are built, 12 Dec;
-  left are buying a package, joining a class in the app and accepting in the app, whose server part is built, 16 Dec); A8 messages (the server is
+  left are buying a package and joining a class in the app; accepting in the app is built, server and screen, 16 Dec,
+  with the card and the bank's approval on hicoach.app until A5); A8 messages (the server is
   built and tried on the test site, 12 Dec; the screens are built and tried on the test site in the published
   app as Lisa, 12 Dec, with Daniel answering through the coach API: the unread number on the Messages tab and on
   Daniel's row, opening the chat, sending, Daniel's answer arriving without a reload with "Seen", "Report or
@@ -451,10 +458,10 @@ admin panel), in `backend/test/integration/stories/`, and then a try on the test
 | 1. Daniel sends Lisa a lesson link, Lisa confirms and saves a card, the lesson ends, Lisa is charged, the money shows in Daniel's wallet and in the admin panel | Built 16 Dec (`lesson_link_to_payout_test.rb`): no dead end. A wrong charge, a missing wallet line and money available a day late each make it fail | Not tried yet |
 | 2. Lisa books from Daniel's page, Daniel accepts, and both get told | Built 16 Dec (`booking_accept_test.rb`): no dead end. Both are told by push and in the app's notice list, with no email, as the spec's "Channels" (9 Dec) says. A notice sent to the wrong person or of the wrong kind makes it fail | Not tried yet |
 | 3. Lisa cancels late and Daniel is paid; Daniel reschedules and Lisa answers; rain cancels a lesson | Built 16 Dec (`cancel_move_rain_test.rb`, three parts): no dead end; code and spec agree on all three. Not covered: Lisa's own weather report that Daniel agrees to, and a move more than 6 days out (the hold is let go and placed again) | Not tried yet |
-| 4. Lisa buys a package and uses its credit; Daniel sees the credit run down | Not started | Not tried |
-| 5. Daniel and Lisa chat, and a lesson made from the chat appears for both | Not started | Not tried |
+| 4. Lisa buys a package and uses its credit; Daniel sees the credit run down | Built 16 Dec (`package_credit_story_test.rb`): no dead end. Lisa buys 10 h on the package link, books Chloe from Daniel's page with nothing held, and 9 h shows on her hicoach.app Home, in the app and on Daniel's Students tab from booking; after the lesson Daniel's page for Chloe says what he earned, the per-hour amount he was told when he made the package. Credit that doesn't go down makes it fail | Not tried yet |
+| 5. Daniel and Lisa chat, and a lesson made from the chat appears for both | Built 16 Dec (`lesson_from_the_chat_story_test.rb`): no dead end. Lisa writes on hicoach.app, Daniel answers and sends a lesson card from the chat, Lisa accepts from the card, and the card reads "Confirmed" on both sides with the lesson on both schedules. A missing "Lesson link accepted" notice makes it fail | Not tried yet |
 | 6. Lisa disagrees about a lesson, staff decide in the admin panel, and both see the outcome and the money move | Built 16 Dec (`disagreement_test.rb`, three parts: staff give back 30 min, staff leave it as it is, a no-show charged after all): no dead end. The admin steps run with Google sign-in stubbed. A wrong refund, a missing notice and money released while the disagreement is open each make it fail. Not covered: refunds paid partly with credit, a failed refund sent again, and weekly lessons | Not tried yet (admin steps can't run on the test site) |
-| 7. Chloe joins a group class, with the waiting list | Not started | Not tried |
+| 7. Chloe joins a group class, with the waiting list | Built 16 Dec (`group_class_test.rb`, five parts: Daniel makes the class, Lisa joins Chloe and it is charged; a full class with the waiting list and a place given up free; Chloe giving up late after the list has closed; a declined card passing the place to the next in line; a place from the list given up free for an hour). One dead end: the spec's two waiting-list choices ("Join automatically" and "Tell me when there's a place") are not built, so the tests cover the single list as built on 11 Dec 2026, where the first in line is put in the class at once. A wrong hold amount, a wrong waiting-list order, a place given to the wrong person and a late place not freed when someone takes it each make it fail. Not covered: a place that needs the bank's approval, a weekly class's list, and the class's weather stop | Not tried yet (the money steps need Airwallex's test system) |
 | 8. Daniel withdraws, and staff see the payout | Built 16 Dec (`withdraw_payout_test.rb`): no dead end. It covers a withdrawal approved on Sunday and paid, the withdraw-by deadline on both sides, refusals (money still in its 48 hours, no bank account, a second ask), and a payout the bank turns away being sent again or going with the next Sunday's list. The admin steps run with Google sign-in stubbed. A wrong amount, a missing staff row, the 48-hour rule and a wrong notice address each make it fail. Not covered: a wallet below zero after a chargeback, holding a payout back, and the balance refusal (the admin Payouts tests have those) | Not tried yet (admin steps can't run on the test site) |
 
 The admin panel's steps run only on a computer with Google's sign-in stood in for, never on the test site

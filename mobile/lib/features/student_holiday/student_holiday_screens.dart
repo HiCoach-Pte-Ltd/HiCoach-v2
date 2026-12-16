@@ -209,7 +209,7 @@ class _Students extends ConsumerWidget {
     return students.when(
       loading: () => Padding(
         padding: const EdgeInsets.all(HiCoachShape.space16),
-        child: Center(child: CircularProgressIndicator(color: c.emerald500)),
+        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
       ),
       error: (e, _) => _Problem(
         text: e is ApiError ? e.message : "Couldn't load your students.",
@@ -515,7 +515,7 @@ class _StudentHolidayReviewScreenState
                     ? _Review(review: value, draft: draft)
                     : review == null || review.isLoading
                     ? Center(
-                        child: CircularProgressIndicator(color: c.emerald500),
+                        child: CircularProgressIndicator(color: c.emerald700),
                       )
                     : Padding(
                         padding: _pagePadding,

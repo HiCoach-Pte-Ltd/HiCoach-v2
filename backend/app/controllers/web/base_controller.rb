@@ -5,6 +5,7 @@ module Web
   # "https://hicoach.app", never the path with the code (spec, "Link addresses"). Older browsers are
   # welcome here (the coach app's modern-browser rule doesn't apply).
   class BaseController < ActionController::Base
+    include TextParams
     layout "web"
 
     # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one address.

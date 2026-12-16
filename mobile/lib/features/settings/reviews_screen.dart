@@ -135,7 +135,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                             ),
                             child: Center(
                               child: CircularProgressIndicator(
-                                color: c.emerald500,
+                                color: c.emerald700,
                                 semanticsLabel: 'Loading your reviews',
                               ),
                             ),
