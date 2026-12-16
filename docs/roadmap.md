@@ -90,6 +90,9 @@ Smaller, found while building:
   Found 14 Dec (slice 11, piece 3a). Not yet tried with a real iPhone file. A fix needs the app to send a
   format every browser plays, or the video to be converted after upload (which costs money, so it is
   Joshua's call).
+- A notice's words are written when it is read, from the lesson as it is now. After Daniel moves Chloe's lesson,
+  his earlier "Booking request" notice reads "Chloe asked for a lesson on Thu 17 Dec, 5:00 pm.", the new time,
+  not the Wed 16 Dec, 9:00 am she asked for (`Push::Words`, `booking_requested`). Found 16 Dec (story 3).
 - The admin panel's page for a lesson shows its state and who paid ("Completed · paid by Lisa Moh") but no
   amount: nothing charged, held or earned. The coach's admin page shows no earnings either. Staff find the
   money on the student's admin page and on Payouts. Found 16 Dec (story 1).
@@ -436,7 +439,7 @@ admin panel), in `backend/test/integration/stories/`, and then a try on the test
 | --- | --- | --- |
 | 1. Daniel sends Lisa a lesson link, Lisa confirms and saves a card, the lesson ends, Lisa is charged, the money shows in Daniel's wallet and in the admin panel | Built 16 Dec (`lesson_link_to_payout_test.rb`): no dead end. A wrong charge, a missing wallet line and money available a day late each make it fail | Not tried yet |
 | 2. Lisa books from Daniel's page, Daniel accepts, and both get told | Built 16 Dec (`booking_accept_test.rb`): no dead end. Both are told by push and in the app's notice list, with no email, as the spec's "Channels" (9 Dec) says. A notice sent to the wrong person or of the wrong kind makes it fail | Not tried yet |
-| 3. Lisa cancels late and Daniel is paid; Daniel reschedules and Lisa answers; rain cancels a lesson | Not started | Not tried |
+| 3. Lisa cancels late and Daniel is paid; Daniel reschedules and Lisa answers; rain cancels a lesson | Built 16 Dec (`cancel_move_rain_test.rb`, three parts): no dead end; code and spec agree on all three. Not covered: Lisa's own weather report that Daniel agrees to, and a move more than 6 days out (the hold is let go and placed again) | Not tried yet |
 | 4. Lisa buys a package and uses its credit; Daniel sees the credit run down | Not started | Not tried |
 | 5. Daniel and Lisa chat, and a lesson made from the chat appears for both | Not started | Not tried |
 | 6. Lisa disagrees about a lesson, staff decide in the admin panel, and both see the outcome and the money move | Not started | Not tried |
