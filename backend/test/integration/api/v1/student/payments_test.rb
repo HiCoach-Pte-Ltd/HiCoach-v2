@@ -332,7 +332,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_equal "payment_not_approved", error.first
       assert_equal %w[needs_action], lesson.card_payments.pluck(:status)
       assert_equal 0, CoachEarning.where(lesson: lesson).count
-      assert_equal 1, logged.grep(/#{lesson.id}.*8000 cents/).size
+      assert_equal 1, logged.grep(/#{lesson.id}.*took 8000 cents.*only to be held/).size
     end
   end
 

@@ -74,21 +74,28 @@ module Payments
     def record_taken(intent)
       subject = @payment.subject
       owed = subject.unpaid_charge
-      paid = owed&.with_lock do
-        next false if owed.paid? || intent.amount_cents != @payment.amount_cents || !card_taken?(intent)
-        next false if subject.card_payments.exists?(status: "charged")
+      why_not = "nothing was owed for it: the money was only to be held" unless owed
+      owed&.with_lock do
+        next if (why_not = not_paid_because(owed, subject, intent))
 
         @payment.update!(status: "charged", charged_cents: @payment.amount_cents, settled_at: @now)
         owed.update!(paid_at: @now)
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
         Charge.earn(subject, @payment.amount_cents, now: @now) unless owed.covered?
-        true
       end
-      return if paid
+      return unless why_not
 
       Rails.logger.error("Payment #{@payment.id} for #{subject.class.name.underscore.humanize.downcase} #{subject.id}: Airwallex took " \
-                         "#{intent.amount_cents} cents where HiCoach asked for #{@payment.amount_cents} to be held. " \
-                         "It isn't recorded as paid: staff must look at it.")
+                         "#{intent.amount_cents} cents. It isn't recorded as paid (#{why_not}): staff must look at it.")
+    end
+
+    # Why money Airwallex took for something owed can't be recorded as its payment; nil when it can.
+    def not_paid_because(owed, subject, intent)
+      if owed.paid? then "what was owed is paid already"
+      elsif intent.amount_cents != @payment.amount_cents then "HiCoach asked for #{@payment.amount_cents} cents"
+      elsif !card_taken?(intent) then "the card isn't one HiCoach takes: only cards issued in Singapore"
+      elsif subject.card_payments.exists?(status: "charged") then "another payment has already paid for it"
+      end
     end
 
     # The card the student's bank approved the payment on: one issued in Singapore or, when Airwallex
