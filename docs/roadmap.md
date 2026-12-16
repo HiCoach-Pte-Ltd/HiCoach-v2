@@ -472,6 +472,7 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - The coach's header on a 390px phone now wraps "Good morning, Mei" to two lines, because the bell sits there (slice 8, piece 12). Keep it, or change the layout?
 - Is a new chat message emailed? The spec says two things, both Decided. Under Chat (8 Dec 2026): "Push and email come with notifications (slice 8)". Under Notifications, "Channels" (9 Dec 2026): email is only for password changes, the urgent reminders and price rises, and "no other reminder or notice is emailed". Slice 8's plan builds push only for chat messages, as the later decision says. If chat messages should be emailed too, that is a piece of its own.
 - Are the review page's words right (slice 11, piece 4)? "Rate Daniel", "Your rating", "A few words, if you like", "You can rate Daniel once a lesson with Daniel has been taught.", and the coach's "Lisa rated you 5 stars." They are in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
+- Which of the coach screens' 25 design findings should be fixed? (docs/reviews/2026-12-16-coach-screens-design-audit.md)
 
 ### Decisions made for Joshua
 
