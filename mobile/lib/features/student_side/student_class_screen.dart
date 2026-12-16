@@ -636,6 +636,9 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                   : (on) => onChanged(on == true),
               controlAffinity: ListTileControlAffinity.leading,
               activeColor: c.emerald700,
+              // Not changeable, but still a status mark: Grey (brand's
+              // disabled text) keeps it 3:1 on the sheet; the default is less.
+              fillColor: placed ? WidgetStatePropertyAll(c.grey) : null,
               title: Text(
                 label,
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),

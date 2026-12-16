@@ -92,6 +92,22 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     assert_equal({ "Chloe" => true, "Ethan" => false }, body.dig("wait", "who", "children").to_h { [ _1["name"], _1["in"] ] })
   end
 
+  # Chloe comes every week; Ethan has this week's place only, as the waiting list gives one.
+  test "a weekly class: one with this week's place only can still join every week, but is in for the waiting list" do
+    group_class = make_class(repeats: true, capacity: 3)
+    join_chloe(group_class)
+    ethan = Children.find_or_add(lisa, name: "Ethan", birth_year: 2016, now: Time.current)
+    CoachLock.with(coach) { GroupClasses::TakePlaces.call([ ethan ], payer: lisa, classes: [ group_class ], now: Time.current) }
+    get path(group_class), headers: auth(:lisa)
+    assert_equal({ "Chloe" => true, "Ethan" => false }, body.dig("join", "who", "children").to_h { [ _1["name"], _1["in"] ] })
+
+    # Marcus takes the last place this week: only the waiting list is offered.
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    get path(group_class), headers: auth(:lisa)
+    assert_nil body["join"]
+    assert_equal({ "Chloe" => true, "Ethan" => true }, body.dig("wait", "who", "children").to_h { [ _1["name"], _1["in"] ] })
+  end
+
   test "Lisa adds herself: the place is booked and Daniel is told; sent twice, it answers the same and tells him once" do
     group_class = make_class
     join_chloe(group_class)

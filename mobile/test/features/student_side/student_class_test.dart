@@ -782,6 +782,38 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('one with a place fits a 390x844 phone at 200% text', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(
+        t,
+        _app(
+          reply: _page(
+            _class({
+              'join': step({
+                'who': who({
+                  'children': [
+                    {'name': 'Chloe', 'in': true},
+                  ],
+                }),
+              }),
+            }),
+          ),
+        ),
+      );
+      await openSheet(t);
+      expect(t.takeException(), isNull);
+      expect(inSheet(find.text('Has a place')), findsOneWidget);
+      for (final tile in t.widgetList(inSheet(find.byType(CheckboxListTile)))) {
+        expect(t.getSize(find.byWidget(tile)).height, greaterThanOrEqualTo(48));
+      }
+    });
+
     testPhone('everyone listed has a place: all ticked and fixed, and a new '
         "child's name is asked for", (t) async {
       await _open(
