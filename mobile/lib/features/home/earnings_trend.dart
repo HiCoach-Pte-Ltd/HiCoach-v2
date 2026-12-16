@@ -191,7 +191,7 @@ class _EarningsTrendCardState extends ConsumerState<EarningsTrendCard> {
     } else if (trend == null) {
       body = SizedBox(
         height: 200,
-        child: Center(child: CircularProgressIndicator(color: c.emerald500)),
+        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
       );
     } else {
       body = _TrendBody(

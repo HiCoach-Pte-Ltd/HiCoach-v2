@@ -56,7 +56,7 @@ class StudentScreen extends ConsumerWidget {
     } else {
       children = [
         const SizedBox(height: HiCoachShape.space40),
-        Center(child: CircularProgressIndicator(color: c.emerald500)),
+        Center(child: CircularProgressIndicator(color: c.emerald700)),
       ];
     }
 

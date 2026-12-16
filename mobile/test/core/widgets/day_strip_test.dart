@@ -10,6 +10,7 @@ const _days = [
 ];
 
 void main() {
+  _oneDayIsReadOnce();
   testWidgets('shows each day, and "Day off" under a day off', (t) async {
     await t.pumpWidget(
       wrap(HcDayStrip(days: _days, selectedIndex: 0, onSelected: (_) {})),
@@ -63,6 +64,28 @@ void main() {
     expect(find.bySemanticsLabel('Sun 13 Dec'), findsOneWidget);
     expect(find.bySemanticsLabel('Mon 14 Dec, today'), findsOneWidget);
     expect(find.bySemanticsLabel('Fri 18 Dec, day off'), findsOneWidget);
+    handle.dispose();
+  });
+}
+
+void _oneDayIsReadOnce() {
+  testWidgets('a strip of one day is read as that day, not twice', (t) async {
+    final handle = t.ensureSemantics();
+    await t.pumpWidget(
+      wrap(
+        HcDayStrip(
+          label: 'Sat 9 Jan',
+          days: const [
+            HcDayStripDay(name: 'Sat', date: '9', label: 'Sat 9 Jan'),
+          ],
+          selectedIndex: null,
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    await t.pump();
+    final node = t.getSemantics(find.bySemanticsLabel(RegExp('Sat 9 Jan')));
+    expect(node.label, 'Sat 9 Jan');
     handle.dispose();
   });
 }
