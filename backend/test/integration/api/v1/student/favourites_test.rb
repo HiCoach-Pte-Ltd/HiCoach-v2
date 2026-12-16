@@ -96,12 +96,19 @@ class StudentFavouritesApiTest < ActionDispatch::IntegrationTest
     headers = auth(:lisa)
     get "/api/v1/student/coaches/ada-low/booking", headers: headers
     assert_response :ok
-    assert_equal [ false, "Add Ada Low to your favourites" ], response.parsed_body["coach"].values_at("favourite", "heart_label")
+    assert_equal [ false, "Add Ada Low to your favourites", true ], response.parsed_body["coach"].values_at("favourite", "heart_label", "heart")
 
     Favourites::Add.call(user: lisa, coach: ada)
     get "/api/v1/student/coaches/ada-low/booking", headers: headers
     assert_equal [ true, "Remove Ada Low from your favourites" ], response.parsed_body["coach"].values_at("favourite", "heart_label")
     get "/api/v1/student/coaches/ada-low/booking", headers: auth(:daniel)
     assert_equal false, response.parsed_body.dig("coach", "favourite"), "Lisa's, not Daniel's"
+
+    # A coach who stops taking bookings (no weekly hours) shows no heart, unless already a favourite.
+    ada.weekly_availabilities.delete_all
+    get "/api/v1/student/coaches/ada-low/booking", headers: headers
+    assert_equal true, response.parsed_body.dig("coach", "heart"), "Lisa can still take hers away"
+    get "/api/v1/student/coaches/ada-low/booking", headers: auth(:daniel)
+    assert_equal false, response.parsed_body.dig("coach", "heart")
   end
 end
