@@ -555,3 +555,10 @@ goes back to Joshua, with the website's page as the way out.
   (`group_class_join_locks_test.rb`). Tom adding Chloe pays with his own card, as hicoach.app has him do (tested on
   both). Tests: `group_class_join_test.rb` (12), the locks test, and Tom on `class_payment_pages_test.rb`. The app's
   screen for it is still to do.
+- 16 Dec 2026: A7, joining a group class and its waiting list: the app's sheet. "Join the class", "Add to the class"
+  and the waiting list's button open `_JoinSheet` (`student_class_screen.dart`) with the API's `join` or `wait`: who
+  (Me, each child to tick, a new child's name and birth year), the lines and the button; sent once to `api_path` with a
+  spinner (still with reduce motion); the page then shows the class as the answer reads, with its notice if any.
+  `blocked` and the `card_needed` / `payment_owed` / `card_needs_approval` refusals give the sentence and a button to
+  `web_url`; another 409 closes the sheet and reads the class again; a 422 or no connection stays in the sheet. Tests
+  in `student_class_test.dart` (Joining group). Choices are in the spec under "The app's join sheet".

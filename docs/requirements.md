@@ -1278,7 +1278,7 @@ The app's class page, its server part built 12 Dec 2026 (Recommended: Claude's c
 - Who can open it: the family with a place in it, one being paid for or given from the waiting list, or one cancelled late and still paid for; a family that comes every week to the weekly class; and a family on its waiting list. Anyone else, the coach included, and a login the class is hidden from, is told it isn't there.
 - Each learner with a place has "Cancel Chloe's place", and it asks what hicoach.app's pop-up asks, with the same choices and what a late cancel costs. A later week of a weekly class can be cancelled from its own page in the app.
 - Each learner in line says where they stand, with "Leave the waiting list".
-- Joining, joining the waiting list, "Bring a friend" and approving a payment with the bank open hicoach.app until the app has the card (piece A5). Joining and the waiting list moved into the API on 16 Dec 2026; see below. Paying monthly isn't shown or offered, and a learner who pays monthly cancels on hicoach.app.
+- Joining, joining the waiting list, "Bring a friend" and approving a payment with the bank open hicoach.app until the app has the card (piece A5). Joining and the waiting list moved into the API and the app on 16 Dec 2026; see below. Paying monthly isn't shown or offered, and a learner who pays monthly cancels on hicoach.app.
 - Cancelling or leaving the line sent twice answers as the first time did, and nothing more is charged or told to the coach.
 - The screen in the app (Recommended: Claude's choice, 12 Dec 2026) follows hicoach.app's order: how the class stands, each place in line, a payment the bank wants approved, the description, rows and notes, then joining. "Message Daniel" and each "Cancel Chloe's place" sit together at the bottom, as Message and Cancel do on a lesson's page. Leaving the line sends at once, as on hicoach.app; cancelling a place asks first in a sheet with one button per choice.
 - After cancelling or leaving the line (Recommended: Claude's choice, 12 Dec 2026), the app says the server's notice and shows the class as it now reads, for example with what a late cancel costs. When the family has nothing left in the class, it goes back to Home or Lessons instead.
@@ -1292,6 +1292,13 @@ Joining a class and its waiting list in the app's API, built 16 Dec 2026 (Recomm
 - When the bank wants to approve the hold, the app is told "Your bank wants to approve this payment with you." (a package's sentence) with hicoach.app's approval page for the place, which finishes joining. Recommended: Claude's choice, 16 Dec 2026.
 - Joining the waiting list sent again for the same people already in line, or given their place from it, answers as the first time did; someone named who joined the class another way is still refused. Recommended: Claude's choice, 16 Dec 2026.
 - Tom, Chloe's other parent, adding Chloe pays with his own card, as hicoach.app has him do: the one who joins pays. Recommended: Claude's choice, 16 Dec 2026.
+
+The app's join sheet, built 16 Dec 2026 (Recommended: Claude's choice, 16 Dec 2026, where the rules above are silent):
+
+- "Join the class", "Add to the class" and the waiting list's button open a sheet in the app: "Who is joining?" with "Me" and each child to tick, "Add a child" for a child's name and birth year, the lines under it and the API's button. A child's name is asked for at once when there is nobody to tick. "Add a child" shows while the children ticked and typed are fewer than the form takes (`most_children`); a child's name left empty is not sent. Recommended: Claude's choice, 16 Dec 2026.
+- While a card or a lesson to pay for stops joining (`blocked`), the sheet shows the page's button as its heading, the lines, the reason and its button to hicoach.app, and nothing to tick. Recommended: Claude's choice, 16 Dec 2026.
+- A card to add, money owed or the bank's approval refused on sending closes the sheet; the page shows the sentence with "Open hicoach.app". Any other refusal the class has moved on from (full, closed meanwhile) closes the sheet too, and the page shows the sentence and reads the class again. What the person can fix (nobody ticked, a birth year missing) or try again (no connection) stays in the sheet with its sentence. Recommended: Claude's choice, 16 Dec 2026.
+- The sheet has no close button: it closes by dragging it down, tapping outside it or going back, as the API gives no words for one. Recommended: Claude's choice, 16 Dec 2026.
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026
 
