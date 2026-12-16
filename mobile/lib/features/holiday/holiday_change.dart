@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
+import '../links/link_models.dart' show LinkPrefill;
 import 'holiday_preview.dart';
 
 /// What removing a holiday, or changing its dates, did: the API's `done`.
@@ -20,6 +21,54 @@ class HolidayChangeDone {
         title: jsonString(json, 'title'),
         lines: jsonStrings(json, 'lines'),
         told: jsonOptString(json, 'told'),
+      );
+}
+
+/// A lesson that stays cancelled, and who and where "Send lesson link" fills
+/// in for it: [link] is null for a lesson nobody has claimed yet, and from a
+/// server older than it.
+class StayingLesson {
+  const StayingLesson({required this.card, this.link});
+
+  final LessonCard card;
+  final StayingLink? link;
+
+  factory StayingLesson.fromJson(Map<String, dynamic> json) {
+    final card = LessonCard.fromJson(json);
+    // Read only when sent, so a response from before it existed still loads.
+    final link = json.containsKey('link') ? jsonOptMap(json, 'link') : null;
+    return StayingLesson(
+      card: card,
+      link: link == null ? null : StayingLink.fromJson(link, card),
+    );
+  }
+}
+
+/// The API's `link` on a lesson that stays cancelled, with the card's place,
+/// time and length: what New lesson opens with.
+class StayingLink {
+  const StayingLink({
+    required this.learnerId,
+    required this.payerId,
+    required this.prefill,
+  });
+
+  final String learnerId;
+  final String payerId;
+  final LinkPrefill prefill;
+
+  factory StayingLink.fromJson(Map<String, dynamic> json, LessonCard card) =>
+      StayingLink(
+        learnerId: jsonString(json, 'learner_id'),
+        payerId: jsonString(json, 'payer_id'),
+        prefill: LinkPrefill(
+          sportId: jsonString(json, 'sport_id'),
+          placeId: jsonOptString(json, 'place_id'),
+          placeName: card.locationName,
+          placeDetail: jsonOptString(json, 'location_detail'),
+          startsAt: card.startsAt,
+          minutes: card.duration.inMinutes,
+        ),
       );
 }
 
@@ -61,7 +110,7 @@ class HolidayChange {
   final String? backLine;
 
   /// The lessons in the freed days that stay cancelled.
-  final List<LessonCard> staying;
+  final List<StayingLesson> staying;
   final String? stayingLine;
 
   /// For days added: what they cancel, as a new holiday's review shows it.
@@ -86,7 +135,7 @@ class HolidayChange {
       warning: jsonOptString(json, 'warning'),
       back: jsonList(json, 'back', _card),
       backLine: jsonOptString(json, 'back_line'),
-      staying: jsonList(json, 'staying', _card),
+      staying: jsonList(json, 'staying', StayingLesson.fromJson),
       stayingLine: jsonOptString(json, 'staying_line'),
       cancelled: jsonList(json, 'cancelled', HolidayLesson.fromJson),
       classes: HolidayClass.listFromJson(json),

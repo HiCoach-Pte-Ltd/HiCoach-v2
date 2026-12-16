@@ -95,12 +95,15 @@ TestApp changeApp({
   ResponseBody Function(RequestOptions)? previewReply,
   ResponseBody Function(RequestOptions)? deleteReply,
   ResponseBody Function(RequestOptions)? patchReply,
+  ResponseBody? Function(RequestOptions)? reply,
 }) {
   final schedule = scheduleWith(holidays);
   return TestApp(
     token: 'tok',
     now: saturdayMorning,
     reply: (o) {
+      final own = reply?.call(o);
+      if (own != null) return own;
       if (o.path.startsWith('/api/v1/coach/holidays/') &&
           o.path.endsWith('/change_preview')) {
         return previewReply != null

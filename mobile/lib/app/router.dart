@@ -54,6 +54,7 @@ import '../features/lesson/reschedule_screen.dart';
 import '../features/lesson/series_scope_sheet.dart';
 import '../features/links/group_class_screen.dart';
 import '../features/links/invite_screen.dart';
+import '../features/links/link_models.dart' show LinkPrefill;
 import '../features/links/new_lesson_screen.dart';
 import '../features/payments/bank_account_screen.dart';
 import '../features/payments/wallet_screen.dart';
@@ -342,10 +343,22 @@ abstract final class Routes {
   static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
 
   /// New lesson with one of the coach's students already chosen, from the
-  /// Students tab.
-  static String lessonLinkFor(String learnerId, String payerId) =>
-      '$lessonLink?tab=${HcTabBar.studentsIndex}'
-      '&learner=$learnerId&payer=$payerId';
+  /// Students tab, or from [tab] with [prefill]: a lesson that stays
+  /// cancelled after a holiday change, to send again.
+  static String lessonLinkFor(
+    String learnerId,
+    String payerId, {
+    int tab = HcTabBar.studentsIndex,
+    LinkPrefill? prefill,
+  }) => Uri(
+    path: lessonLink,
+    queryParameters: {
+      'tab': '$tab',
+      'learner': learnerId,
+      'payer': payerId,
+      ...?prefill?.toQuery(),
+    },
+  ).toString();
   static String inviteFrom(int tab) => '$invite?tab=$tab';
 
   /// The screen behind each coach tab: Home, Schedule, Students, Messages,
@@ -809,6 +822,7 @@ GoRouter buildRouter({
           tabIndex: _tabParam(state),
           learnerId: state.uri.queryParameters['learner'],
           payerId: state.uri.queryParameters['payer'],
+          prefill: LinkPrefill.fromQuery(state.uri.queryParameters),
         ),
       ),
       GoRoute(

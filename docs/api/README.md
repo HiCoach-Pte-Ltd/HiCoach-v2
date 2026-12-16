@@ -1143,7 +1143,7 @@ Errors: `404 not_found` (not the signed-in coach's holiday, or no holiday), `409
 | `warning` | For new dates longer than one month, as the holiday preview's; else `null` |
 | `back` | Lesson cards (status `confirmed`) of the series weeks that come back, earliest first; `id` is `null` for a week whose lesson is not made yet |
 | `back_line` | "2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec." (first names unless two learners share one), or `null` |
-| `staying` | Lesson cards of the lessons in the days removed that stay cancelled |
+| `staying` | Lesson cards of the lessons in the days removed that stay cancelled, each with `link`: what the app's "Send lesson link" fills in, `{learner_id, payer_id, sport_id, place_id, location_detail}` (`place_id` and `location_detail` may be `null`), or `null` for a lesson with no payer yet |
 | `staying_line` | "1 lesson stays cancelled: Marcus, Sat 19 Dec.", or `null` |
 | `cancelled` | For days added: the lessons and weeks they cancel or skip, each as the holiday preview's `lessons` entries; `[]` when removing |
 | `classes` | For days added: the group classes they cancel, each as the holiday preview's `classes` entries; `[]` when removing |

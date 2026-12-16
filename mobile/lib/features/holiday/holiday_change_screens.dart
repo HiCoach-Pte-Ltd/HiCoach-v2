@@ -14,6 +14,7 @@ import '../../core/models/lesson_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/tab_bar.dart' show HcTabBar;
 import '../schedule/week_view.dart' show dayRange, sgDay;
 import 'date_range_grid.dart';
 import 'holiday_change.dart';
@@ -489,10 +490,7 @@ List<Widget> _doneLessons(HolidayChange change, HolidayChangeDone done) {
     if (change.staying.isNotEmpty)
       _DoneGroup(
         label: 'Stays cancelled',
-        rows: [
-          for (final l in change.staying)
-            _DoneRow(kind: _Kind.off, title: l.learnerName, sub: _when(l)),
-        ],
+        rows: [for (final s in change.staying) _StayingRow(lesson: s)],
       ),
     if (change.cancelled.isNotEmpty)
       _DoneGroup(
@@ -628,6 +626,63 @@ class _DoneGroup extends StatelessWidget {
       HcList(children: rows),
     ],
   );
+}
+
+/// A lesson that stays cancelled, with "Send lesson link" under it (spec,
+/// "Removing a coach holiday", 7 Dec 2026): New lesson opens for the same
+/// student, with the lesson's sport, place, time and length to start from.
+/// Nothing is sent until the coach sends it there. No button for a lesson
+/// the API gives no link for.
+class _StayingRow extends StatelessWidget {
+  const _StayingRow({required this.lesson});
+
+  final StayingLesson lesson;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = lesson.card;
+    final link = lesson.link;
+    final row = _DoneRow(
+      kind: _Kind.off,
+      title: card.learnerName,
+      sub: _when(card),
+    );
+    if (link == null) return row;
+    final first = card.learnerName.trim().split(' ').first;
+    final day = SgFormat.day(SgFormat.toSingapore(card.startsAt));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Padding(
+          // Under the name, past the 40px icon square and its gap.
+          padding: const EdgeInsets.fromLTRB(
+            HiCoachShape.space16 + 40 + HiCoachShape.space12,
+            0,
+            HiCoachShape.space16,
+            HiCoachShape.space12,
+          ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              onPressed: () => context.push(
+                Routes.lessonLinkFor(
+                  link.learnerId,
+                  link.payerId,
+                  tab: HcTabBar.scheduleIndex,
+                  prefill: link.prefill,
+                ),
+              ),
+              child: Semantics(
+                label: 'Send $first a lesson link for $day',
+                child: const ExcludeSemantics(child: Text('Send lesson link')),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// What a done row is about: a lesson back on, one cancelled, a line of the

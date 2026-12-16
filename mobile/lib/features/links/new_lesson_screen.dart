@@ -57,6 +57,7 @@ class NewLessonScreen extends ConsumerStatefulWidget {
     this.chatId,
     this.learnerId,
     this.payerId,
+    this.prefill,
   });
 
   /// The tab to go back to.
@@ -70,13 +71,21 @@ class NewLessonScreen extends ConsumerStatefulWidget {
   final String? learnerId;
   final String? payerId;
 
+  /// The sport, place, time and length to start from, for a lesson sent
+  /// again (a holiday change's "Stays cancelled").
+  final LinkPrefill? prefill;
+
   @override
   ConsumerState<NewLessonScreen> createState() => _NewLessonScreenState();
 }
 
 class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   final _query = TextEditingController();
-  final _place = PlaceFieldController();
+  late final _place = PlaceFieldController(
+    name: widget.prefill?.placeName ?? '',
+    placeId: widget.prefill?.placeId,
+    detail: widget.prefill?.placeDetail ?? '',
+  );
   final _title = TextEditingController();
   final _note = TextEditingController();
   final _private = TextEditingController();
@@ -139,7 +148,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   @override
   void initState() {
     super.initState();
-    _date = sgDay(ref.read(clockProvider)()).add(const Duration(days: 1));
+    final now = ref.read(clockProvider)();
+    _date = sgDay(now).add(const Duration(days: 1));
+    _fromPrefill(now);
     _startAtNextFree();
     final chatId = widget.chatId;
     final learnerId = widget.learnerId;
@@ -164,6 +175,25 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       (_, next) => _sportsRead(next),
       fireImmediately: true,
     );
+  }
+
+  /// Starts from [NewLessonScreen.prefill]: its sport, its length when the
+  /// form offers it, and its time when that is still ahead and one the form
+  /// offers. Otherwise the next free time stands, for the coach to pick.
+  void _fromPrefill(DateTime now) {
+    final prefill = widget.prefill;
+    if (prefill == null) return;
+    _sportId = prefill.sportId;
+    final minutes = prefill.minutes;
+    if (minutes != null && linkLengths.contains(minutes)) _length = minutes;
+    final at = prefill.startsAt;
+    if (at == null || !at.isAfter(now)) return;
+    final sg = SgFormat.toSingapore(at);
+    final start = sg.hour * 60 + sg.minute;
+    if (!linkStartMinutes.contains(start)) return;
+    _date = DateTime.utc(sg.year, sg.month, sg.day);
+    _start = start;
+    _timePicked = true;
   }
 
   /// The first check waits for the sports, since it needs to say which. When

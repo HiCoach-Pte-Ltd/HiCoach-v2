@@ -43,7 +43,7 @@ List<LessonCard> parseExample(String name, Object? json) {
       final change = HolidayChange.fromJson(body);
       return [
         ...change.back,
-        ...change.staying,
+        for (final s in change.staying) s.card,
         for (final l in change.cancelled) l.card,
       ];
     case 'coach_schedule':

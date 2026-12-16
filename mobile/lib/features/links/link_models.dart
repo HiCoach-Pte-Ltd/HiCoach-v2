@@ -50,6 +50,52 @@ class StudentOption {
       jsonList(j, 'students', StudentOption.fromJson);
 }
 
+/// What New lesson starts with besides the student, when it is opened for
+/// a lesson that was cancelled (a holiday change's "Stays cancelled"): its
+/// sport, place, time and length. The coach can change any of it. It goes
+/// in the address, so New lesson opens the same way after a reload.
+class LinkPrefill {
+  const LinkPrefill({
+    this.sportId,
+    this.placeId,
+    this.placeName,
+    this.placeDetail,
+    this.startsAt,
+    this.minutes,
+  });
+
+  final String? sportId;
+
+  /// The saved place; null for a place that was only typed.
+  final String? placeId;
+  final String? placeName;
+  final String? placeDetail;
+  final DateTime? startsAt;
+  final int? minutes;
+
+  Map<String, String> toQuery() => {
+    'sport': ?sportId,
+    'place': ?placeId,
+    'place_name': ?placeName,
+    'detail': ?placeDetail,
+    if (startsAt != null) 'starts_at': startsAt!.toUtc().toIso8601String(),
+    if (minutes != null) 'minutes': '$minutes',
+  };
+
+  /// Null when the address carries none of it.
+  static LinkPrefill? fromQuery(Map<String, String> q) {
+    final prefill = LinkPrefill(
+      sportId: q['sport'],
+      placeId: q['place'],
+      placeName: q['place_name'],
+      placeDetail: q['detail'],
+      startsAt: DateTime.tryParse(q['starts_at'] ?? ''),
+      minutes: int.tryParse(q['minutes'] ?? ''),
+    );
+    return prefill.toQuery().isEmpty ? null : prefill;
+  }
+}
+
 /// What `GET /api/v1/coach/lesson_links/check` says about a time.
 class LinkCheck {
   const LinkCheck({

@@ -165,7 +165,7 @@ module Holidays
           warning: removing? ? nil : Coach::HolidayLines.long_warning(*@new_dates),
           back: @back.map { back_card(_1) },
           back_line: Coach::HolidayLines.back(@back.map { [ _1.series.learner.name, _1.starts_at ] }),
-          staying: @staying.map { Coach::LessonCard.call(_1) },
+          staying: @staying.map { staying_card(_1) },
           staying_line: Coach::HolidayLines.staying(@staying.map { [ _1.learner.name, _1.starts_at ] }),
           cancelled: added.flat_map { _1[:lessons] },
           classes: added.flat_map { _1[:classes] },
@@ -174,6 +174,14 @@ module Holidays
           what_happens: what_happens,
           done: nil }
       end
+    end
+
+    # A lesson that stays cancelled, with what the app's "Send lesson link" fills in for it (spec,
+    # "Removing a coach holiday", 7 Dec 2026): `link` is nil for a lesson nobody claimed (no payer).
+    def staying_card(lesson)
+      link = lesson.payer_id && { learner_id: lesson.learner_id, payer_id: lesson.payer_id, sport_id: lesson.sport_id,
+                                  place_id: lesson.place_id, location_detail: lesson.location_detail }
+      Coach::LessonCard.call(lesson).merge(link: link)
     end
 
     # A week that comes back, as the lesson it will be.

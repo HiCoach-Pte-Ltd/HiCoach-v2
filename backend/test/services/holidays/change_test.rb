@@ -63,6 +63,23 @@ module Holidays
       assert_includes result[:what_happens], Coach::HolidayLines::NOTICE_STAYS
     end
 
+    test "each lesson that stays cancelled carries who and where, for the app's Send lesson link" do
+      holiday = set("2026-12-12", "2026-12-14")
+      alex = lessons(:alex_next_sunday)
+      result = change(holiday, now: t("2026-12-12 09:00")).call
+      card = result[:staying].find { _1[:id] == alex.id }
+      assert_equal({ learner_id: alex.learner_id, payer_id: alex.payer_id, sport_id: alex.sport_id,
+                     place_id: alex.place_id, location_detail: alex.location_detail }, card[:link])
+      assert alex.payer_id, "the fixture has a payer, so the link is there"
+    end
+
+    test "a lesson that stays cancelled with no payer yet has no link" do
+      holiday = set("2026-12-12", "2026-12-14")
+      lessons(:alex_next_sunday).update_columns(payer_id: nil)
+      result = change(holiday, now: t("2026-12-12 09:00")).preview
+      assert_nil result[:staying].find { _1[:id] == lessons(:alex_next_sunday).id }[:link]
+    end
+
     test "a holiday that has started ends the day before, and today is free again" do
       holiday = set("2026-12-12", "2026-12-14")
       result = change(holiday, now: t("2026-12-13 09:00")).call
