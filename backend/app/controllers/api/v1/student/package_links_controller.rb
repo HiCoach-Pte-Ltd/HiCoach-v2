@@ -22,11 +22,12 @@ module Api
 
         # POST /api/v1/student/package_links/:code/buy {auto_renew}: as hicoach.app's Pay button, "Renew automatically"
         # checked unless auto_renew is false. Sent again by the login that bought it (a double tap, or an answer lost),
-        # it answers as the first time did: nothing more is held or taken. Two at once wait for each other.
+        # it answers as the first time did: nothing more is held or taken. Two at once wait for each other (the service).
         def buy
-          one_at_a_time { ::Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?).call }
+          ::Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?).call
           bought
         rescue ::Requests::Refused => e
+          # Bought meanwhile through the bank's form on hicoach.app: hers, so not a refusal.
           fresh_page.state == :bought ? bought : refused(e)
         end
 
@@ -51,19 +52,6 @@ module Api
         end
 
         def auto_renew? = ActiveModel::Type::Boolean.new.cast(params.fetch(:auto_renew, true)) != false
-
-        # One buy of a link at a time, across requests: the second waits, then finds it bought. A lock for the
-        # connection's session, not a transaction, so what the service saves along the way stays saved. The link is
-        # read again once the lock is had: the one read before it may have been bought meanwhile.
-        def one_at_a_time
-          key = [ "package_link:#{@link.id}" ]
-          connection = ActiveRecord::Base.connection
-          connection.exec_query("SELECT 1 FROM pg_advisory_lock(#{CoachLock::KEY_SQL})", "PackageLinkLock", key)
-          @link.reload
-          yield
-        ensure
-          connection&.exec_query("SELECT pg_advisory_unlock(#{CoachLock::KEY_SQL})", "PackageLinkLock", key)
-        end
 
         # The service's own sentence. A card to add or a lesson to pay for first is on hicoach.app's card page, and the
         # bank's approval on the link's page there with its form open, until the app has them; each comes back to the link.

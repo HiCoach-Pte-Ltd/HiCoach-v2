@@ -70,7 +70,7 @@ class StudentPackageLinkBuyLocksTest < ActionDispatch::IntegrationTest
       assert_equal [ 1, [] ], [ asked, fake.held ]
       assert_equal 600, CreditBatch.where(payer_id: @user.id).sole.minutes
       # Both let the link go, the second after its refusal too: their connections, back in the pool, hold no lock.
-      assert_equal 0, ActiveRecord::Base.connection.select_value("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory'")
+      assert_equal 0, advisory_locks
     end
   end
 end

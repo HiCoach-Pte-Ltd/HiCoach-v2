@@ -59,8 +59,10 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
       assert_includes response.body, %(href="/#{coach.slug}")
 
+      # Sent again (a second click): the page she bought it on, with nothing refused.
       post "#{path}/buy"
-      assert_equal Copy.refusal("package_link_closed"), flash[:buy_error]
+      assert_redirected_to path
+      assert_nil flash[:buy_error]
     end
 
     purchase = purchases.sole
@@ -378,6 +380,43 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_equal Copy.refusal("package_link_closed"), flash[:buy_error]
     end
     assert_empty credit
+  end
+
+  # The app sends Lisa to ?approve=1 when her bank wants to approve the payment (the API's web_url).
+  test "?approve=1 opens the bank's form only for the account the link is for, and nothing is paid without it" do
+    with_payments do |fake|
+      at_sample_time do
+        form = "#{path}?approve=1&auto_renew=1"
+        get form
+        assert_select "#pay-start", count: 0
+        post "#{path}/setup", as: :json
+        assert_response :forbidden
+
+        [ users(:marcus), coach.user ].each do |user|
+          sign_in(user)
+          get form
+          assert_select "#pay-start", count: 0
+          post "#{path}/setup", as: :json
+          assert_response :unprocessable_entity
+          delete "/auth"
+        end
+
+        # Lisa while she owes for a lesson: what she owes comes first, as without the address.
+        sign_in
+        owed = UnpaidCharge.stub(:owing_by?, true) do
+          get form
+          assert_select "#pay-start", count: 0
+          post "#{path}/setup", as: :json
+          response.status
+        end
+        assert_equal 422, owed
+
+        get form
+        assert_select "#pay-start[data-auto-renew='1']", text: "Approve with your bank"
+      end
+      assert_empty purchases
+      assert_empty fake.held
+    end
   end
 
   test "the coach sees what their student sees, and can't buy their own package" do

@@ -48,9 +48,22 @@ module OwnConnections
     )
   end
 
+  # How many advisory locks are held or waited for in this database (other test workers have their own).
+  def advisory_locks
+    ActiveRecord::Base.connection.select_value(
+      "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' " \
+      "AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
+    )
+  end
+
   # Whatever happened, no thread is left holding a coach's lock for the tests that follow.
+  # A thread that died of something else (a failing test's) doesn't stop the test clearing up.
   def finish_threads
     @gates&.each(&:close)
-    @threads&.each { _1.join(15) || _1.kill }
+    @threads&.each do |thread|
+      thread.join(15) || thread.kill
+    rescue StandardError
+      nil
+    end
   end
 end

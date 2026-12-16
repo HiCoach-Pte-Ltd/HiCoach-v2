@@ -145,7 +145,7 @@
         <p class="web-money" id="auto-renew-hint"><%= @page.auto_renew_hint %></p>
         <p class="web-money"><%= @page.payment_line %></p>
         <% if @page.pays? %>
-          <p class="web-hint web-pay-card"><%= @page.paying_with %> ·<a href="<%= @page.card_page %>">Change</a></p>
+          <p class="web-hint web-pay-card"><%= @page.paying_with %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
         <button type="submit" class="web-button"><%= @page.buy_button %></button>
       <% end %>
