@@ -681,9 +681,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         Semantics(
           header: true,
           child: Text(
-            widget.chatId == null
-                ? 'Send a lesson link'
-                : 'Send a lesson in the chat',
+            offer?.heading ??
+                (widget.chatId == null
+                    ? 'Send a lesson link'
+                    : 'Send a lesson in the chat'),
             style: HiCoachText.title1.copyWith(color: c.ink),
           ),
         ),
@@ -1060,7 +1061,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         Text(
           _chosen == null
               ? 'The student sees the price before they confirm.'
-              : '$_who sees the price before confirming.',
+              : check.confirm?.priceNote ??
+                    '$_who sees the price before confirming.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (check.refusal != null)

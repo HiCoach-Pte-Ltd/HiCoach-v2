@@ -110,6 +110,17 @@ module Lessons
       assert_equal "Lisa has no tennis credit with you, which doesn't cover this lesson. Send it as a lesson link.", refusal.message
     end
 
+    test "credit the balance counted but the lesson couldn't reserve in full leaves nothing behind" do
+      credit(30)
+      counted = Credits::Balance.new(minutes: 120, expires_on: Date.new(2030, 1, 1), expiring_minutes: 120)
+      Credits.stub(:balance, counted) do
+        assert_no_difference([ "Lesson.count", "CreditUse.count", "Notification.count" ]) do
+          assert_equal "confirm_credit", refusal.code
+        end
+      end
+      assert_equal 30, left
+    end
+
     test "only credit with this coach in this sport, not yet expired, counts" do
       credit(120, expires_on: Date.new(2026, 12, 11))
       CreditBatch.create!(payer: lisa, coach_profile: coach_profiles(:mei), sport: tennis, source: "package", minutes: 120,
@@ -222,12 +233,23 @@ module Lessons
       credit(60)
       lesson = book(starts_at: "2026-12-13T09:00:00+08:00")
 
+      give_card(lisa)
+
       at = t("2026-12-13 08:50")
-      travel_to(at) { CancelByStudent.new(lisa, lesson, scope: "this_lesson", now: at).call }
+      with_payments do |fake|
+        travel_to(at) do
+          CancelByStudent.new(lisa, lesson, scope: "this_lesson", now: at).call
+          2.times { CardChargesJob.perform_now }
+        end
+        assert_empty fake.held
+        assert_empty fake.captured
+      end
 
       assert_equal [ "cancelled", true, true ], [ lesson.reload.status, lesson.cancellation.inside_window, lesson.cancellation.charged? ]
       assert_equal [ [ 60, "used" ] ], lesson.credit_uses.pluck(:minutes, :status)
       assert_equal 0, left
+      assert_empty lesson.card_payments
+      assert_nil lesson.unpaid_charge
     end
 
     test "after the 24 hours but before the coach's window closes it is still free" do
@@ -291,6 +313,9 @@ module Lessons
                      line: "Has Lisa already agreed to this lesson? Book it as confirmed and Lisa doesn't need to accept. " \
                            "It is paid with 1 h of Lisa's tennis credit.",
                      question: "Book this lesson as confirmed?",
+                     heading: "Send a lesson or book it as confirmed",
+                     price_note: "If you send it, Lisa sees the price before confirming. " \
+                                 "If you book it as confirmed, it is paid with 1 h of Lisa's tennis credit.",
                      lines: [ "Only do this if Lisa has agreed to it. Lisa isn't asked to accept.",
                               "It is paid with 1 h of Lisa's tennis credit. No card is charged.",
                               "Lisa is told now and can cancel free for 24 hours. After that, your usual cancellation rules apply." ] },

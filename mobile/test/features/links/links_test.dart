@@ -458,6 +458,11 @@ void main() {
           'Lisa is told now and can cancel free for 24 hours. After that, '
               'your usual cancellation rules apply.',
         ],
+        'heading': 'Send a lesson or book it as confirmed',
+        'price_note':
+            'If you send it, Lisa sees the price before confirming. If you '
+            "book it as confirmed, it is paid with 1 h of Lisa's tennis "
+            'credit.',
       };
       const notice =
           "Chloe's lesson on Sun 13 Dec, 9:00 am is booked. Lisa has been "
@@ -501,6 +506,14 @@ void main() {
         expect(check.queryParameters['student[learner_id]'], 'l1');
         expect(check.queryParameters['student[payer_id]'], 'p1');
         expect(find.text(offerJson['line']! as String), findsOneWidget);
+        // The heading and the price note speak of both ways, in the API's words.
+        expect(find.text(offerJson['heading']! as String), findsOneWidget);
+        expect(find.text('Send a lesson link'), findsNothing);
+        expect(find.text(offerJson['price_note']! as String), findsOneWidget);
+        expect(
+          find.text('Lisa sees the price before confirming.'),
+          findsNothing,
+        );
 
         // The place is still asked for, and nothing is sent without it.
         await tapText(t, 'Book as confirmed');
@@ -554,6 +567,12 @@ void main() {
         expect(find.text(why), findsOneWidget);
         expect(find.text('Book as confirmed'), findsNothing);
         expect(enabled(t, 'Send lesson link'), isTrue);
+        // Not offered: the form speaks of the lesson link only.
+        expect(find.text('Send a lesson link'), findsOneWidget);
+        expect(
+          find.text('Lisa sees the price before confirming.'),
+          findsOneWidget,
+        );
 
         await tapText(t, 'Change');
         expect(find.text(why), findsNothing);
@@ -576,7 +595,7 @@ void main() {
         await t.tap(find.widgetWithText(FilledButton, 'Book as confirmed'));
         await t.pumpAndSettle();
         expect(find.text('test message for confirm_credit'), findsOneWidget);
-        expect(find.text('Send a lesson link'), findsOneWidget);
+        expect(find.text(offerJson['heading']! as String), findsOneWidget);
       });
     });
 

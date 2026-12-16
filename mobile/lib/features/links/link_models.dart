@@ -107,6 +107,8 @@ class ConfirmOffer {
     this.button,
     this.question,
     this.lines = const [],
+    this.heading,
+    this.priceNote,
   });
 
   /// False: [line] says why it goes out as a lesson link instead.
@@ -119,6 +121,11 @@ class ConfirmOffer {
   final String? question;
   final List<String> lines;
 
+  /// The form's heading and the note under its price, which then speak of
+  /// sending it and of booking it as confirmed. Sent only when [allowed].
+  final String? heading;
+  final String? priceNote;
+
   factory ConfirmOffer.fromJson(Map<String, dynamic> j) {
     final allowed = jsonBool(j, 'allowed');
     return ConfirmOffer(
@@ -127,6 +134,8 @@ class ConfirmOffer {
       button: allowed ? jsonString(j, 'button') : null,
       question: allowed ? jsonString(j, 'question') : null,
       lines: allowed ? jsonStrings(j, 'lines') : const [],
+      heading: allowed ? jsonString(j, 'heading') : null,
+      priceNote: allowed ? jsonString(j, 'price_note') : null,
     );
   }
 }

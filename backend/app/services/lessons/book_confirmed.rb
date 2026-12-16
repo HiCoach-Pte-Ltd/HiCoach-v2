@@ -59,8 +59,9 @@ module Lessons
     # What New lesson shows about booking it as confirmed, with the time's check (LessonLinks::Check):
     # nil when there is nothing to say (no student of the coach's picked, an account switched off, a
     # time that can't be had, or a student with no credit in the sport). Otherwise { allowed: true,
-    # button:, line:, question:, lines: } with the words of the button and the sheet that asks first,
-    # or { allowed: false, line: } with why it goes out as a lesson link.
+    # button:, line:, question:, lines:, heading:, price_note: } with the words of the button, the sheet
+    # that asks first, and the form's heading and price note, which then speak of both ways; or
+    # { allowed: false, line: } with why it goes out as a lesson link.
     def self.offer(coach, params, now:)
       given = params[:student] || {}
       pair = coach.coach_students.includes(:learner, :payer).find_by(learner_id: given[:learner_id].to_s, payer_id: given[:payer_id].to_s)
@@ -82,6 +83,8 @@ module Lessons
       { allowed: true, button: BUTTON,
         line: "Has #{name} already agreed to this lesson? Book it as confirmed and #{name} doesn't need to accept. It is paid with #{paid}.",
         question: "Book this lesson as confirmed?",
+        heading: "Send a lesson or book it as confirmed",
+        price_note: "If you send it, #{name} sees the price before confirming. If you book it as confirmed, it is paid with #{paid}.",
         lines: [ "Only do this if #{name} has agreed to it. #{name} isn't asked to accept.",
                  "It is paid with #{paid}. No card is charged.",
                  "#{name} is told now and can cancel free for #{FREE_FOR.in_hours.to_i} hours. After that, your usual cancellation rules apply." ] }
