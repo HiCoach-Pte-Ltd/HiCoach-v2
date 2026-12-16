@@ -105,6 +105,9 @@ Smaller, found while building:
 - The admin panel's top bar runs off the side of a phone-width screen (390px) on every admin page: the page
   becomes 1154px wide and the links past the edge are light on light. Staff use a computer, so it waits, but the
   bar should wrap or become a menu. Found 14 Dec (slice 11, piece 5b).
+- The app's sheet for joining a group class lists every child to tick, even one who already has a place (Chloe).
+  Sending her again is safe (nobody is added twice), but the API's `join.who.children` should say who is in, so the
+  sheet can mark them. Found 16 Dec (the review of the app's join sheet).
 - When Lisa has booked Chloe into a weekly class, gives up one week, and Tom adds Chloe back for that week, Tom
   becomes the payer of the weekly membership and of every later week Lisa booked (`GroupClasses::TakePlaces`, on
   hicoach.app and in the app alike). Lisa's hold is let go and Tom's taken, so nothing is held twice, but Lisa is
