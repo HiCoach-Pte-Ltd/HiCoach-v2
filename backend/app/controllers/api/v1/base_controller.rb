@@ -3,6 +3,7 @@ module Api
     # Base for every API controller: JWT sign-in check and the one error shape,
     # {"error": {"code": "...", "message": "..."}}.
     class BaseController < ActionController::API
+      include TextParams
       rescue_from ActionController::ParameterMissing do
         render_error :bad_request, "bad_request", "A required parameter is missing."
       end
