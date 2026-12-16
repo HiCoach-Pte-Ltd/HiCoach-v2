@@ -191,6 +191,20 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(value="2026-12-13T09:00:00+08:00")
   end
 
+  test "a note or place with a NUL character is kept without it, and a note that isn't text is no note" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id,
+                                     location_name: "Condo\u0000 court", note: "Serve\u0000 practice" }
+      lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+      assert_equal [ "Serve practice", "Condo court" ], [ lesson.student_note_for_coach, lesson.location_name ]
+      lesson.destroy!
+
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id, note: [ "a" ] }
+      assert_nil Lesson.find_by!(payer: lisa, status: "waiting_for_coach").student_note_for_coach
+    end
+  end
+
   test "Lisa asks for one lesson for Chloe and lands on its page" do
     at_sample_time do
       sign_in_as_lisa
@@ -639,6 +653,13 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
           post "#{PAGE}/place", params: { ticket: "made-up" }, as: :json
           assert_response :unprocessable_entity
           assert_equal "place_pick", response.parsed_body.dig("error", "code")
+
+          post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], location_detail: "Court 3" }
+          assert_redirected_to(/#{PAGE}/)
+          follow_redirect!
+          assert_includes response.body, "Add the place first, then the court or meeting point."
+          assert_select "details.web-pick[open] input[name=location_detail][value=?]", "Court 3"
+          assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
 
           post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id, location_name: "Kallang Tennis Centre",
                                          place_ticket: ticket, place_charge_cents: "3000", place_session: "typing-1", location_detail: "Court 3" }

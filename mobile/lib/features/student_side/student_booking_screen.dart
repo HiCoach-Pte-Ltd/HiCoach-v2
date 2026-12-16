@@ -31,6 +31,7 @@ import 'student_providers.dart';
 
 const _placeRefusals = {
   'place_pick',
+  'detail_needs_place',
   'place_not_found',
   'places_unavailable',
   'link_distance_unmeasured',

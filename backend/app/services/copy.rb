@@ -19,6 +19,7 @@ module Copy
     "too_late" => "The time to answer that request has passed.",
     "not_skippable" => "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the series isn't running.",
     "not_found" => "That lesson isn't in your schedule.",
+    "group_class_not_found" => "That class isn't in your schedule.",
     "request_not_found" => "That request isn't yours to answer.",
     "series_not_found" => "That series isn't in your schedule.",
     "not_reschedulable" => "That lesson can't be rescheduled: it has started, or it isn't confirmed.",
@@ -194,6 +195,7 @@ module Copy
     "media_missing" => "The upload didn't arrive. Try again.",
     "media_unavailable" => "Uploads aren't working right now. Try again soon.",
     "places_unavailable" => "Place search isn't working right now. Type the place instead.",
+    "detail_needs_place" => "Add the place first, then the court or meeting point.",
     "place_pick" => "Pick the place from the suggestions.",
     "distance_unmeasured" => "The distance to the new place couldn't be measured just now, so its distance charge isn't known. Try again in a minute.",
     "travel_unavailable" => "Google Maps isn't answering right now. Try again in a minute. This didn't use up your look for the month.",
@@ -220,6 +222,8 @@ module Copy
     "package_link_closed" => "This package can't be bought through this link any more.",
     "package_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card before you buy a package.",
     "package_card_needed" => "Add a card before you buy.",
+    "renew_card_needed" => "Add a card to turn it on.",
+    "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_needs_approval" => "Your bank wants to approve this payment with you."
   }.freeze

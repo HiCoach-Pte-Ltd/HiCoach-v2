@@ -191,6 +191,37 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ older.id, "/my/home", "student" ], list["notifications"].sole.values_at("id", "address", "side")
   end
 
+  test "a notice still says the time it was sent about after the lesson or class moves" do
+    asked = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 09:00"), ends_at: t("2026-12-16 10:00"))
+    booked = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    clinic = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(
+      starts_at: "2026-12-18T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+      min_students: 2, title: "Beginners' clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ]
+    ), now: now).call
+    travel_to(now - 1.hour) do
+      Notify.record(user: daniel, kind: "booking_requested", lesson: asked)
+      Notify.record(user: lisa, kind: "booking_accepted", lesson: booked)
+      Notify.record(user: lisa, kind: "booking_accepted", lesson: booked, data: { group_class_id: clinic.id })
+    end
+
+    asked.update!(starts_at: t("2026-12-17 17:00"), ends_at: t("2026-12-17 18:00"))
+    booked.update!(starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+    clinic.update!(starts_at: t("2026-12-18 18:00"), ends_at: t("2026-12-18 19:00"))
+
+    assert_equal [ "Chloe asked for a lesson on Wed 16 Dec, 9:00 am." ], list["notifications"].pluck("body")
+    assert_equal [ "Daniel accepted Chloe's lesson on Sat 19 Dec, 9:00 am.", "Daniel accepted Chloe's class on Fri 18 Dec, 8:00 am." ].sort,
+                 list(as: :lisa)["notifications"].pluck("body").sort
+  end
+
+  test "a notice recorded before words were kept is worded from the lesson as it is now" do
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    Notification.create!(user: lisa, kind: "booking_accepted", lesson: lesson, side: "student", created_at: now - 1.hour)
+    lesson.update!(starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+
+    assert_equal "Daniel accepted Chloe's lesson on Sun 20 Dec, 10:00 am.", list(as: :lisa)["notifications"].sole["body"]
+  end
+
   test "a lesson cancelled because an account was switched off is listed, though never pushed, without saying whose account" do
     lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
     data = { starts_at: lesson.starts_at.iso8601, weekly: false, learner_name: "Chloe", coach_name: "Daniel Reyes", lessons: [] }

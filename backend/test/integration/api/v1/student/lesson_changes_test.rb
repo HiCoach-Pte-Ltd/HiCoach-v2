@@ -141,6 +141,20 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_refused :conflict, "not_cancellable"
   end
 
+  test "a note with a NUL character is kept without it, and a note that isn't text is no note, on cancelling and moving" do
+    send_it(dec_19, "move", params: { scope: "this_lesson", times: [ "2026-12-13T09:00:00+08:00" ], note: "Before\u0000 school" })
+    assert_response :ok
+    assert_equal "Before school", RescheduleRequest.find_by!(lesson: dec_19).student_note_for_coach
+
+    send_it(lesson = lessons(:chloe_today), "move", params: { scope: "this_lesson", times: [ "2026-12-13T09:00:00+08:00" ], note: [ "a", "b" ] })
+    assert_response :ok
+    assert_nil RescheduleRequest.find_by!(lesson: lesson).student_note_for_coach
+
+    send_it(dec_19, "cancel", params: { scope: "this_lesson", note: { "a" => "b" } })
+    assert_response :ok
+    assert_nil Cancellation.find_by!(lesson: dec_19).note
+  end
+
   test "cancelling with a scope that isn't one is refused" do
     send_it(dec_19, "cancel", params: { scope: "every_tuesday" })
     assert_refused :unprocessable_entity, "invalid_scope"

@@ -147,7 +147,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
             Padding(
               padding: const EdgeInsets.only(top: HiCoachShape.space40),
               child: Center(
-                child: CircularProgressIndicator(color: c.emerald500),
+                child: CircularProgressIndicator(color: c.emerald700),
               ),
             ),
         ],

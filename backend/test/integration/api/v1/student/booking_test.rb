@@ -125,6 +125,18 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_refused :conflict, "book_asked_already"
   end
 
+  test "a note or place with a NUL character is kept without it, and a note that isn't text is no note" do
+    send_it(times: [ SUNDAY ], learner_id: learners(:chloe).id, note: "Back\u0000hand", location_name: "Condo\u0000 court")
+    assert_response :ok
+    lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+    assert_equal [ "Backhand", "Condo court" ], [ lesson.student_note_for_coach, lesson.location_name ]
+    lesson.destroy!
+
+    send_it(times: [ SUNDAY ], learner_id: learners(:chloe).id, note: { "a" => 1 })
+    assert_response :ok
+    assert_nil Lesson.find_by!(payer: lisa, status: "waiting_for_coach").student_note_for_coach
+  end
+
   test "while payments are on, the same request sent twice holds the card once" do
     with_payments do |fake|
       give_card(lisa)
@@ -319,6 +331,11 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
         assert_match(/\ADaniel adds a S\$30 distance charge/, response.parsed_body["charge_line"])
         post "#{BOOKING}/place", params: { ticket: "made-up" }, headers: auth(:lisa), as: :json
         assert_refused :unprocessable_entity, "place_pick"
+
+        send_it({ times: [ SUNDAY ], location_detail: "Court 3" })
+        assert_refused :unprocessable_entity, "detail_needs_place"
+        assert_equal "Add the place first, then the court or meeting point.", response.parsed_body.dig("error", "message")
+        assert_nil Lesson.find_by(payer: lisa, created_via: "student_booking")
 
         params = { times: [ SUNDAY ], place_ticket: ticket, place_charge_cents: 3000, place_session: "typing-1", location_detail: "Court 3" }
         2.times { send_it(params) }

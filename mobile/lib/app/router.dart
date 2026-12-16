@@ -23,6 +23,7 @@ import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_disagreement_screen.dart';
 import '../features/student_side/student_move_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
+import '../features/student_side/student_packages_screen.dart';
 import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
@@ -158,6 +159,9 @@ abstract final class Routes {
   static String studentReview(String slug) => '/my/coaches/$slug/review';
   static String studentReviews(String slug) => '/my/coaches/$slug/reviews';
   static const studentMessages = '/my/messages';
+
+  /// "Your packages", from a coach's card on Home. Opened with `push`.
+  static const studentPackages = '/my/packages';
 
   /// The chat with a coach, by the coach's address, so it opens before there
   /// is a chat ("Message Daniel"). Opened with `push`, so Back returns to
@@ -364,9 +368,23 @@ abstract final class Routes {
 
   /// New lesson with one of the coach's students already chosen, from the
   /// Students tab.
-  static String lessonLinkFor(String learnerId, String payerId) =>
-      '$lessonLink?tab=${HcTabBar.studentsIndex}'
-      '&learner=$learnerId&payer=$payerId';
+  ///
+  /// [sportId], [minutes] (the length) and [date] with [start] (a Singapore
+  /// day, `YYYY-MM-DD`, and minutes into it) fill in the rest of the form,
+  /// as a lesson that stays cancelled after a holiday asks for.
+  static String lessonLinkFor(
+    String learnerId,
+    String payerId, {
+    int tab = HcTabBar.studentsIndex,
+    String? sportId,
+    int? minutes,
+    String? date,
+    int? start,
+  }) =>
+      '$lessonLink?tab=$tab&learner=$learnerId&payer=$payerId'
+      '${sportId == null ? '' : '&sport=$sportId'}'
+      '${minutes == null ? '' : '&minutes=$minutes'}'
+      '${date == null || start == null ? '' : '&date=$date&start=$start'}';
   static String inviteFrom(int tab) => '$invite?tab=$tab';
 
   /// The screen behind each coach tab: Home, Schedule, Students, Messages,
@@ -671,6 +689,10 @@ GoRouter buildRouter({
             StudentReviewsScreen(slug: state.pathParameters['slug']!),
       ),
       GoRoute(
+        path: Routes.studentPackages,
+        builder: (_, _) => const StudentPackagesScreen(),
+      ),
+      GoRoute(
         path: Routes.studentMessages,
         builder: (_, _) => const StudentMessagesScreen(),
       ),
@@ -854,6 +876,12 @@ GoRouter buildRouter({
           tabIndex: _tabParam(state),
           learnerId: state.uri.queryParameters['learner'],
           payerId: state.uri.queryParameters['payer'],
+          sportId: state.uri.queryParameters['sport'],
+          length: int.tryParse(state.uri.queryParameters['minutes'] ?? ''),
+          date: DateTime.tryParse(
+            '${state.uri.queryParameters['date']}T00:00:00Z',
+          ),
+          start: int.tryParse(state.uri.queryParameters['start'] ?? ''),
         ),
       ),
       GoRoute(

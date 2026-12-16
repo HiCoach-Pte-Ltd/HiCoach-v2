@@ -10,6 +10,8 @@ module Notify
     # notices reads it later, when that may be gone.
     notification.side = side_of(notification)
     notification.save!
+    # Before the push is queued, so the phone and the list of notices say the same.
+    ActiveRecord.after_all_transactions_commit { keep_words(notification) }
     Emails::Urgent.send_for(notification)
     Push.send_for(notification)
     notification
@@ -23,5 +25,16 @@ module Notify
     Rails.error.report(e, handled: true, context: { kind: notification.kind })
     nil
   end
-  private_class_method :side_of
+
+  # A notice says what was true when it was sent: its words are written once the change it tells of is
+  # saved for good (the lesson moved, the request made) and kept, so a later change to the lesson,
+  # class or price doesn't reword it. Words that fail, or a notice whose subject is already gone, keep
+  # nothing: it is then worded when read, as older rows are.
+  def self.keep_words(notification)
+    message = Push::Words.new(notification).message or return
+    notification.update_columns(title: message.title, body: message.body)
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, context: { notification_id: notification.id, kind: notification.kind })
+  end
+  private_class_method :side_of, :keep_words
 end

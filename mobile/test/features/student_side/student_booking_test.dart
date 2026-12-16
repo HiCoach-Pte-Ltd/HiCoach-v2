@@ -922,6 +922,23 @@ void main() {
       expect(find.text('test message for place_pick'), findsOneWidget);
     });
 
+    testPhone('a court typed before a place is refused at the place row', (
+      t,
+    ) async {
+      await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(422, 'detail_needs_place')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('Where?'), findsOneWidget);
+      expect(find.text('test message for detail_needs_place'), findsOneWidget);
+    });
+
     testPhone('no card: the message, and "Your card" opens in the app', (
       t,
     ) async {

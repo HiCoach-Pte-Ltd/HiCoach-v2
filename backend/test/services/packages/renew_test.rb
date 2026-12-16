@@ -165,6 +165,8 @@ module Packages
 
         assert_empty fake.captured
         assert_not first.reload.auto_renew
+        # It can't be turned on again ("Your packages" no longer lists it): it is bought again through the link.
+        assert_not Packages::Renew.switchable?(first, now: Time.current)
         assert_equal [ "failed", "insufficient_funds" ], first.renewal.attributes.values_at("status", "failure_code")
         declined = told("package_renewal_declined").sole
         assert_equal PackageLink.where(payer: sarah).order(:created_at).last.url, declined.data["link_url"]

@@ -86,7 +86,7 @@ class _WeekSheetState extends ConsumerState<_WeekSheet> {
               Padding(
                 padding: const EdgeInsets.all(HiCoachShape.space24),
                 child: Center(
-                  child: CircularProgressIndicator(color: c.emerald500),
+                  child: CircularProgressIndicator(color: c.emerald700),
                 ),
               ),
             TextButton(

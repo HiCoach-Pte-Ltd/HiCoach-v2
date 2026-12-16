@@ -126,7 +126,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                     Padding(
                       padding: const EdgeInsets.all(HiCoachShape.space24),
                       child: Center(
-                        child: CircularProgressIndicator(color: c.emerald500),
+                        child: CircularProgressIndicator(color: c.emerald700),
                       ),
                     )
                   else if (found.isEmpty)
@@ -216,7 +216,7 @@ class _ChatFromLessonScreenState extends ConsumerState<ChatFromLessonScreen> {
       body: SafeArea(
         child: Center(
           child: error == null
-              ? CircularProgressIndicator(color: c.emerald500)
+              ? CircularProgressIndicator(color: c.emerald700)
               : Padding(
                   padding: const EdgeInsets.all(HiCoachShape.margin),
                   child: Column(

@@ -181,7 +181,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
         title: 'New rate',
         children: [
           if (sports.isLoading)
-            Center(child: CircularProgressIndicator(color: c.emerald500))
+            Center(child: CircularProgressIndicator(color: c.emerald700))
           else
             Text(
               sports.hasError

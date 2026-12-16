@@ -11,6 +11,7 @@ import 'booking_models.dart';
 import 'card_models.dart';
 import 'find_coach_models.dart';
 import 'holiday_models.dart';
+import 'package_models.dart';
 import 'review_models.dart';
 import 'student_models.dart';
 
@@ -131,8 +132,27 @@ class LessonLinkController extends AsyncNotifier<LessonLinkPage> {
   /// Declines it and gives the API's notice. Sent twice, the API answers as
   /// the first time. Home and Lessons are read again. Throws the API's
   /// refusal; the link stays as it was.
-  Future<String> decline() async {
-    final json = await ref.read(apiClientProvider).post('$_path/decline');
+  Future<String> decline() => _answer('decline');
+
+  /// Accepts it with what `accept` asked for ([body]) and gives the API's
+  /// notice; the link then reads as booked, or as taken when the time went
+  /// meanwhile. As [decline] otherwise.
+  Future<String> accept(Map<String, Object> body) => _answer('accept', body);
+
+  /// Saves the place picked from the suggestions with the coach's distance
+  /// charge; the link reads again with its new price.
+  Future<void> place(String ticket, String session) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$_path/place', body: {'ticket': ticket, 'session': session});
+    final page = LessonLinkPage.fromJson(jsonMap(json, 'lesson_link'));
+    if (ref.mounted) state = AsyncData(page);
+  }
+
+  Future<String> _answer(String action, [Map<String, Object>? body]) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$_path/$action', body: body);
     final notice = jsonString(json, 'notice');
     final page = LessonLinkPage.fromJson(jsonMap(json, 'lesson_link'));
     if (!ref.mounted) return notice;
@@ -543,6 +563,34 @@ class ChildrenController extends AsyncNotifier<ChildrenScreen> {
     if (!ref.mounted) return notice;
     state = AsyncData(screen);
     ref.invalidate(studentAccountProvider);
+    return notice;
+  }
+}
+
+final studentPackagesProvider =
+    AsyncNotifierProvider.autoDispose<
+      StudentPackagesController,
+      StudentPackages
+    >(StudentPackagesController.new, retry: (_, _) => null);
+
+/// "Your packages". Switching a package's auto-renew answers with the API's
+/// notice and the whole screen, shown as it comes; Home is read again, as its
+/// coach card links here only while there is a switch. Throws the API's
+/// refusal, and the screen stays as it was.
+class StudentPackagesController extends AsyncNotifier<StudentPackages> {
+  @override
+  Future<StudentPackages> build() async => StudentPackages.fromJson(
+    await ref.watch(apiClientProvider).get('/api/v1/student/packages'),
+  );
+
+  /// Posts the package's `api_path`.
+  Future<String> send(String apiPath) async {
+    final json = await ref.read(apiClientProvider).post(apiPath);
+    final notice = jsonString(json, 'notice');
+    final screen = StudentPackages.fromJson(jsonMap(json, 'screen'));
+    if (!ref.mounted) return notice;
+    state = AsyncData(screen);
+    ref.invalidate(studentHomeProvider);
     return notice;
   }
 }

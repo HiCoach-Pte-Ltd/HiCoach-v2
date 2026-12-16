@@ -146,7 +146,7 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
                           : _failure == null
                           ? Center(
                               child: CircularProgressIndicator(
-                                color: c.emerald500,
+                                color: c.emerald700,
                               ),
                             )
                           : null,

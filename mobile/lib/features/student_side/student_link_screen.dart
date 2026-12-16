@@ -9,9 +9,13 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../links/link_form_widgets.dart' show LinkDropdown;
+import '../places/place_field.dart';
+import '../places/place_models.dart';
 import 'student_lesson_screen.dart'
     show StudentFact, StudentNote, StudentPageBand;
 import 'student_models.dart';
@@ -21,8 +25,9 @@ import 'student_providers.dart';
 /// A lesson, or a weekly lesson, the coach sent (design/student, Lesson-offer
 /// and Lesson-offer-weekly; spec, "A lesson the coach sends, 11 Dec 2026"),
 /// in every state the API gives, each in its own words. While this login may
-/// answer it: "Accept this lesson?" with Accept, which opens hicoach.app
-/// until accepting moves into the app, and Decline, which asks first.
+/// answer it: "Accept this lesson?" with what Accept asks for first (a new
+/// child's name and birth year, the place) and Accept, or what stops it for
+/// now with a button to hicoach.app; and Decline, which asks first.
 class StudentLinkScreen extends ConsumerStatefulWidget {
   const StudentLinkScreen({super.key, required this.code});
 
@@ -35,26 +40,117 @@ class StudentLinkScreen extends ConsumerStatefulWidget {
 class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
   /// The decline sheet is open, so a second tap doesn't open another.
   bool _asking = false;
-  String? _refusal;
+
+  /// Accept is on its way: the buttons are off until it lands, so a double
+  /// tap sends once.
+  bool _sending = false;
+
+  /// Why the last answer was refused, and the hicoach.app page that fixes
+  /// it (a card, the bank's approval) when there is one.
+  ({String message, String? webUrl})? _refusal;
+
+  final _name = TextEditingController();
+  int? _year;
+
+  /// The place, typed or picked, and its "Court or meeting point" line. Made
+  /// from the first answer, so a place picked before shows as picked.
+  PlaceFieldController? _place;
 
   AsyncNotifierProvider<LessonLinkController, LessonLinkPage> get _provider =>
       lessonLinkProvider(widget.code);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _place?.dispose();
+    super.dispose();
+  }
 
   void _open(String url) {
     final uri = Uri.tryParse(url);
     if (uri != null) ref.read(sharingProvider).open(uri);
   }
 
+  /// The inputs as the API first asks for them: the name it offers, and the
+  /// place picked so far.
+  PlaceFieldController _startForm(LinkAccept accept) {
+    final place = _place;
+    if (place != null) return place;
+    _name.text = accept.name?.value ?? '';
+    final picked = accept.place?.picked;
+    return _place = PlaceFieldController(
+      name: picked?.name ?? '',
+      placeId: picked == null ? null : 'picked',
+      address: picked?.address,
+    );
+  }
+
+  /// What `accept` asked for, as typed and picked. A place picked from the
+  /// search is on the link already; one typed is sent only while search is
+  /// off and nothing was picked.
+  Map<String, Object> _body(LinkAccept accept, PlaceFieldController place) {
+    final p = accept.place;
+    return {
+      if (accept.name != null) 'learner_name': _name.text.trim(),
+      if (accept.birthYear != null) 'birth_year': ?_year,
+      if (p != null && !p.search && p.picked == null && place.name.isNotEmpty)
+        'location_name': place.name,
+      if (p != null && place.detailText.isNotEmpty)
+        'location_detail': place.detailText,
+    };
+  }
+
   // shortcut: the page isn't read again on coming back from hicoach.app
-  // (pulling down reads it), until accepting moves into the app.
-  void _accept(LessonLinkPage link) {
-    setState(() => _refusal = null);
-    _open(link.webUrl);
+  // (pulling down reads it), until the card and the bank's approval are in
+  // the app (piece A5).
+  Future<void> _accept(LinkAccept accept, PlaceFieldController place) async {
+    if (_sending) return;
+    setState(() {
+      _sending = true;
+      _refusal = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final notice = await ref
+          .read(_provider.notifier)
+          .accept(_body(accept, place));
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notice)));
+      if (mounted) setState(() => _sending = false);
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 404) {
+        return leaveGoneLesson(context, e.message);
+      }
+      final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
+      // Closed or changed meanwhile: the page says how it stands now.
+      if (e is ApiError && e.status == 409 && webUrl == null) {
+        ref.invalidate(_provider);
+      }
+      setState(() {
+        _sending = false;
+        _refusal = (message: refusalMessage(e), webUrl: webUrl);
+      });
+    }
+  }
+
+  Future<String> _pickPlace(PlaceSuggestion suggestion, String session) async {
+    final ticket = suggestion.ticket;
+    if (ticket == null) {
+      throw const ApiError(
+        'unexpected_response',
+        'The server sent something the app does not understand.',
+        0,
+      );
+    }
+    await ref.read(_provider.notifier).place(ticket, session);
+    return ticket;
   }
 
   Future<void> _decline(LessonLinkPage link) async {
     final decline = link.decline;
-    if (_asking || decline == null) return;
+    if (_asking || _sending || decline == null) return;
     setState(() {
       _asking = true;
       _refusal = null;
@@ -66,7 +162,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
     if (!mounted) return;
     setState(() {
       _asking = false;
-      _refusal = refusal;
+      _refusal = refusal == null ? null : (message: refusal, webUrl: null);
     });
   }
 
@@ -90,16 +186,16 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
               ),
             ]
           : [
-              if (_refusal case final refusal?) StudentRefusal(refusal),
+              if (_refusal case final refusal?) ...[
+                StudentRefusal(refusal.message),
+                if (refusal.webUrl case final url?)
+                  FilledButton(
+                    onPressed: () => _open(url),
+                    child: const Text(openOnTheWebsite),
+                  ),
+              ],
               if (link.question case final question?)
-                _AskBox(
-                  question: question,
-                  lines: link.lines,
-                  acceptLabel: link.acceptLabel,
-                  declineLabel: link.decline?.button,
-                  onAccept: () => _accept(link),
-                  onDecline: () => _decline(link),
-                )
+                _askBox(link, question)
               else
                 for (final line in link.lines)
                   Text(
@@ -132,6 +228,126 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
             ],
     );
   }
+
+  /// The question, with the inputs Accept needs, or what stops it.
+  Widget _askBox(LessonLinkPage link, String question) {
+    final accept = link.accept;
+    final blocked = accept?.blocked;
+    final place = accept == null ? null : _startForm(accept);
+    final (String? label, VoidCallback? onAccept) = switch ((accept, blocked)) {
+      (_, (button: final button?, webUrl: final url?, line: _)) => (
+        button,
+        () => _open(url),
+      ),
+      (_, _?) => (null, null),
+      (final accept?, null) when link.acceptLabel != null => (
+        link.acceptLabel,
+        _sending ? null : () => _accept(accept, place!),
+      ),
+      _ => (null, null),
+    };
+    return _AskBox(
+      question: question,
+      lines: [...link.lines, ?blocked?.line],
+      inputs: accept == null || blocked != null
+          ? const []
+          : _inputs(accept, place!),
+      acceptLabel: label,
+      declineLabel: link.decline?.button,
+      onAccept: onAccept,
+      onDecline: _sending ? null : () => _decline(link),
+    );
+  }
+
+  List<Widget> _inputs(LinkAccept accept, PlaceFieldController place) {
+    final c = context.colors;
+    final hint = HiCoachText.label.copyWith(color: c.amberDeep);
+    final name = accept.name;
+    final year = accept.birthYear;
+    final p = accept.place;
+    return [
+      if (name != null) ...[
+        HcTextField(
+          label: name.label,
+          controller: _name,
+          enabled: !_sending,
+          maxLength: name.max,
+          textCapitalization: TextCapitalization.words,
+        ),
+        Text(name.hint, style: hint),
+      ],
+      if (year != null)
+        LinkDropdown<int?>(
+          label: year.label,
+          value: _year,
+          items: {null: 'Choose a year', for (final y in year.years) y: '$y'},
+          onChanged: (y) => setState(() => _year = y),
+        ),
+      if (p != null) ...[
+        if (p.search)
+          HcPlaceField(
+            controller: place,
+            label: p.label,
+            withRecent: false,
+            withDetail: false,
+            onPick: _pickPlace,
+          )
+        else if (p.picked case final picked?)
+          _PickedPlace(
+            label: p.label,
+            name: picked.name,
+            address: picked.address,
+          )
+        else ...[
+          HcTextField(
+            label: p.label,
+            controller: place.text,
+            enabled: !_sending,
+            maxLength: 120,
+            textCapitalization: TextCapitalization.sentences,
+          ),
+          Text(p.typeHint, style: hint),
+        ],
+        if (p.hint case final line? when p.picked == null)
+          Text(line, style: hint),
+        HcTextField(
+          label: p.detailLabel,
+          controller: place.detail,
+          enabled: !_sending,
+          maxLength: p.detailMax,
+          textCapitalization: TextCapitalization.sentences,
+        ),
+      ],
+    ];
+  }
+}
+
+/// A place picked before place search stopped working: kept as it is.
+class _PickedPlace extends StatelessWidget {
+  const _PickedPlace({
+    required this.label,
+    required this.name,
+    required this.address,
+  });
+
+  final String label;
+  final String name;
+  final String? address;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        Text(name, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+        if (address case final address?)
+          Text(address, style: HiCoachText.caption.copyWith(color: c.ink2)),
+      ],
+    );
+  }
 }
 
 /// "Accept this lesson?", what to know before answering, and the two answers
@@ -140,6 +356,7 @@ class _AskBox extends StatelessWidget {
   const _AskBox({
     required this.question,
     required this.lines,
+    required this.inputs,
     required this.acceptLabel,
     required this.declineLabel,
     required this.onAccept,
@@ -148,10 +365,16 @@ class _AskBox extends StatelessWidget {
 
   final String question;
   final List<String> lines;
+
+  /// What Accept asks for first, between the lines and the buttons.
+  final List<Widget> inputs;
+
+  /// Accept, or the button to hicoach.app that unblocks it; null for none.
+  /// The callbacks are null while an answer is on its way.
   final String? acceptLabel;
   final String? declineLabel;
-  final VoidCallback onAccept;
-  final VoidCallback onDecline;
+  final VoidCallback? onAccept;
+  final VoidCallback? onDecline;
 
   /// A button's width for [label]: its words at the phone's text size, and
   /// the theme's 20 at each side.
@@ -182,8 +405,11 @@ class _AskBox extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space12,
           children: [
+            // Its own node, so the lines and inputs under it aren't read as
+            // part of the heading.
             Semantics(
               header: true,
+              container: true,
               child: Text(
                 question,
                 style: HiCoachText.title2.copyWith(color: c.amberDeep),
@@ -191,6 +417,7 @@ class _AskBox extends StatelessWidget {
             ),
             for (final line in lines)
               Text(line, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+            ...inputs,
             LayoutBuilder(
               builder: (context, box) {
                 final buttons = [
