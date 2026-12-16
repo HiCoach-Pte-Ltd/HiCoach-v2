@@ -132,6 +132,10 @@ class StudentCoach {
       photoUrl = jsonOptString(j, 'photo_url'),
       creditLines = jsonStrings(j, 'credit_lines'),
       closedLine = jsonOptString(j, 'closed_line'),
+      packagesLabel = switch (jsonOptMap(j, 'packages')) {
+        final p? => jsonString(p, 'label'),
+        null => null,
+      },
       review = ReviewLink.of(j);
 
   /// Their address, which opens their booking screen.
@@ -145,6 +149,10 @@ class StudentCoach {
   /// Null, or what to say in place of Book for a coach who can't be booked
   /// now ("This coach isn't taking bookings on HiCoach right now.").
   final String? closedLine;
+
+  /// "Your packages", which opens that screen, while the login has a package
+  /// with this coach whose auto-renew can be switched; else null.
+  final String? packagesLabel;
 
   /// "Rate Daniel" or "Change your review"; null while the login can't rate
   /// the coach.

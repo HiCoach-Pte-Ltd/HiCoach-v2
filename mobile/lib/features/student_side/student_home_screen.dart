@@ -228,6 +228,12 @@ class _Coach extends StatelessWidget {
                 );
               },
             ),
+          if (coach.packagesLabel case final label?)
+            TextButton(
+              onPressed: () => context.push(Routes.studentPackages),
+              style: TextButton.styleFrom(foregroundColor: c.emerald700),
+              child: Text(label, semanticsLabel: '$label, ${coach.name}'),
+            ),
           // Under Book and Message, as on hicoach.app's Home; the star is
           // what the rate screen asks for.
           if (coach.review case final review?)

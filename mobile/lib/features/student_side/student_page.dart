@@ -79,13 +79,21 @@ class StudentRefusal extends StatelessWidget {
 
 /// Asked once before a change that can't be undone: "[label]?" (or [title]),
 /// [line] under it when there is one, [label] as the Danger button, and
-/// "Keep it". Pops true for the button.
+/// "Keep it". Pops true for the button. With [danger] false the button is
+/// the primary one, for a change that is wanted but costs (a package bought).
 class SureSheet extends StatelessWidget {
-  const SureSheet({super.key, required this.label, this.title, this.line});
+  const SureSheet({
+    super.key,
+    required this.label,
+    this.title,
+    this.line,
+    this.danger = true,
+  });
 
   final String label;
   final String? title;
   final String? line;
+  final bool danger;
 
   @override
   Widget build(BuildContext context) {
@@ -115,11 +123,17 @@ class SureSheet extends StatelessWidget {
             ),
             if (line != null)
               Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              style: dangerButtonStyle(c, ready: true),
-              child: Text(label),
-            ),
+            if (danger)
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: dangerButtonStyle(c, ready: true),
+                child: Text(label),
+              )
+            else
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text(label),
+              ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
               style: TextButton.styleFrom(foregroundColor: c.ink),
