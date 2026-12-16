@@ -649,15 +649,14 @@ class _StayingRow extends StatelessWidget {
     );
     if (link == null) return row;
     final first = card.learnerName.trim().split(' ').first;
-    final day = SgFormat.day(SgFormat.toSingapore(card.startsAt));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         row,
         Padding(
-          // Under the name, past the 40px icon square and its gap.
+          // Under the name, past the icon square and its gap.
           padding: const EdgeInsets.fromLTRB(
-            HiCoachShape.space16 + 40 + HiCoachShape.space12,
+            HiCoachShape.space16 + _iconSquare + HiCoachShape.space12,
             0,
             HiCoachShape.space16,
             HiCoachShape.space12,
@@ -674,7 +673,8 @@ class _StayingRow extends StatelessWidget {
                 ),
               ),
               child: Semantics(
-                label: 'Send $first a lesson link for $day',
+                // With the time, so two lessons on one day differ.
+                label: 'Send $first a lesson link for ${_when(card)}',
                 child: const ExcludeSemantics(child: Text('Send lesson link')),
               ),
             ),
@@ -684,6 +684,9 @@ class _StayingRow extends StatelessWidget {
     );
   }
 }
+
+/// The side of the icon square that leads each done row.
+const double _iconSquare = 40;
 
 /// What a done row is about: a lesson back on, one cancelled, a line of the
 /// API's, or who was told.
@@ -711,8 +714,8 @@ class _DoneRow extends StatelessWidget {
     };
     return HcListRow(
       lead: Container(
-        width: 40,
-        height: 40,
+        width: _iconSquare,
+        height: _iconSquare,
         decoration: BoxDecoration(
           color: fill,
           border: kind == _Kind.off ? Border.all(color: c.line) : null,

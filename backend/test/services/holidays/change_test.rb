@@ -64,13 +64,29 @@ module Holidays
     end
 
     test "each lesson that stays cancelled carries who and where, for the app's Send lesson link" do
-      holiday = set("2026-12-12", "2026-12-14")
+      place = Place.create!(google_place_id: "ChIJfarrer")
       alex = lessons(:alex_next_sunday)
+      alex.update_columns(place_id: place.id, location_detail: "Court 3")
+      holiday = set("2026-12-12", "2026-12-14")
       result = change(holiday, now: t("2026-12-12 09:00")).call
       card = result[:staying].find { _1[:id] == alex.id }
-      assert_equal({ learner_id: alex.learner_id, payer_id: alex.payer_id, sport_id: alex.sport_id,
-                     place_id: alex.place_id, location_detail: alex.location_detail }, card[:link])
-      assert alex.payer_id, "the fixture has a payer, so the link is there"
+      assert_equal({ learner_id: learners(:alex).id, payer_id: users(:alex).id, sport_id: sports(:tennis).id,
+                     place_id: place.id, location_detail: "Court 3" }, card[:link])
+    end
+
+    test "a child's lesson that stays cancelled links the child and the parent who pays" do
+      holiday = set("2026-12-12", "2026-12-14")
+      result = change(holiday, now: t("2026-12-12 09:00")).call
+      link = result[:staying].find { _1[:id] == lessons(:chloe_today).id }[:link]
+      assert_equal [ learners(:chloe).id, users(:lisa).id ], [ link[:learner_id], link[:payer_id] ]
+    end
+
+    test "a lesson at a place that was only typed has no place id; its name is on the card" do
+      holiday = set("2026-12-12", "2026-12-14")
+      result = change(holiday, now: t("2026-12-12 09:00")).call
+      card = result[:staying].find { _1[:id] == lessons(:chloe_today).id }
+      assert_nil card[:link][:place_id]
+      assert_equal "Condo court, East Coast", card[:location_name]
     end
 
     test "a lesson that stays cancelled with no payer yet has no link" do

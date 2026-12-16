@@ -130,7 +130,9 @@ void main() {
       greaterThan(t.getTopLeft(find.text('Marcus Tan')).dy),
     );
     expect(
-      find.bySemanticsLabel('Send Marcus a lesson link for Sat 26 Dec'),
+      find.bySemanticsLabel(
+        'Send Marcus a lesson link for Sat 26 Dec, 9:00 am',
+      ),
       findsOneWidget,
     );
     expect(t.getSize(sendLink()).height, greaterThanOrEqualTo(44));
@@ -140,7 +142,32 @@ void main() {
     await removeWith(t, [marcus(), ravi()]);
     expect(sendLink(), findsNWidgets(2));
     expect(
-      find.bySemanticsLabel('Send Ravi a lesson link for Sun 27 Dec'),
+      find.bySemanticsLabel('Send Ravi a lesson link for Sun 27 Dec, 4:00 pm'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('two lessons on one day for one student: the labels differ', (
+    t,
+  ) async {
+    await removeWith(t, [
+      marcus(),
+      marcus()
+        ..['id'] = 'c9e3ab14-5d6b-4c82-9fa0-3b4c5d6e7f80'
+        ..['starts_at'] = '2026-12-26T15:00:00+08:00'
+        ..['ends_at'] = '2026-12-26T16:30:00+08:00',
+    ]);
+    expect(sendLink(), findsNWidgets(2));
+    expect(
+      find.bySemanticsLabel(
+        'Send Marcus a lesson link for Sat 26 Dec, 9:00 am',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel(
+        'Send Marcus a lesson link for Sat 26 Dec, 3:00 pm',
+      ),
       findsOneWidget,
     );
   });
