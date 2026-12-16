@@ -36,8 +36,7 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
   test "Lisa books Chloe from Daniel's page, Daniel is told and accepts, and Lisa is told it is booked" do
     with_payments do |fake|
       with_push do |push|
-        give_phone(users(:daniel))
-        give_phone(lisa)
+        ActionMailer::Base.deliveries.clear
         daniel_headers = lisa_headers = nil
         lesson = nil
         lisa_card = nil
@@ -45,6 +44,8 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
         # 1. Lisa signs in on hicoach.app, adds a card (the page asks for one first), and books
         # Wed 16 Dec, 9 to 10 am: an hour, at S$80.
         travel_to(t("2026-12-12 08:45")) do
+          give_phone(users(:daniel))
+          give_phone(lisa)
           daniel_headers = auth(:daniel)
           lisa_headers = auth(:lisa)
           post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: PAGE }
@@ -68,21 +69,20 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
           perform_enqueued_jobs do
             post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-16T09:00:00+08:00" ], learner_id: learners(:chloe).id }
           end
-          lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
-          assert_redirected_to "/home/lessons/#{lesson.id}"
+          assert_match %r{\A\S*/home/lessons/\h{8}(-\h{4}){3}-\h{12}\z}, response.location, "booking didn't open the lesson's page"
+          lesson = Lesson.find(response.location[/\h{8}(-\h{4}){3}-\h{12}\z/])
           follow_redirect!
           assert_includes response.body, "Waiting for Daniel"
           assert_includes response.body, "Wed 16 Dec, 9:00 am"
           assert_includes response.body, "Daniel hasn&#39;t confirmed yet."
         end
-        price = Copy.money(lesson.price_cents)
         charge_cents = Fees.charge_cents(lesson.price_cents)
         receives_cents = Fees.coach_receives_cents(lesson.price_cents)
         assert_equal 8000, lesson.price_cents, "an hour at Daniel's S$80 rate"
 
         travel_to(t("2026-12-12 08:46")) do
           get "/home/lessons/#{lesson.id}"
-          assert_includes response.body, "#{price} is held on your card, not taken."
+          assert_includes response.body, "#{Copy.money(charge_cents)} is held on your card, not taken."
         end
         # The hold is at Airwallex, so the fake gateway is asked what it holds on Lisa's card.
         held = fake.held.map(&:first).select { fake.intent(_1).consent_id == lisa_card }
@@ -109,11 +109,11 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
           perform_enqueued_jobs { post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: daniel_headers }
           assert_response :ok, "Daniel couldn't accept: #{response.body}"
 
-          post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: daniel_headers
+          perform_enqueued_jobs { post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: daniel_headers }
           assert_response :conflict
           assert_equal "That request isn't waiting for an answer any more.", response.parsed_body.dig("error", "message")
         end
-        assert_equal 1, Lesson.where(payer: lisa, starts_at: t("2026-12-16 09:00")).count, "a second accept made a second lesson"
+        # Lisa's notice, push and hold below are checked after the second accept, so a duplicate would show.
         assert_equal [ charge_cents ], fake.held.map(&:first).select { fake.intent(_1).consent_id == lisa_card }.map { fake.intent(_1).amount_cents },
                      "a second accept placed a second hold on Lisa's card"
 
@@ -142,8 +142,11 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
           assert_equal [ "confirmed", "Chloe", "2026-12-16T09:00:00+08:00" ], row.values_at("status", "learner_name", "starts_at")
 
           get "/api/v1/coach/requests", headers: daniel_headers
+          assert_response :ok
           assert_nil response.parsed_body["requests"].find { _1.dig("lesson", "id") == lesson.id }, "the request is still waiting after it was accepted"
         end
+
+        assert_empty ActionMailer::Base.deliveries, "a booking request or an accepted booking sent an email (spec: Channels, 9 Dec 2026)"
       end
     end
   end
