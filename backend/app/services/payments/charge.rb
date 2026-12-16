@@ -73,15 +73,19 @@ module Payments
     # was lost is what is returned, so the caller records the lesson as unpaid. So it is for a
     # cancelled lesson whose hold Airwallex's own message had already recorded as let go (dropped):
     # the outcome is the same whoever noticed first.
+    #
+    # Two calls for the same lesson at once (Pay now tapped twice, or tapped as CardChargesJob runs) take
+    # the money once: the one that finds the other's charge lets its own hold go and answers with that
+    # charge (take).
     def call
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
       lost = @lesson.card_payments.find_by(status: "held")
-      return lost if lost && take(lost)
+      return @taken || lost if lost && take(lost)
 
       payment = hold_now || lost || dropped
       take(payment) if payment&.held?
-      payment
+      @taken || payment
     end
 
     private
@@ -102,11 +106,24 @@ module Payments
       payment.with_lock do
         next unless payment.held?
 
+        # Another call took the lesson's money after this one read that nothing was charged. A lesson has
+        # one open payment at a time (the database's unique index), so that charge was recorded before
+        # this hold could begin, and is seen here: this hold is let go and nothing is taken twice.
+        @taken = @lesson.card_payments.where.not(id: payment.id).find_by(status: "charged")
+        next ReleaseHold.new(payment, now: @now).call if @taken
+
         cents = [ amount, payment.amount_cents ].min
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
+        # What is owed for the lesson is locked once the money is taken (never while Airwallex is asked), in
+        # the order Sync takes the two: the payment, then what is owed. So staff covering the coach in the
+        # same instant (Unpaid.cover, under that lock) and this charge can't both pay the coach, and what
+        # was owed is marked paid with the charge, not in a later step that might never run.
+        owed = @lesson.reload_unpaid_charge
+        owed&.lock!
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
-        self.class.earn(@lesson, cents, now: @now) unless @lesson.reload_unpaid_charge&.covered?
+        self.class.earn(@lesson, cents, now: @now) unless owed&.covered?
+        owed.update!(paid_at: @now) if owed && !owed.paid?
       end
       true
     rescue AccountOff

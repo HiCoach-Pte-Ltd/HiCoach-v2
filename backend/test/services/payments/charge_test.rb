@@ -134,4 +134,98 @@ class PaymentsChargeTest < ActiveSupport::TestCase
       assert_equal 1, CoachEarning.where(lesson: ended).count
     end
   end
+
+  # Two requests for the same money at once (Pay now tapped twice, or tapped as CardChargesJob runs): the
+  # other one runs to its end at the moment this one goes to place its hold, which is after this one read
+  # that nothing was charged yet. holder: Payments::PlaceHold for a lesson, Payments::ClassHold for a place.
+  def overlapping(holder, other)
+    real = holder.method(:new)
+    first_then_real = lambda do |*args, **options|
+      other, running = nil, other
+      running&.call
+      real.call(*args, **options)
+    end
+    holder.stub(:new, first_then_real) { yield }
+  end
+
+  test "two charges of one lesson that overlap take the money once, and both answer with that charge" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      first = nil
+      second = overlapping(Payments::PlaceHold, -> { first = charge(Lesson.find(ended.id)) }) { charge(ended) }
+
+      assert_equal [ [ first.intent_id, 8000 ] ], fake.captured
+      assert_equal "charged", first.status
+      assert_equal first, second
+      # The hold the second one placed is let go, at Airwallex too.
+      assert_equal %w[charged released], ended.card_payments.pluck(:status).sort
+      assert_equal ended.card_payments.where(status: "released").pluck(:intent_id), fake.released
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+    end
+  end
+
+  test "two Pay nows for one unpaid lesson that overlap take the money once" do
+    give_card(sarah)
+    ended = lesson(status: "completed")
+    owed = UnpaidCharge.create!(lesson: ended, payer: sarah, amount_cents: 8000, reason: "issuer_declined")
+    with_payments do |fake|
+      overlapping(Payments::PlaceHold, -> { Payments::Unpaid.settle(UnpaidCharge.find(owed.id), now: ended_at) }) do
+        assert_predicate Payments::Unpaid.settle(owed, now: ended_at), :paid?
+      end
+
+      assert_equal 1, fake.captured.size
+      assert_equal %w[charged released], ended.card_payments.pluck(:status).sort
+      assert_equal 1, fake.released.size
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+    end
+  end
+
+  # Chloe's place in a class on Thu 10 Dec, which Lisa pays for and still owes S$60 for. Returns the UnpaidCharge.
+  def owed_place
+    lisa = users(:lisa)
+    give_card(lisa)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-10T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 2, title: "Beginners' clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: t("2026-12-08 08:45")).call
+    place = group_class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    UnpaidCharge.create!(group_class_place: place, payer: lisa, amount_cents: 6000, reason: "issuer_declined")
+  end
+
+  # The charge itself marks what was owed as paid, in the step that records the money and the earning, so
+  # nothing between them can leave a lesson both charged and owing. (That it reads "covered" under the
+  # charge's lock, against staff covering it in the same instant, can't be shown on one connection.)
+  test "charging a lesson or a class place that is owed for marks it paid in the same step" do
+    give_card(sarah)
+    ended = lesson(status: "completed")
+    owed = UnpaidCharge.create!(lesson: ended, payer: sarah, amount_cents: 8000, reason: "issuer_declined")
+    place_owed = owed_place
+    with_payments do
+      assert_equal "charged", charge(ended).status
+      assert_equal ended_at, owed.reload.paid_at
+      assert_not UnpaidCharge.owing_by?(sarah)
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+
+      assert_equal "charged", Payments::Charge.for(place_owed.group_class_place, now: ended_at).call.status
+      assert_equal ended_at, place_owed.reload.paid_at
+      assert_equal 1, CoachEarning.where(group_class_place: place_owed.group_class_place).count
+    end
+  end
+
+  test "two Pay nows for one unpaid place in a class that overlap take the money once" do
+    owed = owed_place
+    place = owed.group_class_place
+    with_payments do |fake|
+      overlapping(Payments::ClassHold, -> { Payments::Unpaid.settle(UnpaidCharge.find(owed.id), now: ended_at) }) do
+        assert_predicate Payments::Unpaid.settle(owed, now: ended_at), :paid?
+      end
+
+      assert_equal 1, fake.captured.size
+      assert_equal 6000, fake.captured.first.last
+      assert_equal %w[charged released], place.card_payments.pluck(:status).sort
+      assert_equal 1, fake.released.size
+      assert_equal 1, CoachEarning.where(group_class_place: place).count
+    end
+  end
 end
