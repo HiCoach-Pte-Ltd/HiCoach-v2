@@ -25,12 +25,12 @@ module Admin
     # POST /reviews/:id/hide {reason, from}
     def hide
       review = Review.find(params[:id])
-      ::Reviews::Hide.call(review: review, staff: current_staff, reason: text_param(:reason), now: Time.current)
+      ::Reviews::Hide.call(review: review, staff: current_staff, reason: params[:reason], now: Time.current)
       redirect_to back_to(review), notice: "Review hidden."
     rescue ::Requests::Refused => e
       # What was typed comes back in that review's reason field.
       flash[:hide_review_id] = review.id
-      typed = text_param(:reason).to_s.first(TYPED_MAX)
+      typed = params[:reason].to_s.first(TYPED_MAX)
       flash[:hide_reason] = typed if typed.to_json.bytesize <= TYPED_BYTES
       redirect_to back_to(review), alert: e.message
     end

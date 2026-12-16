@@ -144,9 +144,10 @@ class CoachProfile < ApplicationRecord
 
   # "Daniel Reyes" -> daniel-reyes, then daniel-reyes-2, -3 ... until it is free and one the coach could
   # have picked (Coach::BookingPage.usable?: 3 to 30 characters, not a word of the site's own). A name
-  # with no Latin letters starts from "coach" (itself a site word, so "coach-2").
+  # with no Latin letters starts from "coach" (itself a site word, so "coach-2"). An underscore, which
+  # parameterize keeps and an address can't have, is a space, so "Jo_Tan" is jo-tan and the loop ends.
   def generate_slug
-    base = user&.name.to_s.parameterize.first(Coach::BookingPage::LENGTH.max).presence || "coach"
+    base = user&.name.to_s.tr("_", " ").parameterize.first(Coach::BookingPage::LENGTH.max).chomp("-").presence || "coach"
     candidate = base
     n = 2
     until Coach::BookingPage.usable?(candidate) && !CoachProfile.exists?(slug: candidate) && !CoachProfileOldSlug.exists?(slug: candidate)

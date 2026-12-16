@@ -201,7 +201,7 @@ Smaller, found while building:
   object is no note on booking, moving, cancelling, and the coach's lesson and group class cancelling
   (`TextParams#text_param`) (found 12 Dec). Fixed 16 Dec: the other text fields (a child's name, the coach's lesson title and notes, chat
   texts, reasons, places) are read with `text_param` too, or only when they are text in the services that read a whole
-  request, so a list or an object is no text: a child's name sent as `["a"]` adds nobody, and a title or note sent that way changes nothing (found 16 Dec).
+  request, so a list or an object is no text: a child's name sent as `["a"]` adds nobody, and a title or note sent that way changes nothing (found 16 Dec). The reasons for reporting and hiding a review are slice 11's and are left to it.
 - On the app's screen for moving a lesson, after "That time isn't free any more" the times are read again
   behind a spinner, so on a slow connection the screen doesn't scroll to what was said. Fixed for another
   time for a skipped week, where it was found (the times stay shown while they are read again). A refusal

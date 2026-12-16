@@ -1226,7 +1226,7 @@ Errors: `404 not_found` (`learner_id` is not a student who has booked with the c
 
 ### PATCH /api/v1/coach/lessons/:id
 
-The coach changes a lesson's details (spec, "Class title and notes"). Body: any of `title`, `note_for_student`, `private_note`, `location_name`, `court_booker` (`student` or `coach`), and `scope` (`this_lesson`, the default, or `all_later`: this and every later lesson of the lesson's active series, which keeps the new title, place and court booker for the weeks made later). Only the fields sent change; an empty one clears it. Same errors as above, `404 not_found`, `409 not_editable`, `422 invalid_scope`, `422 text_too_long` and `422 link_court`. Answer `200`: the lesson details as `GET /api/v1/coach/lessons/:id`.
+The coach changes a lesson's details (spec, "Class title and notes"). Body: any of `title`, `note_for_student`, `private_note`, `location_name`, `court_booker` (`student` or `coach`), and `scope` (`this_lesson`, the default, or `all_later`: this and every later lesson of the lesson's active series, which keeps the new title, place and court booker for the weeks made later). Only the fields sent change; an empty one clears it, and one sent as a list or an object changes nothing. Same errors as above, `404 not_found`, `409 not_editable`, `422 invalid_scope`, `422 text_too_long` and `422 link_court`. Answer `200`: the lesson details as `GET /api/v1/coach/lessons/:id`.
 
 ### GET /api/v1/coach/students
 

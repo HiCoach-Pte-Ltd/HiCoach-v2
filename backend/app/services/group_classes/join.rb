@@ -52,7 +52,7 @@ module GroupClasses
       @myself = ActiveModel::Type::Boolean.new.cast(myself) || false
       @monthly = monthly
       years = Array(child_birth_years)
-      @children = Array(child_names).each_with_index.map { |name, i| [ (name.strip if name.is_a?(String)).to_s, years[i] ] }
+      @children = Array(child_names).each_with_index.map { |name, i| [ name.is_a?(String) ? name.strip : "", years[i] ] }
                                     .reject { _1.first.blank? }.uniq { _1.first.downcase }
       @child_names = @children.map(&:first)
       @coach = group_class.coach_profile

@@ -9,10 +9,10 @@ class CoachProfileTest < ActiveSupport::TestCase
   end
 
   test "a new coach's address is one the coach could have picked: not a site word, 3 or more characters, always something" do
-    slugs = [ "Home", "Al", "Support", "李小龙", "A" * 40, "Daniel Reyes" ].map do |name|
+    slugs = [ "Home", "Al", "Support", "李小龙", "A" * 40, "Daniel Reyes", "Jo_Tan" ].map do |name|
       CoachProfile.create!(user: User.create!(email: "x#{name.hash.abs}@example.sg", name: name, roles: [], password: "correct-horse")).slug
     end
-    assert_equal [ "home-2", "al-2", "support-2", "coach-2", "a" * 30, "daniel-reyes-2" ], slugs
+    assert_equal [ "home-2", "al-2", "support-2", "coach-2", "a" * 30, "daniel-reyes-2", "jo-tan" ], slugs
     assert(slugs.all? { Coach::BookingPage.usable?(_1) })
   end
 
