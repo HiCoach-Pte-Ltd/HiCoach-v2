@@ -66,6 +66,7 @@ Smaller, found while building:
   minimum). The student's screens use the darker one.
 - On the booking page, a "Court or meeting point" typed without a place is dropped without a word (found
   on the test site, 12 Dec). The box should only take text once a place is given, or say that it needs one.
+  Fixed 16 Dec: the server refuses it with "Add the place first, then the court or meeting point." and the page and the app keep what was typed.
 - In the coach's request pop-up a lesson's length reads "1 hr 15 min" and its credit "1 h 15 min" on the
   next line (found on the test site, 12 Dec). One of the two should change; for the coach screens' audit.
 - A student whose browser note has run out, and who comes back from Google's page in a browser where they
@@ -181,6 +182,7 @@ Smaller, found while building:
   the screen instead of scrolling. Found 13 Dec in a test while building slice 8 piece 2.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
   "Couldn't load this class." instead, so nobody reads it today. Found 12 Dec.
+  Fixed 16 Dec: the API now answers "That class isn't in your schedule." for a missing group class.
 - A holiday's dates have no limit, so one ending in a far year (9999) makes setting, previewing or changing it
   walk every week and day and can stall the server, on hicoach.app and in the app's API. Needs Joshua's ruling
   (a cap such as the last day within 1 year), since the spec says a holiday has no maximum. Found 12 Dec.

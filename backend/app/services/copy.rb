@@ -48,6 +48,7 @@ module Copy
     # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
     "late_cancel_answered" => "There's nothing to choose for this student any more: you've chosen, the class has started, or both choices now cost the same.",
     # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
+    "group_class_not_found" => "That class isn't in your schedule.",
     "class_not_reportable" => "Weather can be reported once for a class, while it is on and a student is in it.",
     "no_show_answered" => "That report has already been answered, or it was taken back.",
     # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
@@ -193,6 +194,7 @@ module Copy
     "media_missing" => "The upload didn't arrive. Try again.",
     "media_unavailable" => "Uploads aren't working right now. Try again soon.",
     "places_unavailable" => "Place search isn't working right now. Type the place instead.",
+    "detail_needs_place" => "Add the place first, then the court or meeting point.",
     "place_pick" => "Pick the place from the suggestions.",
     "distance_unmeasured" => "The distance to the new place couldn't be measured just now, so its distance charge isn't known. Try again in a minute.",
     "travel_unavailable" => "Google Maps isn't answering right now. Try again in a minute. This didn't use up your look for the month.",

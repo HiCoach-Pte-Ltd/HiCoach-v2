@@ -45,6 +45,8 @@ module Api
           not_found unless @group_class
         end
 
+        def not_found = render_error(:not_found, "not_found", Copy.refusal("group_class_not_found"))
+
         def screen = ::Student::App::ClassScreen.new(@group_class.reload, current_user, now: Time.current).call
 
         # The page as it now reads, or null once nothing lets this login read it.

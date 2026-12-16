@@ -640,6 +640,13 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
           assert_response :unprocessable_entity
           assert_equal "place_pick", response.parsed_body.dig("error", "code")
 
+          post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], location_detail: "Court 3" }
+          assert_redirected_to(/#{PAGE}/)
+          follow_redirect!
+          assert_includes response.body, "Add the place first, then the court or meeting point."
+          assert_includes response.body, %(value="Court 3")
+          assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
+
           post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id, location_name: "Kallang Tennis Centre",
                                          place_ticket: ticket, place_charge_cents: "3000", place_session: "typing-1", location_detail: "Court 3" }
           lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")

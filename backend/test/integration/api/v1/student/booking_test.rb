@@ -320,6 +320,11 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
         post "#{BOOKING}/place", params: { ticket: "made-up" }, headers: auth(:lisa), as: :json
         assert_refused :unprocessable_entity, "place_pick"
 
+        send_it({ times: [ SUNDAY ], location_detail: "Court 3" })
+        assert_refused :unprocessable_entity, "detail_needs_place"
+        assert_equal "Add the place first, then the court or meeting point.", response.parsed_body.dig("error", "message")
+        assert_nil Lesson.find_by(payer: lisa, created_via: "student_booking")
+
         params = { times: [ SUNDAY ], place_ticket: ticket, place_charge_cents: 3000, place_session: "typing-1", location_detail: "Court 3" }
         2.times { send_it(params) }
         lesson = Lesson.find_by!(payer: lisa, created_via: "student_booking")
