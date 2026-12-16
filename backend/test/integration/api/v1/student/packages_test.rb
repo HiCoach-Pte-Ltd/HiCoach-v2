@@ -105,9 +105,14 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 18:00"))
     assert_equal 0, @purchase.credit_batch.reload.left_minutes
     # She is told what turning it on does before she turns it on, at the package's own price.
+    with_payments do
+      get PACKAGES, headers: lisa_headers
+      assert_equal [ "Turn on", "Turning this on buys the next package now: S$955 from your card." ],
+                   packages.sole.values_at("button", "renew_now_line")
+    end
+    # With payments off turning it on takes nothing, so nothing is said of a card being charged.
     get PACKAGES, headers: lisa_headers
-    assert_equal [ "Turn on", "Turning this on buys the next package now: S$955 from your card." ],
-                 packages.sole.values_at("button", "renew_now_line")
+    assert_nil packages.sole["renew_now_line"]
 
     perform_enqueued_jobs(only: RenewPackageJob) do
       2.times do
@@ -133,12 +138,14 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_nil packages.sole["renew_now_line"]
 
     Lesson.where(status: "waiting_for_coach").update_all(status: "confirmed")
-    get PACKAGES, headers: lisa_headers
-    assert_equal "Turning this on buys the next package now: S$955 from your card.", packages.sole["renew_now_line"]
-    # A higher price is asked about first, by email, not charged.
-    @package.update!(price_cents: 99_000)
-    get PACKAGES, headers: lisa_headers
-    assert_nil packages.sole["renew_now_line"]
+    with_payments do
+      get PACKAGES, headers: lisa_headers
+      assert_equal "Turning this on buys the next package now: S$955 from your card.", packages.sole["renew_now_line"]
+      # A higher price is asked about first, by email, not charged.
+      @package.update!(price_cents: 99_000)
+      get PACKAGES, headers: lisa_headers
+      assert_nil packages.sole["renew_now_line"]
+    end
   end
 
   test "a package whose credit has ended has no switch, and can't be turned on" do

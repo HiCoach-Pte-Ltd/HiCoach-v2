@@ -56,8 +56,7 @@ module Packages
     def call
       batch = @purchase.credit_batch
       return unless @purchase.paid? && @purchase.auto_renew && @purchase.renewed_at.nil?
-      return if Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
-      return if batch.nil? || batch.expires_on < Credits.today(@now)
+      return unless renewable?(batch)
 
       left = batch.left_minutes
       if left.zero? && !waiting_for_coach?(batch) then renew
@@ -67,15 +66,23 @@ module Packages
 
     # What turning auto-renew on would take from the card at once, in cents: the package's price when its
     # credit is used up (no request waiting for the coach holds the last of it) and it would renew as it is
-    # (why_not); else nil. The student is told before they turn it on (Student::App::PackagesScreen).
+    # (renewable?, why_not), with payments on; else nil. The student is told before they turn it on (Student::App::PackagesScreen).
     def price_now_cents
       batch = @purchase.credit_batch
-      return if batch.nil? || batch.left_minutes.positive? || waiting_for_coach?(batch) || why_not
+      return unless Payments.on? && renewable?(batch)
+      return if batch.left_minutes.positive? || waiting_for_coach?(batch) || why_not
 
       package.price_cents
     end
 
     private
+
+    # The checks call makes before anything else, so the line price_now_cents backs is never said where call does nothing.
+    def renewable?(batch)
+      return false if Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
+
+      batch.present? && batch.expires_on >= Credits.today(@now)
+    end
 
     def package = @purchase.package
     def payer = @purchase.payer
