@@ -506,6 +506,12 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   for each class without being asked or sent a notice (the class page says it, and the card is held 6 days
   before each class). Keep that, or should their place end with the paid month instead? (16 Dec, monthly
   payments taken out; built as the first.)
+- Removing a coach (16 Dec, Slice 5): four things the spec doesn't settle. Credit with no package payment behind it
+  (weather, waived, given back by the coach or by HiCoach) has no price, so it isn't paid back and staff settle it by
+  hand: should HiCoach pay it back, and at what value? What happens to a removed coach's wallet when it is above zero
+  (paid out as usual, held, or kept against what may come back)? May a coach close their own account in the app, and
+  what does that screen say? Should the students (and the coach) also get an email when a coach is removed? As built,
+  only the payer gets an in-app notice and a push, and staff tell the coach.
 
 ### Decisions made for Joshua
 
