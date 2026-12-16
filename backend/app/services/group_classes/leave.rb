@@ -91,8 +91,9 @@ module GroupClasses
 
       before = Subscriptions.places_after(member, nil, @now)
       last_day = Subscriptions.stop(member, now: @now)
-      tell_coach(member, 0, last_day: last_day)
-      before.select { _1.reload.status == "cancelled" }
+      left = before.select { _1.reload.status == "cancelled" }
+      tell_coach(member, left.filter_map(&:late_charge_cents).sum, last_day: last_day)
+      left
     end
 
     # This class's place, or for the entire series the place in every week still to come.
@@ -103,7 +104,7 @@ module GroupClasses
     end
 
     # given: the place or the membership given up, which names the learner and who pays.
-    # last_day: until when someone who stopped paying monthly keeps their place.
+    # last_day: until when someone with a paid month who cancelled the entire series keeps their place.
     def tell_coach(given, late_cents, last_day: nil)
       Notify.record(user: @coach.user, kind: "class_left",
                     data: { group_class_id: @class.id, title: @class.shown_title, starts_at: @class.starts_at.in_time_zone.iso8601,

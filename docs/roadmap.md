@@ -498,11 +498,21 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - Are the review page's words right (slice 11, piece 4)? "Rate Daniel", "Your rating", "A few words, if you like", "You can rate Daniel once a lesson with Daniel has been taught.", and the coach's "Lisa rated you 5 stars." They are in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
 - Which of the coach screens' 25 design findings should be fixed? (docs/reviews/2026-12-16-coach-screens-design-audit.md)
 - When Tom adds Chloe back for one week of a weekly class Lisa booked, should only that week be his (Lisa keeps paying the rest, as "the parent who booked a lesson still pays for it" says), or should the whole class move to Tom as it does today? Recommended: only that week. Nothing waits on it.
+- A student who had paid a month of a group class keeps the place when the month ends and is moved to paying
+  for each class without being asked or sent a notice (the class page says it, and the card is held 6 days
+  before each class). Keep that, or should their place end with the paid month instead? (16 Dec, monthly
+  payments taken out; built as the first.)
 
 ### Decisions made for Joshua
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
+- Taking monthly payments out of group classes, 16 Dec 2026 (Recommended: Claude's choice): a month already
+  paid runs to its end and its classes are not charged again; no new month is taken, and one waiting to be
+  paid is dropped with its payment let go; a class the coach cancels in a paid month goes back to the card;
+  a payment the bank was approving at the change is still taken if approved; cancelling the entire series
+  keeps the place to the end of the paid month, and a class after it given up late costs as any late cancel;
+  the monthly tables stay until no paid month has a class left.
 - Who is listed in Find a coach, and in what order, 14 Dec 2026 (slice 11, piece 1; Recommended: Claude's choice): a coach is listed once they can be booked (a sport with a rate, weekly hours), unless they have 5 or more penalty points or their account is switched off, and can't leave; the student picks an area from a fixed list of Singapore towns, nothing goes to Google; coaches are measured in a straight line from the area's centre to where their trips start, to the whole km, and one with no position comes last; with an area the nearest comes first, otherwise verified first then an order that changes daily; the search box lists sports with a listed coach, most coaches first, and tags need all to match, 20 a page. Worded in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
 - The Find a coach page, 14 Dec 2026 (slice 11, piece 2; Recommended: Claude's choice): the area is a dropdown, tags in the address without a sport are left out, "Show more coaches" adds the next 20 under the ones shown, the empty page's words, and the badge reads "Verified Coach" as `docs/brand.md` decided (the plan's gap choice 9 said "Verified"). Worded in `docs/requirements.md`, "Find a coach, 14 Dec 2026". The website's "Find a coach" links stay as they are until the backend is live, rather than point real visitors at the test site's made-up coaches (roadmap, "To fix").
 - The coach on the booking page, 14 Dec 2026 (slice 11, piece 3a; Recommended: Claude's choice): the badge's line reads "HiCoach has checked this coach." (its wording waits on Joshua, as a public claim); the showcase video is a "Watch Daniel's video" button and loads nothing until pressed; its signed link is the photo's kind (made for 6 hours and handed out for 5, so a page has at least an hour), and a page left open past that says "This video didn't load. Reload the page to try again." when play is pressed. Worded in `docs/requirements.md`, "Find a coach, 14 Dec 2026".

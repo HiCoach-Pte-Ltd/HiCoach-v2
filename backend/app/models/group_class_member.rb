@@ -1,9 +1,9 @@
 # A student in a weekly group class: who learns and who pays. A member has a place
 # (GroupClassPlace) in every week's class, those made already and those made later.
 #
-# pays_monthly: they pay for a month at a time (GroupClasses::Monthly), not for each class. leaves_on:
-# they have stopped paying monthly, and keep their place up to this day, the end of the month they
-# have paid for; GroupClasses::Subscriptions then ends it.
+# pays_monthly: a month they paid before monthly payments were taken out is still running
+# (GroupClasses::Subscriptions clears it once none is). leaves_on: they cancelled the entire series,
+# and keep their place up to this day, the end of the month they have paid for; Subscriptions then ends it.
 class GroupClassMember < ApplicationRecord
   STATUSES = %w[confirmed cancelled].freeze
 

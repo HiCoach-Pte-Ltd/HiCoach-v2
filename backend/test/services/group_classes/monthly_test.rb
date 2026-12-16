@@ -209,6 +209,27 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
+  test "cancelling the entire series late, for a class after the paid month, costs what any late cancel costs" do
+    with_payments do |fake|
+      friday = make_weekly(starts_at: "2026-12-18T08:00:00+08:00")
+      series = friday.group_class_series
+      travel_to(now) { give_month(series, learner: marcus, payer: users(:marcus), now: now) }
+      at = t("2026-12-31 10:00")
+      travel_to(at) { GroupClasses::ExtendWeekly.new(series, now: at).call }
+      # The first run moves 1 Jan's place, which December doesn't cover, to paying for each class; the next holds it.
+      run_job(at)
+      run_job(at + 5.minutes)
+      new_year = series.group_classes.find_by!(starts_at: t("2027-01-01 08:00"))
+      assert_equal [ false, [ 6000 ] ], [ new_year.places.find_by!(learner: marcus).monthly, fake.held.map(&:last) ]
+
+      travel_to(at) { GroupClasses::Leave.new(new_year, users(:marcus), learner_id: marcus.id, scope: "every_week", now: at).call }
+      assert_equal 6000, new_year.places.find_by!(learner: marcus).late_charge_cents, "1 Jan's window closed at 8 am on 31 Dec"
+      assert_equal 6000, told(:daniel, "class_left").sole.data["late_charge_cents"]
+      run_job(t("2027-01-01 09:05"))
+      assert_equal 6000, fake.captured.last.last, "1 Jan's late cancel is taken from its hold"
+    end
+  end
+
   test "a month that wasn't paid on the 1st is dropped: nothing is taken, and the place is paid for each class" do
     with_payments do |fake|
       paid_december

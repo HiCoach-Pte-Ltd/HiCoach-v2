@@ -29,14 +29,15 @@ module GroupClasses
     end
 
     # A student with a paid month cancels the entire series: they keep their place up to the end of the month they have paid
-    # for, and the places after that are given up. With no month paid for, they leave now. Returns the
-    # last day, or nil when they have left. Run it inside the coach's lock.
+    # for, and the places after that are given up, each as any place is (LateCancel): one the month
+    # doesn't cover is paid for each class, so giving it up late costs. With no month paid for, they
+    # leave now. Returns the last day, or nil when they have left. Run it inside the coach's lock.
     def self.stop(member, now:)
       month = now.in_time_zone.to_date.beginning_of_month
       months = ClassMonth.where(group_class_series_id: member.group_class_series_id, learner_id: member.learner_id)
       last_day = month.end_of_month if months.paid.exists?(month: month)
       months.open.find_each { PayMonth.fail!(_1, "stopped") }
-      places_after(member, last_day, now).each { _1.update!(status: "cancelled", cancelled_at: now) }
+      places_after(member, last_day, now).each { LateCancel.give_up(_1, now: now) }
       last_day ? member.update!(leaves_on: last_day) : member.update!(status: "cancelled", cancelled_at: now)
       last_day
     end
