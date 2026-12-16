@@ -93,11 +93,13 @@ Smaller, found while building:
 - The admin panel's page for a lesson shows its state and who paid ("Completed · paid by Lisa Moh") but no
   amount: nothing charged, held or earned. The coach's admin page shows no earnings either. Staff find the
   money on the student's admin page and on Payouts. Found 16 Dec (story 1).
-- Money for an unpaid lesson can still be paid to the coach twice in two rare races, both older than the card
-  API work. First, paying an owed lesson with credit (`Packages::PayOwed`, `pay_owed.rb:35`) or a disagreement's
-  give-back (`give_back.rb:130`) changes the unpaid charge without its lock while a card charge is being taken.
-  Second, staff switch an account off and cover a lesson in the instant between `check_payer!` and the capture
-  (`charge.rb:105`). A `with_lock` on the unpaid charge closes the first. Found 16 Dec (the card API's review).
+- Fixed 16 Dec: money for an unpaid lesson could be paid to the coach twice in two rare races. First, the card was
+  charged while a renewed package's credit, a disagreement's give-back or staff marking it paid settled the same
+  lesson. Each of them and the card charge now read what is owed under its lock: they leave a lesson alone whose
+  money is held on the card, and the charge takes nothing for a lesson they settled (it takes only the distance
+  charge when credit paid the hour). Second, staff switched an account off and covered a lesson while its charge
+  was being taken. The charge now waits for the cover and pays the coach nothing more; that money is HiCoach's.
+  The charge that was already at Airwallex still goes through. Found 16 Dec (the card API's review).
 - When Airwallex's card screen takes money that HiCoach only meant to hold (a lesson still ahead), HiCoach doesn't
   record it as paid and logs an error for staff. The payment then stays "waiting for the bank" until staff act. A spare
   hold can also stay on a card if Airwallex can't be reached while HiCoach lets it go. What happens to that money
