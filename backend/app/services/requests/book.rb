@@ -50,7 +50,7 @@ module Requests
   # book_asked_already (a request of theirs already waits for that time; with again, unless it is
   # this same request),
   # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
-  # place_pick, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed.
+  # place_pick, detail_needs_place, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed.
   class Book
     HORIZON_DAYS = 28
     # The lengths a student picks from, in minutes (Joshua, 11 Dec 2026); the page opens on 1 h.
@@ -255,6 +255,7 @@ module Requests
     # place that is typed (only while place search isn't working) or left to be agreed.
     def pick!
       refuse("text_too_long") if @location_detail && @location_detail.length > DETAIL_MAX
+      refuse("detail_needs_place") if @location_detail && @location_name.nil? && @place_ticket.nil?
       unless @place_ticket
         refuse("place_pick") if @location_name && Places.working?
         return nil
