@@ -89,9 +89,12 @@ Rails.application.routes.draw do
           post :accept, on: :member
           post :place, on: :member
         end
-        # A group class by its id, giving up a place and leaving its waiting list (Api::V1::Student::GroupClassesController).
+        # A group class by its id, joining it or its waiting list, giving up a place and leaving the waiting list
+        # (Api::V1::Student::GroupClassesController).
         resources :group_classes, only: :show, format: false do
           member do
+            post :join
+            post :wait
             post :leave
             post :stop_waiting
           end
