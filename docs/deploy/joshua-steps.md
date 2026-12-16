@@ -17,6 +17,8 @@ and waits for your "go" in that session. After the load, step 10 makes the key i
 
 ## 1. Apple developer account: four ticks (5 minutes)
 
+Done 16 Dec 2026.
+
 developer.apple.com → Account → Certificates, IDs & Profiles → Identifiers → `com.app.hiCoach`. Tick
 **Sign In with Apple**, **Associated Domains**, **Push Notifications** and **Time Sensitive Notifications**
 (some may already be on), then **Save**, and confirm the dialog about profiles.
@@ -29,6 +31,8 @@ signing profile comes from the App ID, and Associated Domains and Time Sensitive
 to the app after the App ID was last changed.)
 
 ## 2. Firebase: six values into Codemagic (10 minutes)
+
+Done 16 Dec 2026.
 
 Firebase console → the project the live app uses → gear → **Project settings**.
 - **General**: copy **Project ID** and **Project number**.
@@ -48,6 +52,8 @@ Apple developer account (Keys → +, tick Apple Push Notifications service) and 
 Unblocks push notifications on the test build.
 
 ## 3. Google Cloud: one paste in Cloud Shell (5 minutes)
+
+Done 16 Dec 2026.
 
 console.cloud.google.com, project `hicoach-app`, the **>_** button at the top right. Paste this and press
 Enter. It asks for the Firebase Project ID from step 2.
