@@ -103,10 +103,11 @@ module GroupClasses
           *@coach.coach_students.where(learner_id: learner_id).pluck(:payer_id) ].compact.uniq
     end
 
-    # They aren't told: the class is simply not there for them any more.
+    # They aren't told: the class is simply not there for them any more. A weekly class is hidden for
+    # every week, so they come off each week's list.
     def off_the_list(learner_ids)
       hidden = learner_ids.flat_map { logins(_1) }
-      waits = WaitingList.waits(@class)
+      waits = GroupClassWait.waiting.where(group_class: @class.weekly? ? @class.group_class_series.group_classes : @class)
       gone = waits.select { (logins(_1.learner_id) + [ _1.payer_id ]).intersect?(hidden) }
       waits.where(id: gone.map(&:id)).finish!("closed", now: @now)
     end

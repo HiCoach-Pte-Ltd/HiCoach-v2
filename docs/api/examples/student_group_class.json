@@ -15,7 +15,10 @@
     "Daniel has been told. Chloe is in Beginners' clinic on Wed 16 Dec, 8:00 am."
   ],
   "waits": [
-    { "learner_id": "00000000-0000-4000-8000-000000000105", "line": "1 person is ahead of Ethan.", "button": "Take Ethan off the waiting list" }
+    { "learner_id": "00000000-0000-4000-8000-000000000105", "way": "automatic",
+      "line": "Ethan joins automatically when a place opens. 1 person is ahead of Ethan.",
+      "switch": { "way": "tell_me", "button": "Tell me when there's a place for Ethan instead" }, "take": null,
+      "button": "Take Ethan off the waiting list" }
   ],
   "approvals": [
     { "line": "Your bank wants to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the place is given up.",

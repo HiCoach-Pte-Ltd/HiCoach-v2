@@ -43,7 +43,7 @@ module Student
         { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.day_time(@class.starts_at),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
           lines: [ @page.intro, @page.weather_line, *@page.given_lines, *@page.late_lines ].compact,
-          waits: @page.my_wait_rows.map { { learner_id: _1.learner_id, line: _1.line, button: _1.button } },
+          waits: @page.my_wait_rows.map { wait(_1) },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button, message: @page.message_label },
           web_url: web_url, chat_url: WebAddress.url("chat/#{coach.slug}") }
@@ -52,6 +52,15 @@ module Student
       private
 
       def details? = @page.details?
+
+      # One of the family's places in line (GroupClasses::Page::MyWait): how they wait, the button that
+      # changes it (POST waiting_way; null once both ways are told of a place), and a place to take, which
+      # hicoach.app does (web_url) until the app has the card.
+      def wait(row)
+        { learner_id: row.learner_id, line: row.line, button: row.button, way: row.way,
+          switch: ({ way: row.switch_way, button: row.switch_button } if row.switch_way),
+          take: ({ button: row.take, line: row.take_line, web_url: web_url } if row.take) }
+      end
 
       # A payment for a place the bank wants approved, on hicoach.app's page for it (until the app has the card).
       def approvals

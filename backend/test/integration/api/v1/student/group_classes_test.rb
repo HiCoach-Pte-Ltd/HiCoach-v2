@@ -82,10 +82,16 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
-  test "signed out is refused; a stranger, the coach and an id that is no class are not found, on all three" do
+  def waiting_way(group_class, way, learner: chloe, headers: auth(:lisa))
+    post path(group_class, "waiting_way"), params: { learner_id: learner.id, way: way }, headers: headers, as: :json
+  end
+
+  test "signed out is refused; a stranger, the coach and an id that is no class are not found, on all four" do
     group_class = make_class
     join(group_class)
     get path(group_class)
+    assert_response :unauthorized
+    waiting_way(group_class, "tell_me", headers: {})
     assert_response :unauthorized
     [ :marcus, :daniel ].each do |who|
       get path(group_class), headers: auth(who)
@@ -94,13 +100,30 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
       assert_response :not_found
       post path(group_class, "stop_waiting"), params: { learner_id: chloe.id }, headers: auth(who), as: :json
       assert_response :not_found
+      waiting_way(group_class, "tell_me", headers: auth(who))
+      assert_response :not_found
     end
     get "/api/v1/student/group_classes/nonsense", headers: auth(:lisa)
     assert_response :not_found
     assert_equal 1, group_class.joined
   end
 
-  test "a class Daniel hid from Chloe is not found by Lisa, who was in its line, on all three" do
+  test "a stranger and the coach can't change how someone else waits: not found, and nothing changes" do
+    group_class = make_class(capacity: 2)
+    %i[marcus priya].each { join(group_class, _1, myself: true) }
+    GroupClasses::JoinWaitingList.new(group_class, lisa, now: Time.current, child_names: [ "Chloe" ]).call
+    # Nina is a stranger to the class; Marcus is in it, but Chloe's place in line isn't his family's.
+    [ :nina, :daniel ].each do |who|
+      waiting_way(group_class, "tell_me", headers: auth(who))
+      assert_response :not_found
+    end
+    waiting_way(group_class, "tell_me", headers: auth(:marcus))
+    assert_response :conflict
+    assert_equal "class_not_in_line", body.dig("error", "code")
+    assert_equal "automatic", GroupClassWait.find_by!(learner: chloe).way
+  end
+
+  test "a class Daniel hid from Chloe is not found by Lisa, who was in its line, on all four" do
     group_class = make_class(capacity: 2)
     %i[marcus priya].each { join(group_class, _1, myself: true) }
     GroupClasses::JoinWaitingList.new(group_class, lisa, now: Time.current, child_names: [ "Chloe" ]).call
@@ -110,6 +133,8 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     leave(group_class)
     assert_response :not_found
     post path(group_class, "stop_waiting"), params: { learner_id: chloe.id }, headers: auth(:lisa), as: :json
+    assert_response :not_found
+    waiting_way(group_class, "tell_me")
     assert_response :not_found
   end
 
@@ -221,7 +246,9 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ group_class.id, "waiting_list" ], card.values_at("id", "state")
     get path(group_class), headers: auth(:lisa)
     assert_equal [ "waiting", "Chloe is on the waiting list" ], body.values_at("state", "title")
-    assert_equal [ { "learner_id" => chloe.id, "line" => "1 person is ahead of Chloe.", "button" => "Take Chloe off the waiting list" } ], body["waits"]
+    assert_equal [ { "learner_id" => chloe.id, "line" => "Chloe joins automatically when a place opens. 1 person is ahead of Chloe.",
+                     "button" => "Take Chloe off the waiting list", "way" => "automatic",
+                     "switch" => { "way" => "tell_me", "button" => "Tell me when there's a place for Chloe instead" }, "take" => nil } ], body["waits"]
     assert_equal [ nil, "Add someone else to the waiting list" ], body["buttons"].values_at("join", "wait")
 
     post path(group_class, "stop_waiting"), params: { learner_id: learners(:marcus).id }, headers: auth(:lisa), as: :json
@@ -234,6 +261,62 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
       assert_equal({ "notice" => "The place in line is given up.", "group_class" => nil }, body)
     end
     assert_equal [ users(:nina).id ], GroupClassWait.waiting.pluck(:payer_id)
+  end
+
+  test "changing how Chloe waits: the read carries her choice, the change answers with the page, and sent twice it answers the same" do
+    group_class = make_class(capacity: 2)
+    %i[marcus priya].each { join(group_class, _1, myself: true) }
+    GroupClasses::JoinWaitingList.new(group_class, lisa, now: Time.current, way: "tell_me", child_names: [ "Chloe" ]).call
+
+    get path(group_class), headers: auth(:lisa)
+    assert_equal [ { "learner_id" => chloe.id, "line" => "We'll tell you when there's a place for Chloe. The first to take it gets it.",
+                     "button" => "Take Chloe off the waiting list", "way" => "tell_me",
+                     "switch" => { "way" => "automatic", "button" => "Join Chloe automatically instead" }, "take" => nil } ], body["waits"]
+
+    2.times do
+      waiting_way(group_class, "automatic")
+      assert_response :ok
+      assert_equal "Chloe now joins automatically.", body["notice"]
+      assert_equal [ "automatic", "Chloe joins automatically when a place opens. Chloe is next in line." ],
+                   body.dig("group_class", "waits", 0).values_at("way", "line")
+    end
+    assert_equal [ "automatic" ], GroupClassWait.where(learner: chloe).pluck(:way)
+
+    waiting_way(group_class, "soon")
+    assert_response :unprocessable_entity
+    assert_equal [ "class_way", "Choose how you want to wait: join automatically, or be told when there's a place." ],
+                 body["error"].values_at("code", "message")
+    waiting_way(group_class, "tell_me", learner: learners(:marcus))
+    assert_response :conflict
+    assert_equal "class_not_in_line", body.dig("error", "code")
+    assert_equal [ "automatic" ], GroupClassWait.where(learner: chloe).pluck(:way)
+  end
+
+  test "an open place: the read says it can be taken on hicoach.app, and changing to join automatically takes it at once, once" do
+    group_class = make_class(capacity: 2)
+    %i[marcus priya].each { join(group_class, _1, myself: true) }
+    GroupClasses::JoinWaitingList.new(group_class, lisa, now: Time.current, way: "tell_me", child_names: [ "Chloe" ]).call
+    travel_to(t("2026-12-12 09:00"))
+    GroupClasses::Leave.new(group_class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+    GiveClassPlacesJob.perform_now(group_class.id)
+
+    get "/api/v1/notifications", headers: auth(:lisa)
+    assert_includes body["notifications"].map { _1.values_at("title", "body") },
+                    [ "A place has opened in the class on Wed 16 Dec",
+                      "A place has opened in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am. The first to take it gets it, so it may be " \
+                      "gone when you look. Take it for Chloe on the class's page." ]
+    get path(group_class), headers: auth(:lisa)
+    assert_equal [ "There's a place for Chloe now. The first to take it gets it.",
+                   { "button" => "Take the place for Chloe", "line" => nil, "web_url" => group_class.url } ], body.dig("waits", 0).values_at("line", "take")
+
+    2.times do
+      waiting_way(group_class, "automatic")
+      assert_response :ok
+      assert_equal [ "Chloe has the place.", "joined", [] ],
+                   [ body["notice"], body.dig("group_class", "state"), body.dig("group_class", "waits") ]
+    end
+    assert_equal 1, GroupClassPlace.confirmed.where(group_class: group_class, learner: chloe).count
+    assert_equal 1, Notification.where(user: users(:daniel), kind: "class_joined", created_at: Time.current..).count
   end
 
   test "the student who started the class cancels it for everyone, and sent twice it answers the same" do

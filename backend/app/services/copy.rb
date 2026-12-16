@@ -99,9 +99,15 @@ module Copy
     "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
     "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
     "class_full" => "There aren't enough places left for everyone you added.",
-    "class_list_closed" => "The waiting list has closed: places are given until 2 hours before the class.",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
     "class_not_in_line" => "That place in line isn't there any more.",
+    # The waiting list's two choices (GroupClasses::WaitingList, GivePlaces#take)
+    "class_way" => "Choose how you want to wait: join automatically, or be told when there's a place.",
+    "class_auto_card" => "Joining automatically needs a saved card. Add a card, then choose it again.",
+    "class_place_gone" => "Someone else took the place first. You're still on the waiting list.",
+    "class_place_busy" => "Someone else is taking a place right now. Try again in a minute.",
+    "class_take_approval" => "Your bank wants to approve the payment, and the class is too close to wait for that. " \
+                             "Try another card.",
     "class_who" => "Tick yourself, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
     "class_card_needed" => "Add a card before you join.",

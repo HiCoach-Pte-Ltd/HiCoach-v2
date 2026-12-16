@@ -19,10 +19,4 @@ class GroupClassMember < ApplicationRecord
 
   # Whether they come to the class on that date.
   def there_on?(date) = leaves_on.nil? || date <= leaves_on
-
-  # Someone left the weekly class: the first on its waiting list gets a place every week.
-  after_update_commit do
-    group_class = group_class_series.class_to_show(Time.current) if saved_change_to_status? && status == "cancelled"
-    GroupClasses::WaitingList.place_opened(group_class) if group_class
-  end
 end

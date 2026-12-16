@@ -1,10 +1,11 @@
 module Api
   module V1
     module Student
-      # A group class's page, giving up a place and leaving its waiting list (spec, "Group classes"): the same
-      # services and sentences as hicoach.app's /g/CODE. The id is the one a card of kind group_class carries.
-      # Joining, joining the waiting list, "Bring a friend" and the bank's approval stay on hicoach.app (web_url)
-      # for now: they need a card, which the app's piece A5 brings.
+      # A group class's page, giving up a place, and leaving its waiting list or changing how they wait on it
+      # (spec, "Group classes"): the same services and sentences as hicoach.app's /g/CODE. The id is the one a
+      # card of kind group_class carries. Joining, joining the waiting list, taking a place from it, "Bring a
+      # friend" and the bank's approval stay on hicoach.app (web_url) for now: they need a card, which the app's
+      # piece A5 brings.
       class GroupClassesController < StudentController
         before_action :find_class
 
@@ -35,6 +36,19 @@ module Api
           end
 
           render_error(:conflict, "class_not_in_line", Copy.refusal("class_not_in_line"))
+        end
+
+        # POST /api/v1/student/group_classes/:id/waiting_way {learner_id, way}: one of theirs in line changes how
+        # they wait, way "automatic" (Join automatically) or "tell_me" (Tell me when there's a place). Someone who
+        # now joins automatically has a place that is open at once, and is told so. Sent again, it answers as the
+        # first time.
+        def waiting_way
+          now = Time.current
+          wait = ::GroupClasses::WaitingList.switch(@group_class, current_user, params[:learner_id], params[:way], now: now)
+          ::GroupClasses::GivePlaces.new(@group_class, now: now).call
+          answer(::GroupClasses::WaitingList.way_notice(wait.reload, current_user))
+        rescue ::Requests::Refused => e
+          render_error(e.http_status, e.code, e.message)
         end
 
         private

@@ -1,31 +1,44 @@
 module GroupClasses
-  # Gives the places that are open in a class to the first in line (spec, "The waiting list", Joshua,
-  # 11 Dec 2026), one at a time until no place is open or nobody is left. They are in the class at
-  # once, pay by the usual rules, and are told (class_place_given), as the coach is (class_joined).
+  # Gives the places that are open in a class to its waiting list (spec, "The waiting list: two
+  # choices", Joshua, 11 Dec 2026). A weekly class has a list for each week, so a place is that week's.
   #
-  # A weekly class gives what opens: first a place every week, when someone has left the weekly
-  # class, then one week's place in each week that has space. Someone given one week stays in line.
+  # Until WaitingList::STOPS_BEFORE the class, a place goes to the first in line who chose "Join
+  # automatically", one at a time until no place is open or none of them is left (call). They are in
+  # the class at once, pay by the usual rules, and are told (class_place_given), as the coach is
+  # (class_joined).
+  #
+  # A place still open after that is said once to everyone else in line (class_place_open): those who
+  # chose "Tell me when there's a place", and past STOPS_BEFORE everyone. The first of them to take it
+  # has it (take), with the same hold and the same charge. They are told again once the class has been
+  # full in between (TakePlaces).
   #
   # For a class within 6 days the card is held before the place is theirs, outside the coach's lock
   # because Airwallex can take seconds; the place is "giving" meanwhile and takes up no space. If the
-  # card is declined, there is no card, or the person owes for something they had, they are off the
-  # list, told (class_place_missed), and the next in line gets the place. When the bank wants to
-  # approve the payment they have the place, and until the usual deadline to approve it
+  # card is declined, there is no card, or the person owes for something they had, someone joining
+  # automatically is off the list, told (class_place_missed), and the next in line gets the place;
+  # someone taking the place themself is told why on the page and stays in line. When the bank wants
+  # to approve the payment they have the place, and until the usual deadline to approve it
   # (ClassPaymentsJob); past that deadline it goes to the next in line. A later class is held by
-  # ClassPaymentsJob as usual, and a card declined then opens the place for the next in line.
+  # ClassPaymentsJob as usual, and a card declined then opens the place again.
   #
   # Someone whose account is switched off is off the list, as when it was switched off
   # (SwitchedOff::Close), and the next in line gets the place. They are told nothing, and their card
   # isn't tried.
   #
-  # Someone given a place can give it up free for FREE_FOR, however close the class is.
+  # Someone given a place automatically can give it up free for FREE_FOR, however close the class is,
+  # because they had no other chance to cancel. A place someone took themself follows the usual rules.
   class GivePlaces
     FREE_FOR = 1.hour
     # Another run is holding a card for a place that has been "giving" for less than this.
+    # shortcut: one card is held at a time for a class, so with two places open a second person taking
+    # one is asked to try again in a minute (class_place_busy); hold several at once when classes fill
+    # fast enough for that to be seen.
     BUSY_FOR = 2.minutes
 
-    # wait: who gets it; classes: the classes they get a place in, soonest first; every_week.
-    Offer = Data.define(:wait, :classes, :every_week)
+    # Why someone taking a place themself can't have it, by why the card couldn't be held: the
+    # refusal's code and its Copy.
+    NOT_HELD = { "no_card" => %w[card_needed class_card_needed], "declined" => %w[card_declined class_card_declined],
+                 "approval" => %w[card_declined class_take_approval] }.freeze
 
     # A run that died half way leaves its places "giving": they are given up, and ClassPaymentsJob
     # lets go of what was held for them.
@@ -35,106 +48,114 @@ module GroupClasses
 
     def initialize(group_class, now:)
       @class = group_class
-      @series = group_class.group_class_series
       @coach = group_class.coach_profile
       @now = now
     end
 
-    # How many times a place was given.
+    # How many times a place was given automatically.
     def call
       given = 0
       while (step = CoachLock.with(@coach) { start })
-        given += 1 if step == :given || (step.is_a?(Offer) && hold(step))
+        given += 1 if step == :given || (step.is_a?(GroupClassWait) && hold(step) == :given)
       end
+      CoachLock.with(@coach) { tell_open }
       given
     rescue Payments::Unavailable
       # The same person is tried again on the next run.
       given
     end
 
+    # One of this login's learners (Family) who is in line takes a place that is open. The place in
+    # line, now given. Refused, and they stay in line: class_not_in_line, class_place_gone (it is
+    # taken, or goes to someone automatically), class_place_busy (someone's card is being held for
+    # it), account_stopped, payment_owed, card_needed, card_declined, card_hold_unavailable. Sent twice,
+    # the second finds the place taken already and changes nothing.
+    def take(user, learner_id)
+      wait = nil
+      step = CoachLock.with(@coach) do
+        wait = WaitingList.mine(@class, user).includes(:learner, :payer).find_by(learner_id: learner_id.to_s)
+        next :given if wait.nil? && (wait = WaitingList.given(@class, user, learner_id))
+
+        refuse("class_not_in_line") unless wait
+        refuse("class_place_busy") if busy?
+        refuse("class_place_gone") unless open_place? && !WaitingList.ahead?(@class, @now)
+        refuse("account_stopped") if BookingStop.stopped?(wait.payer) || off?(wait)
+        refuse("payment_owed", "class_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(wait.payer)
+        refuse("card_needed", "class_card_needed") unless WaitingList.card?(wait.payer, @now)
+
+        ready(wait, taken: true)
+      end
+      step = hold(wait, taken: true) unless step == :given
+      refuse(*NOT_HELD.fetch(step, "class_place_gone")) unless step == :given
+      wait
+    rescue Payments::Unavailable
+      refuse("card_hold_unavailable")
+    end
+
     private
 
-    # Inside the coach's lock: :given or :missed when that is settled already, the Offer when a card
-    # must be held first, nil when there is nothing to give.
+    # Inside the coach's lock: :given or :missed when that is settled already, the place in line when
+    # a card must be held first, nil when there is nothing to give automatically.
     def start
-      offer = next_offer
-      return unless offer
-      return pass_over(offer) if [ offer.wait.payer, offer.wait.learner.user ].compact.uniq.any? { Identity::Access.refused?(_1) }
-      return miss(offer, "no_card") if Payments.on? && !offer.wait.payer.usable_card(@now.in_time_zone.to_date)
-      return miss(offer, "owed") if Payments.on? && UnpaidCharge.owing_by?(offer.wait.payer)
+      wait = (WaitingList.next_for(@class) if open_place? && WaitingList.gives?(@class, @now))
+      return unless wait
+      return pass_over(wait) if off?(wait)
+      return miss(wait, "no_card") unless WaitingList.card?(wait.payer, @now)
+      return miss(wait, "owed") if Payments.on? && UnpaidCharge.owing_by?(wait.payer)
 
-      near = near(offer)
-      return give(offer) if near.empty?
-
-      near.each { _1.places.find_or_initialize_by(learner: offer.wait.learner).update!(payer: offer.wait.payer, status: "giving", updated_at: @now) }
-      offer
+      ready(wait)
     end
 
-    def next_offer
-      classes = classes_with_list
-      return if classes.empty? || GroupClassPlace.giving.where(group_class: classes, updated_at: (@now - BUSY_FOR)..).exists?
-
-      line = WaitingList.line(@class)
-      every_week_offer(classes, line) || one_class_offer(classes, line)
+    # A place is there for the list: the class is to come and has space, no card is being held for a
+    # place in it, and its time is still the coach's.
+    def open_place?
+      @class.reload
+      Page.open?(@class, @now) && @class.joined < @class.capacity && !busy? && time_free?
     end
 
-    # The class, or every week made of a weekly class, that places are still given in.
-    def classes_with_list
-      classes = @series ? @series.group_classes.where(status: "open").order(:starts_at).to_a : [ @class.reload ]
-      classes.select { WaitingList.gives?(_1, @now) }
-    end
+    def busy? = @class.places.giving.where(updated_at: (@now - BUSY_FOR)..).exists?
 
-    def every_week_offer(classes, line)
-      return unless @series && line.any? && @series.members.confirmed.count < @series.capacity
-
-      wait = line.first
-      Offer.new(wait: wait, every_week: true, classes: classes.select { open_to?(_1, wait) })
-    end
-
-    # A week is left out when they have it already or gave it up, it is full, or they are away then.
-    def open_to?(group_class, wait)
-      day = group_class.starts_at.in_time_zone.to_date
-      group_class.joined < group_class.capacity && WaitingList.wants?(group_class.places.find_by(learner_id: wait.learner_id), wait) &&
-        StudentHolidays.away_ids([ wait.learner_id ], @coach, day).empty?
-    end
-
-    def one_class_offer(classes, line)
-      classes.each do |group_class|
-        next unless group_class.joined < group_class.capacity && time_free?(group_class)
-
-        wait = WaitingList.next_for(group_class, line)
-        return Offer.new(wait: wait, classes: [ group_class ], every_week: false) if wait
-      end
-      nil
-    end
+    # Whether the account that pays, or the learner's own, is switched off.
+    def off?(wait) = [ wait.payer, wait.learner.user ].compact.uniq.any? { Identity::Access.refused?(_1) }
 
     # A one-off class everybody has left doesn't hold the coach's time, so it may have gone.
-    def time_free?(group_class)
-      return true if group_class.weekly? || group_class.joined.positive?
+    def time_free?
+      return true if @class.weekly? || @class.joined.positive?
 
-      Requests::TimeCheck.refuse_unless_free!(@coach, group_class.starts_at, group_class.ends_at, except_class: group_class)
+      Requests::TimeCheck.refuse_unless_free!(@coach, @class.starts_at, @class.ends_at, except_class: @class)
       true
     rescue Requests::Refused
       false
     end
 
-    # The classes whose money is held now.
-    def near(offer) = offer.classes.select { Payments::ClassHold.due?(_1, @now) }
+    # Inside the lock: the place is theirs at once (:given) when its money is held later; else it is
+    # "giving" until their card is held (hold), and the place in line is handed back.
+    def ready(wait, taken: false)
+      return give(wait, taken: taken) unless Payments::ClassHold.due?(@class, @now)
 
-    # Outside the lock: holds the card for each near class, then gives the places if they are still
-    # there. True when they were given.
-    def hold(offer)
-      places = GroupClassPlace.giving.where(group_class: near(offer), learner: offer.wait.learner).includes(:payer, :group_class).to_a
-      reason = places.filter_map { why_not(_1) }.first
-      given = CoachLock.with(@coach) do
-        if reason then miss(offer, reason) && false
-        elsif still_there?(offer) then give(offer).present?
+      @class.places.find_or_initialize_by(learner: wait.learner).update!(payer: wait.payer, status: "giving", updated_at: @now)
+      wait
+    end
+
+    # Outside the lock: holds the card for the place, then gives it if it is still there. :given, why
+    # the card couldn't be held ("no_card", "declined", "approval"), or nil when the place has gone.
+    def hold(wait, taken: false)
+      place = @class.places.giving.includes(:payer, :group_class).find_by(learner: wait.learner)
+      return unless place
+
+      reason = why_not(place)
+      result = CoachLock.with(@coach) do
+        if reason
+          miss(wait, reason) unless taken
+          reason
+        elsif still_there?(wait, taken)
+          give(wait, taken: taken)
         end
       end
-      let_go(places) unless given
-      given
+      let_go(place) unless result == :given
+      result
     rescue Payments::Unavailable
-      let_go(places)
+      let_go(place) if place
       raise
     end
 
@@ -148,71 +169,80 @@ module GroupClasses
       "approval" unless @now < Payments::ClassHold.deadline(place.group_class)
     end
 
-    def still_there?(offer)
-      classes = offer.classes.each(&:reload)
-      offer.wait.reload.status == "waiting" && classes.all? { WaitingList.gives?(_1, @now) && _1.joined < _1.capacity } &&
-        (!offer.every_week || @series.members.confirmed.count < @series.capacity)
+    def still_there?(wait, taken)
+      @class.reload
+      wait.reload.status == "waiting" && Page.open?(@class, @now) && @class.joined < @class.capacity &&
+        (taken || WaitingList.gives?(@class, @now))
     end
 
-    # Not given after all: the places are nobody's again, and the money held for them is let go. A
-    # place they cancelled late and still pay for keeps its hold.
-    def let_go(places)
-      places.each do |place|
-        GroupClassPlace.giving.where(id: place.id).update_all(status: "cancelled", updated_at: @now)
-        next if place.reload.status != "cancelled" || place.late?
+    # Not given after all: the place is nobody's again, and the money held for it is let go. A place
+    # they cancelled late and still pay for keeps its hold.
+    def let_go(place)
+      GroupClassPlace.giving.where(id: place.id).update_all(status: "cancelled", updated_at: @now)
+      return if place.reload.status != "cancelled" || place.late?
 
-        place.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now).call }
-      rescue Payments::Unavailable
-        # ClassPaymentsJob lets it go.
-        nil
-      end
+      place.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now).call }
+    rescue Payments::Unavailable
+      # ClassPaymentsJob lets it go.
+      nil
     end
 
-    def give(offer)
-      wait = offer.wait
-      free_until = @now + FREE_FOR
-      if offer.classes.any?
-        TakePlaces.call([ wait.learner ], payer: wait.payer, classes: offer.classes, now: @now, every_week: offer.every_week, free_until: free_until)
-      else
-        # They have every week made so far already, or those are full: the weeks made later are theirs.
-        @series.members.find_or_initialize_by(learner: wait.learner)
-               .update!(payer: wait.payer, status: "confirmed", pays_monthly: false, leaves_on: nil)
-        GroupClassWait.where(id: wait.id).finish!("given", now: @now)
-      end
-      tell_given(offer, free_until)
+    # taken: they took it themself, so they aren't told again and get no free hour to give it up.
+    def give(wait, taken: false)
+      free_until = (@now + FREE_FOR unless taken)
+      TakePlaces.call([ wait.learner ], payer: wait.payer, classes: [ @class ], now: @now, free_until: free_until)
+      tell_given(wait, free_until) unless taken
+      Notify.record(user: @coach.user, kind: "class_joined",
+                    data: about(wait).except(:learner_name, :coach_name, :wait_id)
+                                     .merge(learner_names: [ wait.learner.name ], payer_name: wait.payer.name, waiting_list: true,
+                                            joined: @class.joined, capacity: @class.capacity))
       :given
     end
 
-    def tell_given(offer, free_until)
-      wait = offer.wait
-      group_class = offer.classes.first || @class
-      place = group_class.places.confirmed.find_by(learner: wait.learner)
-      data = about(offer).merge(place_id: place&.id, free_until: free_until.in_time_zone.iso8601)
-      data[:amount_cents] = Price.most_cents(group_class) if Payments.on?
+    def tell_given(wait, free_until)
+      place = @class.places.confirmed.find_by(learner: wait.learner)
+      data = about(wait).merge(place_id: place&.id, free_until: free_until.in_time_zone.iso8601)
+      data[:amount_cents] = Price.most_cents(@class) if Payments.on?
       Notify.record(user: wait.payer, kind: "class_place_given", data: data)
-      Notify.record(user: @coach.user, kind: "class_joined",
-                    data: about(offer).except(:learner_name, :coach_name, :wait_id)
-                                      .merge(learner_names: [ wait.learner.name ], payer_name: wait.payer.name, waiting_list: true,
-                                             joined: group_class.joined, capacity: group_class.capacity))
+    end
+
+    # Inside the lock, once nobody is left to get it automatically: a place that is still open is said
+    # to everyone else in line who could take it and hasn't been told of it, each payer once.
+    def tell_open
+      return unless open_place?
+
+      takers = WaitingList.takers(@class).select { _1.told_at.nil? }
+      takers = takers.reject(&:automatic?) if WaitingList.gives?(@class, @now)
+      takers.group_by(&:payer).each do |payer, waits|
+        next if Identity::Access.refused?(payer)
+
+        Notify.record(user: payer, kind: "class_place_open",
+                      data: about(waits.first).except(:learner_name).merge(learner_names: waits.map { _1.learner.name }))
+      end
+      GroupClassWait.where(id: takers.map(&:id)).update_all(told_at: @now)
     end
 
     # Off the list with nothing said: their account is switched off. The next in line is tried.
-    def pass_over(offer)
-      GroupClassWait.where(id: offer.wait.id).finish!("left", now: @now)
+    def pass_over(wait)
+      GroupClassWait.where(id: wait.id).finish!("left", now: @now)
       :missed
     end
 
     # Off the list, and told why; the next in line is tried.
-    def miss(offer, reason)
-      GroupClassWait.where(id: offer.wait.id).finish!("missed", now: @now)
-      Notify.record(user: offer.wait.payer, kind: "class_place_missed", data: about(offer).merge(reason: reason))
+    def miss(wait, reason)
+      GroupClassWait.where(id: wait.id).finish!("missed", now: @now)
+      Notify.record(user: wait.payer, kind: "class_place_missed", data: about(wait).merge(reason: reason))
       :missed
     end
 
-    def about(offer)
-      group_class = offer.classes.first || @class
-      { group_class_id: group_class.id, title: group_class.shown_title, starts_at: group_class.starts_at.in_time_zone.iso8601,
-        learner_name: offer.wait.learner.name, coach_name: @coach.user.name, every_week: offer.every_week, wait_id: offer.wait.id }
+    def about(wait)
+      { group_class_id: @class.id, title: @class.shown_title, starts_at: @class.starts_at.in_time_zone.iso8601,
+        learner_name: wait.learner.name, coach_name: @coach.user.name, wait_id: wait.id }
+    end
+
+    # sentence: the Copy for it, when it isn't the code's own.
+    def refuse(code, sentence = code)
+      raise Requests::Refused.new(code, Copy.refusal(sentence))
     end
   end
 end

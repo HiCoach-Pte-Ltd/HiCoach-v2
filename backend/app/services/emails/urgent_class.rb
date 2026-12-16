@@ -1,12 +1,11 @@
 module Emails
   # The emailed reminders about a student's place in a group class (Urgent says who gets them).
   class UrgentClass
-    KINDS = %w[class_needs_approval class_place_lost class_unpaid class_place_given class_place_missed
+    KINDS = %w[class_needs_approval class_place_lost class_unpaid class_place_given class_place_missed class_place_open
                class_month_unpaid class_month_lost].freeze
 
     # The place it is about, or the month of a weekly class (ClassMonth); or the place in line, for
-    # someone the waiting list passed over, or who has every week from now on but none of the weeks made
-    # so far. Each names who learns and pays.
+    # someone the waiting list passed over or told of a place. Each names who learns and pays.
     def self.place(notification)
       data = notification.data
       return ClassMonth.find_by(id: data["class_month_id"]) if data["class_month_id"]
@@ -28,6 +27,7 @@ module Emails
       when "class_unpaid" then unpaid
       when "class_place_given" then place_given
       when "class_place_missed" then place_missed
+      when "class_place_open" then place_open
       when "class_month_unpaid" then month_unpaid
       when "class_month_lost" then month_lost
       end
@@ -97,6 +97,18 @@ module Emails
                   lines: [ "A place opened in #{title} on #{day_time}. #{why}, so it went to the next in line. Nothing was charged.",
                            "#{who_is.upcase_first} off the waiting list now. Check your card, then join the list again." ],
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
+    end
+
+    # A place is open, said to everyone in line who is told of one (spec, "The waiting list: two
+    # choices"): nobody has it until they take it on the class's page. One notice names all of the
+    # payer's learners in line.
+    def place_open
+      others = Array(@data.fetch("learner_names")).reject { _1 == @notification.user.name }.map { Copy.first_name(_1) }
+      Message.new(subject: "A place has opened in the class on #{day}",
+                  lines: [ "A place has opened in #{title} on #{day_time}.",
+                           "The first to take it gets it, so it may be gone when you look. " \
+                           "Take it#{" for #{others.to_sentence}" if others.any?} on the class's page." ],
+                  button: "Take the place", url: WebAddress.url("g/#{@class.shared_code}"))
     end
 
     # @place is the ClassMonth. It is said at once, on the 1st (spec, "Monthly subscriptions").

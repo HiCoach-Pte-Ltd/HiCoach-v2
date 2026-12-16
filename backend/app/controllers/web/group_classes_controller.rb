@@ -58,19 +58,47 @@ module Web
       redirect_to page_path
     end
 
-    # POST /g/:code/wait {myself, child_names: [], child_birth_years: []}: joins the waiting list. What
-    # is open already is given at once.
+    # POST /g/:code/wait {myself, child_names: [], child_birth_years: [], way}: joins the waiting list,
+    # way "automatic" (Join automatically) or "tell_me" (Tell me when there's a place). What is open
+    # already is given or said at once.
     def wait
       return redirect_to(page_path) unless current_user
 
       now = Time.current
-      GroupClasses::JoinWaitingList.new(@group_class, current_user, now: now, myself: params[:myself],
+      GroupClasses::JoinWaitingList.new(@group_class, current_user, now: now, way: params[:way], myself: params[:myself],
                                                                     child_names: params[:child_names],
                                                                     child_birth_years: params[:child_birth_years]).call
       GroupClasses::GivePlaces.new(@group_class, now: now).call
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:join_error] = e.message
+      redirect_to page_path
+    end
+
+    # POST /g/:code/waiting_way {learner_id, way}: one of theirs in line changes how they wait. Someone
+    # who now joins automatically has a place that is open at once.
+    def waiting_way
+      return redirect_to(page_path) unless current_user
+
+      now = Time.current
+      wait = GroupClasses::WaitingList.switch(@group_class, current_user, params[:learner_id], params[:way], now: now)
+      GroupClasses::GivePlaces.new(@group_class, now: now).call
+      flash[:wait_notice] = GroupClasses::WaitingList.way_notice(wait.reload, current_user)
+      redirect_to page_path
+    rescue Requests::Refused => e
+      flash[:leave_error] = e.message
+      redirect_to page_path
+    end
+
+    # POST /g/:code/take {learner_id}: one of theirs in line takes a place that is open.
+    def take
+      return redirect_to(page_path) unless current_user
+
+      wait = GroupClasses::GivePlaces.new(@group_class, now: Time.current).take(current_user, params[:learner_id])
+      flash[:wait_notice] = GroupClasses::WaitingList.taken_notice(wait, current_user)
+      redirect_to page_path
+    rescue Requests::Refused => e
+      flash[:leave_error] = e.message
       redirect_to page_path
     end
 

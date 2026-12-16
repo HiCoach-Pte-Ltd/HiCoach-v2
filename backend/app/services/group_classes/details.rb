@@ -19,8 +19,10 @@ module GroupClasses
   #   cancel_line     under the choices: who is told and that nobody is charged
   #   late_cancels    each student who cancelled late and pays for their place (LateCancel.about), with
   #                   the coach's choice about them while there is one
-  #   waiting_list    who is in line for a place, first in line first, as students; waiting_line says
-  #                   how it works, or is null when nobody is. A weekly class has one list
+  #   waiting_list    who is in line for a place, first in line first, as students, each with the way
+  #                   they chose to wait: way ("automatic" or "tell_me") and way_line ("Joins
+  #                   automatically", "Told when there's a place"); waiting_line says how it works, or
+  #                   is null when nobody is. A weekly class has a list for each week
   #   listed          true when anyone can find it, on the coach's booking page; false when only people
   #                   with the link can. The same for every week of a weekly class, as hidden_from is:
   #                   the names of the students it is hidden from (Hiding)
@@ -31,6 +33,13 @@ module GroupClasses
   module Details
     # When a class too small to run is first checked: this time on the day before it (MinimumCheck).
     MINIMUM_CHECK = "8 pm".freeze
+
+    # How each student in line chose to wait (GroupClassWait::WAYS), and how the list works (spec, "The
+    # waiting list: two choices").
+    WAY_LINES = { "automatic" => "Joins automatically", "tell_me" => "Told when there's a place" }.freeze
+    WAITING_LINE = "When a place opens, the first in line who joins automatically gets it, until " \
+                   "#{WaitingList::STOPS_BEFORE.in_hours.to_i} hours before the class. Otherwise everyone on the list is told, " \
+                   "and the first to take it gets it.".freeze
 
     # When the class is checked a second time, in words ("2 hours before it starts", "10 pm the
     # night before"), or nil when 8 pm the night before is its only check (GroupClass#window_check_at).
@@ -57,10 +66,11 @@ module GroupClasses
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
         joined_line: group_class.joined_line(joined), lines: [ *started_lines(group_class), *lines(group_class, joined), starter_note(group_class) ].compact,
         rates: Price.rows(group_class),
-        monthly_line: monthly_line(group_class), students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now) },
-        waiting_line: waiting_line(group_class, waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
+        monthly_line: monthly_line(group_class), students: places.map { student(_1, now) },
+        waiting_list: waiting.map { student(_1, now).merge(way: _1.way, way_line: WAY_LINES.fetch(_1.way)) },
+        waiting_line: (WAITING_LINE if waiting.any?), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
-        cancel_line: cancel_line(joined + late.size, group_class.weekly? ? 0 : waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
+        cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
         late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
         calendar_file_url: (LessonCalendarFile.url(group_class) if LessonCalendarFile.offered?(group_class, now: now)),
@@ -77,14 +87,6 @@ module GroupClasses
     def self.monthly_line(group_class)
       cents = group_class.group_class_series&.monthly_price_cents
       "#{Copy.money(cents)} a month" if cents
-    end
-
-    # "When a place opens, the first in line gets it, until 2 hours before the class."
-    def self.waiting_line(group_class, waiting)
-      return if waiting.zero?
-      return "When a place opens, the first in line gets it, until 2 hours before the class." unless group_class.weekly?
-
-      "When a place opens, for one week or for every week, the first in line gets it, until 2 hours before the class."
     end
 
     def self.cancel_choices(group_class, now)
@@ -206,6 +208,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :student, :waiting_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :monthly_line, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
+    private_class_method :student, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :monthly_line, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
   end
 end

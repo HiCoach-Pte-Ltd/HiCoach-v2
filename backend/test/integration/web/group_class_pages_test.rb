@@ -201,38 +201,163 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Nobody is on the waiting list yet."
   end
 
-  test "a full class's waiting list: how it works, joining it, where you stand, and leaving it" do
-    small = make_class(capacity: 2)
+  # A class for 2 with Marcus and Priya in it, so it is full.
+  def full_small_class
+    make_class(capacity: 2).tap do |small|
+      %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(small, users(user), now: now, myself: true).call } }
+    end
+  end
+
+  def shown = CGI.unescapeHTML(response.body)
+
+  test "a full class's waiting list: the two ways to wait, joining it, where you stand, changing the way, and leaving it" do
+    small = full_small_class
     small_path = "/g/#{small.display_code}"
-    %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(small, users(user), now: now, myself: true).call } }
     travel_to(now) { GroupClasses::JoinWaitingList.new(small, users(:nina), now: now, myself: true).call }
+    nina = Learner.find_by!(user: users(:nina))
 
     travel_to(now + 5.minutes) do
-      post "#{small_path}/wait", params: { myself: "1" }
+      post "#{small_path}/wait", params: { myself: "1", way: "tell_me" }
       assert_redirected_to small_path
       assert_equal 1, GroupClassWait.count, "not without signing in"
 
       sign_in_on_the_page(:lisa)
       get small_path
-      [ "This class is full", "1 person is on the waiting list.", "How the waiting list works",
-        "If a place opens and you&#39;re next, you&#39;re in the class straight away.", "Join the waiting list" ].each { assert_includes CGI.unescapeHTML(response.body), CGI.unescapeHTML(_1) }
+      [ "This class is full", "1 person is on the waiting list.", "How the waiting list works", "How do you want to wait?",
+        "When a place opens and you're first in line, you're in the class straight away. We'll tell you when it happens.",
+        "You aren't in the class until you take the place. Everyone who chose this is told at once, and the first to take it gets it.",
+        "Joining automatically stops 3 hours before the class. After that everyone on the list is told when a place opens, and the first to take it gets it.",
+        "You can change how you wait, or leave the list, at any time.", "Join the waiting list" ].each { assert_includes shown, _1 }
+      # The spec's two names, and neither is picked for her.
+      assert_equal [ "Join automatically", "Tell me when there's a place" ],
+                   css_select(".web-choices .web-check > span").map { _1.children.first.text.strip }
+      assert_select "input[type=radio][name=way][required]", 2
+      assert_select "input[name=way][checked]", 0
 
       post "#{small_path}/wait", params: { myself: "1" }
       follow_redirect!
-      shown = CGI.unescapeHTML(response.body)
-      [ "You're on the waiting list", "1 person is ahead of you.", "Leave the waiting list", "Add someone else to the waiting list" ].each { assert_includes shown, _1 }
+      assert_includes shown, "Choose how you want to wait: join automatically, or be told when there's a place."
+      assert_equal 1, GroupClassWait.count, "not without picking a way"
+
+      post "#{small_path}/wait", params: { myself: "1", way: "automatic" }
+      follow_redirect!
+      [ "You're on the waiting list", "You join automatically when a place opens. 1 person is ahead of you.",
+        "Tell me when there's a place instead", "Leave the waiting list", "Add someone else to the waiting list" ].each { assert_includes shown, _1 }
 
       get "/home"
-      assert_includes response.body, "Waiting lists"
+      [ "Waiting lists", "Full. You get a place when one opens and you're next." ].each { assert_includes shown, _1 }
 
+      # She would rather be told: the same request sent twice says the same, and she keeps her place in line.
       me = Learner.find_by!(user: users(:lisa))
-      post "#{small_path}/stop_waiting", params: { learner_id: Learner.find_by!(user: users(:nina)).id }
+      2.times do
+        post "#{small_path}/waiting_way", params: { learner_id: me.id, way: "tell_me" }
+        follow_redirect!
+        [ "You're now told when there's a place.", "We'll tell you when there's a place. The first to take it gets it.",
+          "Join automatically instead" ].each { assert_includes shown, _1 }
+      end
+      assert_equal [ [ "tell_me", 1 ] ], GroupClassWait.where(learner: me).pluck(:way, Arel.sql("count(*) over ()"))
+      get "/home"
+      assert_includes shown, "Full. You're told when a place opens."
+
+      # Not for someone else's place in line, and not a way that doesn't exist.
+      post "#{small_path}/waiting_way", params: { learner_id: nina.id, way: "tell_me" }
       follow_redirect!
-      assert_includes CGI.unescapeHTML(response.body), "That place in line isn't there any more."
+      assert_includes shown, "That place in line isn't there any more."
+      assert_equal "automatic", GroupClassWait.find_by!(learner: nina).way
+      post "#{small_path}/waiting_way", params: { learner_id: me.id, way: "soon" }
+      follow_redirect!
+      assert_includes shown, "Choose how you want to wait"
+      post "#{small_path}/take", params: { learner_id: me.id }
+      follow_redirect!
+      assert_includes shown, "Someone else took the place first. You're still on the waiting list."
+
+      post "#{small_path}/stop_waiting", params: { learner_id: nina.id }
+      follow_redirect!
+      assert_includes shown, "That place in line isn't there any more."
       post "#{small_path}/stop_waiting", params: { learner_id: me.id }
       follow_redirect!
       assert_includes response.body, "The place in line is given up."
       assert_equal [ users(:nina).id ], GroupClassWait.waiting.pluck(:payer_id)
+    end
+  end
+
+  test "a place opens for someone who asked to be told: one notice for the family, taking it on the page, and sent twice" do
+    small = full_small_class
+    small_path = "/g/#{small.display_code}"
+
+    travel_to(now + 5.minutes) do
+      sign_in_on_the_page(:lisa)
+      post "#{small_path}/wait", params: { myself: "1", child_names: [ "Chloe" ], way: "tell_me" }
+      me = Learner.find_by!(user: users(:lisa))
+      GroupClasses::Leave.new(small, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+      GiveClassPlacesJob.perform_now(small.id)
+
+      note = Notification.where(user: users(:lisa), kind: "class_place_open").sole
+      assert_equal [ users(:lisa).name, "Chloe" ].sort, note.data["learner_names"].sort
+      assert_empty GroupClassPlace.where(learner: [ me, learners(:chloe) ]), "nobody is in the class until the place is taken"
+
+      get small_path
+      [ "There's a place for you now. The first to take it gets it.", "There's a place for Chloe now. The first to take it gets it." ]
+        .each { assert_includes shown, _1 }
+      assert_equal [ "Take the place", "Take the place for Chloe" ], css_select("form[action='#{small_path}/take'] button").map(&:text)
+      assert_select "form[action='#{small_path}/waiting_way']", 2
+
+      # Chloe takes it; the same request sent twice says the same and takes no second place.
+      2.times do
+        post "#{small_path}/take", params: { learner_id: learners(:chloe).id }
+        follow_redirect!
+        [ "Chloe has the place.", "Daniel has been told. Chloe is in Beginners' clinic on Wed 16 Dec, 8:00 am." ].each { assert_includes shown, _1 }
+      end
+      assert_equal [ learners(:chloe).id ], GroupClassPlace.confirmed.where(group_class: small, payer: users(:lisa)).pluck(:learner_id)
+      assert_equal 2, small.reload.joined
+      assert_equal 1, Notification.where(user: users(:daniel), kind: "class_joined", created_at: Time.current..).count
+
+      # The class is full again, so Lisa's own try is too late, and she is still in line.
+      post "#{small_path}/take", params: { learner_id: me.id }
+      follow_redirect!
+      [ "Someone else took the place first. You're still on the waiting list.",
+        "We'll tell you when there's a place. The first to take it gets it." ].each { assert_includes shown, _1 }
+      assert_equal "waiting", GroupClassWait.find_by!(learner: me).status
+    end
+  end
+
+  test "changing to join automatically while a place is open gives the place at once" do
+    small = full_small_class
+    small_path = "/g/#{small.display_code}"
+
+    travel_to(now + 5.minutes) do
+      sign_in_on_the_page(:lisa)
+      post "#{small_path}/wait", params: { myself: "1", way: "tell_me" }
+      me = Learner.find_by!(user: users(:lisa))
+      GroupClasses::Leave.new(small, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+
+      2.times do
+        post "#{small_path}/waiting_way", params: { learner_id: me.id, way: "automatic" }
+        follow_redirect!
+        [ "You have the place.", "Your place is booked" ].each { assert_includes shown, _1 }
+      end
+      assert_equal 1, GroupClassPlace.confirmed.where(group_class: small, learner: me).count
+      assert_equal 1, Notification.where(user: users(:lisa), kind: "class_place_given").count
+    end
+  end
+
+  test "inside the last 3 hours the list only tells: no way to pick, and no changing the way" do
+    small = full_small_class
+    small_path = "/g/#{small.display_code}"
+    travel_to(now) { GroupClasses::JoinWaitingList.new(small, users(:nina), now: now, myself: true).call }
+
+    travel_to(t("2026-12-16 05:01")) do
+      sign_in_on_the_page(:lisa)
+      get small_path
+      assert_includes shown, "Joining automatically has stopped, 3 hours before the class. Now everyone on the list is told when a place opens, " \
+                             "and the first to take it gets it."
+      assert_select "input[type=radio][name=way]", 0
+      assert_select "form[action='#{small_path}/wait'] input[type=hidden][name=way][value=tell_me]", 1
+
+      post "#{small_path}/wait", params: { myself: "1", way: "tell_me" }
+      follow_redirect!
+      assert_includes shown, "We'll tell you when there's a place. The first to take it gets it."
+      assert_select "form[action='#{small_path}/waiting_way']", 0
     end
   end
 
@@ -257,7 +382,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Sign in to join"
 
       sign_in_on_the_page(:lisa)
-      [ -> { get path }, -> { post "#{path}/join", params: { myself: "1" } }, -> { post "#{path}/wait", params: { myself: "1" } } ].each do |ask|
+      [ -> { get path }, -> { post "#{path}/join", params: { myself: "1" } }, -> { post "#{path}/wait", params: { myself: "1", way: "tell_me" } },
+        -> { post "#{path}/waiting_way", params: { learner_id: learners(:chloe).id, way: "tell_me" } },
+        -> { post "#{path}/take", params: { learner_id: learners(:chloe).id } } ].each do |ask|
         ask.call
         assert_redirected_to "/daniel-reyes"
         follow_redirect!
@@ -277,16 +404,23 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(first, users(user), now: now, myself: true).call } }
     third = series.group_classes.order(:starts_at).third
     travel_to(now + 5.minutes) do
+      # Lisa was on that week's own list (a weekly class has a list for each week) when Priya gave the week up.
+      GroupClasses::JoinWaitingList.new(third, users(:lisa), now: Time.current, myself: true).call
       GroupClasses::Leave.new(third, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: Time.current).call
+      GiveClassPlacesJob.perform_now(third.id)
       sign_in_on_the_page(:lisa)
-      post "#{weekly_path}/wait", params: { myself: "1" }
+
+      # The class's link shows the next class, whose list is its own: she joins that one too.
+      get weekly_path
+      [ "This list is for the class on Wed 16 Dec only. Each week has a list of its own.", "You have a place on Wed 30 Dec." ]
+        .each { assert_includes shown, _1 }
+      post "#{weekly_path}/wait", params: { myself: "1", way: "automatic" }
       follow_redirect!
-      shown = CGI.unescapeHTML(response.body)
-      [ "You're next in line for a place every week.", "You have a place on Wed 30 Dec." ].each { assert_includes shown, _1 }
+      [ "You join automatically when a place opens. You're next in line.", "You have a place on Wed 30 Dec." ].each { assert_includes shown, _1 }
+      assert_equal [ first.id ], GroupClassWait.waiting.pluck(:group_class_id)
 
       week_path = "#{weekly_path}?week=2026-12-30"
       get week_path
-      shown = CGI.unescapeHTML(response.body)
       [ "has a place in Beginners' clinic on Wed 30 Dec, 8:00 am, for that week only.", "Cancel your place on Wed 30 Dec?" ].each { assert_includes shown, _1 }
       assert_not_includes shown, "The entire series"
 

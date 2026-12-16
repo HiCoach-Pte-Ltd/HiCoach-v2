@@ -1,7 +1,7 @@
-# Gives the open places of full classes to the first in line on their waiting lists
+# Gives the open places of full classes to their waiting lists, or tells those in line of them
 # (GroupClasses::GivePlaces). Asked for as soon as a place opens, with the class; and every 10
-# minutes for every class with a list, for whatever that missed: Airwallex was down, or a weekly
-# class's new week has space because someone is away.
+# minutes for every class to come with a list, for whatever that missed: Airwallex was down, or
+# giving automatically has stopped since, so everyone in line is told instead.
 class GiveClassPlacesJob < ApplicationJob
   queue_as :default
 
@@ -12,7 +12,6 @@ class GiveClassPlacesJob < ApplicationJob
     GroupClasses::GivePlaces.clear_stale(now: now)
     GroupClass.where(status: "open").where("starts_at > ?", now)
               .where(id: GroupClassWait.waiting.select(:group_class_id)).find_each { give(_1, now) }
-    GroupClassSeries.where(id: GroupClassWait.waiting.select(:group_class_series_id)).find_each { give(_1.class_to_show(now), now) }
   end
 
   private

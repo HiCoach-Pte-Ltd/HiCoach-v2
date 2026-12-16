@@ -31,9 +31,33 @@
     </div>
   <% end %>
 
+  <%# Each of theirs in line: how they wait and where they stand. A place that is open is taken here (the one
+      Emerald button, with what it means once cancelling isn't free any more); under it the way to wait the other
+      way, and the way off the list. %>
   <% @page.my_wait_rows.each do |row| %>
     <div class="web-box">
       <p class="web-box-lead"><%= row.line %></p>
+      <% if row.take %>
+        <% if row.take_line %>
+          <p class="web-money"><%= row.take_line %></p>
+        <% end %>
+        <% if row.card_needed %>
+          <p class="web-money">Classes are paid by card. Nothing is taken when you add it.</p>
+          <a class="web-button" href="<%= @page.card_page %>">Add a card to take the place</a>
+        <% else %>
+          <%= form_with url: "/g/#{@group_class.shared_code}/take", method: :post do %>
+            <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
+            <button type="submit" class="web-button"><%= row.take %></button>
+          <% end %>
+        <% end %>
+      <% end %>
+      <% if row.switch_way %>
+        <%= form_with url: "/g/#{@group_class.shared_code}/waiting_way", method: :post do %>
+          <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
+          <%= hidden_field_tag :way, row.switch_way, id: nil %>
+          <button type="submit" class="web-button web-button-secondary"><%= row.switch_button %></button>
+        <% end %>
+      <% end %>
       <%= form_with url: "/g/#{@group_class.shared_code}/stop_waiting", method: :post do %>
         <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
         <button type="submit" class="web-button web-button-secondary"><%= row.button %></button>

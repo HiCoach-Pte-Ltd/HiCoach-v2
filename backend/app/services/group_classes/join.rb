@@ -12,7 +12,8 @@ module GroupClasses
   # - Each learner joins the coach's students, and the coach is told (class_joined).
   # - Someone who cancelled late pays nothing once their place is taken (LateCancel.free_taken).
   # - A place that opens in a full class goes to its waiting list first: while someone in line is to
-  #   be given it, the class is still full for anyone else (WaitingList.ahead?).
+  #   be given it automatically, the class is still full for anyone else (WaitingList.ahead?). A place
+  #   that only people who asked to be told wait for goes to whoever joins or takes it first.
   # - A weekly class (spec, "Weekly classes") is joined as a whole: group_class is its next class to
   #   come, and each learner becomes a member with a place in every week's class made so far and
   #   still to start (ExtendWeekly gives members their places in the weeks made later). So there must
@@ -142,7 +143,7 @@ module GroupClasses
       new_ones = learner_ids - members
       return false if new_here.size > WaitingList.spaces(@class) || (@series && new_ones.size > WaitingList.spaces_every_week(@series))
 
-      !(behind_the_line && WaitingList.ahead?(@class, @now, one_week: new_ones.empty?))
+      !(behind_the_line && WaitingList.ahead?(@class, @now))
     end
 
     # Who has a place every week; nobody in a one-off class.
@@ -155,10 +156,14 @@ module GroupClasses
       refuse("coach_off") unless Identity::Access.bookable?(@class.coach_profile)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "class_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
-      refuse("card_needed", "class_card_needed") if Payments.on? && !@user.usable_card(@now.in_time_zone.to_date)
+      refuse("card_needed", card_refusal) if card_needed? && !WaitingList.card?(@user, @now)
       refuse("class_who") unless @myself || @child_names.any?
       refuse("class_name") if @child_names.any? { _1.length > NAME_MAX }
     end
+
+    # Joining the waiting list to be told of a place needs no card yet (JoinWaitingList).
+    def card_needed? = true
+    def card_refusal = "class_card_needed"
 
     # The places this account is paying for in this class.
     def paying = @class.places.paying.where(payer: @user)

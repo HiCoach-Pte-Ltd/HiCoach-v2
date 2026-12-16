@@ -125,10 +125,9 @@ module Student
                when_line: when_line, detail: detail, path: card[:path])
     end
 
+    # A weekly class has a list for each week, so the card's time block says which class it is for.
     def wait_item(wait)
-      series = wait.record.group_class_series
-      item(cards.wait(wait), when_line: ("Every #{series.weekday_name}, #{Copy.time(wait.group_class.starts_at)}" if series),
-                             detail: "Full. You get a place when one opens and you're next.")
+      item(cards.wait(wait), detail: wait.record.automatic? ? "Full. You get a place when one opens and you're next." : "Full. You're told when a place opens.")
     end
 
     def coach_first_name(coach) = Copy.first_name(coach.user.name)

@@ -89,11 +89,13 @@ Rails.application.routes.draw do
           post :accept, on: :member
           post :place, on: :member
         end
-        # A group class by its id, giving up a place and leaving its waiting list (Api::V1::Student::GroupClassesController).
+        # A group class by its id, giving up a place, and leaving its waiting list or changing how they wait on it
+        # (Api::V1::Student::GroupClassesController).
         resources :group_classes, only: :show, format: false do
           member do
             post :leave
             post :stop_waiting
+            post :waiting_way
           end
         end
         # The person's chats, by the coach's address, as on hicoach.app/chat/daniel-reyes (Api::V1::Student::ChatsController).
@@ -446,6 +448,8 @@ Rails.application.routes.draw do
     post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page
     post "g/:code/wait", to: "group_classes#wait", as: :wait_for_group_class_page
     post "g/:code/stop_waiting", to: "group_classes#stop_waiting", as: :stop_waiting_for_group_class_page
+    post "g/:code/waiting_way", to: "group_classes#waiting_way", as: :waiting_way_for_group_class_page
+    post "g/:code/take", to: "group_classes#take", as: :take_group_class_place_page
     post "auth/password", to: "sessions#create"
     post "auth/google", to: "sessions#google"
     post "auth/apple", to: "sessions#apple"

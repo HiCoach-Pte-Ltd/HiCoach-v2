@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -604,6 +604,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
     t.datetime "ended_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "way", default: "automatic", null: false
+    t.datetime "told_at"
     t.index ["group_class_id", "learner_id"], name: "index_group_class_waits_on_class_and_learner", unique: true, where: "((status)::text = 'waiting'::text)"
     t.index ["group_class_id"], name: "index_group_class_waits_on_group_class_id"
     t.index ["group_class_series_id", "learner_id"], name: "index_group_class_waits_on_series_and_learner", unique: true, where: "((status)::text = 'waiting'::text)"
