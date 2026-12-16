@@ -84,6 +84,21 @@ variables → Actions → **Variables** tab → New repository variable, twice:
 Then Actions → Staging → Run workflow. Unblocks photo and video uploads (issue #252) and the test site's
 pushes reaching Firebase.
 
+## 3b. Sign-in with Google and Apple: the client ids (20 minutes)
+
+Checked on 16 Dec 2026: none is set anywhere for v2. The test site's student pages show no Google button, the
+admin panel says "GOOGLE_WEB_CLIENT_ID is missing", and the coach web app was built with no Google or Apple
+id. Without them, only email and password sign-in works, on the test site and in the test build.
+
+1. `docs/deploy/staging.md`, step 4: the Google web client and the Apple Services ID.
+2. Also in Google Cloud → Credentials → Create credentials → OAuth client ID: an **iOS** client for bundle ID
+   `com.app.hiCoach` (or the existing one the live app uses). It shows a **Client ID** and an **iOS URL
+   scheme** (the reversed client id).
+3. These ids are not secret. Paste them to Claude (the web client id, the iOS client id and its URL scheme,
+   the Services ID) and it fills the Codemagic group (`GOOGLE_CLIENT_ID`, `GOOGLE_IOS_CLIENT_ID`,
+   `GOOGLE_REVERSED_CLIENT_ID`, `APPLE_SERVICE_ID`, `APPLE_REDIRECT_URI`). The four GitHub variables in
+   step 4 of `staging.md` stay yours to add.
+
 ## 4. Google Calendar's key (15 minutes)
 
 `docs/deploy/staging.md`, step 11, items 2 to 4 (the API was switched on by step 3 above), then its Cloud
