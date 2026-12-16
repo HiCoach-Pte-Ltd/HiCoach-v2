@@ -49,16 +49,31 @@ module Web
       redirect_to page_path
     end
 
-    # POST /g/:code/wait {myself, child_names: [], child_birth_years: []}: joins the waiting list. What
-    # is open already is given at once.
+    # POST /g/:code/wait {way, myself, child_names: [], child_birth_years: []}: joins the waiting list,
+    # way "automatic" or "tell". What is open already is given at once, or told of.
     def wait
       return redirect_to(page_path) unless current_user
 
       now = Time.current
-      GroupClasses::JoinWaitingList.new(@group_class, current_user, now: now, myself: params[:myself],
+      GroupClasses::JoinWaitingList.new(@group_class, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
                                                                     child_names: params[:child_names],
                                                                     child_birth_years: params[:child_birth_years]).call
       GroupClasses::GivePlaces.new(@group_class, now: now).call
+      redirect_to page_path
+    rescue Requests::Refused => e
+      flash[:join_error] = e.message
+      redirect_to page_path
+    end
+
+    # POST /g/:code/wait_way {learner_id, way}: someone in line changes to the other way. A place that
+    # is open is theirs at once when they now join automatically.
+    def wait_way
+      return redirect_to(page_path) unless current_user
+
+      now = Time.current
+      GroupClasses::WaitingList.change_way(@group_class, current_user, params[:learner_id], way: params[:way].to_s, now: now)
+      GroupClasses::GivePlaces.new(@group_class, now: now).call
+      flash[:wait_notice] = GroupClasses::WaitingList::WAY_NOTICES.fetch(params[:way])
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:join_error] = e.message

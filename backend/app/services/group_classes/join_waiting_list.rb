@@ -1,23 +1,31 @@
 module GroupClasses
-  # A student joins the waiting list of a full class on its page (spec, "The waiting list", Joshua,
-  # 11 Dec 2026), named as when joining the class (Join): themself, children, or both, each with a
-  # place in line of their own. It needs a saved card while payments are on, and nothing is held
-  # until there is a place. GivePlaces then gives what is open already, so someone who joins the list
-  # as a place opens has it at once.
+  # A student joins the waiting list of a full class on its page (spec, "The waiting list: two
+  # choices", Joshua, 11 Dec 2026), named as when joining the class (Join): themself, children, or
+  # both, each with a place in line of their own. way is GroupClassWait's: "automatic" or "tell".
+  # Either needs a saved card while payments are on, as joining the class does, and nothing is held
+  # until someone who picked "automatic" has a place. GivePlaces then gives what is open already, so
+  # someone who joins the list as a place opens has it at once, or is told of it.
   class JoinWaitingList < Join
-    # The learners now in line who weren't. Refused as joining the class is, and: class_list_closed,
-    # class_in_line (all of them are in the class or in line already).
+    def initialize(group_class, user, way:, **)
+      super(group_class, user, **)
+      @way = way
+    end
+
+    # The learners now in line who weren't. Refused as joining the class is, and: class_way,
+    # class_list_closed, class_in_line (all of them are in the class or in line already).
     def call
+      refuse("class_way") unless GroupClassWait::WAYS.include?(@way)
+
       CoachLock.with(@coach) do
         @class.reload
         check
-        refuse("class_list_closed") unless WaitingList.open?(@class, @now)
+        refuse("class_list_closed") unless WaitingList.gives?(@class, @now)
 
-        there = (@series ? @series.members : @class.places).confirmed.pluck(:learner_id) + WaitingList.waits(@class).pluck(:learner_id)
+        there = @class.places.confirmed.pluck(:learner_id) + WaitingList.waits(@class).pluck(:learner_id)
         fresh = wanted_learners.reject { there.include?(_1.id) }
         refuse("class_in_line") if fresh.empty?
 
-        fresh.each { GroupClassWait.create!(learner: _1, payer: @user, **GroupClassWait.key_for(@class)) }
+        fresh.each { GroupClassWait.create!(group_class: @class, learner: _1, payer: @user, way: @way) }
       end
     end
   end

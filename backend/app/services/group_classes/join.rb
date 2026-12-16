@@ -134,7 +134,7 @@ module GroupClasses
       new_ones = learner_ids - members
       return false if new_here.size > WaitingList.spaces(@class) || (@series && new_ones.size > WaitingList.spaces_every_week(@series))
 
-      !(behind_the_line && WaitingList.ahead?(@class, @now, one_week: new_ones.empty?))
+      !(behind_the_line && WaitingList.ahead?(@class, @now))
     end
 
     # Who has a place every week; nobody in a one-off class.

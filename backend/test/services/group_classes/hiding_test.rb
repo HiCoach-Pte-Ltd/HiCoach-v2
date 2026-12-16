@@ -93,8 +93,8 @@ class GroupClasses::HidingTest < ActiveSupport::TestCase
     %i[priya marcus].each { join(group_class, _1, myself: true) }
     CoachStudent.where(payer: users(:marcus)).delete_all
     GuardianLink.where(parent: users(:marcus)).delete_all
-    GroupClasses::JoinWaitingList.new(group_class, users(:nina), now: now, myself: true).call
-    GroupClasses::JoinWaitingList.new(group_class, users(:lisa), now: now, child_names: [ "Chloe" ]).call
+    GroupClasses::JoinWaitingList.new(group_class, users(:nina), way: "automatic", now: now, myself: true).call
+    GroupClasses::JoinWaitingList.new(group_class, users(:lisa), way: "tell", now: now, child_names: [ "Chloe" ]).call
     assert_no_difference("Notification.count") { hiding(group_class).save([ chloe.id ]) }
     assert_equal [ users(:nina) ], GroupClassWait.waiting.map(&:payer)
     assert_equal "closed", GroupClassWait.find_by(payer: users(:lisa)).status
