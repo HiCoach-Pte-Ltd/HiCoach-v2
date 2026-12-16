@@ -9,19 +9,24 @@ module Student
   # class's waiting list, credit, a chat, or a row in a coach's Students. A cancelled or declined lesson still
   # counts: the coach is theirs, and they came to HiCoach through them.
   module HasCoach
-    def self.call(user) = ways(user).any?(&:exists?)
+    def self.call(user)
+      kids = Family.child_ids(user)
+      ways(user, kids).any? { |way| way.call.exists? }
+    end
 
-    # Each way as a query, cheapest to answer first; the first that exists answers.
-    def self.ways(user)
-      [ CoachStudent.where(payer_id: user.id),
-        Family.lessons(user),
-        Family.series(user),
-        CreditBatch.where(payer_id: user.id),
-        Conversation.where(person_id: user.id),
-        LessonLink.where(claimed_by_id: user.id),
-        PackageLink.where(payer_id: user.id).or(PackageLink.where(claimed_by_id: user.id)),
-        Family.places(user),
-        Family.waits(user) ]
+    # Each way as a query, cheapest to answer first; built only when asked, so the first that exists answers
+    # and the rest cost nothing. The children are read once, for every way.
+    def self.ways(user, kids)
+      mine = ->(model) { model.where(payer_id: user.id).or(model.where(learner_id: kids)) }
+      [ -> { mine.(CoachStudent) },
+        -> { mine.(Lesson) },
+        -> { mine.(RecurringSeries) },
+        -> { CreditBatch.where(payer_id: user.id) },
+        -> { Conversation.where(person_id: user.id) },
+        -> { LessonLink.where(claimed_by_id: user.id) },
+        -> { PackageLink.where(payer_id: user.id).or(PackageLink.where(claimed_by_id: user.id)) },
+        -> { mine.(GroupClassPlace) },
+        -> { mine.(GroupClassWait) } ]
     end
   end
 end

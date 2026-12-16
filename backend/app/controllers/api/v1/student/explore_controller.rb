@@ -8,7 +8,14 @@ module Api
         # GET /api/v1/student/explore?sport=tennis&tags[]=kid_friendly&area=tampines&page=2
         def show
           render json: ::Student::App::FindCoach.new(current_user, sport: params[:sport], tags: params[:tags], area: params[:area],
-                                                                   page: params[:page], now: Time.current).call
+                                                                   page: page, now: Time.current).call
+        end
+
+        private
+
+        # Only a plain number counts; "page[]=2" or "page[a]=2" is the first page, not an error.
+        def page
+          params[:page].is_a?(String) ? params[:page] : nil
         end
       end
     end

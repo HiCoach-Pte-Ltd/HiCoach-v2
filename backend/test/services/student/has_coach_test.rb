@@ -44,6 +44,10 @@ class Student::HasCoachTest < ActiveSupport::TestCase
     "a chat with a coach" => proc { Conversation.create!(coach_profile: daniel, person: tom) },
     "a row in the coach's Students" => proc {
       CoachStudent.create!(coach_profile: daniel, payer: tom, learner: learners(:chloe), joined_on: Date.new(2026, 12, 1))
+    },
+    "a child in the coach's Students, added with the other parent as payer" => proc {
+      GuardianLink.create!(parent: tom, learner: tom_junior)
+      CoachStudent.create!(coach_profile: daniel, payer: users(:lisa), learner: tom_junior, joined_on: Date.new(2026, 12, 1))
     }
   }.each do |what, make|
     test "#{what} is having a coach, and Home offers no Find a coach" do

@@ -442,6 +442,20 @@ void main() {
     semantics.dispose();
   });
 
+  testPhone('a hicoach.app/explore link opened while Find a coach shows asks '
+      'with the new link\'s filters', (t) async {
+    final app = _app();
+    await app.pump(t);
+    _router(app).go('${Routes.studentFind}?sport=tennis');
+    await t.pumpAndSettle();
+    expect(_asked(app)['sport'], 'tennis');
+
+    _router(app).go('${Routes.studentFind}?sport=pickleball&area=tampines');
+    await t.pumpAndSettle();
+    expect(_asked(app)['sport'], 'pickleball');
+    expect(_asked(app)['area'], 'tampines');
+  });
+
   testWidgets('at twice the text size on a 390 by 844 phone nothing '
       'overflows', (t) async {
     t.view.physicalSize = const Size(390, 844);

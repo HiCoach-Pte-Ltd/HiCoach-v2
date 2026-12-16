@@ -58,6 +58,19 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
     }
   }
 
+  /// A hicoach.app/explore link opened while this screen shows: the router
+  /// keeps this screen, so the link's filters replace what was picked.
+  @override
+  void didUpdateWidget(FindCoachScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.query != old.query && !widget.query.isEmpty) {
+      setState(() {
+        _query = widget.query;
+        _loadingMore = false;
+      });
+    }
+  }
+
   Future<void> _readKeptArea() async {
     String? area;
     try {

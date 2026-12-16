@@ -78,6 +78,12 @@ class StudentExploreApiTest < ActionDispatch::IntegrationTest
     get PATH, params: { sport: "squash", tags: "no_such_tag", area: "atlantis", page: "junk" }, headers: headers
     assert_response :ok
     assert_equal [ nil, nil, 1, 3 ], [ *body.values_at("sport", "area", "page"), names.size ]
+
+    [ "page[]=2", "page[a]=2" ].each do |query|
+      get "#{PATH}?#{query}", headers: headers
+      assert_response :ok, query
+      assert_equal 1, body["page"], query
+    end
   end
 
   test "20 coaches a page, with next_page while there are more, and the favourites only on the first" do
