@@ -597,7 +597,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
               FilledButton(
                 onPressed: _sending ? null : _send,
                 child: _sending
-                    ? _Sending(label: step.button)
+                    ? StudentSending(label: step.button)
                     : Text(step.button, textAlign: TextAlign.center),
               ),
             ],
@@ -738,35 +738,6 @@ class _Ways extends StatelessWidget {
             ],
           ),
         ),
-      ],
-    );
-  }
-}
-
-/// The button's words with a spinner while the answer is on its way; still
-/// with the phone's reduce-motion setting.
-class _Sending extends StatelessWidget {
-  const _Sending({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final still = MediaQuery.disableAnimationsOf(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: HiCoachShape.space8,
-      children: [
-        SizedBox.square(
-          dimension: 18,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            value: still ? 0.75 : null,
-            color: context.colors.grey,
-            semanticsLabel: 'Sending',
-          ),
-        ),
-        Flexible(child: Text(label, textAlign: TextAlign.center)),
       ],
     );
   }
