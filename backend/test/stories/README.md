@@ -18,10 +18,10 @@ rest of the suite; one story on its own: `bin/rails test test/stories/booking_fr
 
 | # | Story | State |
 | --- | --- | --- |
-| 1 | Daniel sends Lisa a lesson link, Lisa confirms and saves a card, the lesson ends, Lisa is charged, the money shows in Daniel's wallet and in the admin panel | Not written |
+| 1 | Daniel sends Lisa a lesson link, Lisa confirms and saves a card, the lesson ends, Lisa is charged, the money shows in Daniel's wallet and in the admin panel | Written: `lesson_link_to_payment_story_test.rb` |
 | 2 | Lisa books from Daniel's page, Daniel accepts, and both get told | Written: `booking_from_the_page_story_test.rb` |
 | 3 | Lisa cancels late and Daniel is paid; Daniel reschedules and Lisa answers; rain cancels a lesson | Not written |
-| 4 | Lisa buys a package and uses its credit; Daniel sees the credit run down | Not written |
+| 4 | Lisa buys a package and uses its credit; Daniel sees the credit run down | Written: `package_credit_story_test.rb` |
 | 5 | Daniel and Lisa chat, and a lesson made from the chat appears for both | Written: `lesson_from_the_chat_story_test.rb` |
 | 6 | Lisa disagrees about a lesson, staff decide in the admin panel, and both see the outcome and the money move | Not written |
 | 7 | Chloe joins a group class, with the waiting list | Not written |
