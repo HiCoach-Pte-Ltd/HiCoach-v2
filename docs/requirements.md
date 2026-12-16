@@ -2294,7 +2294,14 @@ Built 12 Dec 2026 (the server and hicoach.app first, then the app's screen): Dec
 The app's screen, built 12 Dec 2026 (Recommended: Claude's choice, 12 Dec 2026, where the drawing and the rules above are silent or differ):
 
 - A "Waiting for you" card opens the lesson's screen in the app: the time, "Accept this lesson?" (or "Accept this weekly lesson?") with Accept and Decline, the rows the link page has (when, length, place, court, who it is for, price), how it is paid, the coach's note and "Message Daniel".
-- Accept opens the lesson's page on hicoach.app until accepting moves into the app, which needs the card (piece A5). "Message Daniel" opens the chat on hicoach.app until the app has its own (piece A8).
+- Accept opens the lesson's page on hicoach.app until accepting moves into the app, which needs the card (piece A5). "Message Daniel" opens the chat on hicoach.app until the app has its own (piece A8). Accepting moved into the app on 16 Dec 2026; see below.
+
+Accepting in the app, built 16 Dec 2026 (Recommended: Claude's choice, 16 Dec 2026, where the drawing and the rules above are silent):
+
+- What Accept asks for first sits in the amber box between its lines and the buttons, as on hicoach.app's link page: a new student's name, or a new child's name and birth year, and the place when the coach left it to the student. The place is picked from the search while it works (picking it saves it and the price on the page is read again) and typed when it doesn't, with the optional "Court or meeting point" line.
+- Accepted, the app stays on the lesson's screen, which now reads as booked, and the server's notice shows at the foot of the screen for a few seconds, as declining's does.
+- When the server says she can't accept yet (no card, a lesson owed), its line replaces Accept with its button, which opens hicoach.app's page until the card is in the app (piece A5). Decline stays.
+- A refusal is said at the top of the screen, as on hicoach.app. One that hicoach.app fixes (a card, the bank's approval) has a button under it, "Open hicoach.app", since the refusal names no button. The question stays, so she can accept again after.
 - Decline asks in a sheet with hicoach.app's words: "Decline this lesson?", "You can't undo this. Nothing is charged, and Daniel is told.", "Decline" and "Keep it". The drawing said "Go back" and had a filled red button; the app uses its red outline, as on the cancel sheet.
 - The drawing's "Waiting for you" chip is left out: the question says it.
 - A lesson that can no longer be answered shows how it stands in the link page's words, with no Accept or Decline.
