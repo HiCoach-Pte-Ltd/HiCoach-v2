@@ -3,8 +3,8 @@ module Student
     # The app's Account tab (piece A9; drawing design/student/project/Account.dc.html), in the drawing's order:
     # the person's name, their children, holidays, Google Calendar and the WhatsApp number. Each row's line is
     # written here, from the services behind hicoach.app's pages. Holidays and Google Calendar name the app's own
-    # screens (api_path) and keep hicoach.app's page (web_url) for older app builds. "Your card" waits for piece
-    # A5, and the coach row comes from the login's sides.
+    # screens (api_path) and keep hicoach.app's page (web_url) for older app builds. "Your card" is the app's
+    # own screen (CardScreen.row; nil while payments are off), and the coach row comes from the login's sides.
     class AccountScreen
       def initialize(user, now:)
         @user = user
@@ -12,7 +12,7 @@ module Student
       end
 
       def call
-        { name: @user.name, children: children, holidays: holidays, google_calendar: calendar,
+        { name: @user.name, card: CardScreen.row(@user), children: children, holidays: holidays, google_calendar: calendar,
           whatsapp: { label: "WhatsApp", line: WhatsappNumber.display(@user.whatsapp_number) } }
       end
 

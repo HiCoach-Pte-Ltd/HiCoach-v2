@@ -434,7 +434,11 @@ module SwitchedOff
         end
         Payments::Unpaid.record(subject, nil, now: now, reason: REASON)
       end
-      raise Admin::Refused, "Credit pays for all of that lesson now, so there is nothing for HiCoach to pay." unless charge
+      # Nothing to owe: the card's money was taken meanwhile, or (a lesson) credit bought since pays for it all.
+      unless charge
+        raise Admin::Refused, "That #{what} is paid already." if subject.card_payments.exists?(status: "charged")
+        raise Admin::Refused, "Credit pays for all of that lesson now, so there is nothing for HiCoach to pay."
+      end
 
       Payments::Unpaid.cover(charge, by: by, now: now)
     end
