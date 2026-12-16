@@ -103,7 +103,8 @@ Smaller, found while building:
   hold can also stay on a card if Airwallex can't be reached while HiCoach lets it go. What happens to that money
   waits on Joshua (see "Questions for Joshua"). Found 16 Dec (the card API's review).
 - Fixed 16 Dec: the admin panel's top bar wraps onto more lines on a phone (390px), the links are 44px tall and
-  the page is no longer 1154px wide. The Chats page's tab strip is still 9px too wide at 390px (a different cause).
+  the page is no longer 1154px wide; the tab strips (Chats, Reviews, Coaches, Students) wrap too. Still wider than
+  390px, because their tables don't fit: Coaches (492), Students (649), Response times (517), Sports (498), Staff (549).
 - The app's sheet for joining a group class lists every child to tick, even one who already has a place (Chloe).
   Sending her again is safe (nobody is added twice), but the API's `join.who.children` should say who is in, so the
   sheet can mark them. Found 16 Dec (the review of the app's join sheet).

@@ -17,7 +17,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   font: 600 12px/16px var(--font-body);
   color: var(--ink); background: var(--gold-soft); border-radius: var(--radius-pill); padding: 2px var(--space-2);
 }
-.admin-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); flex: 1 0 100%; }
+.admin-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); flex: 1 1 auto; }
 .admin-nav a {
   color: var(--grey-on-dark); text-decoration: none; font-weight: 600; padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
@@ -71,6 +71,11 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   border-bottom: 3px solid transparent; margin-bottom: -1px;
 }
 .admin-tabs a.is-current { color: var(--ink); border-bottom-color: var(--emerald-500); }
+/* A phone: tabs that don't fit wrap onto a second line instead of pushing the page sideways. */
+@media (max-width: 640px) {
+  .admin-tabs { flex-wrap: wrap; }
+  .admin-tabs a { padding: var(--space-3); }
+}
 .admin-count {
   display: inline-block; min-width: 22px; text-align: center; font-size: 12px; padding: 1px var(--space-2);
   border-radius: var(--radius-pill); background: var(--paper); border: 1px solid var(--line); color: var(--ink);
