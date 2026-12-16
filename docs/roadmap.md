@@ -442,7 +442,7 @@ admin panel), in `backend/test/integration/stories/`, and then a try on the test
 | 3. Lisa cancels late and Daniel is paid; Daniel reschedules and Lisa answers; rain cancels a lesson | Built 16 Dec (`cancel_move_rain_test.rb`, three parts): no dead end; code and spec agree on all three. Not covered: Lisa's own weather report that Daniel agrees to, and a move more than 6 days out (the hold is let go and placed again) | Not tried yet |
 | 4. Lisa buys a package and uses its credit; Daniel sees the credit run down | Not started | Not tried |
 | 5. Daniel and Lisa chat, and a lesson made from the chat appears for both | Not started | Not tried |
-| 6. Lisa disagrees about a lesson, staff decide in the admin panel, and both see the outcome and the money move | Not started | Not tried |
+| 6. Lisa disagrees about a lesson, staff decide in the admin panel, and both see the outcome and the money move | Built 16 Dec (`disagreement_test.rb`, three parts: staff give back 30 min, staff leave it as it is, a no-show charged after all): no dead end. The admin steps run with Google sign-in stubbed. A wrong refund, a missing notice and money released while the disagreement is open each make it fail. Not covered: refunds paid partly with credit, a failed refund sent again, and weekly lessons | Not tried yet (admin steps can't run on the test site) |
 | 7. Chloe joins a group class, with the waiting list | Not started | Not tried |
 | 8. Daniel withdraws, and staff see the payout | Not started | Not tried |
 
