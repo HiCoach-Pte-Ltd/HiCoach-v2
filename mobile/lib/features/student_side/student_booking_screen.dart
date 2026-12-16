@@ -534,6 +534,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                   padding: EdgeInsets.zero,
                   children: [
                     _Band(
+                      slug: widget.slug,
                       screen: screen,
                       title: details?.title ?? custom?.title,
                       line: details?.line ?? custom?.withLine,
@@ -878,15 +879,18 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
 
 /// The dark top: Back, and the coach with their price, badge and tags and
 /// the button to their video (as on hicoach.app's booking page), or the
-/// request's heading on the details step once the API has it.
+/// request's heading on the details step once the API has it. The heart sits
+/// at the right of the coach, as on hicoach.app's booking page.
 class _Band extends StatelessWidget {
   const _Band({
+    required this.slug,
     required this.screen,
     required this.title,
     required this.line,
     required this.onBack,
   });
 
+  final String slug;
   final BookingScreen? screen;
   final String? title;
   final String? line;
@@ -972,6 +976,13 @@ class _Band extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (screen.coachHeart case final heart?)
+                  FavouriteHeart(
+                    slug: slug,
+                    on: heart.on,
+                    label: heart.label,
+                    onDark: true,
+                  ),
               ],
             ),
           // Only behind its button: nothing of the video loads before.
