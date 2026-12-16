@@ -7,6 +7,14 @@ Default cloud environment): it fills the `hicoach_app_config` group, starts test
 
 Each step says what it unblocks. Do them in any order; the first three are the ones most things wait on.
 
+## 0. AWS: switch the rehearsal key back on (2 minutes)
+
+AWS console → IAM → Users → `hicoach-rehearsal-claude` → Security credentials → Access keys. If the key shows
+**Inactive**: Actions → **Activate**. If there is no key, make one (`docs/migration/rehearsal-aws-steps.md`,
+part 1, steps 1.19 to 1.22) and put its two values in the Claude environment "HiCoach Testing" (step 2 of
+that page). Then tell Claude: it starts a session there, looks at v1's settings without changing anything,
+and waits for your "go" in that session. After the load, step 10 makes the key inactive again.
+
 ## 1. Apple developer account: four ticks (5 minutes)
 
 developer.apple.com → Account → Certificates, IDs & Profiles → Identifiers → `com.app.hiCoach`. Tick
@@ -130,6 +138,7 @@ as Daniel and as Lisa, and the links that open the app. Each needs a real phone 
 
 - The privacy policy's Apple Calendar section: reviewed by Claude in place of the lawyer, your decision of
   16 Dec 2026. #395 is ready; merging it publishes hicoach.app.
-- The rehearsal copy: Google Cloud side done 12 Dec; the AWS side is being done by a Claude session on the
-  "HiCoach Testing" environment, which waits for your "go" in that session before it changes anything.
+- The rehearsal copy: Google Cloud side done 12 Dec. The AWS side is Claude's, on the "HiCoach Testing"
+  environment, but on 16 Dec AWS refused its login ("the security token is invalid": the key is inactive or
+  deleted). See step 0 below.
 - The OpenWeather secret: unused; it can stay or be deleted (`docs/deploy/staging.md`, step 6).
