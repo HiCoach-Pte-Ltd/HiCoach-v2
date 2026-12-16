@@ -544,3 +544,13 @@ goes back to Joshua, with the website's page as the way out.
   coach side), `install_referrer_test.dart` (the coach named once, nothing named, read once and again only after
   a failure, never on an iPhone or in the browser). Choices are in the spec under "How the deep links were
   built". The hicoach.app side is in the slice 7 student-side plan.
+- 16 Dec 2026: A5's screens in the app, on the server merged in PR 426. "Your card" (`/my/account/card`, from
+  Account's new first row) shows the API's words: what is owed with "Pay S$80 now" and "Approve it with your
+  bank", the saved card or the line for none, and "Add a card" or "Use a different card", which opens Airwallex's
+  own card screen (`airwallex_payment_flutter` 0.4.0, `card_form.dart`) with the server's session and sends the
+  result back. "Approve your payment" (`/my/payments/lessons/:id`, `/class_places/:id`) opens the same card screen
+  for the bank and goes back, read again, on `{done: true}`. A lesson's payment alert has the API's new `approve`
+  button ("Approve the payment", "Fix the payment") in place of "Do this on hicoach.app for now.". The browser
+  build never calls the package and shows `browser_line` linking to hicoach.app. Android's activity is now a
+  `FlutterFragmentActivity`, as the package needs. Widget tests only (`student_card_test.dart`); not tried on a
+  phone: the card trial is Joshua's, on the Codemagic test build.

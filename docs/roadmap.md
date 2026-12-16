@@ -266,7 +266,9 @@ Smaller, found while building:
 - **Slice 5:** PayNow at the package checkout; buying a package from the coach's booking page; a coach who
   leaves or is removed, with students' unused credit paid back.
 - **Slice 7, the student app** (`docs/superpowers/plans/2026-12-11-student-app.md`), in order: A5 the
-  card; A6 booking; A7 what the coach sends (a group class's page and its screen in the app are built, 12 Dec;
+  card (the server is built, 16 Dec; the app's screens are built, 16 Dec: "Your card" from Account, Pay now,
+  adding or changing a card and the bank's approval in Airwallex's own card screen, the browser build's line to
+  hicoach.app; widget tests only, waiting on the card trial on a real phone); A6 booking; A7 what the coach sends (a group class's page and its screen in the app are built, 12 Dec;
   left are buying a package, joining a class in the app and accepting in the app, whose server part is built, 16 Dec); A8 messages (the server is
   built and tried on the test site, 12 Dec; the screens are built and tried on the test site in the published
   app as Lisa, 12 Dec, with Daniel answering through the coach API: the unread number on the Messages tab and on
@@ -1290,4 +1292,5 @@ check (spec, Cutover plan).
 | Links that open the app on an iPhone: turn on Associated Domains for the App ID `com.app.hiCoach` in the Apple developer account, so Codemagic's signing profile carries it (the app now asks for `applinks:hicoach.app` in `Runner.entitlements`; without it the build's signing can fail) | Codemagic's next iOS build of v2 |
 | Links that open the app, when hicoach.app moves to v2: keep `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` served as they are now. Both come from the live Firebase setup, not from this repo, and their values (the app ids and signing keys they name) have not been checked against v2's signing (the App Store's team and Google Play's app signing key) | Before the switch: without them links open the browser, not the app |
 | A Codemagic test build of v2 on a real iPhone and Android phone, then tap a booking page link and a lesson link, and install from a booking page's Google Play button on Android | Trying piece 7 (links that open the app, the install referrer) |
+| The card trial (slice 7 plan, "The card trial"), on the Codemagic test build on a real iPhone and Android phone, as Lisa with Airwallex's test cards: (1) add a card in "Your card": nothing is taken, and a lesson is charged later without Lisa there; (2) a card whose bank asks for approval opens the bank's step and comes back to the app; (3) a card not issued in Singapore is turned away; (4) closing the card screen halfway saves nothing and takes nothing | Before the app's card screens reach students (piece A5) |
 | The OpenWeather key kept in Google's Secret Manager for the test site, `staging-openweather-api-key`, is no longer used since 12 Dec 2026 and can be deleted: `docs/deploy/staging.md`, step 6 | Nothing waits on it; it only tidies up |

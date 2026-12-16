@@ -1,0 +1,885 @@
+import 'dart:async';
+
+import 'package:airwallex_payment_flutter/types/environment.dart';
+import 'package:airwallex_payment_flutter/types/merchant_trigger_reason.dart';
+import 'package:airwallex_payment_flutter/types/next_triggered_by.dart';
+import 'package:airwallex_payment_flutter/types/payment_session.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/features/student_side/card_form.dart';
+import 'package:hi_coach/features/student_side/card_models.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+
+// "Your card" and "Approve your payment" in the app (piece A5), on the API's
+// example answers (docs/api/examples/student_card*.json and
+// student_payment*.json). Airwallex's card screen is a fake: the tests see
+// what it was given and decide how it ends. The app says only the API's
+// words and works out no amount.
+
+const _card = '/api/v1/student/card';
+const _lessonId = '00000000-0000-4000-8000-000000000310';
+const _approval = '/api/v1/student/payments/lessons/$_lessonId';
+const _lessonPath = '/api/v1/student/lessons/$_lessonId';
+const _payNow = 'Pay S\$80 now';
+const _approveLine = 'Approve it with your bank';
+const _paid = 'Paid. Thank you.';
+const _browserLine =
+    "The app can't open the card form in a browser. Add or change your card "
+    'on hicoach.app.';
+const _approvalBrowserLine =
+    "The app can't open your bank's approval in a browser. Approve this "
+    'payment on hicoach.app.';
+
+Map<String, dynamic> _example(String name) =>
+    readExample('student_$name')! as Map<String, dynamic>;
+
+/// Lisa's card with S$80 owed for a lesson the bank wanted to approve.
+Map<String, dynamic> get _owed => _example('card');
+
+/// Lisa's card, nothing owed.
+Map<String, dynamic> get _saved => {
+  ..._owed,
+  'owed': null,
+  'add_button': 'Use a different card',
+};
+
+/// No card yet, nothing owed.
+Map<String, dynamic> get _none => {
+  ..._saved,
+  'card': null,
+  'none_line':
+      'Lessons are paid by card. Add yours once and it is used for every '
+      'lesson you book.',
+  'add_button': 'Add a card',
+};
+
+/// What is owed after a declined card: no bank to ask.
+Map<String, dynamic> get _declined => {
+  ..._owed,
+  'owed': {
+    ...(_owed['owed'] as Map<String, dynamic>),
+    'lines': [
+      {
+        'line':
+            "S\$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your "
+            'card was declined.',
+        'approve': null,
+      },
+    ],
+  },
+};
+
+ResponseBody _refusal(int status, String code, String message) =>
+    jsonReply(status, {
+      'error': {'code': code, 'message': message},
+    });
+
+/// Airwallex's card screen, faked: it records each session it is opened
+/// with and ends as [end], or throws [error]. While [hold] is set it stays
+/// open.
+class FakeCardForm implements CardForm {
+  FakeCardForm({this.end = CardFormEnd.finished, this.error});
+
+  CardFormEnd end;
+  Object? error;
+  Completer<void>? hold;
+  final sessions = <CardSession>[];
+
+  @override
+  Future<CardFormEnd> open(CardSession session) async {
+    sessions.add(session);
+    await hold?.future;
+    if (error case final e?) throw e;
+    return end;
+  }
+}
+
+/// Records what the app asked to open.
+class _FakeSharing implements Sharing {
+  @override
+  dynamic noSuchMethod(Invocation _) => throw UnimplementedError();
+
+  final opened = <Uri>[];
+
+  @override
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    return true;
+  }
+}
+
+/// Lisa's phone, signed in, with "Your card" reading [card] until a POST
+/// answers otherwise. [reply] answers first; the examples the rest. The
+/// card screen is [form] on a phone; the browser build ([web]) has none.
+TestApp _app({
+  FutureOr<ResponseBody>? Function(RequestOptions)? reply,
+  Map<String, dynamic>? card,
+  FakeCardForm? form,
+  bool web = false,
+  Sharing? sharing,
+  Map<String, dynamic>? lesson,
+}) {
+  var current = card ?? _owed;
+  return TestApp(
+    token: 'tok',
+    web: web,
+    overrides: [
+      if (!web) cardFormProvider.overrideWithValue(form ?? FakeCardForm()),
+      if (sharing != null) sharingProvider.overrideWithValue(sharing),
+    ],
+    reply: (o) {
+      final first = reply?.call(o);
+      if (first != null) return first;
+      return switch ((o.method, o.path)) {
+        (_, '/api/v1/me') => jsonReply(200, {
+          'user': userJson(sides: ['student']),
+        }),
+        ('GET', '/api/v1/student/home') => jsonReply(200, _example('home')),
+        ('GET', '/api/v1/student/lessons') => jsonReply(
+          200,
+          _example('lessons'),
+        ),
+        ('GET', '/api/v1/student/account') => jsonReply(
+          200,
+          _example('account'),
+        ),
+        ('GET', _lessonPath) => jsonReply(200, lesson ?? _example('lesson')),
+        ('GET', _card) => jsonReply(200, current),
+        ('POST', '$_card/setup') => jsonReply(200, _example('card_setup')),
+        ('POST', _card) => () {
+          current = _saved;
+          return jsonReply(200, current);
+        }(),
+        ('POST', '$_card/pay') => () {
+          current = _saved;
+          return jsonReply(200, {
+            'notice': _paid,
+            'approve': null,
+            'screen': current,
+          });
+        }(),
+        ('GET', _approval) => jsonReply(200, _example('payment')),
+        ('POST', '$_approval/setup') => jsonReply(
+          200,
+          _example('payment_setup'),
+        ),
+        ('POST', _approval) => () {
+          current = _saved;
+          return jsonReply(200, {'done': true});
+        }(),
+        _ => errorReply(404, 'not_found'),
+      };
+    },
+  );
+}
+
+void testPhone(
+  String name,
+  Future<void> Function(WidgetTester t) body, {
+  Size size = const Size(390, 1800),
+}) => testWidgets(name, (t) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await body(t);
+});
+
+String _path(TestApp app) => app.container.read(routerProvider).state.uri.path;
+
+/// "Your card" over Account, as when its row is tapped.
+Future<TestApp> _open(WidgetTester t, TestApp app) async {
+  await app.pump(t);
+  app.container.read(routerProvider).go(Routes.studentAccount);
+  await t.pumpAndSettle();
+  await _tap(t, find.text('Your card'));
+  return app;
+}
+
+Future<void> _tap(WidgetTester t, Finder f) async {
+  await t.ensureVisible(f);
+  await t.pumpAndSettle();
+  await t.tap(f);
+  await t.pumpAndSettle();
+}
+
+Finder _filled(String label) => find.widgetWithText(FilledButton, label);
+Finder _outlined(String label) => find.widgetWithText(OutlinedButton, label);
+
+int _count(TestApp app, String method, String path) =>
+    app.requestsTo(method, path).length;
+
+void main() {
+  group('the Account row', () {
+    testPhone('says the saved card and opens Your card', (t) async {
+      final app = _app();
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.studentAccount);
+      await t.pumpAndSettle();
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+      await _tap(t, find.text('Your card'));
+      expect(_path(app), Routes.studentCard);
+      expect(find.text('S\$80 to pay'), findsOneWidget);
+
+      // Back on Account, the row is read again.
+      final before = _count(app, 'GET', '/api/v1/student/account');
+      await _tap(t, find.byTooltip('Back'));
+      expect(_path(app), Routes.studentAccount);
+      expect(_count(app, 'GET', '/api/v1/student/account'), before + 1);
+    });
+
+    testPhone('is left out while payments are off', (t) async {
+      final app = _app(
+        reply: (o) => o.path == '/api/v1/student/account'
+            ? jsonReply(200, {..._example('account'), 'card': null})
+            : null,
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.studentAccount);
+      await t.pumpAndSettle();
+      expect(find.text('Your children'), findsOneWidget);
+      expect(find.text('Your card'), findsNothing);
+    });
+  });
+
+  group('Your card', () {
+    testPhone('with none saved: the line, Add a card and the facts', (t) async {
+      await _open(t, _app(card: _none));
+      expect(find.text(_none['none_line'] as String), findsOneWidget);
+      expect(_filled('Add a card'), findsOneWidget);
+      expect(find.text(_none['facts_line'] as String), findsOneWidget);
+      expect(find.text(_payNow), findsNothing);
+      expect(find.text(_browserLine), findsNothing);
+    });
+
+    testPhone('saved: the card, its expiry and Use a different card', (
+      t,
+    ) async {
+      await _open(t, _app(card: _saved));
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+      expect(find.text('Expires 12/30'), findsOneWidget);
+      expect(_outlined('Use a different card'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testPhone('an expired card says so', (t) async {
+      const expired =
+          'This card has expired. Add a new one to keep booking lessons.';
+      await _open(
+        t,
+        _app(
+          card: {
+            ..._saved,
+            'card': {
+              ...(_saved['card'] as Map<String, dynamic>),
+              'expired': true,
+              'expired_line': expired,
+            },
+          },
+        ),
+      );
+      expect(find.text(expired), findsOneWidget);
+    });
+
+    testPhone('owed: the amount, each line, the hint and Pay now', (t) async {
+      await _open(t, _app());
+      final owed = _owed['owed'] as Map<String, dynamic>;
+      expect(find.text('S\$80 to pay'), findsOneWidget);
+      expect(
+        find.text((owed['lines'] as List).first['line'] as String),
+        findsOneWidget,
+      );
+      expect(find.text(owed['hint'] as String), findsOneWidget);
+      expect(_filled(_payNow), findsOneWidget);
+      expect(_outlined(_approveLine), findsOneWidget);
+      // Pay now is the one Emerald button.
+      expect(find.byType(FilledButton), findsOneWidget);
+    });
+
+    testPhone('owed without a card that can be tried: no Pay now', (t) async {
+      await _open(
+        t,
+        _app(
+          card: {
+            ..._none,
+            'owed': {
+              ...(_owed['owed'] as Map<String, dynamic>),
+              'pay_button': null,
+            },
+          },
+        ),
+      );
+      expect(find.text('S\$80 to pay'), findsOneWidget);
+      expect(find.text(_payNow), findsNothing);
+    });
+
+    testPhone('while payments are off: the server says so, nothing else', (
+      t,
+    ) async {
+      await _open(
+        t,
+        _app(
+          card: {
+            'payments_on': false,
+            'title': 'Your card',
+            'off_line': "Cards can't be added here yet.",
+            for (final key in _owed.keys)
+              if (!const {'payments_on', 'title', 'off_line'}.contains(key))
+                key: null,
+          },
+        ),
+      );
+      expect(find.text("Cards can't be added here yet."), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(OutlinedButton), findsNothing);
+    });
+
+    testPhone('failed to load: says so, with Try again', (t) async {
+      var fail = true;
+      final app = _app(
+        reply: (o) =>
+            o.path == _card && fail ? errorReply(500, 'server_error') : null,
+      );
+      await _open(t, app);
+      expect(find.text("Couldn't load your card."), findsOneWidget);
+      fail = false;
+      await _tap(t, find.text('Try again'));
+      expect(find.text('S\$80 to pay'), findsOneWidget);
+    });
+  });
+
+  group('Pay now', () {
+    testPhone('pays once, even tapped twice, and says the server\'s notice', (
+      t,
+    ) async {
+      final app = _app(card: _declined);
+      await _open(t, app);
+      final wait = Completer<void>();
+      app.adapter.hold = wait.future;
+      await t.ensureVisible(_filled(_payNow));
+      await t.tap(_filled(_payNow));
+      await t.pump();
+      // Paying: the button shows it is busy and is off.
+      expect(
+        find.descendant(
+          of: _filled(_payNow),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      expect(t.widget<FilledButton>(_filled(_payNow)).onPressed, isNull);
+      await t.tap(_filled(_payNow), warnIfMissed: false);
+      await t.pump();
+      app.adapter.hold = null;
+      wait.complete();
+      await t.pumpAndSettle();
+
+      expect(_count(app, 'POST', '$_card/pay'), 1);
+      expect(find.text(_paid), findsOneWidget);
+      expect(find.text('S\$80 to pay'), findsNothing);
+    });
+
+    testPhone('a payment the bank wants to approve opens its screen at once', (
+      t,
+    ) async {
+      final app = _app(
+        card: _declined,
+        reply: (o) => o.path == '$_card/pay'
+            ? jsonReply(200, _example('card_paid'))
+            : null,
+      );
+      await _open(t, app);
+      await _tap(t, _filled(_payNow));
+      expect(_path(app), '/my/payments/lessons/$_lessonId');
+      expect(find.text('Approve your payment'), findsOneWidget);
+    });
+
+    testPhone(
+      'declined: the server\'s sentence by the button, and the screen read again',
+      (t) async {
+        const sentence =
+            "That payment didn't go through. Try a different card.";
+        final app = _app(
+          card: _declined,
+          reply: (o) => o.path == '$_card/pay'
+              ? _refusal(409, 'payment_not_taken', sentence)
+              : null,
+        );
+        await _open(t, app);
+        final reads = _count(app, 'GET', _card);
+        await _tap(t, _filled(_payNow));
+        expect(find.text(sentence), findsOneWidget);
+        expect(_count(app, 'GET', _card), reads + 1);
+      },
+    );
+
+    for (final (status, code, sentence) in [
+      (409, 'cards_off', "Cards can't be added here yet."),
+      (
+        503,
+        'card_hold_unavailable',
+        "Your card couldn't be checked right now. Try again in a minute.",
+      ),
+      (429, 'slow_down', 'Too many tries. Wait a minute and try again.'),
+    ]) {
+      testPhone('$code: says the server\'s sentence', (t) async {
+        final app = _app(
+          card: _declined,
+          reply: (o) =>
+              o.path == '$_card/pay' ? _refusal(status, code, sentence) : null,
+        );
+        await _open(t, app);
+        await _tap(t, _filled(_payNow));
+        expect(find.text(sentence), findsOneWidget);
+      });
+    }
+  });
+
+  group('adding or changing a card', () {
+    testPhone('opens Airwallex\'s screen with the server\'s session, then '
+        'sends the intent back', (t) async {
+      final form = FakeCardForm();
+      final app = _app(card: _none, form: form);
+      await _open(t, app);
+      await _tap(t, _filled('Add a card'));
+
+      final setup = _example('card_setup')['session'] as Map<String, dynamic>;
+      final sent = form.sessions.single;
+      expect(sent.kind, 'save_card');
+      expect(sent.environment, 'demo');
+      expect(sent.intentId, setup['intent_id']);
+      expect(sent.clientSecret, setup['client_secret']);
+      expect(sent.customerId, setup['customer_id']);
+      expect(sent.amount, 0.0);
+      final saved = app.requestsTo('POST', _card).single;
+      expect(saved.data, {'intent_id': setup['intent_id']});
+      // The screen as the server answered it.
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+      expect(find.text(_none['none_line'] as String), findsNothing);
+    });
+
+    testPhone('closed halfway: nothing is sent and nothing is said', (t) async {
+      final form = FakeCardForm(end: CardFormEnd.closed);
+      final app = _app(card: _none, form: form);
+      await _open(t, app);
+      await _tap(t, _filled('Add a card'));
+      expect(form.sessions, hasLength(1));
+      expect(_count(app, 'POST', _card), 0);
+      expect(find.text(_none['none_line'] as String), findsOneWidget);
+      expect(_filled('Add a card'), findsOneWidget);
+    });
+
+    testPhone('opening shows the server\'s words, and a double tap opens '
+        'one card screen', (t) async {
+      final form = FakeCardForm()..hold = Completer<void>();
+      final app = _app(card: _none, form: form);
+      await _open(t, app);
+      await t.ensureVisible(_filled('Add a card'));
+      await t.tap(_filled('Add a card'));
+      await t.pumpAndSettle();
+      expect(_filled('Opening the card form'), findsOneWidget);
+      await t.tap(_filled('Opening the card form'), warnIfMissed: false);
+      await t.pumpAndSettle();
+      form.hold!.complete();
+      await t.pumpAndSettle();
+      expect(form.sessions, hasLength(1));
+      expect(_count(app, 'POST', '$_card/setup'), 1);
+      expect(_count(app, 'POST', _card), 1);
+    });
+
+    testPhone('Airwallex\'s screen failing says its own sentence', (t) async {
+      final form = FakeCardForm(
+        error: const CardFormFailed('Your card number is incomplete.'),
+      );
+      await _open(t, _app(card: _none, form: form));
+      await _tap(t, _filled('Add a card'));
+      expect(find.text('Your card number is incomplete.'), findsOneWidget);
+    });
+
+    testPhone('Airwallex\'s screen failing without a sentence says the '
+        'server\'s', (t) async {
+      final form = FakeCardForm(error: const CardFormFailed(null));
+      final app = _app(card: _none, form: form);
+      await _open(t, app);
+      await _tap(t, _filled('Add a card'));
+      expect(find.text(_none['form_failed_line'] as String), findsOneWidget);
+      expect(_count(app, 'POST', _card), 0);
+    });
+
+    for (final (status, code, sentence, at) in [
+      (
+        409,
+        'card_not_saved',
+        "That card wasn't saved. Try adding it again.",
+        _card,
+      ),
+      (
+        409,
+        'card_not_singapore',
+        'HiCoach only takes cards issued in Singapore. Use a card from a '
+            'Singapore bank.',
+        _card,
+      ),
+      (
+        503,
+        'card_unavailable',
+        "Cards can't be added right now. Try again in a minute.",
+        '$_card/setup',
+      ),
+      (409, 'cards_off', "Cards can't be added here yet.", '$_card/setup'),
+      (
+        429,
+        'slow_down',
+        'Too many tries. Wait a minute and try again.',
+        '$_card/setup',
+      ),
+    ]) {
+      testPhone('$code: says the server\'s sentence under the button', (
+        t,
+      ) async {
+        final app = _app(
+          card: _saved,
+          reply: (o) => o.method == 'POST' && o.path == at
+              ? _refusal(status, code, sentence)
+              : null,
+        );
+        await _open(t, app);
+        await _tap(t, _outlined('Use a different card'));
+        expect(find.text(sentence), findsOneWidget);
+        // The card saved before stays.
+        expect(find.text('Visa ending 4242'), findsOneWidget);
+      });
+    }
+  });
+
+  group('approving a payment with the bank', () {
+    testPhone('the screen in the server\'s words', (t) async {
+      await _open(t, _app());
+      await _tap(t, _outlined(_approveLine));
+      final page = _example('payment');
+      expect(find.text('Approve your payment'), findsOneWidget);
+      expect(find.text(page['deadline_line'] as String), findsOneWidget);
+      expect(find.text('When'), findsOneWidget);
+      expect(find.text('Tue 15 Dec, 10:00 am'), findsOneWidget);
+      expect(find.text('S\$80'), findsOneWidget);
+      expect(find.text(page['money_line'] as String), findsOneWidget);
+      expect(_filled('Approve with your bank'), findsOneWidget);
+      expect(find.text('Not now'), findsOneWidget);
+      expect(find.text(page['facts_line'] as String), findsOneWidget);
+    });
+
+    testPhone('done: the payment\'s session goes to Airwallex as sent, then '
+        'back to Your card, read again', (t) async {
+      final form = FakeCardForm();
+      final app = _app(form: form);
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      final reads = _count(app, 'GET', _card);
+      await _tap(t, _filled('Approve with your bank'));
+
+      final setup =
+          _example('payment_setup')['session'] as Map<String, dynamic>;
+      final sent = form.sessions.single;
+      expect(sent.kind, 'payment');
+      expect(sent.autoCapture, isFalse);
+      expect(sent.amount, 80.0);
+      expect(app.requestsTo('POST', _approval).single.data, {
+        'intent_id': setup['intent_id'],
+      });
+      expect(_path(app), Routes.studentCard);
+      expect(_count(app, 'GET', _card), reads + 1);
+      expect(find.text('S\$80 to pay'), findsNothing);
+    });
+
+    testPhone('a double tap starts one payment', (t) async {
+      final form = FakeCardForm()..hold = Completer<void>();
+      final app = _app(form: form);
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      await t.ensureVisible(_filled('Approve with your bank'));
+      await t.tap(_filled('Approve with your bank'));
+      await t.pumpAndSettle();
+      expect(_filled('Opening the payment form'), findsOneWidget);
+      await t.tap(_filled('Opening the payment form'), warnIfMissed: false);
+      await t.pumpAndSettle();
+      form.hold!.complete();
+      await t.pumpAndSettle();
+      expect(_count(app, 'POST', '$_approval/setup'), 1);
+      expect(_count(app, 'POST', _approval), 1);
+    });
+
+    testPhone('closed halfway: nothing is sent, and the screen stays', (
+      t,
+    ) async {
+      final form = FakeCardForm(end: CardFormEnd.closed);
+      final app = _app(form: form);
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      await _tap(t, _filled('Approve with your bank'));
+      expect(_count(app, 'POST', _approval), 0);
+      expect(_path(app), '/my/payments/lessons/$_lessonId');
+    });
+
+    testPhone('Not now goes back with nothing sent', (t) async {
+      final app = _app();
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      await _tap(t, find.text('Not now'));
+      expect(_path(app), Routes.studentCard);
+      expect(_count(app, 'POST', '$_approval/setup'), 0);
+    });
+
+    testPhone('Airwallex\'s screen failing without a sentence says the '
+        'server\'s', (t) async {
+      final form = FakeCardForm(error: const CardFormFailed(''));
+      await _open(t, _app(form: form));
+      await _tap(t, _outlined(_approveLine));
+      await _tap(t, _filled('Approve with your bank'));
+      expect(
+        find.text(_example('payment')['failed_line'] as String),
+        findsOneWidget,
+      );
+    });
+
+    for (final (status, code, sentence, at) in [
+      (
+        409,
+        'payment_not_approved',
+        "The payment wasn't approved. Try again, or use a different card.",
+        _approval,
+      ),
+      (
+        409,
+        'card_not_singapore',
+        'HiCoach only takes cards issued in Singapore. Use a card from a '
+            'Singapore bank.',
+        _approval,
+      ),
+      (
+        409,
+        'class_full',
+        "There aren't enough places left for everyone you added.",
+        _approval,
+      ),
+      (409, 'class_closed', "This class can't be joined any more.", _approval),
+      (
+        409,
+        'nothing_to_approve',
+        'There is nothing to approve for this lesson.',
+        '$_approval/setup',
+      ),
+      (
+        409,
+        'card_needed',
+        'Add a card on Your card first.',
+        '$_approval/setup',
+      ),
+      (
+        503,
+        'card_hold_unavailable',
+        "Your card couldn't be checked right now. Try again in a minute.",
+        _approval,
+      ),
+      (
+        429,
+        'slow_down',
+        'Too many tries. Wait a minute and try again.',
+        '$_approval/setup',
+      ),
+    ]) {
+      testPhone('$code: says the server\'s sentence and stays', (t) async {
+        final app = _app(
+          reply: (o) => o.method == 'POST' && o.path == at
+              ? _refusal(status, code, sentence)
+              : null,
+        );
+        await _open(t, app);
+        await _tap(t, _outlined(_approveLine));
+        final reads = _count(app, 'GET', _approval);
+        await _tap(t, _filled('Approve with your bank'));
+        expect(find.text(sentence), findsOneWidget);
+        expect(_path(app), '/my/payments/lessons/$_lessonId');
+        // Nothing (more) to approve: the screen is read again.
+        final gone = const {
+          'nothing_to_approve',
+          'class_full',
+          'class_closed',
+        }.contains(code);
+        expect(_count(app, 'GET', _approval), reads + (gone ? 1 : 0));
+      });
+    }
+
+    testPhone('nothing to approve: the server\'s line and no button', (
+      t,
+    ) async {
+      final app = _app(
+        reply: (o) => o.method == 'GET' && o.path == _approval
+            ? jsonReply(200, {
+                ..._example('payment'),
+                'nothing_line': 'There is nothing to approve for this lesson.',
+                'money_line': null,
+                'button': null,
+                'browser_line': null,
+              })
+            : null,
+      );
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      expect(
+        find.text('There is nothing to approve for this lesson.'),
+        findsOneWidget,
+      );
+      expect(find.byType(FilledButton), findsNothing);
+      expect(find.text('Not now'), findsNothing);
+    });
+
+    testPhone('failed to load: says so, with Try again', (t) async {
+      final app = _app(
+        reply: (o) => o.method == 'GET' && o.path == _approval
+            ? errorReply(500, 'server_error')
+            : null,
+      );
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      expect(find.text("Couldn't load this payment."), findsOneWidget);
+      expect(find.text('Try again'), findsOneWidget);
+    });
+
+    testPhone('from a lesson\'s alert, and back on the lesson read again', (
+      t,
+    ) async {
+      final app = _app(
+        lesson: {
+          ..._example('lesson'),
+          'alerts': [
+            'Your bank wants to approve the payment for this lesson. '
+                'Approve it by Mon 14 Dec, 10:00 am, or the lesson is '
+                'cancelled.',
+          ],
+          'approve': {'label': 'Approve the payment', 'api_path': _approval},
+        },
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).push(Routes.studentLesson(_lessonId));
+      await t.pumpAndSettle();
+      final reads = _count(app, 'GET', _lessonPath);
+      await _tap(t, _filled('Approve the payment'));
+      expect(find.text('Approve your payment'), findsOneWidget);
+      await _tap(t, _filled('Approve with your bank'));
+      expect(_path(app), Routes.studentLesson(_lessonId));
+      expect(_count(app, 'GET', _lessonPath), reads + 1);
+    });
+  });
+
+  group('in the browser build', () {
+    testPhone('Your card shows the server\'s line, opening hicoach.app', (
+      t,
+    ) async {
+      final sharing = _FakeSharing();
+      final app = _app(card: _saved, web: true, sharing: sharing);
+      await _open(t, app);
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+      expect(find.text('Use a different card'), findsNothing);
+      expect(find.text(_browserLine), findsOneWidget);
+      await _tap(t, find.text(_browserLine));
+      expect(sharing.opened, [Uri.parse('https://hicoach.app/account/card')]);
+      expect(_count(app, 'POST', '$_card/setup'), 0);
+    });
+
+    testPhone('Pay now still works there', (t) async {
+      final app = _app(card: _declined, web: true);
+      await _open(t, app);
+      await _tap(t, _filled(_payNow));
+      expect(find.text(_paid), findsOneWidget);
+    });
+
+    testPhone('approving shows the server\'s line, opening hicoach.app', (
+      t,
+    ) async {
+      final sharing = _FakeSharing();
+      final app = _app(web: true, sharing: sharing);
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      expect(find.text('Approve with your bank'), findsNothing);
+      expect(find.text(_approvalBrowserLine), findsOneWidget);
+      await _tap(t, find.text(_approvalBrowserLine));
+      expect(sharing.opened, [
+        Uri.parse(_example('payment')['web_url'] as String),
+      ]);
+      expect(_count(app, 'POST', '$_approval/setup'), 0);
+    });
+  });
+
+  group('Airwallex\'s package is given', () {
+    CardSession session(String name) =>
+        CardSession.fromJson(_example(name)['session'] as Map<String, dynamic>);
+
+    test('saving a card: a recurring session the business charges later', () {
+      final sent = AirwallexCardForm.airwallexSession(
+        session('card_setup'),
+      ) as RecurringWithIntentSession;
+      expect(sent.paymentIntentId, 'int_sgpd7k2m9xq4t8');
+      expect(sent.clientSecret, 'example-client-secret');
+      expect(sent.customerId, 'cus_sgpd4n8w2c6r5');
+      expect((sent.currency, sent.countryCode, sent.amount), ('SGD', 'SG', 0));
+      expect(sent.nextTriggeredBy, NextTriggeredBy.merchant);
+      expect(sent.merchantTriggerReason, MerchantTriggerReason.unscheduled);
+      expect(sent.autoCapture, isNull);
+    });
+
+    test('a payment: one-off, with auto_capture as the server sent it', () {
+      final sent = AirwallexCardForm.airwallexSession(
+        session('payment_setup'),
+      ) as OneOffSession;
+      expect(sent.paymentIntentId, 'int_sgpd9v3b7yh2k6');
+      expect(sent.amount, 80.0);
+      expect(sent.autoCapture, isFalse);
+    });
+
+    test('Airwallex\'s test system unless the server says otherwise', () {
+      CardSession withEnvironment(String? environment) => CardSession.fromJson({
+        ..._example('card_setup')['session'] as Map<String, dynamic>,
+        'environment': environment,
+      });
+      expect(
+        AirwallexCardForm.environment(withEnvironment('demo')),
+        Environment.demo,
+      );
+      expect(
+        AirwallexCardForm.environment(withEnvironment('production')),
+        Environment.production,
+      );
+      expect(
+        AirwallexCardForm.environment(withEnvironment(null)),
+        Environment.demo,
+      );
+    });
+
+    test('an approval address of another shape opens nothing', () {
+      ApproveLink link(String path) =>
+          ApproveLink.fromJson({'label': 'x', 'api_path': path});
+      expect(link(_approval).route, '/my/payments/lessons/$_lessonId');
+      expect(
+        link('/api/v1/student/payments/class_places/p1').route,
+        '/my/payments/class_places/p1',
+      );
+      expect(link('/api/v1/student/payments/months/m1').route, isNull);
+      expect(link('/api/v1/student/card').route, isNull);
+    });
+  });
+
+  testPhone('both screens fit a phone at 200% text', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = _app();
+    await _open(t, app);
+    expect(find.text('S\$80 to pay'), findsOneWidget);
+    await _tap(t, _outlined(_approveLine));
+    expect(find.text('Approve your payment'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  }, size: const Size(390, 844));
+}

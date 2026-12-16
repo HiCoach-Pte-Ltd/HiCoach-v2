@@ -1,0 +1,236 @@
+import '../../core/models/json_fields.dart';
+import 'student_models.dart' show LessonFact;
+
+// What /api/v1/student/card and /api/v1/student/payments/... answer
+// (docs/api/README.md, "Your card" and "Approving a payment with the bank",
+// piece A5). Every word and amount is the server's; the app works out none.
+
+/// A button that opens the app's approval screen: "Approve it with your
+/// bank" on a line of what is owed, or "Approve the payment" under a
+/// lesson's alert, with the screen's address in the API.
+class ApproveLink {
+  ApproveLink.fromJson(Map<String, dynamic> j)
+    : label = jsonString(j, 'label'),
+      apiPath = jsonString(j, 'api_path');
+
+  final String label;
+
+  /// `/api/v1/student/payments/lessons/<id>` or `.../class_places/<id>`.
+  final String apiPath;
+
+  /// The app's screen for [apiPath], `/my/payments/lessons/<id>`; null for
+  /// an address of any other shape, which then opens nothing.
+  String? get route {
+    final rest = apiPath.startsWith('$paymentsPath/')
+        ? apiPath.substring(paymentsPath.length + 1).split('/')
+        : const <String>[];
+    return switch (rest) {
+      [final kind, final id]
+          when (kind == 'lessons' || kind == 'class_places') && id.isNotEmpty =>
+        '/my/payments/$kind/$id',
+      _ => null,
+    };
+  }
+}
+
+/// Where the approvals are in the API.
+const paymentsPath = '/api/v1/student/payments';
+
+/// "Your card": the saved card, what is owed, and the words around them.
+/// While payments are off on the server only [title] and [offLine] are set.
+class CardScreen {
+  CardScreen.fromJson(Map<String, dynamic> j)
+    : paymentsOn = jsonBool(j, 'payments_on'),
+      title = jsonString(j, 'title'),
+      offLine = jsonOptString(j, 'off_line'),
+      card = switch (jsonOptMap(j, 'card')) {
+        final c? => (
+          label: jsonString(c, 'label'),
+          expiryLine: jsonString(c, 'expiry_line'),
+          expiredLine: jsonOptString(c, 'expired_line'),
+        ),
+        null => null,
+      },
+      noneLine = jsonOptString(j, 'none_line'),
+      owed = switch (jsonOptMap(j, 'owed')) {
+        final o? => Owed.fromJson(o),
+        null => null,
+      },
+      addButton = jsonOptString(j, 'add_button'),
+      openingLabel = jsonOptString(j, 'opening_label'),
+      formFailedLine = jsonOptString(j, 'form_failed_line'),
+      factsLine = jsonOptString(j, 'facts_line'),
+      browserLine = jsonOptString(j, 'browser_line'),
+      webUrl = jsonOptString(j, 'web_url');
+
+  final bool paymentsOn;
+
+  /// "Your card".
+  final String title;
+
+  /// "Cards can't be added here yet." while payments are off.
+  final String? offLine;
+
+  /// "Visa ending 4242", "Expires 12/30", and "This card has expired. ..."
+  /// when it has; null with none saved.
+  final ({String label, String expiryLine, String? expiredLine})? card;
+
+  /// Said in place of the card while none is saved.
+  final String? noneLine;
+
+  /// What is still owed; null with nothing.
+  final Owed? owed;
+
+  /// "Add a card" or "Use a different card".
+  final String? addButton;
+
+  /// The add button's words while Airwallex's card screen opens.
+  final String? openingLabel;
+
+  /// Said when Airwallex's screen fails without a sentence of its own.
+  final String? formFailedLine;
+
+  /// What is taken, where the card's details go, and Singapore cards only.
+  final String? factsLine;
+
+  /// In the browser build, in place of the add button: the card is added on
+  /// hicoach.app ([webUrl]).
+  final String? browserLine;
+  final String? webUrl;
+}
+
+/// "S$80 to pay": each thing owed, the hint, and "Pay S$80 now" (null
+/// without a card that can be tried).
+class Owed {
+  Owed.fromJson(Map<String, dynamic> j)
+    : title = jsonString(j, 'title'),
+      lines = jsonList(
+        j,
+        'lines',
+        (l) => (
+          line: jsonString(l, 'line'),
+          approve: switch (jsonOptMap(l, 'approve')) {
+            final a? => ApproveLink.fromJson(a),
+            null => null,
+          },
+        ),
+      ),
+      hint = jsonOptString(j, 'hint'),
+      payButton = jsonOptString(j, 'pay_button');
+
+  final String title;
+  final List<({String line, ApproveLink? approve})> lines;
+  final String? hint;
+  final String? payButton;
+}
+
+/// What "Pay now" answered: "Paid. Thank you." when all of it was taken (or
+/// null), a payment the bank wants to approve now, and the screen as it is.
+typedef PayAnswer = ({String? notice, ApproveLink? approve, CardScreen screen});
+
+/// "Approve your payment": a lesson's or a class place's payment the bank
+/// wants to approve with the person, or [nothingLine] once there is none.
+class PaymentScreen {
+  PaymentScreen.fromJson(Map<String, dynamic> j)
+    : title = jsonString(j, 'title'),
+      coachName = jsonString(jsonMap(j, 'coach'), 'name'),
+      about = jsonString(j, 'about'),
+      deadlineLine = jsonOptString(j, 'deadline_line'),
+      rows = jsonList(
+        j,
+        'rows',
+        (r) => LessonFact(jsonString(r, 'label'), jsonString(r, 'value')),
+      ),
+      nothingLine = jsonOptString(j, 'nothing_line'),
+      moneyLine = jsonOptString(j, 'money_line'),
+      button = jsonOptString(j, 'button'),
+      openingLabel = jsonString(j, 'opening_label'),
+      failedLine = jsonString(j, 'failed_line'),
+      factsLine = jsonString(j, 'facts_line'),
+      notNowLabel = jsonString(j, 'not_now_label'),
+      browserLine = jsonOptString(j, 'browser_line'),
+      webUrl = jsonString(j, 'web_url');
+
+  /// "Approve your payment", or "Fix your payment".
+  final String title;
+  final String coachName;
+
+  /// "Tennis lesson", or the class's name.
+  final String about;
+  final String? deadlineLine;
+
+  /// When, For and Amount.
+  final List<LessonFact> rows;
+
+  /// "There is nothing to approve for this lesson."; null while something
+  /// waits.
+  final String? nothingLine;
+  final String? moneyLine;
+
+  /// "Approve with your bank" or "Enter card details"; null with nothing to
+  /// approve.
+  final String? button;
+  final String openingLabel;
+
+  /// Said when Airwallex's screen fails without a sentence of its own.
+  final String failedLine;
+  final String factsLine;
+
+  /// "Not now", which goes back.
+  final String notNowLabel;
+
+  /// In the browser build, in place of [button]: approve on hicoach.app
+  /// ([webUrl]).
+  final String? browserLine;
+  final String webUrl;
+}
+
+/// What Airwallex's card screen needs, from `POST .../setup`, each value as
+/// the server sent it: saving a card (`save_card`, nothing taken) or a
+/// payment the bank approves (`payment`).
+class CardSession {
+  CardSession.fromJson(Map<String, dynamic> j)
+    : kind = jsonString(j, 'kind'),
+      environment = j['environment'] is String
+          ? j['environment'] as String
+          : 'demo',
+      intentId = jsonString(j, 'intent_id'),
+      clientSecret = jsonString(j, 'client_secret'),
+      customerId = jsonOptString(j, 'customer_id'),
+      currency = jsonString(j, 'currency'),
+      countryCode = jsonString(j, 'country_code'),
+      amount = switch (j['amount']) {
+        final num n => n.toDouble(),
+        final other => throw FormatException('amount is not a number: $other'),
+      },
+      autoCapture = j['auto_capture'] is bool
+          ? j['auto_capture'] as bool
+          : null,
+      // Sent only when saving a card.
+      nextTriggeredBy = j['next_triggered_by'] as String?,
+      merchantTriggerReason = j['merchant_trigger_reason'] as String?;
+
+  /// `save_card` or `payment`.
+  final String kind;
+
+  /// Airwallex's system: `demo` (its test system) unless the server says
+  /// otherwise.
+  final String environment;
+  final String intentId;
+  final String clientSecret;
+  final String? customerId;
+  final String currency;
+  final String countryCode;
+
+  /// The money in dollars, as the package takes it (80.0); never worked out
+  /// here.
+  final double amount;
+
+  /// `false` for a payment: the amount is held and HiCoach takes it. Null
+  /// when the server sends none (saving a card).
+  final bool? autoCapture;
+
+  /// `merchant` and `unscheduled` when saving a card.
+  final String? nextTriggeredBy;
+  final String? merchantTriggerReason;
+}

@@ -27,8 +27,8 @@
     </div>
   <% end %>
 
-  <% [ [ @page.approve_line, "Approve the payment" ], [ @page.lost_hold_line, "Fix the payment" ],
-       [ @page.approve_booking_line, "Approve the payment" ] ].each do |line, label| %>
+  <% [ [ @page.approve_line, Student::LessonPage::APPROVE_LABEL ], [ @page.lost_hold_line, Student::LessonPage::FIX_LABEL ],
+       [ @page.approve_booking_line, Student::LessonPage::APPROVE_LABEL ] ].each do |line, label| %>
     <% next unless line %>
     <div class="web-alert">
       <p role="alert"><%= line %></p>

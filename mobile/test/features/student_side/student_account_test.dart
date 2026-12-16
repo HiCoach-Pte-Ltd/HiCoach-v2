@@ -170,6 +170,7 @@ void main() {
       await _onAccount(t, _app());
       expect(find.text('Lisa Moh'), findsOneWidget);
       final rows = [
+        ('Your card', 'Visa ending 4242'),
         ('Your children', 'Chloe'),
         ('Holidays', 'No holidays set.'),
         ('Google Calendar', 'Connected to lisa.moh@gmail.example'),
@@ -192,7 +193,6 @@ void main() {
         above = top;
       }
       expect(find.text('Sign out'), findsOneWidget);
-      expect(find.text('Your card'), findsNothing);
       expect(t.takeException(), isNull);
     });
 

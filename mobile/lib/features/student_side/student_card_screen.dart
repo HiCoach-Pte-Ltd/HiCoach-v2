@@ -1,0 +1,493 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/sharing/sharing.dart';
+import '../../core/widgets/link_line.dart';
+import '../../core/widgets/milestone_row.dart' show HcList;
+import 'card_form.dart';
+import 'card_models.dart';
+import 'student_lesson_screen.dart'
+    show StudentFact, StudentNotice, StudentPageBand;
+import 'student_page.dart';
+import 'student_providers.dart';
+
+// "Your card" and "Approve your payment" in the app (piece A5; design/student,
+// Card, Card-none and Card-owed; docs/api/README.md, "Your card" and
+// "Approving a payment with the bank"). Every word and amount is the API's.
+// The card is typed into Airwallex's own card screen (card_form.dart), which
+// the browser build never opens: there the API's `browser_line` links to
+// hicoach.app instead.
+
+/// The refusals after which the approval screen is read again: it now says
+/// there is nothing (more) to approve.
+const _approvalGone = {'nothing_to_approve', 'class_full', 'class_closed'};
+
+/// What a refusal under a button says: the API's sentence, or for Airwallex's
+/// screen its own sentence, else [failedLine].
+String _failure(Object error, String? failedLine) => switch (error) {
+  CardFormFailed(:final message?) when message.trim().isNotEmpty => message,
+  CardFormFailed() => failedLine ?? refusalMessage(error),
+  _ => refusalMessage(error),
+};
+
+/// Opens [url] in the phone's browser, or a new tab in the browser build.
+void _openWeb(WidgetRef ref, String url) {
+  final uri = Uri.tryParse(url);
+  if (uri != null) ref.read(sharingProvider).open(uri);
+}
+
+/// The button pressed last, so its refusal is said under it.
+enum _At { pay, add }
+
+/// "Your card", from Account: what is owed with "Pay now" and each payment
+/// the bank wants to approve, the saved card or the line for none, and "Add
+/// a card" or "Use a different card", which opens Airwallex's card screen.
+/// One request at a time: the buttons are off while one is on its way.
+class StudentCardScreen extends ConsumerStatefulWidget {
+  const StudentCardScreen({super.key});
+
+  @override
+  ConsumerState<StudentCardScreen> createState() => _StudentCardScreenState();
+}
+
+class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
+  /// The button whose request is on its way; null when none is.
+  _At? _busy;
+
+  /// The API's refusal, or Airwallex's, and the button it is said under.
+  ({_At at, String message})? _refusal;
+
+  /// "Paid. Thank you."
+  String? _notice;
+
+  void _clear() {
+    _refusal = null;
+    _notice = null;
+  }
+
+  Future<void> _run(_At at, Future<void> Function() action) async {
+    if (_busy != null) return;
+    setState(() {
+      _busy = at;
+      _clear();
+    });
+    try {
+      await action();
+    } on Object catch (e) {
+      // A 401 is a sign-out the session is already acting on.
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      final screen = ref.read(cardScreenProvider).value;
+      setState(
+        () => _refusal = (at: at, message: _failure(e, screen?.formFailedLine)),
+      );
+      // Some of it may have been paid, or payments were switched off: the
+      // screen is read again.
+      if (e is ApiError &&
+          (e.code == 'payment_not_taken' || e.code == 'cards_off')) {
+        ref.invalidate(cardScreenProvider);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  /// Airwallex's card screen, then the server checks and keeps the card.
+  /// Closed halfway, nothing was saved and nothing is sent.
+  void _addCard(CardForm form) => _run(_At.add, () async {
+    final control = ref.read(cardScreenProvider.notifier);
+    final session = await control.setup();
+    if (await form.open(session) == CardFormEnd.closed) return;
+    await control.save(session.intentId);
+  });
+
+  /// "Pay S$80 now". A payment the bank wants to approve opens its screen
+  /// at once.
+  void _pay() => _run(_At.pay, () async {
+    final answer = await ref.read(cardScreenProvider.notifier).pay();
+    if (!mounted) return;
+    setState(() => _notice = answer.notice);
+    if (answer.approve?.route case final route?) await context.push(route);
+  });
+
+  void _approve(ApproveLink approve) {
+    final route = approve.route;
+    if (_busy != null || route == null) return;
+    setState(_clear);
+    context.push(route);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final state = ref.watch(cardScreenProvider);
+    final screen = state.value;
+    final form = ref.watch(cardFormProvider);
+    final refusal = _refusal;
+    Widget? refusalAt(_At at) => refusal != null && refusal.at == at
+        ? StudentRefusal(refusal.message)
+        : null;
+    return StudentBandPage(
+      onRefresh: () {
+        setState(_clear);
+        return ref.refresh(cardScreenProvider.future);
+      },
+      band: StudentPageBand(when: screen?.title, back: Routes.studentAccount),
+      children: switch (screen) {
+        null => [
+          StudentNotLoaded(
+            state: state,
+            failed: "Couldn't load your card.",
+            onRetry: () => ref.invalidate(cardScreenProvider),
+          ),
+        ],
+        CardScreen(paymentsOn: false) => [
+          if (screen.offLine case final line?)
+            Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+        ],
+        _ => [
+          if (_notice case final notice?) StudentNotice(notice),
+          if (screen.owed case final owed?)
+            _OwedBox(
+              owed: owed,
+              paying: _busy == _At.pay,
+              onPay: _busy == null ? _pay : null,
+              onApprove: _busy == null ? _approve : null,
+              refusal: refusalAt(_At.pay),
+            ),
+          if (screen.card case final card?)
+            _SavedCard(card)
+          else if (screen.noneLine case final line?)
+            Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          // The browser build can't open Airwallex's screen: the card is
+          // added on hicoach.app.
+          if (form == null) ...[
+            if ((screen.browserLine, screen.webUrl) case (
+              final line?,
+              final url?,
+            ))
+              HcLinkLine(
+                icon: Symbols.open_in_new_rounded,
+                label: line,
+                onTap: () => _openWeb(ref, url),
+              ),
+          ] else if (screen.addButton case final label?)
+            _AddButton(
+              label: _busy == _At.add ? screen.openingLabel ?? label : label,
+              // The one Emerald button is "Pay now" while it shows, else
+              // adding the first card.
+              primary: screen.owed?.payButton == null && screen.card == null,
+              onPressed: _busy == null ? () => _addCard(form) : null,
+            ),
+          ?refusalAt(_At.add),
+          if (screen.factsLine case final line?)
+            Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+        ],
+      },
+    );
+  }
+}
+
+/// "S$80 to pay": amber, as anything that needs the person's answer. Each
+/// line with "Approve it with your bank" where the bank wanted to, the hint,
+/// and "Pay S$80 now".
+class _OwedBox extends StatelessWidget {
+  const _OwedBox({
+    required this.owed,
+    required this.paying,
+    required this.onPay,
+    required this.onApprove,
+    required this.refusal,
+  });
+
+  final Owed owed;
+  final bool paying;
+
+  /// Null while a request is on its way.
+  final VoidCallback? onPay;
+  final void Function(ApproveLink)? onApprove;
+  final Widget? refusal;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final onApprove = this.onApprove;
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(HiCoachShape.space16),
+        decoration: BoxDecoration(
+          color: c.amberSoft,
+          border: Border.all(color: c.amber),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space12,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                owed.title,
+                style: HiCoachText.title2.copyWith(color: c.amberDeep),
+              ),
+            ),
+            for (final line in owed.lines) ...[
+              Text(
+                line.line,
+                style: HiCoachText.bodyText.copyWith(color: c.amberDeep),
+              ),
+              if (line.approve case final approve?)
+                OutlinedButton(
+                  onPressed: onApprove == null
+                      ? null
+                      : () => onApprove(approve),
+                  style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+                  child: Text(approve.label, textAlign: TextAlign.center),
+                ),
+            ],
+            if (owed.hint case final hint?)
+              Text(hint, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+            if (owed.payButton case final label?)
+              FilledButton(
+                onPressed: onPay,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    if (paying)
+                      SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: c.grey,
+                        ),
+                      ),
+                    Flexible(child: Text(label, textAlign: TextAlign.center)),
+                  ],
+                ),
+              ),
+            ?refusal,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The saved card on a Paper card: "Visa ending 4242", "Expires 12/30", and
+/// the expired line in Danger when it has.
+class _SavedCard extends StatelessWidget {
+  const _SavedCard(this.card);
+
+  final ({String label, String expiryLine, String? expiredLine}) card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space8,
+      children: [
+        HcList(
+          children: [
+            MergeSemantics(
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.space16,
+                  vertical: HiCoachShape.space12,
+                ),
+                color: c.paper,
+                child: Row(
+                  spacing: HiCoachShape.space8,
+                  children: [
+                    ExcludeSemantics(
+                      child: Icon(
+                        Symbols.credit_card_rounded,
+                        size: 20,
+                        color: c.grey,
+                      ),
+                    ),
+                    Expanded(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        spacing: HiCoachShape.space8,
+                        children: [
+                          Text(
+                            card.label,
+                            style: HiCoachText.labelStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                          Text(
+                            card.expiryLine,
+                            style: HiCoachText.label.copyWith(color: c.grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (card.expiredLine case final line?)
+          Text(line, style: HiCoachText.labelStrong.copyWith(color: c.danger)),
+      ],
+    );
+  }
+}
+
+/// "Add a card" (Emerald) or "Use a different card" (on Paper).
+class _AddButton extends StatelessWidget {
+  const _AddButton({
+    required this.label,
+    required this.primary,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool primary;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = Text(label, textAlign: TextAlign.center);
+    return primary
+        ? FilledButton(onPressed: onPressed, child: words)
+        : OutlinedButton(
+            onPressed: onPressed,
+            style: OutlinedButton.styleFrom(
+              backgroundColor: context.colors.paper,
+            ),
+            child: words,
+          );
+  }
+}
+
+/// "Approve your payment" for a lesson or a class place, at [path] in the
+/// API: the deadline, When, For and Amount, what is held or taken, and the
+/// button that opens Airwallex's screen for the bank's approval. Once the
+/// server has the hold (`{done: true}`) it goes back to the screen that
+/// opened it, which reads again.
+class StudentPaymentScreen extends ConsumerStatefulWidget {
+  const StudentPaymentScreen({super.key, required this.path});
+
+  final String path;
+
+  @override
+  ConsumerState<StudentPaymentScreen> createState() =>
+      _StudentPaymentScreenState();
+}
+
+class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
+  bool _busy = false;
+  String? _refusal;
+
+  AsyncNotifierProvider<PaymentScreenController, PaymentScreen> get _provider =>
+      paymentScreenProvider(widget.path);
+
+  void _back() =>
+      context.canPop() ? context.pop() : context.go(Routes.studentCard);
+
+  Future<void> _approve(PaymentScreen screen, CardForm form) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _refusal = null;
+    });
+    try {
+      final control = ref.read(_provider.notifier);
+      final session = await control.setup();
+      if (await form.open(session) == CardFormEnd.closed) return;
+      await control.finish(session.intentId);
+      if (mounted) _back();
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      setState(() => _refusal = _failure(e, screen.failedLine));
+      if (e is ApiError && _approvalGone.contains(e.code)) {
+        ref.invalidate(_provider);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final state = ref.watch(_provider);
+    final screen = state.value;
+    final form = ref.watch(cardFormProvider);
+    return StudentBandPage(
+      onRefresh: () {
+        setState(() => _refusal = null);
+        return ref.refresh(_provider.future);
+      },
+      band: StudentPageBand(
+        when: screen?.title,
+        about: screen == null ? null : '${screen.about}\n${screen.coachName}',
+        back: Routes.studentCard,
+      ),
+      children: screen == null
+          ? [
+              StudentNotLoaded(
+                state: state,
+                failed: "Couldn't load this payment.",
+                onRetry: () => ref.invalidate(_provider),
+              ),
+            ]
+          : [
+              if (screen.deadlineLine case final line?)
+                Text(
+                  line,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                ),
+              if (screen.rows.isNotEmpty)
+                HcList(
+                  children: [for (final row in screen.rows) StudentFact(row)],
+                ),
+              if (screen.nothingLine case final line?)
+                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              if (screen.moneyLine case final line?)
+                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              if (_refusal case final refusal?) StudentRefusal(refusal),
+              // The browser build can't open Airwallex's screen: the payment
+              // is approved on hicoach.app.
+              if (form == null) ...[
+                if (screen.browserLine case final line?)
+                  HcLinkLine(
+                    icon: Symbols.open_in_new_rounded,
+                    label: line,
+                    onTap: () => _openWeb(ref, screen.webUrl),
+                  ),
+              ] else if (screen.button case final label?)
+                FilledButton(
+                  onPressed: _busy ? null : () => _approve(screen, form),
+                  child: Text(
+                    _busy ? screen.openingLabel : label,
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              if (screen.button != null)
+                TextButton(
+                  onPressed: _busy ? null : _back,
+                  style: TextButton.styleFrom(foregroundColor: c.ink),
+                  child: Text(screen.notNowLabel),
+                ),
+              Text(
+                screen.factsLine,
+                style: HiCoachText.label.copyWith(color: c.grey),
+              ),
+            ],
+    );
+  }
+}

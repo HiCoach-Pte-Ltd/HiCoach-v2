@@ -102,6 +102,11 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_equal "needs_action", waiting.status
 
       headers = auth(:lisa)
+      # The lesson's page in the app has the button under its alert, with this screen.
+      get "/api/v1/student/lessons/#{lesson.id}", headers: headers
+      assert_equal({ "label" => "Approve the payment", "api_path" => path(lesson) }, body["approve"])
+      assert_equal 1, body["alerts"].size
+
       get path(lesson), headers: headers
       assert_response :ok
       assert_matches_example "student_payment.json", body
@@ -138,6 +143,9 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_equal [ "held", 8000, lisa ], [ held.status, held.amount_cents, held.payer ]
       assert_equal [ [ session["intent_id"], 8000 ] ], fake.held
       assert_empty fake.captured
+
+      get "/api/v1/student/lessons/#{lesson.id}", headers: headers
+      assert_equal [ [], nil ], body.values_at("alerts", "approve")
 
       # Nothing is left to approve: the screen says so, and nothing more can be started.
       get path(lesson), headers: headers

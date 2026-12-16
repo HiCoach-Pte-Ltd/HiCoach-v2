@@ -40,6 +40,12 @@ class PaymentsLostHoldTest < ActiveJob::TestCase
       assert_equal [ sarah, daniel.user ].map(&:id).sort, told.map(&:user_id).sort
       assert_equal 8000, told.first.data["amount_cents"]
       assert_equal 1, waiting_at("2026-12-14 15:10")
+
+      # Sarah's lesson in the app: its alert, with "Fix the payment" opening the approval screen.
+      now = t("2026-12-14 15:10")
+      screen = Student::App::LessonScreen.new(Student::LessonPage.new(booked, sarah, now: now), sarah, now: now).call
+      assert_equal 1, screen[:alerts].size
+      assert_equal({ label: "Fix the payment", api_path: "/api/v1/student/payments/lessons/#{booked.id}" }, screen[:approve])
     end
   end
 

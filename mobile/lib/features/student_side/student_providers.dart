@@ -8,6 +8,7 @@ import '../../core/models/json_fields.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import 'account_models.dart';
 import 'booking_models.dart';
+import 'card_models.dart';
 import 'find_coach_models.dart';
 import 'holiday_models.dart';
 import 'review_models.dart';
@@ -717,5 +718,104 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
       ..invalidate(comingUpProvider)
       ..invalidate(pastLessonsProvider);
     return notice;
+  }
+}
+
+/// The address the Account tab's "Your card" row names (`api_path`).
+const cardPath = '/api/v1/student/card';
+
+/// "Your card" (piece A5): the saved card and what is owed.
+final cardScreenProvider =
+    AsyncNotifierProvider.autoDispose<CardScreenController, CardScreen>(
+      CardScreenController.new,
+      retry: (_, _) => null,
+    );
+
+class CardScreenController extends AsyncNotifier<CardScreen> {
+  @override
+  Future<CardScreen> build() async =>
+      CardScreen.fromJson(await ref.watch(apiClientProvider).get(cardPath));
+
+  /// What Airwallex's card screen needs to save a card. Nothing is saved
+  /// until [save].
+  Future<CardSession> setup() async => CardSession.fromJson(
+    jsonMap(
+      await ref.read(apiClientProvider).post('$cardPath/setup'),
+      'session',
+    ),
+  );
+
+  /// Airwallex's screen finished: the server checks the card with Airwallex
+  /// and keeps it, paying what is owed with it. Sent twice, it answers the
+  /// same. Throws the API's refusal; the screen stays as it was.
+  Future<void> save(String intentId) async => _show(
+    CardScreen.fromJson(
+      await ref
+          .read(apiClientProvider)
+          .post(cardPath, body: {'intent_id': intentId}),
+    ),
+  );
+
+  /// "Pay S$80 now": everything owed is tried on the saved card.
+  Future<PayAnswer> pay() async {
+    final json = await ref.read(apiClientProvider).post('$cardPath/pay');
+    final screen = CardScreen.fromJson(jsonMap(json, 'screen'));
+    _show(screen);
+    return (
+      notice: jsonOptString(json, 'notice'),
+      approve: switch (jsonOptMap(json, 'approve')) {
+        final a? => ApproveLink.fromJson(a),
+        null => null,
+      },
+      screen: screen,
+    );
+  }
+
+  /// The screen as the server answered it; the Account row's line and
+  /// what Home and Lessons say about an unpaid lesson are read again.
+  void _show(CardScreen screen) {
+    if (!ref.mounted) return;
+    state = AsyncData(screen);
+    ref
+      ..invalidate(studentAccountProvider)
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider);
+  }
+}
+
+/// "Approve your payment", by its address in the API
+/// (`/api/v1/student/payments/lessons/<id>`).
+final paymentScreenProvider = AsyncNotifierProvider.autoDispose
+    .family<PaymentScreenController, PaymentScreen, String>(
+      PaymentScreenController.new,
+      retry: (_, _) => null,
+    );
+
+class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
+  PaymentScreenController(this.path);
+
+  final String path;
+
+  @override
+  Future<PaymentScreen> build() async =>
+      PaymentScreen.fromJson(await ref.watch(apiClientProvider).get(path));
+
+  /// What Airwallex's card screen needs for the payment. Sent again, the
+  /// server lets the first go: the newest is used.
+  Future<CardSession> setup() async => CardSession.fromJson(
+    jsonMap(await ref.read(apiClientProvider).post('$path/setup'), 'session'),
+  );
+
+  /// Airwallex's screen finished: the server asks Airwallex whether the
+  /// amount is held (`{done: true}`). Sent twice, it answers the same. What
+  /// showed the payment is read again. Throws the API's refusal.
+  Future<void> finish(String intentId) async {
+    await ref.read(apiClientProvider).post(path, body: {'intent_id': intentId});
+    if (!ref.mounted) return;
+    ref
+      ..invalidate(cardScreenProvider)
+      ..invalidate(studentAccountProvider)
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider);
   }
 }

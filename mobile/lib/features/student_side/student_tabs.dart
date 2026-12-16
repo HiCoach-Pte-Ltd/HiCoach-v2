@@ -182,6 +182,19 @@ class StudentAccountScreen extends ConsumerWidget {
                 else
                   HcList(
                     children: [
+                      if (account.card case final card?)
+                        _Row(
+                          key: const ValueKey('account-card'),
+                          icon: Symbols.credit_card_rounded,
+                          name: card.label,
+                          value: card.line,
+                          // A card saved there: the line is read again on
+                          // the way back.
+                          onTap: () async {
+                            await context.push(Routes.studentCard);
+                            ref.invalidate(studentAccountProvider);
+                          },
+                        ),
                       _Row(
                         key: const ValueKey('account-children'),
                         icon: Symbols.group_rounded,

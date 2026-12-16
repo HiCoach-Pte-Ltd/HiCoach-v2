@@ -15,9 +15,9 @@ import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 
 // Where to do what the app can't do yet. Piece A10 of the student app plan
 // took the line off a lesson opened from "Waiting for you" (a disagreement is
-// answered on the lesson now); piece A5 takes the rest away.
+// answered on the lesson now), and piece A5 off a payment (the lesson's alert
+// opens the app's approval screen).
 const answerOnTheWebsite = 'Answer on hicoach.app for now.';
-const fixOnTheWebsite = 'Do this on hicoach.app for now.';
 
 /// A change found the lesson gone (`404`): says so in the API's [message] and
 /// goes back to Lessons, which no longer lists it. From a sheet, the sheet

@@ -14,7 +14,7 @@ module Student
         { id: @lesson.id, status: @page.status_word, booked: @page.booked?, when: @page.heading, title: @page.about,
           who: @page.who_line,
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
-          alerts: [ @page.approve_line, @page.lost_hold_line, @page.approve_booking_line ].compact,
+          alerts: [ @page.approve_line, @page.lost_hold_line, @page.approve_booking_line ].compact, approve: approve,
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
           rows: rows.map { |label, value, maps_url| { label: label, value: value, maps_url: maps_url } },
           notes: notes, buttons: Changes.buttons(@page), coach_request: Changes.coach_request(@page.request_card),
@@ -28,6 +28,16 @@ module Student
 
       def coach = @page.coach
       def offers_several? = @page.offers_several?
+
+      # The button under the alerts, as hicoach.app's lesson page has one under each, with the approval screen it
+      # opens (the payments API): "Fix the payment" for a hold lost close to the lesson, else "Approve the payment".
+      # nil without an alert.
+      def approve
+        label = if @page.lost_hold_line then LessonPage::FIX_LABEL
+        elsif @page.approve_line || @page.approve_booking_line then LessonPage::APPROVE_LABEL
+        end
+        { label: label, api_path: "/api/v1/student/payments/lessons/#{@lesson.id}" } if label
+      end
 
       # "Report weather" while hicoach.app's lesson page shows it (from 1.5 hours before the lesson until it
       # ends, once), with the screen it opens (WeatherScreen); else nil.

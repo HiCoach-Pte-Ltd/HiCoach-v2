@@ -16,6 +16,7 @@ import '../../core/widgets/status_chip.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../places/open_in_maps.dart';
 import 'calendar_offer_card.dart';
+import 'card_models.dart' show ApproveLink;
 import 'student_cancel_sheet.dart';
 import 'student_models.dart';
 import 'student_page.dart';
@@ -109,6 +110,16 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
     context.push(Routes.studentNoShow(widget.id));
   }
 
+  /// "Approve the payment": the approval screen; the lesson is read again on
+  /// the way back.
+  Future<void> _approve(ApproveLink approve) async {
+    final route = approve.route;
+    if (route == null) return;
+    setState(() => _refusal = null);
+    await context.push(route);
+    if (mounted) ref.invalidate(_provider);
+  }
+
   /// Report, "Send your side" and "Add photos or PDFs" open the same screen.
   void _disagree() {
     setState(() => _refusal = null);
@@ -154,7 +165,14 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               if (lesson.notice case final notice?) StudentNotice(notice),
               if (refusal != null && !shownAt.contains(refusal.at))
                 StudentRefusal(refusal.message),
-              for (final alert in lesson.alerts) _Alert(alert),
+              // The button opens the app's approval screen, under the last
+              // alert, as hicoach.app has one under each.
+              for (final (i, alert) in lesson.alerts.indexed)
+                _Alert(
+                  alert,
+                  button: i == lesson.alerts.length - 1 ? lesson.approve : null,
+                  onTap: _approve,
+                ),
               for (final line in lesson.lines)
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
               // Under the line that says the report waits for the coach.
@@ -575,25 +593,40 @@ class StudentPageBand extends StatelessWidget {
   }
 }
 
-/// A payment that needs the person now. Fixing it here comes with piece A5.
+/// A payment that needs the person now: amber, as anything that needs the
+/// person's answer, with the API's [button] when it has one.
 class _Alert extends StatelessWidget {
-  const _Alert(this.text);
+  const _Alert(this.text, {this.button, required this.onTap});
 
   final String text;
+  final ApproveLink? button;
+  final void Function(ApproveLink) onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Container(
-      padding: const EdgeInsets.all(HiCoachShape.space16),
-      decoration: BoxDecoration(
-        color: c.amberSoft,
-        border: Border.all(color: c.amber),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-      ),
-      child: Text(
-        '$text $fixOnTheWebsite',
-        style: HiCoachText.label.copyWith(color: c.amberDeep),
+    final button = this.button;
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(HiCoachShape.space16),
+        decoration: BoxDecoration(
+          color: c.amberSoft,
+          border: Border.all(color: c.amber),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space12,
+          children: [
+            Text(text, style: HiCoachText.label.copyWith(color: c.amberDeep)),
+            if (button != null)
+              FilledButton(
+                onPressed: () => onTap(button),
+                child: Text(button.label, textAlign: TextAlign.center),
+              ),
+          ],
+        ),
       ),
     );
   }
