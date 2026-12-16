@@ -95,7 +95,8 @@ module Student
       # The join form: who, the lines under it (what is held on the card, and when), and its button.
       def join_step
         { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?),
-          lines: [ @page.weekly_line, @page.payment_line ].compact, button: @page.join_button, blocked: blocked("Add a card to join") }
+          lines: [ @page.weekly_line, @page.payment_line ].compact, ways: nil, button: @page.join_button,
+          blocked: blocked("Add a card to join") }
       end
 
       # Someone in line: where they stand, leaving, and changing to the other way (sent to wait_way as way) while

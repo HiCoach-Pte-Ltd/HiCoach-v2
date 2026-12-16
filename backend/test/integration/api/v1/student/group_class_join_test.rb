@@ -63,6 +63,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     get path(group_class), headers: auth(:lisa)
     step = body["join"]
     assert_equal [ "#{path(group_class)}/join", "Add to the class", nil ], step.values_at("api_path", "button", "blocked")
+    assert_equal [ true, nil ], [ step.key?("ways"), step["ways"] ]
     assert_equal [ "Who is joining?", { "label" => "Me, Lisa Moh", "ticked" => true } ], step["who"].values_at("label", "myself")
     assert_includes step.dig("who", "children"), "Chloe"
     assert_equal [ "Add a child", "A child's name", "That child's birth year", 80, 3 ],
@@ -229,7 +230,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     # No way picked, or one that isn't offered: refused in the service's words, and nobody is in line.
     [ nil, "first" ].each do |way|
       send_wait(group_class, way: way)
-      assert_response :conflict
+      assert_response :unprocessable_content
       assert_equal [ "class_way", %(Choose "Join automatically" or "Tell me when there's a place".) ], error.values_at("code", "message")
     end
     assert_empty GroupClassWait.all
@@ -340,7 +341,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
 
       [ nil, "first" ].each do |way|
         send_way(group_class, chloe, way, headers: headers)
-        assert_response :conflict
+        assert_response :unprocessable_content
         assert_equal "class_way", error["code"]
       end
       send_way(group_class, learners(:marcus), "tell", headers: headers)

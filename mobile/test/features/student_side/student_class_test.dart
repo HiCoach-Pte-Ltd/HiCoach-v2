@@ -112,7 +112,8 @@ void testPhone(
   Future<void> Function(WidgetTester t) body, {
   double width = 390,
 }) => testWidgets(name, (t) async {
-  t.view.physicalSize = Size(width, 1800);
+  // Tall enough for the whole page, the place in line's two buttons included.
+  t.view.physicalSize = Size(width, 2000);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await body(t);
@@ -362,6 +363,107 @@ void main() {
     expect(find.text(_leftLine), findsOneWidget);
     expect(find.text('1 person is ahead of Ethan.'), findsNothing);
     expect(_at(app), Routes.studentClass(_id));
+  });
+
+  testPhone('someone in line changes to the other way: sent once, and the '
+      "page says the API's notice and reads as it now is", (t) async {
+    const told =
+        "We'll tell you when there's a place. You won't join "
+        'automatically.';
+    const button = 'Change to "Tell me when there\'s a place" for Ethan';
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == '$_path/wait_way'
+            ? jsonReply(200, {
+                'notice': told,
+                'group_class': _class({
+                  'waits': [
+                    {
+                      'learner_id': _ethan,
+                      'line': "We'll tell you when there's a place for Ethan.",
+                      'button': 'Take Ethan off the waiting list',
+                      'other_way': {
+                        'way': 'automatic',
+                        'button': 'Change to "Join automatically" for Ethan',
+                        'api_path': '$_path/wait_way',
+                      },
+                    },
+                  ],
+                }),
+              })
+            : null,
+      ),
+    );
+    await t.ensureVisible(find.text(button));
+    await t.pumpAndSettle();
+    await t.tap(find.text(button));
+    await t.tap(find.text(button), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_path/wait_way'), hasLength(1));
+    expect(_sent(app, 'wait_way'), {'learner_id': _ethan, 'way': 'tell'});
+    expect(find.text(told), findsOneWidget);
+    expect(
+      find.text("We'll tell you when there's a place for Ethan."),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Change to "Join automatically" for Ethan'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('changing to automatic with no card says so, with the way to '
+      'hicoach.app', (t) async {
+    const button = 'Change to "Tell me when there\'s a place" for Ethan';
+    final sharing = FakeSharing();
+    await _open(
+      t,
+      _app(
+        sharing: sharing,
+        reply: (o) => o.method == 'POST' && o.path == '$_path/wait_way'
+            ? jsonReply(409, {
+                'error': {
+                  'code': 'card_needed',
+                  'message': 'Add a card before you join.',
+                  'web_url': 'https://hicoach.app/account/card',
+                },
+              })
+            : null,
+      ),
+    );
+    await _tap(t, find.text(button));
+    expect(find.text('Add a card before you join.'), findsOneWidget);
+    await _tap(t, find.text('Open hicoach.app'));
+    expect(
+      sharing.opened.single.toString(),
+      'https://hicoach.app/account/card',
+    );
+  });
+
+  testPhone('a place in line with no other way offered has only its leave '
+      'button', (t) async {
+    await _open(
+      t,
+      _app(
+        reply: _page(
+          _class({
+            'waits': [
+              {
+                'learner_id': _ethan,
+                'line':
+                    "Automatic joining has stopped. We'll tell you when "
+                    "there's a place for Ethan.",
+                'button': 'Take Ethan off the waiting list',
+                'other_way': null,
+              },
+            ],
+          }),
+        ),
+      ),
+    );
+    expect(find.text('Take Ethan off the waiting list'), findsOneWidget);
+    expect(find.textContaining('Change to'), findsNothing);
   });
 
   testPhone('leaving the line of a class that was only in line goes back', (
@@ -869,60 +971,215 @@ void main() {
       expect(_at(app), Routes.signIn);
     });
 
-    testPhone("a full class's waiting list is joined from its own sheet", (
-      t,
-    ) async {
-      const waitLine =
-          'When a place opens, it goes to the first in line, and the card '
-          'is held then.';
-      final app = await _open(
-        t,
-        _app(
-          reply: (o) => switch ((o.method, o.path)) {
-            ('GET', _path) => jsonReply(
-              200,
-              _class({
-                'state': 'full',
-                'title': 'This class is full',
-                'waits': <Object>[],
-                'approvals': <Object>[],
-                'learners': <Object>[],
-                'buttons': {
-                  'join': null,
-                  'wait': 'Join the waiting list',
-                  'message': 'Message Daniel',
-                },
-                'join': null,
-                'wait': step({
-                  'api_path': waitPath,
-                  'who': who({'label': 'Who is joining the waiting list?'}),
-                  'lines': [waitLine],
-                  'button': 'Join the waiting list',
-                }),
-              }),
-            ),
-            ('POST', waitPath) => jsonReply(200, {
-              'notice': null,
-              'group_class': _class(),
+    const waitLine =
+        'Automatic joining stops 3 hours before the class. After that, '
+        'everyone on the list is told when a place opens.';
+    const automaticLine =
+        "You're in the class as soon as a place opens and you're first in "
+        'line.';
+    const tellLine =
+        'We tell you and everyone else who asked. The first to join the '
+        'class gets the place.';
+    const pickLine =
+        'Choose "Join automatically" or "Tell me when there\'s a place".';
+    final waitSend = sheetButton('Join the waiting list');
+
+    /// A full class whose waiting list can be joined; [answer] to the wait.
+    TestApp fullClass([ResponseBody Function()? answer]) => _app(
+      reply: (o) => switch ((o.method, o.path)) {
+        ('GET', _path) => jsonReply(
+          200,
+          _class({
+            'state': 'full',
+            'title': 'This class is full',
+            'waits': <Object>[],
+            'approvals': <Object>[],
+            'learners': <Object>[],
+            'buttons': {
+              'join': null,
+              'wait': 'Join the waiting list',
+              'message': 'Message Daniel',
+            },
+            'join': null,
+            'wait': step({
+              'api_path': waitPath,
+              'who': who({'label': 'Who is joining the waiting list?'}),
+              'lines': [waitLine],
+              'ways': {
+                'label': 'When a place opens',
+                'options': [
+                  {
+                    'way': 'automatic',
+                    'label': 'Join automatically',
+                    'line': automaticLine,
+                  },
+                  {
+                    'way': 'tell',
+                    'label': "Tell me when there's a place",
+                    'line': tellLine,
+                  },
+                ],
+              },
+              'button': 'Join the waiting list',
             }),
-            _ => null,
-          },
+          }),
         ),
-      );
+        ('POST', waitPath) =>
+          answer?.call() ??
+              jsonReply(200, {'notice': null, 'group_class': _class()}),
+        _ => null,
+      },
+    );
+
+    Future<TestApp> openWaitSheet(WidgetTester t, [TestApp? app]) async {
+      final opened = await _open(t, app ?? fullClass());
+      await openSheet(t, 'Join the waiting list');
+      return opened;
+    }
+
+    testPhone("a full class's waiting list has its own sheet, which asks "
+        "who and which of the two ways, in the API's words", (t) async {
+      await _open(t, fullClass());
       expect(find.text('Add to the class'), findsNothing);
       await openSheet(t, 'Join the waiting list');
+      for (final text in [
+        'Who is joining the waiting list?',
+        'When a place opens',
+        'Join automatically',
+        automaticLine,
+        "Tell me when there's a place",
+        tellLine,
+        waitLine,
+      ]) {
+        expect(inSheet(find.text(text)), findsOneWidget, reason: text);
+      }
+      // Neither way is picked for the person.
       expect(
-        inSheet(find.text('Who is joining the waiting list?')),
-        findsOneWidget,
+        t
+            .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
+            .groupValue,
+        isNull,
       );
-      expect(inSheet(find.text(waitLine)), findsOneWidget);
-      await _tap(t, sheetButton('Join the waiting list'));
-      expect(_sent(app, 'wait'), {
-        'myself': true,
-        'child_names': <Object>[],
-        'child_birth_years': <Object>[],
+    });
+
+    for (final (label, way) in [
+      ('Join automatically', 'automatic'),
+      ("Tell me when there's a place", 'tell'),
+    ]) {
+      testPhone('"$label" is sent as the way, once on a double tap', (t) async {
+        final app = await openWaitSheet(t);
+        await _tap(t, inSheet(find.text(label)));
+        await t.ensureVisible(waitSend);
+        await t.pumpAndSettle();
+        await t.tap(waitSend);
+        await t.pump();
+        await t.tap(waitSend, warnIfMissed: false);
+        await t.pumpAndSettle();
+        expect(app.requestsTo('POST', waitPath), hasLength(1));
+        expect(_sent(app, 'wait'), {
+          'way': way,
+          'myself': true,
+          'child_names': <Object>[],
+          'child_birth_years': <Object>[],
+        });
+        expect(find.text('Your place is booked'), findsOneWidget);
       });
-      expect(find.text('Your place is booked'), findsOneWidget);
+    }
+
+    testPhone('with no way picked the API says to choose one, and the sheet '
+        'stays for the choice', (t) async {
+      var refuse = true;
+      final app = await openWaitSheet(
+        t,
+        fullClass(
+          () => refuse
+              ? jsonReply(422, {
+                  'error': {'code': 'class_way', 'message': pickLine},
+                })
+              : jsonReply(200, {'notice': null, 'group_class': _class()}),
+        ),
+      );
+      await _tap(t, waitSend);
+      expect(_sent(app, 'wait')['way'], isNull);
+      expect(inSheet(find.text(pickLine)), findsOneWidget);
+      refuse = false;
+      await _tap(t, inSheet(find.text("Tell me when there's a place")));
+      await _tap(t, waitSend);
+      expect(
+        app.requestsTo('POST', waitPath).last.data,
+        containsPair('way', 'tell'),
+      );
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testPhone('a screen reader hears the two ways as one choice, each with '
+        'what it means', (t) async {
+      final semantics = t.ensureSemantics();
+      await openWaitSheet(t);
+      expect(
+        find.semantics
+            .byLabel('When a place opens')
+            .evaluate()
+            .single
+            .flagsCollection
+            .isHeader,
+        isTrue,
+      );
+      // The name, what it means and the radio are one node.
+      Matcher way(String label, String line, bool on) => isSemantics(
+        label: '$label\n$line',
+        hasCheckedState: true,
+        isChecked: on,
+        isInMutuallyExclusiveGroup: true,
+        hasTapAction: true,
+        hasEnabledState: true,
+        isEnabled: true,
+      );
+      SemanticsNode option(String label) =>
+          t.getSemantics(inSheet(find.text(label)));
+      const tell = "Tell me when there's a place";
+      expect(
+        option('Join automatically'),
+        way('Join automatically', automaticLine, false),
+      );
+      expect(option(tell), way(tell, tellLine, false));
+      await _tap(t, inSheet(find.text(tell)));
+      expect(option(tell), way(tell, tellLine, true));
+      expect(
+        option('Join automatically'),
+        way('Join automatically', automaticLine, false),
+      );
+      // Each way is at least 48 high to tap.
+      for (final tile in t.widgetList(
+        inSheet(find.byType(RadioListTile<String>)),
+      )) {
+        expect(t.getSize(find.byWidget(tile)).height, greaterThanOrEqualTo(48));
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('the two ways fit a 390x844 phone at 200% text', (t) async {
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = await openWaitSheet(t);
+      expect(t.takeException(), isNull);
+      final scrollable = inSheet(find.byType(Scrollable)).first;
+      await t.scrollUntilVisible(
+        inSheet(find.text("Tell me when there's a place")),
+        200,
+        scrollable: scrollable,
+      );
+      await t.tap(inSheet(find.text("Tell me when there's a place")));
+      await t.scrollUntilVisible(waitSend, 200, scrollable: scrollable);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await t.tap(waitSend);
+      await t.pumpAndSettle();
+      expect(_sent(app, 'wait')['way'], 'tell');
+      expect(t.takeException(), isNull);
     });
 
     testPhone('a screen reader hears the heading, each tick and the button', (

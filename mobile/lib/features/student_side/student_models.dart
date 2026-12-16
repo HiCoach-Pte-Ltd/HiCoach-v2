@@ -638,6 +638,14 @@ class GroupClassPage {
           learnerId: jsonString(w, 'learner_id'),
           line: jsonString(w, 'line'),
           button: jsonString(w, 'button'),
+          otherWay: switch (jsonOptMap(w, 'other_way')) {
+            final o? => (
+              way: jsonString(o, 'way'),
+              button: jsonString(o, 'button'),
+              apiPath: jsonString(o, 'api_path'),
+            ),
+            null => null,
+          },
         ),
       ),
       approvals = jsonList(
@@ -677,9 +685,10 @@ class GroupClassPage {
   final String title;
   final List<String> lines;
 
-  /// The family's learners in line: "1 person is ahead of Chloe.", and
-  /// "Leave the waiting list".
-  final List<({String learnerId, String line, String button})> waits;
+  /// The family's learners in line: "1 person is ahead of Chloe.", "Leave the
+  /// waiting list", and the other way to wait they can change to, while the
+  /// API offers it.
+  final List<ClassWait> waits;
 
   /// A place whose payment the bank wants approved, on hicoach.app.
   final List<({String line, String button, String webUrl})> approvals;
@@ -750,6 +759,13 @@ class ClassLearner {
 
 /// What joining a class, or its waiting list, asks first: who, the lines
 /// under it, the button, or what stops it for now on hicoach.app.
+typedef ClassWait = ({
+  String learnerId,
+  String line,
+  String button,
+  ({String way, String button, String apiPath})? otherWay,
+});
+
 class ClassJoinStep {
   ClassJoinStep.fromJson(Map<String, dynamic> j)
     : apiPath = jsonString(j, 'api_path'),
@@ -760,6 +776,21 @@ class ClassJoinStep {
           line: jsonString(b, 'line'),
           button: jsonString(b, 'button'),
           webUrl: jsonString(b, 'web_url'),
+        ),
+        null => null,
+      },
+      ways = switch (jsonOptMap(j, 'ways')) {
+        final w? => (
+          label: jsonString(w, 'label'),
+          options: jsonList(
+            w,
+            'options',
+            (o) => (
+              way: jsonString(o, 'way'),
+              label: jsonString(o, 'label'),
+              line: jsonString(o, 'line'),
+            ),
+          ),
         ),
         null => null,
       },
@@ -776,6 +807,15 @@ class ClassJoinStep {
 
   /// A card to add, or a lesson to pay for, on hicoach.app first.
   final ({String line, String button, String webUrl})? blocked;
+
+  /// The waiting list's two ways, one of which is sent as `way`: "When a
+  /// place opens", "Join automatically" or "Tell me when there's a place",
+  /// each with what it means. Null for joining the class.
+  final ({
+    String label,
+    List<({String way, String label, String line})> options,
+  })?
+  ways;
   final ClassJoinWho who;
 }
 
