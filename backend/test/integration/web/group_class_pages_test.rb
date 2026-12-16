@@ -2,6 +2,7 @@ require "test_helper"
 
 # A group class's link page in a browser: reading the class, signing in and joining.
 class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
   def coach = coach_profiles(:daniel)
   def now = t("2026-12-12 08:45")
   def at_sample_time(&) = travel_to(now, &)
@@ -215,12 +216,21 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       sign_in_on_the_page(:lisa)
       get small_path
       [ "This class is full", "1 person is on the waiting list.", "How the waiting list works",
-        "If a place opens and you&#39;re next, you&#39;re in the class straight away.", "Join the waiting list" ].each { assert_includes CGI.unescapeHTML(response.body), CGI.unescapeHTML(_1) }
+        "Join automatically: if a place opens and you're first in line, you're in the class straight away.", "When a place opens",
+        "Tell me when there's a place", "Join the waiting list" ].each { assert_includes CGI.unescapeHTML(response.body), _1 }
+      assert_select "input[type=radio][name=way][checked]", count: 0
 
+      # No way picked: nobody is in line.
       post "#{small_path}/wait", params: { myself: "1" }
       follow_redirect!
+      assert_includes CGI.unescapeHTML(response.body), "Choose \"Join automatically\" or \"Tell me when there's a place\"."
+      assert_equal 1, GroupClassWait.count
+
+      post "#{small_path}/wait", params: { myself: "1", way: "automatic" }
+      follow_redirect!
       shown = CGI.unescapeHTML(response.body)
-      [ "You're on the waiting list", "1 person is ahead of you.", "Leave the waiting list", "Add someone else to the waiting list" ].each { assert_includes shown, _1 }
+      [ "You're on the waiting list", "You join automatically. 1 person is ahead of you.", "Just tell me instead", "Leave the waiting list",
+        "Add someone else to the waiting list" ].each { assert_includes shown, _1 }
 
       get "/home"
       assert_includes response.body, "Waiting lists"
@@ -233,6 +243,46 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes response.body, "The place in line is given up."
       assert_equal [ users(:nina).id ], GroupClassWait.waiting.pluck(:payer_id)
+    end
+  end
+
+  test "Tell me when there's a place: Lisa switches ways, is told when a place opens and takes it by joining" do
+    small = make_class(capacity: 2)
+    small_path = "/g/#{small.display_code}"
+    %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(small, users(user), now: now, myself: true).call } }
+
+    travel_to(now + 5.minutes) do
+      sign_in_on_the_page(:lisa)
+      post "#{small_path}/wait", params: { myself: "1", way: "tell" }
+      follow_redirect!
+      shown = CGI.unescapeHTML(response.body)
+      [ "You're on the waiting list", "You're told when a place opens.", "Join automatically instead" ].each { assert_includes shown, _1 }
+
+      post "#{small_path}/wait_way", params: { learner_id: Learner.find_by!(user: users(:lisa)).id, way: "automatic" }
+      follow_redirect!
+      assert_includes CGI.unescapeHTML(response.body), "Changed to joining automatically when a place opens."
+      assert_includes CGI.unescapeHTML(response.body), "You join automatically. You're next in line."
+      post "#{small_path}/wait_way", params: { learner_id: Learner.find_by!(user: users(:lisa)).id, way: "tell" }
+      follow_redirect!
+      assert_includes CGI.unescapeHTML(response.body), "Changed to being told when a place opens."
+      assert_equal %w[tell], GroupClassWait.waiting.pluck(:way)
+    end
+
+    # Marcus gives up his place: Lisa isn't put in the class, she is told, and her page offers the place.
+    at = now + 1.hour
+    travel_to(at) do
+      perform_enqueued_jobs do
+        GroupClasses::Leave.new(small, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: at).call
+      end
+      assert_equal 1, small.reload.joined
+      assert_equal [ "class_place_open" ], Notification.where(user: users(:lisa)).pluck(:kind)
+      get small_path
+      shown = CGI.unescapeHTML(response.body)
+      [ "A place is open now. The first to join has it.", "Join the class" ].each { assert_includes shown, _1 }
+
+      post "#{small_path}/join", params: { myself: "1" }
+      assert_equal 2, small.reload.joined
+      assert_equal "given", GroupClassWait.sole.status
     end
   end
 
@@ -283,6 +333,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       shown = CGI.unescapeHTML(response.body)
       [ "You're next in line for a place every week.", "You have a place on Wed 30 Dec." ].each { assert_includes shown, _1 }
+      assert_not_includes shown, "Just tell me instead", "a weekly class's list offered the two ways"
 
       week_path = "#{weekly_path}?week=2026-12-30"
       get week_path

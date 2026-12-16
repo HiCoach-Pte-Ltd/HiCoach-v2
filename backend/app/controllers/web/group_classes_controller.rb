@@ -58,15 +58,16 @@ module Web
       redirect_to page_path
     end
 
-    # POST /g/:code/wait {myself, child_names: [], child_birth_years: []}: joins the waiting list. What
-    # is open already is given at once.
+    # POST /g/:code/wait {myself, child_names: [], child_birth_years: [], way}: joins the waiting list,
+    # for a one-off class with the way picked ("automatic" or "tell"). What is open already is given at once.
     def wait
       return redirect_to(page_path) unless current_user
 
       now = Time.current
       GroupClasses::JoinWaitingList.new(@group_class, current_user, now: now, myself: params[:myself],
                                                                     child_names: params[:child_names],
-                                                                    child_birth_years: params[:child_birth_years]).call
+                                                                    child_birth_years: params[:child_birth_years],
+                                                                    way: params[:way].presence&.to_s).call
       GroupClasses::GivePlaces.new(@group_class, now: now).call
       redirect_to page_path
     rescue Requests::Refused => e
@@ -83,6 +84,25 @@ module Web
       else
         flash[:leave_error] = Copy.refusal("class_not_in_line")
       end
+      redirect_to page_path
+    end
+
+    # POST /g/:code/wait_way {learner_id, way}: switches that learner's way to wait. Joining
+    # automatically is given what is open already at once.
+    def wait_way
+      return redirect_to(page_path) unless current_user
+
+      now = Time.current
+      way = params[:way].to_s
+      if GroupClasses::WaitingList.switch(@group_class, current_user, params[:learner_id], way, now: now)
+        GroupClasses::GivePlaces.new(@group_class, now: now).call if way == "automatic"
+        flash[:wait_notice] = GroupClasses::WaitingList::SWITCHED_NOTICES.fetch(way)
+      else
+        flash[:leave_error] = Copy.refusal("class_not_in_line")
+      end
+      redirect_to page_path
+    rescue Requests::Refused => e
+      flash[:join_error] = e.message
       redirect_to page_path
     end
 

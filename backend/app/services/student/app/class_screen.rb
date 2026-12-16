@@ -44,7 +44,7 @@ module Student
         { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.day_time(@class.starts_at),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
           lines: [ @page.intro, @page.weather_line, *@page.given_lines, *@page.late_lines ].compact,
-          waits: @page.my_wait_rows.map { { learner_id: _1.learner_id, line: _1.line, button: _1.button } },
+          waits: @page.my_wait_rows.map { { learner_id: _1.learner_id, line: _1.line, button: _1.button, switch: switch(_1) } },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button, message: @page.message_label },
           join: (join_step if @page.can_join?), wait: (wait_step if wait_button),
@@ -99,10 +99,18 @@ module Student
           lines: [ @page.weekly_line, @page.payment_line ].compact, button: @page.join_button, blocked: blocked("Add a card to join") }
       end
 
-      # The waiting list's form, with what joining it means first.
+      # The waiting list's form, with what joining it means first, and for a one-off class the two ways to pick from
+      # (way to send, label, line; card_needed while joining automatically needs a card first).
       def wait_step
+        ways = @page.ways.map { |way, label, line| { way: way, label: label, line: line, card_needed: way == "automatic" && @page.card_missing? } }
+        blocked = ways.any? ? (blocked(nil) if @page.owes?) : blocked("Add a card to join the waiting list")
         { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?), lines: @page.wait_lines,
-          button: GroupClasses::Page::WAIT_BUTTON, blocked: blocked("Add a card to join the waiting list") }
+          ways: ways, button: GroupClasses::Page::WAIT_BUTTON, blocked: blocked }
+      end
+
+      # The button that changes a learner's way to wait, or nil: sent to api_path with learner_id and way.
+      def switch(row)
+        { label: row.switch, way: row.switch_to, api_path: "#{api_path}/wait_way" } if row.switch
       end
 
       def api_path = "/api/v1/student/group_classes/#{@class.id}"

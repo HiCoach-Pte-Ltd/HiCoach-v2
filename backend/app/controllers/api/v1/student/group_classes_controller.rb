@@ -30,13 +30,15 @@ module Api
           refused(e)
         end
 
-        # POST /api/v1/student/group_classes/:id/wait {myself, child_names: [], child_birth_years: []}: as hicoach.app's
+        # POST /api/v1/student/group_classes/:id/wait {myself, child_names: [], child_birth_years: [], way}: as hicoach.app's
         # wait, and what is open already is given at once. Sent again for those in line already, or given their place
-        # from it, it answers the same.
+        # from it, it answers the same. way is "automatic" or "tell"; an app that sends none (one from before the two
+        # ways) is told when a place opens, so nothing is charged that the person didn't choose.
         def wait
           now = Time.current
           ::GroupClasses::JoinWaitingList.new(class_to_join, current_user, now: now, myself: params[:myself],
-                                              child_names: params[:child_names], child_birth_years: params[:child_birth_years]).call
+                                              child_names: params[:child_names], child_birth_years: params[:child_birth_years],
+                                              way: params.key?(:way) ? params[:way].to_s : "tell").call
           ::GroupClasses::GivePlaces.new(class_to_join, now: now).call
           answer(nil)
         rescue ::Requests::Refused => e
@@ -63,6 +65,21 @@ module Api
           end
 
           render_error(:conflict, "class_not_in_line", Copy.refusal("class_not_in_line"))
+        end
+
+        # POST /api/v1/student/group_classes/:id/wait_way {learner_id, way}: as hicoach.app's; joining automatically is
+        # given what is open already at once. Sent again, it answers the same.
+        def wait_way
+          now = Time.current
+          way = params[:way].to_s
+          unless ::GroupClasses::WaitingList.switch(@group_class, current_user, params[:learner_id], way, now: now)
+            return render_error(:conflict, "class_not_in_line", Copy.refusal("class_not_in_line"))
+          end
+
+          ::GroupClasses::GivePlaces.new(@group_class, now: now).call if way == "automatic"
+          answer(::GroupClasses::WaitingList::SWITCHED_NOTICES.fetch(way))
+        rescue ::Requests::Refused => e
+          refused(e)
         end
 
         private

@@ -9,16 +9,24 @@
 # - left: they left the list.
 # - missed: a place opened and their payment couldn't be taken care of, so it went to the next in line.
 # - closed: the class was cancelled, or the coach hid it from them (GroupClasses::Hiding).
+#
+# way (spec, "The waiting list: two choices", Joshua, 11 Dec 2026), switched at any time:
+# - automatic: "Join automatically". GivePlaces gives them a place that opens, as the single list did.
+# - tell: "Tell me when there's a place". They are told (told_at) and join the class themselves.
+# A weekly class's list is automatic only, until its list for each week is built.
 class GroupClassWait < ApplicationRecord
   include ForClassOrWeekly
 
   STATUSES = %w[waiting given left missed closed].freeze
+  WAYS = %w[automatic tell].freeze
 
   belongs_to :payer, class_name: "User"
 
   validates :status, inclusion: { in: STATUSES }
+  validates :way, inclusion: { in: WAYS }
 
   scope :waiting, -> { where(status: "waiting") }
+  scope :automatic, -> { where(way: "automatic") }
   scope :in_line, -> { order(:created_at, :id) }
 
   # Takes these waits off the list. A wait that has ended keeps its first ending.

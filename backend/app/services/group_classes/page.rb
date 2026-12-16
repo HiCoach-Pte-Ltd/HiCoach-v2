@@ -88,7 +88,8 @@ module GroupClasses
     def intro
       {
         joined: [ (mine? ? "You started this class." : "#{coach_first_name} has been told."), joined_line, guest_line, away_line ].compact.join(" "),
-        waiting: "You're told when a place opens.",
+        # A one-off class's rows say each learner's way.
+        waiting: ("You're told when a place opens." unless WaitingList.ways?(@group_class)),
         full: full_intro,
         started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
@@ -190,17 +191,35 @@ module GroupClasses
       end
     end
 
-    # One of this account's learners on the waiting list, where they stand, and the button that takes
-    # them off it.
-    MyWait = Data.define(:learner_id, :line, :button)
+    # One of this account's learners on the waiting list: their way and where they stand, the button
+    # that takes them off it, and switch, the button that changes their way (switch_to), while there
+    # are two ways to pick from.
+    MyWait = Data.define(:learner_id, :line, :button, :switch, :switch_to)
 
     def my_wait_rows
       line = my_waits.any? ? WaitingList.line(@group_class).map(&:learner_id) : []
       my_waits.map do |wait|
-        MyWait.new(learner_id: wait.learner_id, line: stands(wait, line.index(wait.learner_id).to_i),
-                   button: own?(wait) ? "Leave the waiting list" : "Take #{Copy.first_name(wait.learner.name)} off the waiting list")
+        switch_to = (wait.way == "tell" ? "automatic" : "tell") if switches?
+        MyWait.new(learner_id: wait.learner_id, line: wait_line(wait, line.index(wait.learner_id).to_i),
+                   button: own?(wait) ? "Leave the waiting list" : "Take #{Copy.first_name(wait.learner.name)} off the waiting list",
+                   switch: (SWITCH_BUTTONS.fetch(switch_to) if switch_to), switch_to: switch_to)
       end
     end
+
+    # The two ways to wait (spec, "The waiting list: two choices"): [way, label, hint] for the form.
+    WAYS = { "automatic" => "Join automatically", "tell" => "Tell me when there's a place" }.freeze
+    SWITCH_BUTTONS = { "automatic" => "Join automatically instead", "tell" => "Just tell me instead" }.freeze
+
+    def ways
+      return [] unless WaitingList.ways?(@group_class)
+
+      [ [ "automatic", WAYS["automatic"],
+          card_missing? ? "Add a card first to join automatically." : "You're in the class as soon as a place opens for you." ],
+        [ "tell", WAYS["tell"], "You're told when a place opens, and the first to join has it." ] ]
+    end
+
+    # Whether someone in line can still change their way: while places are given automatically.
+    def switches? = WaitingList.ways?(@group_class) && WaitingList.gives?(@group_class, @now)
 
     WAIT_BUTTON = "Join the waiting list".freeze
     # The same for someone in the class or in line already.
@@ -211,16 +230,29 @@ module GroupClasses
       !@one_week && self.class.open?(@group_class, @now) && !can_join? && WaitingList.open?(@group_class, @now)
     end
 
-    # What joining the list means (spec, "The waiting list"): read before joining it.
+    # What joining the list means (spec, "The waiting list", and "The waiting list: two choices"): read
+    # before joining it.
     def wait_lines
       paid = Payments.on?
       hours = WaitingList::CLOSES_BEFORE.in_hours.to_i
+      return ways_lines(paid, hours) if WaitingList.ways?(@group_class)
+
       [ "If a place opens and you're next, you're in the class straight away#{" and it's charged to your card like any class" if paid}. " \
         "We'll tell you when it happens. You can leave the list at any time.",
         ("The list gives what opens: one week when someone gives up one week, or every week when someone leaves the class. " \
          "After one week you stay in line for the rest." if @series),
         "Places are given until #{hours} hours before #{@series ? 'each' : 'the'} class.",
         ("Nothing is held on your card until you have a place. Then you can cancel it for free for at least an hour." if paid) ].compact
+    end
+
+    # A one-off class's: what each way means.
+    def ways_lines(paid, hours)
+      [ "#{WAYS['automatic']}: if a place opens and you're first in line, you're in the class straight away" \
+        "#{" and it's charged to your card like any class" if paid}. We'll tell you when it happens.",
+        "#{WAYS['tell']}: we tell you when a place opens and nobody joining automatically gets it. The first to join has it.",
+        "Joining automatically stops #{hours} hours before the class. After that everyone on the list is told instead.",
+        "You can switch between the two, or leave the list, at any time.",
+        ("Nothing is held on your card until you have a place. A place you get automatically can be cancelled for free for at least an hour." if paid) ].compact
     end
 
     # Label and value pairs for the class.
@@ -477,6 +509,20 @@ module GroupClasses
       else "#{names.to_sentence} #{names.one? ? 'is' : 'are'}"
       end
       "#{who} on the waiting list"
+    end
+
+    # Where they stand, by their way: "You join automatically. 2 people are ahead of you.", "You're told
+    # when a place opens for Chloe.", or for someone told once a place is open "A place is open now. The
+    # first to join has it." A weekly class's list has one way: where they stand.
+    def wait_line(wait, ahead)
+      return stands(wait, ahead) unless WaitingList.ways?(@group_class)
+      return "A place is open now. The first to join has it." if can_join?
+
+      told = "You're told when a place opens#{" for #{Copy.first_name(wait.learner.name)}" unless own?(wait)}."
+      return told if wait.way == "tell"
+      return "Joining automatically stopped #{WaitingList::CLOSES_BEFORE.in_hours.to_i} hours before the class. #{told}" unless switches?
+
+      "#{own?(wait) ? 'You join' : "#{Copy.first_name(wait.learner.name)} joins"} automatically. #{stands(wait, ahead)}"
     end
 
     # "You're next in line for a place every week.", or "2 people are ahead of Chloe Moh."

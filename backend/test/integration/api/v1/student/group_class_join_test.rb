@@ -206,16 +206,20 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     step = body["wait"]
     assert_equal [ "#{path(group_class)}/wait", "Join the waiting list", nil ], step.values_at("api_path", "button", "blocked")
     assert_equal "Who is joining the waiting list?", step.dig("who", "label")
-    assert_includes step["lines"], "Places are given until 2 hours before the class."
+    assert_includes step["lines"], "Joining automatically stops 3 hours before the class. After that everyone on the list is told instead."
+    assert_equal [ %w[automatic Join\ automatically], [ "tell", "Tell me when there's a place" ] ], step["ways"].map { _1.values_at("way", "label") }
 
+    # No way sent (the app from before the two ways): she is told when a place opens, and can switch.
     answers = Array.new(2) do
       send_wait(group_class)
       assert_response :ok
       body
     end
     assert_equal answers.first, answers.last
-    assert_equal [ "joined", [ "You're next in line." ] ], [ body.dig("group_class", "state"), body.dig("group_class", "waits").pluck("line") ]
-    assert_equal [ lisa.id ], GroupClassWait.waiting.pluck(:payer_id)
+    assert_equal [ "joined", [ "You're told when a place opens." ] ], [ body.dig("group_class", "state"), body.dig("group_class", "waits").pluck("line") ]
+    assert_equal({ "label" => "Join automatically instead", "way" => "automatic", "api_path" => "#{path(group_class)}/wait_way" },
+                 body.dig("group_class", "waits").sole["switch"])
+    assert_equal [ [ lisa.id, "tell" ] ], GroupClassWait.waiting.pluck(:payer_id, :way)
 
     send_wait(group_class, { child_names: [ "Chloe" ] })
     assert_response :conflict
@@ -231,7 +235,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       GroupClasses::Leave.new(group_class, users(:marcus), learner_id: Learner.find_by!(user: users(:marcus)).id, scope: "this_class",
                               now: Time.current).call
       answers = Array.new(2) do
-        send_wait(group_class)
+        send_wait(group_class, { myself: true, way: "automatic" })
         assert_response :ok
         body
       end
@@ -243,16 +247,57 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the waiting list with no card sends Lisa to hicoach.app's card page" do
+  test "joining automatically with no card sends Lisa to hicoach.app's card page; being told needs none" do
     group_class = make_class(capacity: 2)
     join_chloe(group_class)
     GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    card_page = "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}"
     with_payments do
-      send_wait(group_class)
+      get path(group_class), headers: auth(:lisa)
+      assert_nil body.dig("wait", "blocked")
+      assert_equal [ true, false ], body.dig("wait", "ways").pluck("card_needed")
+
+      send_wait(group_class, { myself: true, way: "automatic" })
       assert_response :conflict
-      assert_equal [ "card_needed", "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "web_url")
+      assert_equal [ "card_needed", card_page ], error.values_at("code", "web_url")
+      assert_empty GroupClassWait.all
+
+      send_wait(group_class, { myself: true, way: "tell" })
+      assert_response :ok
+      assert_equal %w[tell], GroupClassWait.waiting.pluck(:way)
+
+      # Switching to joining automatically needs the card too.
+      me = Learner.find_by!(user: lisa)
+      post path(group_class, "wait_way"), params: { learner_id: me.id, way: "automatic" }, headers: auth(:lisa), as: :json
+      assert_response :conflict
+      assert_equal [ "card_needed", card_page ], error.values_at("code", "web_url")
+      assert_equal %w[tell], GroupClassWait.waiting.pluck(:way)
     end
-    assert_empty GroupClassWait.all
+  end
+
+  test "switching ways: sent twice it answers the same; someone not in line is refused" do
+    group_class = make_class(capacity: 2)
+    join_chloe(group_class)
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    send_wait(group_class, { myself: true, way: "tell" })
+    me = Learner.find_by!(user: lisa)
+
+    answers = Array.new(2) do
+      post path(group_class, "wait_way"), params: { learner_id: me.id, way: "automatic" }, headers: auth(:lisa), as: :json
+      assert_response :ok
+      body
+    end
+    assert_equal answers.first, answers.last
+    assert_equal [ "Changed to joining automatically when a place opens.", [ "You join automatically. You're next in line." ] ],
+                 [ body["notice"], body.dig("group_class", "waits").pluck("line") ]
+    assert_equal %w[automatic], GroupClassWait.waiting.pluck(:way)
+
+    post path(group_class, "wait_way"), params: { learner_id: me.id, way: "sometimes" }, headers: auth(:lisa), as: :json
+    assert_response :unprocessable_entity
+    assert_equal "class_wait_way", error["code"]
+    post path(group_class, "wait_way"), params: { learner_id: chloe.id, way: "tell" }, headers: auth(:lisa), as: :json
+    assert_response :conflict
+    assert_equal "class_not_in_line", error["code"]
   end
 
   # Chloe comes every week to a weekly class Lisa pays for, and Lisa gave up this week's place. Tom, Chloe's

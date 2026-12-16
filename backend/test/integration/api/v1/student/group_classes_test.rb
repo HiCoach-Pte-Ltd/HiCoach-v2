@@ -222,7 +222,8 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ group_class.id, "waiting_list" ], card.values_at("id", "state")
     get path(group_class), headers: auth(:lisa)
     assert_equal [ "waiting", "Chloe is on the waiting list" ], body.values_at("state", "title")
-    assert_equal [ { "learner_id" => chloe.id, "line" => "1 person is ahead of Chloe.", "button" => "Take Chloe off the waiting list" } ], body["waits"]
+    assert_equal [ { "learner_id" => chloe.id, "line" => "Chloe joins automatically. 1 person is ahead of Chloe.", "button" => "Take Chloe off the waiting list",
+                     "switch" => { "label" => "Just tell me instead", "way" => "tell", "api_path" => "#{path(group_class)}/wait_way" } } ], body["waits"]
     assert_equal [ nil, "Add someone else to the waiting list" ], body["buttons"].values_at("join", "wait")
 
     post path(group_class, "stop_waiting"), params: { learner_id: learners(:marcus).id }, headers: auth(:lisa), as: :json

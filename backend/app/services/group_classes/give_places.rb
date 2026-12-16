@@ -1,7 +1,9 @@
 module GroupClasses
-  # Gives the places that are open in a class to the first in line (spec, "The waiting list", Joshua,
-  # 11 Dec 2026), one at a time until no place is open or nobody is left. They are in the class at
-  # once, pay by the usual rules, and are told (class_place_given), as the coach is (class_joined).
+  # Gives the places that are open in a class to the first in line who joins automatically (spec, "The
+  # waiting list", Joshua, 11 Dec 2026, and "The waiting list: two choices"), one at a time until no
+  # place is open or nobody is left. They are in the class at once, pay by the usual rules, and are
+  # told (class_place_given), as the coach is (class_joined). A place still open then is told to those
+  # who asked to be told (WaitingList.tell_open).
   #
   # A weekly class gives what opens: first a place every week, when someone has left the weekly
   # class, then one week's place in each week that has space. Someone given one week stays in line.
@@ -46,6 +48,7 @@ module GroupClasses
       while (step = CoachLock.with(@coach) { start })
         given += 1 if step == :given || (step.is_a?(Offer) && hold(step))
       end
+      CoachLock.with(@coach) { WaitingList.tell_open(@class.reload, now: @now) if time_free?(@class) }
       given
     rescue Payments::Unavailable
       # The same person is tried again on the next run.

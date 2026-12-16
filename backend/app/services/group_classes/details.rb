@@ -79,12 +79,15 @@ module GroupClasses
       "#{Copy.money(cents)} a month" if cents
     end
 
-    # "When a place opens, the first in line gets it, until 2 hours before the class."
+    # "When a place opens, the first in line who joins automatically gets it, until 3 hours before the class. ..."
     def self.waiting_line(group_class, waiting)
       return if waiting.zero?
-      return "When a place opens, the first in line gets it, until 2 hours before the class." unless group_class.weekly?
+      unless group_class.weekly?
+        return "When a place opens, the first in line who joins automatically gets it, until 3 hours before the class. " \
+               "The others are told, and the first to join has it."
+      end
 
-      "When a place opens, for one week or for every week, the first in line gets it, until 2 hours before the class."
+      "When a place opens, for one week or for every week, the first in line gets it, until 3 hours before the class."
     end
 
     def self.cancel_choices(group_class, now)
