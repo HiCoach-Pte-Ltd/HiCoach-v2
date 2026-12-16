@@ -33,6 +33,13 @@ final lastSideStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_last_side'),
 );
 
+/// The area picked last on Find a coach (an area's key, "tampines"), sent
+/// the next time it opens. Signing out keeps it: it says nothing about who
+/// signed in.
+final lastAreaStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_last_area'),
+);
+
 final socialSignInProvider = Provider<SocialSignIn>(
   (_) => PluginSocialSignIn(),
 );

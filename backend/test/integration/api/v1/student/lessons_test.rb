@@ -55,7 +55,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     home = ask("home")
 
     assert_matches_example "student_home.json", home
-    assert_equal [ "Lisa", "Sat 12 Dec" ], home.values_at("first_name", "today")
+    assert_equal [ "Lisa", "Sat 12 Dec", nil ], home.values_at("first_name", "today", "find_coach")
     assert_equal({ "kind" => "lesson", "id" => today.id, "state" => "booked", "starts_at" => "2026-12-12T11:00:00+08:00",
                    "day" => "Today", "time" => "11:00 am", "length" => "1 h", "title" => "Chloe's backhand with Daniel",
                    "who" => "Chloe", "place" => "Condo court, East Coast", "line" => nil, "status" => nil }, home["next_lesson"])
@@ -132,11 +132,17 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
   end
 
   test "someone new has an empty Home and Lessons" do
-    User.create!(email: "wei.ling@example.sg", name: "Wei Ling Tan", roles: [ "student" ], password: "correct-horse")
+    wei_ling = User.create!(email: "wei.ling@example.sg", name: "Wei Ling Tan", roles: [ "student" ], password: "correct-horse")
     post "/api/v1/sessions", params: { email: "wei.ling@example.sg", password: "correct-horse" }, as: :json
     headers = bearer(response.parsed_body.fetch("token"))
     get "/api/v1/student/home", headers: headers
     assert_equal [ nil, [], [], [] ], response.parsed_body.values_at("next_lesson", "waiting_for_you", "waiting_for_coach", "coaches")
+    assert_equal({ "title" => "No lessons yet", "line" => "Find a coach, or open your coach's link.", "button" => "Find a coach" },
+                 response.parsed_body["find_coach"], "nobody invited Wei Ling: Home offers Find a coach")
+    # A chat with a coach is having one (Student::HasCoach, tested way by way): no button, though Home is still empty.
+    Conversation.create!(coach_profile: coach_profiles(:daniel), person: wei_ling)
+    get "/api/v1/student/home", headers: headers
+    assert_equal [ [], nil ], response.parsed_body.values_at("coaches", "find_coach")
     get "/api/v1/student/lessons", headers: headers
     assert_empty response.parsed_body["lessons"]
     get "/api/v1/student/lessons/history", headers: headers

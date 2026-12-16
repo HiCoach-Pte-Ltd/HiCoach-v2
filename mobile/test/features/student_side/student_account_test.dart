@@ -174,6 +174,7 @@ void main() {
         ('Holidays', 'No holidays set.'),
         ('Google Calendar', 'Connected to lisa.moh@gmail.example'),
         ('WhatsApp', '+65 9123 4567'),
+        ('Find a coach', null),
         ('Start coaching on HiCoach', null),
       ];
       double? above;
@@ -317,6 +318,27 @@ void main() {
       await _tap(t, find.byTooltip('Back'));
       expect(_at(app), Routes.studentAccount);
       expect(app.requestsTo('GET', _accountPath), hasLength(reads + 1));
+    });
+
+    testPhone('Find a coach opens the app\'s own screen, and Back returns', (
+      t,
+    ) async {
+      final sharing = FakeSharing();
+      final app = await _onAccount(
+        t,
+        _app(
+          sharing: sharing,
+          reply: (o) => o.method == 'GET' && o.path == '/api/v1/student/explore'
+              ? jsonReply(200, readExample('student_explore'))
+              : null,
+        ),
+      );
+      await _tap(t, _row('Find a coach'));
+      expect(_at(app), Routes.studentFind);
+      expect(sharing.opened, isEmpty);
+      expect(find.text('Your area'), findsOneWidget);
+      await _tap(t, find.byTooltip('Back'));
+      expect(_at(app), Routes.studentAccount);
     });
 
     testPhone('Holidays opens the app\'s own screen, not hicoach.app', (

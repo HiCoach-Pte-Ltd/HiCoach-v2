@@ -15,6 +15,12 @@ module Student
     # Someone with nothing booked, nothing waiting and no coach yet; and a home with nothing booked soon.
     NEW_TITLE = "No lessons yet".freeze
     NEW_LINE = "Open the link your coach sent you, or ask them for their HiCoach booking page.".freeze
+    # The app's Home for someone with no coach at all (HasCoach; slice 11, gap choice 3), with the button to
+    # Find a coach (Recommended: Claude's choice, 14 Dec 2026).
+    FIND_LINE = "Find a coach, or open your coach's link.".freeze
+
+    # Whether Home offers "Find a coach": only to someone who has no coach yet (HasCoach).
+    def self.find_coach?(user) = !HasCoach.call(user)
 
     # A weekly class's week opens a page of its own for someone who doesn't come every week.
     def self.class_path(group_class, every_week)

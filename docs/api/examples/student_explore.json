@@ -1,0 +1,75 @@
+{
+  "title": "Find a coach",
+  "line": "Pick a sport and your area. Open a coach to see their free times and book a lesson.",
+  "sport_label": "Sport",
+  "sport": "tennis",
+  "sports": [
+    { "key": null, "name": "Any sport" },
+    { "key": "tennis", "name": "Tennis" },
+    { "key": "pickleball", "name": "Pickleball" }
+  ],
+  "tags_label": "Tags",
+  "tags_hint": "Coaches with every tag you tick.",
+  "tags": [
+    { "key": "balls_provided", "label": "Balls Provided", "picked": false },
+    { "key": "kid_friendly", "label": "Kid-Friendly", "picked": true },
+    { "key": "trial_class", "label": "Trial Class", "picked": false },
+    { "key": "group_lessons", "label": "Group Lessons", "picked": false },
+    { "key": "court_provided", "label": "Court Provided", "picked": false },
+    { "key": "court_booking_required", "label": "Court Booking Required", "picked": false }
+  ],
+  "area_label": "Your area",
+  "area_hint": "The coaches nearest your area come first.",
+  "area": "tampines",
+  "areas": [
+    { "key": null, "name": "Anywhere in Singapore" },
+    { "key": "ang-mo-kio", "name": "Ang Mo Kio" },
+    { "key": "tampines", "name": "Tampines" }
+  ],
+  "favourites_heading": "Your favourites",
+  "favourites": [
+    {
+      "slug": "daniel-reyes",
+      "name": "Daniel Reyes",
+      "photo_url": null,
+      "badge": { "label": "Verified Coach", "spoken": "Verified coach" },
+      "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
+      "sport_lines": ["Tennis, S$80 an hour"],
+      "distance_line": "About 4 km from Tampines",
+      "tags": ["Balls Provided", "Kid-Friendly"],
+      "favourite": true,
+      "heart_label": "Remove Daniel Reyes from your favourites"
+    }
+  ],
+  "coaches_heading": "Coaches",
+  "coaches": [
+    {
+      "slug": "daniel-reyes",
+      "name": "Daniel Reyes",
+      "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp",
+      "badge": { "label": "Verified Coach", "spoken": "Verified coach" },
+      "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
+      "sport_lines": ["Tennis, S$80 an hour"],
+      "distance_line": "About 4 km from Tampines",
+      "tags": ["Balls Provided", "Kid-Friendly"],
+      "favourite": true,
+      "heart_label": "Remove Daniel Reyes from your favourites"
+    },
+    {
+      "slug": "ada-low",
+      "name": "Ada Low",
+      "photo_url": null,
+      "badge": null,
+      "rating": { "line": "No reviews yet", "spoken": "No reviews yet", "average": null, "count": 0 },
+      "sport_lines": ["Tennis, S$70 an hour"],
+      "distance_line": null,
+      "tags": ["Kid-Friendly"],
+      "favourite": false,
+      "heart_label": "Add Ada Low to your favourites"
+    }
+  ],
+  "page": 1,
+  "next_page": 2,
+  "more_label": "Show more coaches",
+  "empty": null
+}

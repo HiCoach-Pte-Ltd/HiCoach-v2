@@ -1,0 +1,563 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/features/student_side/booking_coach.dart';
+import 'package:hi_coach/features/student_side/find_coach_models.dart';
+import 'package:hi_coach/features/student_side/student_models.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+import '../lesson/lesson_support.dart' show deepCopy;
+
+// Find a coach in the app (slice 11, piece 8), on the API's example answer
+// (docs/api/examples/student_explore.json): the filters send what was picked,
+// the cards and every word are the API's, the heart shows the API's answer,
+// and the area picked is kept on the phone. Home's "Find a coach" shows only
+// when the API sends it.
+
+const _explore = '/api/v1/student/explore';
+const _home = '/api/v1/student/home';
+const _booking = '/api/v1/student/coaches/daniel-reyes/booking';
+const _adaHeart = '/api/v1/student/coaches/ada-low/favourite';
+
+Map<String, dynamic> _example(String name) =>
+    deepCopy(readExample('student_$name')) as Map<String, dynamic>;
+
+/// A third coach, the login's own card: no heart.
+Map<String, dynamic> get _ownCard => {
+  ...(_example('explore')['coaches'] as List).last as Map<String, dynamic>,
+  'slug': 'mei-tan',
+  'name': 'Mei Tan',
+  'favourite': null,
+  'heart_label': null,
+};
+
+/// The explore answer for what [o] asked: its sport, tags and area as the
+/// server reads them, and on page 2 the last coach.
+Map<String, dynamic> _answer(RequestOptions o) {
+  final q = o.queryParameters;
+  final sport = q['sport'] as String?;
+  final picked = (q['tags[]'] as List?)?.cast<String>() ?? const <String>[];
+  final page = _example('explore');
+  final tags = sport == null
+      ? <Object?>[]
+      : [
+          for (final tag in page['tags'] as List)
+            {
+              ...tag as Map<String, dynamic>,
+              'picked': picked.contains(tag['key']),
+            },
+        ];
+  final base = {...page, 'sport': sport, 'tags': tags, 'area': q['area']};
+  if (q['page'] == '2') {
+    return {
+      ...base,
+      'favourites': <Object?>[],
+      'coaches': [_ownCard],
+      'page': 2,
+      'next_page': null,
+    };
+  }
+  return base;
+}
+
+/// Lisa's phone. [reply] answers first; the examples the rest.
+TestApp _app({
+  ResponseBody? Function(RequestOptions)? reply,
+  TokenStore? lastArea,
+}) => TestApp(
+  token: 'tok',
+  lastArea: lastArea,
+  reply: (o) =>
+      reply?.call(o) ??
+      switch ((o.method, o.path)) {
+        (_, '/api/v1/me') => jsonReply(200, {
+          'user': userJson(sides: ['student']),
+        }),
+        (_, _home) => jsonReply(200, _example('home')),
+        ('GET', _explore) => jsonReply(200, _answer(o)),
+        ('GET', _booking) => jsonReply(200, _example('booking')),
+        _ => errorReply(404, 'not_found'),
+      },
+);
+
+void testPhone(String name, Future<void> Function(WidgetTester t) body) =>
+    testWidgets(name, (t) async {
+      t.view.physicalSize = const Size(390, 2400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await body(t);
+    });
+
+GoRouter _router(TestApp app) => app.container.read(routerProvider);
+
+String _path(TestApp app) => _router(app).state.uri.path;
+
+Future<void> _open(WidgetTester t, TestApp app, [String? at]) async {
+  unawaited(_router(app).push(at ?? Routes.studentFind));
+  await t.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester t, Finder f) async {
+  await t.ensureVisible(f);
+  await t.pumpAndSettle();
+  await t.tap(f);
+  await t.pumpAndSettle();
+}
+
+/// What the last explore request asked for.
+Map<String, dynamic> _asked(TestApp app) =>
+    app.requestsTo('GET', _explore).last.queryParameters;
+
+Finder _sport(String? key) => find.byKey(ValueKey('sport-$key'));
+Finder _tag(String key) => find.byKey(ValueKey('tag-$key'));
+
+Future<void> _pickArea(WidgetTester t, String name) async {
+  await _tap(t, find.byType(DropdownButtonFormField<String?>));
+  await t.tap(find.text(name).last);
+  await t.pumpAndSettle();
+}
+
+/// The heart of coach [slug] on the Coaches list.
+Finder _heart(String slug) => find.byKey(ValueKey('heart-$slug'));
+
+bool _filled(WidgetTester t, Finder heart) =>
+    t
+        .widget<Icon>(find.descendant(of: heart, matching: find.byType(Icon)))
+        .fill ==
+    1;
+
+void main() {
+  test('the example parses, and the own card has no heart', () {
+    final page = FindCoachPage.fromJson(_example('explore'));
+    expect(page.favourites.single.heart, (
+      on: true,
+      label: 'Remove Daniel Reyes from your favourites',
+    ));
+    expect(page.coaches.last.heart?.label, 'Add Ada Low to your favourites');
+    expect(page.areas.first, (key: null, name: 'Anywhere in Singapore'));
+    expect(page.nextPage, 2);
+    expect(CoachCard.fromJson(_ownCard).heart, isNull);
+    expect(StudentHome.fromJson(_example('home')).findCoach, isNull);
+  });
+
+  testPhone('waits, says when it failed, and tries again', (t) async {
+    var fail = true;
+    final gate = Completer<void>();
+    final app = _app(
+      reply: (o) =>
+          o.path == _explore && fail ? errorReply(500, 'server_error') : null,
+    );
+    await app.pump(t);
+    app.adapter.hold = gate.future;
+    unawaited(_router(app).push(Routes.studentFind));
+    await t.pump();
+    await t.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    gate.complete();
+    app.adapter.hold = null;
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load the coaches."), findsOneWidget);
+
+    fail = false;
+    await _tap(t, find.text('Try again'));
+    expect(find.text('Find a coach'), findsOneWidget);
+    expect(find.text('Ada Low'), findsOneWidget);
+  });
+
+  testPhone('shows the API\'s words and cards, favourites first', (t) async {
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app);
+    for (final words in [
+      'Find a coach',
+      'Pick a sport and your area. Open a coach to see their free times and '
+          'book a lesson.',
+      'Sport',
+      'Your area',
+      'The coaches nearest your area come first.',
+      'Your favourites',
+      'Coaches',
+      'Show more coaches',
+      'Tennis, S\$70 an hour',
+      'No reviews yet',
+    ]) {
+      expect(find.text(words), findsWidgets, reason: words);
+    }
+    // No sport asked for: no tags.
+    expect(find.text('Tags'), findsNothing);
+    expect(
+      t.getTopLeft(find.text('Your favourites')).dy,
+      lessThan(t.getTopLeft(find.text('Coaches')).dy),
+    );
+    expect(t.takeException(), isNull);
+  });
+
+  testPhone('each filter picked is sent, and a new sport drops the tags', (
+    t,
+  ) async {
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app);
+    expect(_asked(app), isEmpty);
+
+    await _tap(t, _sport('pickleball'));
+    expect(_asked(app), {'sport': 'pickleball'});
+    expect(find.text('Tags'), findsOneWidget);
+    expect(find.text('Coaches with every tag you tick.'), findsOneWidget);
+
+    await _tap(t, _tag('kid_friendly'));
+    expect(_asked(app), {
+      'sport': 'pickleball',
+      'tags[]': ['kid_friendly'],
+    });
+    await _tap(t, _tag('trial_class'));
+    expect(_asked(app), {
+      'sport': 'pickleball',
+      'tags[]': ['kid_friendly', 'trial_class'],
+    });
+    await _tap(t, _tag('kid_friendly'));
+    expect(_asked(app), {
+      'sport': 'pickleball',
+      'tags[]': ['trial_class'],
+    });
+
+    await _pickArea(t, 'Ang Mo Kio');
+    expect(_asked(app), {
+      'sport': 'pickleball',
+      'tags[]': ['trial_class'],
+      'area': 'ang-mo-kio',
+    });
+
+    await _tap(t, _sport('tennis'));
+    expect(_asked(app), {'sport': 'tennis', 'area': 'ang-mo-kio'});
+
+    await _tap(t, _sport(null));
+    expect(_asked(app), {'area': 'ang-mo-kio'});
+    expect(find.text('Tags'), findsNothing);
+
+    await _pickArea(t, 'Anywhere in Singapore');
+    expect(_asked(app), isEmpty);
+  });
+
+  testPhone('with none to show, the API\'s line, and Clear the tags', (
+    t,
+  ) async {
+    const line = 'No coaches match. Try fewer tags or another area.';
+    final app = _app(
+      reply: (o) => o.path == _explore
+          ? jsonReply(200, {
+              ..._answer(o),
+              'favourites': <Object?>[],
+              'coaches': <Object?>[],
+              'next_page': null,
+              'empty': {
+                'line': line,
+                'clear_tags_label': o.queryParameters['tags[]'] == null
+                    ? null
+                    : 'Clear the tags',
+              },
+            })
+          : null,
+    );
+    await app.pump(t);
+    await _open(t, app, '${Routes.studentFind}?sport=tennis&tags=kid_friendly');
+    expect(_asked(app), {
+      'sport': 'tennis',
+      'tags[]': ['kid_friendly'],
+    });
+    expect(find.text(line), findsOneWidget);
+    expect(find.text('Your favourites'), findsNothing);
+    expect(find.text('Show more coaches'), findsNothing);
+
+    await _tap(t, find.text('Clear the tags'));
+    expect(_asked(app), {'sport': 'tennis'});
+    expect(find.text(line), findsOneWidget);
+    expect(find.text('Clear the tags'), findsNothing);
+  });
+
+  testPhone('Show more coaches asks for the next page with the filters, '
+      'and goes once there is none', (t) async {
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app, '${Routes.studentFind}?area=tampines');
+    expect(find.text('Mei Tan'), findsNothing);
+
+    await _tap(t, find.text('Show more coaches'));
+    expect(_asked(app), {'area': 'tampines', 'page': '2'});
+    expect(find.text('Mei Tan'), findsOneWidget);
+    // The first page's cards stay above it.
+    expect(find.text('Ada Low'), findsOneWidget);
+    expect(find.text('Show more coaches'), findsNothing);
+  });
+
+  testPhone('a card opens the coach\'s booking screen', (t) async {
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app);
+    await _tap(t, find.text('Daniel Reyes').last);
+    expect(_path(app), Routes.studentBook('daniel-reyes'));
+    expect(find.text('Book Daniel Reyes'), findsOneWidget);
+    await _tap(t, find.byTooltip('Back'));
+    expect(_path(app), Routes.studentFind);
+  });
+
+  testPhone('the heart sends PUT, then DELETE, and shows what the API '
+      'answers', (t) async {
+    final semantics = t.ensureSemantics();
+    final app = _app(
+      reply: (o) => switch ((o.method, o.path)) {
+        ('PUT', _adaHeart) => jsonReply(200, {
+          'favourite': true,
+          'heart_label': 'Ada Low is kept. Take her out',
+        }),
+        ('DELETE', _adaHeart) => jsonReply(200, {
+          'favourite': false,
+          'heart_label': 'Keep Ada Low again',
+        }),
+        _ => null,
+      },
+    );
+    await app.pump(t);
+    await _open(t, app);
+    expect(_filled(t, _heart('ada-low')), isFalse);
+    // A screen reader hears the API's name for it.
+    expect(
+      t.getSemantics(_heart('ada-low')),
+      isSemantics(isButton: true, tooltip: 'Add Ada Low to your favourites'),
+    );
+
+    await _tap(t, find.byTooltip('Add Ada Low to your favourites'));
+    expect(app.requestsTo('PUT', _adaHeart), hasLength(1));
+    expect(find.byTooltip('Ada Low is kept. Take her out'), findsOneWidget);
+    expect(
+      t.getSemantics(_heart('ada-low')),
+      isSemantics(isButton: true, tooltip: 'Ada Low is kept. Take her out'),
+    );
+    expect(_filled(t, _heart('ada-low')), isTrue);
+
+    await _tap(t, find.byTooltip('Ada Low is kept. Take her out'));
+    expect(app.requestsTo('DELETE', _adaHeart), hasLength(1));
+    expect(find.byTooltip('Keep Ada Low again'), findsOneWidget);
+    expect(_filled(t, _heart('ada-low')), isFalse);
+    semantics.dispose();
+  });
+
+  testPhone('a heart the API refuses stays as it was, with its reason', (
+    t,
+  ) async {
+    final app = _app(
+      reply: (o) => o.method == 'PUT' && o.path == _adaHeart
+          ? errorReply(404, 'not_found')
+          : null,
+    );
+    await app.pump(t);
+    await _open(t, app);
+    await _tap(t, find.byTooltip('Add Ada Low to your favourites'));
+    expect(find.text('test message for not_found'), findsOneWidget);
+    expect(find.byTooltip('Add Ada Low to your favourites'), findsOneWidget);
+    expect(_filled(t, _heart('ada-low')), isFalse);
+  });
+
+  testPhone('the login\'s own card has no heart', (t) async {
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app);
+    await _tap(t, find.text('Show more coaches'));
+    expect(find.text('Mei Tan'), findsOneWidget);
+    expect(_heart('mei-tan'), findsNothing);
+    expect(_heart('ada-low'), findsOneWidget);
+  });
+
+  testPhone('the area picked is kept on the phone and sent next time; a '
+      'link\'s own filters win', (t) async {
+    final kept = InMemoryTokenStore();
+    final app = _app(lastArea: kept);
+    await app.pump(t);
+    await _open(t, app);
+    await _pickArea(t, 'Ang Mo Kio');
+    expect(await kept.read(), 'ang-mo-kio');
+
+    await _tap(t, find.byTooltip('Back'));
+    await _open(t, app);
+    expect(_asked(app), {'area': 'ang-mo-kio'});
+    expect(find.text('Ang Mo Kio'), findsOneWidget);
+
+    await _tap(t, find.byTooltip('Back'));
+    await _open(t, app, '${Routes.studentFind}?sport=tennis');
+    expect(_asked(app), {'sport': 'tennis'});
+
+    await _pickArea(t, 'Tampines');
+    expect(await kept.read(), 'tampines');
+    await _pickArea(t, 'Anywhere in Singapore');
+    expect(await kept.read(), isNull);
+  });
+
+  testPhone('screen readers hear each card by the coach\'s name, and the '
+      'heart by the API\'s name; every target is 44 or more', (t) async {
+    final semantics = t.ensureSemantics();
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app, '${Routes.studentFind}?sport=tennis');
+    // The whole card in one, its name first.
+    final card = find.bySemanticsLabel(
+      RegExp(r'^Ada Low\nNo reviews yet\nTennis, S\$70 an hour\nKid-Friendly$'),
+    );
+    expect(card, findsOneWidget);
+    expect(t.getSemantics(card), isSemantics(isButton: true));
+    expect(
+      find.bySemanticsLabel(RegExp(r'^Daniel Reyes\nVerified coach\n')),
+      findsNWidgets(2),
+    );
+    expect(
+      t.getSemantics(_sport('tennis')),
+      isSemantics(
+        isButton: true,
+        isSelected: true,
+        isInMutuallyExclusiveGroup: true,
+      ),
+    );
+    expect(
+      t.getSemantics(_tag('kid_friendly')),
+      isSemantics(hasCheckedState: true, isChecked: false),
+    );
+
+    for (final f in [
+      _heart('ada-low'),
+      _sport(null),
+      _sport('tennis'),
+      _tag('kid_friendly'),
+      find.byType(DropdownButtonFormField<String?>),
+      find.widgetWithText(OutlinedButton, 'Show more coaches'),
+      find.byWidgetPredicate((w) => w is IconButton && w.tooltip == 'Back'),
+    ]) {
+      expect(t.getSize(f).height, greaterThanOrEqualTo(44), reason: '$f');
+    }
+    expect(t.getSize(_heart('ada-low')), const Size(48, 48));
+    semantics.dispose();
+  });
+
+  testWidgets('at twice the text size on a 390 by 844 phone nothing '
+      'overflows', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app, '${Routes.studentFind}?sport=tennis&area=tampines');
+    expect(t.takeException(), isNull);
+    await _tap(t, find.text('Show more coaches'));
+    expect(t.takeException(), isNull);
+    await t.ensureVisible(find.text('Mei Tan'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+
+  group('Home', () {
+    Map<String, dynamic> someoneNew({Map<String, dynamic>? find}) => {
+      ..._example('home'),
+      'next_lesson': null,
+      'waiting_for_you': <Object?>[],
+      'waiting_for_coach': <Object?>[],
+      'coaches': <Object?>[],
+      'find_coach': find,
+    };
+
+    testPhone('shows Find a coach when the API says so, and it opens the '
+        'screen', (t) async {
+      final app = _app(
+        reply: (o) => o.path == _home
+            ? jsonReply(
+                200,
+                someoneNew(
+                  find: {
+                    'title': 'No lessons yet',
+                    'line': "Find a coach, or open your coach's link.",
+                    'button': 'Find a coach',
+                  },
+                ),
+              )
+            : null,
+      );
+      await app.pump(t);
+      expect(
+        find.text("Find a coach, or open your coach's link."),
+        findsOneWidget,
+      );
+      await _tap(t, find.text('Find a coach'));
+      expect(_path(app), Routes.studentFind);
+      await _tap(t, find.byTooltip('Back'));
+      expect(_path(app), Routes.studentHome);
+    });
+
+    testPhone('has no Find a coach when the API sends none', (t) async {
+      final app = _app(
+        reply: (o) => o.path == _home ? jsonReply(200, someoneNew()) : null,
+      );
+      await app.pump(t);
+      expect(find.text('No lessons yet'), findsOneWidget);
+      expect(
+        find.text("Open your coach's link, or ask for one."),
+        findsOneWidget,
+      );
+      expect(find.text('Find a coach'), findsNothing);
+    });
+
+    testPhone('Lisa, who has a coach, sees no Find a coach', (t) async {
+      final app = _app();
+      await app.pump(t);
+      expect(find.text('Find a coach'), findsNothing);
+    });
+  });
+
+  testPhone('the booking screen has the heart, and it sends PUT', (t) async {
+    const daniel = '/api/v1/student/coaches/daniel-reyes/favourite';
+    final app = _app(
+      reply: (o) => o.method == 'PUT' && o.path == daniel
+          ? jsonReply(200, {
+              'favourite': true,
+              'heart_label': 'Remove Daniel Reyes from your favourites',
+            })
+          : null,
+    );
+    await app.pump(t);
+    await _open(t, app, Routes.studentBook('daniel-reyes'));
+    final heart = find.byType(FavouriteHeart);
+    expect(heart, findsOneWidget);
+    expect(_filled(t, heart), isFalse);
+    await _tap(t, find.byTooltip('Add Daniel Reyes to your favourites'));
+    expect(app.requestsTo('PUT', daniel), hasLength(1));
+    expect(
+      find.byTooltip('Remove Daniel Reyes from your favourites'),
+      findsOneWidget,
+    );
+    expect(_filled(t, heart), isTrue);
+    expect(t.getSize(heart), const Size(48, 48));
+  });
+
+  testPhone('the booking screen has no heart when the API says not to show '
+      'it', (t) async {
+    final app = _app(
+      reply: (o) => o.path == _booking
+          ? jsonReply(200, {
+              ..._example('booking'),
+              'coach': {
+                ...(_example('booking')['coach'] as Map<String, dynamic>),
+                'heart': false,
+              },
+            })
+          : null,
+    );
+    await app.pump(t);
+    await _open(t, app, Routes.studentBook('daniel-reyes'));
+    expect(find.text('Book Daniel Reyes'), findsOneWidget);
+    expect(find.byType(FavouriteHeart), findsNothing);
+  });
+}
