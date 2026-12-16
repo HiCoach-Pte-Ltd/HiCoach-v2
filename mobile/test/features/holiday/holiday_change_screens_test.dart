@@ -61,6 +61,86 @@ Map<String, dynamic> longerPreview() => removePreview()
     'Your hours are blocked Mon 28 – Thu 31 Dec, so no one can book them.',
   ];
 
+const pickleballId = '5c3e8f10-2a4b-4c6d-9e8f-0a1b2c3d4e20';
+
+/// A lesson that stays cancelled, as the change preview lists it.
+Map<String, dynamic> stayingLesson(
+  String learner,
+  String? payerId,
+  String startsAt,
+  String endsAt,
+) => {
+  'id': 'lesson-$learner',
+  'starts_at': startsAt,
+  'ends_at': endsAt,
+  'learner_name': learner,
+  'payer_name': null,
+  'location_name': 'Condo court, Bukit Timah',
+  'private_note': null,
+  'status': 'cancelled',
+  'late_cancellation': false,
+  'series': null,
+  'reschedule': null,
+  'learner_id': '${learner.toLowerCase().replaceAll(' ', '-')}-id',
+  'payer_id': payerId,
+  'sport_id': pickleballId,
+};
+
+/// Removed, with Marcus's lesson (Sat 19 Dec, 90 min) and Chloe's (this
+/// morning, already begun) staying cancelled, and one with nobody to send to.
+Map<String, dynamic> removedWithStaying() => removedBody()
+  ..['staying'] = [
+    stayingLesson(
+      'Chloe',
+      'lisa-id',
+      '2026-12-12T08:00:00+08:00',
+      '2026-12-12T09:00:00+08:00',
+    ),
+    stayingLesson(
+      'Marcus Tan',
+      'marcus-id',
+      '2026-12-19T09:00:00+08:00',
+      '2026-12-19T10:30:00+08:00',
+    ),
+    stayingLesson(
+      'Guest',
+      null,
+      '2026-12-20T09:00:00+08:00',
+      '2026-12-20T10:00:00+08:00',
+    ),
+  ]
+  ..['staying_line'] = '3 lessons stay cancelled.';
+
+/// What New lesson reads once it is opened from the done screen.
+ResponseBody? linkFlowReply(RequestOptions o) => switch (o.path) {
+  '/api/v1/coach/sports' => jsonReply(200, example('coach_sports')),
+  '/api/v1/coach/students' => jsonReply(200, {
+    'students': [
+      for (final (learner, payer, name, child) in [
+        ('chloe-id', 'lisa-id', 'Lisa Moh', true),
+        ('marcus-tan-id', 'marcus-id', 'Marcus Tan', false),
+      ])
+        {
+          'learner_id': learner,
+          'payer_id': payer,
+          'name': name,
+          'learner_name': child ? 'Chloe' : name,
+          'line': child ? 'Parent of Chloe' : null,
+          'for_child': child,
+        },
+    ],
+  }),
+  '/api/v1/coach/lesson_links/check' => jsonReply(200, {
+    'refusal': null,
+    'warnings': <String>[],
+    'price': r'S$80',
+    'price_line': 'No distance charge.',
+    'hourly_rate_cents': 8000,
+    'usual_hourly_rate_cents': 8000,
+  }),
+  _ => null,
+};
+
 /// "Your holidays" with the Christmas holiday, as the example.
 List<Object?> christmasList() =>
     example('coach_holidays')['holidays']! as List<Object?>;
@@ -95,12 +175,15 @@ TestApp changeApp({
   ResponseBody Function(RequestOptions)? previewReply,
   ResponseBody Function(RequestOptions)? deleteReply,
   ResponseBody Function(RequestOptions)? patchReply,
+  ResponseBody? Function(RequestOptions)? other,
 }) {
   final schedule = scheduleWith(holidays);
   return TestApp(
     token: 'tok',
     now: saturdayMorning,
     reply: (o) {
+      final own = other?.call(o);
+      if (own != null) return own;
       if (o.path.startsWith('/api/v1/coach/holidays/') &&
           o.path.endsWith('/change_preview')) {
         return previewReply != null
@@ -356,6 +439,82 @@ void main() {
       greaterThan(loads),
       reason: 'Schedule reads again after the change',
     );
+  });
+
+  group('"Send a lesson link" on the done screen', () {
+    Future<TestApp> removeWithStaying(WidgetTester t) async {
+      final app = changeApp(
+        other: linkFlowReply,
+        deleteReply: (_) => jsonReply(200, removedWithStaying()),
+      );
+      await openHoliday(t, app);
+      await t.tap(removeOnList());
+      await t.pumpAndSettle();
+      await t.ensureVisible(removeButton());
+      await t.tap(removeButton());
+      await t.pumpAndSettle();
+      return app;
+    }
+
+    Finder link(String first) =>
+        find.widgetWithText(OutlinedButton, 'Send $first a lesson link');
+
+    testPhone('is under each lesson that stays cancelled, and nowhere else', (
+      t,
+    ) async {
+      await removeWithStaying(t);
+      expect(find.text('Stays cancelled'), findsOneWidget);
+      expect(link('Marcus'), findsOneWidget);
+      expect(link('Chloe'), findsOneWidget);
+      expect(
+        find.textContaining('a lesson link'),
+        findsNWidgets(2),
+        reason: 'not under "Back on", and not for a lesson with no payer',
+      );
+      expect(
+        find.bySemanticsLabel(
+          'Send Marcus a lesson link for Sat 19 Dec, 9:00 am',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('opens New lesson for that student, sport, length and time', (
+      t,
+    ) async {
+      final app = await removeWithStaying(t);
+      await t.ensureVisible(link('Marcus'));
+      await t.tap(link('Marcus'));
+      await t.pumpAndSettle();
+
+      expect(find.text('Change'), findsOneWidget, reason: 'student chosen');
+      expect(find.text('Marcus Tan'), findsWidgets);
+      final check = app.requestsTo('GET', '/api/v1/coach/lesson_links/check');
+      final asked = check.last.queryParameters;
+      expect(asked['starts_at'], '2026-12-19T09:00:00+08:00');
+      expect(asked['duration_minutes'], '90');
+      expect(asked['sport_id'], pickleballId);
+      expect(find.text('Sat 19 Dec'), findsWidgets);
+    });
+
+    testPhone('a lesson already begun keeps the student, not the time', (
+      t,
+    ) async {
+      final app = await removeWithStaying(t);
+      await t.ensureVisible(link('Chloe'));
+      await t.tap(link('Chloe'));
+      await t.pumpAndSettle();
+
+      expect(find.text('Change'), findsOneWidget, reason: 'student chosen');
+      expect(find.text('Lisa Moh'), findsWidgets);
+      final asked = app
+          .requestsTo('GET', '/api/v1/coach/lesson_links/check')
+          .last
+          .queryParameters;
+      expect(asked['starts_at'], isNot(startsWith('2026-12-12T08:00')));
+      expect(asked['duration_minutes'], '60');
+      expect(asked['sport_id'], pickleballId);
+    });
   });
 
   testPhone('change dates: pick new days, review, PATCH', (t) async {

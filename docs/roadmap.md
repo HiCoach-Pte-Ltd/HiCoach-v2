@@ -24,7 +24,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Piece | State | What is left |
 | --- | --- | --- |
 | Slice 1: foundations, sign-in, Home, Schedule | Built. Forgotten password built 12 Dec, in the app and on hicoach.app; tried on a computer with a mail server that delivers nowhere. When it goes live, everyone signed in to hicoach.app with a password is signed out once and signs in again (Google and Apple accounts stay in): hicoach.app's sign-in now ends when the password changes, and a sign-in from before can't show that it hasn't | A real email through Amazon SES has not been tried |
-| Slice 2: coach journeys | Built | One button (see To build) |
+| Slice 2: coach journeys | Built, with the holiday "send a lesson link" button (16 Dec 2026) | Nothing |
 | Slice 3: lesson links and the student's page | Built | Nothing |
 | Slice 4: payments | Mostly built | Apple Pay and Google Pay; a few smaller gaps; tries in Airwallex's test system |
 | Slice 5: packages and credits | Mostly built. Credit that arrives after booking is reserved at once for the lessons already booked (built 12 Dec) | PayNow; buying from the booking page; a coach who leaves; turning auto-renew on and off in the app (it is on hicoach.app) |
@@ -243,8 +243,8 @@ Smaller, found while building:
 
 ### To build: the rest, by slice
 
-- **Slice 2:** after a coach removes or changes a holiday, a button beside each lesson that stays cancelled,
-  to send that student a lesson link (decided 7 Dec 2026; it waited for lesson links, which are built).
+- **Slice 2:** nothing left. The button after a coach removes or changes a holiday ("Send Marcus a lesson
+  link" under each lesson that stays cancelled) was built 16 Dec 2026.
 - **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
   Apple); a disputed lesson's evidence gathered into one file for staff; a student disputing a package
   payment with their bank.
