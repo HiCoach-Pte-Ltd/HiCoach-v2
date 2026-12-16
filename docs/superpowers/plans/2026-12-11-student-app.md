@@ -544,3 +544,14 @@ goes back to Joshua, with the website's page as the way out.
   coach side), `install_referrer_test.dart` (the coach named once, nothing named, read once and again only after
   a failure, never on an iPhone or in the browser). Choices are in the spec under "How the deep links were
   built". The hicoach.app side is in the slice 7 student-side plan.
+- 16 Dec 2026: A7, joining a group class and its waiting list: the server. `POST /api/v1/student/group_classes/:id/join`
+  and `/wait` call `GroupClasses::Join` and `GroupClasses::JoinWaitingList` (then `GivePlaces`) as hicoach.app's
+  `/g/CODE` join and wait do, paying for each class; no service changed. A card to add, money owed and the bank's
+  approval answer `card_needed`, `payment_owed` and `card_needs_approval` with `web_url`, hicoach.app's card page or the
+  place's approval page, coming back to the class's page; every other refusal is the service's sentence.
+  `ClassScreen` gains `join` and `wait`: the API path, who (Me, the login's children, a new child with a birth year),
+  the page's lines (what is held and when; what the waiting list means), the button and `blocked`. Sent twice, both
+  answer the same and hold and tell once; two joins in flight give one place and one hold
+  (`group_class_join_locks_test.rb`). Tom adding Chloe pays with his own card, as hicoach.app has him do (tested on
+  both). Tests: `group_class_join_test.rb` (12), the locks test, and Tom on `class_payment_pages_test.rb`. The app's
+  screen for it is still to do.

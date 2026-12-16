@@ -2,9 +2,10 @@ module Student
   module App
     # A group class as the app shows it (spec, "Group classes"): hicoach.app's class page (GroupClasses::Page), every
     # sentence as it writes it, for the class the card opens (for a weekly class, that week). state is the page's:
-    # open, joined, waiting, full, started, taken or cancelled. Joining, the waiting list's form, "Bring a friend"
-    # and the bank's approval stay on hicoach.app: buttons and approvals carry the website's words, and web_url
-    # opens it. Paying monthly is left out (spec: dropped, 11 Dec 2026), and so is a learner who pays monthly.
+    # open, joined, waiting, full, started, taken or cancelled. join and wait are what the app asks before joining the
+    # class or its waiting list, as hicoach.app's forms do. "Bring a friend", adding a card and the bank's approval stay
+    # on hicoach.app: they carry the website's words, and web_url opens it. Paying monthly is left out (spec: dropped,
+    # 11 Dec 2026), and so is a learner who pays monthly.
     class ClassScreen
       # The class with this id, or nil when this login may not read it: its family (Family) has a place in it
       # (also one being paid for or given from the waiting list, and one it cancelled late), comes every week
@@ -46,6 +47,7 @@ module Student
           waits: @page.my_wait_rows.map { { learner_id: _1.learner_id, line: _1.line, button: _1.button } },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button, message: @page.message_label },
+          join: (join_step if @page.can_join?), wait: (wait_step if wait_button),
           web_url: web_url, chat_url: WebAddress.url("chat/#{coach.slug}") }
       end
 
@@ -84,6 +86,42 @@ module Student
           { id: learner.id, name: learner.name, button: learner.button, question: learner.question, note: learner.note, cost: learner.cost,
             choices: learner.choices.map { |scope, label| { scope: scope, label: label } }, keep: @page.keep_button(learner),
             line: @page.leave_line(learner) }
+        end
+      end
+
+      # The lines hicoach.app's class page writes in its own view (web/group_classes), in the same words.
+      OWES_LINE = "A lesson you've had isn't paid for yet. Pay for it before you join.".freeze
+      CARD_LINE = "Classes are paid by card. Nothing is taken when you add it.".freeze
+
+      # The join form: who, the lines under it (what is held on the card, and when), and its button.
+      def join_step
+        { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?),
+          lines: [ @page.weekly_line, @page.payment_line ].compact, button: @page.join_button, blocked: blocked("Add a card to join") }
+      end
+
+      # The waiting list's form, with what joining it means first.
+      def wait_step
+        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?), lines: @page.wait_lines,
+          button: GroupClasses::Page::WAIT_BUTTON, blocked: blocked("Add a card to join the waiting list") }
+      end
+
+      def api_path = "/api/v1/student/group_classes/#{@class.id}"
+
+      # The login itself (ticked to start with unless it is in already), each child it has, and a new child by name and
+      # birth year; each child named takes a place. Sent as myself, child_names and child_birth_years.
+      def who(label, myself)
+        { label: label, myself: { label: "Me, #{@user.name}", ticked: myself }, children: Children.of(@user).map(&:name),
+          new_child: { button: GroupClasses::Page::CHILD_BUTTON, name_label: "A child's name", birth_year_label: "That child's birth year",
+                       birth_year_hint: "Needed for a child you haven't added before.", years: @page.birth_years,
+                       max_length: GroupClasses::Join::NAME_MAX },
+          most_children: @page.child_fields }
+      end
+
+      # What stops this login joining for now, with the hicoach.app page that fixes it; nil when nothing does.
+      def blocked(card_button)
+        card_url = WebAddress.url(@page.card_page.delete_prefix("/"))
+        if @page.owes? then { line: OWES_LINE, button: "Pay for it", web_url: card_url }
+        elsif @page.card_missing? then { line: CARD_LINE, button: card_button, web_url: card_url }
         end
       end
 

@@ -16,11 +16,11 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     @class = make_class("2026-12-16T08:00:00+08:00")
   end
 
-  def make_class(starts_at)
+  def make_class(starts_at, **more)
     params = { starts_at: starts_at, duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4, min_students: 2,
                title: "Beginners' clinic",
                rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 },
-                        { students: 4, hourly_rate_cents: 5500 } ] }
+                        { students: 4, hourly_rate_cents: 5500 } ], **more }
     GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
   end
 
@@ -181,6 +181,32 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get page
         assert_response :not_found
       end
+    end
+  end
+
+  # The app's join does the same (StudentGroupClassJoinTest): the one who joins pays, with their own card.
+  test "Tom, Chloe's other parent, adds her back for a week Lisa gave up: his card is needed and held, not Lisa's" do
+    chloe = learners(:chloe)
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse", whatsapp_number: "+6591239999")
+    give_card(lisa)
+    with_payments do |fake|
+      travel_to(now) do
+        ParentLinks.accept(ParentLinks.create(lisa, chloe, now: now), tom, now: now)
+        GroupClass.where(id: @class.id).update_all(status: "cancelled")
+        @class = make_class("2026-12-16T08:00:00+08:00", repeats: true)
+        GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Chloe" ]).call
+        GroupClasses::Leave.new(@class, lisa, learner_id: chloe.id, scope: "this_class", now: now).call
+        post "/auth/password", params: { email: tom.email, password: "correct-horse", return_to: path }
+        post "#{path}/join", params: { child_names: [ "Chloe" ] }
+        follow_redirect!
+        assert_includes shown, "Add a card before you join."
+
+        give_card(tom)
+        post "#{path}/join", params: { child_names: [ "Chloe" ] }
+      end
+      place = @class.places.confirmed.find_by!(learner: chloe)
+      assert_equal [ tom.id, tom.id ], [ place.payer_id, place.card_payments.open.sole.payer_id ]
+      assert_equal [ place.card_payments.open.sole.intent_id ], fake.held.map(&:first)
     end
   end
 
