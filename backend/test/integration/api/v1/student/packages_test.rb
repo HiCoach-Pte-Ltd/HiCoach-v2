@@ -116,9 +116,12 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a package whose credit has ended has no switch, and can't be turned on" do
-    give_card(lisa)
     @purchase.update!(auto_renew: false)
     @purchase.credit_batch.update!(expires_on: Date.new(2026, 12, 11))
+    # With no saved card either, she is told what a card wouldn't change.
+    post on_path, headers: lisa_headers, as: :json
+    assert_equal "package_renew_closed", body.dig("error", "code")
+    give_card(lisa)
 
     get PACKAGES, headers: lisa_headers
     assert_equal [ [], "You have no packages or credit yet." ], [ body["coaches"], body["none_line"] ]

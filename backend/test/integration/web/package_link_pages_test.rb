@@ -185,6 +185,11 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         follow_redirect!
         assert_includes response.body, "Your 10 hours of tennis renews automatically."
 
+        # Sent again (an old page, a second tap) it says the same and asks for no second renewal.
+        assert_no_enqueued_jobs(only: RenewPackageJob) { post "/account/packages/#{older.id}/auto_renew_on" }
+        follow_redirect!
+        assert_select "p.web-notice", text: "Your 10 hours of tennis renews automatically."
+
         # Without a saved card she is sent to add one, and turning it on does nothing.
         older.update!(auto_renew: false)
         lisa.payment_cards.each { _1.update!(expiry_year: 2025) }
