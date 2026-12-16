@@ -7,7 +7,9 @@ class Lesson < ApplicationRecord
   STATUSES = %w[waiting_for_coach waiting_for_student confirmed completed cancelled declined class_made].freeze
   COURT_BOOKERS = %w[student coach].freeze
   # skipped_week: asked for in place of a week the weekly lesson skipped (SkippedWeeks::Ask).
-  CREATED_VIA = %w[student_booking chat_card payment_link series skipped_week].freeze
+  # coach_confirmed: the coach booked it as already confirmed, paid with the student's credit
+  # (Lessons::BookConfirmed).
+  CREATED_VIA = %w[student_booking chat_card payment_link series skipped_week coach_confirmed].freeze
   OPEN_STATUSES = %w[waiting_for_coach waiting_for_student confirmed].freeze
 
   belongs_to :coach_profile
@@ -95,7 +97,9 @@ class Lesson < ApplicationRecord
   end
 
   # When the student's cancellation window closes: cancelling after it is late (CancellationWindow).
-  def cancellation_window_closes_at = cancellation_window_closes_before(starts_at)
+  # A lesson the coach booked as confirmed stays free to cancel until 24 hours after the student was
+  # told (free_cancel_until), when that is later (spec, "Lessons the coach confirms").
+  def cancellation_window_closes_at = [ cancellation_window_closes_before(starts_at), free_cancel_until ].compact.max
 
   # When the coach must have answered a booking (spec, "Booking a lesson"): 1 hour before the
   # start, or by the start for a booking made less than 1 hour before it.
@@ -162,11 +166,13 @@ class Lesson < ApplicationRecord
     LessonEvent.record!(self, "moved", data: { from: starts_at_before_last_save.iso8601, to: starts_at.iso8601 })
   end
 
-  # Who made a lesson made in its status: the payer asked for a booking; the coach sent a link.
+  # Who made a lesson made in its status: the payer asked for a booking; the coach sent a link, or
+  # booked it as confirmed.
   def maker
     case status
     when "waiting_for_coach" then payer
     when "waiting_for_student" then coach_profile.user
+    when "confirmed" then (coach_profile.user if created_via == "coach_confirmed")
     end
   end
 

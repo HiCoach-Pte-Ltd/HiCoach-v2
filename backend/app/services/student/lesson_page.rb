@@ -115,7 +115,18 @@ module Student
         end
       when "declined" then "#{coach_first_name} couldn't take this time."
       when "cancelled" then cancelled_line
+      when "confirmed" then booked_by_coach_line
       end
+    end
+
+    # A lesson the coach booked as confirmed (Lessons::BookConfirmed), while it is still free to
+    # cancel: who booked it, how it is paid and until when.
+    def booked_by_coach_line
+      free_until = @lesson.cancellation_window_closes_at
+      return unless @lesson.created_via == Lessons::BookConfirmed::VIA && booked? && @now <= free_until
+
+      "#{coach_first_name} booked this lesson, paid with #{@user.id == @lesson.payer_id ? 'your' : "#{Copy.first_name(@lesson.payer.name)}'s"} credit. " \
+        "Free to cancel until #{Copy.day_time(free_until)}."
     end
 
     # The coach's request to move the lesson, waiting for this login's answer; or nil.

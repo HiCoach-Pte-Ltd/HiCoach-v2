@@ -443,6 +443,162 @@ void main() {
       expect(enabled(t, 'Send lesson link'), isFalse);
     });
 
+    group('book as confirmed', () {
+      const offerJson = {
+        'allowed': true,
+        'button': 'Book as confirmed',
+        'line':
+            'Has Lisa already agreed to this lesson? Book it as confirmed and '
+            "Lisa doesn't need to accept. It is paid with 1 h of Lisa's "
+            'tennis credit.',
+        'question': 'Book this lesson as confirmed?',
+        'lines': [
+          "Only do this if Lisa has agreed to it. Lisa isn't asked to accept.",
+          "It is paid with 1 h of Lisa's tennis credit. No card is charged.",
+          'Lisa is told now and can cancel free for 24 hours. After that, '
+              'your usual cancellation rules apply.',
+        ],
+        'heading': 'Send a lesson or book it as confirmed',
+        'price_note':
+            'If you send it, Lisa sees the price before confirming. If you '
+            "book it as confirmed, it is paid with 1 h of Lisa's tennis "
+            'credit.',
+      };
+      const notice =
+          "Chloe's lesson on Sun 13 Dec, 9:00 am is booked. Lisa has been "
+          'told and can cancel free until Sun 13 Dec, 8:45 am.';
+
+      /// The check offers [confirm] once a student is asked about.
+      ResponseBody? Function(RequestOptions) offering(
+        Map<String, dynamic>? confirm, {
+        ResponseBody? Function(RequestOptions)? post,
+      }) => (o) {
+        if (o.method == 'POST') return post?.call(o);
+        if (!o.path.endsWith('/check')) return null;
+        final asked = o.queryParameters.containsKey('student[payer_id]');
+        return jsonReply(200, {
+          ...checkJson(),
+          'confirm': asked ? confirm : null,
+        });
+      };
+
+      testPhone('is offered for the student picked, asks first, then books', (
+        t,
+      ) async {
+        final app = await open(
+          t,
+          linksApp(
+            reply: offering(
+              offerJson,
+              post: (o) => o.path == '/api/v1/coach/lessons'
+                  ? jsonReply(201, {'lesson_id': lessonId, 'notice': notice})
+                  : null,
+            ),
+          ),
+          Routes.lessonLink,
+        );
+        expect(find.text('Book as confirmed'), findsNothing);
+
+        await tapText(t, 'Lisa Moh');
+        final check = app
+            .requestsTo('GET', '/api/v1/coach/lesson_links/check')
+            .last;
+        expect(check.queryParameters['student[learner_id]'], 'l1');
+        expect(check.queryParameters['student[payer_id]'], 'p1');
+        expect(find.text(offerJson['line']! as String), findsOneWidget);
+        // The heading and the price note speak of both ways, in the API's words.
+        expect(find.text(offerJson['heading']! as String), findsOneWidget);
+        expect(find.text('Send a lesson link'), findsNothing);
+        expect(find.text(offerJson['price_note']! as String), findsOneWidget);
+        expect(
+          find.text('Lisa sees the price before confirming.'),
+          findsNothing,
+        );
+
+        // The place is still asked for, and nothing is sent without it.
+        await tapText(t, 'Book as confirmed');
+        expect(
+          find.text('Type the place, or leave it to the student.'),
+          findsOneWidget,
+        );
+        await typeIn(t, 'Place', 'Condo court');
+
+        // "Not now" books nothing.
+        await tapText(t, 'Book as confirmed');
+        expect(find.text('Book this lesson as confirmed?'), findsOneWidget);
+        for (final line in offerJson['lines']! as List<String>) {
+          expect(find.text(line), findsOneWidget);
+        }
+        await tapText(t, 'Not now');
+        expect(app.requestsTo('POST', '/api/v1/coach/lessons'), isEmpty);
+
+        await tapText(t, 'Book as confirmed');
+        await t.tap(find.widgetWithText(FilledButton, 'Book as confirmed'));
+        await t.pumpAndSettle();
+        expect(sentBody(app, 'POST', '/api/v1/coach/lessons'), {
+          'student': {'learner_id': 'l1', 'payer_id': 'p1'},
+          'starts_at': '2026-12-13T09:00:00+08:00',
+          'duration_minutes': 60,
+          'repeats': false,
+          'place_chosen_by': 'coach',
+          'location_name': 'Condo court',
+          'court_booker': 'student',
+          'title': '',
+          'note_for_student': '',
+          'private_note': '',
+        });
+        expect(app.requestsTo('POST', '/api/v1/coach/lesson_links'), isEmpty);
+        // The lesson's screen opens, with what the student was told.
+        expect(find.text(notice), findsOneWidget);
+        expect(find.text('Send a lesson link'), findsNothing);
+      });
+
+      testPhone('says why not, with no button, and goes when the student '
+          'is changed', (t) async {
+        const why =
+            "Lisa has 30 min of tennis credit left, which doesn't cover this "
+            'lesson. Send it as a lesson link.';
+        await open(
+          t,
+          linksApp(reply: offering({'allowed': false, 'line': why})),
+          Routes.lessonLink,
+        );
+        await tapText(t, 'Lisa Moh');
+        expect(find.text(why), findsOneWidget);
+        expect(find.text('Book as confirmed'), findsNothing);
+        expect(enabled(t, 'Send lesson link'), isTrue);
+        // Not offered: the form speaks of the lesson link only.
+        expect(find.text('Send a lesson link'), findsOneWidget);
+        expect(
+          find.text('Lisa sees the price before confirming.'),
+          findsOneWidget,
+        );
+
+        await tapText(t, 'Change');
+        expect(find.text(why), findsNothing);
+      });
+
+      testPhone('a refusal stays on the form with its sentence', (t) async {
+        await open(
+          t,
+          linksApp(
+            reply: offering(
+              offerJson,
+              post: (o) => errorReply(409, 'confirm_credit'),
+            ),
+          ),
+          Routes.lessonLink,
+        );
+        await tapText(t, 'Lisa Moh');
+        await typeIn(t, 'Place', 'Condo court');
+        await tapText(t, 'Book as confirmed');
+        await t.tap(find.widgetWithText(FilledButton, 'Book as confirmed'));
+        await t.pumpAndSettle();
+        expect(find.text('test message for confirm_credit'), findsOneWidget);
+        expect(find.text(offerJson['heading']! as String), findsOneWidget);
+      });
+    });
+
     testPhone('a new student, place left to them', (t) async {
       final app = await open(
         t,

@@ -36,17 +36,22 @@ module LessonLinks
       end
     end
 
+    # What New lesson's form gives a lesson, whoever it is for and whenever it starts: also a lesson
+    # the coach books as confirmed (Lessons::BookConfirmed).
+    def self.lesson_columns(coach, form, quote)
+      { coach_profile: coach, sport: form.sport, location_name: form.location_name, place: form.place,
+        location_detail: form.location_detail, court_booker: form.court_booker, title: form.title,
+        coach_note_for_student: form.note_for_student, coach_private_note: form.private_note,
+        rate_cents: form.rate_cents, **coach.booked_settings, **quote.columns }
+    end
+
     private
 
     def make_lesson(learner, payer, starts_at, series: nil)
-      Lesson.create!(coach_profile: @coach, sport: @form.sport, learner: learner, payer: payer,
+      Lesson.create!(**self.class.lesson_columns(@coach, @form, @quote), learner: learner, payer: payer,
                      recurring_series: series, series_usual_starts_at: (starts_at if series),
                      starts_at: starts_at, ends_at: starts_at + @form.duration_minutes.minutes,
-                     location_name: @form.location_name, place: @form.place, location_detail: @form.location_detail,
-                     court_booker: @form.court_booker, title: @form.title,
-                     coach_note_for_student: @form.note_for_student, coach_private_note: @form.private_note,
-                     status: "waiting_for_student", created_via: "payment_link", rate_cents: @form.rate_cents,
-                     **@coach.booked_settings, **@quote.columns)
+                     status: "waiting_for_student", created_via: "payment_link")
     end
 
     def make_series(learner, payer, check)
