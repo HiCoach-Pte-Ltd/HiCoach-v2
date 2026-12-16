@@ -90,9 +90,7 @@ Smaller, found while building:
   Found 14 Dec (slice 11, piece 3a). Not yet tried with a real iPhone file. A fix needs the app to send a
   format every browser plays, or the video to be converted after upload (which costs money, so it is
   Joshua's call).
-- A notice's words are written when it is read, from the lesson as it is now. After Daniel moves Chloe's lesson,
-  his earlier "Booking request" notice reads "Chloe asked for a lesson on Thu 17 Dec, 5:00 pm.", the new time,
-  not the Wed 16 Dec, 9:00 am she asked for (`Push::Words`, `booking_requested`). Found 16 Dec (story 3).
+- Fixed 16 Dec: a notice changed its words when the lesson it was about moved; every notice now keeps the words it was sent with (story 3).
 - The admin panel's page for a lesson shows its state and who paid ("Completed · paid by Lisa Moh") but no
   amount: nothing charged, held or earned. The coach's admin page shows no earnings either. Staff find the
   money on the student's admin page and on Payouts. Found 16 Dec (story 1).
