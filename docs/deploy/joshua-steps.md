@@ -30,6 +30,27 @@ Codemagic keeps no logs or files of a failed build that its API can read, so the
 signing profile comes from the App ID, and Associated Domains and Time Sensitive Notifications were added
 to the app after the App ID was last changed.)
 
+## 1b. Renew the signing profile Codemagic keeps (5 minutes)
+
+Found 16 Dec 2026 from the iOS build's log: `Provisioning profile "hicoach_app_store_profile" doesn't include
+the Time Sensitive Notifications capability`. The profile was made before the ticks in step 1.
+
+1. developer.apple.com → Certificates, IDs & Profiles → **Profiles** → `hicoach_app_store_profile` (it now shows
+   Invalid) → **Edit** → **Save** → **Download**.
+2. Codemagic → Teams → **Code signing identities** → **iOS provisioning profiles**: delete the old
+   `hicoach_app_store_profile` and upload the downloaded file with the same reference name (or press **Fetch
+   profiles**, which gets it from Apple through the App Store Connect key).
+
+Then tell Claude; it starts the build.
+
+## 1c. Google Play: the full-screen notice declaration (5 minutes)
+
+Found 16 Dec 2026: the first Android upload reached Google Play, then Play refused the internal release:
+"You must let us know whether your app uses any full-screen intent permissions". Play Console → HiCoach →
+**App content** (Policy) → **Full-screen intent**: say the app uses it for the coach's lesson-request alarm,
+and that HiCoach is not a calling or alarm-clock app. On Android 14 and later the coach is then asked to allow
+the alarm.
+
 ## 2. Firebase: six values into Codemagic (10 minutes)
 
 Done 16 Dec 2026.
