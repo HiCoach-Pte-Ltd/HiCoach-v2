@@ -1,0 +1,327 @@
+require "test_helper"
+
+# Accepting a lesson the coach sent, in the app (piece A7, server part): the same services as hicoach.app's
+# /l/CODE. Sat 12 Dec 2026, 8:45 am. Daniel sent Lisa a lesson for her daughter Chloe on Wed 16 Dec at 8:00 am.
+class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
+  def coach = coach_profiles(:daniel)
+
+  setup do
+    travel_to t("2026-12-12 08:45")
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    @link = make_link
+  end
+
+  def make_link(**overrides)
+    params = ActionController::Parameters.new({
+      student: { learner_id: learners(:chloe).id, payer_id: users(:lisa).id },
+      starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: false, place_chosen_by: "coach",
+      location_name: "Condo court, East Coast", court_booker: "student", title: "Chloe's serve"
+    }.merge(overrides))
+    LessonLinks::Create.new(coach, params, now: Time.current).call
+  end
+
+  def auth(name)
+    users(name).update!(password: "correct-horse") if users(name).encrypted_password.blank?
+    super
+  end
+
+  def path(action = nil, link: @link) = [ "/api/v1/student/lesson_links/#{link.display_code}", action ].compact.join("/")
+  def error = response.parsed_body["error"]
+  def lesson = @link.lesson.reload
+  def accept_screen = (get path, headers: auth(:lisa); response.parsed_body)
+
+  def tom
+    @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse").tap do |user|
+      ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: Time.current), user, now: Time.current)
+    end
+  end
+
+  test "Lisa accepts Chloe's lesson: it is booked, Daniel is told, Lisa is a parent, and the screen reads booked" do
+    users(:lisa).update!(roles: [])
+    post path("accept"), headers: auth(:lisa)
+    assert_response :ok
+    body = response.parsed_body
+    assert_equal "Daniel has been told. See you on Wed 16 Dec, 8:00 am.", body["notice"]
+    assert_equal [ "confirmed", "Your lesson is booked" ], body["lesson_link"].values_at("state", "title")
+    assert_nil body["lesson_link"]["accept"]
+    assert_equal "confirmed", lesson.status
+    assert_equal [ "parent" ], users(:lisa).reload.roles
+    assert_equal 1, Notification.where(user: users(:daniel), kind: "link_confirmed").count
+  end
+
+  test "the open link tells the app what accepting asks: nothing more for Chloe's lesson" do
+    screen = accept_screen["accept"]
+    assert_equal [ "#{path}/accept", nil, nil, nil, nil ], screen.values_at("api_path", "blocked", "name", "birth_year", "place")
+  end
+
+  test "sent twice, it answers as the first time did, and books, holds and tells once" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      answers = Array.new(2) do
+        post path("accept"), headers: auth(:lisa)
+        assert_response :ok
+        response.parsed_body
+      end
+      assert_equal answers.first, answers.last
+      assert_equal 1, fake.held.size
+      assert_equal 1, lesson.card_payments.count
+    end
+    assert_equal 1, Notification.where(kind: "link_confirmed").count
+    assert_equal 1, CoachStudent.where(coach_profile: coach, payer: users(:lisa), learner: learners(:chloe)).count
+  end
+
+  test "a new student names themselves and a link for a child asks the name and birth year too" do
+    @link = make_link(student: { new: true, for_child: true })
+    screen = accept_screen["accept"]
+    assert_equal [ "Your child's name", "So Daniel knows who the lesson is for.", nil, 80 ], screen["name"].values_at("label", "hint", "value", "max_length")
+    assert_equal [ "Your child's birth year", (2009..2026).to_a.reverse ], screen["birth_year"].values_at("label", "years")
+
+    post path("accept"), headers: auth(:lisa)
+    assert_response :unprocessable_entity
+    assert_equal "link_name", error["code"]
+    post path("accept"), params: { learner_name: "Mia Lee" }, headers: auth(:lisa)
+    assert_response :unprocessable_entity
+    assert_equal [ "child_birth_year", "Choose Mia Lee's birth year." ], error.values_at("code", "message")
+    assert_equal "waiting_for_student", lesson.status
+
+    post path("accept"), params: { learner_name: "Mia Lee", birth_year: "2018" }, headers: auth(:lisa)
+    assert_response :ok
+    assert_equal "confirmed", response.parsed_body.dig("lesson_link", "state")
+    assert_equal [ "Mia Lee", 2018 ], lesson.learner.then { [ _1.name, _1.birth_year ] }
+    assert GuardianLink.exists?(parent: users(:lisa), learner: lesson.learner)
+  end
+
+  test "a new student's own name is offered as typed, and the account becomes a student" do
+    @link = make_link(student: { new: true })
+    users(:lisa).update!(roles: [])
+    assert_equal [ "Your name", "Lisa Moh" ], accept_screen.dig("accept", "name").values_at("label", "value")
+    assert_nil response.parsed_body.dig("accept", "birth_year")
+    post path("accept"), params: { learner_name: "Lisa Moh" }, headers: auth(:lisa)
+    assert_response :ok
+    assert_equal "Lisa Moh", lesson.learner.name
+    assert_equal [ "student" ], users(:lisa).reload.roles
+  end
+
+  test "Lisa's credit pays first: nothing is held on her card, and the credit is used" do
+    give_credit(users(:lisa), 60)
+    give_card(users(:lisa))
+    with_payments do |fake|
+      assert_equal "This lesson uses 1 h of your credit with Daniel. Nothing is charged to your card.", accept_screen["payment_line"]
+      post path("accept"), headers: auth(:lisa)
+      assert_response :ok
+      assert_empty fake.held
+    end
+    assert_equal [ "confirmed", 60 ], [ lesson.status, lesson.reserved_credit_minutes ]
+    assert_empty lesson.card_payments
+  end
+
+  test "with a saved card the price is held on it" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      assert_equal "S$80 is held on your card when you accept. It is charged when the lesson ends. This test site only takes test cards.",
+                   accept_screen["payment_line"]
+      post path("accept"), headers: auth(:lisa)
+      assert_response :ok
+      payment = lesson.card_payments.sole
+      assert_equal [ "held", 8000, [ [ payment.intent_id, 8000 ] ] ], [ payment.status, payment.amount_cents, fake.held ]
+    end
+  end
+
+  test "with no card, accepting is refused with the hicoach.app card page, and the screen says so" do
+    with_payments do
+      blocked = accept_screen.dig("accept", "blocked")
+      assert_equal [ "Lessons are paid by card. Nothing is taken when you add it.", "Add a card to accept",
+                     "https://hicoach.app/account/card?return_to=/l/#{@link.display_code}" ],
+                   blocked.values_at("line", "button", "web_url")
+      post path("accept"), headers: auth(:lisa)
+      assert_response :conflict
+      assert_equal [ "card_needed", "Add a card before you confirm.", "https://hicoach.app/account/card?return_to=%2Fl%2F#{@link.display_code}" ],
+                   error.values_at("code", "message", "web_url")
+    end
+    assert_equal "waiting_for_student", lesson.status
+  end
+
+  test "a declined card books nothing and says so" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      post path("accept"), headers: auth(:lisa)
+      assert_response :conflict
+      assert_equal "card_declined", error["code"]
+      assert_nil error["web_url"]
+    end
+    assert_equal "waiting_for_student", lesson.status
+  end
+
+  test "a bank that wants Lisa's approval: the hold is let go, nothing is booked, and hicoach.app's approval page is given" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      fake.needs_action = true
+      post path("accept"), headers: auth(:lisa)
+      assert_response :conflict
+      assert_equal "card_needs_approval", error["code"]
+      assert_equal "https://hicoach.app/account/pay/#{lesson.id}?return_to=%2Fl%2F#{@link.display_code}", error["web_url"]
+      assert_equal [ "waiting_for_student", [ "released" ] ], [ lesson.status, lesson.card_payments.pluck(:status) ]
+    end
+  end
+
+  test "someone with a lesson still unpaid is sent to the card page" do
+    give_card(users(:lisa))
+    with_payments do
+      UnpaidCharge.stub(:owing_by?, true) do
+        assert_equal [ "A lesson you've had isn't paid for yet. Pay for it before you book another.", "Pay for it" ],
+                     accept_screen.dig("accept", "blocked").values_at("line", "button")
+        post path("accept"), headers: auth(:lisa)
+      end
+      assert_equal [ 409, "payment_owed" ], [ response.status, error["code"] ]
+      assert_match %r{\Ahttps://hicoach.app/account/card\?return_to=}, error["web_url"]
+    end
+  end
+
+  test "a login HiCoach stopped from booking can't accept" do
+    BookingStop.stub(:stopped?, true) do
+      assert_equal [ Copy.refusal("account_stopped"), nil ], accept_screen.dig("accept", "blocked").values_at("line", "web_url")
+      post path("accept"), headers: auth(:lisa)
+    end
+    assert_equal [ 409, "account_stopped" ], [ response.status, error["code"] ]
+  end
+
+  test "a link that leaves the place to Lisa: she picks it from the suggestions, sees the charge, then accepts" do
+    home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
+    coach.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd", trips_start_place: home)
+    @link = make_link(starts_at: "2026-12-17T08:00:00+08:00", place_chosen_by: "student", location_name: "")
+    with_places do
+      with_trips do
+        place = accept_screen.dig("accept", "place")
+        assert_equal [ "Where would you like the lesson?", true, nil, "#{path}/place" ], place.values_at("label", "search", "picked", "place_path")
+        assert_equal "Daniel adds a distance charge for a place 5 km or more away. You'll see the price before you accept.", place["hint"]
+
+        post path("accept"), params: { location_name: "Kallang Tennis Centre" }, headers: auth(:lisa)
+        assert_equal [ 422, "place_pick" ], [ response.status, error["code"] ]
+
+        get "/api/v1/places", params: { q: "kallang tennis", session: "s1" }, headers: auth(:lisa)
+        ticket = response.parsed_body["suggestions"].first["ticket"]
+        post path("place"), params: { ticket: ticket, session: "s1" }, headers: auth(:lisa)
+        assert_response :ok
+        screen = response.parsed_body["lesson_link"]
+        assert_equal({ "name" => "Kallang Tennis Centre", "address" => "Kallang Tennis Centre, 52 Stadium Rd, Singapore" }, screen.dig("accept", "place", "picked"))
+        assert_includes screen["rows"].map { _1.values_at("label", "value") }, [ "Price", "S$110" ]
+        assert_includes screen["lines"].join(" "), "a S$30 distance charge"
+
+        post path("accept"), params: { location_detail: "Court 3" }, headers: auth(:lisa)
+        assert_response :ok
+      end
+    end
+    assert_equal [ "confirmed", "Kallang Tennis Centre", "Court 3", 3000 ],
+                 lesson.then { [ _1.status, _1.location_name, _1.location_detail, _1.surcharge_cents ] }
+  end
+
+  test "while place search is off, the place is typed" do
+    @link = make_link(place_chosen_by: "student", location_name: "")
+    place = accept_screen.dig("accept", "place")
+    assert_equal [ false, nil ], place.values_at("search", "picked")
+    post path("accept"), headers: auth(:lisa)
+    assert_equal "link_place_needed", error["code"]
+    post path("accept"), params: { location_name: "Bishan ActiveSG courts" }, headers: auth(:lisa)
+    assert_response :ok
+    assert_equal "Bishan ActiveSG courts", lesson.location_name
+    post path("place"), params: { ticket: "x" }, headers: auth(:lisa)
+    assert_equal "link_closed", error["code"]
+  end
+
+  test "place search that stops before the pick refuses it, and the place stays unset" do
+    @link = make_link(starts_at: "2026-12-17T08:00:00+08:00", place_chosen_by: "student", location_name: "")
+    with_places do |fake|
+      get "/api/v1/places", params: { q: "kallang tennis", session: "s1" }, headers: auth(:lisa)
+      ticket = response.parsed_body["suggestions"].first["ticket"]
+      fake.down = true
+      post path("place"), params: { ticket: ticket, session: "s1" }, headers: auth(:lisa)
+    end
+    assert_equal [ 409, "places_unavailable" ], [ response.status, error["code"] ]
+    assert_nil lesson.place_id
+  end
+
+  test "a place can't be picked for a link whose place Daniel chose" do
+    post path("place"), params: { ticket: "x" }, headers: auth(:lisa)
+    assert_response :conflict
+    assert_equal "link_place_fixed", error["code"]
+  end
+
+  test "a weekly link: Lisa accepts the series, and sent again it answers the same" do
+    @link = make_link(starts_at: "2026-12-17T09:00:00+08:00", repeats: true, student: { new: true })
+    2.times do
+      post path("accept"), params: { learner_name: "Lisa Moh" }, headers: auth(:lisa)
+      assert_response :ok
+      assert_equal [ "confirmed", "Your weekly lesson is booked", true, "Daniel has been told. Your lessons are every Thursdays at 9:00 am, from Thu 17 Dec." ],
+                   response.parsed_body.then { [ _1.dig("lesson_link", "state"), _1.dig("lesson_link", "title"), _1.dig("lesson_link", "weekly"), _1["notice"] ] }
+    end
+    assert_equal "active", @link.recurring_series.reload.status
+    assert_equal 1, Notification.where(kind: "link_confirmed").count
+  end
+
+  test "a time taken meanwhile closes the link as taken, and the coach is told" do
+    create_confirmed(learner: :marcus, starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
+    users(:lisa).update!(roles: [])
+    post path("accept"), headers: auth(:lisa)
+    assert_response :ok
+    assert_equal [ "taken", "This time has been taken" ], response.parsed_body["lesson_link"].values_at("state", "title")
+    assert_equal "Someone else booked this time before it was confirmed. Pick a new time on Daniel's booking page.", response.parsed_body["notice"]
+    assert_equal 1, Notification.where(kind: "link_taken").count
+    assert_empty users(:lisa).reload.roles
+
+    post path("accept"), headers: auth(:lisa)
+    assert_equal [ 409, "link_closed" ], [ response.status, error["code"] ]
+    assert_equal 1, Notification.where(kind: "link_taken").count
+  end
+
+  test "Tom, Chloe's other parent, is refused as the web page refuses him: the link is Lisa's to answer" do
+    post "/api/v1/sessions", params: { email: tom.email, password: "correct-horse" }, as: :json
+    headers = bearer(response.parsed_body.fetch("token"))
+    get path, headers: headers
+    assert_equal [ "other_account", nil ], response.parsed_body.values_at("state", "accept")
+    post path("accept"), headers: headers
+    assert_equal [ 409, "link_other_account" ], [ response.status, error["code"] ]
+    assert_equal "waiting_for_student", lesson.status
+  end
+
+  test "a stranger is told it is another account's, and the coach that it is their own link; nothing changes" do
+    post path("accept"), headers: auth(:marcus)
+    assert_equal [ 409, "link_other_account" ], [ response.status, error["code"] ]
+    post path("accept"), headers: auth(:daniel)
+    assert_equal [ 409, "link_own" ], [ response.status, error["code"] ]
+    assert_equal "waiting_for_student", lesson.status
+    assert_equal 0, Notification.where(kind: "link_confirmed").count
+  end
+
+  test "once Lisa has accepted, anyone else who sends it is told the link has closed and sees nothing of the lesson" do
+    post path("accept"), headers: auth(:lisa)
+    assert_response :ok
+    [ :marcus, :daniel ].each do |other|
+      post path("accept"), headers: auth(other)
+      assert_response :conflict
+      assert_equal({ "error" => { "code" => "link_closed", "message" => Copy.refusal("link_closed") } }, response.parsed_body)
+    end
+    assert_equal 1, Notification.where(kind: "link_confirmed").count
+  end
+
+  test "an unknown code is not found, signed out is refused, and a link Daniel took back is closed" do
+    post "/api/v1/student/lesson_links/AAAAABBBBB/accept", headers: auth(:lisa)
+    assert_response :not_found
+    post "/api/v1/student/lesson_links/AAAAABBBBB/place", headers: auth(:lisa)
+    assert_response :not_found
+    post path("accept")
+    assert_response :unauthorized
+    post path("place")
+    assert_response :unauthorized
+    LessonLinks::Withdraw.call(@link.lesson, now: Time.current)
+    post path("accept"), headers: auth(:lisa)
+    assert_equal [ 409, "link_closed" ], [ response.status, error["code"] ]
+  end
+
+  test "one Lisa declined can't be accepted afterwards" do
+    post path("decline"), headers: auth(:lisa)
+    post path("accept"), headers: auth(:lisa)
+    assert_equal [ 409, "link_closed" ], [ response.status, error["code"] ]
+  end
+end
