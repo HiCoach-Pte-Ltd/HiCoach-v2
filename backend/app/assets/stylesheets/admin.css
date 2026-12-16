@@ -17,7 +17,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   font: 600 12px/16px var(--font-body);
   color: var(--ink); background: var(--gold-soft); border-radius: var(--radius-pill); padding: 2px var(--space-2);
 }
-.admin-nav { display: flex; gap: var(--space-1); flex: 1; }
+.admin-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); flex: 1 1 auto; }
 .admin-nav a {
   color: var(--grey-on-dark); text-decoration: none; font-weight: 600; padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
@@ -25,6 +25,14 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-nav a:hover, .admin-nav a.is-current { color: var(--white); background: var(--ink-2); }
 .admin-signout { display: flex; align-items: center; gap: var(--space-2); color: var(--grey-on-dark); font-size: 13px; }
 .admin-signout .admin-link-button { color: var(--emerald-300); }
+/* The bar is dark, so the page's emerald-700 focus ring would vanish on it. */
+.admin-bar :focus-visible { outline-color: var(--emerald-300); }
+/* A phone: links wrap onto more lines and each is a 44px target. Nothing here applies to a computer. */
+@media (max-width: 640px) {
+  .admin-bar { gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+  .admin-nav a, .admin-signout .admin-link-button { display: inline-flex; align-items: center; min-height: 44px; }
+  .admin-signout { flex-wrap: wrap; }
+}
 
 .admin-main { max-width: var(--container); margin: 0 auto; padding: var(--space-8) var(--space-6) var(--space-10); }
 .admin-title { font: 700 26px/1.2 var(--font-display); letter-spacing: -0.02em; margin: 0 0 var(--space-2); }
@@ -63,6 +71,11 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   border-bottom: 3px solid transparent; margin-bottom: -1px;
 }
 .admin-tabs a.is-current { color: var(--ink); border-bottom-color: var(--emerald-500); }
+/* A phone: tabs that don't fit wrap onto a second line instead of pushing the page sideways. */
+@media (max-width: 640px) {
+  .admin-tabs { flex-wrap: wrap; }
+  .admin-tabs a { padding: var(--space-3); }
+}
 .admin-count {
   display: inline-block; min-width: 22px; text-align: center; font-size: 12px; padding: 1px var(--space-2);
   border-radius: var(--radius-pill); background: var(--paper); border: 1px solid var(--line); color: var(--ink);
