@@ -28,6 +28,68 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "45 min"
   end
 
+  def money_lesson(**attributes)
+    create_confirmed(learner: :chloe, payer: users(:lisa), status: "completed",
+                     starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"), **attributes)
+  end
+
+  def money_section
+    CGI.unescapeHTML(response.body[/<section class="admin-card" id="money">.*?<\/section>/m].to_s.gsub(/<[^>]+>/, " "))
+  end
+
+  test "a lesson paid by card shows what was charged and what the coach earned" do
+    lesson = money_lesson
+    CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged",
+                        amount_cents: 8000, charged_cents: 8000, intent_id: "int_money", settled_at: t("2026-12-10 11:05"))
+    CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, amount_cents: 7712, source: "lesson_charge",
+                         earned_at: t("2026-12-10 11:05"))
+    sign_in_staff
+    get admin_lesson_path(lesson)
+    assert_response :ok
+    assert_match(/Charged to the card\s*S\$80\b/, money_section)
+    assert_match(/Coach's earning\s*S\$77\.12/, money_section)
+    assert_no_match(/Owed|Held on the card/, money_section)
+  end
+
+  test "a lesson paid with credit shows the credit and no card amount" do
+    sign_in_staff
+    get admin_lesson_path(money_lesson(reserved_credit_minutes: 60))
+    assert_match(/Paid with credit\s*1 h/, money_section)
+    assert_no_match(/Charged to the card/, money_section)
+  end
+
+  test "a refunded lesson shows what went back to the card and what came off the coach" do
+    lesson = money_lesson
+    payment = CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged",
+                                  amount_cents: 8000, charged_cents: 8000, intent_id: "int_refunded", settled_at: t("2026-12-10 11:05"))
+    CardRefund.create!(card_payment: payment, amount_cents: 8000, status: "done", request_id: "refund-1")
+    CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, amount_cents: 7712, source: "lesson_charge", earned_at: t("2026-12-10 11:05"))
+    CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, amount_cents: -8000, source: "refund", earned_at: t("2026-12-12 09:00"))
+    sign_in_staff
+    get admin_lesson_path(lesson)
+    assert_match(/Given back to the card\s*S\$80\b/, money_section)
+    assert_match(/Taken from the coach after a refund\s*-S\$80\b/, money_section)
+  end
+
+  test "an unpaid lesson shows what is owed, and a held one what is held" do
+    owed = money_lesson
+    UnpaidCharge.create!(lesson: owed, payer: users(:lisa), amount_cents: 8000, reason: "issuer_declined")
+    held = money_lesson(status: "confirmed", starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+    CardPayment.create!(lesson: held, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "held",
+                        amount_cents: 8000, intent_id: "int_held", held_at: t("2026-12-14 10:00"))
+    sign_in_staff
+    get admin_lesson_path(owed)
+    assert_match(/Owed\s*S\$80 \(issuer declined\)/, money_section)
+    get admin_lesson_path(held)
+    assert_match(/Held on the card\s*S\$80\b/, money_section)
+  end
+
+  test "a lesson with no money recorded says so" do
+    sign_in_staff
+    get admin_lesson_path(lessons(:priya_next_sunday))
+    assert_includes money_section, "No money is recorded for this lesson yet."
+  end
+
   test "a lesson made before the history began shows when it was made" do
     sign_in_staff
     get admin_lesson_path(lessons(:priya_next_sunday))

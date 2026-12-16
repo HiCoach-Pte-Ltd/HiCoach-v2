@@ -90,9 +90,10 @@ Smaller, found while building:
   format every browser plays, or the video to be converted after upload (which costs money, so it is
   Joshua's call).
 - Fixed 16 Dec: a notice changed its words when the lesson it was about moved; every notice now keeps the words it was sent with (story 3).
-- The admin panel's page for a lesson shows its state and who paid ("Completed · paid by Lisa Moh") but no
-  amount: nothing charged, held or earned. The coach's admin page shows no earnings either. Staff find the
-  money on the student's admin page and on Payouts. Found 16 Dec (story 1).
+- Fixed 16 Dec: the admin panel's page for a lesson has a "Money" card: what is owed, held on the card, charged,
+  paid with credit, given back (to the card or as credit) and the coach's earning for it, read from the records
+  (`Admin::LessonMoney`). The coach's admin page has an "Earnings" card: the wallet's available and pending
+  money and the last 5 earnings (`Coach::Wallet`). Found 16 Dec (story 1).
 - Fixed 16 Dec: money for an unpaid lesson could be paid to the coach twice in two rare races. First, the card was
   charged while a renewed package's credit, a disagreement's give-back or staff marking it paid settled the same
   lesson. Each of them and the card charge now read what is owed under its lock: they leave a lesson alone whose
@@ -105,8 +106,11 @@ Smaller, found while building:
   hold can also stay on a card if Airwallex can't be reached while HiCoach lets it go. What happens to that money
   waits on Joshua (see "Questions for Joshua"). Found 16 Dec (the card API's review).
 - Fixed 16 Dec: the admin panel's top bar wraps onto more lines on a phone (390px), the links are 44px tall and
-  the page is no longer 1154px wide; the tab strips (Chats, Reviews, Coaches, Students) wrap too. Still wider than
-  390px, because their tables don't fit: Coaches (492), Students (649), Response times (517), Sports (498), Staff (549).
+  the page is no longer 1154px wide; the tab strips (Chats, Reviews, Coaches, Students) wrap too. The five pages whose tables
+  didn't fit (Coaches 492, Students 649, Response times 517, Sports 498, Staff 549) are fixed too: see below.
+- Fixed 16 Dec: on a phone (390px) the tables of the Coaches, Students, Response times, Sports and Staff pages scroll
+  sideways inside their own box (a focusable region with a label), so every page in the admin bar is 390px wide.
+  The computer view is unchanged.
 - The app's sheet for joining a group class lists every child to tick, even one who already has a place (Chloe).
   Sending her again is safe (nobody is added twice), but the API's `join.who.children` should say who is in, so the
   sheet can mark them. Found 16 Dec (the review of the app's join sheet).
