@@ -77,10 +77,8 @@ Smaller, found while building:
   it when opened with nowhere to return to. Found 12 Dec.
 - Fixed 16 Dec: on the app's booking times, a screen reader said the last day twice ('Sat 9 Jan Sat 9 Jan')
   when the last row held one day; a one-day strip now has no week label of its own.
-- A lesson cancelled late whose credit the coach later gave back reads "It was a late cancellation, so the
-  lesson is charged." above a Payment row saying "1 h 30 min of credit used, 1 h 30 min of credit came back"
-  (found on the test site, 12 Dec). Both are true, but the page never says who gave the credit back or why.
-  The sentence should say so; `Student::LessonPage#cancelled_line` and the payment line know it.
+- Fixed 16 Dec: a lesson cancelled late whose credit the coach later gave back now reads "It was a late cancellation, so the
+  lesson is charged. Daniel gave back 30 min of credit." (also for a coach-set holiday); the coach's own page already says it in its Waived line.
 - Fixed 13 Dec: signing out of the student side in the browser made one `GET /api/v1/student/account` with the
   old sign-in, which answered 401 (seen on the test site, 13 Dec 2026); nothing showed to the person. The
   Account tab read itself again whenever the WhatsApp number it watched changed, and signing out changed it
@@ -200,10 +198,9 @@ Smaller, found while building:
 - A holiday's dates have no limit, so one ending in a far year (9999) makes setting, previewing or changing it
   walk every week and day and can stall the server, on hicoach.app and in the app's API. Needs Joshua's ruling
   (a cap such as the last day within 1 year), since the spec says a holiday has no maximum. Found 12 Dec.
-- When someone who doesn't pay (Tom, Chloe's second parent, with Lisa paying) books for Chloe or asks for
-  another time for her skipped week, and the bank wants Lisa to approve the card hold, the app's answer
-  sends Tom to the approval page for Lisa's card, with no line saying whose card it is
-  (`LessonPage#approve_booking_line` is empty for someone who isn't the payer). Not tested yet. Found 12 Dec.
+- Fixed 16 Dec: a lesson Tom books for Chloe is held on his own card, so he already got the payer's line; the gap was another time for a
+  skipped week, held on Lisa's card. Tom now reads "Lisa's bank wants Lisa to approve the payment for this lesson. Ask Lisa to approve it now, so the
+  lesson can go ahead when Daniel accepts.", and the app shows it with no approval page to open.
 - Fixed 16 Dec: NUL characters are taken out of everything a page or the app sends, in the web, API and admin base
   controllers (`TextParams`), so no name, note or place holding one is a server error. A note sent as a list or an
   object is no note on booking, moving, cancelling, and the coach's lesson and group class cancelling
@@ -215,9 +212,8 @@ Smaller, found while building:
   time for a skipped week, where it was found (the times stay shown while they are read again). A refusal
   said above the button sits in the footer, which doesn't scroll, on both screens; at 200% text a long
   sentence there could crowd out the times (not tried). Found 12 Dec.
-- Before the lesson starts, a weather report Daniel says no to reads "Daniel said no to the weather report, so
-  the lesson is charged in full." on hicoach.app and in the app. The lesson hasn't been played yet, so "the
-  lesson goes ahead as booked" would be clearer. Found 13 Dec.
+- Fixed 16 Dec: before the lesson starts, a weather report Daniel says no to reads "Daniel said no to the weather report, so the lesson goes ahead as
+  booked." on hicoach.app, in the app and in the notice; once it has started or ended it still says it is charged in full.
 - From the security review of the report server (#361), all there before it, on the coach's side too (found
   13 Dec):
   - A signed upload link for a disagreement file stays usable for its 15 minutes after the file is attached,

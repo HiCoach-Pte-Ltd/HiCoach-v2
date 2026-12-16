@@ -106,8 +106,9 @@ module Push
       def weather_report_declined
         return unless @lesson
 
+        outcome = Student::LessonPage.new(@lesson, user, now: Time.current).declined_outcome
         [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{whose} lesson on #{Copy.day(@lesson.starts_at)}, " \
-                                         "so the lesson is charged in full.", "/my/lessons/#{@lesson.id}" ]
+                                         "so #{outcome}.", "/my/lessons/#{@lesson.id}" ]
       end
 
       # A report that the coach didn't show up.

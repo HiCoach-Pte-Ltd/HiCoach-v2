@@ -78,10 +78,12 @@ module Student
       end
 
       # The lesson whose hold the bank wants to approve with the person: its line, and hicoach.app's page for
-      # it, which comes back to the lesson's page (until A5). Another time for a skipped week answers the same.
+      # it, which comes back to the lesson's page (until A5). Another time for a skipped week answers the same;
+      # there the hold is on the weekly lesson's payer, so the other parent gets the line with no page (nil).
       def self.approve(held, user, now:)
-        { lesson_id: held.id, line: LessonPage.new(held, user, now: now).approve_booking_line,
-          web_url: WebAddress.url("account/pay/#{held.id}?#{{ return_to: "/home/lessons/#{held.id}" }.to_query}") }
+        page = LessonPage.new(held, user, now: now)
+        { lesson_id: held.id, line: page.approve_booking_line,
+          web_url: (WebAddress.url("account/pay/#{held.id}?#{{ return_to: "/home/lessons/#{held.id}" }.to_query}") unless page.other_payer) }
       end
 
       # hicoach.app's "Your card", which comes back to the coach's booking page.

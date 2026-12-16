@@ -180,6 +180,28 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Tom asks and Lisa's bank wants the hold approved: his answer says it is Lisa's card, with no approval page for him" do
+    with_payments do |fake|
+      give_card(lisa)
+      fake.needs_action = true
+      headers = tom_headers
+      ask(free_times(1), headers: headers)
+      assert_response :ok
+      line = "Lisa's bank wants Lisa to approve the payment for this lesson. Ask Lisa to approve it now, so the lesson can go " \
+             "ahead when Daniel accepts."
+      assert_equal line, body.dig("approve", "line")
+      assert_nil body.dig("approve", "web_url")
+      assert_includes body.dig("lesson", "alerts"), line
+
+      lesson_id = body.dig("approve", "lesson_id")
+      User.find_by!(email: "tom@example.sg").update!(whatsapp_number: "+6591239999")
+      post "/auth/password", params: { email: "tom@example.sg", password: "correct-horse", return_to: "/home" }
+      get "/home/lessons/#{lesson_id}"
+      assert_includes response.body, "Lisa&#39;s bank wants Lisa to approve the payment for this lesson."
+      assert_not_includes response.body, "Approve the payment</a>"
+    end
+  end
+
   test "a note with a NUL character is kept without it, and a note that isn't text is no note" do
     time = free_times(1)
     ask(time, note: "Mornings\u0000 are best")
