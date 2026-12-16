@@ -48,6 +48,8 @@ module Admin
         raise Refused, "#{user.name}'s account isn't switched off." unless Identity::Access.refused?(user)
 
         user.update_columns(switched_off_at: nil, updated_at: now)
+        # A removed coach who comes back is a coach again: nothing more is paid back (CoachRemovals).
+        CoachProfile.where(user_id: user.id).update_all(removed_at: nil)
         AccountSwitch.create!(user: user, staff: by, action: "switched_on", created_at: now)
       end
       user

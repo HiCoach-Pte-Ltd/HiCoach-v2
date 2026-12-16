@@ -125,6 +125,8 @@ module Packages
       link = purchase.package_link
       still_open = link.nil? || (PackageLinks::Page.open?(link) && PackageLinks::Page.for_user?(link, purchase.payer))
       refusal = LINK_CLOSED unless still_open
+      # The coach was switched off or removed since they approved it: credit nobody could book with.
+      refusal ||= LINK_CLOSED if Identity::Access.refused_now?(purchase.coach_profile.user)
       refusal ||= NOT_SINGAPORE unless card_taken?(purchase, intent)
       # Switched off since they approved it: no card of a switched-off account is charged. The payer
       # is as the database has them now: settle has just read the purchase again.
