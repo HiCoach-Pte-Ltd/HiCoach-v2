@@ -18,6 +18,7 @@ module Admin
       @open = all.undecided.order(:opened_at)
       @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(DECIDED_SHOWN)
       @failed = CardRefund.failed.includes(class_month: [ :payer, { group_class_series: { coach_profile: :user } } ],
+                                           package_purchase: [ :payer, { coach_profile: :user } ],
                                            lesson: [ :payer, :disagreement, { coach_profile: :user } ]).order(:created_at)
       @now = Time.current
       @approver = StaffMember.approves_payouts?(current_staff)

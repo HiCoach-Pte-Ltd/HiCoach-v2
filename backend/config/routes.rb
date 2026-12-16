@@ -366,6 +366,10 @@ Rails.application.routes.draw do
         resources :penalty_points, only: %i[create destroy]
         delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }
         resources :sports, only: :update, controller: "coach_sports"
+        # Removing the coach, with students' unused package credit paid back (Admin::CoachRemovals).
+        resource :removal, only: :create, controller: "coach_removals" do
+          post "refunds/:refund_id/again", action: :refund_again, as: :refund_again
+        end
       end
       # A payout's :id is its withdrawal's.
       resources :payouts, only: :index do
