@@ -8,6 +8,7 @@ import '../../core/models/json_fields.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import 'account_models.dart';
 import 'booking_models.dart';
+import 'find_coach_models.dart';
 import 'holiday_models.dart';
 import 'review_models.dart';
 import 'student_models.dart';
@@ -393,6 +394,73 @@ class CoachReviewsController extends AsyncNotifier<ReviewsPage> {
         .read(apiClientProvider)
         .get('/api/v1/student/coaches/$slug/reviews', query: {'page': '$page'}),
   );
+}
+
+/// Find a coach with these filters (slice 11, piece 8), 20 coaches at a time.
+final findCoachProvider = AsyncNotifierProvider.autoDispose
+    .family<FindCoachController, FindCoachPage, FindCoachQuery>(
+      FindCoachController.new,
+      retry: (_, _) => null,
+    );
+
+class FindCoachController extends AsyncNotifier<FindCoachPage> {
+  FindCoachController(this.query);
+
+  final FindCoachQuery query;
+
+  @override
+  Future<FindCoachPage> build() => _page(1);
+
+  /// "Show more coaches": adds the next 20 under the ones shown.
+  Future<void> showMore() async {
+    final next = state.value?.nextPage;
+    if (next == null) return;
+    final more = await _page(next);
+    final shown = ref.mounted ? state.value : null;
+    // Read again from the start meanwhile: this page may not follow on.
+    if (shown == null || shown.nextPage != next) return;
+    state = AsyncData(shown.followedBy(more));
+  }
+
+  Future<FindCoachPage> _page(int page) async => FindCoachPage.fromJson(
+    await ref
+        .read(apiClientProvider)
+        .get('/api/v1/student/explore', query: query.toQuery(page)),
+  );
+}
+
+/// The heart's state as the server last answered it, by coach address, for
+/// the rest of the sign-in: every heart of that coach (on Find a coach, in
+/// "Your favourites", on the booking screen) shows the same answer.
+final favouriteHeartsProvider =
+    NotifierProvider<FavouriteHearts, Map<String, ({bool on, String label})>>(
+      FavouriteHearts.new,
+    );
+
+class FavouriteHearts extends Notifier<Map<String, ({bool on, String label})>> {
+  @override
+  Map<String, ({bool on, String label})> build() {
+    // A new sign-in starts from nothing.
+    ref.watch(sessionControllerProvider);
+    return const {};
+  }
+
+  /// Keeps coach [slug] ([on]) or takes them out, and shows what the server
+  /// answers. Sent twice, the server answers the same. Throws its refusal;
+  /// the heart stays as it was.
+  Future<void> set(String slug, {required bool on}) async {
+    final api = ref.read(apiClientProvider);
+    final path = '/api/v1/student/coaches/$slug/favourite';
+    final json = on ? await api.put(path) : await api.delete(path);
+    if (!ref.mounted) return;
+    state = {
+      ...state,
+      slug: (
+        on: jsonBool(json, 'favourite'),
+        label: jsonString(json, 'heart_label'),
+      ),
+    };
+  }
 }
 
 final pastLessonsProvider =
