@@ -84,6 +84,8 @@ Rails.application.routes.draw do
         # A lesson the coach sent, by its link's code, and declining it (Api::V1::Student::LessonLinksController).
         resources :lesson_links, only: :show, param: :code, format: false do
           post :decline, on: :member
+          post :accept, on: :member
+          post :place, on: :member
         end
         # A group class by its id, giving up a place and leaving its waiting list (Api::V1::Student::GroupClassesController).
         resources :group_classes, only: :show, format: false do

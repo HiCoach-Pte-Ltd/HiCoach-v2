@@ -32,6 +32,13 @@
     "decline": "Decline",
     "message": "Message Daniel"
   },
+  "accept": {
+    "api_path": "/api/v1/student/lesson_links/K7QM4-XP2RD/accept",
+    "blocked": null,
+    "name": null,
+    "birth_year": null,
+    "place": null
+  },
   "decline": {
     "question": "Decline this lesson?",
     "line": "You can't undo this. Nothing is charged, and Daniel is told.",
