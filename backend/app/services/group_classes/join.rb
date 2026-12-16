@@ -41,6 +41,14 @@ module GroupClasses
     # Gives up what this account started and didn't finish: no place, and the holds are let go.
     def self.let_go(group_class, user, now:) = new(group_class, user, now: now).let_go
 
+    # The learners with a place in this class now: for a weekly class, those who are also members, as joining counts
+    # them (someone in this week only, from the waiting list, can still join). The class screen marks them.
+    def self.in_ids(group_class)
+      confirmed = group_class.places.confirmed.pluck(:learner_id)
+      series = group_class.group_class_series
+      series ? confirmed & series.members.confirmed.pluck(:learner_id) : confirmed
+    end
+
     # child_birth_years: the birth year typed beside each name, in the same order.
     def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [])
       @class = group_class
@@ -106,8 +114,7 @@ module GroupClasses
       in_class = @class.places.confirmed.pluck(:learner_id)
       return taken if in_class.empty? && !@series && !free?
 
-      # Someone in this week only, from the waiting list, can still join a weekly class.
-      there = @series ? in_class & members : in_class
+      there = self.class.in_ids(@class)
       wanted = wanted_learners.reject { there.include?(_1.id) }
       refuse("class_full") unless room?(wanted.map(&:id), behind_the_line: true)
 

@@ -116,9 +116,13 @@ module Student
       def api_path = "/api/v1/student/group_classes/#{@class.id}"
 
       # The login itself (ticked to start with unless it is in already), each child it has, and a new child by name and
-      # birth year; each child named takes a place. Sent as myself, child_names and child_birth_years.
+      # birth year; each child named takes a place. Sent as myself, child_names and child_birth_years. `in` says who
+      # has a place already (GroupClasses::Join.in_ids, the rule joining uses), so the app doesn't send them again.
       def who(label, myself)
-        { label: label, myself: { label: "Me, #{@user.name}", ticked: myself }, children: Children.of(@user).map(&:name),
+        placed = GroupClasses::Join.in_ids(@class)
+        own = Learner.find_by(user: @user)
+        { label: label, myself: { label: "Me, #{@user.name}", ticked: myself, in: placed.include?(own&.id) },
+          children: Children.of(@user).map { { name: _1.name, in: placed.include?(_1.id) } },
           new_child: { button: GroupClasses::Page::CHILD_BUTTON, name_label: "A child's name", birth_year_label: "That child's birth year",
                        birth_year_hint: "Needed for a child you haven't added before.", years: @page.birth_years,
                        max_length: GroupClasses::Join::NAME_MAX },

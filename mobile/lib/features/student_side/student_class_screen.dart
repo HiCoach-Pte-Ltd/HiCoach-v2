@@ -450,6 +450,9 @@ class _JoinSheet extends ConsumerStatefulWidget {
   ConsumerState<_JoinSheet> createState() => _JoinSheetState();
 }
 
+/// Under a name that has a place already.
+const _hasPlace = 'Has a place';
+
 class _JoinSheetState extends ConsumerState<_JoinSheet> {
   late bool _myself = widget.step.who.myselfTicked;
   final _children = <String>{};
@@ -470,8 +473,9 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
   void initState() {
     super.initState();
     final who = widget.step.who;
-    // Nobody to tick: the child's name is asked for at once.
-    if (!who.myselfTicked && who.children.isEmpty) _addChild();
+    // Nobody to tick, because everyone listed has a place or there is no
+    // one: the child's name is asked for at once.
+    if (!who.myselfTicked && who.children.every((c) => c.isIn)) _addChild();
   }
 
   @override
@@ -613,35 +617,52 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
     final who = widget.step.who;
     final newChild = who.newChild;
     final hint = HiCoachText.label.copyWith(color: c.ink2);
-    Widget tick(String label, bool value, ValueChanged<bool> onChanged) =>
+    // [placed]: has a place already, so ticked, fixed and not sent.
+    Widget tick(
+      String label,
+      bool value,
+      ValueChanged<bool> onChanged, {
+      bool placed = false,
+    }) =>
         // Its own Material: a ListTile can't draw its ink through the list's
         // coloured box. Merged, so the name and the tick are read as one.
         MergeSemantics(
           child: Material(
             type: MaterialType.transparency,
             child: CheckboxListTile(
-              value: value,
-              onChanged: _sending ? null : (on) => onChanged(on == true),
+              value: placed || value,
+              onChanged: _sending || placed
+                  ? null
+                  : (on) => onChanged(on == true),
               controlAffinity: ListTileControlAffinity.leading,
               activeColor: c.emerald700,
               title: Text(
                 label,
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
+              subtitle: placed ? Text(_hasPlace, style: hint) : null,
             ),
           ),
         );
     return [
       HcList(
         children: [
-          tick(who.myself, _myself, (on) => setState(() => _myself = on)),
-          for (final name in who.children)
+          tick(
+            who.myself,
+            _myself,
+            (on) => setState(() => _myself = on),
+            placed: who.myselfIn,
+          ),
+          for (final child in who.children)
             tick(
-              name,
-              _children.contains(name),
+              child.name,
+              _children.contains(child.name),
               (on) => setState(
-                () => on ? _children.add(name) : _children.remove(name),
+                () => on
+                    ? _children.add(child.name)
+                    : _children.remove(child.name),
               ),
+              placed: child.isIn,
             ),
         ],
       ),
