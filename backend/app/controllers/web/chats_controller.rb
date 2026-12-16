@@ -38,13 +38,13 @@ module Web
 
     # POST /chat/:slug/messages {text}
     def create
-      ::Chat::StudentChat.send!(@coach, current_user, params[:text])
+      ::Chat::StudentChat.send!(@coach, current_user, text_param(:text))
       redirect_to page_path
     rescue Requests::Refused => e
       # Nothing was made. The page comes back with what was typed.
       @chat = view
       @error = e.message
-      @typed = params[:text].to_s
+      @typed = text_param(:text).to_s
       render :show, status: :unprocessable_entity
     end
 
@@ -53,7 +53,7 @@ module Web
       conversation = find_conversation
       return redirect_to(page_path) unless conversation
 
-      flash[:chat_notice] = ::Chat::Report.call(conversation, reporter: current_user, side: "student", reason: params[:reason])
+      flash[:chat_notice] = ::Chat::Report.call(conversation, reporter: current_user, side: "student", reason: text_param(:reason))
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:chat_error] = e.message

@@ -9,10 +9,10 @@ module Admin
 
     # POST /lessons/:lesson_id/change {date, time, minutes, scope, place_ticket, place_session, location_detail, reason}
     def create
-      ChangeLesson.call(lesson, by: current_staff, now: Time.current, reason: params[:reason], scope: params[:scope],
+      ChangeLesson.call(lesson, by: current_staff, now: Time.current, reason: text_param(:reason), scope: params[:scope],
                                 starts_at: new_start, minutes: params[:minutes].presence&.to_i,
                                 place_ticket: params[:place_ticket], place_session: params[:place_session],
-                                location_detail: params[:location_detail])
+                                location_detail: text_param(:location_detail))
       redirect_to admin_student_path(lesson.payer, anchor: "upcoming"), notice: "The lesson is changed. #{told}"
     rescue Refused, ::Requests::Refused => e
       redirect_to new_admin_lesson_change_path(lesson), alert: e.message

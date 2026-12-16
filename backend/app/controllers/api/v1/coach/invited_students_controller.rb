@@ -10,7 +10,7 @@ module Api
 
         # POST /api/v1/coach/invited_students {name, mobile}
         def create
-          list.add!(name: params[:name], mobile: params[:mobile])
+          list.add!(name: text_param(:name), mobile: text_param(:mobile))
           render json: list.call, status: :created
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

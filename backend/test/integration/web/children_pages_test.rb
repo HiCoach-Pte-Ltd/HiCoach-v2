@@ -34,6 +34,14 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     assert Learner.exists?(name: "Ethan")
   end
 
+  test "a child's name sent as a list adds nobody and is not saved as its text" do
+    at_sample_time do
+      sign_in_as_lisa
+      assert_no_difference("Learner.count") { post PAGE, params: { name: [ "a" ], birth_year: "2019" } }
+    end
+    assert_redirected_to PAGE
+  end
+
   test "Lisa sees Chloe with her age this year, and Chloe can't be removed" do
     at_sample_time do
       sign_in_as_lisa

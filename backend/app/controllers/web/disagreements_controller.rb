@@ -20,7 +20,7 @@ module Web
     # POST /home/lessons/:id/disagree {text, file_ids}. Words that can't be sent as typed stay in the
     # form, with the files that arrived.
     def create
-      text = ::Disagreements::Page.text_sent(params[:text])
+      text = ::Disagreements::Page.text_sent(text_param(:text))
       ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: text, file_ids: params[:file_ids], now: Time.current).call
       flash[:notice] = page.sent_line
       redirect_to lesson_path
@@ -85,7 +85,7 @@ module Web
       @page = page
       return back_with(message) unless @page.writable?
 
-      @text = params[:text].to_s
+      @text = text_param(:text).to_s
       @kept = uploads.uploads.where(id: Array(params[:file_ids]).map(&:to_s)).order(:created_at)
       @error = message
       render :show, status: :unprocessable_entity

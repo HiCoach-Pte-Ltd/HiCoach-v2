@@ -31,7 +31,7 @@ module Admin
     # POST /payouts/:id/hold {reason}
     def hold
       act do
-        Payouts::Hold.new(withdrawal, by: current_staff, now: Time.current).hold!(params[:reason])
+        Payouts::Hold.new(withdrawal, by: current_staff, now: Time.current).hold!(text_param(:reason))
         "#{coach_name}'s #{Copy.money(withdrawal.amount_cents)} is held back."
       end
     end

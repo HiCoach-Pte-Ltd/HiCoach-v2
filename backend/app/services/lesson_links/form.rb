@@ -106,7 +106,7 @@ module LessonLinks
     end
 
     def text(key, max)
-      value = @params[key].to_s.strip.presence
+      value = (@params[key].strip.presence if @params[key].is_a?(String))
       refuse("text_too_long") if value && value.length > max
       value
     end

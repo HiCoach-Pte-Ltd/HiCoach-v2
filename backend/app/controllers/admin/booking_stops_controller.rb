@@ -3,7 +3,7 @@ module Admin
   class BookingStopsController < BaseController
     # POST /students/:student_id/booking_stop {reason}
     def create
-      act { BookingStops.stop(student, reason: params[:reason], by: current_staff, now: Time.current) && "#{student.name} can't book now." }
+      act { BookingStops.stop(student, reason: text_param(:reason), by: current_staff, now: Time.current) && "#{student.name} can't book now." }
     end
 
     # DELETE /students/:student_id/booking_stop
