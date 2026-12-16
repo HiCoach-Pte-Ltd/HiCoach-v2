@@ -40,7 +40,7 @@ module GroupClasses
       first = form.starts_at.in_time_zone
       series = GroupClassSeries.create!(coach_profile: @coach, sport: form.sport, weekday: first.to_date.cwday,
                                         start_minute: first.hour * 60 + first.min, duration_minutes: form.duration_minutes,
-                                        starts_on: first.to_date, ends_on: ends_on, monthly_price_cents: form.monthly_price_cents,
+                                        starts_on: first.to_date, ends_on: ends_on,
                                         **shared(form))
       HoldWeeks.call(series, now: @now).first.first
     end

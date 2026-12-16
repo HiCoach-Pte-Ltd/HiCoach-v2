@@ -449,7 +449,6 @@ Rails.application.routes.draw do
     post "p/:code/pay", to: "package_links#pay"
     get "g/:code", to: "group_classes#show", as: :group_class_page
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
-    post "g/:code/pay_monthly", to: "group_classes#pay_monthly", as: :pay_monthly_group_class_page
     post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page
     post "g/:code/wait", to: "group_classes#wait", as: :wait_for_group_class_page
     post "g/:code/stop_waiting", to: "group_classes#stop_waiting", as: :stop_waiting_for_group_class_page
