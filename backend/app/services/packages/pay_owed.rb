@@ -25,8 +25,11 @@ module Packages
     # Under the lock of what is owed, read again there: a lesson paid meanwhile, covered by HiCoach, or with
     # money held on the card that a charge is about to take, is left as it is (Payments::Unpaid.card_paying?).
     # The charge reads what is owed under the same lock before it takes anything, so a lesson is never paid
-    # with credit and by card.
+    # with credit and by card. A bank approval still waiting, which this lets go, is locked first, in the order
+    # Sync takes the two (the payment, then what is owed): Airwallex saying it went through in the same moment
+    # then waits for this, and neither waits for the other for ever.
     def self.pay(charge, batch, now)
+      CardPayment.where(lesson_id: charge.lesson_id, status: %w[starting needs_action]).lock.load
       charge.with_lock do
         lesson = charge.lesson
         next if charge.paid? || charge.covered? || Payments::Unpaid.card_paying?(charge)

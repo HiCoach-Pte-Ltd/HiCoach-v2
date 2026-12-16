@@ -148,6 +148,49 @@ module Payments
       assert_equal 1, earnings(lesson).size
     end
 
+    # The renewal's credit is paying the lesson when Pay now holds the money and comes to take it.
+    test "Pay now holds the money while credit is paying the lesson: it waits, takes nothing, and Mei earns once" do
+      lesson = owed_lesson
+      purchase = renewed_package
+
+      stopping_before(Packages::Earn, :used) do |arrived, go|
+        crediting = pay_with_credit(purchase)
+        assert arrived.pop(timeout: 5), "the credit never got to paying the lesson"
+        paying = pay_now
+        wait_until("Pay now waits for the credit") { waiting_for_a_row == 1 }
+        go << true
+        finished(crediting, paying)
+      end
+
+      assert_empty @fake.captured, "the card paid for a lesson credit had paid"
+      assert_equal [ "released" ], lesson.card_payments.pluck(:status)
+      assert_equal [ [ "package_credit_used", purchase.hour_cents ] ], earnings(lesson)
+      assert_equal UnpaidCharge::CREDIT, lesson.reload.unpaid_charge.paid_to
+    end
+
+    # Her bank asked her to approve the late payment. As she approves it, Airwallex takes the money and says so
+    # (Sync) in the moment the renewal's credit pays the lesson and lets that approval go.
+    test "credit pays the lesson as Airwallex says her approved payment went through: both finish, and Mei earns once" do
+      lesson = owed_lesson
+      purchase = renewed_package
+      @fake.needs_action = true
+      payment = Payments::PlaceHold.new(lesson, now: now).call
+      assert_equal "needs_action", payment.status
+      @fake.intent_becomes(payment.intent_id, "SUCCEEDED")
+
+      stopping_before(Packages::Earn, :used) do |arrived, go|
+        crediting = pay_with_credit(purchase)
+        assert arrived.pop(timeout: 5), "the credit never got to paying the lesson"
+        syncing = on_its_own_connection { Payments::Sync.new(CardPayment.find(payment.id), now: now).call }
+        wait_until("Airwallex's message waits for the credit") { waiting_for_a_row == 1 }
+        go << true
+        finished(crediting, syncing)
+      end
+
+      assert_equal [ [ "package_credit_used", purchase.hour_cents ] ], earnings(lesson)
+      assert_equal UnpaidCharge::CREDIT, lesson.reload.unpaid_charge.paid_to
+    end
+
     # Pay now has read that she owes and is about to hold the money when staff decide she owes nothing.
     test "a disagreement is decided for her while Pay now is on its way: the card takes nothing and Mei earns nothing" do
       lesson = owed_lesson

@@ -378,6 +378,19 @@ module Disagreements
       end
     end
 
+    # A row from before the charge marked what was owed paid itself: the card took the money, and the lesson
+    # still reads as owed. Letting it go would keep Sarah's S$80 and tell her she owes nothing.
+    test "the card paid the unpaid lesson but it still reads as owed: refused, and it isn't marked as owed to nobody" do
+      with_payments do |fake|
+        owed = teach_unpaid(fake)
+        Payments::Unpaid.pay(sarah, now: Time.current)
+        owed.update_columns(paid_at: nil)
+        disagree
+        assert_equal GiveBack::CHANGED, refused { decide("refunded-60") }
+        assert_nil owed.reload.paid_to
+      end
+    end
+
     test "HiCoach covers Daniel for the unpaid lesson while staff decide: refused, so his pay isn't left with him" do
       with_payments do |fake|
         owed = teach_unpaid(fake)
