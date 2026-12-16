@@ -827,7 +827,12 @@ class ClassJoinWho {
     : label = jsonString(j, 'label'),
       myself = jsonString(jsonMap(j, 'myself'), 'label'),
       myselfTicked = jsonBool(jsonMap(j, 'myself'), 'ticked'),
-      children = jsonStrings(j, 'children'),
+      myselfIn = jsonBool(jsonMap(j, 'myself'), 'in'),
+      children = jsonList(
+        j,
+        'children',
+        (c) => (name: jsonString(c, 'name'), isIn: jsonBool(c, 'in')),
+      ),
       newChild = _newChild(jsonMap(j, 'new_child')),
       mostChildren = jsonInt(j, 'most_children');
 
@@ -837,8 +842,12 @@ class ClassJoinWho {
   final String myself;
   final bool myselfTicked;
 
-  /// The login's children, sent back by name.
-  final List<String> children;
+  /// Whether the login has a place already: shown ticked, and not sent.
+  final bool myselfIn;
+
+  /// The login's children, sent back by name, and whether each has a place
+  /// already (shown ticked, and not sent).
+  final List<({String name, bool isIn})> children;
   final ({
     String button,
     String nameLabel,

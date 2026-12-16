@@ -107,9 +107,7 @@ Smaller, found while building:
 - Fixed 16 Dec: the admin panel's top bar wraps onto more lines on a phone (390px), the links are 44px tall and
   the page is no longer 1154px wide; the tab strips (Chats, Reviews, Coaches, Students) wrap too. Still wider than
   390px, because their tables don't fit: Coaches (492), Students (649), Response times (517), Sports (498), Staff (549).
-- The app's sheet for joining a group class lists every child to tick, even one who already has a place (Chloe).
-  Sending her again is safe (nobody is added twice), but the API's `join.who.children` should say who is in, so the
-  sheet can mark them. Found 16 Dec (the review of the app's join sheet).
+- Fixed 16 Dec: the app's sheet for joining a group class marks who has a place already. `join.who` says it for the login (`myself.in`) and each child (`children[].in`), by the rule joining uses; the sheet shows them ticked, not changeable, with "Has a place", and doesn't send them again. Found 16 Dec (the review of the app's join sheet).
 - When Lisa has booked Chloe into a weekly class, gives up one week, and Tom adds Chloe back for that week, Tom
   becomes the payer of the weekly membership and of every later week Lisa booked (`GroupClasses::TakePlaces`, on
   hicoach.app and in the app alike). Lisa's hold is let go and Tom's taken, so nothing is held twice, but Lisa is

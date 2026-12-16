@@ -94,7 +94,7 @@ module Student
 
       # The join form: who, the lines under it (what is held on the card, and when), and its button.
       def join_step
-        { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?),
+        { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?, GroupClasses::Join),
           lines: [ @page.weekly_line, @page.payment_line ].compact, ways: nil, button: @page.join_button,
           blocked: blocked("Add a card to join") }
       end
@@ -107,7 +107,7 @@ module Student
 
       # The waiting list's form, with what joining it means first, and the two ways to pick from (sent as way).
       def wait_step
-        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?), lines: @page.wait_lines,
+        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: @page.wait_lines,
           ways: { label: GroupClasses::Page::WAY_QUESTION,
                   options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
           button: GroupClasses::Page::WAIT_BUTTON, blocked: blocked("Add a card to join the waiting list") }
@@ -116,9 +116,14 @@ module Student
       def api_path = "/api/v1/student/group_classes/#{@class.id}"
 
       # The login itself (ticked to start with unless it is in already), each child it has, and a new child by name and
-      # birth year; each child named takes a place. Sent as myself, child_names and child_birth_years.
-      def who(label, myself)
-        { label: label, myself: { label: "Me, #{@user.name}", ticked: myself }, children: Children.of(@user).map(&:name),
+      # birth year; each child named takes a place. Sent as myself, child_names and child_birth_years. `in` says who
+      # has a place already, by the rule of the service the form is sent to (Join or JoinWaitingList), so the app doesn't
+      # send them again.
+      def who(label, myself, service)
+        placed = service.in_ids(@class)
+        own = Learner.find_by(user: @user)
+        { label: label, myself: { label: "Me, #{@user.name}", ticked: myself, in: placed.include?(own&.id) },
+          children: Children.of(@user).map { { name: _1.name, in: placed.include?(_1.id) } },
           new_child: { button: GroupClasses::Page::CHILD_BUTTON, name_label: "A child's name", birth_year_label: "That child's birth year",
                        birth_year_hint: "Needed for a child you haven't added before.", years: @page.birth_years,
                        max_length: GroupClasses::Join::NAME_MAX },
