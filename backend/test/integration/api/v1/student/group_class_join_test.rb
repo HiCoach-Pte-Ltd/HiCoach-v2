@@ -184,6 +184,20 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     assert_empty GroupClassWait.all
   end
 
+  test "a switched-off account is signed out, on join and wait; nothing is joined" do
+    group_class = make_class
+    join_chloe(group_class)
+    headers = auth(:lisa)
+    lisa.update_columns(switched_off_at: Time.current)
+    [ "join", "wait" ].each do |action|
+      post path(group_class, action), params: { myself: true }, headers: headers, as: :json
+      assert_response :unauthorized
+      assert_equal "account_switched_off", error["code"]
+    end
+    assert_equal 1, group_class.reload.joined
+    assert_empty GroupClassWait.all
+  end
+
   test "a full class: Lisa puts herself on the waiting list; sent twice, it answers the same and she is in line once" do
     group_class = make_class(capacity: 2)
     join_chloe(group_class)
@@ -206,6 +220,27 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     send_wait(group_class, { child_names: [ "Chloe" ] })
     assert_response :conflict
     assert_equal [ "class_in_line", "Everyone you added is in the class or on its waiting list already." ], error.values_at("code", "message")
+  end
+
+  test "a place that opened is given at once and the card held once; sent twice, it answers the same" do
+    group_class = make_class(capacity: 2)
+    [ lisa, users(:marcus) ].each { give_card(_1) }
+    with_payments do |fake|
+      join_chloe(group_class)
+      GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+      GroupClasses::Leave.new(group_class, users(:marcus), learner_id: Learner.find_by!(user: users(:marcus)).id, scope: "this_class",
+                              now: Time.current).call
+      answers = Array.new(2) do
+        send_wait(group_class)
+        assert_response :ok
+        body
+      end
+      assert_equal answers.first, answers.last
+      assert_equal [ "joined", "Your places are booked" ], body["group_class"].values_at("state", "title")
+      lisa_holds = CardPayment.open.where(payer: lisa)
+      assert_equal [ 2, 6000 ], [ lisa_holds.count, lisa_holds.where(group_class_place: group_class.places.where.not(learner: chloe)).sole.amount_cents ]
+      assert_equal 1, Notification.where(user: lisa, kind: "class_place_given").count
+    end
   end
 
   test "the waiting list with no card sends Lisa to hicoach.app's card page" do

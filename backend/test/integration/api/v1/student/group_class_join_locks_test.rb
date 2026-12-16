@@ -49,6 +49,14 @@ class StudentGroupClassJoinLocksTest < ActionDispatch::IntegrationTest
     post "/api/v1/sessions", params: { email: @user.email, password: "correct-horse" }, as: :json
     headers = bearer(response.parsed_body.fetch("token"))
     with_payments do |fake|
+      # The bank takes a moment, so the second join gets to the hold while the first is still asking for it.
+      asked = 0
+      ask = fake.method(:confirm_hold)
+      fake.define_singleton_method(:confirm_hold) do |*args, **more|
+        asked += 1
+        sleep 0.3
+        ask.call(*args, **more)
+      end
       go = gate
       busy = hold_lock_of(coach, go)
       answers = Queue.new
@@ -69,7 +77,7 @@ class StudentGroupClassJoinLocksTest < ActionDispatch::IntegrationTest
       mia = Learner.where(id: GuardianLink.where(parent_id: @user.id).select(:learner_id)).sole
       assert_equal 1, GroupClassPlace.confirmed.where(group_class_id: @class.id, learner_id: mia.id).count
       assert_equal 1, CardPayment.where(group_class_place_id: GroupClassPlace.where(learner_id: mia.id).select(:id)).count
-      assert_equal 1, fake.held.size
+      assert_equal [ 1, 1 ], [ fake.held.size, asked ]
       assert_equal 1, Notification.where("data->>'group_class_id' = ?", @class.id).where(kind: "class_joined").where("data->'learner_names' ? 'Mia'").count
     end
   end

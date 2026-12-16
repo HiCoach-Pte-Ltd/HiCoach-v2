@@ -1278,7 +1278,7 @@ Joining a class and its waiting list in the app's API, built 16 Dec 2026 (Recomm
 - The join step lists the login's children by name beside "Me", so the app can offer them to tick; hicoach.app has the names typed. A new child is still typed, with a birth year. Recommended: Claude's choice, 16 Dec 2026.
 - Joined, the answer carries no sentence of its own, as hicoach.app shows none: the class as it now reads says who is in it. Recommended: Claude's choice, 16 Dec 2026.
 - When the bank wants to approve the hold, the app is told "Your bank wants to approve this payment with you." (a package's sentence) with hicoach.app's approval page for the place, which finishes joining. Recommended: Claude's choice, 16 Dec 2026.
-- Joining the waiting list sent again for the same people already in line answers as the first time did; someone named who is in the class already is still refused. Recommended: Claude's choice, 16 Dec 2026.
+- Joining the waiting list sent again for the same people already in line, or given their place from it, answers as the first time did; someone named who joined the class another way is still refused. Recommended: Claude's choice, 16 Dec 2026.
 - Tom, Chloe's other parent, adding Chloe pays with his own card, as hicoach.app has him do: the one who joins pays. Recommended: Claude's choice, 16 Dec 2026.
 
 ### Coach Home, lesson cards and earnings data, 8 Dec 2026

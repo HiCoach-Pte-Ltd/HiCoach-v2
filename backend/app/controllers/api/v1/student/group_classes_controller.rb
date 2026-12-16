@@ -31,7 +31,8 @@ module Api
         end
 
         # POST /api/v1/student/group_classes/:id/wait {myself, child_names: [], child_birth_years: []}: as hicoach.app's
-        # wait, and what is open already is given at once. Sent again for those in line already, it answers the same.
+        # wait, and what is open already is given at once. Sent again for those in line already, or given their place
+        # from it, it answers the same.
         def wait
           now = Time.current
           ::GroupClasses::JoinWaitingList.new(class_to_join, current_user, now: now, myself: params[:myself],
@@ -86,9 +87,11 @@ module Api
                   Family.places(current_user).confirmed.exists?(group_class: @group_class)
         end
 
-        # Everyone named is on this class's waiting list for this family already: the same wait sent again.
+        # Everyone named is on this class's waiting list for this family already, or was given their place from it (a
+        # place that was open is given at once): the same wait sent again.
         def in_line_already?
-          line = ::GroupClasses::WaitingList.waits(class_to_join).where(id: Family.waits(current_user).select(:id)).includes(:learner).map(&:learner)
+          line = GroupClassWait.for_class(class_to_join).where(status: %w[waiting given], id: Family.waits(current_user).select(:id))
+                               .includes(:learner).map(&:learner)
           myself = ActiveModel::Type::Boolean.new.cast(params[:myself])
           names = Array(params[:child_names]).map { _1.to_s.strip }.compact_blank
           (!myself || line.any? { _1.user_id == current_user.id }) && names.all? { |name| line.any? { _1.user_id.nil? && _1.name.casecmp?(name) } }
