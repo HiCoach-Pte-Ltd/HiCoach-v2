@@ -90,6 +90,9 @@ Smaller, found while building:
   Found 14 Dec (slice 11, piece 3a). Not yet tried with a real iPhone file. A fix needs the app to send a
   format every browser plays, or the video to be converted after upload (which costs money, so it is
   Joshua's call).
+- The admin panel's page for a lesson shows its state and who paid ("Completed · paid by Lisa Moh") but no
+  amount: nothing charged, held or earned. The coach's admin page shows no earnings either. Staff find the
+  money on the student's admin page and on Payouts. Found 16 Dec (story 1).
 - The admin panel's top bar runs off the side of a phone-width screen (390px) on every admin page: the page
   becomes 1154px wide and the links past the edge are light on light. Staff use a computer, so it waits, but the
   bar should wrap or become a menu. Found 14 Dec (slice 11, piece 5b).
@@ -423,6 +426,25 @@ Smaller, found while building:
   copy, Joshua runs `bash rehearsal.sh site` once so the site has that setting.
 - **The app itself:** the last loaded Home and Schedule kept for when there is no signal; crash reports
   (Sentry) and Firebase Analytics; the "Update required" screen.
+
+### The eight stories
+
+Each story gets an automated test that walks it across the sides (the coach app's API, hicoach.app's pages, the
+admin panel), in `backend/test/integration/stories/`, and then a try on the test site. Started 16 Dec 2026.
+
+| Story | Test | On the test site |
+| --- | --- | --- |
+| 1. Daniel sends Lisa a lesson link, Lisa confirms and saves a card, the lesson ends, Lisa is charged, the money shows in Daniel's wallet and in the admin panel | Built 16 Dec (`lesson_link_to_payout_test.rb`): no dead end. A wrong charge, a missing wallet line and money available a day late each make it fail | Not tried yet |
+| 2. Lisa books from Daniel's page, Daniel accepts, and both get told | Not started | Not tried |
+| 3. Lisa cancels late and Daniel is paid; Daniel reschedules and Lisa answers; rain cancels a lesson | Not started | Not tried |
+| 4. Lisa buys a package and uses its credit; Daniel sees the credit run down | Not started | Not tried |
+| 5. Daniel and Lisa chat, and a lesson made from the chat appears for both | Not started | Not tried |
+| 6. Lisa disagrees about a lesson, staff decide in the admin panel, and both see the outcome and the money move | Not started | Not tried |
+| 7. Chloe joins a group class, with the waiting list | Not started | Not tried |
+| 8. Daniel withdraws, and staff see the payout | Not started | Not tried |
+
+The admin panel's steps run only on a computer with Google's sign-in stood in for, never on the test site
+(staff sign in with Google only).
 
 ### Questions for Joshua
 
