@@ -1004,12 +1004,15 @@ class SkippedWeekSent {
       approve = switch (jsonOptMap(j, 'approve')) {
         final a? => (
           line: jsonString(a, 'line'),
-          webUrl: jsonString(a, 'web_url'),
+          webUrl: jsonOptString(a, 'web_url'),
         ),
         null => null,
       };
 
   final String notice;
   final String lessonId;
-  final ({String line, String webUrl})? approve;
+
+  /// The bank wants to approve the hold: hicoach.app's page for it, null for
+  /// the other parent when the weekly lesson's payer approves it.
+  final ({String line, String? webUrl})? approve;
 }

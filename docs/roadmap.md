@@ -195,7 +195,7 @@ Smaller, found while building:
   (a cap such as the last day within 1 year), since the spec says a holiday has no maximum. Found 12 Dec.
 - Fixed 16 Dec: a lesson Tom books for Chloe is held on his own card, so he already got the payer's line; the gap was another time for a
   skipped week, held on Lisa's card. Tom now reads "Lisa's bank wants Lisa to approve the payment for this lesson. Ask Lisa to approve it now, so the
-  lesson can go ahead when Daniel accepts." Still open: the app opens the approval page after that answer, which Tom can't use.
+  lesson can go ahead when Daniel accepts.", and the app shows it with no approval page to open.
 - Fixed 16 Dec: NUL characters are taken out of everything a page or the app sends, in the web, API and admin base
   controllers (`TextParams`), so no name, note or place holding one is a server error. A note sent as a list or an
   object is no note on booking, moving, cancelling, and the coach's lesson and group class cancelling

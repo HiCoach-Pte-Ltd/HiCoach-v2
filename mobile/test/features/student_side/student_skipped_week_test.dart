@@ -313,6 +313,34 @@ void main() {
     );
   });
 
+  testPhone("Lisa's hold asked by Tom shows the line and opens no page", (
+    t,
+  ) async {
+    final sharing = _FakeSharing();
+    const line =
+        "Lisa's bank wants Lisa to approve the payment for this lesson.";
+    await _open(
+      t,
+      _app(
+        sharing: sharing,
+        reply: (o) => o.method == 'POST' && o.path == _week
+            ? jsonReply(200, {
+                ..._example('skipped_week_sent'),
+                'approve': {
+                  'lesson_id': _lessonId,
+                  'line': line,
+                  'web_url': null,
+                },
+              })
+            : null,
+      ),
+    );
+    await _tap(t, _time('Sun 13 Dec, 7:00 am'));
+    await _tap(t, _ask);
+    expect(sharing.opened, isEmpty);
+    expect(find.textContaining(line), findsOneWidget);
+  });
+
   group('A refusal is said where Lisa is looking, keeping her picks:', () {
     for (final (status, code, at) in [
       (422, 'book_times', 'times'),

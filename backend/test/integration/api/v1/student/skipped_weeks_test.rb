@@ -180,7 +180,7 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "Tom asks and Lisa's bank wants the hold approved: his answer says it is Lisa's card and who approves" do
+  test "Tom asks and Lisa's bank wants the hold approved: his answer says it is Lisa's card, with no approval page for him" do
     with_payments do |fake|
       give_card(lisa)
       fake.needs_action = true
@@ -190,8 +190,8 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
       line = "Lisa's bank wants Lisa to approve the payment for this lesson. Ask Lisa to approve it now, so the lesson can go " \
              "ahead when Daniel accepts."
       assert_equal line, body.dig("approve", "line")
+      assert_nil body.dig("approve", "web_url")
       assert_includes body.dig("lesson", "alerts"), line
-      assert_not_includes body.dig("approve", "line"), "Your bank"
 
       lesson_id = body.dig("approve", "lesson_id")
       User.find_by!(email: "tom@example.sg").update!(whatsapp_number: "+6591239999")
