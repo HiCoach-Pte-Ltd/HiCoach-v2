@@ -225,7 +225,7 @@ Smaller, found while building:
 - Fixed 16 Dec (from the review of #362, found 13 Dec): in the app, a report sent again after one whose answer was
   lost (a disagreement, a weather report or a no-show) now shows the lesson, as the API's README says, with the
   API's sentence in a note; adding files again after a lost answer shows the lesson when the files are already on
-  what was sent, and a file refusal under the files only when one did not arrive. The coach's own report sheet is
+  what was sent (without "The upload didn't arrive"), and a file refusal under the files only when one did not arrive. The coach's own report sheet is
   separate code and is unchanged.
 - Fixed 16 Dec: `Coach::BookingPage::RESERVED` now lists hicoach.app's own pages, and a test keeps it in step with the
   website, the server's routes and the app's list (from the review of #364, found 13 Dec). The address

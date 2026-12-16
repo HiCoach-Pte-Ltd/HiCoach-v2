@@ -687,7 +687,8 @@ void main() {
         await _tap(t, find.text('Add a PDF'));
         await _tap(t, _send);
         expect(a.route, Routes.studentLesson(_id));
-        expect(find.text(_noUpload), findsOneWidget);
+        // They did arrive, so the refusal's sentence isn't said.
+        expect(find.text(_noUpload), findsNothing);
       },
     );
 
@@ -996,6 +997,46 @@ void main() {
       expect(a.requests('POST', _path), hasLength(1));
       expect(find.text(_sent), findsOneWidget);
     });
+
+    for (final size in const [Size(390, 844), Size(320, 640)]) {
+      testPhone(
+        'a long refusal above the button leaves room for the words and files, '
+        '${size.width.toInt()}x${size.height.toInt()}',
+        size: size,
+        (t) async {
+          _bigText(t);
+          const long =
+              "Daniel can't take lessons right now, so nothing was sent. "
+              'Message Daniel, or try again in a few minutes from the lesson. '
+              "Daniel can't take lessons right now, so nothing was sent. "
+              'Message Daniel, or try again in a few minutes from the lesson.';
+          await _open(
+            t,
+            _App(
+              reply: (o) => o.method == 'POST' && o.path == _path
+                  ? _refusal(409, 'coach_off', long)
+                  : null,
+            ),
+          );
+          await _type(t, _lisaWords);
+          await _tap(t, _send);
+          expect(t.takeException(), isNull);
+          expect(find.text(long), findsOneWidget);
+          expect(_send.hitTestable(), findsOne);
+          // The screen keeps a third of the height to scroll in.
+          expect(
+            t.getSize(find.byType(Scrollable).first).height,
+            greaterThan(size.height / 3),
+          );
+          await t.scrollUntilVisible(
+            find.text('Add a PDF'),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text('Add a PDF').hitTestable(), findsOne);
+        },
+      );
+    }
 
     testPhone(
       "the lesson's tile and what was written",

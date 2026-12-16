@@ -109,11 +109,15 @@ class _StudentDisagreementScreenState
       final message = refusalMessage(e);
       // Nothing more can be sent, also a second send after one whose answer
       // was lost: the lesson shows how it stands.
-      if (code == _cantSend ||
-          code == 'cant_add_files' ||
-          await _sentAlready(e, put, body)) {
-        if (mounted) showReportedLesson(context, ref, widget.id, message);
-        return;
+      if (code == _cantSend || code == 'cant_add_files') {
+        return showReportedLesson(context, ref, widget.id, message);
+      }
+      // Files that are on what was sent did arrive, so "The upload didn't
+      // arrive" isn't said: the lesson shows them.
+      final sentAlready = await _sentAlready(e, put, body);
+      if (!mounted) return;
+      if (sentAlready) {
+        return showReportedLesson(context, ref, widget.id, null);
       }
       setState(() {
         _sending = false;

@@ -34,19 +34,18 @@ void refreshReportedLesson(WidgetRef ref, String id) => ref
 
 /// A report sent again after one whose answer was lost, or one that can't be
 /// made any more: the lesson is read again and shown, as the API's README
-/// says, with the API's [message] to read.
+/// says, with the API's [message] to read, when there is one.
 void showReportedLesson(
   BuildContext context,
   WidgetRef ref,
   String id,
-  String message,
+  String? message,
 ) {
   final messenger = ScaffoldMessenger.of(context);
   refreshReportedLesson(ref, id);
   leaveReport(context, id);
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  messenger.hideCurrentSnackBar();
+  if (message != null) messenger.showSnackBar(SnackBar(content: Text(message)));
 }
 
 /// The code a report screen is refused with once it can't be sent any more.
