@@ -73,15 +73,19 @@ module Payments
     # was lost is what is returned, so the caller records the lesson as unpaid. So it is for a
     # cancelled lesson whose hold Airwallex's own message had already recorded as let go (dropped):
     # the outcome is the same whoever noticed first.
+    #
+    # Two calls for the same lesson at once (Pay now tapped twice, or tapped as CardChargesJob runs) take
+    # the money once: the one that finds the other's charge lets its own hold go and answers with that
+    # charge (take).
     def call
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
       lost = @lesson.card_payments.find_by(status: "held")
-      return lost if lost && take(lost)
+      return @taken || lost if lost && take(lost)
 
       payment = hold_now || lost || dropped
       take(payment) if payment&.held?
-      payment
+      @taken || payment
     end
 
     private
@@ -101,6 +105,12 @@ module Payments
       Identity::Access.check_payer!(payment.payer)
       payment.with_lock do
         next unless payment.held?
+
+        # Another call took the lesson's money after this one read that nothing was charged. A lesson has
+        # one open payment at a time (the database's unique index), so that charge was recorded before
+        # this hold could begin, and is seen here: this hold is let go and nothing is taken twice.
+        @taken = @lesson.card_payments.where.not(id: payment.id).find_by(status: "charged")
+        next ReleaseHold.new(payment, now: @now).call if @taken
 
         cents = [ amount, payment.amount_cents ].min
         Payments.gateway.capture(payment.intent_id, cents)
