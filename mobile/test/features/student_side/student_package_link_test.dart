@@ -1,0 +1,552 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/features/student_side/student_package_link_screen.dart'
+    show packageLinkNotFound;
+import 'package:hi_coach/features/student_side/student_page.dart'
+    show openOnTheWebsite;
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
+import '../links/links_test.dart' show FakeSharing;
+
+// A package the coach sent (piece A7), on the API's example answer
+// (docs/api/examples/student_package_link.json): Daniel sent Lisa 10 hours of
+// tennis. The app says only the API's words.
+
+const _code = 'K7QM4-XP2RD';
+const _path = '/api/v1/student/package_links/$_code';
+const _buyPath = '$_path/buy';
+const _homePath = '/api/v1/student/home';
+const _packagesPath = '/api/v1/student/packages';
+const _notice =
+    'Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec '
+    '2027.';
+const _cardUrl = 'https://hicoach.app/account/card?return_to=/p/K7QM4-XP2RD';
+const _hint =
+    "When your last hour is booked, we buy this package again at Daniel's "
+    'price then. We tell you when you have 1 hour left. You can turn this off '
+    'on your home page.';
+
+Map<String, dynamic> _example(String name) =>
+    readExample('student_$name')! as Map<String, dynamic>;
+
+Map<String, dynamic> _link([Map<String, dynamic> changes = const {}]) => {
+  ..._example('package_link'),
+  ...changes,
+};
+
+Map<String, dynamic> get _buy =>
+    _example('package_link')['buy'] as Map<String, dynamic>;
+
+/// The open link, with what stops Lisa buying for now.
+Map<String, dynamic> _blocked(String line, {String? button, String? url}) =>
+    _link({
+      'buy': {
+        ..._buy,
+        'api_path': null,
+        'blocked': {'line': line, 'button': button, 'web_url': url},
+        'paying_with': null,
+        'card_url': null,
+      },
+    });
+
+Map<String, dynamic> get _bought => _link({
+  'state': 'bought',
+  'title': 'Your package is bought',
+  'intro': _notice,
+  'terms': null,
+  'buy': null,
+  'book_button': 'Book a lesson with Daniel',
+});
+
+Map<String, dynamic> get _closed => _link({
+  'state': 'closed',
+  'title': 'This link has closed',
+  'intro': "Ask Daniel for a new link if you'd like to buy a package.",
+  'rows': <Object>[],
+  'terms': null,
+  'buy': null,
+});
+
+ResponseBody _refusal(int status, String code, String message, [String? url]) =>
+    jsonReply(status, {
+      'error': {'code': code, 'message': message, 'web_url': ?url},
+    });
+
+/// Lisa's phone, signed in, with Daniel's package link. [reply] answers
+/// first; Pay buys it.
+TestApp _app({
+  ResponseBody? Function(RequestOptions)? reply,
+  Sharing? sharing,
+}) => TestApp(
+  token: 'tok',
+  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
+  reply: (o) =>
+      reply?.call(o) ??
+      switch ((o.method, o.path)) {
+        ('GET', '/api/v1/me') => jsonReply(200, {
+          'user': userJson(sides: ['student']),
+        }),
+        ('GET', _homePath) => jsonReply(200, _example('home')),
+        ('GET', _packagesPath) => jsonReply(200, _example('packages')),
+        ('GET', '/api/v1/student/coaches/daniel-reyes/booking') => jsonReply(
+          200,
+          _example('booking'),
+        ),
+        ('GET', _path) => jsonReply(200, _link()),
+        ('POST', _buyPath) => jsonReply(200, {
+          'notice': _notice,
+          'package_link': _bought,
+        }),
+        _ => errorReply(404, 'not_found'),
+      },
+);
+
+/// [reply] for GET of the link only.
+ResponseBody? Function(RequestOptions) _page(Map<String, dynamic> json) =>
+    (o) => o.method == 'GET' && o.path == _path ? jsonReply(200, json) : null;
+
+/// [reply] for Pay only.
+ResponseBody? Function(RequestOptions) _paying(ResponseBody Function() r) =>
+    (o) => o.method == 'POST' && o.path == _buyPath ? r() : null;
+
+void testPhone(
+  String name,
+  Future<void> Function(WidgetTester t) body, {
+  Size size = const Size(390, 1600),
+}) => testWidgets(name, (t) async {
+  t.view.physicalSize = size;
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await body(t);
+});
+
+/// Opens the link over Home and "Your packages", as from a coach's card.
+Future<TestApp> _open(WidgetTester t, TestApp app) async {
+  await app.pump(t);
+  final router = app.container.read(routerProvider);
+  unawaited(router.push(Routes.studentPackages));
+  await t.pumpAndSettle();
+  unawaited(router.push(Routes.studentPackageLink(_code)));
+  await t.pumpAndSettle();
+  return app;
+}
+
+String _at(TestApp app) => app.container.read(routerProvider).state.uri.path;
+
+Finder get _pay => find.widgetWithText(FilledButton, r'Pay S$955');
+Finder get _box => find.byType(CheckboxListTile);
+
+Future<void> _tap(WidgetTester t, Finder finder) async {
+  await t.ensureVisible(finder);
+  await t.pumpAndSettle();
+  await t.tap(finder);
+  await t.pumpAndSettle();
+}
+
+Map<String, dynamic> _sent(TestApp app) =>
+    app.requestsTo('POST', _buyPath).single.data as Map<String, dynamic>;
+
+void main() {
+  testPhone("shows what Daniel sent, in the API's words", (t) async {
+    await _open(t, _app());
+    for (final text in [
+      '10 hours of tennis with Daniel Reyes',
+      'Daniel Reyes',
+      'Package',
+      '10 hours of tennis',
+      r'S$955 · S$95.50 an hour',
+      'Use it by',
+      '11 Dec 2027',
+      "It pays for your tennis lessons with Daniel, of any length, until it is "
+          "used up. Credit you haven't used by 11 Dec 2027 is lost, and it "
+          "can't be refunded.",
+      'Renew automatically',
+      _hint,
+      r'S$955 is taken from your card now.',
+      'Paying with Visa ending 4242',
+    ]) {
+      expect(find.text(text), findsWidgets, reason: text);
+    }
+    expect(t.widget<CheckboxListTile>(_box).value, isTrue);
+    expect(_pay, findsOneWidget);
+    expect(find.text(openOnTheWebsite), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
+  testPhone('"Change" opens the card page on hicoach.app', (t) async {
+    final sharing = FakeSharing();
+    await _open(t, _app(sharing: sharing));
+    await _tap(t, find.widgetWithText(TextButton, 'Change'));
+    expect(sharing.opened, [Uri.parse(_cardUrl)]);
+  });
+
+  group('Pay', () {
+    testPhone('sends once, says the notice, shows it bought and reads Home '
+        'and "Your packages" again', (t) async {
+      final gate = Completer<void>();
+      final app = await _open(t, _app());
+      expect(app.requestsTo('GET', _homePath), hasLength(1));
+      expect(app.requestsTo('GET', _packagesPath), hasLength(1));
+      await t.ensureVisible(_pay);
+      await t.pumpAndSettle();
+      app.adapter.hold = gate.future;
+      await t.tap(_pay);
+      await t.pump();
+      // On its way: a second tap sends nothing, and the box waits too.
+      final paying = find.widgetWithText(FilledButton, r'Pay S$955');
+      await t.tap(paying, warnIfMissed: false);
+      await t.pump();
+      expect(t.widget<FilledButton>(paying).onPressed, isNull);
+      expect(t.widget<CheckboxListTile>(_box).onChanged, isNull);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+
+      expect(app.requestsTo('POST', _buyPath), hasLength(1));
+      expect(_sent(app), {'auto_renew': true});
+      expect(find.text(_notice), findsWidgets);
+      expect(find.text('Your package is bought'), findsOneWidget);
+      expect(_pay, findsNothing);
+      expect(_at(app), Routes.studentPackageLink(_code));
+      // Back on each, it reads again.
+      await _tap(t, find.byTooltip('Back'));
+      expect(app.requestsTo('GET', _packagesPath), hasLength(2));
+      await _tap(t, find.byTooltip('Back'));
+      expect(app.requestsTo('GET', _homePath), hasLength(2));
+    });
+
+    testPhone('with the box unticked, it is bought without renewing', (
+      t,
+    ) async {
+      final app = await _open(t, _app());
+      await _tap(t, _box);
+      expect(t.widget<CheckboxListTile>(_box).value, isFalse);
+      await _tap(t, _pay);
+      expect(_sent(app), {'auto_renew': false});
+    });
+
+    testPhone('bought, "Book a lesson with Daniel" opens his booking screen', (
+      t,
+    ) async {
+      final app = await _open(t, _app(reply: _page(_bought)));
+      await _tap(t, find.text('Book a lesson with Daniel'));
+      expect(_at(app), Routes.studentBook('daniel-reyes'));
+    });
+
+    for (final (code, message, url) in [
+      ('card_needed', 'Add a card before you buy.', _cardUrl),
+      (
+        'payment_owed',
+        "A lesson you've had isn't paid for yet. Pay for it on Your card "
+            'before you buy a package.',
+        _cardUrl,
+      ),
+      (
+        'card_needs_approval',
+        'Your bank wants to approve this payment with you.',
+        'https://hicoach.app/p/K7QM4-XP2RD?approve=1&auto_renew=1',
+      ),
+    ]) {
+      testPhone('$code says the sentence, with a button to hicoach.app', (
+        t,
+      ) async {
+        final sharing = FakeSharing();
+        final app = await _open(
+          t,
+          _app(
+            sharing: sharing,
+            reply: _paying(() => _refusal(409, code, message, url)),
+          ),
+        );
+        await _tap(t, _pay);
+        expect(find.text(message), findsOneWidget);
+        // Still open, to pay again once it is fixed there.
+        expect(_pay, findsOneWidget);
+        expect(app.requestsTo('GET', _path), hasLength(1));
+        await _tap(t, find.widgetWithText(FilledButton, openOnTheWebsite));
+        expect(sharing.opened, [Uri.parse(url)]);
+      });
+    }
+
+    testPhone('a link closed meanwhile says so, and how it stands now', (
+      t,
+    ) async {
+      const message =
+          "This package can't be bought through this link any more.";
+      var closed = false;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _path) when closed => jsonReply(200, _closed),
+            ('POST', _buyPath) => () {
+              closed = true;
+              return _refusal(409, 'package_link_closed', message);
+            }(),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, _pay);
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('This link has closed'), findsOneWidget);
+      expect(find.text(openOnTheWebsite), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(app.requestsTo('GET', _path), hasLength(2));
+    });
+
+    testPhone('a card turned down says the sentence and Pay stays', (t) async {
+      const message =
+          'Your card was declined, so nothing was bought. Change your card and '
+          'try again.';
+      await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('POST', _buyPath) => _refusal(
+              409,
+              'package_card_declined',
+              message,
+            ),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, _pay);
+      expect(find.text(message), findsOneWidget);
+      expect(find.text(openOnTheWebsite), findsNothing);
+      expect(_pay, findsOneWidget);
+    });
+
+    testPhone('too many tries says the sentence, and can be sent again', (
+      t,
+    ) async {
+      const message = "That's a lot at once. Wait a minute, then try again.";
+      var slow = true;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _buyPath && slow
+              ? _refusal(429, 'slow_down', message)
+              : null,
+        ),
+      );
+      await _tap(t, _pay);
+      expect(find.text(message), findsOneWidget);
+      slow = false;
+      await _tap(t, _pay);
+      expect(find.text(message), findsNothing);
+      expect(find.text('Your package is bought'), findsOneWidget);
+      expect(app.requestsTo('POST', _buyPath), hasLength(2));
+    });
+
+    testPhone("a link that is no longer Lisa's says it isn't found", (t) async {
+      var gone = false;
+      await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _path) when gone => errorReply(404, 'not_found'),
+            ('POST', _buyPath) => () {
+              gone = true;
+              return errorReply(404, 'not_found');
+            }(),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, _pay);
+      expect(find.text(packageLinkNotFound), findsOneWidget);
+      expect(find.text('Renew automatically'), findsNothing);
+    });
+
+    testPhone('signed out meanwhile goes to sign-in', (t) async {
+      final app = await _open(
+        t,
+        _app(reply: _paying(() => errorReply(401, 'unauthorized'))),
+      );
+      await _tap(t, _pay);
+      expect(_at(app), Routes.signIn);
+    });
+  });
+
+  group('blocked', () {
+    testPhone('a card to add: the line, and its button opens hicoach.app', (
+      t,
+    ) async {
+      final sharing = FakeSharing();
+      final app = await _open(
+        t,
+        _app(
+          sharing: sharing,
+          reply: _page(
+            _blocked(
+              'Packages are paid by card. Nothing is taken when you add it.',
+              button: 'Add a card to buy',
+              url: _cardUrl,
+            ),
+          ),
+        ),
+      );
+      expect(
+        find.text(
+          'Packages are paid by card. Nothing is taken when you add it.',
+        ),
+        findsOneWidget,
+      );
+      expect(_pay, findsNothing);
+      expect(_box, findsNothing);
+      await _tap(t, find.widgetWithText(FilledButton, 'Add a card to buy'));
+      expect(sharing.opened, [Uri.parse(_cardUrl)]);
+      expect(app.requestsTo('POST', _buyPath), isEmpty);
+    });
+
+    testPhone('a login HiCoach stopped: the line, and nothing to tap', (
+      t,
+    ) async {
+      const line =
+          "Your account can't book right now. Message HiCoach on WhatsApp.";
+      await _open(t, _app(reply: _page(_blocked(line))));
+      expect(find.text(line), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+    });
+  });
+
+  testPhone('a closed link says how it stands, with nothing to buy', (t) async {
+    await _open(t, _app(reply: _page(_closed)));
+    expect(find.text('This link has closed'), findsOneWidget);
+    expect(
+      find.text("Ask Daniel for a new link if you'd like to buy a package."),
+      findsOneWidget,
+    );
+    expect(find.byType(FilledButton), findsNothing);
+    expect(_box, findsNothing);
+  });
+
+  testPhone("a link that isn't Lisa's says it isn't found", (t) async {
+    await _open(
+      t,
+      _app(reply: (o) => o.path == _path ? errorReply(404, 'not_found') : null),
+    );
+    expect(find.text(packageLinkNotFound), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    expect(find.byTooltip('Back'), findsOneWidget);
+  });
+
+  testPhone('waits, then shows it', (t) async {
+    final gate = Completer<void>();
+    final app = _app();
+    await app.pump(t);
+    app.adapter.hold = gate.future;
+    unawaited(
+      app.container.read(routerProvider).push(Routes.studentPackageLink(_code)),
+    );
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.bySemanticsLabel('Loading'), findsOneWidget);
+    app.adapter.hold = null;
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(_pay, findsOneWidget);
+  });
+
+  testPhone('can try again when it fails', (t) async {
+    var fail = true;
+    await _open(
+      t,
+      _app(
+        reply: (o) =>
+            o.path == _path && fail ? errorReply(500, 'server_error') : null,
+      ),
+    );
+    expect(find.text("Couldn't load this package."), findsOneWidget);
+    fail = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(_pay, findsOneWidget);
+  });
+
+  testPhone('the title, the box and Pay are named', (t) async {
+    final handle = t.ensureSemantics();
+    await _open(t, _app());
+    expect(
+      t.getSemantics(find.text('10 hours of tennis with Daniel Reyes')),
+      matchesSemantics(
+        label: '10 hours of tennis with Daniel Reyes',
+        isHeader: true,
+      ),
+    );
+    // The words and the tick are one node.
+    expect(
+      t.getSemantics(find.text('Renew automatically')),
+      matchesSemantics(
+        label: 'Renew automatically',
+        hasCheckedState: true,
+        isChecked: true,
+        hasSelectedState: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    expect(
+      t.getSemantics(_pay),
+      matchesSemantics(
+        label: r'Pay S$955',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    expect(t.getSize(_box).height, greaterThanOrEqualTo(48));
+    for (final tap in [_pay, find.widgetWithText(TextButton, 'Change')]) {
+      expect(t.getSize(tap).height, greaterThanOrEqualTo(44));
+    }
+    handle.dispose();
+  });
+
+  testPhone('fits a 390px phone at 2x text', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await _open(t, _app());
+    expect(t.takeException(), isNull);
+    await t.ensureVisible(_pay);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(t.getRect(_pay).right, lessThanOrEqualTo(390));
+    expect(t.getRect(find.text('Change')).right, lessThanOrEqualTo(390));
+  }, size: const Size(390, 844));
+
+  testPhone('with reduce motion the spinner stands still', (t) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final gate = Completer<void>();
+    final app = await _open(t, _app());
+    await t.ensureVisible(_pay);
+    await t.pumpAndSettle();
+    app.adapter.hold = gate.future;
+    await t.tap(_pay);
+    // Settles while the answer is on its way: nothing turns.
+    await t.pumpAndSettle();
+    final spinner = t.widget<CircularProgressIndicator>(
+      find.byType(CircularProgressIndicator),
+    );
+    expect(spinner.value, isNotNull);
+    app.adapter.hold = null;
+    gate.complete();
+    await t.pumpAndSettle();
+  });
+}

@@ -571,3 +571,10 @@ goes back to Joshua, with the website's page as the way out.
   stranger, the coach and Tom get 404, as hicoach.app gives them nothing of the package. Tests:
   `package_link_buy_test.rb` (13) and `package_link_buy_locks_test.rb`. The app's screen (opening /p/CODE in the app,
   the Buy sheet) is still to do.
+- 16 Dec 2026: A7, buying a package the coach sent, the screen. hicoach.app/p/CODE opens
+  `StudentPackageLinkScreen` (`/my/package-links/:code`), kept through sign-in; `/p/` stays out of Android's App
+  Links, as `/l/` does. The page shows the API's coach, rows, terms and Buy step (the box as the API ticks it,
+  hint, payment line, card with "Change", the button), sends once with a spinner, and on success shows the notice
+  and the bought page, Home and "Your packages" read again. `blocked` and the three card refusals give the sentence
+  and hicoach.app's page; other refusals the sentence; 404 "This package link isn't found."; 401 to sign-in. Tests:
+  `student_package_link_test.dart`, `web_links_test.dart`.

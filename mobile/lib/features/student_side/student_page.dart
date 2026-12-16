@@ -307,3 +307,32 @@ class StudentNotLoaded extends StatelessWidget {
     );
   }
 }
+
+/// The button's words with a spinner while the answer is on its way; still
+/// with the phone's reduce-motion setting.
+class StudentSending extends StatelessWidget {
+  const StudentSending({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: HiCoachShape.space8,
+      children: [
+        SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            value: still ? 0.75 : null,
+            color: context.colors.grey,
+            semanticsLabel: 'Sending',
+          ),
+        ),
+        Flexible(child: Text(label, textAlign: TextAlign.center)),
+      ],
+    );
+  }
+}

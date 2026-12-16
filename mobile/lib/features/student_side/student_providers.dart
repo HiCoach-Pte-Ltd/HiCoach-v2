@@ -779,3 +779,41 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
     return notice;
   }
 }
+
+/// A package the coach sent, by its link's code.
+final packageLinkProvider = AsyncNotifierProvider.autoDispose
+    .family<PackageLinkController, PackageLinkPage, String>(
+      PackageLinkController.new,
+      retry: (_, _) => null,
+    );
+
+class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
+  PackageLinkController(this.code);
+
+  final String code;
+
+  @override
+  Future<PackageLinkPage> build() async => PackageLinkPage.fromJson(
+    await ref
+        .watch(apiClientProvider)
+        .get('/api/v1/student/package_links/$code'),
+  );
+
+  /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
+  /// says, and gives the API's notice; the link then reads as bought. Sent
+  /// twice, the API answers as the first time. Home and "Your packages" are
+  /// read again. Throws the API's refusal; the link stays as it was.
+  Future<String> buy(String apiPath, {required bool autoRenew}) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(apiPath, body: {'auto_renew': autoRenew});
+    final notice = jsonString(json, 'notice');
+    final page = PackageLinkPage.fromJson(jsonMap(json, 'package_link'));
+    if (!ref.mounted) return notice;
+    state = AsyncData(page);
+    ref
+      ..invalidate(studentHomeProvider)
+      ..invalidate(studentPackagesProvider);
+    return notice;
+  }
+}
