@@ -31,8 +31,8 @@
       <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
     <% elsif @page.owes? %>
       <div class="web-box">
-        <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you buy a package.</p>
-        <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>
+        <p class="web-error" role="alert"><%= PackageLinks::Page::OWES_LINE %></p>
+        <a class="web-button" href="<%= @page.card_page %>"><%= PackageLinks::Page::PAY_OWED_BUTTON %></a>
       </div>
     <% elsif @approve %>
       <%# The bank's approval step: Airwallex's own form draws here and runs it (the script below is unchanged). %>
@@ -131,21 +131,21 @@
       </script>
     <% elsif @page.card_missing? %>
       <div class="web-box">
-        <p class="web-money">Packages are paid by card. Nothing is taken when you add it.</p>
-        <a class="web-button" href="<%= @page.card_page %>">Add a card to buy</a>
+        <p class="web-money"><%= PackageLinks::Page::CARD_LINE %></p>
+        <a class="web-button" href="<%= @page.card_page %>"><%= PackageLinks::Page::ADD_CARD_BUTTON %></a>
       </div>
     <% else %>
       <%# "Renew automatically" as the app's switch, a tick box underneath, so it works without JavaScript. %>
       <%= form_with url: "#{@page.path}/buy", method: :post, class: "web-box" do %>
         <label class="web-toggle">
-          <span>Renew automatically</span>
+          <span><%= PackageLinks::Page::AUTO_RENEW_LABEL %></span>
           <%= hidden_field_tag :auto_renew, "0", id: nil %>
           <input type="checkbox" name="auto_renew" value="1" checked aria-describedby="auto-renew-hint">
         </label>
         <p class="web-money" id="auto-renew-hint"><%= @page.auto_renew_hint %></p>
         <p class="web-money"><%= @page.payment_line %></p>
         <% if @page.pays? %>
-          <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
+          <p class="web-hint web-pay-card"><%= @page.paying_with %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
         <button type="submit" class="web-button"><%= @page.buy_button %></button>
       <% end %>
@@ -160,7 +160,7 @@
   <% end %>
 
   <% if state == :bought %>
-    <a class="web-button" href="<%= @page.booking_path %>">Book a lesson with <%= @page.coach_first_name %></a>
+    <a class="web-button" href="<%= @page.booking_path %>"><%= @page.book_button %></a>
     <a class="web-keep" href="/home">Your lessons</a>
   <% end %>
 
