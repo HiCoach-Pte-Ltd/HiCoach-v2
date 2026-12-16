@@ -24,7 +24,7 @@ module Api
 
         # POST /api/v1/student/lessons/:id/disagreement {text, file_ids}
         def create
-          text = ::Disagreements::Page.text_sent(params[:text])
+          text = ::Disagreements::Page.text_sent(text_param(:text))
           ::Disagreements::Page.check_writable!(@lesson, side: "student", now: @now)
           ::Disagreements::Write.new(@lesson, user: current_user, side: "student", text: text, file_ids: params[:file_ids], now: @now).call
           done page.sent_line

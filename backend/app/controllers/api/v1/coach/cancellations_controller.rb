@@ -10,7 +10,7 @@ module Api
 
         # GET /api/v1/coach/lessons/:lesson_id/cancellation_preview
         def preview
-          render json: ::Coach::CancellationPreview.new(coach_profile, @lesson, reason: params[:reason], scope: scope_param,
+          render json: ::Coach::CancellationPreview.new(coach_profile, @lesson, reason: text_param(:reason), scope: scope_param,
                                                                               now: Time.current).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
@@ -19,8 +19,8 @@ module Api
         # POST /api/v1/coach/lessons/:lesson_id/cancellation
         def create
           now = Time.current
-          ::Lessons::CancelByCoach.new(coach_profile, @lesson, reason: params[:reason], scope: scope_param, note: text_param(:note),
-                                                              detail: params[:detail], now: now).call
+          ::Lessons::CancelByCoach.new(coach_profile, @lesson, reason: text_param(:reason), scope: scope_param, note: text_param(:note),
+                                                              detail: text_param(:detail), now: now).call
           render json: ::Coach::LessonDetails.new(coach_profile, @lesson.reload, now: now).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

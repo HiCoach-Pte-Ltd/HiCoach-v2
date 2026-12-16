@@ -12,7 +12,7 @@ module Places
     def self.read(params, named:, pick_needed: true)
       return { place: nil, location_detail: nil } unless named
 
-      detail = params[:location_detail].to_s.squish.presence
+      detail = (params[:location_detail].squish.presence if params[:location_detail].is_a?(String))
       refuse("text_too_long") if detail && detail.length > DETAIL_MAX
       id = params[:place_id].to_s.presence
       place = id && Place.find_by(id: id)

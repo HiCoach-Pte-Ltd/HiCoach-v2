@@ -275,6 +275,8 @@ Every change to a confirmed lesson updates both the coach's and the student's Go
 
 Class title and notes (Decided): students and coaches can both give a class a custom title in place of the default, and the title shows in calendar events. Each class has three notes: the coach's private note, a coach note the student can see, and a student note the coach can see. A lesson with no coach note of its own yet shows the note from the student's previous lesson, labelled as a previous note (Decided, 8 Dec 2026; see Coach Home, lesson cards and earnings data, 8 Dec 2026).
 
+A lesson's title or note sent to the server as a list or an object, not as text (no screen sends one), leaves that title or note as it was, as if it had not been sent (Recommended: Claude's choice, 16 Dec 2026).
+
 Unanswered and short-notice bookings:
 
 - A student can ask for several lessons in one go. The coach accepts or declines each lesson separately, so they can take some and decline others (Decided, 5 Dec 2026).

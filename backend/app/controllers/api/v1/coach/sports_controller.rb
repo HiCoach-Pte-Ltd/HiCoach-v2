@@ -17,7 +17,7 @@ module Api
 
         # POST /api/v1/coach/sports {sport_id} or {name}
         def create
-          render json: sports.add!(sport_id: params[:sport_id], name: params[:name]), status: :created
+          render json: sports.add!(sport_id: params[:sport_id], name: text_param(:name)), status: :created
         end
 
         # GET /api/v1/coach/sports/:id/price_change?hourly_rate_cents=9000[&starts_on=2026-12-30]

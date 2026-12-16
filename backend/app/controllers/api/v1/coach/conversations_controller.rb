@@ -57,7 +57,7 @@ module Api
           conversation = find_conversation
           return chat_not_found unless conversation
 
-          ::Chat::Report.call(conversation, reporter: current_user, side: "coach", reason: params[:reason])
+          ::Chat::Report.call(conversation, reporter: current_user, side: "coach", reason: text_param(:reason))
           render json: { reported: true }, status: :created
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

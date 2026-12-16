@@ -204,9 +204,9 @@ Smaller, found while building:
 - Fixed 16 Dec: NUL characters are taken out of everything a page or the app sends, in the web, API and admin base
   controllers (`TextParams`), so no name, note or place holding one is a server error. A note sent as a list or an
   object is no note on booking, moving, cancelling, and the coach's lesson and group class cancelling
-  (`TextParams#text_param`) (found 12 Dec). Still open: other text fields read with `.to_s` save a list or an
-  object as its text, such as a child's name sent as `["a"]` ("[\"a\"] is added."), and the coach's lesson title
-  and notes (found 16 Dec).
+  (`TextParams#text_param`) (found 12 Dec). Fixed 16 Dec: the other text fields (a child's name, the coach's lesson title and notes, chat
+  texts, reasons, places) are read with `text_param` too, or only when they are text in the services that read a whole
+  request, so a list or an object is no text: a child's name sent as `["a"]` adds nobody, and a title or note sent that way changes nothing (found 16 Dec). The reasons for reporting and hiding a review are slice 11's and are left to it.
 - On the app's screen for moving a lesson, after "That time isn't free any more" the times are read again
   behind a spinner, so on a slow connection the screen doesn't scroll to what was said. Fixed for another
   time for a skipped week, where it was found (the times stay shown while they are read again). A refusal
@@ -224,10 +224,11 @@ Smaller, found while building:
   lost, sending again shows "That can't be sent now…" with the way back, instead of simply showing the lesson
   as the API's README says. Adding files again the same way shows a file refusal under the files.
 - Fixed 16 Dec: `Coach::BookingPage::RESERVED` now lists hicoach.app's own pages, and a test keeps it in step with the
-  website, the server's routes and the app's list (from the review of #364, found 13 Dec). Still open: the address
-  a new coach is given from their name (`CoachProfile#generate_slug`) checks only that it is free, not that it is
-  reserved or at least 3 letters, so a coach named "Home" or "Support" gets one of hicoach.app's own addresses, and
-  a name with no Latin letters fails to save. The v1 import writes with `insert_all` and must make its addresses by
+  website, the server's routes and the app's list (from the review of #364, found 13 Dec). The address
+  a new coach is given from their name (`CoachProfile#generate_slug`) is now also a usable one (3 to 30 characters,
+  not a site word: "Home" gets "home-2", "Al" gets "al-2"), and a name with no Latin letters gets "coach-2"; the
+  coach's own "change my address" check (`Coach::BookingPage.usable?`) is the same rule. Existing addresses are not
+  changed. The v1 import writes with `insert_all` and must make its addresses by
   the same rules (found 16 Dec).
 - From the review of #368 (found 13 Dec): a push is not checked again when its job runs, so a booking request
   already answered, or a hold already fixed, is still pushed if the job runs late. Jobs normally run within
@@ -994,6 +995,12 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   - The card sits at the top of the screen the booking lands on: the lesson's page, the weekly request's page, or Lessons (above "Coming up") when several lessons were asked for. It is a white box like "Your request to move", with the server's title, line and one green button.
   - It shows once: it stays while that screen is open, also when another screen is opened on top and closed again (Lessons, a lesson, Back), and it is gone when that screen is closed or the button is tapped, which opens the app's calendar screen; coming back, it isn't there. Nothing is kept on the phone, so it never comes back, as on hicoach.app.
   - On Lessons it is on "Coming up" only, not on History.
+- The holiday's "Send <name> a lesson link" button, 16 Dec 2026 (slice 2; Recommended: Claude's choice): it sits under each lesson in "Stays cancelled" on the done screen, named for the learner's first name (the child's, for a child's lesson), and opens New lesson with that student, sport and length already chosen and the lesson's day and time when still ahead; a lesson with nobody to send to has no button. Worded in `docs/requirements.md`, under "Decisions from the plan review, 7 Dec 2026".
+- Accepting a lesson link in the app, 16 Dec 2026 (Recommended: Claude's choice): what Accept needs first (a new name or child, the place) sits in a box above the buttons; accepted, the app stays on the lesson, which now reads as booked, with the server's notice at the foot; a refusal is said at the top, with an "Open hicoach.app" button when hicoach.app fixes it; Decline asks first in a sheet; a decline sent twice tells the coach once. Worded in `docs/requirements.md`, "Accepting in the app".
+- Your packages in the app, 16 Dec 2026 (Recommended: Claude's choice): a package whose credit is used up says before its "Turn on" that turning it on buys the next package now, at its price, from the card, and "Turn on" asks first with that sentence. hicoach.app's home doesn't say it yet. Worded in `docs/requirements.md`, "Lesson packages".
+- The bottom tab bars at large text, 16 Dec 2026 (Recommended: Claude's choice; waits for Joshua, since `docs/brand.md` says don't clamp text): the tab labels (the coach's five, the student's four) stop growing at 120%, so "Schedule" and "Messages" stay whole at 200% on a 390px phone; the icon, the tap target and a screen reader's word keep scaling. Worded in `docs/requirements.md`, "Large text and the bottom tab bars".
+- A court line with no place, 16 Dec 2026 (Recommended: Claude's choice): a "Court or meeting point" typed with no place is refused with "Add the place first, then the court or meeting point." on hicoach.app and in the app, and what was typed is kept, instead of being dropped without a word. Worded in `docs/requirements.md`, "Distance surcharges".
+- Wording fixes, 16 Dec 2026 (#436; Recommended: Claude's choice, no money rule changes): a weather report Daniel says no to before the lesson starts says the lesson goes ahead as booked (it is still charged in full once started); a late cancellation Daniel gave credit back for says so ("Daniel gave back 30 min of credit."); and when Tom asks for another time for a skipped week and Lisa's bank wants it approved, he is told it is Lisa's card, with no approve button. Worded in `docs/requirements.md`.
 
 ### Not tried for real yet
 
