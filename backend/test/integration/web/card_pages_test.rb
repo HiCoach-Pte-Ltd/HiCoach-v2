@@ -89,7 +89,8 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         get "/account/card"
         assert_includes response.body, "S$80 for your lesson on"
         assert_includes response.body, "Thu 10 Dec, 10:00 am isn&#39;t paid: your card was declined."
-        assert_includes response.body, "You can't book another lesson until this is paid."
+        assert_select "section.web-ask .web-hint", text: "You can't book another lesson until this is paid. Pay now with your card, " \
+                                                         "or use a different card: it is taken from the card you add."
         assert_includes response.body, "Pay S$80 now"
         assert_not_includes response.body, "Nothing is taken when you add a card"
 
@@ -151,7 +152,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         get "/account/card"
         assert_includes response.body, "S$80 for your lesson on"
         assert_includes response.body, "Thu 10 Dec, 10:00 am isn&#39;t paid: it wasn&#39;t charged at the time."
-        assert_includes response.body, "You can't book another lesson until this is paid."
+        assert_select "section.web-ask .web-hint", text: /\AYou can't book another lesson until this is paid\./
 
         post "/account/card/pay"
         follow_redirect!

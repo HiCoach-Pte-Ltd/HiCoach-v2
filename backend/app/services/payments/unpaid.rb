@@ -29,8 +29,10 @@ module Payments
     end
 
     # The same for a student's place in a group class that has ended. payment is nil when the payer
-    # has no card left to try.
+    # has no card left to try. Nil when the place's money has been taken (another run charged it meanwhile).
     def self.record_class(place, payment, now:, reason: nil)
+      return nil if place.card_payments.exists?(status: "charged")
+
       reason ||= payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
       charge = UnpaidCharge.create_with(payer: place.payer, amount_cents: GroupClasses::Price.place_cents(place), reason: reason)
                            .find_or_create_by!(group_class_place: place)
@@ -56,16 +58,20 @@ module Payments
     end
 
     # HiCoach pays the coach their usual earning now (its hold check failed, not the coach); the
-    # payer still owes, and what they pay later is HiCoach's. Raises Admin::Refused.
+    # payer still owes, and what they pay later is HiCoach's. Raises Admin::Refused. Refused too when the
+    # money has been taken though this still reads as owing (paid_already).
     def self.cover(charge, by:, now:)
       approver!(by)
+      paid = nil
       charge.with_lock do
-        raise Admin::Refused, "That lesson is paid already." if charge.paid?
-        raise Admin::Refused, "HiCoach has covered that lesson already." if charge.covered?
+        next if (paid = paid_already(charge, now))
+        raise Admin::Refused, "HiCoach has covered that #{charge.noun} already." if charge.covered?
 
         charge.update!(covered_at: now, covered_by: by)
         Charge.earn(charge.subject, charge.amount_cents, now: now)
       end
+      raise Admin::Refused, paid if paid
+
       charge
     end
 
@@ -79,17 +85,33 @@ module Payments
 
       lesson = charge.subject
       lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: now).call }
+      paid = nil
       charge.with_lock do
-        raise Admin::Refused, "That lesson is paid already." if charge.paid? || lesson.card_payments.exists?(status: "charged")
+        next if (paid = paid_already(charge, now))
         if to == "coach" && charge.covered?
-          raise Admin::Refused, "HiCoach has paid the coach for this lesson already, so the money is HiCoach's: "                                 "ask the coach to pass it on, then mark it paid to HiCoach."
+          raise Admin::Refused, "HiCoach has paid the coach for this #{charge.noun} already, so the money is HiCoach's: " \
+                                "ask the coach to pass it on, then mark it paid to HiCoach."
         end
 
         charge.update!(paid_at: now, paid_to: to, marked_paid_by: by)
         Charge.earn(lesson, charge.amount_cents, now: now) if to == "hicoach" && !charge.covered?
       end
+      raise Admin::Refused, paid if paid
+
       charge
     end
+
+    # "That lesson is paid already." when it is, nil while it is owed. Called under the charge's lock. Money
+    # the card paid whose mark was never made (rows from before the charge made it itself) is marked paid
+    # here, so it leaves the unpaid list and its payer can book again; the caller refuses once the lock's
+    # transaction has ended, so the mark is kept.
+    def self.paid_already(charge, now)
+      return unless charge.paid? || charge.subject.card_payments.exists?(status: "charged")
+
+      charge.update!(paid_at: now) unless charge.paid?
+      "That #{charge.noun} is paid already."
+    end
+    private_class_method :paid_already
 
     def self.approver!(staff)
       raise Admin::Refused, APPROVERS_ONLY unless StaffMember.approves_payouts?(staff)
