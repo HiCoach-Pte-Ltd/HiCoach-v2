@@ -185,9 +185,12 @@ Smaller, found while building:
   another time for her skipped week, and the bank wants Lisa to approve the card hold, the app's answer
   sends Tom to the approval page for Lisa's card, with no line saying whose card it is
   (`LessonPage#approve_booking_line` is empty for someone who isn't the payer). Not tested yet. Found 12 Dec.
-- Fixed 16 Dec: a note with a NUL character or a list or object as the note, on every page and endpoint that passes
-  a note on (booking, moving, cancelling, the coach's cancelling and group class cancelling), is now read once by
-  `TextParams#text_param` in both base controllers (found 12 Dec).
+- Fixed 16 Dec: NUL characters are taken out of everything a page or the app sends, in the web, API and admin base
+  controllers (`TextParams`), so no name, note or place holding one is a server error. A note sent as a list or an
+  object is no note on booking, moving, cancelling, and the coach's lesson and group class cancelling
+  (`TextParams#text_param`) (found 12 Dec). Still open: other text fields read with `.to_s` save a list or an
+  object as its text, such as a child's name sent as `["a"]` ("[\"a\"] is added."), and the coach's lesson title
+  and notes (found 16 Dec).
 - On the app's screen for moving a lesson, after "That time isn't free any more" the times are read again
   behind a spinner, so on a slow connection the screen doesn't scroll to what was said. Fixed for another
   time for a skipped week, where it was found (the times stay shown while they are read again). A refusal
