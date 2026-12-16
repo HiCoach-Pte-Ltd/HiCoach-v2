@@ -21,18 +21,17 @@
     <%= render "web/home/facts", rows: @approval.rows, notes: [], maps_url: nil %>
 
     <% if @approval.reason.nil? %>
-      <p>There is nothing to approve for this <%= @approval.noun %>.</p>
+      <p><%= @approval.nothing_line %></p>
     <% else %>
+      <%# The sentences are the approval's own (Payments::PageBand), which the app's screen reads too. %>
       <section class="web-box" aria-label="Pay">
         <p class="web-box-lead"><%= @approval.money_line %></p>
         <p class="web-error" id="pay-error" role="alert" hidden></p>
         <div id="pay-form" class="web-card-form" hidden></div>
-        <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= request.path %>"
+        <button type="button" class="web-button" id="pay-start" data-busy="<%= Payments::PageBand::OPENING %>" data-path="<%= request.path %>"
                 data-return="<%= @return_to %>"><%= @approval.button_label %></button>
-        <p class="web-hint">Your card details go straight to Airwallex, the payment company HiCoach uses.
-          HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
-          cards.<% end %></p>
-        <a class="web-keep" href="<%= @return_to %>">Not now</a>
+        <p class="web-hint"><%= @approval.safe_line %></p>
+        <a class="web-keep" href="<%= @return_to %>"><%= Payments::PageBand::NOT_NOW %></a>
       </section>
 
       <script>
@@ -91,7 +90,7 @@
 
           function failed(event) {
             var detail = event && event.detail;
-            say((detail && detail.error && detail.error.message) || "The payment wasn't approved. Try again, or use a different card.");
+            say((detail && detail.error && detail.error.message) || "<%= script_text Copy.refusal("payment_not_approved") %>");
           }
 
           button.addEventListener("click", function () {

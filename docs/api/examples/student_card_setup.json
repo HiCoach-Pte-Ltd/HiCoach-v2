@@ -1,0 +1,15 @@
+{
+  "session": {
+    "kind": "save_card",
+    "environment": "demo",
+    "intent_id": "int_sgpd7k2m9xq4t8",
+    "client_secret": "example-client-secret",
+    "customer_id": "cus_sgpd4n8w2c6r5",
+    "currency": "SGD",
+    "country_code": "SG",
+    "amount_cents": 0,
+    "amount": 0.0,
+    "next_triggered_by": "merchant",
+    "merchant_trigger_reason": "unscheduled"
+  }
+}

@@ -1,20 +1,94 @@
 module Student
-  # The money words on "Your card", hicoach.app/account/card (design/student, Card-owed; spec, "A lesson that is
-  # still unpaid"), so the page works none out. owed: the payer's UnpaidCharges still owing.
+  # "Your card", hicoach.app/account/card and the app's screen (design/student, Card, Card-none and Card-owed;
+  # spec, "Saving a card" and "A lesson that is still unpaid"): the login's own card, what it still owes, and
+  # every sentence, so the page and the app say the same and work none out. A card and what is owed belong to
+  # one login: another parent of the same child sees their own.
   class CardPage
-    def initialize(owed)
-      @owed = owed
+    TITLE = "Your card".freeze
+    # After Pay now took everything that was owed.
+    PAID = "Paid. Thank you.".freeze
+    # The link beside an owed line whose payment the bank wants to approve with the person.
+    APPROVE = "Approve it with your bank".freeze
+    # The add button while Airwallex's card form opens.
+    OPENING = "Opening the card form".freeze
+    # When Airwallex's card form fails without saying why.
+    FORM_FAILED = "That card couldn't be saved. Check the details and try again.".freeze
+    # The app opened in a browser can't show Airwallex's card screen (it is for iPhone and Android only), so
+    # there it says this, with a link to this page on hicoach.app (WEB_PATH).
+    BROWSER = "The app can't open the card form in a browser. Add or change your card on hicoach.app.".freeze
+    WEB_PATH = "account/card".freeze
+
+    # What Pay now did. approve: the lesson or class place whose payment the bank wants to approve with the
+    # person, on its own page; notice: PAID; refusal: the code of the sentence when something still isn't paid.
+    Paid = Data.define(:approve, :notice, :refusal)
+
+    # The card form finished: the card is kept if Airwallex says it passed (Payments::SaveCard), and it pays
+    # what is still owed at once. If Airwallex can't be reached for that just now the card is still saved, and
+    # the page goes on saying what is owed. Sent again, the same card is answered and nothing is paid twice.
+    # Returns the PaymentCard. Raises Requests::Refused (card_not_saved, card_not_singapore) or Payments::Unavailable.
+    def self.save(user, intent_id:, now:)
+      card = Payments::SaveCard.new(user, intent_id: intent_id, now: now).call
+      begin
+        Payments::Unpaid.pay(user, now: now)
+      rescue Payments::Unavailable => e
+        Rails.logger.warn("Card page: #{e.message}")
+      end
+      card
     end
+
+    # Pay now: tries what the login still owes on its saved card (Payments::Unpaid.pay). Sent again, nothing is
+    # owed any more and nothing is tried. Raises Payments::Unavailable; what was paid before that stays paid.
+    def self.pay(user, now:)
+      charges = Payments::Unpaid.pay(user, now: now)
+      waiting = charges.reject(&:paid?).find { _1.subject.card_payments.exists?(status: "needs_action") }
+      return Paid.new(approve: waiting.subject, notice: nil, refusal: nil) if waiting
+      return Paid.new(approve: nil, notice: nil, refusal: "payment_not_taken") unless charges.all?(&:paid?)
+
+      Paid.new(approve: nil, notice: (PAID if charges.any?), refusal: nil)
+    end
+
+    # The login's saved card, expired or not; nil with none.
+    attr_reader :card
+    # The login's UnpaidCharges still owing, oldest first.
+    attr_reader :owed
+
+    def initialize(user, now:)
+      @card = user.payment_cards.active.first
+      @expired = @card&.expired?(Credits.today(now)) || false
+      @owed = UnpaidCharge.owing.where(payer: user).includes(:lesson, group_class_place: :group_class).order(:created_at).to_a
+    end
+
+    def expired? = @expired
+    # A card Pay now can try.
+    def usable? = !@card.nil? && !@expired
+
+    def expiry_line = "Expires #{@card.expiry_label}"
+    def expired_line = ("This card has expired. Add a new one to keep booking lessons." if @expired)
+    def none_line = ("Lessons are paid by card. Add yours once and it is used for every lesson you book." unless @card)
+    def add_button = @card ? "Use a different card" : "Add a card"
 
     # The amber box's heading, as the drawing has it: "S$80 to pay".
     def owed_title = "#{total} to pay"
 
-    def pay_button = "Pay #{total} now"
+    # Only with a card to try.
+    def pay_button = ("Pay #{total} now" if usable?)
+
+    def owed_hint
+      "You can't book another lesson until this is paid. " \
+        "#{usable? ? 'Pay now with your card, or use a different card: it is taken from the card you add.' : 'It is taken from the card you add.'}"
+    end
 
     # "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined."
     def line(charge)
       "#{Copy.money(charge.amount_cents)} for your #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}."
     end
+
+    # Whether the bank wants to approve this one's payment with the person (APPROVE).
+    def approve?(charge) = charge.reason == "needs_approval"
+
+    # The three facts under the button (spec, "Student screens in the phone app"): nothing is taken, unless
+    # something is owed; HiCoach never sees the number; only Singapore cards.
+    def facts_line = "#{'Nothing is taken when you add a card. ' if @owed.empty?}#{Payments::PageBand::SAFE}"
 
     private
 
