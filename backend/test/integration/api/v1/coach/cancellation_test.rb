@@ -30,6 +30,16 @@ class CoachCancellationApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "this_lesson", 1 ], response.parsed_body.values_at("scope", "lessons_count")
   end
 
+  test "a note with a NUL character is kept without it, and a note that isn't text is no note" do
+    post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson", note: "Court\u0000 closed" })
+    assert_response :ok
+    assert_equal "Court closed", response.parsed_body.dig("cancellation", "note")
+
+    post_cancel(:chloe_today, { reason: "other", scope: "this_lesson", note: [ "a" ] })
+    assert_response :ok
+    assert_nil response.parsed_body.dig("cancellation", "note")
+  end
+
   test "POST cancels and answers 200 with the lesson details" do
     post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson", note: "The court is closed" })
     assert_response :ok

@@ -39,7 +39,7 @@ const _kept = {
   'chat', 'card', 'cards', 'home', 'unread', 'messages',
   // The website's own pages (website/public), and other addresses of one
   // word that are not a coach.
-  'get', 'investors', 'roadmap', 'g', 'auth', 'calendar', 'emails',
+  'get', 'investors', 'roadmap', 'g', 'auth', 'calendar', 'emails', 'webhooks',
 };
 
 /// A lesson's, weekly request's or skipped week's id (the server's ids are

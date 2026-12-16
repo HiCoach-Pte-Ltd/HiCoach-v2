@@ -125,96 +125,109 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     // video behind the top half.
     return Scaffold(
       backgroundColor: c.ink,
-      body: Column(
-        children: [
-          Expanded(
-            child: AnnotatedRegion<SystemUiOverlayStyle>(
-              value: lightStatusBar,
-              child: _Hero(),
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space20,
-                HiCoachShape.space24,
-                HiCoachShape.space20,
-                HiCoachShape.space16,
-              ),
+      // At large text the two halves are taller than a small phone: the
+      // whole screen scrolls, and the hero takes what is left otherwise.
+      body: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: box.maxHeight),
+            child: IntrinsicHeight(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: web
-                    ? _webOptions(context, message)
-                    : [
-                        Text(
-                          'Sign in or create an account',
-                          style: HiCoachText.title2.copyWith(color: c.paper),
-                        ),
-                        const SizedBox(height: HiCoachShape.space4),
-                        Text(
-                          'New to HiCoach? Start with Google or Apple.',
-                          style: HiCoachText.label.copyWith(
-                            color: c.greyOnDark,
-                          ),
-                        ),
-                        const SizedBox(height: HiCoachShape.space16),
-                        FilledButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _continueWith(_Provider.google),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: c.paper,
-                            foregroundColor: c.ink,
-                            disabledBackgroundColor: c.ink2,
-                            disabledForegroundColor: c.greyOnDark,
-                          ),
-                          child: const Text('Continue with Google'),
-                        ),
-                        if (_showApple) ...[
-                          const SizedBox(height: HiCoachShape.space12),
-                          OutlinedButton(
-                            onPressed: _busy
-                                ? null
-                                : () => _continueWith(_Provider.apple),
-                            style: OutlinedButton.styleFrom(
-                              backgroundColor: c.ink2,
-                              foregroundColor: c.paper,
-                              disabledForegroundColor: c.greyOnDark,
-                              side: BorderSide(color: c.lineDark),
-                            ),
-                            child: const Text('Continue with Apple'),
-                          ),
-                        ],
-                        if (message != null) ...[
-                          const SizedBox(height: HiCoachShape.space12),
-                          _Message(message),
-                        ],
-                        const SizedBox(height: HiCoachShape.space16),
-                        Text(
-                          'Already use an email and password?',
-                          textAlign: TextAlign.center,
-                          style: HiCoachText.label.copyWith(
-                            color: c.greyOnDark,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _busy
-                              ? null
-                              : () => context.push(Routes.signInEmail),
-                          style: TextButton.styleFrom(
-                            foregroundColor: c.emerald400,
-                          ),
-                          child: const Text('Sign in with email'),
-                        ),
-                        const SizedBox(height: HiCoachShape.space8),
-                        const _Terms(),
-                      ],
+                children: [
+                  Expanded(
+                    child: AnnotatedRegion<SystemUiOverlayStyle>(
+                      value: lightStatusBar,
+                      child: _Hero(),
+                    ),
+                  ),
+                  SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        HiCoachShape.space20,
+                        HiCoachShape.space24,
+                        HiCoachShape.space20,
+                        HiCoachShape.space16,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: web
+                            ? _webOptions(context, message)
+                            : [
+                                Text(
+                                  'Sign in or create an account',
+                                  style: HiCoachText.title2.copyWith(
+                                    color: c.paper,
+                                  ),
+                                ),
+                                const SizedBox(height: HiCoachShape.space4),
+                                Text(
+                                  'New to HiCoach? Start with Google or Apple.',
+                                  style: HiCoachText.label.copyWith(
+                                    color: c.greyOnDark,
+                                  ),
+                                ),
+                                const SizedBox(height: HiCoachShape.space16),
+                                FilledButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _continueWith(_Provider.google),
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: c.paper,
+                                    foregroundColor: c.ink,
+                                    disabledBackgroundColor: c.ink2,
+                                    disabledForegroundColor: c.greyOnDark,
+                                  ),
+                                  child: const Text('Continue with Google'),
+                                ),
+                                if (_showApple) ...[
+                                  const SizedBox(height: HiCoachShape.space12),
+                                  OutlinedButton(
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _continueWith(_Provider.apple),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: c.ink2,
+                                      foregroundColor: c.paper,
+                                      disabledForegroundColor: c.greyOnDark,
+                                      side: BorderSide(color: c.lineDark),
+                                    ),
+                                    child: const Text('Continue with Apple'),
+                                  ),
+                                ],
+                                if (message != null) ...[
+                                  const SizedBox(height: HiCoachShape.space12),
+                                  _Message(message),
+                                ],
+                                const SizedBox(height: HiCoachShape.space16),
+                                Text(
+                                  'Already use an email and password?',
+                                  textAlign: TextAlign.center,
+                                  style: HiCoachText.label.copyWith(
+                                    color: c.greyOnDark,
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => context.push(Routes.signInEmail),
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: c.emerald400,
+                                  ),
+                                  child: const Text('Sign in with email'),
+                                ),
+                                const SizedBox(height: HiCoachShape.space8),
+                                const _Terms(),
+                              ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -299,64 +312,53 @@ class _Hero extends StatelessWidget {
         const HcCourtRally(),
         SafeArea(
           bottom: false,
-          child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    HiCoachShape.space24,
-                    HiCoachShape.space32,
-                    HiCoachShape.space24,
-                    HiCoachShape.space8,
-                  ),
-                  child: IntrinsicHeight(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const HiCoachLockup(reversed: true, wordmarkSize: 26),
-                        // The rally plays in the space between.
-                        const Spacer(),
-                        const SizedBox(height: HiCoachShape.space40),
-                        Semantics(
-                          header: true,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Your lessons.',
-                                style: HiCoachText.displayLarge.copyWith(
-                                  color: c.paper,
-                                ),
-                              ),
-                              Text(
-                                'Your business.',
-                                style: HiCoachText.displayLarge.copyWith(
-                                  color: c.paper,
-                                ),
-                              ),
-                              Text(
-                                'Full control.',
-                                style: HiCoachText.displayLarge.copyWith(
-                                  color: c.emerald400,
-                                ),
-                              ),
-                            ],
-                          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              HiCoachShape.space24,
+              HiCoachShape.space32,
+              HiCoachShape.space24,
+              HiCoachShape.space8,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const HiCoachLockup(reversed: true, wordmarkSize: 26),
+                // The rally plays in the space between.
+                const Spacer(),
+                const SizedBox(height: HiCoachShape.space40),
+                Semantics(
+                  header: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Your lessons.',
+                        style: HiCoachText.displayLarge.copyWith(
+                          color: c.paper,
                         ),
-                        const SizedBox(height: HiCoachShape.space12),
-                        Text(
-                          'Book more lessons, get paid for every one, and '
-                          'grow what you earn.',
-                          style: HiCoachText.bodyText.copyWith(
-                            color: c.greyOnDark,
-                          ),
+                      ),
+                      Text(
+                        'Your business.',
+                        style: HiCoachText.displayLarge.copyWith(
+                          color: c.paper,
                         ),
-                      ],
-                    ),
+                      ),
+                      Text(
+                        'Full control.',
+                        style: HiCoachText.displayLarge.copyWith(
+                          color: c.emerald400,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
+                const SizedBox(height: HiCoachShape.space12),
+                Text(
+                  'Book more lessons, get paid for every one, and '
+                  'grow what you earn.',
+                  style: HiCoachText.bodyText.copyWith(color: c.greyOnDark),
+                ),
+              ],
             ),
           ),
         ),

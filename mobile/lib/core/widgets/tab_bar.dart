@@ -191,12 +191,20 @@ class _Tab extends StatelessWidget {
                 children: [
                   Icon(icon, size: 24, color: color),
                   const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    style: HiCoachText.caption.copyWith(
-                      color: color,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  // Five tabs share 390px, so the label stops growing at 120%
+                  // (as iOS's own tab bar does); the full word is always
+                  // shown and read out.
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.2,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: HiCoachText.caption.copyWith(
+                        color: color,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],

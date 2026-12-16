@@ -36,7 +36,7 @@ class MessagesScreen extends ConsumerWidget {
     } else if (state.hasError && !signedOut) {
       body = ChatListFailed(onRetry: () => ref.invalidate(chatListProvider));
     } else {
-      body = Center(child: CircularProgressIndicator(color: c.emerald500));
+      body = Center(child: CircularProgressIndicator(color: c.emerald700));
     }
 
     return Scaffold(

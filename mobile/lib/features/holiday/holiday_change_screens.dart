@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/widgets/tab_bar.dart' show HcTabBar;
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -491,7 +492,12 @@ List<Widget> _doneLessons(HolidayChange change, HolidayChangeDone done) {
         label: 'Stays cancelled',
         rows: [
           for (final l in change.staying)
-            _DoneRow(kind: _Kind.off, title: l.learnerName, sub: _when(l)),
+            _DoneRow(
+              kind: _Kind.off,
+              title: l.card.learnerName,
+              sub: _when(l.card),
+              action: l.payerId == null ? null : _SendLink(l),
+            ),
         ],
       ),
     if (change.cancelled.isNotEmpty)
@@ -635,11 +641,19 @@ class _DoneGroup extends StatelessWidget {
 enum _Kind { back, off, note, told }
 
 class _DoneRow extends StatelessWidget {
-  const _DoneRow({required this.kind, required this.title, this.sub});
+  const _DoneRow({
+    required this.kind,
+    required this.title,
+    this.sub,
+    this.action,
+  });
 
   final _Kind kind;
   final String title;
   final String? sub;
+
+  /// A button under the row.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -654,7 +668,7 @@ class _DoneRow extends StatelessWidget {
       _Kind.note => (Symbols.event_note_rounded, c.emerald50, c.emerald700),
       _Kind.told => (Symbols.notifications_rounded, c.emerald50, c.emerald700),
     };
-    return HcListRow(
+    final row = HcListRow(
       lead: Container(
         width: 40,
         height: 40,
@@ -667,6 +681,61 @@ class _DoneRow extends StatelessWidget {
       ),
       title: title,
       sub: sub,
+    );
+    final action = this.action;
+    if (action == null) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Container(
+          color: c.paper,
+          padding: const EdgeInsets.fromLTRB(
+            HiCoachShape.space16,
+            0,
+            HiCoachShape.space16,
+            HiCoachShape.space12,
+          ),
+          alignment: Alignment.centerLeft,
+          child: action,
+        ),
+      ],
+    );
+  }
+}
+
+/// "Send Marcus a lesson link" under a lesson that stays cancelled: opens New
+/// lesson for that student (and child), with the lesson's sport and length,
+/// and its time when that is still ahead (spec, "Removing a coach holiday").
+class _SendLink extends ConsumerWidget {
+  const _SendLink(this.lesson);
+
+  final StayingLesson lesson;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final card = lesson.card;
+    final first = card.learnerName.trim().split(' ').first;
+    final startsAt = SgFormat.toSingapore(card.startsAt);
+    final ahead = card.startsAt.isAfter(ref.read(clockProvider)());
+    // The button keeps its own tap and focus for a screen reader; the label
+    // adds the time, for a student with two lessons in the list.
+    return OutlinedButton(
+      onPressed: () => context.push(
+        Routes.lessonLinkFor(
+          lesson.learnerId,
+          lesson.payerId!,
+          tab: HcTabBar.scheduleIndex,
+          sportId: lesson.sportId,
+          minutes: card.duration.inMinutes,
+          date: ahead ? startsAt.toIso8601String().substring(0, 10) : null,
+          start: ahead ? startsAt.hour * 60 + startsAt.minute : null,
+        ),
+      ),
+      child: Text(
+        'Send $first a lesson link',
+        semanticsLabel: 'Send $first a lesson link for ${_when(card)}',
+      ),
     );
   }
 }

@@ -17,7 +17,7 @@ module Web
     # POST /home/weeks/:id {times: [ISO 8601], note}
     def create
       times = ::Student::SkippedWeekPage.times_sent(params[:times])
-      note = ::Student::SkippedWeekPage.note_sent(params[:note])
+      note = text_param(:note)
       result = ::SkippedWeeks::Ask.new(current_user, @week, times: times, note: note, now: Time.current).call
       lesson_path = "/home/lessons/#{result.lesson.id}"
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.

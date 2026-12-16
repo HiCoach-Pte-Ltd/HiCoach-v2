@@ -224,7 +224,7 @@ class _Loaded<T> extends StatelessWidget {
       );
     }
     return Center(
-      child: CircularProgressIndicator(color: context.colors.emerald500),
+      child: CircularProgressIndicator(color: context.colors.emerald700),
     );
   }
 }

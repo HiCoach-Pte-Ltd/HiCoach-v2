@@ -250,7 +250,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space24),
             child: Center(
-              child: CircularProgressIndicator(color: c.emerald500),
+              child: CircularProgressIndicator(color: c.emerald700),
             ),
           )
         else ...[
