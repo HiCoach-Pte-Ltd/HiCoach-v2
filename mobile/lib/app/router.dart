@@ -21,6 +21,7 @@ import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_disagreement_screen.dart';
 import '../features/student_side/student_move_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
+import '../features/student_side/student_package_link_screen.dart';
 import '../features/student_side/student_packages_screen.dart';
 import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
@@ -120,6 +121,10 @@ abstract final class Routes {
   /// A lesson the coach sent, by its link's code. Opened with `push`, as a
   /// lesson's.
   static String studentLink(String code) => '/my/links/$code';
+
+  /// A package the coach sent, by its link's code. Opened with `push`, as a
+  /// lesson's.
+  static String studentPackageLink(String code) => '/my/package-links/$code';
 
   /// A group class the family is in, from its card on Home or Lessons.
   /// Opened with `push`, as a lesson's. [groupClass] is the coach's screen.
@@ -624,6 +629,11 @@ GoRouter buildRouter({
         path: '/my/links/:code',
         builder: (_, state) =>
             StudentLinkScreen(code: state.pathParameters['code']!),
+      ),
+      GoRoute(
+        path: '/my/package-links/:code',
+        builder: (_, state) =>
+            StudentPackageLinkScreen(code: state.pathParameters['code']!),
       ),
       GoRoute(
         path: '/my/classes/:id',

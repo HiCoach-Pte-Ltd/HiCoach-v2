@@ -30,6 +30,8 @@ const _mapped = {
   '/daniel-reyes/custom': '/my/coaches/daniel-reyes/book',
   '/l/K7QM4-XP2RD': '/my/links/K7QM4-XP2RD',
   '/l/k7qm4xp2rd': '/my/links/k7qm4xp2rd',
+  '/p/K7QM4-XP2RD': '/my/package-links/K7QM4-XP2RD',
+  '/p/k7qm4xp2rd': '/my/package-links/k7qm4xp2rd',
   '/home': '/my/home',
   '/lessons': '/my/lessons',
   '/home/history': '/my/lessons?show=history',
@@ -52,10 +54,9 @@ const _mapped = {
   '/explore': '/my/find',
 };
 
-/// Pages the app doesn't show (paying, the card, a package, joining a class,
+/// Pages the app doesn't show (paying, the card, joining a class,
 /// a parent's invitation, the website), and addresses in the wrong shape.
 const _browser = [
-  '/p/K7QM4-XP2RD',
   '/g/K7QM4-XP2RD',
   '/account/card',
   '/account/pay/$_lesson',
@@ -72,6 +73,7 @@ const _browser = [
   '/daniel--reyes',
   '/daniel-reyes/money',
   '/l/K7QM4',
+  '/p/K7QM4',
   '/chat/home',
 ];
 
@@ -150,6 +152,10 @@ ResponseBody _reply(RequestOptions o, List<String> sides) => switch ((
   ('GET', '/api/v1/student/lesson_links/K7QM4-XP2RD') => jsonReply(
     200,
     _example('lesson_link'),
+  ),
+  ('GET', '/api/v1/student/package_links/K7QM4-XP2RD') => jsonReply(
+    200,
+    _example('package_link'),
   ),
   ('GET', '/api/v1/coach/home') => jsonReply(200, readExample('coach_home')),
   ('GET', '/api/v1/coach/requests') => jsonReply(200, {
@@ -259,6 +265,15 @@ void main() {
       expect(find.text("Chloe's serve with Daniel Reyes"), findsWidgets);
     });
 
+    testPhone('a package link opens the package Daniel sent', (t) async {
+      final app = _app();
+      await app.pump(t);
+      await _tapLink(t, app, '/p/K7QM4-XP2RD');
+      expect(_at(app), '/my/package-links/K7QM4-XP2RD');
+      expect(find.text('10 hours of tennis with Daniel Reyes'), findsWidgets);
+      expect(find.text('Pay S\$955'), findsOneWidget);
+    });
+
     testPhone('History opens the Lessons tab on History', (t) async {
       final app = _app();
       await app.pump(t);
@@ -339,8 +354,8 @@ void main() {
       expect(_at(app), Routes.signInEmail);
       await t.enterText(find.byType(TextField).at(0), 'lisa@example.com');
 
-      await _tapLink(t, app, '/p/K7QM4-XP2RD');
-      expect(sharing.opened, [_link('/p/K7QM4-XP2RD')]);
+      await _tapLink(t, app, '/g/K7QM4-XP2RD');
+      expect(sharing.opened, [_link('/g/K7QM4-XP2RD')]);
       expect(_at(app), Routes.signInEmail);
       expect(find.text('lisa@example.com'), findsOneWidget);
     });
@@ -354,6 +369,16 @@ void main() {
       await _signInWithGoogle(t);
       expect(_at(app), '/my/coaches/daniel-reyes/book');
       expect(find.text('Book Daniel Reyes'), findsOneWidget);
+    });
+
+    testPhone('a package link opens the package once signed in', (t) async {
+      final app = _app(signedIn: false);
+      await app.pump(t);
+      await _tapLink(t, app, '/p/K7QM4-XP2RD');
+      expect(find.text('Continue with Google'), findsOneWidget);
+      await _signInWithGoogle(t);
+      expect(_at(app), '/my/package-links/K7QM4-XP2RD');
+      expect(find.text('Pay S\$955'), findsOneWidget);
     });
 
     testPhone('the screen opens once: signing in again later opens Home', (
@@ -379,8 +404,8 @@ void main() {
       final sharing = FakeSharing();
       final app = _app(signedIn: false, sharing: sharing);
       await app.pump(t);
-      await _tapLink(t, app, '/p/K7QM4-XP2RD');
-      expect(sharing.opened, [_link('/p/K7QM4-XP2RD')]);
+      await _tapLink(t, app, '/g/K7QM4-XP2RD');
+      expect(sharing.opened, [_link('/g/K7QM4-XP2RD')]);
       await _signInWithGoogle(t);
       expect(_at(app), Routes.studentHome);
     });
@@ -503,16 +528,17 @@ void main() {
       }
     });
 
-    test(
-      'takes every page the app shows, but the lesson link and the chat',
-      () {
-        for (final path in _mapped.keys) {
-          final kept = path.startsWith('/l/') || path.startsWith('/chat/');
-          expect(filter(path), !kept, reason: path);
-        }
-        expect(filter('/mary-jane-tan/custom'), isTrue);
-      },
-    );
+    test('takes every page the app shows, but the lesson and package links and '
+        'the chat', () {
+      for (final path in _mapped.keys) {
+        final kept =
+            path.startsWith('/l/') ||
+            path.startsWith('/p/') ||
+            path.startsWith('/chat/');
+        expect(filter(path), !kept, reason: path);
+      }
+      expect(filter('/mary-jane-tan/custom'), isTrue);
+    });
   });
 
   testPhone('on the coach side a student page opens Home, not the browser', (
