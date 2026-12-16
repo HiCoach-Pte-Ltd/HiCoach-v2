@@ -60,6 +60,31 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  # The job's run and another one overlap: the other charges the class at the moment this one goes to
+  # charge its first place, which is after this one read that the place wasn't charged yet.
+  test "two runs charging one class at once take each place's money once, and nobody is recorded as owing" do
+    group_class = make_class
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      ended = t("2026-12-16 09:00")
+      settle = -> { GroupClasses::Settle.new(GroupClass.find(group_class.id), now: ended).call }
+      real = Payments::ClassCharge.method(:new)
+      other = settle
+      other_first = lambda do |*args, **options|
+        other, running = nil, other
+        running&.call
+        real.call(*args, **options)
+      end
+      travel_to(ended) { Payments::ClassCharge.stub(:new, other_first) { settle.call } }
+
+      assert_equal [ 6000, 6000 ], fake.captured.map(&:last)
+      assert_equal 2, earned(group_class).count
+      assert_empty UnpaidCharge.where(group_class_place: group_class.places)
+      assert_empty told(:marcus, "class_unpaid") + told(:priya, "class_unpaid")
+    end
+  end
+
   test "the coach's money is pending for 48 hours after the class, and counts for each student" do
     group_class = make_class
     %i[marcus priya].each { give_card(users(_1)) }
