@@ -67,7 +67,7 @@ const _request = {
 /// default). [reply] answers first.
 TestApp _app({
   Map<String, dynamic>? lesson,
-  ResponseBody? Function(RequestOptions)? reply,
+  FutureOr<ResponseBody>? Function(RequestOptions)? reply,
 }) => TestApp(
   token: 'tok',
   reply: (o) =>
@@ -749,6 +749,43 @@ void main() {
       expect(app.requestsTo('GET', '$_lessonPath/move'), hasLength(2));
       expect(find.text('Move Sat 19 Dec, 11:00 am'), findsOneWidget);
     });
+
+    testPhone(
+      'on a slow re-read after "no longer free", the times stay and the '
+      'refusal is in view',
+      (t) async {
+        var gone = false;
+        await _openLesson(
+          t,
+          _app(
+            reply: (o) {
+              if (o.path != '$_lessonPath/move') return null;
+              if (o.method == 'POST') {
+                gone = true;
+                return errorReply(422, 'slot_not_offered');
+              }
+              if (!gone) return null;
+              return Future.delayed(
+                const Duration(seconds: 1),
+                () => jsonReply(200, _example('move')),
+              );
+            },
+          ),
+        );
+        await _tap(t, find.text('Move lesson'));
+        await _tap(t, find.text('9:00 am'));
+        await _tap(t, find.text('Ask Daniel'));
+        final said = find.text('test message for slot_not_offered');
+        expect(said.hitTestable(), findsOneWidget);
+        // The times are still there while they are read again.
+        expect(find.text('9:00 am'), findsOneWidget);
+        expect(find.bySemanticsLabel('Loading'), findsNothing);
+        await t.pump(const Duration(seconds: 1));
+        await t.pumpAndSettle();
+        expect(said.hitTestable(), findsOneWidget);
+      },
+      height: 844,
+    );
 
     testPhone('waits, then says when it could not load, with a retry', (
       t,

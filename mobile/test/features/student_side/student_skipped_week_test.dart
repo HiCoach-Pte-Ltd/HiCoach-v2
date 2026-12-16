@@ -562,4 +562,51 @@ void main() {
     await _tap(t, _ask);
     expect(_posts(app), hasLength(1));
   });
+
+  group('A long refusal above the button at 200% text leaves the times:', () {
+    for (final size in const [Size(390, 844), Size(320, 640)]) {
+      testPhone('${size.width.toInt()}x${size.height.toInt()}', size: size, (
+        t,
+      ) async {
+        t.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        const long =
+            "Daniel can't take lessons right now, so nothing was asked. "
+            'Message Daniel to find a time, or try again later today. ' // x3
+            "Daniel can't take lessons right now, so nothing was asked. "
+            'Message Daniel to find a time, or try again later today.';
+        await _open(
+          t,
+          _app(
+            reply: (o) => o.method == 'POST' && o.path == _week
+                ? jsonReply(409, {
+                    'error': {'code': 'coach_off', 'message': long},
+                  })
+                : null,
+          ),
+        );
+        final time = _time('Sun 13 Dec, 9:00 am');
+        await t.scrollUntilVisible(
+          time,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await _tap(t, time);
+        await _tap(t, _ask);
+        expect(t.takeException(), isNull);
+        expect(find.text(long), findsOneWidget);
+        // The times keep a third of the screen to scroll in.
+        expect(
+          t.getSize(find.byType(ListView).first).height,
+          greaterThan(size.height / 3),
+        );
+        await t.scrollUntilVisible(
+          _time('Mon 14 Dec, 7:00 am'),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(_time('Mon 14 Dec, 7:00 am').hitTestable(), findsOneWidget);
+      });
+    }
+  });
 }

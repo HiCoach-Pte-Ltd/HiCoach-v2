@@ -54,10 +54,6 @@ class _StudentDisagreementScreenState
   /// Any other failure, above the button, where what was typed stays.
   String? _refusal;
 
-  /// The server's sentence once nothing more can be sent (also a second
-  /// send after one whose answer was lost).
-  String? _closed;
-
   final _textKey = GlobalKey();
   final _filesKey = GlobalKey();
 
@@ -111,12 +107,17 @@ class _StudentDisagreementScreenState
       }
       final code = e is ApiError ? e.code : '';
       final message = refusalMessage(e);
-      final closed = code == 'cant_disagree' || code == 'cant_add_files';
+      // Nothing more can be sent, also a second send after one whose answer
+      // was lost: the lesson shows how it stands.
+      if (code == _cantSend ||
+          code == 'cant_add_files' ||
+          await _sentAlready(e, put, body)) {
+        if (mounted) showReportedLesson(context, ref, widget.id, message);
+        return;
+      }
       setState(() {
         _sending = false;
-        if (closed) {
-          _closed = message;
-        } else if (code == 'disagree_text') {
+        if (code == 'disagree_text') {
           _textError = message;
         } else if (_aboutFiles.contains(code)) {
           _filesError = message;
@@ -124,9 +125,31 @@ class _StudentDisagreementScreenState
           _refusal = message;
         }
       });
-      if (closed) return refreshReportedLesson(ref, widget.id);
       if (code == 'disagree_text') _show(_textKey);
       if (_aboutFiles.contains(code)) _show(_filesKey);
+    }
+  }
+
+  /// Adding files again after an answer was lost: the API says
+  /// `media_missing` for files it already has, as it does for one that never
+  /// arrived, so the screen is read again to see whether they are there.
+  Future<bool> _sentAlready(
+    Object e,
+    bool put,
+    Map<String, dynamic> body,
+  ) async {
+    if (!put || e is! ApiError || e.code != 'media_missing') return false;
+    try {
+      final screen = await ref.refresh(
+        disagreementScreenProvider(widget.id).future,
+      );
+      final sent = {
+        for (final m in screen.disagreement?.messages ?? const [])
+          for (final f in m.files) f.id,
+      };
+      return (body['file_ids'] as List).every(sent.contains);
+    } on Object {
+      return false;
     }
   }
 
@@ -152,7 +175,6 @@ class _StudentDisagreementScreenState
     return StudentReportPage<DisagreementScreen>(
       state: ref.watch(provider),
       closedCode: _cantSend,
-      closed: _closed,
       sending: _sending,
       refusal: _refusal,
       onBack: _leave,
