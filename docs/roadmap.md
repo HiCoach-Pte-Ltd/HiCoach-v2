@@ -106,6 +106,11 @@ Smaller, found while building:
 - The admin panel's top bar runs off the side of a phone-width screen (390px) on every admin page: the page
   becomes 1154px wide and the links past the edge are light on light. Staff use a computer, so it waits, but the
   bar should wrap or become a menu. Found 14 Dec (slice 11, piece 5b).
+- When Lisa has booked Chloe into a weekly class, gives up one week, and Tom adds Chloe back for that week, Tom
+  becomes the payer of the weekly membership and of every later week Lisa booked (`GroupClasses::TakePlaces`, on
+  hicoach.app and in the app alike). Lisa's hold is let go and Tom's taken, so nothing is held twice, but Lisa is
+  not told and her page still reads "Your place is booked". This is a money rule, so it waits on Joshua (see
+  "Questions for Joshua"). Found 16 Dec (the review of joining a class in the app).
 - Fixed 14 Dec: the daily job that reads coaches' trip-start positions again (slice 11, piece 1) read them in
   no set order, so one of its tests passed or failed by chance and failed on `main` after piece 2's merge.
   It now reads the place that has waited longest first, which is also the right order when Google stops a
@@ -493,6 +498,7 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - Is a new chat message emailed? The spec says two things, both Decided. Under Chat (8 Dec 2026): "Push and email come with notifications (slice 8)". Under Notifications, "Channels" (9 Dec 2026): email is only for password changes, the urgent reminders and price rises, and "no other reminder or notice is emailed". Slice 8's plan builds push only for chat messages, as the later decision says. If chat messages should be emailed too, that is a piece of its own.
 - Are the review page's words right (slice 11, piece 4)? "Rate Daniel", "Your rating", "A few words, if you like", "You can rate Daniel once a lesson with Daniel has been taught.", and the coach's "Lisa rated you 5 stars." They are in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
 - Which of the coach screens' 25 design findings should be fixed? (docs/reviews/2026-12-16-coach-screens-design-audit.md)
+- When Tom adds Chloe back for one week of a weekly class Lisa booked, should only that week be his (Lisa keeps paying the rest, as "the parent who booked a lesson still pays for it" says), or should the whole class move to Tom as it does today? Recommended: only that week. Nothing waits on it.
 
 ### Decisions made for Joshua
 
