@@ -31,6 +31,7 @@ module Lessons
       Notification.where(user_id: @user.id).delete_all
       CreditBatch.where(payer_id: @user.id).delete_all
       lessons.delete_all
+      RecurringSeries.where(payer_id: @user.id).delete_all
       @pair.delete
       @sport.delete if @sport.previously_new_record?
       @learner.delete
@@ -38,20 +39,20 @@ module Lessons
       travel_back
     end
 
-    def params(starts_at)
+    def params(starts_at, repeats: false)
       ActionController::Parameters.new(student: { learner_id: @learner.id, payer_id: @user.id }, starts_at: starts_at,
-                                       duration_minutes: 60, repeats: false, place_chosen_by: "coach",
+                                       duration_minutes: 60, repeats: repeats, place_chosen_by: "coach",
                                        location_name: "Kallang", court_booker: "student")
     end
 
     # Both wait for Mei's lock, then go through one after the other.
-    def at_once(*starts)
+    def at_once(*starts, repeats: false)
       go = gate
       holder = hold_lock_of(mei, go)
       results = Queue.new
       threads = starts.map do |starts_at|
         on_its_own_connection do
-          results << BookConfirmed.new(mei, params(starts_at), now: Time.current).call.id
+          results << BookConfirmed.new(mei, params(starts_at, repeats: repeats), now: Time.current).call.id
         rescue ::Requests::Refused => e
           results << e.code
         end
@@ -77,6 +78,26 @@ module Lessons
       lesson = Lesson.where(payer_id: @user.id).sole
       assert_equal [ lesson.id ], results - [ "confirm_credit" ]
       assert_equal [ 60, 60 ], [ lesson.reserved_credit_minutes, CreditUse.where(status: "reserved", lesson_id: lesson.id).sum(:minutes) ]
+    end
+
+    test "the same weekly lesson sent twice at once is booked once: one weekly lesson, its weeks made once, the credit reserved once" do
+      first, second = at_once("2026-12-21T15:00:00+08:00", "2026-12-21T15:00:00+08:00", repeats: true)
+
+      assert_equal first, second
+      series = RecurringSeries.where(payer_id: @user.id).sole
+      weeks = series.lessons.order(:starts_at)
+      assert_equal [ "active", weeks.map(&:starts_at).uniq.size, first ], [ series.status, weeks.size, weeks.first.id ]
+      assert_equal [ 60, 0 ], weeks.pluck(:reserved_credit_minutes).uniq
+      assert_equal 60, CreditUse.where(lesson_id: series.lessons.select(:id), status: "reserved").sum(:minutes)
+      assert_equal 1, Notification.where(user_id: @user.id, kind: "lesson_booked_by_coach").count
+    end
+
+    test "a weekly lesson and one lesson at once at the same time: one is booked, the other finds the time taken" do
+      CreditBatch.where(payer_id: @user.id).update_all(minutes: 300)
+      results = at_once("2026-12-21T15:00:00+08:00", "2026-12-28T15:00:00+08:00", repeats: true)
+
+      assert_equal 1, RecurringSeries.where(payer_id: @user.id, status: "active").count
+      assert_equal 1, results.count { %w[time_taken held_by_series].include?(_1) }
     end
   end
 end

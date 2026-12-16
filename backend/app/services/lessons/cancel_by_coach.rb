@@ -60,9 +60,13 @@ module Lessons
       raise ::Requests::Refused.new("invalid_reason", Copy.refusal(message))
     end
 
+    # Whether "this and all future lessons" can be asked from this lesson: a lesson of a running
+    # series, but not a week sent as a lesson link nobody accepted, which is only taken back.
+    def self.all_later?(lesson) = lesson.recurring_series&.status == "active" && !withdraw?(lesson)
+
     # Checks the scope and that the lesson can be cancelled now; refuses otherwise.
     def self.check!(lesson, scope:, now:)
-      unless SCOPES.include?(scope) && (scope == "this_lesson" || lesson.recurring_series&.status == "active")
+      unless SCOPES.include?(scope) && (scope == "this_lesson" || all_later?(lesson))
         raise ::Requests::Refused.new("invalid_scope", Copy.refusal("cancel_scope"))
       end
       return if CANCELLABLE_STATUSES.include?(lesson.status) && lesson.starts_at > now

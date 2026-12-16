@@ -110,4 +110,69 @@ class CoachConfirmedLessonsApiTest < ActionDispatch::IntegrationTest
     at_sample_time { get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:other_coach) }
     assert_response :not_found
   end
+
+  # A weekly lesson (spec, "Weekly lessons too").
+  def lisas_weekly = RecurringSeries.where.not(coach_confirmed_at: nil)
+
+  test "a weekly lesson is booked the same way, and sent twice it is one weekly lesson" do
+    at_sample_time do
+      get "/api/v1/coach/lesson_links/check", headers: auth(:daniel),
+          params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: true, student: body[:student] }
+    end
+    assert_equal [ true, "Book this weekly lesson as confirmed?", 4 ],
+                 response.parsed_body["confirm"].then { [ _1["allowed"], _1["question"], _1["lines"].size ] }
+
+    book(repeats: true)
+    assert_response :created
+    series = lisas_weekly.sole
+    first = series.lessons.order(:starts_at).first
+    assert_equal({ "lesson_id" => first.id,
+                   "notice" => "Chloe's weekly lesson, Wednesdays at 8:00 am from Wed 16 Dec, is booked. " \
+                               "Lisa has been told and can cancel free until Tue 15 Dec, 8:00 am." }, response.parsed_body)
+    assert_equal [ "active", 4, [ 60, 60, 0, 0 ] ], [ series.status, series.lessons.count, series.lessons.order(:starts_at).pluck(:reserved_credit_minutes) ]
+
+    answer = response.parsed_body
+    book(repeats: true)
+    assert_response :ok
+    assert_equal answer, response.parsed_body
+    assert_equal [ 1, 4, 120 ], [ lisas_weekly.count, Lesson.where(recurring_series: series).count, CreditUse.where(lesson: series.lessons).sum(:minutes) ]
+  end
+
+  test "a week sent as a lesson link is the payer's to open and accept: the other parent, a stranger and the coach get no way in" do
+    book(repeats: true)
+    third = lisas_weekly.sole.lessons.find_by!(starts_at: t("2026-12-30 08:00"))
+    with_payments do
+      travel_to(t("2026-12-24 09:05")) { CardHoldsJob.perform_now }
+      code = LessonLink.find_by!(lesson: third).display_code
+      tom = User.create!(email: "tom@example.sg", name: "Tom Lee", password: "correct-horse", roles: [ "parent" ])
+      GuardianLink.create!(parent: tom, learner: learners(:chloe))
+
+      travel_to(t("2026-12-24 10:00")) do
+        get "/api/v1/student/lesson_links/#{code}", headers: auth(:lisa)
+        assert_response :ok
+        assert_includes response.body, "Wed 30 Dec"
+
+        # Accepting needs a card; sent twice it still books nothing.
+        2.times do
+          post "/api/v1/student/lesson_links/#{code}/accept", headers: auth(:lisa), as: :json
+          assert_equal [ 409, "card_needed" ], [ response.status, error_code ]
+        end
+        post "/api/v1/sessions", params: { email: tom.email, password: "correct-horse" }, as: :json
+        as_tom = bearer(response.parsed_body.fetch("token"))
+        [ as_tom, auth(:other_coach), auth(:daniel) ].each do |other|
+          post "/api/v1/student/lesson_links/#{code}/accept", headers: other, as: :json
+          assert_includes 400..499, response.status
+        end
+        assert_equal "waiting_for_student", third.reload.status
+
+        give_card(lisa)
+        2.times do
+          post "/api/v1/student/lesson_links/#{code}/accept", headers: auth(:lisa), as: :json
+          assert_response :ok
+        end
+        assert_equal [ "confirmed", [ [ "held", 8000 ] ] ], [ third.reload.status, third.card_payments.pluck(:status, :amount_cents) ]
+        assert_equal 1, Notification.where(kind: "link_confirmed", lesson: third).count
+      end
+    end
+  end
 end

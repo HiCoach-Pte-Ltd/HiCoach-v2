@@ -12,6 +12,8 @@
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
 #   told once (lesson_needs_approval). The one lesson left alone is one whose payer was
 #   never set up to pay by card: it was booked before payments were turned on.
+# - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
+#   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).
 # - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and
 #   is left alone here, with none of what follows a failed hold: it was cancelled when the account
 #   was switched off, and one that wasn't is cancelled the same way within a minute
@@ -79,11 +81,13 @@ class CardHoldsJob < ApplicationJob
     due = Lesson.where(status: "confirmed").where.not(payer_id: nil)
                 .where(starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days))
                 .where.not(id: CardPayment.where(status: "held").for_lessons.select(:lesson_id))
-    due.includes(:payer).find_each do |lesson|
-      next unless Payments::PlaceHold.due?(lesson, now) && lesson.payer.airwallex_customer_id
+    due.includes(:payer, :recurring_series).find_each do |lesson|
+      next unless Payments::PlaceHold.due?(lesson, now)
       # Got past the switching off: SwitchedOff.sweep cancels it as every lesson of that account was,
       # not as a failed hold.
       next if Identity::Access.refused_now?(lesson.payer)
+      next Series::WeekAsLink.new(lesson, now: now).call if Series::WeekAsLink.for?(lesson)
+      next unless lesson.payer.airwallex_customer_id
 
       lost = LostHold.payment_for(lesson)
       payment = try_hold(lesson, now, lost)

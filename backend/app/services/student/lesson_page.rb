@@ -119,14 +119,16 @@ module Student
       end
     end
 
-    # A lesson the coach booked as confirmed (Lessons::BookConfirmed), while it is still free to
-    # cancel: who booked it, how it is paid and until when.
+    # A lesson the coach booked as confirmed (Lessons::BookConfirmed), or a week of a weekly lesson
+    # booked that way, while it is still free to cancel: who booked it, how it is paid when credit pays
+    # for all of it (the payment lines say what the card pays), and until when.
     def booked_by_coach_line
       free_until = @lesson.cancellation_window_closes_at
-      return unless @lesson.created_via == Lessons::BookConfirmed::VIA && booked? && @now <= free_until
+      return unless @lesson.free_cancel_until && booked? && @now <= free_until
 
-      "#{coach_first_name} booked this lesson, paid with #{@user.id == @lesson.payer_id ? 'your' : "#{Copy.first_name(@lesson.payer.name)}'s"} credit. " \
-        "Free to cancel until #{Copy.day_time(free_until)}."
+      whose = @user.id == @lesson.payer_id ? "your" : "#{Copy.first_name(@lesson.payer.name)}'s"
+      paid = ", paid with #{whose} credit" if @lesson.reserved_credit_minutes >= @lesson.duration_minutes
+      "#{coach_first_name} booked this #{'weekly ' if @lesson.recurring_series_id}lesson#{paid}. Free to cancel until #{Copy.day_time(free_until)}."
     end
 
     # The coach's request to move the lesson, waiting for this login's answer; or nil.

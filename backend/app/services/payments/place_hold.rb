@@ -23,6 +23,9 @@ module Payments
 
     def self.deadline(lesson) = [ lesson.starts_at - DEADLINE_BEFORE, lesson.cancellation_window_closes_at ].min
 
+    # The saved card a hold goes on, or nil for someone who has none (or was never set up to pay by card).
+    def self.card_for(payer) = (payer.payment_cards.active.first if payer&.airwallex_customer_id)
+
     # payer: whose card; the lesson's payer unless a lesson link is being confirmed by a new student.
     def initialize(lesson, now:, payer: lesson.payer)
       @lesson = lesson
@@ -70,8 +73,8 @@ module Payments
     def name = "lesson"
 
     def start
-      card = @payer&.payment_cards&.active&.first
-      return nil unless card && @payer.airwallex_customer_id
+      card = self.class.card_for(@payer)
+      return nil unless card
 
       CardPayment.create!(payer: @payer, payment_card: card, status: "starting", **what_for)
     rescue ActiveRecord::RecordNotUnique

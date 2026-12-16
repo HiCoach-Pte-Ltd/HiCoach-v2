@@ -79,7 +79,6 @@ module Copy
     "link_court" => "Choose who books the court.",
     # Booking a lesson as confirmed (Lessons::BookConfirmed)
     "confirm_student" => "Only one of your students can be booked as confirmed. Send a new student a lesson link.",
-    "confirm_weekly" => "A weekly lesson can't be booked as confirmed. Send it as a lesson link.",
     "confirm_place" => "Enter the place to book this lesson as confirmed, or send it as a lesson link.",
     "confirm_distance" => "A lesson with a distance charge can't be booked as confirmed, because the distance charge is paid by card. " \
                           "Send it as a lesson link.",

@@ -597,6 +597,90 @@ void main() {
         expect(find.text('test message for confirm_credit'), findsOneWidget);
         expect(find.text(offerJson['heading']! as String), findsOneWidget);
       });
+
+      testPhone('a weekly lesson is offered in the words the check sends for '
+          'it, and booked as weekly', (t) async {
+        const weekly = {
+          'allowed': true,
+          'button': 'Book as confirmed',
+          'line':
+              'Has Lisa already agreed to this weekly lesson? Book it as '
+              "confirmed and Lisa doesn't need to accept. The lessons are "
+              "paid with Lisa's tennis credit, 5 h now, then by Lisa's saved "
+              'card.',
+          'question': 'Book this weekly lesson as confirmed?',
+          'lines': [
+            "Only do this if Lisa has agreed to it. Lisa isn't asked to "
+                'accept.',
+            "The lessons are paid with Lisa's tennis credit, 5 h now. No "
+                'card is charged while the credit lasts.',
+            "Once the credit runs out, each lesson is paid by Lisa's saved "
+                'card. If Lisa has no saved card, that lesson goes to Lisa as '
+                'a lesson link to accept and pay, and you are told.',
+            'Lisa is told now and can cancel free for 24 hours. After that, '
+                'your usual cancellation rules apply.',
+          ],
+          'heading': 'Send a lesson or book it as confirmed',
+          'price_note':
+              'If you send it, Lisa sees the price before confirming. If you '
+              'book it as confirmed, the lessons are paid with Lisa\'s tennis '
+              "credit, 5 h now, then by Lisa's saved card.",
+        };
+        const weeklyNotice =
+            "Chloe's weekly lesson, Sundays at 9:00 am from Sun 13 Dec, is "
+            'booked. Lisa has been told and can cancel free until Sun 13 '
+            'Dec, 8:45 am.';
+        final app = await open(
+          t,
+          linksApp(
+            reply: (o) {
+              if (o.method == 'POST') {
+                return o.path == '/api/v1/coach/lessons'
+                    ? jsonReply(201, {
+                        'lesson_id': lessonId,
+                        'notice': weeklyNotice,
+                      })
+                    : null;
+              }
+              if (!o.path.endsWith('/check')) return null;
+              final asked = o.queryParameters.containsKey('student[payer_id]');
+              final repeats = o.queryParameters['repeats'] == 'true';
+              return jsonReply(200, {
+                ...checkJson(),
+                'confirm': asked ? (repeats ? weekly : offerJson) : null,
+              });
+            },
+          ),
+          Routes.lessonLink,
+        );
+        await tapText(t, 'Lisa Moh');
+        expect(find.text(offerJson['line']! as String), findsOneWidget);
+
+        // Turning Repeats on asks again, and the weekly words take over.
+        await t.ensureVisible(find.text('Repeats'));
+        await t.tap(find.text('Repeats'));
+        await t.pumpAndSettle();
+        expect(find.text(weekly['line']! as String), findsOneWidget);
+        expect(find.text(offerJson['line']! as String), findsNothing);
+        expect(find.text(weekly['price_note']! as String), findsOneWidget);
+
+        await typeIn(t, 'Place', 'Condo court');
+        await tapText(t, 'Book as confirmed');
+        expect(
+          find.text('Book this weekly lesson as confirmed?'),
+          findsOneWidget,
+        );
+        for (final line in weekly['lines']! as List<String>) {
+          expect(find.text(line), findsOneWidget);
+        }
+        await t.tap(find.widgetWithText(FilledButton, 'Book as confirmed'));
+        await t.pumpAndSettle();
+        final sent = sentBody(app, 'POST', '/api/v1/coach/lessons');
+        expect(sent['repeats'], isTrue);
+        expect(sent['student'], {'learner_id': 'l1', 'payer_id': 'p1'});
+        expect(app.requestsTo('POST', '/api/v1/coach/lesson_links'), isEmpty);
+        expect(find.text(weeklyNotice), findsOneWidget);
+      });
     });
 
     testPhone('a new student, place left to them', (t) async {

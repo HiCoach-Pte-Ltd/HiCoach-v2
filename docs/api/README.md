@@ -1293,13 +1293,18 @@ Errors: the form's own (`422 link_time`, `link_length`, `link_sport`, `link_rate
 | Code | When |
 | --- | --- |
 | `confirm_student` | A new student: there is no account and no credit yet |
-| `confirm_weekly` | `repeats` is true. A weekly lesson booked as confirmed is not built yet |
 | `confirm_place` | The place is left to the student |
 | `confirm_distance` | The place has a distance charge, which the card always pays |
 | `confirm_notice` | It starts less than 24 hours from now |
 | `confirm_away` | The student is away that day (a student holiday) |
 | `confirm_unavailable` | The one who pays has a booking stop, or a lesson that isn't paid for yet. The sentence doesn't say which |
-| `confirm_credit` | The credit doesn't cover the whole lesson |
+| `confirm_credit` | The credit doesn't cover the whole lesson (a weekly lesson: its first lesson) |
+
+A weekly lesson (`repeats` true; spec, "Weekly lessons too") is booked the same way, since 16 Dec 2026. The credit must cover its first lesson. The weekly lesson is active at once (`recurring_series.coach_confirmed_at` says it was booked this way), holds its weekly time, and its lessons are made 4 weeks ahead as for any weekly lesson (`Requests::AcceptSeries`): a later week that is taken is skipped, and it stops before one of the coach's weekly classes. The weekly time is checked as a weekly lesson link's is, so `409 held_by_class` can come back too. Each week reserves credit as far as the credit goes, the soonest first, and credit that comes later (a package that renews) goes to the weeks already made. A week the credit doesn't cover is paid by the payer's saved card under the usual hold rules (held 6 days before, charged at the end; a declined card cancels that week). With no saved card, that week is sent to the payer as a lesson link when its hold is due (`Series::WeekAsLink`): the lesson becomes `waiting_for_student` with a link of its own, the payer finds it under "Waiting for you" with the link's reminders and needs a card to accept it, the coach is told (`week_sent_as_link`), and the weekly lesson goes on. A week nobody accepts closes at its end with nothing charged. Every lesson made at booking is free to cancel for the same 24 hours.
+
+For a weekly lesson `lesson_id` is the first lesson's, and `notice` reads "Chloe's weekly lesson, Wednesdays at 8:00 am from Wed 16 Dec, is booked. Lisa has been told and can cancel free until Tue 15 Dec, 8:00 am." Sent again, it answers `200` with the same first lesson and books nothing new. The check's `confirm` has the weekly words: `question` "Book this weekly lesson as confirmed?", and four `lines`, one of which says what happens once the credit runs out.
+
+Cancelling a weekly lesson's later weeks (`all_later`) closes a week that waits as a lesson link as a link, never with a charge, and the coach can't ask for `all_later` from such a week (`422 invalid_scope`): it is only taken back.
 
 ### POST /api/v1/coach/lesson_links
 
@@ -1687,7 +1692,8 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `lesson_cancelled_account_off` | The coach and the payer, whichever account is not switched off | HiCoach cancelled a lesson, or ended a weekly lesson, because an account was switched off (spec, "Accounts that are switched off"). Nothing is charged. One for a lesson on its own (`lesson_id` set) and one for a weekly lesson (`recurring_series_id` set), with `starts_at` (the first lesson cancelled, or the weekly lesson's first time when none was made yet), `weekly`, `learner_name`, `coach_name` and `lessons`, `[{"starts_at", "ends_at"}]` for every lesson cancelled. The words for it are "HiCoach cancelled this lesson. Nothing is charged.": never whose account was switched off. In the app only: no email |
 | `lesson_changed_by_hicoach` | The coach and the payer | HiCoach's staff changed an upcoming lesson's day and time, length or place, after both sides agreed: `scope` (`this_lesson` or `all_later`), `lessons` (how many were changed), `skipped_dates` (weeks of a weekly lesson the new time couldn't have, usual dates), `starts_at`, `ends_at` and `location_name` now, and `was_starts_at`, `was_ends_at` and `was_location_name` before. The staff's reason isn't sent |
 | `credit_extended` | The payer | HiCoach's staff extended a batch of their credit's expiry, with `coach_name`, `sport_name`, `minutes_left`, `expires_on` and `previous_expires_on`: "HiCoach extended your tennis credit with Daniel Reyes to Sun 28 Feb." |
-| `lesson_booked_by_coach` | The payer | The coach booked a lesson as confirmed, paid with the payer's credit, with `starts_at`, `ends_at` and `free_until` (when free cancelling ends) |
+| `lesson_booked_by_coach` | The payer | The coach booked a lesson as confirmed, paid with the payer's credit, with `starts_at`, `ends_at` and `free_until` (when free cancelling ends). For a weekly lesson booked this way it is told once, on the first lesson, with the series |
+| `week_sent_as_link` | The coach | A week of a weekly lesson the coach booked as confirmed went to the payer as a lesson link, because the credit doesn't cover it and they have no saved card, with `starts_at`, `ends_at`, `learner_name` and `payer_name` |
 | `link_confirmed` | The coach | The student confirmed a lesson link, with `starts_at`, `learner_name` and `payer_name` (the series for a series link) |
 | `lesson_hold_failed` | The payer and the coach | The hold on the payer's card for a lesson was declined, or still wasn't placed 24 hours before the lesson (or when its free cancellation ended, if earlier), so the lesson was cancelled, with `starts_at`, `ends_at`, `learner_name`, `payer_name` and `series_ended` (true when it was the series' third failed hold, which ends the series) |
 | `lesson_hold_lost` | The payer and the coach | A lesson lost its hold after its deadline and couldn't be held again, once for each hold lost, with `starts_at`, `ends_at`, `amount_cents`, `coach_name` and `learner_name` |
