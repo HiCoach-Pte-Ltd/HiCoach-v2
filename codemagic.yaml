@@ -191,7 +191,7 @@ workflows:
         # instead of failing the build, because Codemagic keeps no artifacts of
         # a failed build. Never merge this to main.
         script: |
-          mkdir -p "$CM_BUILD_DIR/build-logs"
+          mkdir -p "$CM_BUILD_DIR/mobile/build-logs"
           flutter build ipa --release \
             --build-number="$BUILD_NUMBER" \
             --dart-define=API_BASE_URL="$API_BASE_URL" \
@@ -207,16 +207,16 @@ workflows:
             --obfuscate \
             --split-debug-info=build/debug-info/ios \
             --export-options-plist=/Users/builder/export_options.plist \
-            > "$CM_BUILD_DIR/build-logs/ios.log" 2>&1 || echo "IPA build failed; see build-logs/ios.log"
-          tail -200 "$CM_BUILD_DIR/build-logs/ios.log"
+            > "$CM_BUILD_DIR/mobile/build-logs/ios.log" 2>&1 || echo "IPA build failed; see build-logs/ios.log"
+          tail -200 "$CM_BUILD_DIR/mobile/build-logs/ios.log"
 
     # ---------------------------------------------------------------------------
     # Files kept with each build in Codemagic (paths are from the repo root)
     # ---------------------------------------------------------------------------
     artifacts:
-      - mobile/build/app/outputs/bundle/release/*.aab   # Android upload file
-      - mobile/build/ios/ipa/*.ipa                      # iOS upload file
-      - mobile/build/debug-info/**                      # symbols for crash reports
+      - build/app/outputs/bundle/release/*.aab   # Android upload file
+      - build/ios/ipa/*.ipa                      # iOS upload file
+      - build/debug-info/**                      # symbols for crash reports
       - /tmp/xcodebuild_logs/*.log                      # iOS build logs, for debugging
       - build-logs/*.log
 
