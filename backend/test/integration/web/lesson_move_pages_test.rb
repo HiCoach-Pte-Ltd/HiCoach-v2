@@ -75,6 +75,21 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a note with a NUL character is kept without it, and a note that isn't text is no note" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{page}/move", params: { times: [ "2026-12-13T09:00:00+08:00" ], note: "School\u0000 concert" }
+      assert_redirected_to page
+      assert_equal "School concert", RescheduleRequest.find_by!(lesson: lesson).student_note_for_coach
+    end
+    RescheduleRequest.where(lesson: lesson).destroy_all
+    at_sample_time do
+      post "#{page}/move", params: { times: [ "2026-12-13T09:00:00+08:00" ], note: { "a" => "b" } }
+      assert_redirected_to page
+      assert_nil RescheduleRequest.find_by!(lesson: lesson).student_note_for_coach
+    end
+  end
+
   test "sending the request: Daniel has it, and the lesson's page shows it with Take back request" do
     at_sample_time do
       sign_in_as_lisa

@@ -377,7 +377,7 @@ class _Switches extends ConsumerWidget {
                 vertical: HiCoachShape.space24,
               ),
               child: Center(
-                child: CircularProgressIndicator(color: c.emerald500),
+                child: CircularProgressIndicator(color: c.emerald700),
               ),
             ),
         ],

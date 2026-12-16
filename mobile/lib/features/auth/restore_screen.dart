@@ -39,7 +39,7 @@ class RestoreScreen extends ConsumerWidget {
                     child: const Text('Try again'),
                   ),
                 ] else
-                  CircularProgressIndicator(color: c.emerald500),
+                  CircularProgressIndicator(color: c.emerald700),
               ],
             ),
           ),

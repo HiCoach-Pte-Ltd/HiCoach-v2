@@ -90,7 +90,7 @@ class _HoldingScreenState extends ConsumerState<HoldingScreen> {
                 ),
               const SizedBox(height: HiCoachShape.space32),
               if (_working)
-                Center(child: CircularProgressIndicator(color: c.emerald500))
+                Center(child: CircularProgressIndicator(color: c.emerald700))
               else if (failure != null) ...[
                 FilledButton(
                   onPressed: _become,

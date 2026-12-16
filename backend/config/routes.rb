@@ -107,8 +107,28 @@ Rails.application.routes.draw do
             delete :block, action: :unblock
           end
         end
+        # "Your packages", and turning a package's auto-renew off and on (Api::V1::Student::PackagesController).
+        resources :packages, only: :index, format: false do
+          member do
+            post :auto_renew_off, action: :off
+            post :auto_renew_on, action: :on
+          end
+        end
         # The Account tab, and "Your children" as on hicoach.app/account/children (Api::V1::Student::ChildrenController).
         resource :account, only: :show, format: false
+        # "Your card" as on hicoach.app/account/card (Api::V1::Student::CardsController): the screen, what
+        # Airwallex's card screen needs to start, saving the card it checked, and paying what is owed.
+        resource :card, only: %i[show create], format: false do
+          post :setup
+          post :pay
+        end
+        # Approving a payment with the bank, as on hicoach.app/account/pay/<lesson> and /account/pay/class/<place>
+        # (Api::V1::Student::PaymentsController).
+        scope "payments/:kind/:id", controller: "payments", constraints: { kind: /lessons|class_places/ } do
+          get "", action: :show, format: false
+          post "setup", action: :setup, format: false
+          post "", action: :create, format: false
+        end
         resources :children, only: %i[index create update destroy], format: false do
           member do
             post :parent_link

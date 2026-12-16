@@ -367,7 +367,7 @@ class _LoadingOrRetry extends StatelessWidget {
     if (error == null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space24),
-        child: Center(child: CircularProgressIndicator(color: c.emerald500)),
+        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
       );
     }
     return Column(

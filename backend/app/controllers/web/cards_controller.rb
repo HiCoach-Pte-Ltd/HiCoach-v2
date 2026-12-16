@@ -24,10 +24,7 @@ module Web
     # GET /account/card?return_to=/l/CODE
     def show
       @return_to = safe_return_path(params[:return_to])
-      @card = current_user&.payment_cards&.active&.first
-      @expired = @card&.expired?(Time.current.in_time_zone("Asia/Singapore").to_date)
-      @owed = current_user ? UnpaidCharge.owing.where(payer: current_user).includes(:lesson, group_class_place: :group_class).order(:created_at).to_a : []
-      @page = Student::CardPage.new(@owed)
+      @page = Student::CardPage.new(current_user, now: Time.current) if current_user
     end
 
     # POST /account/card/setup: what Airwallex's card form needs to start.
@@ -39,8 +36,7 @@ module Web
 
     # POST /account/card {intent_id}: the card form finished; check with Airwallex and keep the card.
     def create
-      card = Payments::SaveCard.new(current_user, intent_id: params[:intent_id], now: Time.current).call
-      pay_what_is_owed
+      card = Student::CardPage.save(current_user, intent_id: params[:intent_id], now: Time.current)
       render json: { card: card.label }
     rescue Requests::Refused => e
       render json: { error: e.message }, status: :unprocessable_entity
@@ -51,16 +47,12 @@ module Web
     # POST /account/card/pay {return_to}: tries the lessons that aren't paid yet on the saved card.
     def pay
       back = card_page_path(return_to: safe_return_path(params[:return_to]))
-      charges = Payments::Unpaid.pay(current_user, now: Time.current)
+      paid = Student::CardPage.pay(current_user, now: Time.current)
       # The bank wants to approve the payment with the student: that happens on its own page.
-      waiting = charges.reject(&:paid?).find { _1.subject.card_payments.exists?(status: "needs_action") }
-      return redirect_to(approval_path(waiting.subject, return_to: "/account/card")) if waiting
+      return redirect_to(approval_path(paid.approve, return_to: "/account/card")) if paid.approve
 
-      if charges.all?(&:paid?)
-        flash[:card_paid] = "Paid. Thank you." if charges.any?
-      else
-        flash[:card_error] = Copy.refusal("payment_not_taken")
-      end
+      flash[:card_paid] = paid.notice if paid.notice
+      flash[:card_error] = Copy.refusal(paid.refusal) if paid.refusal
       redirect_to back
     rescue Payments::Unavailable => e
       Rails.logger.warn("Card page: #{e.message}")
@@ -69,14 +61,6 @@ module Web
     end
 
     private
-
-    # A new card pays what is still owed at once. If Airwallex can't be reached just now the card
-    # is still saved, and the page goes on saying what is owed.
-    def pay_what_is_owed
-      Payments::Unpaid.pay(current_user, now: Time.current)
-    rescue Payments::Unavailable => e
-      Rails.logger.warn("Card page: #{e.message}")
-    end
 
     def unavailable(error)
       Rails.logger.warn("Card page: #{error.message}")

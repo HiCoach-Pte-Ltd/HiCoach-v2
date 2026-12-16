@@ -130,8 +130,27 @@ class LessonLinkController extends AsyncNotifier<LessonLinkPage> {
   /// Declines it and gives the API's notice. Sent twice, the API answers as
   /// the first time. Home and Lessons are read again. Throws the API's
   /// refusal; the link stays as it was.
-  Future<String> decline() async {
-    final json = await ref.read(apiClientProvider).post('$_path/decline');
+  Future<String> decline() => _answer('decline');
+
+  /// Accepts it with what `accept` asked for ([body]) and gives the API's
+  /// notice; the link then reads as booked, or as taken when the time went
+  /// meanwhile. As [decline] otherwise.
+  Future<String> accept(Map<String, Object> body) => _answer('accept', body);
+
+  /// Saves the place picked from the suggestions with the coach's distance
+  /// charge; the link reads again with its new price.
+  Future<void> place(String ticket, String session) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$_path/place', body: {'ticket': ticket, 'session': session});
+    final page = LessonLinkPage.fromJson(jsonMap(json, 'lesson_link'));
+    if (ref.mounted) state = AsyncData(page);
+  }
+
+  Future<String> _answer(String action, [Map<String, Object>? body]) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$_path/$action', body: body);
     final notice = jsonString(json, 'notice');
     final page = LessonLinkPage.fromJson(jsonMap(json, 'lesson_link'));
     if (!ref.mounted) return notice;

@@ -65,4 +65,24 @@ void main() {
     expect(find.bySemanticsLabel('Fri 18 Dec, day off'), findsOneWidget);
     handle.dispose();
   });
+
+  testWidgets('a strip of one day is read as that day, not twice', (t) async {
+    final handle = t.ensureSemantics();
+    await t.pumpWidget(
+      wrap(
+        HcDayStrip(
+          label: 'Sat 9 Jan',
+          days: const [
+            HcDayStripDay(name: 'Sat', date: '9', label: 'Sat 9 Jan'),
+          ],
+          selectedIndex: null,
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    await t.pump();
+    final node = t.getSemantics(find.bySemanticsLabel(RegExp('Sat 9 Jan')));
+    expect(node.label, 'Sat 9 Jan');
+    handle.dispose();
+  });
 }

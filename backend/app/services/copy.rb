@@ -180,6 +180,7 @@ module Copy
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_not_singapore" => "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.",
     "card_unavailable" => "Cards can't be added right now. Try again in a minute.",
+    "cards_off" => "Cards can't be added here yet.",
     "card_hold_unavailable" => "Your card couldn't be checked right now. Try again in a minute.",
     "card_declined" => "Your card was declined, so the lesson isn't booked. Change your card and confirm again.",
     "card_needs_approval" => "Your bank wants to approve this payment with you. Approve it, then confirm again.",
@@ -219,6 +220,8 @@ module Copy
     "package_link_closed" => "This package can't be bought through this link any more.",
     "package_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card before you buy a package.",
     "package_card_needed" => "Add a card before you buy.",
+    "renew_card_needed" => "Add a card to turn it on.",
+    "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_needs_approval" => "Your bank wants to approve this payment with you."
   }.freeze

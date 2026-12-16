@@ -191,6 +191,20 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(value="2026-12-13T09:00:00+08:00")
   end
 
+  test "a note or place with a NUL character is kept without it, and a note that isn't text is no note" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id,
+                                     location_name: "Condo\u0000 court", note: "Serve\u0000 practice" }
+      lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+      assert_equal [ "Serve practice", "Condo court" ], [ lesson.student_note_for_coach, lesson.location_name ]
+      lesson.destroy!
+
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id, note: [ "a" ] }
+      assert_nil Lesson.find_by!(payer: lisa, status: "waiting_for_coach").student_note_for_coach
+    end
+  end
+
   test "Lisa asks for one lesson for Chloe and lands on its page" do
     at_sample_time do
       sign_in_as_lisa

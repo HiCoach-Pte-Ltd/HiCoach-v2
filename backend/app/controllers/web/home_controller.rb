@@ -61,7 +61,7 @@ module Web
     def cancel_lesson
       return unless (lesson = find_lesson)
 
-      lessons = ::Lessons::CancelByStudent.new(current_user, lesson, scope: params[:scope], note: params[:note], now: Time.current).call
+      lessons = ::Lessons::CancelByStudent.new(current_user, lesson, scope: params[:scope], note: text_param(:note), now: Time.current).call
       flash[:notice] = ::Student::CancelPage.done_notice(lessons, Copy.first_name(lesson.coach_profile.user.name))
       redirect_to lesson_path(lesson)
     rescue Requests::Refused => e

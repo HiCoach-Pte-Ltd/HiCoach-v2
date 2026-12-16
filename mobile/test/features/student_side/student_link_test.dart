@@ -4,14 +4,16 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:hi_coach/features/student_side/student_page.dart'
-    show answerOnTheWebsite;
+    show answerOnTheWebsite, openOnTheWebsite;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
-import '../links/links_test.dart' show FakeSharing;
+import '../links/links_test.dart' show FakeSharing, tapText, typeIn;
+import '../places/place_field_test.dart' show pause, placesReply;
 
 // A lesson the coach sent (piece A7), on the API's example answer
 // (docs/api/examples/student_lesson_link.json): Daniel sent Lisa a lesson for
@@ -22,7 +24,6 @@ const _path = '/api/v1/student/lesson_links/$_code';
 const _homePath = '/api/v1/student/home';
 const _lessonsPath = '/api/v1/student/lessons';
 const _notice = 'You declined this lesson. Nothing is charged.';
-const _webUrl = 'https://hicoach.app/l/K7QM4-XP2RD';
 
 Map<String, dynamic> _example(String name) =>
     readExample('student_$name')! as Map<String, dynamic>;
@@ -42,8 +43,76 @@ Map<String, dynamic> _closed(String title, List<String> lines) => _link({
   'notes': <Object>[],
   'payment_line': null,
   'buttons': {'accept': null, 'decline': null, 'message': 'Message Daniel'},
+  'accept': null,
   'decline': null,
 });
+
+const _accepted = 'Daniel has been told. See you on Wed 16 Dec, 8:00 am.';
+const _cardLine = 'Lessons are paid by card. Nothing is taken when you add it.';
+const _cardUrl =
+    'https://hicoach.app/account/card?return_to=%2Fl%2FK7QM4-XP2RD';
+const _approveLine =
+    'Your bank wants to approve this payment with you. Approve it, then '
+    'confirm again.';
+const _approveUrl =
+    'https://hicoach.app/account/pay/l1?return_to=%2Fl%2FK7QM4-XP2RD';
+const _distanceHint =
+    'Daniel adds a distance charge for a place 5 km or more away. You\'ll '
+    'see the price before you accept.';
+
+/// `accept` when nothing more is asked, as in the example.
+Map<String, dynamic> get _acceptNone =>
+    _example('lesson_link')['accept'] as Map<String, dynamic>;
+
+/// A link to a new child, with the place left to Lisa: typed, or with
+/// [search] picked from Google's suggestions ([picked] once one is, at
+/// [price]).
+Map<String, dynamic> _asking({
+  bool search = false,
+  bool picked = false,
+  String price = 'S\$80',
+}) => _link({
+  'rows': [
+    {'label': 'Price', 'value': price, 'maps_url': null},
+  ],
+  'accept': {
+    ..._acceptNone,
+    'name': {
+      'label': "Your child's name",
+      'hint': 'So Daniel knows who the lesson is for.',
+      'value': null,
+      'max_length': 80,
+    },
+    'birth_year': {
+      'label': "Your child's birth year",
+      'years': [2016, 2017, 2018],
+    },
+    'place': {
+      'label': 'Where would you like the lesson?',
+      'search': search,
+      'hint': picked ? null : _distanceHint,
+      'picked': picked
+          ? {
+              'name': 'Kallang Tennis Centre',
+              'address': '52 Stadium Rd, Singapore',
+            }
+          : null,
+      'type_hint': 'For example, Condo court, East Coast',
+      'detail_label': 'Court or meeting point (optional)',
+      'detail_max_length': 60,
+      'place_path': '$_path/place',
+    },
+  },
+});
+
+/// What Accept sent.
+Map<String, dynamic> _sent(TestApp app) =>
+    (app.requestsTo('POST', '$_path/accept').single.data
+        as Map<String, dynamic>?) ??
+    {};
+
+Map<String, dynamic> get _booked =>
+    _closed('Your lesson is booked', [_accepted]);
 
 Map<String, dynamic> get _declined => _closed('You declined this lesson', [
   'Nothing is charged. If another time suits you better, message Daniel.',
@@ -171,21 +240,353 @@ void main() {
     expect(find.text(line), findsOneWidget);
   });
 
-  testPhone('Accept opens the link on hicoach.app, Message the app\'s chat', (
-    t,
-  ) async {
+  testPhone('Message opens the app\'s chat', (t) async {
     final sharing = FakeSharing();
     final app = await _open(t, _app(sharing: sharing));
-    await t.tap(_accept);
-    await t.pumpAndSettle();
-    expect(sharing.opened, [Uri.parse(_webUrl)]);
-    expect(_at(app), Routes.studentLink(_code));
     await t.tap(find.text('Message Daniel'));
     await t.pumpAndSettle();
-    expect(sharing.opened, hasLength(1));
+    expect(sharing.opened, isEmpty);
     expect(_at(app), Routes.studentChat('daniel-reyes'));
-    // Nothing was sent from the app.
-    expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+  });
+
+  group('accepting', () {
+    testPhone('with nothing asked, Accept sends once, says the notice and '
+        'shows the lesson booked', (t) async {
+      final gate = Completer<void>();
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_path/accept'
+              ? jsonReply(200, {'notice': _accepted, 'lesson_link': _booked})
+              : null,
+        ),
+      );
+      app.adapter.hold = gate.future;
+      await t.tap(_accept);
+      await t.pump();
+      // On its way: a second tap sends nothing, and Decline waits too.
+      await t.tap(_accept, warnIfMissed: false);
+      await t.pump();
+      expect(t.widget<FilledButton>(_accept).onPressed, isNull);
+      expect(t.widget<OutlinedButton>(_decline).onPressed, isNull);
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+
+      expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
+      expect(_sent(app), isEmpty);
+      expect(find.text(_accepted), findsWidgets);
+      expect(find.text('Your lesson is booked'), findsOneWidget);
+      expect(find.text('Accept this lesson?'), findsNothing);
+      expect(_at(app), Routes.studentLink(_code));
+    });
+
+    testPhone('asks for a new child and a typed place, and sends them', (
+      t,
+    ) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _path) => jsonReply(200, _asking()),
+            ('POST', '$_path/accept') => jsonReply(200, {
+              'notice': _accepted,
+              'lesson_link': _booked,
+            }),
+            _ => null,
+          },
+        ),
+      );
+      for (final text in [
+        "Your child's name",
+        'So Daniel knows who the lesson is for.',
+        "Your child's birth year",
+        'Where would you like the lesson?',
+        'For example, Condo court, East Coast',
+        'Court or meeting point (optional)',
+      ]) {
+        expect(find.text(text), findsOneWidget, reason: text);
+      }
+      await typeIn(t, "Your child's name", 'Chloe');
+      await tapText(t, 'Choose a year');
+      await t.tap(find.text('2016').last);
+      await t.pumpAndSettle();
+      await typeIn(t, 'Where would you like the lesson?', 'Condo court');
+      await typeIn(t, 'Court or meeting point (optional)', 'Court 2');
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(_sent(app), {
+        'learner_name': 'Chloe',
+        'birth_year': 2016,
+        'location_name': 'Condo court',
+        'location_detail': 'Court 2',
+      });
+      expect(find.text('Your lesson is booked'), findsOneWidget);
+    });
+
+    testPhone('a place is picked from the search, and the price read again', (
+      t,
+    ) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) =>
+              placesReply(o) ??
+              switch ((o.method, o.path)) {
+                ('GET', _path) => jsonReply(200, _asking(search: true)),
+                ('POST', '$_path/place') => jsonReply(200, {
+                  'lesson_link': _asking(
+                    search: true,
+                    picked: true,
+                    price: 'S\$100',
+                  ),
+                }),
+                ('POST', '$_path/accept') => jsonReply(200, {
+                  'notice': _accepted,
+                  'lesson_link': _booked,
+                }),
+                _ => null,
+              },
+        ),
+      );
+      expect(find.text(_distanceHint), findsOneWidget);
+      await typeIn(t, 'Where would you like the lesson?', 'kall');
+      await pause(t);
+      await tapText(t, 'Kallang Tennis Centre');
+      final picked =
+          app.requestsTo('POST', '$_path/place').single.data
+              as Map<String, dynamic>;
+      expect(picked['ticket'], isNotEmpty);
+      expect(picked['session'], isNotEmpty);
+      expect(find.text('S\$100'), findsOneWidget);
+      expect(find.text(_distanceHint), findsNothing);
+      await typeIn(t, "Your child's name", 'Chloe');
+      await tapText(t, 'Choose a year');
+      await t.tap(find.text('2016').last);
+      await t.pumpAndSettle();
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      // The picked place is on the link already; nothing typed is sent.
+      expect(_sent(app), {'learner_name': 'Chloe', 'birth_year': 2016});
+    });
+
+    testPhone('blocked: the line, and its button opens hicoach.app', (t) async {
+      final sharing = FakeSharing();
+      final app = await _open(
+        t,
+        _app(
+          sharing: sharing,
+          reply: (o) => o.path == _path
+              ? jsonReply(
+                  200,
+                  _link({
+                    'accept': {
+                      ..._acceptNone,
+                      'blocked': {
+                        'line': _cardLine,
+                        'button': 'Add a card',
+                        'web_url': _cardUrl,
+                      },
+                    },
+                  }),
+                )
+              : null,
+        ),
+      );
+      expect(find.text(_cardLine), findsOneWidget);
+      expect(_accept, findsNothing);
+      expect(_decline, findsOneWidget);
+      await t.tap(find.widgetWithText(FilledButton, 'Add a card'));
+      await t.pumpAndSettle();
+      expect(sharing.opened, [Uri.parse(_cardUrl)]);
+      expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+    });
+
+    testPhone('blocked with no way to fix it here: the line and Decline', (
+      t,
+    ) async {
+      const line = 'Your account is stopped.';
+      await _open(
+        t,
+        _app(
+          reply: (o) => o.path == _path
+              ? jsonReply(
+                  200,
+                  _link({
+                    'accept': {
+                      ..._acceptNone,
+                      'blocked': {
+                        'line': line,
+                        'button': null,
+                        'web_url': null,
+                      },
+                    },
+                  }),
+                )
+              : null,
+        ),
+      );
+      expect(find.text(line), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
+      expect(_decline, findsOneWidget);
+    });
+
+    testPhone('a refusal with a hicoach.app page says it, with a button to '
+        'the page', (t) async {
+      final sharing = FakeSharing();
+      final app = await _open(
+        t,
+        _app(
+          sharing: sharing,
+          reply: (o) => o.method == 'POST' && o.path == '$_path/accept'
+              ? jsonReply(409, {
+                  'error': {
+                    'code': 'card_needs_approval',
+                    'message': _approveLine,
+                    'web_url': _approveUrl,
+                  },
+                })
+              : null,
+        ),
+      );
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(find.text(_approveLine), findsOneWidget);
+      // The question stays, to accept again once approved.
+      expect(find.text('Accept this lesson?'), findsOneWidget);
+      expect(app.requestsTo('GET', _path), hasLength(1));
+      await t.tap(find.widgetWithText(FilledButton, openOnTheWebsite));
+      await t.pumpAndSettle();
+      expect(sharing.opened, [Uri.parse(_approveUrl)]);
+    });
+
+    testPhone('a refusal of what was typed says the server\'s sentence and '
+        'keeps it', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _path) => jsonReply(200, _asking()),
+            ('POST', '$_path/accept') => errorReply(422, 'child_birth_year'),
+            _ => null,
+          },
+        ),
+      );
+      await typeIn(t, "Your child's name", 'Chloe');
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(find.text('test message for child_birth_year'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Chloe'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, openOnTheWebsite), findsNothing);
+      expect(t.widget<FilledButton>(_accept).onPressed, isNotNull);
+      expect(app.requestsTo('GET', _path), hasLength(1));
+    });
+
+    testPhone('a link closed meanwhile says so, and how it stands now', (
+      t,
+    ) async {
+      var refused = false;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('POST', '$_path/accept') => () {
+              refused = true;
+              return errorReply(409, 'link_closed');
+            }(),
+            ('GET', _path) when refused => jsonReply(
+              200,
+              _closed('Daniel cancelled this lesson', [
+                "Ask Daniel for a new link if you'd like another lesson.",
+              ]),
+            ),
+            _ => null,
+          },
+        ),
+      );
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(find.text('test message for link_closed'), findsOneWidget);
+      expect(app.requestsTo('GET', _path), hasLength(2));
+      expect(find.text('Daniel cancelled this lesson'), findsOneWidget);
+      expect(_accept, findsNothing);
+    });
+
+    testPhone('a weekly lesson is accepted as a whole', (t) async {
+      const notice =
+          'Daniel has been told. Your lessons are every Tuesdays at '
+          '6:00 pm, from Tue 22 Dec.';
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _path) => jsonReply(
+              200,
+              _link({
+                'weekly': true,
+                'when': 'Tuesdays at 6:00 pm, from Tue 22 Dec',
+                'question': 'Accept this weekly lesson?',
+              }),
+            ),
+            ('POST', '$_path/accept') => jsonReply(200, {
+              'notice': notice,
+              'lesson_link': _closed('Your lessons are booked', [notice]),
+            }),
+            _ => null,
+          },
+        ),
+      );
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
+      expect(find.text(notice), findsWidgets);
+      expect(find.text('Accept this weekly lesson?'), findsNothing);
+    });
+
+    testPhone('the question, the inputs and Accept are named', (t) async {
+      final handle = t.ensureSemantics();
+      await _open(
+        t,
+        _app(
+          reply: (o) =>
+              o.path == _path ? jsonReply(200, _asking(search: true)) : null,
+        ),
+      );
+      for (final label in [
+        "Your child's name",
+        'Where would you like the lesson?',
+        'Court or meeting point (optional)',
+      ]) {
+        expect(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(HcTextField),
+          ),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+      expect(
+        t.getSemantics(find.text('Accept this lesson?')),
+        matchesSemantics(label: 'Accept this lesson?', isHeader: true),
+      );
+      expect(
+        t.getSemantics(_accept),
+        matchesSemantics(
+          label: 'Accept',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      handle.dispose();
+    });
   });
 
   testPhone('Decline asks first, and "Keep it" changes nothing', (t) async {
@@ -485,4 +886,32 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('what Accept asks for fits a 390px phone at 2x text', (t) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await _open(
+      t,
+      _app(
+        reply: (o) =>
+            placesReply(o) ??
+            (o.path == _path ? jsonReply(200, _asking(search: true)) : null),
+      ),
+    );
+    expect(t.takeException(), isNull);
+    await typeIn(t, 'Where would you like the lesson?', 'kall');
+    await pause(t);
+    expect(find.text('Kallang Tennis Centre'), findsOneWidget);
+    await tapText(t, 'Choose a year');
+    expect(t.takeException(), isNull);
+    await t.tap(find.text('2016').last);
+    await t.pumpAndSettle();
+    await t.ensureVisible(_accept);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(t.getRect(_accept).right, lessThanOrEqualTo(390));
+  });
 }
