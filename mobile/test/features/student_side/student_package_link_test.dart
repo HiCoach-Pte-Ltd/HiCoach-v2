@@ -511,6 +511,9 @@ void main() {
       ),
     );
     expect(t.getSize(_box).height, greaterThanOrEqualTo(48));
+    for (final tap in [_pay, find.widgetWithText(TextButton, 'Change')]) {
+      expect(t.getSize(tap).height, greaterThanOrEqualTo(44));
+    }
     handle.dispose();
   });
 
