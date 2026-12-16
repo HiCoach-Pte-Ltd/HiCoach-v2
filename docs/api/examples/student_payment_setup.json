@@ -1,0 +1,14 @@
+{
+  "session": {
+    "kind": "payment",
+    "environment": "demo",
+    "intent_id": "int_sgpd9v3b7yh2k6",
+    "client_secret": "example-client-secret",
+    "customer_id": "cus_sgpd4n8w2c6r5",
+    "currency": "SGD",
+    "country_code": "SG",
+    "amount_cents": 8000,
+    "amount": 80.0,
+    "auto_capture": false
+  }
+}
