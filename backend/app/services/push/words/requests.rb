@@ -28,7 +28,7 @@ module Push
         if series
           return [ "#{whose.upcase_first} weekly lesson is booked",
                    "#{coach_first} booked #{whose} weekly lesson, #{Prices::Lines.series_when(series)} from #{Copy.day(@lesson.starts_at)}. " \
-                   "It is paid with your credit, then by your saved card once the credit runs out. #{free}", "/my/lessons/#{@lesson.id}" ]
+                   "It is paid with your credit, and by card once the credit runs out. #{free}", "/my/lessons/#{@lesson.id}" ]
         end
         [ "#{whose.upcase_first} lesson is booked",
           "#{coach_first} booked #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}, paid with your credit. #{free}",

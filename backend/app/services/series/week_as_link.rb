@@ -10,10 +10,15 @@ module Series
   # reminders (Reminders::Waiting), holds no time, needs a card to accept (LessonLinks::Confirm) and
   # closes at the lesson's end (LessonLinks::Expire). Credit it had reserved for part of it stays
   # reserved until it is accepted or closes (Credits::Settle). The weekly lesson goes on.
+  #
+  # Not a week whose hold was placed and then lost close to the lesson: there the coach chooses
+  # whether to teach it (Payments::AskCoach), as for any lesson. A week sent before, accepted and
+  # then left with no hold and no card goes out again through the link it had.
   class WeekAsLink
     # Whether the lesson is such a week, for a payer with no saved card to hold.
     def self.for?(lesson)
-      lesson.recurring_series&.coach_confirmed_at.present? && Payments::PlaceHold.card_for(lesson.payer).nil?
+      lesson.recurring_series&.coach_confirmed_at.present? && Payments::PlaceHold.card_for(lesson.payer).nil? &&
+        LostHold.payment_for(lesson).nil?
     end
 
     def initialize(lesson, now:)
@@ -30,8 +35,8 @@ module Series
 
         @lesson.update!(status: "waiting_for_student")
         Reschedules::LapseWaiting.for_lesson(@lesson, now: @now)
-        link = LessonLink.create!(coach_profile: @coach, lesson: @lesson, place_chosen_by: "coach",
-                                  for_child: @lesson.learner.user_id != @lesson.payer_id)
+        link = @lesson.lesson_link || LessonLink.create!(coach_profile: @coach, lesson: @lesson, place_chosen_by: "coach",
+                                                         for_child: @lesson.learner.user_id != @lesson.payer_id)
         Notify.record(user: @coach.user, kind: "week_sent_as_link", lesson: @lesson, series: @lesson.recurring_series,
                       data: { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
                               learner_name: @lesson.learner.name, payer_name: @lesson.payer.name })

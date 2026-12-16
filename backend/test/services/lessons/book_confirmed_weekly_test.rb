@@ -285,6 +285,33 @@ module Lessons
       end
     end
 
+    test "a week accepted and then left with no hold and no card goes out again through the same link; one whose hold is lost close to the lesson is the coach's to decide" do
+      credit(60)
+      book
+      second = week("2026-12-23")
+      with_payments do
+        run_jobs("2026-12-17 09:05", CardHoldsJob)
+        card = give_card(lisa)
+        at = t("2026-12-18 10:00")
+        travel_to(at) { LessonLinks::Confirm.new(LessonLink.find_by!(lesson: second), lisa, now: at).call }
+
+        # Sat 19 Dec: the card is taken off and the hold let go, well before the lesson's deadline.
+        card.update!(status: "disabled")
+        travel_to(t("2026-12-19 10:00")) { Payments::ReleaseHold.new(second.card_payments.sole, now: Time.current).call }
+        run_jobs("2026-12-19 10:05", CardHoldsJob)
+        assert_equal [ "waiting_for_student", 1, 2 ], [ second.reload.status, LessonLink.where(lesson: second).count, Notification.where(kind: "week_sent_as_link").count ]
+
+        # Accepted again with a new card, which then loses its hold 2 hours before the lesson.
+        new_card = give_card(lisa)
+        travel_to(t("2026-12-20 10:00")) { LessonLinks::Confirm.new(second.lesson_link, lisa, now: Time.current).call }
+        new_card.update!(status: "disabled")
+        travel_to(t("2026-12-23 06:00")) { Payments::ReleaseHold.new(second.card_payments.where(status: "held").sole, now: Time.current).call }
+        run_jobs("2026-12-23 06:05", CardHoldsJob)
+        assert_equal [ "confirmed", 2 ], [ second.reload.status, Notification.where(kind: "week_sent_as_link").count ]
+        assert LostHold.exists?(lesson: second)
+      end
+    end
+
     test "a week's link nobody accepts closes at the lesson's end with nothing charged, and the next week goes out too" do
       credit(90)
       book
@@ -330,7 +357,7 @@ module Lessons
       message = Push::Words.new(notice).message
       assert_equal [ "Chloe's weekly lesson is booked",
                      "Daniel booked Chloe's weekly lesson, Wednesdays at 8:00 am from Wed 16 Dec. It is paid with your credit, " \
-                     "then by your saved card once the credit runs out. Free to cancel until Tue 15 Dec, 8:00 am.",
+                     "and by card once the credit runs out. Free to cancel until Tue 15 Dec, 8:00 am.",
                      "/my/lessons/#{first.id}" ], [ message.title, message.body, message.address ]
       assert_equal "Chloe's weekly lesson, Wednesdays at 8:00 am from Wed 16 Dec, is booked. Lisa has been told and can cancel free until Tue 15 Dec, 8:00 am.",
                    BookConfirmed.booked_line(first)
