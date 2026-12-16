@@ -1,0 +1,156 @@
+require "test_helper"
+
+# "Your packages" in the app: hicoach.app/home's credit and package lines for each coach, and turning a package's
+# auto-renew off and on through Packages::AutoRenew, as the home page does. Sat 12 Dec 2026, 8:45 am: Lisa Moh buys
+# Daniel's 10 hours of tennis for S$955 (on a site with payments off she gets the credit without paying). Tom Lee is
+# Chloe's father; Marcus Tan is from another family.
+class StudentPackagesApiTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
+  PACKAGES = "/api/v1/student/packages".freeze
+
+  def lisa = users(:lisa)
+  def daniel = coach_profiles(:daniel)
+  def body = response.parsed_body
+  def error = body["error"].values_at("code", "message", "web_url")
+  def off_path = "#{PACKAGES}/#{@purchase.id}/auto_renew_off"
+  def on_path = "#{PACKAGES}/#{@purchase.id}/auto_renew_on"
+  def lisa_headers = @lisa_headers ||= auth(:lisa)
+  def packages = body.dig("screen", "coaches", 0, "packages") || body.dig("coaches", 0, "packages")
+
+  def auth(name)
+    users(name).update!(password: "correct-horse") if users(name).encrypted_password.blank?
+    super
+  end
+
+  setup do
+    travel_to t("2026-12-12 08:45")
+    @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    @purchase = buy
+  end
+
+  def buy(auto_renew: true)
+    Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), lisa, now: Time.current, auto_renew: auto_renew).call
+  end
+
+  test "Lisa sees her credit and package with Daniel as hicoach.app's home says them, and Home links to it" do
+    get PACKAGES, headers: lisa_headers
+    assert_response :ok
+    assert_matches_example "student_packages.json", body
+    coach = body["coaches"].sole
+    assert_equal [ "Your packages", "Daniel Reyes", nil ], [ body["title"], coach["name"], body["none_line"] ]
+    assert_equal [ "10 h of tennis credit, expires 11 Dec 2027" ], coach["credit_lines"]
+    assert_equal [ { "id" => @purchase.id, "line" => "Your 10 hours of tennis renews automatically.", "button" => "Turn off",
+                     "auto_renew" => true, "api_path" => off_path, "web_url" => nil } ], coach["packages"]
+
+    get "/api/v1/student/home", headers: lisa_headers
+    card = body["coaches"].find { _1["id"] == daniel.id }
+    assert_equal({ "label" => "Your packages", "api_path" => PACKAGES }, card["packages"])
+  end
+
+  test "Lisa turns it off and on again; each sent twice answers the same and changes nothing more" do
+    give_card(lisa)
+    2.times do
+      post off_path, headers: lisa_headers, as: :json
+      assert_response :ok
+      assert_equal "Your 10 hours of tennis won't renew automatically.", body["notice"]
+      assert_equal [ "Your 10 hours of tennis doesn't renew automatically.", "Turn on", false, on_path ],
+                   packages.sole.values_at("line", "button", "auto_renew", "api_path")
+    end
+    assert_not @purchase.reload.auto_renew
+
+    assert_enqueued_jobs(1, only: RenewPackageJob) do
+      2.times do
+        post on_path, headers: lisa_headers, as: :json
+        assert_response :ok
+        assert_equal "Your 10 hours of tennis renews automatically.", body["notice"]
+        assert_equal [ "Turn off", true, off_path ], packages.sole.values_at("button", "auto_renew", "api_path")
+      end
+    end
+    assert @purchase.reload.auto_renew
+  end
+
+  test "without a saved card turning it on is refused with hicoach.app's card page, and nothing changes" do
+    @purchase.update!(auto_renew: false)
+    with_payments do
+      get PACKAGES, headers: lisa_headers
+      assert_equal [ "Add a card to turn it on", nil, "https://hicoach.app/account/card?return_to=%2Fhome" ],
+                   packages.sole.values_at("button", "api_path", "web_url")
+
+      assert_no_enqueued_jobs(only: RenewPackageJob) { post on_path, headers: lisa_headers, as: :json }
+      assert_response :conflict
+      assert_equal [ "card_needed", "Add a card to turn it on.", "https://hicoach.app/account/card?return_to=%2Fhome" ], error
+    end
+    assert_not @purchase.reload.auto_renew
+  end
+
+  test "with payments off a card is still needed, and there is no card page to open" do
+    @purchase.update!(auto_renew: false)
+    get PACKAGES, headers: lisa_headers
+    assert_equal [ "Add a card to turn it on", nil, nil ], packages.sole.values_at("button", "api_path", "web_url")
+    post on_path, headers: lisa_headers, as: :json
+    assert_equal [ "card_needed", "Add a card to turn it on.", nil ], error
+
+    give_card(lisa)
+    post on_path, headers: lisa_headers, as: :json
+    assert_response :ok
+    assert @purchase.reload.auto_renew
+  end
+
+  test "a package used up renews as soon as it is turned on, once" do
+    give_card(lisa)
+    @purchase.update!(auto_renew: false)
+    # A 10-hour lesson for Chloe on Mon 14 Dec reserves all of it.
+    create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 18:00"))
+    assert_equal 0, @purchase.credit_batch.reload.left_minutes
+
+    perform_enqueued_jobs(only: RenewPackageJob) do
+      2.times do
+        post on_path, headers: lisa_headers, as: :json
+        assert_response :ok
+        assert_equal "Your 10 hours of tennis renews automatically.", body["notice"]
+      end
+    end
+    renewal = PackagePurchase.find_by!(renewed_from: @purchase)
+    assert_equal [ 1, renewal.id ], [ PackagePurchase.where(renewed_from: @purchase).count, packages.sole["id"] ]
+  end
+
+  test "a package whose credit has ended has no switch, and can't be turned on" do
+    give_card(lisa)
+    @purchase.update!(auto_renew: false)
+    @purchase.credit_batch.update!(expires_on: Date.new(2026, 12, 11))
+
+    get PACKAGES, headers: lisa_headers
+    assert_equal [ [], "You have no packages or credit yet." ], [ body["coaches"], body["none_line"] ]
+    post on_path, headers: lisa_headers, as: :json
+    assert_response :conflict
+    assert_equal [ "package_renew_closed", "This package can't renew automatically any more.", nil ], error
+    assert_not @purchase.reload.auto_renew
+  end
+
+  test "Tom, a stranger and the coach don't find Lisa's package, and their screens don't list it" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
+    ParentLinks.accept(ParentLinks.create(lisa, learners(:chloe), now: Time.current), tom, now: Time.current)
+    post "/api/v1/sessions", params: { email: tom.email, password: "correct-horse" }, as: :json
+    tom_headers = bearer(body.fetch("token"))
+
+    [ tom_headers, auth(:marcus), auth(:daniel) ].each do |headers|
+      get PACKAGES, headers: headers
+      assert_not_includes response.body, @purchase.id
+      [ off_path, on_path, "#{PACKAGES}/#{SecureRandom.uuid}/auto_renew_off" ].each do |path|
+        post path, headers: headers, as: :json
+        assert_response :not_found
+        assert_equal "not_found", body.dig("error", "code")
+      end
+    end
+    assert @purchase.reload.auto_renew
+  end
+
+  test "signed out is refused" do
+    get PACKAGES
+    assert_response :unauthorized
+    post off_path, as: :json
+    assert_response :unauthorized
+    assert @purchase.reload.auto_renew
+  end
+end

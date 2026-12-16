@@ -105,6 +105,13 @@ Rails.application.routes.draw do
             delete :block, action: :unblock
           end
         end
+        # "Your packages", and turning a package's auto-renew off and on (Api::V1::Student::PackagesController).
+        resources :packages, only: :index, format: false do
+          member do
+            post :auto_renew_off, action: :off
+            post :auto_renew_on, action: :on
+          end
+        end
         # The Account tab, and "Your children" as on hicoach.app/account/children (Api::V1::Student::ChildrenController).
         resource :account, only: :show, format: false
         resources :children, only: %i[index create update destroy], format: false do
