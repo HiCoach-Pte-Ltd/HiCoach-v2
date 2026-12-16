@@ -177,7 +177,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_empty GroupClassPlace.where(learner: [ own(:lisa), own(:nina) ]), "telling gave or started a place"
       assert_equal %w[waiting waiting], [ wait_of(:lisa).status, wait_of(:nina).status ]
       assert_empty told(:daniel, "class_joined").select { _1.data["waiting_list"] }
-      assert_equal "There's a place now. Choose \"Join automatically\" to take it.", wait_line(group_class, :lisa, at: at)
+      assert_equal "There's a place now. Join the class to take it.", wait_line(group_class, :lisa, at: at)
 
       # Nina, told second, is first to join: she pays as anyone who joins does, and Lisa stays in line.
       assert_equal :joined, join(group_class, :nina, at: at + 11.minutes).status

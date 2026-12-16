@@ -311,7 +311,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       assert_equal held, fake.held.size, "telling held a card"
       assert_empty group_class.places.where.not(learner: chloe).where.not(payer: users(:marcus)), "telling gave Lisa a place"
       get path(group_class), headers: auth(:lisa)
-      assert_equal %(There's a place now. Choose "Join automatically" to take it.), body["waits"].sole["line"]
+      assert_equal "There's a place now. Join the class to take it.", body["waits"].sole["line"]
       assert_equal "Add to the class", body.dig("buttons", "join")
 
       2.times { send_join(group_class) }

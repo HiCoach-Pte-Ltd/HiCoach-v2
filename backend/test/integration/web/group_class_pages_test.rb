@@ -293,7 +293,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
 
         get small_path
         shown = CGI.unescapeHTML(response.body)
-        [ %(There's a place now. Choose "Join automatically" to take it.), "Join the class" ].each { assert_includes shown, _1 }
+        [ "There's a place now. Join the class to take it.", "Join the class" ].each { assert_includes shown, _1 }
         post "#{small_path}/join", params: { myself: "1" }
         assert_equal [ "confirmed" ], small.places.where(payer: users(:lisa)).pluck(:status)
         assert_equal [ held + 1, "given" ], [ fake.held.size, GroupClassWait.find_by!(payer: users(:lisa)).status ]

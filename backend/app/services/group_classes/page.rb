@@ -206,7 +206,7 @@ module GroupClasses
         other = (GroupClassWait::WAYS - [ wait.way ]).first if gives
         words = if !gives then told_line(wait, stopped: wait.automatic?)
         elsif wait.automatic? then stands(wait, automatic.index(wait.learner_id).to_i)
-        elsif free.include?(wait) then "There's a place now#{" for #{wait.learner.name}" unless own?(wait)}. Choose \"#{WAY_LABELS.fetch('automatic')}\" to take it."
+        elsif free.include?(wait) then place_now_line(wait)
         else told_line(wait)
         end
         MyWait.new(learner_id: wait.learner_id, line: words, other_way: other,
@@ -453,6 +453,13 @@ module GroupClasses
     def told_line(wait, stopped: false)
       line = "We'll tell you when there's a place#{" for #{wait.learner.name}" unless own?(wait)}."
       stopped ? "Automatic joining has stopped. #{line}" : line
+    end
+
+    # A place is open and nobody is given it: joining the class takes it, as for anyone. Where the
+    # form doesn't show (a weekly class with no place every week), changing to automatic does.
+    def place_now_line(wait)
+      how = can_join? ? "Join the class" : "Choose \"#{WAY_LABELS.fetch('automatic')}\""
+      "There's a place now#{" for #{wait.learner.name}" unless own?(wait)}. #{how} to take it."
     end
 
     # "Change to "Tell me when there's a place"", with " for Chloe" for a child.
