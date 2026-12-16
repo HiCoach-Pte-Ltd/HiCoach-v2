@@ -435,7 +435,7 @@ admin panel), in `backend/test/integration/stories/`, and then a try on the test
 | Story | Test | On the test site |
 | --- | --- | --- |
 | 1. Daniel sends Lisa a lesson link, Lisa confirms and saves a card, the lesson ends, Lisa is charged, the money shows in Daniel's wallet and in the admin panel | Built 16 Dec (`lesson_link_to_payout_test.rb`): no dead end. A wrong charge, a missing wallet line and money available a day late each make it fail | Not tried yet |
-| 2. Lisa books from Daniel's page, Daniel accepts, and both get told | Not started | Not tried |
+| 2. Lisa books from Daniel's page, Daniel accepts, and both get told | Built 16 Dec (`booking_accept_test.rb`): no dead end. Both are told by push and in the app's notice list, with no email, as the spec's "Channels" (9 Dec) says. A notice sent to the wrong person or of the wrong kind makes it fail | Not tried yet |
 | 3. Lisa cancels late and Daniel is paid; Daniel reschedules and Lisa answers; rain cancels a lesson | Not started | Not tried |
 | 4. Lisa buys a package and uses its credit; Daniel sees the credit run down | Not started | Not tried |
 | 5. Daniel and Lisa chat, and a lesson made from the chat appears for both | Not started | Not tried |
