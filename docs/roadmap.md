@@ -444,7 +444,7 @@ admin panel), in `backend/test/integration/stories/`, and then a try on the test
 | 5. Daniel and Lisa chat, and a lesson made from the chat appears for both | Not started | Not tried |
 | 6. Lisa disagrees about a lesson, staff decide in the admin panel, and both see the outcome and the money move | Built 16 Dec (`disagreement_test.rb`, three parts: staff give back 30 min, staff leave it as it is, a no-show charged after all): no dead end. The admin steps run with Google sign-in stubbed. A wrong refund, a missing notice and money released while the disagreement is open each make it fail. Not covered: refunds paid partly with credit, a failed refund sent again, and weekly lessons | Not tried yet (admin steps can't run on the test site) |
 | 7. Chloe joins a group class, with the waiting list | Not started | Not tried |
-| 8. Daniel withdraws, and staff see the payout | Not started | Not tried |
+| 8. Daniel withdraws, and staff see the payout | Built 16 Dec (`withdraw_payout_test.rb`): no dead end. It covers a withdrawal approved on Sunday and paid, the withdraw-by deadline on both sides, refusals (money still in its 48 hours, no bank account, a second ask), and a payout the bank turns away being sent again or going with the next Sunday's list. The admin steps run with Google sign-in stubbed. A wrong amount, a missing staff row, the 48-hour rule and a wrong notice address each make it fail. Not covered: a wallet below zero after a chargeback, holding a payout back, and the balance refusal (the admin Payouts tests have those) | Not tried yet (admin steps can't run on the test site) |
 
 The admin panel's steps run only on a computer with Google's sign-in stood in for, never on the test site
 (staff sign in with Google only).
