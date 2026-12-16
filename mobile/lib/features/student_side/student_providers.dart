@@ -808,11 +808,13 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
 
   /// Airwallex's screen finished: the server asks Airwallex whether the
   /// amount is held (`{done: true}`). Sent twice, it answers the same. What
-  /// showed the payment is read again. Throws the API's refusal.
+  /// showed the payment is read again, an open lesson's page among them.
+  /// Throws the API's refusal.
   Future<void> finish(String intentId) async {
     await ref.read(apiClientProvider).post(path, body: {'intent_id': intentId});
     if (!ref.mounted) return;
     ref
+      ..invalidate(studentLessonProvider)
       ..invalidate(cardScreenProvider)
       ..invalidate(studentAccountProvider)
       ..invalidate(studentHomeProvider)

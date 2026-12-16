@@ -166,11 +166,19 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               if (refusal != null && !shownAt.contains(refusal.at))
                 StudentRefusal(refusal.message),
               // The button opens the app's approval screen, under the last
-              // alert, as hicoach.app has one under each.
+              // alert, as hicoach.app has one under each. It is the Emerald
+              // button only while the screen has no other: the calendar
+              // card's, Accept on the coach's request, or Report.
               for (final (i, alert) in lesson.alerts.indexed)
                 _Alert(
                   alert,
                   button: i == lesson.alerts.length - 1 ? lesson.approve : null,
+                  primary:
+                      calendarOffer == null &&
+                      !(lesson.coachRequest?.choices.any((c) => c.free) ??
+                          false) &&
+                      !(lesson.disagreement != null &&
+                          lesson.reportDisagreement != null),
                   onTap: _approve,
                 ),
               for (final line in lesson.lines)
@@ -596,10 +604,18 @@ class StudentPageBand extends StatelessWidget {
 /// A payment that needs the person now: amber, as anything that needs the
 /// person's answer, with the API's [button] when it has one.
 class _Alert extends StatelessWidget {
-  const _Alert(this.text, {this.button, required this.onTap});
+  const _Alert(
+    this.text, {
+    this.button,
+    required this.primary,
+    required this.onTap,
+  });
 
   final String text;
   final ApproveLink? button;
+
+  /// Emerald, or on Paper while another button on the screen is.
+  final bool primary;
   final void Function(ApproveLink) onTap;
 
   @override
@@ -621,10 +637,16 @@ class _Alert extends StatelessWidget {
           children: [
             Text(text, style: HiCoachText.label.copyWith(color: c.amberDeep)),
             if (button != null)
-              FilledButton(
-                onPressed: () => onTap(button),
-                child: Text(button.label, textAlign: TextAlign.center),
-              ),
+              primary
+                  ? FilledButton(
+                      onPressed: () => onTap(button),
+                      child: Text(button.label, textAlign: TextAlign.center),
+                    )
+                  : OutlinedButton(
+                      onPressed: () => onTap(button),
+                      style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+                      child: Text(button.label, textAlign: TextAlign.center),
+                    ),
           ],
         ),
       ),

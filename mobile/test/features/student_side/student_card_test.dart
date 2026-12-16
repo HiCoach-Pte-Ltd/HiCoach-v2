@@ -5,6 +5,8 @@ import 'package:airwallex_payment_flutter/types/merchant_trigger_reason.dart';
 import 'package:airwallex_payment_flutter/types/next_triggered_by.dart';
 import 'package:airwallex_payment_flutter/types/payment_session.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart'
+    show JSONMethodCodec, MethodCall, MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
@@ -119,7 +121,7 @@ class _FakeSharing implements Sharing {
 TestApp _app({
   FutureOr<ResponseBody>? Function(RequestOptions)? reply,
   Map<String, dynamic>? card,
-  FakeCardForm? form,
+  CardForm? form,
   bool web = false,
   Sharing? sharing,
   Map<String, dynamic>? lesson,
@@ -208,6 +210,19 @@ Future<void> _tap(WidgetTester t, Finder f) async {
 }
 
 Finder _filled(String label) => find.widgetWithText(FilledButton, label);
+
+Finder _spinnerIn(Finder button) => find.descendant(
+  of: button,
+  matching: find.byType(CircularProgressIndicator),
+);
+
+/// Pumps frames until [f] shows: a spinner never settles.
+Future<void> _pumpUntil(WidgetTester t, Finder f) async {
+  for (var i = 0; i < 50 && f.evaluate().isEmpty; i++) {
+    await t.pump(const Duration(milliseconds: 20));
+  }
+}
+
 Finder _outlined(String label) => find.widgetWithText(OutlinedButton, label);
 
 int _count(TestApp app, String method, String path) =>
@@ -283,6 +298,32 @@ void main() {
         ),
       );
       expect(find.text(expired), findsOneWidget);
+    });
+
+    testPhone('an expired card with money owed and no Pay now: replacing '
+        'the card is the one Emerald button', (t) async {
+      await _open(
+        t,
+        _app(
+          card: {
+            ..._owed,
+            'card': {
+              ...(_owed['card'] as Map<String, dynamic>),
+              'expired': true,
+              'expired_line':
+                  'This card has expired. Add a new one to keep booking '
+                  'lessons.',
+            },
+            'owed': {
+              ...(_owed['owed'] as Map<String, dynamic>),
+              'pay_button': null,
+            },
+          },
+        ),
+      );
+      expect(find.text(_payNow), findsNothing);
+      expect(_filled('Use a different card'), findsOneWidget);
+      expect(find.byType(FilledButton), findsOneWidget);
     });
 
     testPhone('owed: the amount, each line, the hint and Pay now', (t) async {
@@ -450,7 +491,7 @@ void main() {
       final setup = _example('card_setup')['session'] as Map<String, dynamic>;
       final sent = form.sessions.single;
       expect(sent.kind, 'save_card');
-      expect(sent.environment, 'demo');
+      expect(sent.environment, Environment.demo);
       expect(sent.intentId, setup['intent_id']);
       expect(sent.clientSecret, setup['client_secret']);
       expect(sent.customerId, setup['customer_id']);
@@ -489,6 +530,31 @@ void main() {
       expect(form.sessions, hasLength(1));
       expect(_count(app, 'POST', '$_card/setup'), 1);
       expect(_count(app, 'POST', _card), 1);
+    });
+
+    testPhone('once Airwallex\'s screen has closed, the button says its own '
+        'words with a spinner while the server keeps the card', (t) async {
+      final saving = Completer<void>();
+      final app = _app(
+        card: _none,
+        reply: (o) => o.method == 'POST' && o.path == _card
+            ? saving.future.then((_) => jsonReply(200, _saved))
+            : null,
+      );
+      await _open(t, app);
+      await t.ensureVisible(_filled('Add a card'));
+      await t.tap(_filled('Add a card'));
+      await _pumpUntil(t, _spinnerIn(_filled('Add a card')));
+
+      expect(_filled('Opening the card form'), findsNothing);
+      expect(_spinnerIn(_filled('Add a card')), findsOneWidget);
+      expect(t.widget<FilledButton>(_filled('Add a card')).onPressed, isNull);
+      expect(_count(app, 'POST', _card), 1);
+
+      saving.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
     });
 
     testPhone('Airwallex\'s screen failing says its own sentence', (t) async {
@@ -610,6 +676,29 @@ void main() {
       await t.pumpAndSettle();
       expect(_count(app, 'POST', '$_approval/setup'), 1);
       expect(_count(app, 'POST', _approval), 1);
+    });
+
+    testPhone('once Airwallex\'s screen has closed, the button says its own '
+        'words with a spinner while the server checks the hold', (t) async {
+      final checking = Completer<void>();
+      final app = _app(
+        reply: (o) => o.method == 'POST' && o.path == _approval
+            ? checking.future.then((_) => jsonReply(200, {'done': true}))
+            : null,
+      );
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      await t.ensureVisible(_filled('Approve with your bank'));
+      await t.tap(_filled('Approve with your bank'));
+      final button = _filled('Approve with your bank');
+      await _pumpUntil(t, _spinnerIn(button));
+
+      expect(_filled('Opening the payment form'), findsNothing);
+      expect(t.widget<FilledButton>(button).onPressed, isNull);
+
+      checking.complete();
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentCard);
     });
 
     testPhone('closed halfway: nothing is sent, and the screen stays', (
@@ -840,25 +929,197 @@ void main() {
       expect(sent.autoCapture, isFalse);
     });
 
-    test('Airwallex\'s test system unless the server says otherwise', () {
-      CardSession withEnvironment(String? environment) => CardSession.fromJson({
+    test('Airwallex\'s system as the server names it', () {
+      CardSession withEnvironment(String environment) => CardSession.fromJson({
         ..._example('card_setup')['session'] as Map<String, dynamic>,
         'environment': environment,
       });
+      expect(withEnvironment('demo').environment, Environment.demo);
+      expect(withEnvironment('production').environment, Environment.production);
+    });
+  });
+
+  group('a session with anything missing or unknown is refused, never '
+      'guessed', () {
+    Map<String, dynamic> payment() => {
+      ..._example('payment_setup')['session'] as Map<String, dynamic>,
+    };
+    Map<String, dynamic> saveCard() => {
+      ..._example('card_setup')['session'] as Map<String, dynamic>,
+    };
+
+    test('an unknown kind is not taken as a payment', () {
       expect(
-        AirwallexCardForm.environment(withEnvironment('demo')),
-        Environment.demo,
+        () => CardSession.fromJson({...payment(), 'kind': 'refund'}),
+        throwsFormatException,
       );
       expect(
-        AirwallexCardForm.environment(withEnvironment('production')),
-        Environment.production,
-      );
-      expect(
-        AirwallexCardForm.environment(withEnvironment(null)),
-        Environment.demo,
+        () => CardSession.fromJson(payment()..remove('kind')),
+        throwsFormatException,
       );
     });
 
+    test('a payment without auto_capture, which would take the money at '
+        'once', () {
+      expect(
+        () => CardSession.fromJson(payment()..remove('auto_capture')),
+        throwsFormatException,
+      );
+      expect(
+        () => CardSession.fromJson({...payment(), 'auto_capture': null}),
+        throwsFormatException,
+      );
+      expect(
+        () => CardSession.fromJson({...payment(), 'auto_capture': 'false'}),
+        throwsFormatException,
+      );
+      // Saving a card takes nothing: the server sends none.
+      expect(CardSession.fromJson(saveCard()).autoCapture, isNull);
+    });
+
+    test('a missing or unknown environment is not taken as the test '
+        'system', () {
+      expect(
+        () => CardSession.fromJson(payment()..remove('environment')),
+        throwsFormatException,
+      );
+      expect(
+        () => CardSession.fromJson({...payment(), 'environment': null}),
+        throwsFormatException,
+      );
+      expect(
+        () => CardSession.fromJson({...payment(), 'environment': 'sandbox'}),
+        throwsFormatException,
+      );
+    });
+
+    testPhone('a payment session without auto_capture never opens '
+        'Airwallex\'s screen, and nothing is sent back', (t) async {
+      final form = FakeCardForm();
+      final app = _app(
+        form: form,
+        reply: (o) => o.method == 'POST' && o.path == '$_approval/setup'
+            ? jsonReply(200, {'session': payment()..remove('auto_capture')})
+            : null,
+      );
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      await _tap(t, _filled('Approve with your bank'));
+      expect(form.sessions, isEmpty);
+      expect(_count(app, 'POST', _approval), 0);
+      expect(_filled('Approve with your bank'), findsOneWidget);
+    });
+  });
+
+  group('Airwallex\'s package itself, its method channel answering', () {
+    const channel = MethodChannel(
+      'airwallex_payment_flutter',
+      JSONMethodCodec(),
+    );
+    late List<MethodCall> calls;
+
+    /// The package's channel answers card screens with [answer], or throws
+    /// it when it is an exception.
+    void answer(Object? answer) {
+      calls = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            if (call.method != 'presentCardPaymentFlow') return null;
+            if (answer is Exception) throw answer;
+            return answer;
+          });
+    }
+
+    CardSession session(String name, [Map<String, dynamic> extra = const {}]) =>
+        CardSession.fromJson({
+          ..._example(name)['session'] as Map<String, dynamic>,
+          ...extra,
+        });
+
+    setUp(TestWidgetsFlutterBinding.ensureInitialized);
+    tearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+
+    test('success and in progress both finish; cancelled closes', () async {
+      const form = AirwallexCardForm();
+      answer({'status': 'success', 'consentId': 'cst_1'});
+      expect(await form.open(session('card_setup')), CardFormEnd.finished);
+      answer({'status': 'inProgress'});
+      expect(await form.open(session('payment_setup')), CardFormEnd.finished);
+      answer({'status': 'cancelled'});
+      expect(await form.open(session('payment_setup')), CardFormEnd.closed);
+    });
+
+    test('initialize is given the server\'s environment, then the card '
+        'screen its session', () async {
+      answer({'status': 'success'});
+      await const AirwallexCardForm().open(
+        session('payment_setup', {'environment': 'production'}),
+      );
+      expect(calls.map((c) => c.method), [
+        'initialize',
+        'presentCardPaymentFlow',
+      ]);
+      expect(
+        (calls.first.arguments as Map<String, dynamic>)['environment'],
+        'production',
+      );
+      final sent =
+          (calls.last.arguments as Map<String, dynamic>)['session']
+              as Map<String, dynamic>;
+      expect(sent['paymentIntentId'], 'int_sgpd9v3b7yh2k6');
+      expect(sent['autoCapture'], isFalse);
+    });
+
+    test('a PlatformException becomes CardFormFailed with its sentence', () {
+      answer(PlatformException(code: 'failed', message: 'Card declined.'));
+      expect(
+        const AirwallexCardForm().open(session('payment_setup')),
+        throwsA(
+          isA<CardFormFailed>().having(
+            (e) => e.message,
+            'message',
+            'Card declined.',
+          ),
+        ),
+      );
+    });
+
+    test('the package\'s own failures ("Result is null", "Unknown status") '
+        'become CardFormFailed without a sentence', () async {
+      for (final reply in [
+        null,
+        {'status': 'somethingNew'},
+      ]) {
+        answer(reply);
+        await expectLater(
+          const AirwallexCardForm().open(session('payment_setup')),
+          throwsA(
+            isA<CardFormFailed>().having((e) => e.message, 'message', isNull),
+          ),
+        );
+      }
+    });
+
+    testPhone('an unknown status from the package says the server\'s failed '
+        'line', (t) async {
+      answer({'status': 'somethingNew'});
+      final app = _app(form: const AirwallexCardForm());
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      await _tap(t, _filled('Approve with your bank'));
+      expect(
+        find.text(_example('payment')['failed_line'] as String),
+        findsOneWidget,
+      );
+      expect(_count(app, 'POST', _approval), 0);
+    });
+  });
+
+  group('approval addresses', () {
     test('an approval address of another shape opens nothing', () {
       ApproveLink link(String path) =>
           ApproveLink.fromJson({'label': 'x', 'api_path': path});

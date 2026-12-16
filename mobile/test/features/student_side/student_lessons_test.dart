@@ -563,6 +563,41 @@ void main() {
       expect(find.textContaining('hicoach.app'), findsNothing);
     });
 
+    testPhone("beside the coach's request, the payment's button is on Paper: "
+        'Accept stays the Emerald one', (t) async {
+      final app = _app(
+        reply: _only('$_lessonsPath/pay', {
+          ..._example('lesson'),
+          'alerts': ['Your bank wants to approve the payment.'],
+          'approve': {
+            'label': 'Approve the payment',
+            'api_path': '/api/v1/student/payments/lessons/pay',
+          },
+          'coach_request': {
+            'id': 'r1',
+            'title': 'Daniel asks to move this lesson',
+            'lines': ['Moving a lesson is free.'],
+            'choices': [
+              {
+                'starts_at': '2026-12-13T09:00:00.000+08:00',
+                'free': true,
+                'label': 'Accept',
+              },
+            ],
+            'decline_label': 'Decline',
+          },
+        }),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('pay'));
+      expect(
+        find.widgetWithText(OutlinedButton, 'Approve the payment'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
+      expect(find.byType(FilledButton), findsOneWidget);
+    });
+
     testPhone('that is not theirs shows no lesson', (t) async {
       final app = _app(
         reply: (o) => o.path == '$_lessonsPath/other'

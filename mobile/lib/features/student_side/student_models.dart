@@ -922,12 +922,15 @@ class SkippedWeekSent {
       approve = switch (jsonOptMap(j, 'approve')) {
         final a? => (
           line: jsonString(a, 'line'),
-          webUrl: jsonString(a, 'web_url'),
+          lessonId: jsonString(a, 'lesson_id'),
         ),
         null => null,
       };
 
   final String notice;
   final String lessonId;
-  final ({String line, String webUrl})? approve;
+
+  /// The bank wants to approve the hold: the lesson whose approval screen
+  /// opens.
+  final ({String line, String lessonId})? approve;
 }

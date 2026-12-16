@@ -3,6 +3,8 @@ require "test_helper"
 # Sarah's lesson with Daniel on Tue 15 Dec, 10 am, had its S$80 held. Her bank drops the hold the
 # afternoon before, after the deadline (Mon 14 Dec, 10 am), and the card is declined.
 class PaymentsLostHoldTest < ActiveJob::TestCase
+  include ExampleMatching
+
   def sarah = users(:sarah_koh)
   def daniel = coach_profiles(:daniel)
   def booked = @booked ||= create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
@@ -46,6 +48,7 @@ class PaymentsLostHoldTest < ActiveJob::TestCase
       screen = Student::App::LessonScreen.new(Student::LessonPage.new(booked, sarah, now: now), sarah, now: now).call
       assert_equal 1, screen[:alerts].size
       assert_equal({ label: "Fix the payment", api_path: "/api/v1/student/payments/lessons/#{booked.id}" }, screen[:approve])
+      assert_matches_example "student_lesson_approve.json", JSON.parse(screen.to_json)
     end
   end
 

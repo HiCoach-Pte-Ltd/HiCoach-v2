@@ -455,9 +455,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
         }
         if (_placeRefusals.contains(code)) form.open = BookingRow.place;
       });
-      // hicoach.app's card page, until the app has its own (piece A5).
+      // "Your card", to add a card or pay what is owed; back here, the
+      // person sends the booking again.
       if (e is ApiError && _cardRefusals.contains(code)) {
-        if (e.details['web_url'] case final String url) _open(url);
+        context.push(Routes.studentCard);
       }
     }
   }
@@ -473,7 +474,6 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       ..showSnackBar(
         SnackBar(content: Text([sent.notice, ?sent.approve?.line].join('\n'))),
       );
-    if (sent.approve case final approve?) _open(approve.webUrl);
     final landsOn = switch (sent) {
       BookingSent(lessonId: final id?) => Routes.studentLesson(id),
       BookingSent(weeklyRequestId: final id?) => Routes.studentWeeklyRequest(
@@ -487,6 +487,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     }
     router.go(Routes.studentLessons);
     if (landsOn != Routes.studentLessons) router.push(landsOn);
+    // The bank wants to approve the hold: its approval screen, over the
+    // lesson's page, which is read again once it is approved.
+    if (sent.approve case final approve?) {
+      router.push(Routes.studentLessonPayment(approve.lessonId));
+    }
   }
 
   void _open(String url) {

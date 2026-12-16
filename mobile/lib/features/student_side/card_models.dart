@@ -1,3 +1,5 @@
+import 'package:airwallex_payment_flutter/types/environment.dart';
+
 import '../../core/models/json_fields.dart';
 import 'student_models.dart' show LessonFact;
 
@@ -188,12 +190,25 @@ class PaymentScreen {
 /// What Airwallex's card screen needs, from `POST .../setup`, each value as
 /// the server sent it: saving a card (`save_card`, nothing taken) or a
 /// payment the bank approves (`payment`).
+///
+/// Nothing missing or unknown is guessed, since a guess could take money: an
+/// unknown `kind` or `environment`, or a payment without `auto_capture` (the
+/// package would take the amount at once), is a [FormatException].
 class CardSession {
   CardSession.fromJson(Map<String, dynamic> j)
-    : kind = jsonString(j, 'kind'),
-      environment = j['environment'] is String
-          ? j['environment'] as String
-          : 'demo',
+    : kind = switch (jsonString(j, 'kind')) {
+        final k && ('save_card' || 'payment') => k,
+        final other => throw FormatException('unknown session kind: $other'),
+      },
+      environment = switch (Environment.values.asNameMap()[jsonString(
+        j,
+        'environment',
+      )]) {
+        final e? => e,
+        null => throw FormatException(
+          'unknown environment: ${j['environment']}',
+        ),
+      },
       intentId = jsonString(j, 'intent_id'),
       clientSecret = jsonString(j, 'client_secret'),
       customerId = jsonOptString(j, 'customer_id'),
@@ -203,9 +218,15 @@ class CardSession {
         final num n => n.toDouble(),
         final other => throw FormatException('amount is not a number: $other'),
       },
-      autoCapture = j['auto_capture'] is bool
-          ? j['auto_capture'] as bool
-          : null,
+      // Sent only for a payment, where it must be there: saving a card
+      // takes nothing (its amount is 0).
+      autoCapture = switch ((j['kind'], j['auto_capture'])) {
+        (_, final bool b) => b,
+        ('save_card', null) => null,
+        (_, final other) => throw FormatException(
+          'auto_capture must be true or false, got $other',
+        ),
+      },
       // Sent only when saving a card.
       nextTriggeredBy = j['next_triggered_by'] as String?,
       merchantTriggerReason = j['merchant_trigger_reason'] as String?;
@@ -213,9 +234,9 @@ class CardSession {
   /// `save_card` or `payment`.
   final String kind;
 
-  /// Airwallex's system: `demo` (its test system) unless the server says
-  /// otherwise.
-  final String environment;
+  /// Airwallex's system, as the server names it: `demo` (its test system)
+  /// or `production`.
+  final Environment environment;
   final String intentId;
   final String clientSecret;
   final String? customerId;
@@ -227,7 +248,7 @@ class CardSession {
   final double amount;
 
   /// `false` for a payment: the amount is held and HiCoach takes it. Null
-  /// when the server sends none (saving a card).
+  /// only when saving a card, which the server sends none for.
   final bool? autoCapture;
 
   /// `merchant` and `unscheduled` when saving a card.

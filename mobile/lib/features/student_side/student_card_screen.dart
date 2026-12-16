@@ -61,6 +61,10 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
   /// The button whose request is on its way; null when none is.
   _At? _busy;
 
+  /// Airwallex's screen has closed and the server is keeping the card: the
+  /// button says its own words again, with a spinner.
+  bool _saving = false;
+
   /// The API's refusal, or Airwallex's, and the button it is said under.
   ({_At at, String message})? _refusal;
 
@@ -94,7 +98,12 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
         ref.invalidate(cardScreenProvider);
       }
     } finally {
-      if (mounted) setState(() => _busy = null);
+      if (mounted) {
+        setState(() {
+          _busy = null;
+          _saving = false;
+        });
+      }
     }
   }
 
@@ -104,6 +113,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
     final control = ref.read(cardScreenProvider.notifier);
     final session = await control.setup();
     if (await form.open(session) == CardFormEnd.closed) return;
+    if (mounted) setState(() => _saving = true);
     await control.save(session.intentId);
   });
 
@@ -179,10 +189,17 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
               ),
           ] else if (screen.addButton case final label?)
             _AddButton(
-              label: _busy == _At.add ? screen.openingLabel ?? label : label,
+              // "Opening the card form" while Airwallex's screen opens; then
+              // the button's words with a spinner while the server saves.
+              label: _busy == _At.add && !_saving
+                  ? screen.openingLabel ?? label
+                  : label,
+              spinning: _busy == _At.add && _saving,
               // The one Emerald button is "Pay now" while it shows, else
-              // adding the first card.
-              primary: screen.owed?.payButton == null && screen.card == null,
+              // adding a card when there is none or it has expired.
+              primary:
+                  screen.owed?.payButton == null &&
+                  (screen.card == null || screen.card?.expiredLine != null),
               onPressed: _busy == null ? () => _addCard(form) : null,
             ),
           ?refusalAt(_At.add),
@@ -257,21 +274,7 @@ class _OwedBox extends StatelessWidget {
             if (owed.payButton case final label?)
               FilledButton(
                 onPressed: onPay,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: HiCoachShape.space8,
-                  children: [
-                    if (paying)
-                      SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: c.grey,
-                        ),
-                      ),
-                    Flexible(child: Text(label, textAlign: TextAlign.center)),
-                  ],
-                ),
+                child: _ButtonWords(label, spinning: paying),
               ),
             ?refusal,
           ],
@@ -346,21 +349,48 @@ class _SavedCard extends StatelessWidget {
   }
 }
 
+/// A button's words, with a spinner before them while the server works.
+class _ButtonWords extends StatelessWidget {
+  const _ButtonWords(this.label, {required this.spinning});
+
+  final String label;
+  final bool spinning;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: HiCoachShape.space8,
+    children: [
+      if (spinning)
+        SizedBox.square(
+          dimension: 16,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: context.colors.grey,
+          ),
+        ),
+      Flexible(child: Text(label, textAlign: TextAlign.center)),
+    ],
+  );
+}
+
 /// "Add a card" (Emerald) or "Use a different card" (on Paper).
 class _AddButton extends StatelessWidget {
   const _AddButton({
     required this.label,
+    required this.spinning,
     required this.primary,
     required this.onPressed,
   });
 
   final String label;
+  final bool spinning;
   final bool primary;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final words = Text(label, textAlign: TextAlign.center);
+    final words = _ButtonWords(label, spinning: spinning);
     return primary
         ? FilledButton(onPressed: onPressed, child: words)
         : OutlinedButton(
@@ -390,6 +420,9 @@ class StudentPaymentScreen extends ConsumerStatefulWidget {
 
 class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
   bool _busy = false;
+
+  /// Airwallex's screen has closed and the server is checking the hold.
+  bool _finishing = false;
   String? _refusal;
 
   AsyncNotifierProvider<PaymentScreenController, PaymentScreen> get _provider =>
@@ -408,6 +441,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
       final control = ref.read(_provider.notifier);
       final session = await control.setup();
       if (await form.open(session) == CardFormEnd.closed) return;
+      if (mounted) setState(() => _finishing = true);
       await control.finish(session.intentId);
       if (mounted) _back();
     } on Object catch (e) {
@@ -417,7 +451,12 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
         ref.invalidate(_provider);
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _finishing = false;
+        });
+      }
     }
   }
 
@@ -472,9 +511,9 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
               ] else if (screen.button case final label?)
                 FilledButton(
                   onPressed: _busy ? null : () => _approve(screen, form),
-                  child: Text(
-                    _busy ? screen.openingLabel : label,
-                    textAlign: TextAlign.center,
+                  child: _ButtonWords(
+                    _busy && !_finishing ? screen.openingLabel : label,
+                    spinning: _finishing,
                   ),
                 ),
               if (screen.button != null)

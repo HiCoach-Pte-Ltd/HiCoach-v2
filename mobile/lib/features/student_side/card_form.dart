@@ -1,5 +1,4 @@
 import 'package:airwallex_payment_flutter/airwallex.dart';
-import 'package:airwallex_payment_flutter/types/environment.dart';
 import 'package:airwallex_payment_flutter/types/merchant_trigger_reason.dart';
 import 'package:airwallex_payment_flutter/types/next_triggered_by.dart';
 import 'package:airwallex_payment_flutter/types/payment_result.dart';
@@ -53,13 +52,15 @@ class AirwallexCardForm implements CardForm {
   @override
   Future<CardFormEnd> open(CardSession session) async {
     Airwallex.initialize(
-      environment: environment(session),
+      environment: session.environment,
       enableLogging: false,
     );
     try {
       final result = await Airwallex().presentCardPaymentFlow(
         airwallexSession(session),
       );
+      // In progress (the bank still deciding) counts as finished: the server
+      // asks Airwallex what really happened.
       return result is PaymentCancelledResult
           ? CardFormEnd.closed
           : CardFormEnd.finished;
@@ -67,16 +68,16 @@ class AirwallexCardForm implements CardForm {
       throw CardFormFailed(e.message);
     } on MissingPluginException {
       throw const CardFormFailed(null);
+    } on Exception {
+      // The package's own "Result is null" or "Unknown status": no sentence
+      // for the person, so the screen says the server's failed line.
+      throw const CardFormFailed(null);
     }
   }
 
-  /// The server's Airwallex system; its test system ("demo") when the
-  /// server names none the package knows.
-  static Environment environment(CardSession s) =>
-      Environment.values.asNameMap()[s.environment] ?? Environment.demo;
-
-  /// Each value as the server sent it. No billing address or email is
-  /// asked, as hicoach.app's card form asks none.
+  /// Each value as the server sent it (CardSession refuses a kind it doesn't
+  /// know). No billing address or email is asked, as hicoach.app's card form
+  /// asks none.
   static BaseSession airwallexSession(CardSession s) => switch (s.kind) {
     'save_card' => RecurringWithIntentSession(
       customerId: s.customerId,
@@ -95,7 +96,7 @@ class AirwallexCardForm implements CardForm {
           MerchantTriggerReason.values.asNameMap()[s.merchantTriggerReason] ??
           MerchantTriggerReason.unscheduled,
     ),
-    _ => OneOffSession(
+    'payment' => OneOffSession(
       customerId: s.customerId,
       clientSecret: s.clientSecret,
       currency: s.currency,
@@ -106,6 +107,7 @@ class AirwallexCardForm implements CardForm {
       isBillingRequired: false,
       isEmailRequired: false,
     ),
+    final other => throw FormatException('unknown session kind: $other'),
   };
 }
 

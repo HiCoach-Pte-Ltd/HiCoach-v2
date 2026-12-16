@@ -158,6 +158,24 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a booking whose hold the bank wants to approve: the lesson's page has the button for Lisa, and none for Tom" do
+    card = give_card(lisa)
+    lesson = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    CardPayment.create!(lesson: lesson, payer: lisa, payment_card: card, amount_cents: 8000, status: "needs_action",
+                        intent_id: "int_waiting")
+
+    get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
+    assert_response :ok
+    assert_equal [ "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead " \
+                   "when Daniel accepts." ], body["alerts"]
+    assert_equal({ "label" => "Approve the payment", "api_path" => path(lesson) }, body["approve"])
+
+    # Chloe's father sees her lesson, but the payment is Lisa's: no alert and no button.
+    get "/api/v1/student/lessons/#{lesson.id}", headers: tom_headers
+    assert_response :ok
+    assert_equal [ [], nil ], body.values_at("alerts", "approve")
+  end
+
   test "starting twice asks for the price once, and finishing twice holds it once" do
     give_card(lisa)
     lesson = chloes_lesson

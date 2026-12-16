@@ -189,6 +189,11 @@ abstract final class Routes {
   /// `ApproveLink.route`).
   static const studentCard = '/my/account/card';
 
+  /// "Approve your payment" for a lesson whose hold the bank wants approved,
+  /// opened after a booking (push).
+  static String studentLessonPayment(String lessonId) =>
+      '/my/payments/lessons/$lessonId';
+
   /// The list of notices, from the bell on Home (push), on each side.
   static const notices = '/notifications';
   static const studentNotices = '/my/notifications';
