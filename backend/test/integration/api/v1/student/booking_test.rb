@@ -166,6 +166,19 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Tom books for Chloe and his bank wants the hold approved: it is his own card, so the line is the payer's" do
+    with_payments do |fake|
+      headers = tom_headers
+      tom = User.find_by!(email: "tom@example.sg")
+      give_card(tom)
+      fake.needs_action = true
+      body = send_it({ times: [ SUNDAY ], learner_id: learners(:chloe).id }, headers: headers)
+      lesson = Lesson.find_by!(payer: tom, created_via: "student_booking")
+      assert_equal lesson.id, body.dig("approve", "lesson_id")
+      assert_match(/\AYour bank wants to approve the payment for this lesson/, body.dig("approve", "line"))
+    end
+  end
+
   test "a weekly request sent twice is one weekly request" do
     2.times do
       body = send_it(times: [ WEDNESDAY ], repeat: true)

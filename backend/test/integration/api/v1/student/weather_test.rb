@@ -165,6 +165,16 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_nil body["report_weather"]
   end
 
+  test "Daniel saying no before the lesson starts says on Lisa's lesson that it goes ahead as booked" do
+    travel_to t("2026-12-12 10:00")
+    report
+    travel_to t("2026-12-12 10:10")
+    post "/api/v1/coach/lessons/#{lesson.id}/weather_report/decline", headers: auth(:daniel), as: :json
+    assert_response :ok
+    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson goes ahead as booked."
+    assert_not_includes body["lines"].join(" "), "charged in full"
+  end
+
   test "Daniel agreeing before the start cancels the lesson for the weather, and Lisa's lesson says so" do
     travel_to t("2026-12-12 10:00")
     report

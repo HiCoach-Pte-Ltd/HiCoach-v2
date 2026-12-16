@@ -28,11 +28,13 @@
   <% end %>
 
   <% [ [ @page.approve_line, "Approve the payment" ], [ @page.lost_hold_line, "Fix the payment" ],
-       [ @page.approve_booking_line, "Approve the payment" ] ].each do |line, label| %>
+       [ @page.approve_booking_line, ("Approve the payment" unless @page.other_payer) ] ].each do |line, label| %>
     <% next unless line %>
     <div class="web-alert">
       <p role="alert"><%= line %></p>
-      <a class="web-button" href="<%= @approve_path %>"><%= label %></a>
+      <% if label %>
+        <a class="web-button" href="<%= @approve_path %>"><%= label %></a>
+      <% end %>
     </div>
   <% end %>
 

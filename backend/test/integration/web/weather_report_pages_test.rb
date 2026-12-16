@@ -95,6 +95,14 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Daniel said no to the weather report, so the lesson is charged in full."
   end
 
+  test "Daniel saying no before the lesson starts says it goes ahead as booked" do
+    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
+    Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 10:10"), by: users(:daniel)).call
+    as_lisa("2026-12-12 10:20") { get lesson_path }
+    assert_includes response.body, "Daniel said no to the weather report, so the lesson goes ahead as booked."
+    assert_not_includes response.body, "charged in full"
+  end
+
   test "a weather cancellation says what it costs and gives back" do
     Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
     Weather::AnswerStudentReport.new(lesson, agree: true, now: t("2026-12-12 10:10"), by: users(:daniel)).call

@@ -103,6 +103,20 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Cancel lesson"
   end
 
+  test "a late cancellation the coach gave credit back for says who gave it back" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "/home/lessons/#{today.id}/cancel", params: { scope: "this_lesson" }
+      get "/home/lessons/#{today.id}"
+      assert_includes response.body, "It was a late cancellation, so the lesson is charged."
+      assert_not_includes response.body, "gave back"
+      Waivers::Set.new(coach_profiles(:daniel), today, minutes: 30, now: Time.current).call
+      get "/home/lessons/#{today.id}"
+    end
+    assert_includes response.body, "You cancelled this lesson on Sat 12 Dec. It was a late cancellation, so the lesson is charged. " \
+                                   "Daniel gave back 30 min of credit."
+  end
+
   test "cancelling this and all future lessons ends the weekly lesson" do
     at_sample_time do
       sign_in_as_lisa
