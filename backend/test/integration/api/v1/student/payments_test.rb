@@ -117,7 +117,9 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                      "failed_line" => "The payment wasn't approved. Try again, or use a different card.",
                      "facts_line" => "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees " \
                                      "your card number. Only cards issued in Singapore are taken. This test site only takes test cards.",
-                     "not_now_label" => "Not now" }, body)
+                     "not_now_label" => "Not now",
+                     "browser_line" => "The app can't open your bank's approval in a browser. Approve this payment on hicoach.app.",
+                     "web_url" => "https://hicoach.app/account/pay/#{lesson.id}" }, body)
 
       session = start(path(lesson), headers)
       assert_matches_example "student_payment_setup.json", body
@@ -139,7 +141,8 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       # Nothing is left to approve: the screen says so, and nothing more can be started.
       get path(lesson), headers: headers
-      assert_equal [ "There is nothing to approve for this lesson.", nil, nil ], body.values_at("nothing_line", "money_line", "button")
+      assert_equal [ "There is nothing to approve for this lesson.", nil, nil, nil ],
+                   body.values_at("nothing_line", "money_line", "button", "browser_line")
       post "#{path(lesson)}/setup", headers: headers
       assert_response :conflict
       assert_equal "nothing_to_approve", error.first
@@ -352,6 +355,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                    body.values_at("kind", "id", "about").push(body["rows"].find { _1["label"] == "Amount" }["value"])
       assert_equal "This class isn't paid for yet. Pay for it here, and your bank can approve the payment with you. S$60 is taken from your card.",
                    body["money_line"]
+      assert_equal "https://hicoach.app/account/pay/class/#{place.id}", body["web_url"]
 
       session = start(place_path(place), headers)
       assert_equal [ "payment", 6000, 60.0, false ], session.values_at("kind", "amount_cents", "amount", "auto_capture")

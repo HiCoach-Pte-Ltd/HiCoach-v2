@@ -13,6 +13,10 @@ module Student
     OPENING = "Opening the card form".freeze
     # When Airwallex's card form fails without saying why.
     FORM_FAILED = "That card couldn't be saved. Check the details and try again.".freeze
+    # The app opened in a browser can't show Airwallex's card screen (it is for iPhone and Android only), so
+    # there it says this, with a link to this page on hicoach.app (WEB_PATH).
+    BROWSER = "The app can't open the card form in a browser. Add or change your card on hicoach.app.".freeze
+    WEB_PATH = "account/card".freeze
 
     # What Pay now did. approve: the lesson or class place whose payment the bank wants to approve with the
     # person, on its own page; notice: PAID; refusal: the code of the sentence when something still isn't paid.

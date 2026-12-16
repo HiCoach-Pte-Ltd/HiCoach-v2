@@ -22,12 +22,15 @@ module Student
 
       def self.kind(subject) = subject.is_a?(GroupClassPlace) ? "class_place" : "lesson"
       def self.path(subject) = "/api/v1/student/payments/#{KINDS.key(kind(subject))}/#{subject.id}"
+      # The same page on hicoach.app.
+      def self.web_url(subject) = WebAddress.url("account/pay/#{'class/' if subject.is_a?(GroupClassPlace)}#{subject.id}")
 
       def initialize(approval)
         @approval = approval
       end
 
-      # With nothing to approve (any more): nothing_line, and no money_line or button.
+      # With nothing to approve (any more): nothing_line, and no money_line or button. The app opened in a
+      # browser can't show Airwallex's screen: in place of the button it shows browser_line, with web_url.
       def call
         waiting = !@approval.reason.nil?
         { kind: self.class.kind(@approval.lesson), id: @approval.lesson.id, title: @approval.title,
@@ -35,7 +38,8 @@ module Student
           deadline_line: @approval.deadline_line, rows: @approval.rows.map { |label, value| { label: label, value: value } },
           nothing_line: (@approval.nothing_line unless waiting), money_line: (@approval.money_line if waiting),
           button: (@approval.button_label if waiting), opening_label: Payments::PageBand::OPENING,
-          failed_line: Copy.refusal("payment_not_approved"), facts_line: @approval.safe_line, not_now_label: Payments::PageBand::NOT_NOW }
+          failed_line: Copy.refusal("payment_not_approved"), facts_line: @approval.safe_line, not_now_label: Payments::PageBand::NOT_NOW,
+          browser_line: (Payments::PageBand::BROWSER if waiting), web_url: self.class.web_url(@approval.lesson) }
       end
     end
   end

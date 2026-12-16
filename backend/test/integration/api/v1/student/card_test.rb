@@ -73,8 +73,8 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     before = money
     get CARD, headers: headers
     assert_response :ok
-    assert_equal [ false, "Your card", "Cards can't be added here yet.", nil, nil, nil, nil ],
-                 body.values_at("payments_on", "title", "off_line", "card", "owed", "add_button", "facts_line")
+    assert_equal [ false, "Your card", "Cards can't be added here yet.", nil, nil, nil, nil, nil, nil ],
+                 body.values_at("payments_on", "title", "off_line", "card", "owed", "add_button", "facts_line", "browser_line", "web_url")
 
     [ "#{CARD}/setup", CARD, "#{CARD}/pay" ].each do |path|
       post path, params: { intent_id: "int_1" }, headers: headers, as: :json
@@ -93,6 +93,9 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
                      "Nothing is taken when you add a card. #{SAFE}" ],
                    body.values_at("payments_on", "title", "off_line", "card", "none_line", "owed", "add_button", "opening_label",
                                   "form_failed_line", "facts_line")
+      # For the app opened in a browser, where Airwallex's card screen can't be shown.
+      assert_equal [ "The app can't open the card form in a browser. Add or change your card on hicoach.app.", "https://hicoach.app/account/card" ],
+                   body.values_at("browser_line", "web_url")
     end
   end
 

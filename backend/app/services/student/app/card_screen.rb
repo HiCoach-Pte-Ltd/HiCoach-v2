@@ -3,15 +3,24 @@ module Student
     # "Your card" as the app shows it (piece A5; drawings design/student, Card, Card-none and Card-owed):
     # hicoach.app's page (CardPage), every sentence as it writes it. The login's own card and what it owes; a
     # second parent sees theirs, never the other's. While payments are off there is nothing but off_line.
+    #
+    # The app opened in a browser can't show Airwallex's card screen, so a card can't be added or changed
+    # there: in place of the add button it shows browser_line, with web_url, this page on hicoach.app. The
+    # saved card, what is owed and Pay now need no card screen and work there too.
     class CardScreen
       PATH = "/api/v1/student/card".freeze
       # The screen while payments are off (no Airwallex keys): one sentence, and nothing to press.
       OFF = { payments_on: false, title: CardPage::TITLE, off_line: Copy.refusal("cards_off"), card: nil, none_line: nil, owed: nil,
-              add_button: nil, opening_label: nil, form_failed_line: nil, facts_line: nil }.freeze
+              add_button: nil, opening_label: nil, form_failed_line: nil, facts_line: nil, browser_line: nil, web_url: nil }.freeze
+
+      def self.web_url = WebAddress.url(CardPage::WEB_PATH)
 
       # The Account tab's row: the saved card as its line, nil with none. No row while payments are off.
       def self.row(user)
-        { label: CardPage::TITLE, line: user.payment_cards.active.first&.label, api_path: PATH } if Payments.on?
+        return unless Payments.on?
+
+        { label: CardPage::TITLE, line: user.payment_cards.active.first&.label, api_path: PATH, browser_line: CardPage::BROWSER,
+          web_url: web_url }
       end
 
       # What Pay now did (CardPage.pay): the website's notice, the payment the bank wants to approve with the
@@ -36,7 +45,7 @@ module Student
         page = CardPage.new(@user, now: @now)
         { payments_on: true, title: CardPage::TITLE, off_line: nil, card: card(page), none_line: page.none_line, owed: owed(page),
           add_button: page.add_button, opening_label: CardPage::OPENING, form_failed_line: CardPage::FORM_FAILED,
-          facts_line: page.facts_line }
+          facts_line: page.facts_line, browser_line: CardPage::BROWSER, web_url: self.class.web_url }
       end
 
       private

@@ -8,6 +8,9 @@ module Payments
     # The button while Airwallex's form opens, and the way out.
     OPENING = "Opening the payment form".freeze
     NOT_NOW = "Not now".freeze
+    # The app opened in a browser can't show Airwallex's screen (it is for iPhone and Android only), so there
+    # it says this, with a link to this page on hicoach.app.
+    BROWSER = "The app can't open your bank's approval in a browser. Approve this payment on hicoach.app.".freeze
     # Where a card's details go, wherever one is typed: "Your card" says it too (Student::CardPage).
     SAFE = "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your " \
            "card number. Only cards issued in Singapore are taken.".freeze

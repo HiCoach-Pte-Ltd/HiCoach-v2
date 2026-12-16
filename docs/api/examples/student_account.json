@@ -1,6 +1,12 @@
 {
   "name": "Lisa Moh",
-  "card": { "label": "Your card", "line": "Visa ending 4242", "api_path": "/api/v1/student/card" },
+  "card": {
+    "label": "Your card",
+    "line": "Visa ending 4242",
+    "api_path": "/api/v1/student/card",
+    "browser_line": "The app can't open the card form in a browser. Add or change your card on hicoach.app.",
+    "web_url": "https://hicoach.app/account/card"
+  },
   "children": {
     "label": "Your children",
     "line": "Chloe",
