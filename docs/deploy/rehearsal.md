@@ -314,9 +314,35 @@ bash rehearsal.sh stop      # the database machine off; only its storage is bill
 bash rehearsal.sh start     # on again, a few minutes
 bash rehearsal.sh status    # what exists, and the numbers Claude asks for
 bash rehearsal.sh site      # put the test site's newest code on the rehearsal site
+bash rehearsal.sh counts    # the count queries of the v1 findings, on v1_copy (below)
 ```
 
 While the machine is off, the rehearsal site can't start and `load` refuses to run.
+
+## The counts Claude asks for
+
+Added 17 Dec 2026. **Not run.** Its queries were checked with psql 16 on a developer machine against
+an empty database and one made-up table: that checks their wording, not their answers.
+
+```sh
+bash rehearsal.sh counts
+```
+
+It runs the 57 queries of `docs/migration/v1-findings.md`, section 8, on `v1_copy`, prints the answers
+and saves them in Cloud Shell as `v1-counts-` and the date and time `.txt`. They are counts, dates,
+table sizes and a few settings: no names, emails or phone numbers. Paste everything it printed to
+Claude. Then switch the machine off with `bash rehearsal.sh stop`, because `counts` switches it on if it
+was off.
+
+How it works, because Cloud Shell can't reach a machine with no public address: Cloud SQL runs the
+queries itself (its "export") and writes the answers as a small file into the private bucket. The script
+reads that file and deletes it. The first time, it lets Cloud SQL's own account write into the bucket
+and waits a minute for Google to apply that. All 57 go as one request, a minute or two. If that request
+fails, each query goes on its own, about a minute each, and a query that fails is listed as "NOT
+ANSWERED" with the start of its error, cut down as a failed load's is.
+
+Cloud SQL runs these as its own login, not `v1_reader`, and with no time limit. The script sends only
+queries that start with SELECT and stops before sending anything if one doesn't.
 
 ## Deleting everything, after cutover
 
@@ -420,3 +446,7 @@ checked against the help text built into `gcloud` 570.0.0.
 16. That Cloud Logging keeps Cloud SQL's database log for 30 days in this project, and who in the project can read it.
 17. That the site carries `HICOACH_REHEARSAL_DATABASE` after `bash rehearsal.sh site`, and that the database the import is connected to there calls itself `v2_rehearsal`. If the two differ, the import stops and says so, and nothing is written.
 18. What Cloud SQL's own log writes when one of the import's database commands fails. v2 switches its own log of those commands off for the whole import. The keep list is sent beside the commands, not inside their text, and PostgreSQL by default logs only the text of a failed command. The import's own commands that write people do carry their details in the text; that is the same case as the failed load above.
+19. That `gcloud sql export csv --query` works on this machine for the counts, that Cloud SQL's account
+    needs `roles/storage.objectAdmin` on the bucket for it (the script gives that), and that a query of
+    about 35,000 characters is accepted as one request. If it isn't, `counts` falls back to one request
+    per query.

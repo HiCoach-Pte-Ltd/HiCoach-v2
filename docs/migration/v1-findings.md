@@ -988,6 +988,9 @@ query that turns out heavy stops by itself. Run one at a time and look at each r
 next. The queries marked "scans ... once" read a whole table and are the ones to leave for a quiet
 hour. Before sharing results, check that nothing but counts, dates and the grouped values came back.
 
+On the rehearsal copy they are run by `bash rehearsal.sh counts` (`docs/deploy/rehearsal.md`, "The counts
+Claude asks for"). `deploy/rehearsal/setup.sh` holds a copy of the block below: change both together.
+
 ```sql
 -- 8.1 Size of every table without scanning (planner estimates) and its disk size
 SELECT c.relname AS table_name, c.reltuples::bigint AS approx_rows,
