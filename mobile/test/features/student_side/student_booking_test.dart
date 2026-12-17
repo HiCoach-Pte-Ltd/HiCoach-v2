@@ -872,6 +872,39 @@ void main() {
       expect(_path(app), Routes.studentLesson(_lessonId));
     });
 
+    testPhone('a hold that is someone else\'s to approve (no page) says its '
+        'line and opens no approval screen', (t) async {
+      final sharing = _FakeSharing();
+      const line = "Lisa's bank wants Lisa to approve the payment.";
+      final app = await _book(
+        t,
+        _app(
+          sharing: sharing,
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? jsonReply(
+                  200,
+                  _sent(
+                    approve: {
+                      'lesson_id': _lessonId,
+                      'line': line,
+                      'web_url': null,
+                    },
+                  ),
+                )
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(_path(app), Routes.studentLesson(_lessonId));
+      expect(sharing.opened, isEmpty);
+      expect(find.textContaining(line), findsOneWidget);
+      expect(
+        app.adapter.requests.where((r) => r.path.contains('/payments/')),
+        isEmpty,
+      );
+    });
+
     testPhone('a start gone meanwhile: said on the times, read again', (
       t,
     ) async {
