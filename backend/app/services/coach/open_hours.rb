@@ -7,6 +7,11 @@ module Coach
   # Travel is what students can't book around each lesson: the coach's own travel time before and
   # after it (CoachProfile#travel_minutes). Between lessons the coach put back to back there is none.
   # A free gap too short for a lesson still counts as free.
+  #
+  # A day that is over is kept as it was on the day (Joshua, 17 Dec 2026): Coach::DayHours saves it
+  # each night as a CoachDayHours, and from then on it is read from there, whatever the coach changes
+  # later (weekly hours, holidays, travel time) and after its busy times are deleted. A day not saved
+  # yet (today, and yesterday until the night's run) is worked out from what is there now.
   class OpenHours
     # Seconds of each.
     Split = Data.define(:lessons, :travel, :free) do
@@ -31,7 +36,9 @@ module Coach
 
     # These Singapore dates up to now, from the coach's first lesson.
     def past(from, to)
-      past_dates(from, to).sum(NONE) { |date| split(blocks(date, to: @now), lessons_on(date), busy_on(date)) }
+      past_dates(from, to).sum(NONE) do |date|
+        saved(date)&.hours&.sum(NONE) || split(blocks(date, to: @now), lessons_on(date), busy_on(date))
+      end
     end
 
     # From now to the end of that date: what is booked, the weekly times series and classes hold too.
@@ -44,18 +51,55 @@ module Coach
       end
     end
 
-    # { [weekday 1 to 7, hour] => Split } for the same dates as past, in steps of so many hours.
+    # { [weekday 1 to 7, hour] => Split } for the same dates as past, in steps of so many hours (a
+    # step 24 divides), only where an hour was open.
     def by_weekday_and_hour(from, to, step:)
       past_dates(from, to).each_with_object(Hash.new(NONE)) do |date, totals|
-        (0...24).step(step) do |hour|
-          starts_at = date.in_time_zone + hour.hours
-          parts = clip(blocks(date, to: @now), starts_at, starts_at + step.hours)
-          totals[[ date.cwday, hour ]] += split(parts, lessons_on(date), busy_on(date)) if parts.any?
+        hours = saved(date)&.hours || live_hours(date)
+        hours.each_slice(step).with_index do |part, index|
+          split = part.sum(NONE)
+          totals[[ date.cwday, index * step ]] += split if split.open.positive?
         end
       end
     end
 
+    # A date that is over, hour by hour, as CoachDayHours' columns: seconds of lessons, travel, free,
+    # and busy (open time the calendar made unavailable, with no lesson in it).
+    def day_columns(date)
+      lessons = lessons_on(date)
+      busy = busy_on(date)
+      columns = { lessons_seconds: [], travel_seconds: [], free_seconds: [], busy_seconds: [] }
+      hour_blocks(date).each do |parts|
+        split = split(parts, lessons, busy)
+        columns[:lessons_seconds] << split.lessons.round
+        columns[:travel_seconds] << split.travel.round
+        columns[:free_seconds] << split.free.round
+        columns[:busy_seconds] << (covered(parts, lessons + busy) - split.lessons).round
+      end
+      columns
+    end
+
     private
+
+    # shortcut: reads every saved day of the coach at once (365 small rows a year); limit it by date if
+    # the Stats page gets slow for coaches with many years.
+    def saved(date)
+      @saved ||= CoachDayHours.where(coach_profile: @coach).index_by(&:on)
+      @saved[date]
+    end
+
+    def live_hours(date)
+      lessons = lessons_on(date)
+      busy = busy_on(date)
+      hour_blocks(date, to: @now).map { split(_1, lessons, busy) }
+    end
+
+    # The open blocks of that date in each of its 24 hours, up to `to`.
+    def hour_blocks(date, to: nil)
+      day = blocks(date, to: to)
+      midnight = date.in_time_zone
+      (0...24).map { |hour| clip(day, midnight + hour.hours, midnight + (hour + 1).hours) }
+    end
 
     def past_dates(from, to)
       first = @taught.first_on

@@ -34,6 +34,7 @@ class CoachProfile < ApplicationRecord
   has_many :student_notes, dependent: :destroy
   has_many :weekly_availabilities, dependent: :destroy
   has_many :coach_holidays, dependent: :destroy
+  has_many :day_hours, class_name: "CoachDayHours", dependent: :delete_all
   has_many :coach_earnings, dependent: :destroy
   has_many :booking_page_views, dependent: :delete_all
   has_many :trip_starts, dependent: :delete_all

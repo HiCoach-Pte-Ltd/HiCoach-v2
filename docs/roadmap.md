@@ -517,11 +517,18 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   (paid out as usual, held, or kept against what may come back)? May a coach close their own account in the app, and
   what does that screen say? Should the students (and the coach) also get an email when a coach is removed? As built,
   only the payer gets an in-app notice and a push, and staff tell the coach.
+- Busy times from Google or Apple Calendar: exact times are kept until one day after they end. After that only daily totals per coach are kept (no times or titles), for as long as the account exists. Add this row? (`docs/data-retention.md` has no row for busy times; built this way 17 Dec 2026.)
 
 ### Decisions made for Joshua
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
+- Past stats stay as they were, 17 Dec 2026 (Joshua's own decision, given in the session that built it; spec, "Earnings dashboard"):
+  a coach's past stats show their diary as it was on the day, and changing their open hours later doesn't rewrite past
+  days. Built the same day: each night every coach's day that ended is saved hour by hour (`Coach::DayHours`,
+  `DayHoursJob`), Stats and Earnings read past days from there, and busy times are deleted a day after they end, for
+  coaches and students. A lesson cancelled after its day was saved still counts on that day. Days before the first
+  night's run use the weekly hours as they were set then.
 - The waiting list's two choices, 16 Dec 2026 (Recommended: Claude's choice; spec, "The waiting list: two
   choices", "Built 16 Dec 2026"): neither way is picked for the student; both ways need a saved card; the list
   can't be joined in the last 3 hours (changing way and leaving still can, as the spec says); a place is told of
