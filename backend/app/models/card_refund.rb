@@ -1,22 +1,24 @@
 # Money going back to the card a lesson was paid with, because HiCoach decided a disagreement for
 # the student (Disagreements::GiveBack), or to the card a month of a weekly class was paid with,
 # because the coach cancelled a class of it and no later month is left to take it off
-# (GroupClasses::Subscriptions). Payments::SendRefund asks Airwallex for it.
+# (GroupClasses::Subscriptions), or to the card a package was paid with, because its coach was
+# removed with some of its credit unused (Packages::PayBack). Payments::SendRefund asks Airwallex for it.
 #
 # - starting: decided; Airwallex hasn't been heard to accept it yet.
 # - sent: Airwallex has it (airwallex_status is its own word, RECEIVED).
 # - done: the card's side accepted it. The student's bank can take some days to show it.
 # - failed: it didn't go through; failure_reason is Airwallex's reason. Staff send it again from the
-#   Disagreements page, with a new request_id.
+#   Disagreements page, or from the removed coach's page, with a new request_id.
 class CardRefund < ApplicationRecord
   STATUSES = %w[starting sent done failed].freeze
 
   belongs_to :card_payment, optional: true
   belongs_to :class_month, optional: true
+  belongs_to :package_purchase, optional: true
   has_one :lesson, through: :card_payment
 
   validates :status, inclusion: { in: STATUSES }
-  validate { errors.add(:base, "is for one payment") unless card_payment_id.present? ^ class_month_id.present? }
+  validate { errors.add(:base, "is for one payment") unless [ card_payment_id, class_month_id, package_purchase_id ].one?(&:present?) }
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validates :request_id, presence: true, uniqueness: true
 
@@ -29,7 +31,7 @@ class CardRefund < ApplicationRecord
   def failed? = status == "failed"
 
   # The payment at Airwallex the money goes back from.
-  def intent_id = (card_payment || class_month).intent_id
+  def intent_id = (card_payment || class_month || package_purchase).intent_id
 
   # Where it stands, in the words staff read.
   def standing

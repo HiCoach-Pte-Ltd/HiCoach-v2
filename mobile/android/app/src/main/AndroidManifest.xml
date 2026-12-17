@@ -55,8 +55,9 @@
                  the app shows (appScreenFor in web_links.dart; web_links_test
                  checks this list against it), so everything else, and the
                  pages the app itself sends people to on hicoach.app
-                 (accepting a lesson at /l/, the chat page's number at /chat/,
-                 the card, paying), stays in the browser. An id is a UUID. A
+                 (accepting a lesson at /l/, buying a package at /p/, the chat
+                 page's number at /chat/, the card, paying), stays in the
+                 browser. An id is a UUID. A
                  coach's booking page is a name of two to five words joined by
                  hyphens ("daniel-reyes"). Android 11 and older skip
                  pathAdvancedPattern: there a lesson, a request, a skipped

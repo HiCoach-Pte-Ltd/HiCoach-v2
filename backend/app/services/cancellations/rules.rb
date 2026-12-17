@@ -35,6 +35,12 @@ module Cancellations
       "no_answer_from_student" => "no_answer_from_student"
     }.freeze
 
+    # A lesson still waiting for the student (a lesson link, or a week of a weekly lesson sent as one:
+    # Series::WeekAsLink) was never agreed. Cancelled with a weekly lesson's later weeks, it closes as
+    # a link the student declined or the coach took back: never charged, and no penalty point.
+    UNAGREED = { "student" => "link_declined", "student_holiday" => "link_declined", "coach_other" => "link_withdrawn",
+                 "coach_weather" => "link_withdrawn", "coach_student_asked" => "link_withdrawn" }.freeze
+
     PENALTY_HOURS = 24
     # A coach can cancel for weather only from this long before the lesson starts (spec, 7 Dec 2026).
     WEATHER_HOURS_BEFORE = 2
@@ -42,6 +48,7 @@ module Cancellations
     # now: when the cancellation happens. set_at: when a holiday was set (the 24-hour rule counts from
     # then); for every other kind it is now.
     def self.decide(lesson:, kind:, now:, set_at: now)
+      kind = UNAGREED.fetch(kind, kind) if lesson.status == "waiting_for_student"
       reason = KINDS.fetch(kind) { raise Requests::Refused.new("invalid_reason", Copy.refusal("invalid_reason")) }
       inside_window = now > lesson.cancellation_window_closes_at
       within_24_hours = lesson.starts_at - set_at < PENALTY_HOURS.hours

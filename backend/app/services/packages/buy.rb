@@ -35,20 +35,25 @@ module Packages
       @auto_renew = auto_renew
     end
 
-    # Returns the PackagePurchase, paid. Raises Requests::Refused (package_link_closed,
-    # link_other_account, package_owed, package_card_needed, package_card_declined,
-    # package_needs_approval, card_hold_unavailable).
+    # Returns the PackagePurchase, paid: the one this login already bought through the link when the
+    # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
+    # package_owed, package_card_needed, package_card_declined, package_needs_approval,
+    # card_hold_unavailable).
     def call
-      return free unless Payments.on?
+      one_at_a_time do
+        bought = @link.purchase
+        next bought if bought && bought.payer_id == @user&.id
+        next free unless Payments.on?
 
-      check!
-      card = @user.usable_card(Credits.today(@now))
-      refuse("package_card_needed") unless card && @user.airwallex_customer_id
-      purchase = open_purchase
-      purchase.update!(intent_id: gateway.create_payment(customer_id: @user.airwallex_customer_id, amount_cents: purchase.price_cents,
-                                                         order_id: "package-#{purchase.id}"))
-      hold = gateway.confirm_hold(purchase.intent_id, customer_id: @user.airwallex_customer_id, consent_id: card.consent_id)
-      finish_hold(purchase, hold)
+        check!
+        card = @user.usable_card(Credits.today(@now))
+        refuse("package_card_needed") unless card && @user.airwallex_customer_id
+        purchase = open_purchase
+        purchase.update!(intent_id: gateway.create_payment(customer_id: @user.airwallex_customer_id, amount_cents: purchase.price_cents,
+                                                           order_id: "package-#{purchase.id}"))
+        hold = gateway.confirm_hold(purchase.intent_id, customer_id: @user.airwallex_customer_id, consent_id: card.consent_id)
+        finish_hold(purchase, hold)
+      end
     rescue Payments::Unavailable => e
       Rails.logger.warn("Package link #{@link.id}: #{e.message}")
       refuse("card_hold_unavailable")
@@ -58,12 +63,14 @@ module Packages
     # or Payments::Unavailable.
     def start
       refuse("card_unavailable") unless Payments.on?
-      check!
-      purchase = open_purchase
-      setup = gateway.start_payment(customer_id: customer_id, amount_cents: purchase.price_cents, order_id: "package-#{purchase.id}")
-      purchase.update!(intent_id: setup.intent_id)
-      { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: Payments::CURRENCY,
-        env: gateway.env, customer_id: @user.airwallex_customer_id }
+      one_at_a_time do
+        check!
+        purchase = open_purchase
+        setup = gateway.start_payment(customer_id: customer_id, amount_cents: purchase.price_cents, order_id: "package-#{purchase.id}")
+        purchase.update!(intent_id: setup.intent_id)
+        { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: Payments::CURRENCY,
+          env: gateway.env, customer_id: @user.airwallex_customer_id }
+      end
     end
 
     # The form says the payment went through: Airwallex is asked, the money taken and the credit
@@ -118,6 +125,8 @@ module Packages
       link = purchase.package_link
       still_open = link.nil? || (PackageLinks::Page.open?(link) && PackageLinks::Page.for_user?(link, purchase.payer))
       refusal = LINK_CLOSED unless still_open
+      # The coach was switched off or removed since they approved it: credit nobody could book with.
+      refusal ||= LINK_CLOSED if Identity::Access.refused_now?(purchase.coach_profile.user)
       refusal ||= NOT_SINGAPORE unless card_taken?(purchase, intent)
       # Switched off since they approved it: no card of a switched-off account is charged. The payer
       # is as the database has them now: settle has just read the purchase again.
@@ -171,6 +180,23 @@ module Packages
     private
 
     def gateway = Payments.gateway
+
+    # One try at a link at a time, across requests (a double click, the app and the page at once): a
+    # try gives up the one before it (open_purchase), so two in flight would each hold the card and
+    # only one hold be taken. The second waits, reads the link again and finds it bought. The lock
+    # belongs to the database connection, not to a transaction, as Airwallex can take seconds and
+    # what is saved along the way must stay saved when the try is refused.
+    def one_at_a_time
+      key = [ "package_link:#{@link.id}" ]
+      connection = ActiveRecord::Base.connection
+      connection.exec_query("SELECT 1 FROM pg_advisory_lock(#{CoachLock::KEY_SQL})", "PackageLinkLock", key)
+      begin
+        @link.reload
+        yield
+      ensure
+        connection.exec_query("SELECT pg_advisory_unlock(#{CoachLock::KEY_SQL})", "PackageLinkLock", key)
+      end
+    end
 
     # The credit without paying, only where payments are off.
     def free

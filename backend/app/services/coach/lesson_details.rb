@@ -298,7 +298,7 @@ module Coach
     def cancel
       return unless cancellable?
 
-      scopes = series ? Lessons::CancelByCoach::SCOPES : %w[this_lesson]
+      scopes = Lessons::CancelByCoach.all_later?(@lesson) ? Lessons::CancelByCoach::SCOPES : %w[this_lesson]
       { withdraw: Lessons::CancelByCoach.withdraw?(@lesson),
         reasons: scopes.index_with { Lessons::CancelByCoach.reasons_for(@lesson, scope: _1, now: @now) } }
     end

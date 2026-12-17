@@ -76,8 +76,8 @@ module Api
         # nobody is in), and detail, optional, one of that reason's details. Answers the class as it
         # is now, who was told, and the sentence that says so, with any penalty point.
         def cancel
-          result = ::GroupClasses::Cancel.new(coach_profile, group_class, scope: params[:scope], reason: params[:reason],
-                                                                           detail: params[:detail], note: text_param(:note),
+          result = ::GroupClasses::Cancel.new(coach_profile, group_class, scope: params[:scope], reason: text_param(:reason),
+                                                                           detail: text_param(:detail), note: text_param(:note),
                                                                            now: Time.current).call
           render json: { group_class: ::GroupClasses::Details.call(result.group_class), told_names: result.told_names,
                          points: result.points, said: result.said }

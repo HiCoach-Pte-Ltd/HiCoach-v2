@@ -32,10 +32,6 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
   bool _sending = false;
   String? _refusal;
 
-  /// The server's sentence once weather can't be reported on the lesson any
-  /// more (also a second send after one whose answer was lost).
-  String? _closed;
-
   /// The refusal under the times, scrolled into view when it shows.
   final _refusalKey = GlobalKey();
 
@@ -66,17 +62,15 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
         return leaveGoneLesson(context, e.message);
       }
       final code = e is ApiError ? e.code : '';
+      // Not reportable any more, also a second send after one whose answer
+      // was lost: the lesson shows how it stands.
+      if (code == 'not_reportable') {
+        return showReportedLesson(context, ref, widget.id, refusalMessage(e));
+      }
       setState(() {
         _sending = false;
-        if (code == 'not_reportable') {
-          _closed = refusalMessage(e);
-        } else {
-          _refusal = refusalMessage(e);
-        }
+        _refusal = refusalMessage(e);
       });
-      if (code == 'not_reportable') {
-        return refreshReportedLesson(ref, widget.id);
-      }
       // A time not offered: the times are read again.
       if (code == 'invalid_time') {
         ref.invalidate(weatherScreenProvider(widget.id));
@@ -105,7 +99,6 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
     return StudentReportPage<WeatherScreen>(
       // A re-read after "invalid_time" keeps the times shown.
       state: ref.watch(weatherScreenProvider(widget.id)),
-      closed: _closed,
       sending: _sending,
       onBack: _leave,
       onRetry: () => ref.invalidate(weatherScreenProvider(widget.id)),

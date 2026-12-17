@@ -1,0 +1,151 @@
+module Packages
+  # A coach HiCoach removed pays back the package credit their students haven't used (spec, "A coach
+  # who leaves" and "Package money"): the one time credit turns back into money.
+  #
+  # - What goes back: each unused credit's value, the package's price less HiCoach's fee divided by
+  #   its hours (PackagePurchase#hour_cents), with the cents the rounding leaves, as Earn pays it to
+  #   the coach. HiCoach's fee is not returned.
+  # - "Paid per lesson": it is the money HiCoach still holds for that credit, so nothing comes off
+  #   the wallet, and the coach is never paid for it.
+  # - "Paid upfront": the coach has it already, so it comes off the wallet at once (an earning below
+  #   zero, package_paid_back). A wallet with less goes below zero, as after a chargeback: withdrawals
+  #   not yet sent are made smaller first (Payments::Chargeback.recover), HiCoach pays the rest, and
+  #   the coach owes it.
+  # - The money goes back to the card the package was paid with (a CardRefund on the purchase's
+  #   payment; CardRefundsJob sends it and tries again while Airwallex can't be reached), and the
+  #   credit can't be booked with any more (CreditBatch#paid_back_minutes).
+  # - The payer is told (package_paid_back), unless their own account is switched off: the money goes
+  #   back all the same.
+  #
+  # Only credit that can still be booked with: credit past its last day is the coach's, as always
+  # (Earn.expired). Credit a lesson that has started still holds stays with that lesson. Credit with
+  # no package payment behind it (given back for weather, by the coach or by HiCoach) has no price,
+  # so it is not paid back: staff read it on the coach's page (left_out).
+  #
+  # Safe to run again, and by two at once: each batch is read again under the coach's lock, and what
+  # is paid back is no longer left. LapseRequestsJob runs it every minute for removed coaches (sweep),
+  # for credit that came back after the removal: a lesson that couldn't be cancelled at once.
+  module PayBack
+    # One batch of credit: the minutes unused and what goes back for them.
+    Row = Data.define(:batch, :minutes, :cents) do
+      def purchase = batch.package_purchase
+      def payer = batch.payer
+      # The part that comes off the coach's wallet.
+      def wallet_cents = purchase.upfront? ? cents : 0
+    end
+
+    # What removing the coach now would pay back, with nothing changed: for staff, before they
+    # confirm. Credit held by lessons that removing cancels counts as unused.
+    def self.preview(coach, now:)
+      open_batches(coach, now).select { paid_for?(_1) }.filter_map do |batch|
+        minutes = batch.left_minutes + coming_back(batch, now)
+        Row.new(batch: batch, minutes: minutes, cents: worth(batch, minutes)) if minutes.positive?
+      end
+    end
+
+    # Unused credit that is not paid back, for staff: [[ batch, minutes ]].
+    def self.left_out(coach, now:)
+      open_batches(coach, now).reject { paid_for?(_1) }.filter_map do |batch|
+        minutes = batch.left_minutes + coming_back(batch, now)
+        [ batch, minutes ] if minutes.positive?
+      end
+    end
+
+    # Pays back what is unused now. Returns the rows paid back. It never raises: a batch that can't
+    # be paid back is reported and left for the next sweep, and the others are still paid.
+    def self.call(coach, now:)
+      ids = open_batches(coach, now).select { paid_for?(_1) && _1.left_minutes.positive? }.map(&:id)
+      paid = ids.filter_map { one(coach, _1, now) }
+      CardRefundsJob.perform_later if paid.any? { _1.cents.positive? }
+      paid
+    end
+
+    # shortcut: one query a minute for each removed coach, for good; when they are hundreds, mark
+    # the coaches with nothing left to pay back and leave them out.
+    def self.sweep(now:)
+      CoachProfile.where.not(removed_at: nil).find_each do |coach|
+        call(coach, now: now)
+      rescue StandardError => e
+        Rails.error.report(e, handled: true, context: { credit_not_paid_back: "CoachProfile #{coach.id}" })
+      end
+    end
+
+    # What `minutes` of a batch's unused credit are worth, in cents.
+    def self.worth(batch, minutes)
+      purchase = batch.package_purchase
+      cents = if purchase.upfront?
+        # The coach keeps the value of what lessons took; the rest, with the leftover cents, goes back.
+        kept = batch.minutes - batch.paid_back_minutes - minutes
+        purchase.coach_cents - purchase.hour_cents * kept / 60 - purchase.paid_back_cents
+      else
+        held = purchase.coach_cents - purchase.paid_out_cents - purchase.paid_back_cents
+        last?(batch, minutes) ? held : [ purchase.hour_cents * minutes / 60, held ].min
+      end
+      [ cents, 0 ].max
+    end
+
+    # Whether these minutes are the last of a "Paid per lesson" package nobody has been paid for.
+    def self.last?(batch, minutes)
+      purchase = batch.package_purchase
+      purchase.earned_minutes + batch.paid_back_minutes + minutes >= purchase.minutes
+    end
+
+    def self.open_batches(coach, now)
+      CreditBatch.where(coach_profile: coach).bookable(Credits.today(now)).where("minutes > paid_back_minutes")
+                 .includes(:payer, :sport, :package_purchase, credit_uses: :lesson).to_a
+    end
+
+    # Bought in a package whose payment the money can go back to (or one bought where payments are
+    # off: nothing was paid, so nothing goes back and the credit just ends).
+    def self.paid_for?(batch)
+      purchase = batch.package_purchase
+      !purchase.nil? && purchase.paid? && (purchase.intent_id.present? || purchase.coach_cents.zero?)
+    end
+
+    # Credit held by lessons that switching the coach's account off cancels (SwitchedOff::Booked#lessons).
+    def self.coming_back(batch, now)
+      batch.credit_uses.select { _1.reserved? && Lesson::OPEN_STATUSES.include?(_1.lesson.status) && _1.lesson.starts_at > now }.sum(&:minutes)
+    end
+
+    def self.one(coach, batch_id, now)
+      CoachLock.with(coach) do
+        # The coach is back (switched on again) since this began: their students keep their credit.
+        next unless CoachProfile.where(id: coach.id).where.not(removed_at: nil).exists?
+
+        batch = CreditBatch.lock.find(batch_id)
+        purchase = batch.package_purchase.lock!
+        minutes = batch.left_minutes
+        next unless minutes.positive?
+
+        row = Row.new(batch: batch, minutes: minutes, cents: worth(batch, minutes))
+        settled = purchase.settled_at || (now if last?(batch, minutes))
+        batch.update!(paid_back_minutes: batch.paid_back_minutes + minutes)
+        purchase.update!(paid_back_cents: purchase.paid_back_cents + row.cents, settled_at: settled)
+        send_back(coach, row, now) if row.cents.positive?
+        tell(row)
+        row
+      end
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { credit_not_paid_back: "CreditBatch #{batch_id}" })
+      nil
+    end
+
+    def self.send_back(coach, row, now)
+      if row.wallet_cents.positive?
+        CoachEarning.create!(coach_profile: coach, package_purchase: row.purchase, source: "package_paid_back",
+                             amount_cents: -row.wallet_cents, earned_at: now)
+        Payments::Chargeback.recover(coach, now)
+      end
+      row.purchase.card_refunds.create!(amount_cents: row.cents)
+    end
+
+    def self.tell(row)
+      return if Identity::Access.refused?(row.payer)
+
+      Notify.record(user: row.payer, kind: "package_paid_back",
+                    data: { coach_name: row.batch.coach_profile.user.name, sport_name: row.batch.sport.name,
+                            minutes: row.minutes, amount_cents: row.cents })
+    end
+    private_class_method :open_batches, :paid_for?, :coming_back, :one, :send_back, :tell
+  end
+end

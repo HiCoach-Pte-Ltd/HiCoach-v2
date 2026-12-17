@@ -227,6 +227,8 @@ class Push::WordsTest < ActiveSupport::TestCase
 
     on_today = "/my/lessons/#{today.id}"
     assert_nil words(marcus, "weather_reported", lesson: today), "no report, nothing to push"
+    assert_equal "Daniel said no to the weather report for your lesson on Sat 12 Dec, so the lesson goes ahead as booked.",
+                 words(marcus, "weather_report_declined", lesson: today, data: { answered: true }).body, "before the lesson starts"
     travel_to t("2026-12-12 09:30")
     Weather::Report.new(coach, today, stopped_at: t("2026-12-12 09:20"), now: Time.current).call
     assert_equal [ "Weather stopped play", "Daniel reported that weather stopped play at 9:20 am in your lesson on Sat 12 Dec: 30 min played. " \
@@ -312,7 +314,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Class place cancelled", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50.",
                    coach_side, false ], said(words(daniel, "class_left", data: left.merge(late_charge_cents: 5000)))
     assert_equal "Chloe's place in Beginners' clinic is cancelled from Wed 16 Dec on.", words(daniel, "class_left", data: left.merge(every_week: true)).body
-    assert_equal "Chloe has stopped paying monthly for Beginners' clinic. Chloe's place is kept until Thu 31 Dec.",
+    assert_equal "Chloe has cancelled the entire series of Beginners' clinic. Chloe's place is kept until Thu 31 Dec, which is paid for.",
                  words(daniel, "class_left", data: left.merge(every_week: true, last_day: "2026-12-31")).body
     assert_equal "HiCoach cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. Nothing is charged.",
                  words(daniel, "class_left", data: left.merge(account_switched_off: true)).body
@@ -379,21 +381,23 @@ class Push::WordsTest < ActiveSupport::TestCase
     package = { purchase_id: "p1", coach_name: "Daniel Reyes", hours: 10, sport_name: "Tennis" }
     assert_equal [ "Package bought", "Lisa bought 10 hours of tennis for S$760.", "/wallet", false ],
                  said(words(daniel, "package_bought", data: { payer_name: "Lisa Moh", hours: 10, sport_name: "Tennis", price_cents: 76_000, payout: 70_000 }))
-    assert_equal [ "Your package renews soon", "Your 10 hours of tennis with Daniel renews automatically for S$760 when its last hour is booked.", "/my/home", false ],
+    assert_equal [ "Your package renews soon", "Your 10 hours of tennis with Daniel renews automatically for S$760 when its last hour is booked.", "/my/packages", false ],
                  said(words(lisa, "package_renews_soon", data: package.merge(price_cents: 76_000)))
     assert_equal [ "Package renewed", "Your 10 hours of tennis with Daniel renewed: S$760 was charged to your card. It paid for 1 lesson you owed. " \
-                                      "9 h of credit is left to book with Daniel.", "/my/home", false ],
+                                      "9 h of credit is left to book with Daniel.", "/my/packages", false ],
                  said(words(lisa, "package_renewed", data: package.merge(price_cents: 76_000, paid_lessons: [ {} ], minutes_left: 540)))
-    # The package link in the data is Lisa's own: a push opens Home instead.
-    stopped = ->(reason) { words(lisa, "package_renewal_stopped", data: package.merge(reason: reason, link_url: "https://hicoach.app/p/daniel-reyes")) }
+    # Bought again through the package link's screen, which says the card is needed and has its hicoach.app button.
+    stopped = ->(reason, link = "https://hicoach.app/p/K7QM4-XP2RD") { words(lisa, "package_renewal_stopped", data: package.merge(reason: reason, link_url: link)) }
     assert_equal [ "Your package with Daniel didn't renew", "Your 10 hours of tennis with Daniel didn't renew. Daniel has changed it. You can buy it again at the new price.",
-                   "/my/home", false ], said(stopped.("price_changed"))
-    assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. You have no saved card. Add a card, then buy it again.", WebAddress.url("account/card") ],
+                   "/my/package-links/K7QM4-XP2RD", false ], said(stopped.("price_changed"))
+    assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. You have no saved card. Add a card, then buy it again.", "/my/package-links/K7QM4-XP2RD" ],
                  [ stopped.("no_card").body, stopped.("no_card").address ]
-    assert_equal "Your 10 hours of tennis with Daniel didn't renew. #{Copy.refusal('account_stopped')}", stopped.("account_stopped").body
+    assert_equal "/my/home", stopped.("no_card", nil).address
+    assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. #{Copy.refusal('account_stopped')}", "/my/home" ],
+                 [ stopped.("account_stopped").body, stopped.("account_stopped").address ]
     assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. Daniel doesn't offer it now.", "/my/home" ],
                  [ stopped.("not_offered").body, stopped.("not_offered").address ]
-    assert_equal [ "Credit extended", "Your 2 h of tennis credit with Daniel now expires on 31 Mar 2027. It was 31 Jan 2027.", "/my/home", false ],
+    assert_equal [ "Credit extended", "Your 2 h of tennis credit with Daniel now expires on 31 Mar 2027. It was 31 Jan 2027.", "/my/packages", false ],
                  said(words(lisa, "credit_extended", data: { coach_name: "Daniel Reyes", sport_name: "Tennis", minutes_left: 120, expires_on: "2027-03-31",
                                                              previous_expires_on: "2027-01-31" }))
   end
@@ -591,6 +595,15 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Lesson cancelled", "Marcus's payment couldn't be held, so the lesson with Marcus Tan on Sat 12 Dec, 9:00 am is cancelled. " \
                                        "Nothing was charged.", "/lessons/#{today.id}", false ],
                  said(words(daniel, "lesson_hold_failed", lesson: today, data: data))
+  end
+
+  test "a declined renewal and one the bank must approve open the package link's screen, the email keeps the web address" do
+    data = { coach_name: "Daniel Reyes", hours: 10, sport_name: "Tennis", price_cents: 76_000, link_url: "https://hicoach.app/p/K7QM4-XP2RD" }
+
+    %w[package_renewal_declined package_renewal_needs_approval].each do |kind|
+      assert_equal "/my/package-links/K7QM4-XP2RD", words(lisa, kind, data: data).address
+      assert_equal "https://hicoach.app/p/K7QM4-XP2RD", Emails::Urgent.message(Notification.new(kind: kind, user: lisa, data: data.stringify_keys)).url
+    end
   end
 
   test "a disagreement tells the other side, as an ordinary notice" do

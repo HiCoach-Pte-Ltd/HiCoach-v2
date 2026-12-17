@@ -5,8 +5,8 @@ module GroupClasses
   # description and any prerequisite, and whether anyone can find it (listed) or only people with the
   # link, which it is when not sent. repeats makes it a weekly class (spec, "Weekly classes"): it
   # runs every week until the coach stops it, or until ends_on (a date on or after the first class)
-  # when one is sent, and it can have a price for a month of it (monthly_price_cents; spec, "Monthly
-  # subscriptions"), which students can then pay instead of paying for each class. The sport and
+  # when one is sent. A monthly_price_cents from an app of before monthly payments were taken out is
+  # not read: the class is paid for each time. The sport and
   # time are read as a lesson link's (LessonLinks::Form: on the hour or half hour, 30 minutes to 3
   # hours). Raises Requests::Refused (422) on anything that isn't allowed.
   class Form
@@ -14,7 +14,7 @@ module GroupClasses
     PREREQUISITE_MAX = 300
     TIME_KEYS = %i[sport_id starts_at duration_minutes repeats].freeze
 
-    attr_reader :coach, :time, :ends_on, :location_name, :place, :location_detail, :capacity, :min_students, :rates, :title, :description, :prerequisite, :listed, :monthly_price_cents
+    attr_reader :coach, :time, :ends_on, :location_name, :place, :location_detail, :capacity, :min_students, :rates, :title, :description, :prerequisite, :listed
 
     delegate :sport, :starts_at, :ends_at, :duration_minutes, :repeats, to: :time
 
@@ -51,20 +51,9 @@ module GroupClasses
       @description = text(:description, DESCRIPTION_MAX)
       @prerequisite = text(:prerequisite, PREREQUISITE_MAX)
       @listed = ActiveModel::Type::Boolean.new.cast(@params[:listed]) || false
-      @monthly_price_cents = read_monthly_price if repeats
     end
 
     private
-
-    def read_monthly_price
-      return if @params[:monthly_price_cents].blank?
-
-      cents = whole(:monthly_price_cents)
-      range = Monthly.min_price_cents(duration_minutes)..Monthly.max_price_cents(duration_minutes)
-      return cents if cents && range.cover?(cents)
-
-      raise Requests::Refused.new("class_monthly_price", Copy.class_monthly_price(range))
-    end
 
     def whole(key)
       value = @params[key]
@@ -72,7 +61,7 @@ module GroupClasses
     end
 
     def text(key, max)
-      value = @params[key].to_s.strip.presence
+      value = (@params[key].strip.presence if @params[key].is_a?(String))
       refuse("class_text") if value && value.length > max
       value
     end

@@ -57,7 +57,7 @@ module Push
     COACH_ONLY = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
                     rain_before_lesson link_confirmed link_taken link_declined class_joined class_taken class_left
                     class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned payout_paid
-                    payout_failed package_bought no_show_withdrawn review_left].freeze
+                    payout_failed package_bought no_show_withdrawn review_left week_sent_as_link].freeze
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
@@ -198,8 +198,13 @@ module Push
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email
       message = Emails::Urgent.message(@notification)
-      [ message.subject, message.lines.join(" "), message.url ]
+      address = Emails::Urgent::PACKAGE_KINDS.include?(@kind) ? package_link_screen(message.url) : message.url
+      [ message.subject, message.lines.join(" "), address ]
     end
+
+    # The app's screen for a package link ("https://hicoach.app/p/K7QM4-XP2RD"), which shows the server's own line
+    # and its hicoach.app button for the card or the bank. The email keeps the web address.
+    def package_link_screen(url) = "/my/package-links/#{URI(url).path.delete_prefix('/p/')}"
 
     # A coach's requests and reports. Each opens the Requests list, where it is answered.
 

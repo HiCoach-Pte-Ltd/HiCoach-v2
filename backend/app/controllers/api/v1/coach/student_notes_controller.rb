@@ -9,9 +9,9 @@ module Api
           learner_id = params[:student_id]
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless coach_profile.coach_students.exists?(learner_id: learner_id)
 
-          return render_error(:bad_request, "bad_request", "A required parameter is missing.") if params[:text].nil?
+          return render_error(:bad_request, "bad_request", "A required parameter is missing.") if text_param(:text).nil?
 
-          text = params[:text].to_s.strip
+          text = text_param(:text).to_s.strip
           if text.length > StudentNote::MAX_LENGTH
             return render_error(:unprocessable_entity, "note_too_long", "Keep the note under 2,000 characters.")
           end

@@ -16,13 +16,13 @@ module Api
 
         # POST /api/v1/student/children {name, birth_year}
         def create
-          child = ::Children.add(current_user, name: params[:name], birth_year: params[:birth_year], now: Time.current)
+          child = ::Children.add(current_user, name: text_param(:name), birth_year: params[:birth_year], now: Time.current)
           answer(::Student::ChildrenPage.added_notice(child), :created)
         end
 
         # PATCH /api/v1/student/children/:id {name, birth_year}
         def update
-          ::Children.change(current_user, @child, name: params[:name], birth_year: params[:birth_year], now: Time.current)
+          ::Children.change(current_user, @child, name: text_param(:name), birth_year: params[:birth_year], now: Time.current)
           answer(::Student::ChildrenPage.changed_notice(@child))
         end
 

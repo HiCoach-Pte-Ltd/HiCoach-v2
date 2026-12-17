@@ -171,8 +171,8 @@ class _StudentSkippedWeekScreenState
       ..go(Routes.studentLessons)
       ..push(Routes.studentLesson(sent.lessonId));
     // The bank's approval screen over the lesson's page, as booking opens it.
-    if (sent.approve case final approve?) {
-      router.push(Routes.studentLessonPayment(approve.lessonId));
+    if (sent.approve?.lessonId case final id?) {
+      router.push(Routes.studentLessonPayment(id));
     }
   }
 

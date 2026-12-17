@@ -23,6 +23,7 @@
 <% if @coaches.empty? %>
   <p class="admin-empty"><%= @query.empty? ? "No coaches here." : "No coach matches “#{@query}”." %></p>
 <% else %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Coaches">
   <table class="admin-table">
     <thead><tr><th>Coach</th><th>Sports</th><th>Points now</th><th>Verified</th><th>Joined</th></tr></thead>
     <tbody>
@@ -38,4 +39,5 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>

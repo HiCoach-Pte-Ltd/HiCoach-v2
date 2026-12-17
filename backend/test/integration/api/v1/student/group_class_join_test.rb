@@ -1,0 +1,445 @@
+require "test_helper"
+
+# Joining a group class and its waiting list in the app (piece A7, server part): the same services as hicoach.app's
+# /g/CODE join and wait. Sat 12 Dec 2026, 8:45 am. Daniel's Beginners' clinic is on Wed 16 Dec at 8:00 am, 1 hour,
+# for up to 4 and needing 2; Lisa has a place in it for her daughter Chloe, and adds herself or others.
+class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
+  def coach = coach_profiles(:daniel)
+  def lisa = users(:lisa)
+  def chloe = learners(:chloe)
+
+  setup do
+    travel_to t("2026-12-12 08:45")
+    coach.update!(cancellation_window_hours: 24, cancellation_night_before_minute: nil)
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    CoachStudent.create!(coach_profile: coach, payer: lisa, learner: chloe, joined_on: Date.new(2026, 9, 1))
+  end
+
+  def make_class(**overrides)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4,
+               min_students: 2, title: "Beginners' clinic",
+               rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 },
+                        { students: 4, hourly_rate_cents: 5500 } ] }.merge(overrides)
+    GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: Time.current).call
+  end
+
+  def join_chloe(group_class) = GroupClasses::Join.new(group_class, lisa, now: Time.current, child_names: [ "Chloe" ]).call
+
+  def auth(name)
+    users(name).update!(password: "correct-horse") if users(name).encrypted_password.blank?
+    super
+  end
+
+  def tom
+    @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse").tap do |user|
+      ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), user, now: Time.current)
+    end
+  end
+
+  def tom_headers
+    post "/api/v1/sessions", params: { email: tom.email, password: "correct-horse" }, as: :json
+    bearer(response.parsed_body.fetch("token"))
+  end
+
+  def path(group_class, action = nil) = [ "/api/v1/student/group_classes/#{group_class.id}", action ].compact.join("/")
+  def send_join(group_class, who = { myself: true }, headers: auth(:lisa)) = post(path(group_class, "join"), params: who, headers: headers, as: :json)
+  def send_wait(group_class, who = { myself: true }, way: "automatic", headers: auth(:lisa))
+    post(path(group_class, "wait"), params: who.merge(way: way).compact, headers: headers, as: :json)
+  end
+
+  def send_way(group_class, learner, way, headers: auth(:lisa))
+    post(path(group_class, "wait_way"), params: { learner_id: learner.id, way: way }.compact, headers: headers, as: :json)
+  end
+
+  def place_open = Notification.where(kind: "class_place_open")
+
+  def body = response.parsed_body
+  def error = body["error"]
+  def class_joined = Notification.where(user: users(:daniel), kind: "class_joined")
+
+  test "the screen says what joining asks, in hicoach.app's words" do
+    group_class = make_class
+    join_chloe(group_class)
+    get path(group_class), headers: auth(:lisa)
+    step = body["join"]
+    assert_equal [ "#{path(group_class)}/join", "Add to the class", nil ], step.values_at("api_path", "button", "blocked")
+    assert_equal [ true, nil ], [ step.key?("ways"), step["ways"] ]
+    assert_equal [ "Who is joining?", { "label" => "Me, Lisa Moh", "ticked" => true, "in" => false } ], step["who"].values_at("label", "myself")
+    assert_equal [ { "name" => "Chloe", "in" => true } ], step.dig("who", "children")
+    assert_equal [ "Add a child", "A child's name", "That child's birth year", 80, 3 ],
+                 [ *step.dig("who", "new_child").values_at("button", "name_label", "birth_year_label", "max_length"), step.dig("who", "most_children") ]
+    assert_equal [ "Payment comes in a later update: on this test site you join without paying." ], step["lines"]
+    assert_nil body["wait"]
+  end
+
+  test "the sheet says who has a place already: Chloe for Lisa and for Tom, not a child with none, nor one in line" do
+    group_class = make_class(capacity: 2)
+    Children.find_or_add(lisa, name: "Ethan", birth_year: 2016, now: Time.current)
+    join_chloe(group_class)
+    # Tom is Chloe's other parent, not Ethan's.
+    { auth(:lisa) => { "Chloe" => true, "Ethan" => false }, tom_headers => { "Chloe" => true } }.each do |headers, expected|
+      get path(group_class), headers: headers
+      assert_equal expected, body.dig("join", "who", "children").to_h { [ _1["name"], _1["in"] ] }
+    end
+    get path(group_class), headers: auth(:lisa)
+    assert_equal false, body.dig("join", "who", "myself", "in")
+
+    # Full now. Ethan in line is not "in"; Chloe still is.
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    send_wait(group_class, { child_names: [ "Ethan" ] })
+    assert_response :ok
+    get path(group_class), headers: auth(:lisa)
+    assert_equal({ "Chloe" => true, "Ethan" => false }, body.dig("wait", "who", "children").to_h { [ _1["name"], _1["in"] ] })
+  end
+
+  # Chloe comes every week; Ethan has this week's place only, as the waiting list gives one.
+  test "a weekly class: one with this week's place only can still join every week, but is in for the waiting list" do
+    group_class = make_class(repeats: true, capacity: 3)
+    join_chloe(group_class)
+    ethan = Children.find_or_add(lisa, name: "Ethan", birth_year: 2016, now: Time.current)
+    CoachLock.with(coach) { GroupClasses::TakePlaces.call([ ethan ], payer: lisa, classes: [ group_class ], now: Time.current) }
+    get path(group_class), headers: auth(:lisa)
+    assert_equal({ "Chloe" => true, "Ethan" => false }, body.dig("join", "who", "children").to_h { [ _1["name"], _1["in"] ] })
+
+    # Marcus takes the last place this week: only the waiting list is offered.
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    get path(group_class), headers: auth(:lisa)
+    assert_nil body["join"]
+    assert_equal({ "Chloe" => true, "Ethan" => true }, body.dig("wait", "who", "children").to_h { [ _1["name"], _1["in"] ] })
+  end
+
+  test "Lisa adds herself: the place is booked and Daniel is told; sent twice, it answers the same and tells him once" do
+    group_class = make_class
+    join_chloe(group_class)
+    answers = Array.new(2) do
+      send_join(group_class)
+      assert_response :ok
+      body
+    end
+    assert_equal answers.first, answers.last
+    assert_equal [ nil, "joined", "Your places are booked" ], [ body["notice"], *body["group_class"].values_at("state", "title") ]
+    assert_equal 2, group_class.reload.joined
+    assert_equal 2, class_joined.count
+    assert_equal({ "label" => "Me, Lisa Moh", "ticked" => false, "in" => true }, body.dig("group_class", "join", "who", "myself"))
+  end
+
+  test "with a card, joining holds it once, even sent twice" do
+    group_class = make_class
+    give_card(lisa)
+    with_payments do |fake|
+      join_chloe(group_class)
+      get path(group_class), headers: auth(:lisa)
+      assert_equal [ "We hold S$60 on your card for each student now. When the class ends you pay the price above for the number " \
+                     "of students in it, and the rest goes back to your card." ], body.dig("join", "lines")
+      2.times do
+        send_join(group_class)
+        assert_response :ok
+      end
+      assert_equal [ 6000, 6000 ], fake.held.map(&:last)
+    end
+    assert_equal 2, group_class.reload.joined
+    assert_equal 1, CardPayment.where(group_class_place: group_class.places.where(learner: Learner.find_by!(user: lisa))).count
+  end
+
+  test "with no card, the screen and joining both send Lisa to hicoach.app's card page, which comes back to the class" do
+    group_class = make_class
+    join_chloe(group_class)
+    with_payments do
+      get path(group_class), headers: auth(:lisa)
+      assert_equal [ "Classes are paid by card. Nothing is taken when you add it.", "Add a card to join",
+                     "https://hicoach.app/account/card?return_to=/g/#{group_class.display_code}" ],
+                   body.dig("join", "blocked").values_at("line", "button", "web_url")
+      send_join(group_class)
+      assert_response :conflict
+      assert_equal [ "card_needed", "Add a card before you join.", "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ],
+                   error.values_at("code", "message", "web_url")
+    end
+    assert_equal 1, group_class.reload.joined
+  end
+
+  test "money owed for a lesson is paid on hicoach.app first" do
+    group_class = make_class
+    join_chloe(group_class)
+    give_card(lisa)
+    UnpaidCharge.create!(lesson: lessons(:marcus_today), payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+    with_payments do
+      get path(group_class), headers: auth(:lisa)
+      assert_equal [ "A lesson you've had isn't paid for yet. Pay for it before you join.", "Pay for it" ],
+                   body.dig("join", "blocked").values_at("line", "button")
+      send_join(group_class)
+      assert_response :conflict
+      assert_equal [ "payment_owed", "A lesson you've had isn't paid for yet. Pay for it on Your card, then join." ], error.values_at("code", "message")
+      assert_includes error["web_url"], "https://hicoach.app/account/card?return_to="
+    end
+  end
+
+  test "the bank wants to approve the hold: hicoach.app's page for the place, and the same again when sent twice" do
+    group_class = make_class
+    join_chloe(group_class)
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      2.times do
+        send_join(group_class)
+        assert_response :conflict
+        place = group_class.places.paying.sole
+        assert_equal [ "card_needs_approval", "Your bank wants to approve this payment with you.",
+                       "https://hicoach.app/account/pay/class/#{place.id}?return_to=%2Fg%2F#{group_class.display_code}" ],
+                     error.values_at("code", "message", "web_url")
+      end
+      assert_equal 1, CardPayment.where(group_class_place: group_class.places).count
+    end
+    assert_equal 1, group_class.reload.joined
+  end
+
+  test "other refusals are the service's own sentence, and change nothing" do
+    group_class = make_class(capacity: 2)
+    join_chloe(group_class)
+    send_join(group_class, {})
+    assert_response :unprocessable_entity
+    assert_equal [ "class_who", "Tick yourself, or type a child's name." ], error.values_at("code", "message")
+    send_join(group_class, { myself: true, child_names: [ "Mia" ], child_birth_years: [ "2018" ] })
+    assert_response :conflict
+    assert_equal [ "class_full", "There aren't enough places left for everyone you added." ], error.values_at("code", "message")
+    send_join(group_class, { child_names: [ "Ethan" ] })
+    assert_response :unprocessable_entity
+    assert_equal "child_birth_year", error["code"]
+    assert_equal 1, group_class.reload.joined
+  end
+
+  test "a new child is added by name and birth year" do
+    group_class = make_class
+    join_chloe(group_class)
+    send_join(group_class, { child_names: [ "Ethan Moh" ], child_birth_years: [ "2017" ] })
+    assert_response :ok
+    ethan = Children.named(lisa, "Ethan Moh")
+    assert_equal 2017, ethan.birth_year
+    assert group_class.places.confirmed.exists?(learner: ethan)
+  end
+
+  test "a stranger and the coach are not found, on join, wait and changing the way; nothing is joined" do
+    group_class = make_class
+    join_chloe(group_class)
+    [ :marcus, :daniel ].each do |who|
+      send_join(group_class, headers: auth(who))
+      assert_response :not_found
+      %w[automatic tell].each do |way|
+        send_wait(group_class, way: way, headers: auth(who))
+        assert_response :not_found
+        send_way(group_class, chloe, way, headers: auth(who))
+        assert_response :not_found
+      end
+    end
+    assert_equal 1, group_class.reload.joined
+    assert_empty GroupClassWait.all
+  end
+
+  test "a switched-off account is signed out, on join, wait and changing the way; nothing is joined" do
+    group_class = make_class
+    join_chloe(group_class)
+    headers = auth(:lisa)
+    lisa.update_columns(switched_off_at: Time.current)
+    [ "join", "wait", "wait_way" ].each do |action|
+      post path(group_class, action), params: { myself: true, way: "tell", learner_id: chloe.id }, headers: headers, as: :json
+      assert_response :unauthorized
+      assert_equal "account_switched_off", error["code"]
+    end
+    assert_equal 1, group_class.reload.joined
+    assert_empty GroupClassWait.all
+  end
+
+  test "a full class: Lisa puts herself on the waiting list; sent twice, it answers the same and she is in line once" do
+    group_class = make_class(capacity: 2)
+    join_chloe(group_class)
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    get path(group_class), headers: auth(:lisa)
+    step = body["wait"]
+    assert_equal [ "#{path(group_class)}/wait", "Join the waiting list", nil ], step.values_at("api_path", "button", "blocked")
+    assert_equal "Who is joining the waiting list?", step.dig("who", "label")
+    assert_includes step["lines"], "Automatic joining stops 3 hours before the class. After that, everyone on the list is told when a place opens."
+    assert_equal({ "label" => "When a place opens",
+                   "options" => [ { "way" => "automatic", "label" => "Join automatically",
+                                    "line" => "You're in the class as soon as a place opens and you're first in line." },
+                                  { "way" => "tell", "label" => "Tell me when there's a place",
+                                    "line" => "We tell you and everyone else who asked. The first to join the class gets the place." } ] }, step["ways"])
+
+    # No way picked, or one that isn't offered: refused in the service's words, and nobody is in line.
+    [ nil, "first" ].each do |way|
+      send_wait(group_class, way: way)
+      assert_response :unprocessable_content
+      assert_equal [ "class_way", %(Choose "Join automatically" or "Tell me when there's a place".) ], error.values_at("code", "message")
+    end
+    assert_empty GroupClassWait.all
+
+    answers = Array.new(2) do
+      send_wait(group_class)
+      assert_response :ok
+      body
+    end
+    assert_equal answers.first, answers.last
+    assert_equal [ "joined", [ "You're next in line." ] ], [ body.dig("group_class", "state"), body.dig("group_class", "waits").pluck("line") ]
+    assert_equal [ [ lisa.id, "automatic" ] ], GroupClassWait.waiting.pluck(:payer_id, :way)
+    assert_equal({ "way" => "tell", "button" => %(Change to "Tell me when there's a place"), "api_path" => "#{path(group_class)}/wait_way" },
+                 body.dig("group_class", "waits").sole["other_way"])
+
+    send_wait(group_class, { child_names: [ "Chloe" ] })
+    assert_response :conflict
+    assert_equal [ "class_in_line", "Everyone you added is in the class or on its waiting list already." ], error.values_at("code", "message")
+  end
+
+  test "a place that opened is given at once and the card held once; sent twice, it answers the same" do
+    group_class = make_class(capacity: 2)
+    [ lisa, users(:marcus) ].each { give_card(_1) }
+    with_payments do |fake|
+      join_chloe(group_class)
+      GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+      GroupClasses::Leave.new(group_class, users(:marcus), learner_id: Learner.find_by!(user: users(:marcus)).id, scope: "this_class",
+                              now: Time.current).call
+      answers = Array.new(2) do
+        send_wait(group_class)
+        assert_response :ok
+        body
+      end
+      assert_equal answers.first, answers.last
+      assert_equal [ "joined", "Your places are booked" ], body["group_class"].values_at("state", "title")
+      lisa_holds = CardPayment.open.where(payer: lisa)
+      assert_equal [ 2, 6000 ], [ lisa_holds.count, lisa_holds.where(group_class_place: group_class.places.where.not(learner: chloe)).sole.amount_cents ]
+      assert_equal 1, Notification.where(user: lisa, kind: "class_place_given").count
+    end
+  end
+
+  test "the waiting list with no card sends Lisa to hicoach.app's card page" do
+    group_class = make_class(capacity: 2)
+    join_chloe(group_class)
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    with_payments do
+      %w[automatic tell].each do |way|
+        send_wait(group_class, way: way)
+        assert_response :conflict
+        assert_equal [ "card_needed", "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "web_url")
+      end
+    end
+    assert_empty GroupClassWait.all
+  end
+
+  test "tell me: sent twice Lisa is in line once; a place that opens is told with nothing held, and she joins like anyone else" do
+    group_class = make_class(capacity: 2)
+    [ lisa, users(:marcus) ].each { give_card(_1) }
+    with_payments do |fake|
+      join_chloe(group_class)
+      GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+      held = fake.held.size
+      answers = Array.new(2) do
+        send_wait(group_class, way: "tell")
+        assert_response :ok
+        body
+      end
+      assert_equal answers.first, answers.last
+      assert_equal [ [ lisa.id, "tell" ] ], GroupClassWait.waiting.pluck(:payer_id, :way)
+      row = body.dig("group_class", "waits").sole
+      assert_equal [ "We'll tell you when there's a place.", "automatic", %(Change to "Join automatically") ],
+                   [ row["line"], *row["other_way"].values_at("way", "button") ]
+
+      GroupClasses::Leave.new(group_class, users(:marcus), learner_id: Learner.find_by!(user: users(:marcus)).id, scope: "this_class",
+                              now: Time.current).call
+      2.times { GiveClassPlacesJob.perform_now(group_class.id) }
+      assert_equal [ lisa.id ], place_open.pluck(:user_id), "Lisa is told once"
+      assert_equal held, fake.held.size, "telling held a card"
+      assert_empty group_class.places.where.not(learner: chloe).where.not(payer: users(:marcus)), "telling gave Lisa a place"
+      get path(group_class), headers: auth(:lisa)
+      assert_equal "There's a place now. Join the class to take it.", body["waits"].sole["line"]
+      assert_equal "Add to the class", body.dig("buttons", "join")
+
+      2.times { send_join(group_class) }
+      assert_response :ok
+      assert_equal [ held + 1, [] ], [ fake.held.size, body.dig("group_class", "waits") ]
+      assert_equal "given", GroupClassWait.find_by!(payer: lisa).status
+    end
+  end
+
+  test "changing the way: Tom changes Chloe's place in line that Lisa made; to automatic with a place open it is hers at once, held once" do
+    group_class = make_class(capacity: 2)
+    [ lisa, users(:marcus), users(:priya) ].each { give_card(_1) }
+    with_payments do |fake|
+      %i[marcus priya].each { GroupClasses::Join.new(group_class, users(_1), now: Time.current, myself: true).call }
+      GroupClasses::JoinWaitingList.new(group_class, lisa, way: "automatic", now: Time.current, child_names: [ "Chloe" ]).call
+      headers = tom_headers
+
+      answers = Array.new(2) do
+        send_way(group_class, chloe, "tell", headers: headers)
+        assert_response :ok
+        body
+      end
+      assert_equal answers.first, answers.last
+      assert_equal [ "We'll tell you when there's a place. You won't join automatically.", "We'll tell you when there's a place for Chloe." ],
+                   [ body["notice"], body.dig("group_class", "waits").sole["line"] ]
+      assert_equal "tell", GroupClassWait.sole.way
+
+      [ nil, "first" ].each do |way|
+        send_way(group_class, chloe, way, headers: headers)
+        assert_response :unprocessable_content
+        assert_equal "class_way", error["code"]
+      end
+      send_way(group_class, learners(:marcus), "tell", headers: headers)
+      assert_response :conflict
+      assert_equal "class_not_in_line", error["code"]
+
+      # A place opens: Chloe is only told, and Lisa, who put her in line, hears of it. Tom changes her to
+      # automatic, twice: the place is hers, on Tom's card, since he picked it, held once.
+      give_card(tom)
+      GroupClasses::Leave.new(group_class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+      GiveClassPlacesJob.perform_now(group_class.id)
+      held = fake.held.size
+      assert_equal [ "waiting", 1 ], [ GroupClassWait.sole.status, place_open.where(user: lisa).count ]
+      answers = Array.new(2) do
+        send_way(group_class, chloe, "automatic", headers: headers)
+        assert_response :ok
+        body
+      end
+      assert_equal answers.first, answers.last
+      assert_equal [ "joined", [] ], body["group_class"].values_at("state", "waits")
+      assert_equal [ held + 1, tom ], [ fake.held.size, CardPayment.open.find_by!(group_class_place: group_class.places.find_by!(learner: chloe)).payer ]
+      assert_equal [ 1, 0 ], [ tom, lisa ].map { Notification.where(user: _1, kind: "class_place_given").count }
+      assert_empty CardPayment.where(payer: lisa)
+    end
+  end
+
+  test "changing to automatic with no card sends Lisa to hicoach.app's card page, and she stays as she was" do
+    group_class = make_class(capacity: 2)
+    join_chloe(group_class)
+    GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
+    send_wait(group_class, way: "tell")
+    assert_response :ok
+    with_payments do
+      send_way(group_class, Learner.find_by!(user: lisa), "automatic")
+      assert_response :conflict
+      assert_equal [ "card_needed", "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "web_url")
+    end
+    assert_equal "tell", GroupClassWait.sole.way
+  end
+
+  # Chloe comes every week to a weekly class Lisa pays for, and Lisa gave up this week's place. Tom, Chloe's
+  # other parent, adds her back for this week. As on hicoach.app, the one who joins pays: Tom's card is held.
+  test "Tom adds Chloe back to this week of her weekly class, paying with his own card as hicoach.app has him do" do
+    group_class = make_class(repeats: true)
+    give_card(lisa)
+    with_payments do |fake|
+      join_chloe(group_class)
+      GroupClasses::Leave.new(group_class, lisa, learner_id: chloe.id, scope: "this_class", now: Time.current).call
+      headers = tom_headers
+      get path(group_class), headers: headers
+      assert_equal [ "Add to the class", [ { "name" => "Chloe", "in" => false } ] ], [ body.dig("join", "button"), body.dig("join", "who", "children") ]
+
+      send_join(group_class, { child_names: [ "Chloe" ] }, headers: headers)
+      assert_response :conflict
+      assert_equal "card_needed", error["code"]
+
+      give_card(tom)
+      send_join(group_class, { child_names: [ "Chloe" ] }, headers: headers)
+      assert_response :ok
+      place = group_class.places.confirmed.find_by!(learner: chloe)
+      assert_equal [ tom.id, tom.id ], [ place.payer_id, place.card_payments.open.sole.payer_id ]
+      assert_equal [ place.card_payments.open.sole.intent_id ], fake.held.map(&:first)
+    end
+  end
+end

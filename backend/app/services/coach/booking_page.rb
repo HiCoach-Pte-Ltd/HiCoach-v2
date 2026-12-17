@@ -14,6 +14,9 @@ module Coach
       get investors roadmap g auth calendar emails webhooks
     ].freeze
 
+    # Is this a good address by the rules above (not whether it is free)?
+    def self.usable?(slug) = LENGTH.cover?(slug.length) && CoachProfile::SLUG_FORMAT.match?(slug) && !RESERVED.include?(slug)
+
     def initialize(coach_profile)
       @coach = coach_profile
     end
@@ -29,7 +32,7 @@ module Coach
       slug = slug.to_s.strip.downcase
       return call if slug == @coach.slug
 
-      refuse("address_format") unless LENGTH.cover?(slug.length) && CoachProfile::SLUG_FORMAT.match?(slug) && !RESERVED.include?(slug)
+      refuse("address_format") unless self.class.usable?(slug)
       CoachLock.with(@coach) do
         mine = @coach.old_slugs.find_by(slug: slug)
         refuse("address_taken") if !mine && (CoachProfile.exists?(slug: slug) || CoachProfileOldSlug.exists?(slug: slug))

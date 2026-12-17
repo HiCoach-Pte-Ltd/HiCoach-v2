@@ -94,6 +94,29 @@ module Packages
       end
     end
 
+    # One try per link at a time (the two-at-once tests are web/package_link_buy_locks_test.rb): the
+    # link's lock is the database connection's, so every way out of a try must give it back.
+    test "however a try ends, the link is let go for the next one" do
+      give_card(sarah)
+      held = -> { ActiveRecord::Base.connection.select_value("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()") }
+      with_payments do |fake|
+        fake.decline_with = "card_declined"
+        assert_equal "package_card_declined", assert_raises(::Requests::Refused) { buy.call }.code
+        fake.decline_with = nil
+        fake.needs_action = true
+        assert_equal "package_needs_approval", assert_raises(::Requests::Refused) { buy.call }.code
+        fake.down = true
+        assert_equal "card_hold_unavailable", assert_raises(::Requests::Refused) { buy.call }.code
+        assert_raises(Payments::Unavailable) { buy.start }
+        fake.down = false
+        fake.define_singleton_method(:confirm_hold) { |*, **| raise "the server fell over" }
+        assert_raises(RuntimeError) { buy.call }
+        assert_equal 0, held.call
+        assert_empty PackagePurchase.where(package_link: @link, status: "paid")
+        assert_empty fake.held
+      end
+    end
+
     test "a link that closes while the student is paying takes nothing" do
       with_payments do |fake|
         intent_id = buy.start[:intent_id]

@@ -183,25 +183,37 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
       GroupClassPage.fromJson(await ref.watch(apiClientProvider).get(_path));
 
   /// Cancels [learnerId]'s place, for [scope] (`this_class` or `every_week`).
-  Future<({String notice, bool gone})> leave(String learnerId, String scope) =>
-      _send('leave', {'learner_id': learnerId, 'scope': scope});
+  Future<({String? notice, bool gone})> leave(String learnerId, String scope) =>
+      _send('$_path/leave', {'learner_id': learnerId, 'scope': scope});
 
   /// Takes [learnerId] off the waiting list.
-  Future<({String notice, bool gone})> stopWaiting(String learnerId) =>
-      _send('stop_waiting', {'learner_id': learnerId});
+  Future<({String? notice, bool gone})> stopWaiting(String learnerId) =>
+      _send('$_path/stop_waiting', {'learner_id': learnerId});
 
-  /// Sends a change and gives the API's notice; [gone] when this login can't
-  /// read the class any more. Otherwise the page shows as it now reads. Sent
-  /// twice, the API answers as the first time. Home and Lessons are read
-  /// again. Throws the API's refusal; the page stays as it was.
-  Future<({String notice, bool gone})> _send(
-    String action,
+  /// Changes [learnerId], in line, to the other [way] of waiting.
+  Future<({String? notice, bool gone})> changeWay(
+    String apiPath,
+    String learnerId,
+    String way,
+  ) => _send(apiPath, {'learner_id': learnerId, 'way': way});
+
+  /// Joins the class or its waiting list at the step's [apiPath], for who
+  /// [body] names.
+  Future<({String? notice, bool gone})> join(
+    String apiPath,
+    Map<String, dynamic> body,
+  ) => _send(apiPath, body);
+
+  /// Sends a change and gives the API's notice, if any; [gone] when this
+  /// login can't read the class any more. Otherwise the page shows as it now
+  /// reads. Sent twice, the API answers as the first time. Home and Lessons
+  /// are read again. Throws the API's refusal; the page stays as it was.
+  Future<({String? notice, bool gone})> _send(
+    String path,
     Map<String, dynamic> body,
   ) async {
-    final json = await ref
-        .read(apiClientProvider)
-        .post('$_path/$action', body: body);
-    final notice = jsonString(json, 'notice');
+    final json = await ref.read(apiClientProvider).post(path, body: body);
+    final notice = jsonOptString(json, 'notice');
     final page = switch (jsonOptMap(json, 'group_class')) {
       final p? => GroupClassPage.fromJson(p),
       null => null,
@@ -867,5 +879,43 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
       ..invalidate(studentAccountProvider)
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider);
+  }
+}
+
+/// A package the coach sent, by its link's code.
+final packageLinkProvider = AsyncNotifierProvider.autoDispose
+    .family<PackageLinkController, PackageLinkPage, String>(
+      PackageLinkController.new,
+      retry: (_, _) => null,
+    );
+
+class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
+  PackageLinkController(this.code);
+
+  final String code;
+
+  @override
+  Future<PackageLinkPage> build() async => PackageLinkPage.fromJson(
+    await ref
+        .watch(apiClientProvider)
+        .get('/api/v1/student/package_links/$code'),
+  );
+
+  /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
+  /// says, and gives the API's notice; the link then reads as bought. Sent
+  /// twice, the API answers as the first time. Home and "Your packages" are
+  /// read again. Throws the API's refusal; the link stays as it was.
+  Future<String> buy(String apiPath, {required bool autoRenew}) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(apiPath, body: {'auto_renew': autoRenew});
+    final notice = jsonString(json, 'notice');
+    final page = PackageLinkPage.fromJson(jsonMap(json, 'package_link'));
+    if (!ref.mounted) return notice;
+    state = AsyncData(page);
+    ref
+      ..invalidate(studentHomeProvider)
+      ..invalidate(studentPackagesProvider);
+    return notice;
   }
 }

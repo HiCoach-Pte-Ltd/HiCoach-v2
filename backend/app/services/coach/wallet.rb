@@ -14,6 +14,8 @@ module Coach
   #   next earnings make it up.
   # - Money HiCoach gave back to the student after a disagreement is an earning below zero too, and
   #   counts from the same time as the lesson's own pay.
+  # - So is what the unused credit of a "Paid upfront" package was worth when HiCoach removed the
+  #   coach (Packages::PayBack): it counts at once.
   #
   # A withdrawal asked for by Saturday 11:59 pm Singapore time is paid that Sunday.
   #
@@ -232,6 +234,7 @@ module Coach
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       when "refund" then name ? "Given back, #{name}" : "Given back"
       when "package_credit_expired" then buyer(earning, "Package credit that expired unused")
+      when "package_paid_back" then buyer(earning, "Unused package credit paid back")
       else buyer(earning, "Package paid upfront")
       end
     end

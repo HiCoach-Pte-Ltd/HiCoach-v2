@@ -31,6 +31,16 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
   # Tom joins as Chloe's parent through Lisa's link.
   def tom_joins = ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), tom, now: Time.current)
 
+  test "a child's name sent as a list or an object adds nobody" do
+    [ [ "a" ], { "x" => "a" } ].each do |name|
+      assert_no_difference -> { Learner.count } do
+        post CHILDREN, params: { name: name, birth_year: 2019 }, headers: auth(:lisa), as: :json
+      end
+      assert_response :unprocessable_entity
+      assert_equal "child_name", body["error"]["code"]
+    end
+  end
+
   test "Lisa reads the screen with hicoach.app's words: Chloe, her age this year, why she stays, and Add another parent" do
     get CHILDREN, headers: auth(:lisa)
     assert_response :ok

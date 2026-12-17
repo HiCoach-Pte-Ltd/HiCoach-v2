@@ -14,6 +14,16 @@
 <% else %>
   <%= form_with url: "/g/#{@group_class.shared_code}/wait", method: :post, class: "web-box web-form" do %>
     <%= render "who", label: "Who is joining the waiting list?", myself: @page.myself_waits? %>
+    <%# The two ways to wait (spec, "The waiting list: two choices"): neither is picked for the person. %>
+    <fieldset class="web-choices">
+      <legend class="web-label"><%= GroupClasses::Page::WAY_QUESTION %></legend>
+      <% @page.wait_ways.each do |way, label, hint| %>
+        <label class="web-check">
+          <input type="radio" name="way" value="<%= way %>" required>
+          <span><%= label %><span class="web-hint"><%= hint %></span></span>
+        </label>
+      <% end %>
+    </fieldset>
     <% if @page.card && Payments.on? %>
       <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
     <% end %>

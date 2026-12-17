@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import 'student_models.dart' show LessonFact;
 
 /// "Your packages" (`GET /api/v1/student/packages`): the login's credit and
 /// packages with each coach, in hicoach.app's words.
@@ -60,4 +61,88 @@ class PackageEntry {
   /// hicoach.app's card page when a card is needed; null while payments are
   /// off there.
   final String? webUrl;
+}
+
+/// A package the coach sent (`GET /api/v1/student/package_links/:code`), as
+/// hicoach.app/p/CODE reads it: open, bought or closed. Only an open link has
+/// [terms] and [buy]; only a bought one has [bookButton].
+class PackageLinkPage {
+  PackageLinkPage.fromJson(Map<String, dynamic> j)
+    : title = jsonString(j, 'title'),
+      intro = jsonOptString(j, 'intro'),
+      coachName = jsonString(jsonMap(j, 'coach'), 'name'),
+      coachSlug = jsonString(jsonMap(j, 'coach'), 'slug'),
+      coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
+      // A package's rows have no place to open in Maps.
+      rows = jsonList(
+        j,
+        'rows',
+        (r) => LessonFact.fromJson({'maps_url': null, ...r}),
+      ),
+      terms = jsonOptString(j, 'terms'),
+      buy = switch (jsonOptMap(j, 'buy')) {
+        final b? => PackageBuy.fromJson(b),
+        null => null,
+      },
+      bookButton = jsonOptString(j, 'book_button');
+
+  /// "10 hours of tennis with Daniel Reyes", or how it stands ("Your package
+  /// is bought").
+  final String title;
+  final String? intro;
+  final String coachName;
+
+  /// The coach's address, which opens their booking screen ([bookButton]).
+  final String coachSlug;
+  final String? coachPhotoUrl;
+
+  /// Package, Price, Use it by; none once closed.
+  final List<LessonFact> rows;
+  final String? terms;
+  final PackageBuy? buy;
+
+  /// "Book a lesson with Daniel", once bought.
+  final String? bookButton;
+}
+
+/// Buying an open link: the "Renew automatically" box, what paying does and
+/// the button, or in [blocked] what stops this login buying for now.
+class PackageBuy {
+  PackageBuy.fromJson(Map<String, dynamic> j)
+    : apiPath = jsonOptString(j, 'api_path'),
+      blocked = switch (jsonOptMap(j, 'blocked')) {
+        final b? => (
+          line: jsonString(b, 'line'),
+          button: jsonOptString(b, 'button'),
+          webUrl: jsonOptString(b, 'web_url'),
+        ),
+        null => null,
+      },
+      autoRenewLabel = jsonString(jsonMap(j, 'auto_renew'), 'label'),
+      autoRenewHint = jsonString(jsonMap(j, 'auto_renew'), 'hint'),
+      autoRenewChecked = jsonBool(jsonMap(j, 'auto_renew'), 'checked'),
+      paymentLine = jsonOptString(j, 'payment_line'),
+      payingWith = jsonOptString(j, 'paying_with'),
+      cardUrl = jsonOptString(j, 'card_url'),
+      button = jsonString(j, 'button');
+
+  /// POSTed to buy; null while [blocked].
+  final String? apiPath;
+
+  /// "Add a card before you buy." with "Add a card to buy" and hicoach.app's
+  /// card page; a login HiCoach stopped from booking has no button.
+  final ({String line, String? button, String? webUrl})? blocked;
+  final String autoRenewLabel;
+  final String autoRenewHint;
+  final bool autoRenewChecked;
+
+  /// "S$955 is taken from your card now."
+  final String? paymentLine;
+
+  /// "Paying with Visa ending 4242", with [cardUrl] for "Change".
+  final String? payingWith;
+  final String? cardUrl;
+
+  /// "Pay S$955".
+  final String button;
 }

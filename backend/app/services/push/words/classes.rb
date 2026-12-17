@@ -34,7 +34,7 @@ module Push
           if @data["account_switched_off"]
             "HiCoach cancelled #{name}'s place in #{class_title} on #{Copy.day_time(class_starts)}. Nothing is charged."
           elsif @data["last_day"]
-            "#{name} has stopped paying monthly for #{class_title}. #{name}'s place is kept until #{Copy.day(on('last_day'))}."
+            "#{name} has cancelled the entire series of #{class_title}. #{name}'s place is kept until #{Copy.day(on('last_day'))}, which is paid for."
           elsif @data["every_week"] then "#{name}'s place in #{class_title} is cancelled from #{Copy.day(class_starts)} on."
           else "#{name}'s place in #{class_title} on #{Copy.day_time(class_starts)} is cancelled."
           end

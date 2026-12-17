@@ -10,6 +10,7 @@
 
 <section class="admin-card">
   <h2 class="admin-subtitle">All coaches</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Response times, all coaches">
   <table class="admin-table">
     <thead><tr><th></th><th>How many</th><th>Typical</th><th>Slowest 1 in 10</th><th>No answer</th></tr></thead>
     <tbody>
@@ -25,6 +26,7 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 </section>
 
 <section class="admin-card">
@@ -32,6 +34,7 @@
   <% if @by_coach.empty? %>
     <p class="admin-empty">Nothing in the last <%= Admin::ResponseTimes::DAYS %> days.</p>
   <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Response times, each coach">
     <table class="admin-table">
       <thead><tr><th>Coach</th><% labels.each_value do |label| %><th><%= label %>: typical (how many)</th><% end %></tr></thead>
       <tbody>
@@ -45,5 +48,6 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   <% end %>
 </section>

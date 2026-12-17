@@ -9,6 +9,12 @@ module PackageLinks
   #   closed         the coach paused or deleted the package, or cancelled the link
   # Every sentence is written here; the view shows it as given.
   class Page
+    AUTO_RENEW_LABEL = "Renew automatically".freeze
+    OWES_LINE = "A lesson you've had isn't paid for yet. Pay for it before you buy a package.".freeze
+    PAY_OWED_BUTTON = "Pay for it".freeze
+    CARD_LINE = "Packages are paid by card. Nothing is taken when you add it.".freeze
+    ADD_CARD_BUTTON = "Add a card to buy".freeze
+
     # The link can still be bought through.
     def self.open?(link) = !link.cancelled? && link.package.active? && !link.bought?
 
@@ -46,6 +52,7 @@ module PackageLinks
     def coach_photo_url = @coach.photo_link
     def sport_name = @package.sport.name
     def booking_path = "/#{@coach.slug}"
+    def book_button = "Book a lesson with #{coach_first_name}"
     def path = "/p/#{@link.display_code}"
 
     def package_title = Copy.package_title(shown_hours, sport_name)
@@ -109,6 +116,9 @@ module PackageLinks
     def card = @user&.usable_card(Credits.today(@now))
     def card_missing? = pays? && !@user.nil? && card.nil?
     def card_page = "/account/card?return_to=#{path}"
+
+    # "Paying with Visa ending 4242", beside the card page's "Change".
+    def paying_with = "Paying with #{card.label}"
 
     # Under "Renew automatically" (Packages::Renew).
     def auto_renew_hint

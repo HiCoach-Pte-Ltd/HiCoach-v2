@@ -34,6 +34,11 @@
   <% @page.my_wait_rows.each do |row| %>
     <div class="web-box">
       <p class="web-box-lead"><%= row.line %></p>
+      <%= form_with url: "/g/#{@group_class.shared_code}/wait_way", method: :post do %>
+        <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
+        <%= hidden_field_tag :way, row.other_way, id: nil %>
+        <button type="submit" class="web-button web-button-secondary"><%= row.other_button %></button>
+      <% end %>
       <%= form_with url: "/g/#{@group_class.shared_code}/stop_waiting", method: :post do %>
         <%= hidden_field_tag :learner_id, row.learner_id, id: nil %>
         <button type="submit" class="web-button web-button-secondary"><%= row.button %></button>
@@ -133,13 +138,10 @@
     <% else %>
       <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form" do %>
         <%= render "who", label: "Who is joining?", myself: @page.myself_ticked? %>
-        <%= render "pay_choice" if @page.pay_choice? %>
         <% if @page.weekly_line %>
           <p class="web-money"><%= @page.weekly_line %></p>
         <% end %>
-        <% unless @page.pay_choice? %>
-          <p class="web-money"><%= @page.payment_line %></p>
-        <% end %>
+        <p class="web-money"><%= @page.payment_line %></p>
         <% if @page.card && Payments.on? %>
           <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
@@ -160,21 +162,6 @@
         <div class="web-class-more-body"><%= render "wait" %></div>
       </details>
     <% end %>
-  <% end %>
-
-  <% @page.switches.each do |switch| %>
-    <%# Changing from paying for each class to paying monthly: the pop-up says what is paid now. %>
-    <button type="button" class="web-button web-button-secondary" popovertarget="monthly-<%= switch.id %>"><%= switch.button %></button>
-    <div id="monthly-<%= switch.id %>" popover class="web-popover" aria-labelledby="monthly-<%= switch.id %>-title">
-      <h2 class="web-popover-title" id="monthly-<%= switch.id %>-title"><%= switch.title %></h2>
-      <p class="web-intro"><%= switch.line %></p>
-      <%= render "month_notes" %>
-      <%= form_with url: "/g/#{@group_class.shared_code}/pay_monthly", method: :post, class: "web-form" do %>
-        <%= hidden_field_tag :learner_id, switch.id, id: nil %>
-        <button type="submit" class="web-button">Pay monthly</button>
-      <% end %>
-      <button type="button" class="web-link-button web-popover-close" popovertarget="monthly-<%= switch.id %>" popovertargetaction="hide">Keep paying for each class</button>
-    </div>
   <% end %>
 
   <% if state == :taken %>

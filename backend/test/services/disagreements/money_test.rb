@@ -358,5 +358,51 @@ module Disagreements
         assert_equal [ "sent", 1 ], [ refund.status, fake.refunds.size ]
       end
     end
+
+    # Runs `other` in the middle of the decision: after staff's choice is checked, before what is owed is let go.
+    def meanwhile(other)
+      real = Credits::Settle.method(:new)
+      Credits::Settle.stub(:new, ->(*args, **options) { other.call; real.call(*args, **options) }) { yield }
+    end
+
+    # On one connection the payment is undone with the refused decision, so only the refusal shows here; that
+    # the payment stays is shown on two connections (Payments::UnpaidLocksTest).
+    test "Sarah pays the unpaid lesson while staff decide: refused, and it isn't marked as owed to nobody" do
+      with_payments do |fake|
+        owed = teach_unpaid(fake)
+        disagree
+        said = meanwhile(-> { Payments::Unpaid.pay(sarah, now: Time.current) }) { refused { decide("refunded-60") } }
+        assert_equal GiveBack::CHANGED, said
+        assert_not @disagreement.reload.decided?
+        assert_nil owed.reload.paid_to
+      end
+    end
+
+    # A row from before the charge marked what was owed paid itself: the card took the money, and the lesson
+    # still reads as owed. Letting it go would keep Sarah's S$80 and tell her she owes nothing.
+    test "the card paid the unpaid lesson but it still reads as owed: refused, and it isn't marked as owed to nobody" do
+      with_payments do |fake|
+        owed = teach_unpaid(fake)
+        Payments::Unpaid.pay(sarah, now: Time.current)
+        owed.update_columns(paid_at: nil)
+        disagree
+        assert_equal GiveBack::CHANGED, refused { decide("refunded-60") }
+        assert_nil owed.reload.paid_to
+      end
+    end
+
+    test "HiCoach covers Daniel for the unpaid lesson while staff decide: refused, so his pay isn't left with him" do
+      with_payments do |fake|
+        owed = teach_unpaid(fake)
+        disagree
+        before = wallet_cents
+        said = meanwhile(-> { Payments::Unpaid.cover(owed, by: staff, now: Time.current) }) { refused { decide("refunded-60") } }
+        assert_equal GiveBack::CHANGED, said
+        assert_not owed.reload.paid?
+        # Decided again, with the cover seen: it comes off his wallet.
+        decide("refunded-60")
+        assert_equal [ before, "nobody" ], [ wallet_cents, owed.reload.paid_to ]
+      end
+    end
   end
 end

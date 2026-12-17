@@ -6,7 +6,7 @@ module Admin
     # POST /admin/chats/:chat_id/messages {text}
     def create
       chat = Conversation.find(params[:chat_id])
-      ::Chat::Post.new(chat, sender: current_staff, as: "staff", text: params[:text]).call
+      ::Chat::Post.new(chat, sender: current_staff, as: "staff", text: text_param(:text)).call
       redirect_to admin_chat_path(chat, anchor: "latest"), notice: "Sent as HiCoach."
     rescue ::Requests::Refused => e
       redirect_to admin_chat_path(chat, anchor: "latest"), alert: e.message

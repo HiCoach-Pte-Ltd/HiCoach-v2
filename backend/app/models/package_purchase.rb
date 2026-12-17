@@ -11,6 +11,10 @@
 # the credit is used (Packages::Earn):
 # paid_out_cents is what has reached the wallet, for earned_minutes of the credit, expired_minutes
 # of them expired unused; settled_at is when the last of it did.
+#
+# A coach who is removed pays back what the unused credit is worth (Packages::PayBack):
+# paid_back_cents went back to the card it was bought with (its CardRefunds), for the batch's
+# paid_back_minutes.
 class PackagePurchase < ApplicationRecord
   STATUSES = %w[starting paid failed].freeze
 
@@ -21,6 +25,7 @@ class PackagePurchase < ApplicationRecord
   belongs_to :payer, class_name: "User"
   has_one :credit_batch, dependent: :nullify
   has_many :coach_earnings, dependent: :nullify
+  has_many :card_refunds, dependent: :restrict_with_exception
   # Auto-renew (Packages::Renew): the purchase this one renewed, and the latest try at renewing it.
   belongs_to :renewed_from, class_name: "PackagePurchase", optional: true
   has_one :renewal, -> { order(created_at: :desc) }, class_name: "PackagePurchase", foreign_key: :renewed_from_id,

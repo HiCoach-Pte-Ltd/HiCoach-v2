@@ -307,8 +307,8 @@ void main() {
   });
 
   testPhone(
-    'a report refused as no longer possible (a retry after a lost answer) is '
-    'said, and the way back shows the lesson as it now stands',
+    'a report refused as no longer possible (a retry after a lost answer) '
+    'simply shows the lesson as it now stands, with the sentence to read',
     (t) async {
       var refused = false;
       final app = await _open(
@@ -327,12 +327,9 @@ void main() {
         ),
       );
       await _tap(t, _report);
-      expect(find.text(_notReportable), findsOneWidget);
-      // Nothing left to send.
-      expect(_report, findsNothing);
-      expect(find.text("Daniel didn't show up?"), findsNothing);
-      await _tap(t, find.text('Back to the lesson'));
       expect(_path(app), Routes.studentLesson(_id));
+      expect(find.text(_notReportable), findsOneWidget);
+      expect(find.text("Daniel didn't show up?"), findsNothing);
       expect(find.text(_waitingLine), findsOneWidget);
       expect(_takeBackButton(_hereNow), findsOneWidget);
       expect(find.text(_tile), findsNothing);
@@ -540,6 +537,53 @@ void main() {
       expect(_posts(app), hasLength(1));
       expect(find.text(_notice), findsOneWidget);
     });
+
+    for (final size in const [Size(390, 844), Size(320, 640)]) {
+      testPhone(
+        'a long refusal above the button leaves room to read the screen, '
+        '${size.width.toInt()}x${size.height.toInt()}',
+        size: size,
+        (t) async {
+          bigText(t);
+          const long =
+              "Daniel can't take lessons right now, so nothing was reported. "
+              'Message Daniel, or try again in a few minutes from the lesson. '
+              "Daniel can't take lessons right now, so nothing was reported. "
+              'Message Daniel, or try again in a few minutes from the lesson.';
+          await _open(
+            t,
+            _app(
+              reply: (o) => o.method == 'POST' && o.path == _noShow
+                  ? _refusal('coach_off', long)
+                  : null,
+            ),
+          );
+          await _tap(t, _report);
+          expect(t.takeException(), isNull);
+          expect(find.text(long), findsOneWidget);
+          expect(_report.hitTestable(), findsOne);
+          // The refusal scrolls inside 15% of the height; the screen keeps
+          // more than that to scroll in (at 320 wide the two buttons' words
+          // wrap, so less than a third is left).
+          final refusal = t.getSize(find.byType(Scrollable).last).height;
+          expect(refusal, lessThanOrEqualTo(size.height * 0.15));
+          expect(
+            t.getSize(find.byType(Scrollable).first).height,
+            greaterThan(refusal * 2),
+          );
+          final last = find.text(
+            (_example('no_show')['intro_lines'] as List).last as String,
+          );
+          // Scrolled to the end, the last line ends in view (at 320 wide it
+          // is taller than the space, so it is read by scrolling).
+          await t.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+          await t.pumpAndSettle();
+          final body = t.getRect(find.byType(Scrollable).first);
+          expect(t.getRect(last).bottom, lessThanOrEqualTo(body.bottom));
+          expect(t.getRect(last).bottom, greaterThan(body.top));
+        },
+      );
+    }
 
     testPhone("the lesson's tile and take-back", size: const Size(390, 844), (
       t,

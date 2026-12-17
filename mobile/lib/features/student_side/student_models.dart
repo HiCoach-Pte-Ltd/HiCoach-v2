@@ -650,6 +650,14 @@ class GroupClassPage {
           learnerId: jsonString(w, 'learner_id'),
           line: jsonString(w, 'line'),
           button: jsonString(w, 'button'),
+          otherWay: switch (jsonOptMap(w, 'other_way')) {
+            final o? => (
+              way: jsonString(o, 'way'),
+              button: jsonString(o, 'button'),
+              apiPath: jsonString(o, 'api_path'),
+            ),
+            null => null,
+          },
         ),
       ),
       approvals = jsonList(
@@ -671,8 +679,15 @@ class GroupClassPage {
       learners = jsonList(j, 'learners', ClassLearner.fromJson),
       joinLabel = jsonOptString(jsonMap(j, 'buttons'), 'join'),
       waitLabel = jsonOptString(jsonMap(j, 'buttons'), 'wait'),
+      join = switch (jsonOptMap(j, 'join')) {
+        final s? => ClassJoinStep.fromJson(s),
+        null => null,
+      },
+      wait = switch (jsonOptMap(j, 'wait')) {
+        final s? => ClassJoinStep.fromJson(s),
+        null => null,
+      },
       messageLabel = jsonString(jsonMap(j, 'buttons'), 'message'),
-      webUrl = jsonString(j, 'web_url'),
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
 
   /// "Wed 16 Dec, 8:00 am": the week the card opened, for a weekly class.
@@ -682,9 +697,10 @@ class GroupClassPage {
   final String title;
   final List<String> lines;
 
-  /// The family's learners in line: "1 person is ahead of Chloe.", and
-  /// "Leave the waiting list".
-  final List<({String learnerId, String line, String button})> waits;
+  /// The family's learners in line: "1 person is ahead of Chloe.", "Leave the
+  /// waiting list", and the other way to wait they can change to, while the
+  /// API offers it.
+  final List<ClassWait> waits;
 
   /// A place whose payment the bank wants approved, on hicoach.app.
   final List<({String line, String button, String webUrl})> approvals;
@@ -693,17 +709,20 @@ class GroupClassPage {
   final List<({String label, List<String> lines})> notes;
   final List<ClassLearner> learners;
 
-  /// "Add to the class": joining happens on hicoach.app for now.
+  /// "Join the class" or "Add to the class", which opens [join].
   final String? joinLabel;
 
-  /// "Join the waiting list", on hicoach.app too.
+  /// "Join the waiting list", which opens [wait].
   final String? waitLabel;
+
+  /// What joining the class asks first; null with [joinLabel].
+  final ClassJoinStep? join;
+
+  /// What joining its waiting list asks first; null with [waitLabel].
+  final ClassJoinStep? wait;
 
   /// "Message Daniel".
   final String messageLabel;
-
-  /// The class on hicoach.app.
-  final String webUrl;
 
   /// The coach's address, which opens the chat with them ("Message Daniel").
   final String coachSlug;
@@ -748,6 +767,131 @@ class ClassLearner {
 
   /// "You aren't charged for cancelling. Daniel is told."
   final String line;
+}
+
+/// One of the family's learners in line (GroupClassPage.waits).
+typedef ClassWait = ({
+  String learnerId,
+  String line,
+  String button,
+  ({String way, String button, String apiPath})? otherWay,
+});
+
+/// What joining a class, or its waiting list, asks first: who, the lines
+/// under it, the button, or what stops it for now on hicoach.app.
+class ClassJoinStep {
+  ClassJoinStep.fromJson(Map<String, dynamic> j)
+    : apiPath = jsonString(j, 'api_path'),
+      lines = jsonStrings(j, 'lines'),
+      button = jsonString(j, 'button'),
+      blocked = switch (jsonOptMap(j, 'blocked')) {
+        final b? => (
+          line: jsonString(b, 'line'),
+          button: jsonString(b, 'button'),
+          webUrl: jsonString(b, 'web_url'),
+        ),
+        null => null,
+      },
+      ways = switch (jsonOptMap(j, 'ways')) {
+        final w? => (
+          label: jsonString(w, 'label'),
+          options: jsonList(
+            w,
+            'options',
+            (o) => (
+              way: jsonString(o, 'way'),
+              label: jsonString(o, 'label'),
+              line: jsonString(o, 'line'),
+            ),
+          ),
+        ),
+        null => null,
+      },
+      who = ClassJoinWho.fromJson(jsonMap(j, 'who'));
+
+  /// Where the answer is sent.
+  final String apiPath;
+
+  /// What is held on the card and when; what the waiting list means.
+  final List<String> lines;
+
+  /// "Add to the class", "Join the waiting list".
+  final String button;
+
+  /// A card to add, or a lesson to pay for, on hicoach.app first.
+  final ({String line, String button, String webUrl})? blocked;
+
+  /// The waiting list's two ways, one of which is sent as `way`: "When a
+  /// place opens", "Join automatically" or "Tell me when there's a place",
+  /// each with what it means. Null for joining the class.
+  final ({
+    String label,
+    List<({String way, String label, String line})> options,
+  })?
+  ways;
+  final ClassJoinWho who;
+}
+
+/// "Who is joining?": the login itself, its children by name, and a new
+/// child with a birth year.
+class ClassJoinWho {
+  ClassJoinWho.fromJson(Map<String, dynamic> j)
+    : label = jsonString(j, 'label'),
+      myself = jsonString(jsonMap(j, 'myself'), 'label'),
+      myselfTicked = jsonBool(jsonMap(j, 'myself'), 'ticked'),
+      myselfIn = jsonBool(jsonMap(j, 'myself'), 'in'),
+      children = jsonList(
+        j,
+        'children',
+        (c) => (name: jsonString(c, 'name'), isIn: jsonBool(c, 'in')),
+      ),
+      newChild = _newChild(jsonMap(j, 'new_child')),
+      mostChildren = jsonInt(j, 'most_children');
+
+  final String label;
+
+  /// "Me, Lisa Moh", and whether it starts ticked.
+  final String myself;
+  final bool myselfTicked;
+
+  /// Whether the login has a place already: shown ticked, and not sent.
+  final bool myselfIn;
+
+  /// The login's children, sent back by name, and whether each has a place
+  /// already (shown ticked, and not sent).
+  final List<({String name, bool isIn})> children;
+  final ({
+    String button,
+    String nameLabel,
+    String birthYearLabel,
+    String birthYearHint,
+    List<int> years,
+    int maxLength,
+  })
+  newChild;
+
+  /// How many children the form takes at once.
+  final int mostChildren;
+
+  static ({
+    String button,
+    String nameLabel,
+    String birthYearLabel,
+    String birthYearHint,
+    List<int> years,
+    int maxLength,
+  })
+  _newChild(Map<String, dynamic> n) => (
+    button: jsonString(n, 'button'),
+    nameLabel: jsonString(n, 'name_label'),
+    birthYearLabel: jsonString(n, 'birth_year_label'),
+    birthYearHint: jsonString(n, 'birth_year_hint'),
+    years: switch (n['years']) {
+      final List<dynamic> v when v.every((y) => y is int) => v.cast<int>(),
+      final v => throw FormatException('"years" must be whole numbers: $v'),
+    },
+    maxLength: jsonInt(n, 'max_length'),
+  );
 }
 
 class LessonFact {
@@ -1019,7 +1163,11 @@ class SkippedWeekSent {
       approve = switch (jsonOptMap(j, 'approve')) {
         final a? => (
           line: jsonString(a, 'line'),
-          lessonId: jsonString(a, 'lesson_id'),
+          // The payer's lesson to approve; null for the other parent, who
+          // gets no page (`web_url` null): the line says who approves.
+          lessonId: jsonOptString(a, 'web_url') == null
+              ? null
+              : jsonString(a, 'lesson_id'),
         ),
         null => null,
       };
@@ -1028,6 +1176,7 @@ class SkippedWeekSent {
   final String lessonId;
 
   /// The bank wants to approve the hold: the lesson whose approval screen
-  /// opens.
-  final ({String line, String lessonId})? approve;
+  /// opens, null for the other parent when the weekly lesson's payer
+  /// approves it.
+  final ({String line, String? lessonId})? approve;
 }

@@ -357,4 +357,26 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       assert_empty earnings(charge.lesson)
     end
   end
+
+  # Staff let the open payments go and then mark it paid. Sarah taps Pay now between the two, and her money
+  # is held: the charge is about to take it, so marking it paid outside the app would pay Daniel twice.
+  test "marked paid outside the app in the moment Pay now holds the money: refused, and the card pays it once" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      charge = end_unpaid(fake, ended)
+      held = -> { Payments::PlaceHold.new(Lesson.find(ended.id), now: later).call }
+      charge.define_singleton_method(:with_lock) { |*args, &block| held.call && super(*args, &block) }
+
+      error = assert_raises(Admin::Refused) { Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later) }
+      assert_equal "A card payment for that lesson is going through right now. Look again in a minute.", error.message
+      assert_not charge.reload.paid?
+      assert_empty earnings(ended)
+
+      assert pay.sole.paid?
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal 1, earnings(ended).size
+    end
+  end
 end

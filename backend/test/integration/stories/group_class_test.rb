@@ -22,11 +22,9 @@ require "test_helper"
 # fee is 3.6% + S$1 off the coach's side (requirements.md, "Paying for a class"): Daniel receives S$56.84 of S$60
 # (6000 - 216 - 100) and S$47.20 of S$50.
 #
-# Spec gap (reported, not tested): the spec of 11 Dec 2026 gives the waiting list two choices, "Join automatically"
-# and "Tell me when there's a place" (automatic joining stops 3 hours before the class). The code has the single
-# list "as built on 11 Dec 2026" (roadmap, "Not started"), where the first in line is put in the class at once
-# until 2 hours before. These tests cover that list, so the lines marked "2 hours" change when the two-choice list
-# is built.
+# The waiting list has two choices (spec, "The waiting list: two choices", 11 Dec 2026). Everyone in these
+# stories picks "Join automatically", which stops 3 hours before the class; after that everyone still on the
+# list is told of a place that opens, and the first to join has it.
 class GroupClassStoryTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
@@ -112,7 +110,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
   def join_the_list(user, group_class, at:)
     travel_to(t(at)) do
       sign_in_as(user, path(group_class))
-      perform_enqueued_jobs { post "#{path(group_class)}/wait", params: { myself: "1" } }
+      perform_enqueued_jobs { post "#{path(group_class)}/wait", params: { myself: "1", way: "automatic" } }
       assert_redirected_to path(group_class)
     end
   end
@@ -243,10 +241,10 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           get path(group_class)
           page_says "This class is full"
           page_says "Every place has been taken. Nobody is on the waiting list yet."
-          page_says "If a place opens and you're next, you're in the class straight away and it's charged to your card like any class. " \
-                    "We'll tell you when it happens. You can leave the list at any time."
-          page_says "Places are given until 2 hours before the class." # as built; the spec's two-choice list says 3 hours
-          page_says "Nothing is held on your card until you have a place."
+          page_says "Choose what happens when a place opens. You can change your choice or leave the list at any time."
+          page_says "You're in the class as soon as a place opens and you're first in line, and it's charged to your card like any class."
+          page_says "We tell you and everyone else who asked. Nothing is held. The first to join the class gets the place."
+          page_says "Automatic joining stops 3 hours before the class."
           post "#{path(group_class)}/join", params: { myself: "1" }
           follow_redirect!
           page_says "There aren't enough places left for everyone you added."
@@ -257,7 +255,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
         # where they stand. Nothing is held on any of their cards.
         travel_to(t("2026-12-12 10:03")) do
           sign_in_as(:ravi_nair, path(group_class))
-          post "#{path(group_class)}/wait", params: { myself: "1" }
+          post "#{path(group_class)}/wait", params: { myself: "1", way: "automatic" }
           follow_redirect!
           page_says "Add a card"
           assert_not GroupClassWait.exists?(payer: users(:ravi_nair)), "someone with no saved card joined the waiting list"
@@ -279,7 +277,8 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           # Daniel sees the list in order, and the words that say how it gives places.
           get "/api/v1/coach/group_classes/#{group_class.id}", headers: daniel_headers
           assert_equal [ "Nina Park", "Alex Tan", "Sarah Koh" ], response.parsed_body.dig("group_class", "waiting_list").pluck("learner_name")
-          assert_equal "When a place opens, the first in line gets it, until 2 hours before the class.", # as built, as above
+          assert_equal "When a place opens, the first in line who chose to join automatically gets it, until 3 hours before the class. " \
+                       "The others are told, and the first to join gets it.",
                        response.parsed_body.dig("group_class", "waiting_line")
         end
 
@@ -385,12 +384,18 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           assert_equal [ "S$50 each, as if Chloe came", "S$60 each, the rate for 2" ], ask["choices"].pluck("label")
         end
 
-        # 3. The list closed at 6 am (2 hours before, as built): the job that gives places at 6:38 gives none, and
-        # Nina, still first in line, can now join the class like anyone. Nothing more is held.
-        travel_to(t("2026-12-16 06:38")) { GiveClassPlacesJob.perform_now }
-        assert_equal 2, group_class.reload.joined, "a place was given from the list after it closed"
+        # 3. Automatic joining stopped at 5 am (3 hours before): the job that gives places at 6:38 gives none, and
+        # Nina and Alex, still in line, were each told once of the place, by email as they have no phone. Either
+        # can now join the class like anyone. Nothing more is held.
+        travel_to(t("2026-12-16 06:38")) { perform_enqueued_jobs { GiveClassPlacesJob.perform_now } }
+        assert_equal 2, group_class.reload.joined, "a place was given from the list after automatic joining stopped"
         assert_equal %w[waiting waiting], GroupClassWait.where(group_class: group_class).order(:created_at).pluck(:status)
         assert_equal [ HOLD_CENTS ] * 3, fake.held.map(&:last)
+        assert_equal [ users(:alex).id, users(:nina).id ].sort, Notification.where(kind: "class_place_open").pluck(:user_id).sort
+        free = [ "A place is free in the class on Wed 16 Dec",
+                 "A place is free in #{TITLE} with Daniel on Wed 16 Dec, 8:00 am. It isn't kept for you: the first to join the class gets it.",
+                 "https://hicoach.app/g/#{group_class.display_code}" ]
+        assert_equal [ free ], pushed(push, users(:nina))
 
         # 4. Alex, second in line, is first to join. The place is his and his card is held; Chloe's place was
         # taken, so Lisa pays nothing and is told, and Daniel is no longer asked.
@@ -419,7 +424,8 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           assert_equal [ "#{TITLE}, Alex Tan", "#{TITLE}, Marcus Tan", "#{TITLE}, Priya Lim" ], rows.pluck("title").sort
           assert_equal [ DANIEL_GETS_FOR_THREE_CENTS ] * 3, rows.pluck("amount_cents")
         end
-        assert_empty ActionMailer::Base.deliveries, "a late cancellation or a place taken sent an email (spec: nobody is emailed)"
+        assert_equal [ "A place is free in the class on Wed 16 Dec" ] * 2, ActionMailer::Base.deliveries.map(&:subject),
+                     "a late cancellation or a place taken sent an email (spec: nobody is emailed), or the two in line weren't"
       end
     end
   end

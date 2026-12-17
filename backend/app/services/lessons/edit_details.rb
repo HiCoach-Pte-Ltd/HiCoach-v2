@@ -55,9 +55,9 @@ module Lessons
     def read_changes
       changes = {}
       FIELDS.each do |key, (column, max)|
-        next unless @params.key?(key)
+        next unless sent_text?(key)
 
-        value = @params[key].to_s.strip.presence
+        value = @params[key]&.strip.presence
         refuse("text_too_long") if value && value.length > max
         changes[column] = value || (NOTE_COLUMNS.include?(column) ? "" : nil)
       end
@@ -80,9 +80,12 @@ module Lessons
       choice = Places::Choice.read(@params, named: true, pick_needed: moved)
       out = {}
       out[:place_id] = choice[:place]&.id if moved
-      out[:location_detail] = choice[:location_detail] if moved || @params.key?(:location_detail)
+      out[:location_detail] = choice[:location_detail] if moved || sent_text?(:location_detail)
       out
     end
+
+    # Sent, as text or as nothing (which clears it). A list or an object is no text, and leaves the field as it is.
+    def sent_text?(key) = @params.key?(key) && (@params[key].nil? || @params[key].is_a?(String))
 
     # The distance charge for the place the lesson moves to, when the place changes.
     def surcharge_changes(record, changes)

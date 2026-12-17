@@ -1,0 +1,59 @@
+module Student
+  module App
+    # A package the coach sent, as the app shows it (spec, "Payment links" and "Lesson packages"): hicoach.app's
+    # package link page (PackageLinks::Page), every sentence as it writes it. state is the page's: open, bought or
+    # closed (the others are not this login's, and the API answers them "not found"). buy is there only while the
+    # link can be bought: the "Renew automatically" box, what paying does, the button, and in blocked why this login
+    # can't buy yet with the hicoach.app page that fixes it. web_url is the link's page on hicoach.app; chat_url the
+    # chat with the coach there, until the app has its own (piece A8).
+    class PackageLinkScreen
+      PATH = "/api/v1/student/package_links".freeze
+
+      # The states a login may read in the app: the link is theirs to buy, theirs and bought, or closed.
+      STATES = %i[open bought closed].freeze
+
+      def self.readable?(page, user) = STATES.include?(page.state) && PackageLinks::Page.for_user?(page.link, user)
+
+      def initialize(page)
+        @page = page
+        @link = page.link
+      end
+
+      def call
+        coach = @page.coach
+        { code: @link.display_code, state: @page.state.to_s, title: @page.title, intro: @page.intro,
+          coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
+          rows: (@page.rows.map { |label, value| { label: label, value: value } } if @page.rows?) || [],
+          terms: (@page.terms if open?), buy: (buy if open?),
+          book_button: (@page.book_button if @page.state == :bought),
+          web_url: @link.url, chat_url: WebAddress.url("chat/#{coach.slug}") }
+      end
+
+      private
+
+      def open? = @page.state == :open
+
+      # api_path: POST it with {auto_renew}; nil while blocked says what comes first. paying_with and card_url (its
+      # "Change") only while the saved card pays.
+      def buy
+        blocked = self.blocked
+        card = @page.pays? && !blocked
+        { api_path: ("#{PATH}/#{@link.display_code}/buy" unless blocked), blocked: blocked,
+          auto_renew: { label: PackageLinks::Page::AUTO_RENEW_LABEL, hint: @page.auto_renew_hint, checked: true },
+          payment_line: @page.payment_line, paying_with: (@page.paying_with if card), card_url: (card_url if card),
+          button: @page.buy_button }
+      end
+
+      # What stops this login buying for now, with the hicoach.app page that fixes it; nil when nothing does.
+      def blocked
+        if @page.stopped? then { line: Copy.refusal("account_stopped"), button: nil, web_url: nil }
+        elsif @page.owes? then { line: PackageLinks::Page::OWES_LINE, button: PackageLinks::Page::PAY_OWED_BUTTON, web_url: card_url }
+        elsif @page.card_missing? then { line: PackageLinks::Page::CARD_LINE, button: PackageLinks::Page::ADD_CARD_BUTTON, web_url: card_url }
+        end
+      end
+
+      # hicoach.app's card page, which comes back to the link's page.
+      def card_url = WebAddress.url(@page.card_page.delete_prefix("/"))
+    end
+  end
+end

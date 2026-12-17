@@ -3,12 +3,12 @@ module Admin
   class CoachVerificationsController < BaseController
     # POST /coaches/:coach_id/verification {note}
     def create
-      act { Verification.new(coach, by: current_staff).give!(params[:note]) && "#{coach.user.name} is verified." }
+      act { Verification.new(coach, by: current_staff).give!(text_param(:note)) && "#{coach.user.name} is verified." }
     end
 
     # DELETE /coaches/:coach_id/verification {note}
     def destroy
-      act { Verification.new(coach, by: current_staff).take_away!(params[:note]) && "#{coach.user.name} is no longer verified." }
+      act { Verification.new(coach, by: current_staff).take_away!(text_param(:note)) && "#{coach.user.name} is no longer verified." }
     end
 
     private

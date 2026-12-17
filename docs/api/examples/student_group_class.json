@@ -15,7 +15,9 @@
     "Daniel has been told. Chloe is in Beginners' clinic on Wed 16 Dec, 8:00 am."
   ],
   "waits": [
-    { "learner_id": "00000000-0000-4000-8000-000000000105", "line": "1 person is ahead of Ethan.", "button": "Take Ethan off the waiting list" }
+    { "learner_id": "00000000-0000-4000-8000-000000000105", "line": "1 person is ahead of Ethan.", "button": "Take Ethan off the waiting list",
+      "other_way": { "way": "tell", "button": "Change to \"Tell me when there's a place\" for Ethan",
+                     "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/wait_way" } }
   ],
   "approvals": [
     { "line": "Your bank wants to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the place is given up.",
@@ -59,6 +61,30 @@
     "wait": null,
     "message": "Message Daniel"
   },
+  "join": {
+    "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/join",
+    "who": {
+      "label": "Who is joining?",
+      "myself": { "label": "Me, Lisa Moh", "ticked": true, "in": false },
+      "children": [ { "name": "Chloe", "in": false } ],
+      "new_child": {
+        "button": "Add a child",
+        "name_label": "A child's name",
+        "birth_year_label": "That child's birth year",
+        "birth_year_hint": "Needed for a child you haven't added before.",
+        "years": [ 2026, 2025, 2024 ],
+        "max_length": 80
+      },
+      "most_children": 3
+    },
+    "lines": [
+      "Payment comes in a later update: on this test site you join without paying."
+    ],
+    "ways": null,
+    "button": "Add to the class",
+    "blocked": null
+  },
+  "wait": null,
   "web_url": "https://hicoach.app/g/K7QM4-XP2RD",
   "chat_url": "https://hicoach.app/chat/daniel-reyes"
 }

@@ -20,6 +20,17 @@ module Api
           render json: ::Coach::LessonDetails.new(coach_profile, lesson).call
         end
 
+        # POST /api/v1/coach/lessons, with what POST /api/v1/coach/lesson_links takes: the lesson is
+        # booked as confirmed, paid with the student's credit (Lessons::BookConfirmed). The same
+        # lesson sent again answers 200 with the lesson already booked.
+        def create
+          lesson = ::Lessons::BookConfirmed.new(coach_profile, params, now: Time.current).call
+          render json: { lesson_id: lesson.id, notice: ::Lessons::BookConfirmed.booked_line(lesson) },
+                 status: lesson.previously_new_record? ? :created : :ok
+        rescue ::Requests::Refused => e
+          render_error e.http_status, e.code, e.message
+        end
+
         # PATCH /api/v1/coach/lessons/:id {title, note_for_student, private_note, location_name, court_booker,
         # scope}: the lesson details as they now stand.
         def update

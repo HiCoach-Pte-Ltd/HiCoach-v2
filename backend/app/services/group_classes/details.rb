@@ -5,8 +5,8 @@ module GroupClasses
   # one-off class), counts the students in that week, and shares the weekly class's one link.
   #   students        who is in it, in the order they joined: learner_name, learner_age ("9 this
   #                   year" for a child whose birth year is known), and payer_name when a
-  #                   parent pays; pays_monthly when they pay by the month
-  #   monthly_line    "S$180 a month" for a weekly class students can pay for monthly, else null
+  #                   parent pays; pays_monthly when a month paid before monthly payments were
+  #                   taken out covers this class
   #   can_cancel      whether the coach can still cancel it: open and not started
   #   cancel_choices  what Cancel asks, each {scope, label, reasons}: "this_class", and for a
   #                   weekly class "all_later" too; empty when it can't be cancelled. reasons are
@@ -57,10 +57,10 @@ module GroupClasses
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
         joined_line: group_class.joined_line(joined), lines: [ *started_lines(group_class), *lines(group_class, joined), starter_note(group_class) ].compact,
         rates: Price.rows(group_class),
-        monthly_line: monthly_line(group_class), students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now) },
-        waiting_line: waiting_line(group_class, waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
+        students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now) },
+        waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
-        cancel_line: cancel_line(joined + late.size, group_class.weekly? ? 0 : waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
+        cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
         late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
         calendar_file_url: (LessonCalendarFile.url(group_class) if LessonCalendarFile.offered?(group_class, now: now)),
@@ -74,17 +74,12 @@ module GroupClasses
         pays_monthly: who.is_a?(GroupClassPlace) && who.monthly }
     end
 
-    def self.monthly_line(group_class)
-      cents = group_class.group_class_series&.monthly_price_cents
-      "#{Copy.money(cents)} a month" if cents
-    end
-
-    # "When a place opens, the first in line gets it, until 2 hours before the class."
-    def self.waiting_line(group_class, waiting)
+    # What the list does with a place that opens, for the coach.
+    def self.waiting_line(waiting)
       return if waiting.zero?
-      return "When a place opens, the first in line gets it, until 2 hours before the class." unless group_class.weekly?
 
-      "When a place opens, for one week or for every week, the first in line gets it, until 2 hours before the class."
+      "When a place opens, the first in line who chose to join automatically gets it, until 3 hours before the class. " \
+        "The others are told, and the first to join gets it."
     end
 
     def self.cancel_choices(group_class, now)
@@ -206,6 +201,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :student, :waiting_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :monthly_line, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
+    private_class_method :student, :waiting_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
   end
 end

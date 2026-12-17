@@ -544,6 +544,40 @@ goes back to Joshua, with the website's page as the way out.
   coach side), `install_referrer_test.dart` (the coach named once, nothing named, read once and again only after
   a failure, never on an iPhone or in the browser). Choices are in the spec under "How the deep links were
   built". The hicoach.app side is in the slice 7 student-side plan.
+- 16 Dec 2026: A7, joining a group class and its waiting list: the server. `POST /api/v1/student/group_classes/:id/join`
+  and `/wait` call `GroupClasses::Join` and `GroupClasses::JoinWaitingList` (then `GivePlaces`) as hicoach.app's
+  `/g/CODE` join and wait do, paying for each class; no service changed. A card to add, money owed and the bank's
+  approval answer `card_needed`, `payment_owed` and `card_needs_approval` with `web_url`, hicoach.app's card page or the
+  place's approval page, coming back to the class's page; every other refusal is the service's sentence.
+  `ClassScreen` gains `join` and `wait`: the API path, who (Me, the login's children, a new child with a birth year),
+  the page's lines (what is held and when; what the waiting list means), the button and `blocked`. Sent twice, both
+  answer the same and hold and tell once; two joins in flight give one place and one hold
+  (`group_class_join_locks_test.rb`). Tom adding Chloe pays with his own card, as hicoach.app has him do (tested on
+  both). Tests: `group_class_join_test.rb` (12), the locks test, and Tom on `class_payment_pages_test.rb`. The app's
+  screen for it is still to do.
+- 16 Dec 2026: A7, joining a group class and its waiting list: the app's sheet. "Join the class", "Add to the class"
+  and the waiting list's button open `_JoinSheet` (`student_class_screen.dart`) with the API's `join` or `wait`: who
+  (Me, each child to tick, a new child's name and birth year), the lines and the button; sent once to `api_path` with a
+  spinner (still with reduce motion); the page then shows the class as the answer reads, with its notice if any.
+  `blocked` and the `card_needed` / `payment_owed` / `card_needs_approval` refusals give the sentence and a button to
+  `web_url`; another 409 closes the sheet and reads the class again; a 422 or no connection stays in the sheet. Tests
+  in `student_class_test.dart` (Joining group). Choices are in the spec under "The app's join sheet".
+- 16 Dec 2026: A7, buying a package the coach sent, the server. `GET /api/v1/student/package_links/:code` is
+  hicoach.app's /p/CODE page in its words (`Student::App::PackageLinkScreen` over `PackageLinks::Page`: rows with the
+  price, terms, the "Renew automatically" box, what paying does, the button, `blocked`); `POST .../buy {auto_renew}`
+  calls `Packages::Buy`, which now takes one try per link at a time itself (so hicoach.app's Pay is safe clicked
+  twice too) and answers the buyer's second click with the package already bought. `card_needed`,
+  `payment_owed` and `card_needs_approval` carry `web_url` (the card page, or the link with the bank's form open). A
+  stranger, the coach and Tom get 404, as hicoach.app gives them nothing of the package. Tests:
+  `package_link_buy_test.rb` (13) and `package_link_buy_locks_test.rb`. The app's screen (opening /p/CODE in the app,
+  the Buy sheet) is still to do.
+- 16 Dec 2026: A7, buying a package the coach sent, the screen. hicoach.app/p/CODE opens
+  `StudentPackageLinkScreen` (`/my/package-links/:code`), kept through sign-in; `/p/` stays out of Android's App
+  Links, as `/l/` does. The page shows the API's coach, rows, terms and Buy step (the box as the API ticks it,
+  hint, payment line, card with "Change", the button), sends once with a spinner, and on success shows the notice
+  and the bought page, Home and "Your packages" read again. `blocked` and the three card refusals give the sentence
+  and hicoach.app's page; other refusals the sentence; 404 "This package link isn't found."; 401 to sign-in. Tests:
+  `student_package_link_test.dart`, `web_links_test.dart`.
 - 16 Dec 2026: A5's screens in the app, on the server merged in PR 426. "Your card" (`/my/account/card`, from
   Account's new first row) shows the API's words: what is owed with "Pay S$80 now" and "Approve it with your
   bank", the saved card or the line for none, and "Add a card" or "Use a different card", which opens Airwallex's

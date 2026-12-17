@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_16_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -188,9 +188,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "class_month_id"
+    t.uuid "package_purchase_id"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
+    t.index ["package_purchase_id"], name: "index_card_refunds_on_package_purchase_id"
     t.index ["request_id"], name: "index_card_refunds_on_request_id", unique: true
     t.index ["status"], name: "index_card_refunds_on_status"
   end
@@ -334,6 +336,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
     t.boolean "custom_times", default: true, null: false
     t.boolean "daily_briefing", default: true, null: false
     t.boolean "review_notices", default: true, null: false
+    t.datetime "removed_at"
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["trips_start_place_id"], name: "index_coach_profiles_on_trips_start_place_id"
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true
@@ -404,6 +407,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.uuid "package_purchase_id"
+    t.integer "paid_back_minutes", default: 0, null: false
     t.index ["coach_profile_id"], name: "index_credit_batches_on_coach_profile_id"
     t.index ["lesson_id", "source"], name: "index_credit_batches_on_lesson_and_source", unique: true
     t.index ["lesson_id"], name: "index_credit_batches_on_lesson_id"
@@ -596,18 +600,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
   end
 
   create_table "group_class_waits", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "group_class_id"
-    t.uuid "group_class_series_id"
+    t.uuid "group_class_id", null: false
     t.uuid "learner_id", null: false
     t.uuid "payer_id", null: false
     t.string "status", default: "waiting", null: false
     t.datetime "ended_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "way", default: "automatic", null: false
+    t.datetime "told_at"
     t.index ["group_class_id", "learner_id"], name: "index_group_class_waits_on_class_and_learner", unique: true, where: "((status)::text = 'waiting'::text)"
     t.index ["group_class_id"], name: "index_group_class_waits_on_group_class_id"
-    t.index ["group_class_series_id", "learner_id"], name: "index_group_class_waits_on_series_and_learner", unique: true, where: "((status)::text = 'waiting'::text)"
-    t.index ["group_class_series_id"], name: "index_group_class_waits_on_group_class_series_id"
     t.index ["learner_id"], name: "index_group_class_waits_on_learner_id"
     t.index ["payer_id"], name: "index_group_class_waits_on_payer_id"
   end
@@ -782,6 +785,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
     t.datetime "make_up_usual_starts_at"
     t.jsonb "class_rates", default: {}, null: false
     t.uuid "group_class_id"
+    t.datetime "free_cancel_until"
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -907,6 +911,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
     t.datetime "renew_notice_at"
     t.datetime "renewed_at"
     t.uuid "renewed_from_id"
+    t.integer "paid_back_cents", default: 0, null: false
     t.index ["coach_profile_id"], name: "index_package_purchases_on_coach_profile_id"
     t.index ["intent_id"], name: "index_package_purchases_on_intent_id", unique: true
     t.index ["package_id"], name: "index_package_purchases_on_package_id"
@@ -1104,6 +1109,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
     t.boolean "surcharge_when_no_trip", default: false, null: false
     t.jsonb "class_rates", default: {}, null: false
     t.uuid "group_class_series_id"
+    t.datetime "coach_confirmed_at"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"
@@ -1456,6 +1462,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
   add_foreign_key "card_payments", "users", column: "payer_id"
   add_foreign_key "card_refunds", "card_payments"
   add_foreign_key "card_refunds", "class_months"
+  add_foreign_key "card_refunds", "package_purchases"
   add_foreign_key "chat_openings", "conversations"
   add_foreign_key "chat_openings", "users", column: "staff_id"
   add_foreign_key "chat_reports", "conversations"
@@ -1521,7 +1528,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_104500) do
   add_foreign_key "group_class_series", "places"
   add_foreign_key "group_class_series", "sports"
   add_foreign_key "group_class_series", "learners", column: "started_by_id"
-  add_foreign_key "group_class_waits", "group_class_series"
   add_foreign_key "group_class_waits", "group_classes"
   add_foreign_key "group_class_waits", "learners"
   add_foreign_key "group_class_waits", "users", column: "payer_id"

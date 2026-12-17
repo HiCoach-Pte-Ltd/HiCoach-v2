@@ -45,13 +45,13 @@ module Api
 
         # POST /api/v1/student/chats/:slug/messages {text}: the first message makes the chat.
         def create
-          ::Chat::StudentChat.send!(@coach, current_user, params[:text], now: Time.current)
+          ::Chat::StudentChat.send!(@coach, current_user, text_param(:text), now: Time.current)
           render json: screen, status: :created
         end
 
         # POST /api/v1/student/chats/:slug/report {reason}: sends the chat to HiCoach. The coach isn't told.
         def report
-          notice = ::Chat::Report.call(@conversation, reporter: current_user, side: "student", reason: params[:reason])
+          notice = ::Chat::Report.call(@conversation, reporter: current_user, side: "student", reason: text_param(:reason))
           render json: { notice: notice }, status: :created
         end
 

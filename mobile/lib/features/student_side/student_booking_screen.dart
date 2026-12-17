@@ -490,8 +490,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     if (landsOn != Routes.studentLessons) router.push(landsOn);
     // The bank wants to approve the hold: its approval screen, over the
     // lesson's page, which is read again once it is approved.
-    if (sent.approve case final approve?) {
-      router.push(Routes.studentLessonPayment(approve.lessonId));
+    if (sent.approve?.lessonId case final id?) {
+      router.push(Routes.studentLessonPayment(id));
     }
   }
 

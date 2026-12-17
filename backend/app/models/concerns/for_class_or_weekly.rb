@@ -1,5 +1,5 @@
 # Something kept for a one-off group class, or for a weekly class as a whole (group_class_series):
-# a place in line (GroupClassWait), or a student it is hidden from (GroupClassHiding).
+# a student it is hidden from (GroupClassHiding).
 module ForClassOrWeekly
   extend ActiveSupport::Concern
 
