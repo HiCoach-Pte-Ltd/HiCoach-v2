@@ -866,7 +866,12 @@ show_status() {
 
 switch_machine() {
   instance_exists || halt "The database machine isn't there."
-  gcloud sql instances patch "$INSTANCE" --project "$PROJECT" --activation-policy="$1" --quiet
+  # gcloud gives up waiting after about 10 minutes, and switching on took 11 (17 Dec 2026), so the
+  # change is sent without waiting and then waited for with no time limit.
+  local operation
+  operation=$(gcloud sql instances patch "$INSTANCE" --project "$PROJECT" --activation-policy="$1" --quiet --async \
+    --format='value(name)')
+  [ -n "$operation" ] && gcloud sql operations wait "$operation" --project "$PROJECT" --timeout=unlimited > /dev/null
   if [ "$1" = NEVER ]; then
     say "The database machine is off. Only its storage is billed now. The rehearsal site can't work until: bash rehearsal.sh start"
   else
@@ -1082,13 +1087,13 @@ run_counts() {
   need_tools python3
   instance_exists || halt "The database machine isn't there. Run: bash rehearsal.sh setup"
   if [ "$(instance_field settings.activationPolicy)" != "ALWAYS" ]; then
-    step "Switching the database machine on (a few minutes)"
+    step "Switching the database machine on (about 11 minutes)"
     switch_machine ALWAYS
   fi
   local tries=0
   until [ "$(instance_field state)" = "RUNNABLE" ]; do
     tries=$((tries + 1))
-    [ "$tries" -le 60 ] || halt "The database machine didn't come on within 10 minutes. Run: bash rehearsal.sh status, and tell Claude."
+    [ "$tries" -le 180 ] || halt "The database machine didn't come on within 30 minutes. Run: bash rehearsal.sh status, and tell Claude."
     sleep 10
   done
   [ -z "$(running_import)" ] ||
