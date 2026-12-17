@@ -1,0 +1,373 @@
+require "test_helper"
+
+# A coach HiCoach removes pays back the package credit their students haven't used (spec, "A coach
+# who leaves" and "Package money"). Sarah Koh bought Daniel's 10 hours of tennis for S$955 on Tue
+# 1 Dec 2026: the fee is S$39.88, leaving S$915.12, so an hour of the credit is worth S$91.51 and the
+# 2 cents the rounding leaves go with the last of it. Staff remove Daniel on Sat 12 Dec.
+module Packages
+  class PayBackTest < ActiveJob::TestCase
+    def now = t("2026-12-12 08:45")
+    def daniel = coach_profiles(:daniel)
+    def sarah = users(:sarah_koh)
+    def lisa = users(:lisa)
+    def nina = users(:nina)
+
+    setup do
+      @fake = Payments::Fake.new
+      Payments.gateway = @fake
+      StaffMember.create!(email: "nina@hicoach.app", user: nina, approves_payouts: true)
+    end
+    teardown { Payments.gateway = nil }
+
+    # Bought through Airwallex's form, as Packages::Buy takes it.
+    def buy(payer = sarah, payout: "per_lesson", coach: daniel, at: "2026-12-01 10:00", **package)
+      travel_to t(at)
+      package = Package.create!({ coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: payout }.merge(package))
+      run = Buy.new(PackageLink.create!(coach_profile: coach, package: package), payer, now: Time.current)
+      intent_id = run.start[:intent_id]
+      @fake.approve(intent_id)
+      run.finish(intent_id)
+    end
+
+    def book(from, learner: :sarah_koh, hours: 1, **more) = create_confirmed(learner: learner, starts_at: t(from), ends_at: t(from) + hours.hours, **more)
+
+    # A lesson of Sarah's that was taught and paid with her credit.
+    def play(from, **more)
+      travel_to t(from) - 1.day
+      lesson = book(from, **more)
+      travel_to lesson.ends_at
+      lesson.update!(status: "completed")
+    end
+
+    def remove(coach = daniel, at: now)
+      travel_to at
+      Admin::CoachRemovals.remove(coach, reason: "Stopped answering students", by: nina, now: Time.current)
+    end
+
+    def refunds(purchase) = CardRefund.where(package_purchase: purchase).order(:created_at)
+    def sent = @fake.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
+    def wallet(coach = daniel) = Coach::Wallet.available_cents(coach, Time.current)
+    def taken_off(purchase) = CoachEarning.where(package_purchase: purchase, source: "package_paid_back").pluck(:amount_cents)
+    def told(user) = Notification.where(user: user, kind: "package_paid_back")
+    def send_refunds = perform_enqueued_jobs(only: CardRefundsJob)
+
+    test "Paid per lesson, partly used: the money still held for the unused credit goes back, and none of it reaches the coach" do
+      purchase = buy
+      %w[2026-12-02 2026-12-03 2026-12-04].each { play("#{_1} 13:00") }
+      assert_equal [ 27_453, 91_512 ], [ purchase.reload.paid_out_cents, purchase.coach_cents ]
+      travel_to now
+      before = wallet + Coach::Wallet.pending_earnings(daniel, now).sum(:amount_cents)
+
+      plan = Admin::CoachRemovals.plan(daniel, now: now)
+      assert_equal [ [ sarah, 420, 64_059 ] ], plan.rows.map { [ _1.payer, _1.minutes, _1.cents ] }
+      assert_equal [ 64_059, 0, 0 ], [ plan.cents, plan.wallet_cents, plan.short_cents ]
+      assert_empty refunds(purchase), "looking changes nothing"
+
+      remove
+      send_refunds
+
+      # 7 unused hours: S$915.12 less the 3 hours the coach was paid, the rounding's 2 cents with it.
+      refund = refunds(purchase).sole
+      assert_equal [ 64_059, "sent", purchase.intent_id ], [ refund.amount_cents, refund.status, refund.intent_id ]
+      assert_equal [ [ purchase.intent_id, 64_059 ] ], sent
+      assert_equal [ 0, 64_059, now ], [ purchase.credit_batch.reload.left_minutes, purchase.reload.paid_back_cents, purchase.settled_at ]
+      assert_equal 91_512, purchase.paid_out_cents + purchase.paid_back_cents
+      # HiCoach's fee of S$39.88 is not returned: the student got back less than the unused share of the price.
+      assert_operator refund.amount_cents, :<, 95_500 * 7 / 10
+      # The money was HiCoach's to hold: nothing comes off the wallet, and nothing more ever goes in.
+      assert_empty taken_off(purchase)
+      assert_equal before, wallet + Coach::Wallet.pending_earnings(daniel, now).sum(:amount_cents)
+      Earn.expired(now: t("2028-01-01 01:00"))
+      assert_equal 3, CoachEarning.where(package_purchase: purchase).count
+
+      notice = told(sarah).sole
+      assert_equal [ "Daniel is no longer on HiCoach",
+                     "Daniel Reyes is no longer on HiCoach, so your 7 h of tennis credit with Daniel can't be used. S$640.59 is going back " \
+                     "to the card you paid with: what that credit was worth, without HiCoach's fee. It can take a few days to show.",
+                     "/my/packages" ],
+                   Push::Words.new(notice).message.then { [ _1.title, _1.body, _1.address ] }
+      assert_equal "student", notice.side
+      assert_empty Notification.where(user: daniel.user, kind: "package_paid_back")
+      assert Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: now).none?
+    end
+
+    test "Paid upfront, with a lesson booked: the lesson is cancelled, its credit counts as unused, and the value comes off the wallet" do
+      purchase = buy(payout: "upfront")
+      %w[2026-12-02 2026-12-03].each { play("#{_1} 13:00") }
+      travel_to now
+      booked = book("2026-12-15 13:00")
+      assert_equal [ 60, 420 ], [ booked.reload.reserved_credit_minutes, purchase.credit_batch.reload.left_minutes ]
+      before = wallet
+
+      # 8 hours: the 7 free ones and the hour the booked lesson holds. The coach keeps 2 hours' value.
+      plan = Admin::CoachRemovals.plan(daniel, now: now)
+      assert_equal [ [ 480, 73_210 ] ], plan.rows.map { [ _1.minutes, _1.cents ] }
+      assert_equal [ 73_210, 73_210, 0 ], [ plan.cents, plan.wallet_cents, plan.short_cents ]
+
+      remove
+      send_refunds
+
+      assert_equal [ "cancelled", "account_switched_off" ], [ booked.reload.status, booked.cancellation.reason ]
+      assert_equal [ [ purchase.intent_id, 73_210 ] ], sent
+      assert_equal [ -73_210 ], taken_off(purchase)
+      assert_equal before - 73_210, wallet
+      assert_equal 0, purchase.credit_batch.reload.left_minutes
+      assert_equal "Unused package credit paid back, Sarah Koh", Coach::Wallet.new(daniel, now: now).call[:earnings].first[:title]
+      assert_equal 73_210, told(sarah).sole.data["amount_cents"]
+    end
+
+    test "all of an upfront package unused: everything the coach received goes back, never HiCoach's fee" do
+      purchase = buy(payout: "upfront")
+      travel_to now
+      year = -> { Coach::IncomeStatement.new(daniel, year: "2026", now: Time.current).then { [ _1.paid, _1.fee, _1.received ] } }
+      spent = -> { Admin::Students::Page.new(sarah, now: Time.current).spent_cents }
+      paid, fee, received = year.call
+      assert_equal 95_500, spent.call
+
+      remove
+      assert_equal [ 91_512 ], refunds(purchase).pluck(:amount_cents)
+      assert_equal [ -91_512 ], taken_off(purchase)
+      assert_equal 3_988, purchase.charged_cents - refunds(purchase).sum(:amount_cents)
+      # The year's statement: the student paid S$915.12 less, the coach received that much less, and HiCoach's fee stands.
+      assert_equal [ paid - 91_512, fee, received - 91_512 ], year.call
+      assert_equal 3_988, spent.call
+    end
+
+    test "removing twice, paying back twice and running the jobs twice pays once" do
+      purchase = buy(payout: "upfront")
+      remove
+      error = assert_raises(Admin::Refused) { remove }
+      assert_equal "Daniel Reyes is already removed.", error.message
+      2.times do
+        PayBack.call(daniel, now: Time.current)
+        LapseRequestsJob.perform_now
+        CardRefundsJob.perform_now
+      end
+      send_refunds
+
+      assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+      assert_equal [ 91_512 ], refunds(purchase).pluck(:amount_cents)
+      assert_equal [ -91_512 ], taken_off(purchase)
+      assert_equal 1, told(sarah).count
+    end
+
+    test "Airwallex down: the removal stands, and the refund is sent once when it answers again, even if an answer is lost" do
+      purchase = buy
+      @fake.down = true
+      remove
+      send_refunds
+      assert_equal [ "starting", 0 ], [ refunds(purchase).sole.status, purchase.credit_batch.reload.left_minutes ]
+      assert_empty sent
+      assert daniel.reload.removed_at
+
+      CardRefundsJob.perform_now
+      assert_equal "starting", refunds(purchase).sole.status
+
+      @fake.down = false
+      @fake.lose_answer = true
+      CardRefundsJob.perform_now
+      assert_equal "starting", refunds(purchase).sole.status
+      @fake.lose_answer = false
+      2.times { CardRefundsJob.perform_now }
+      assert_equal "sent", refunds(purchase).sole.status
+      assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+
+      @fake.refund_becomes(refunds(purchase).sole.airwallex_id, "SETTLED")
+      CardRefundsJob.perform_now
+      assert_equal "done", refunds(purchase).sole.status
+    end
+
+    test "a refund Airwallex refuses is failed for staff to send again, and is then sent once" do
+      purchase = buy
+      @fake.refuse_refund = true
+      remove
+      send_refunds
+      refund = refunds(purchase).sole
+      assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
+
+      @fake.refuse_refund = false
+      Payments::SendRefund.again!(refund, by: nina)
+      send_refunds
+      assert_equal "sent", refund.reload.status
+      assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+    end
+
+    test "a wallet with less than the credit is worth: the student still gets all of it, HiCoach pays the rest and the coach owes it" do
+      mei = coach_profiles(:mei)
+      purchase = buy(payout: "upfront", coach: mei)
+      assert_equal 91_512, wallet(mei)
+      # Mei has been paid S$600 of it, and asked for the rest on Friday.
+      paid = Withdrawal.create!(coach_profile: mei, amount_cents: 60_000, requested_at: t("2026-12-02 10:00"), paid_on: Date.new(2026, 12, 6), status: "paid")
+      asked = Withdrawal.create!(coach_profile: mei, amount_cents: 31_512, requested_at: t("2026-12-11 10:00"), paid_on: Date.new(2026, 12, 13))
+      travel_to now
+      assert_equal [ 91_512, 60_000 ], Admin::CoachRemovals.plan(mei, now: now).then { [ _1.wallet_cents, _1.short_cents ] }
+
+      remove(mei)
+      send_refunds
+
+      assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+      assert_equal [ -91_512 ], taken_off(purchase)
+      # The withdrawal not yet sent is used up first; what was already paid out is owed.
+      assert_not Withdrawal.exists?(asked.id)
+      assert paid.reload
+      assert_equal(-60_000, wallet(mei))
+      assert_equal "You owe S$600 for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared.",
+                   Coach::Wallet.new(mei, now: now).call[:owed_line]
+
+      # If she comes back, her next earnings make it up before anything can be withdrawn.
+      CoachEarning.create!(coach_profile: mei, source: "package_upfront", amount_cents: 70_000, earned_at: Time.current)
+      assert_equal 10_000, wallet(mei)
+    end
+
+    test "Lisa paid for Chloe's package: the money goes back to Lisa's payment and Lisa is told, not Tom" do
+      tom = User.create!(email: "tom@example.sg", name: "Tom Moh", roles: %w[parent])
+      GuardianLink.create!(parent: tom, learner: learners(:chloe))
+      give_card(tom)
+      purchase = buy(lisa)
+      play("2026-12-02 13:00", learner: :chloe, payer: lisa)
+      assert_equal 540, purchase.credit_batch.reload.left_minutes
+
+      remove
+      send_refunds
+
+      assert_equal lisa, refunds(purchase).sole.package_purchase.payer
+      assert_equal [ [ purchase.intent_id, 82_361 ] ], sent
+      assert_equal 1, told(lisa).count
+      assert_empty told(tom)
+    end
+
+    test "a student whose own account is switched off still gets the money back, and is told nothing" do
+      purchase = buy
+      travel_to now
+      Admin::AccountSwitches.off(sarah, reason: "Asked to be shut out", by: nina, now: Time.current)
+
+      remove
+      send_refunds
+
+      assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+      assert_empty Notification.where(user: sarah)
+    end
+
+    test "credit a lesson that has ended still holds stays with the lesson, and the coach is paid for exactly that" do
+      purchase = buy
+      play("2026-12-02 13:00", hours: 2)
+      travel_to t("2026-12-10 08:00")
+      ended = book("2026-12-11 13:00", hours: 1)
+      assert_equal 60, ended.reload.reserved_credit_minutes
+
+      remove
+      assert_equal "confirmed", ended.reload.status
+      # 7 of the 10 hours are free; the hour of yesterday's lesson is not, so this isn't the last of the package.
+      assert_equal [ 64_057 ], refunds(purchase).pluck(:amount_cents)
+      assert_nil purchase.reload.settled_at
+
+      ended.update!(status: "completed")
+      # The lesson's hour finishes the package: the coach gets what is left, the rounding's cents with it.
+      assert_equal [ 18_302, 9_153 ], CoachEarning.where(package_purchase: purchase).order(:earned_at).pluck(:amount_cents)
+      assert_equal [ 91_512, true ], [ purchase.reload.paid_out_cents + purchase.paid_back_cents, purchase.settled? ]
+    end
+
+    test "credit that comes back after the removal is paid back by the every-minute job" do
+      purchase = buy(payout: "upfront")
+      travel_to t("2026-12-10 08:00")
+      ended = book("2026-12-11 13:00")
+      remove
+      assert_equal [ 82_361 ], refunds(purchase).pluck(:amount_cents)
+
+      # The lesson turns out not to count (the coach didn't show up): its hour goes back to the batch.
+      ended.update!(status: "declined")
+      assert_equal 60, purchase.credit_batch.reload.left_minutes
+      travel_to now + 1.minute
+      2.times { LapseRequestsJob.perform_now }
+      send_refunds
+
+      assert_equal [ 82_361, 9_151 ], refunds(purchase).pluck(:amount_cents)
+      assert_equal [ -82_361, -9_151 ], taken_off(purchase).sort
+      assert_equal [ 0, 91_512 ], [ purchase.credit_batch.reload.left_minutes, purchase.reload.paid_back_cents ]
+      assert_equal [ [ purchase.intent_id, 9_151 ], [ purchase.intent_id, 82_361 ] ], sent.sort
+    end
+
+    test "not paid back: credit past its last day, and credit with no package payment behind it, which staff are shown" do
+      expired = buy(at: "2026-11-02 10:00", expiry_weeks: 4)
+      weather = give_credit(sarah, 60, source: "weather", lesson: lessons(:priya_done))
+      old = give_credit(lisa, 120)
+      travel_to now
+      assert_operator expired.credit_batch.expires_on, :<, now.to_date
+
+      plan = Admin::CoachRemovals.plan(daniel, now: now)
+      assert_empty plan.rows
+      assert_equal [ [ old, 120 ], [ weather, 60 ] ].to_set, plan.left_out.to_set
+
+      remove
+      assert_empty CardRefund.all
+      assert_equal [ 600, 60, 120 ], [ expired.credit_batch, weather, old ].map { _1.reload.left_minutes }
+      # Expired credit of a "Paid per lesson" package is the coach's, as always.
+      Earn.expired(now: Time.current)
+      assert_equal [ 91_512 ], CoachEarning.where(package_purchase: expired).pluck(:amount_cents)
+    end
+
+    test "where payments are off nothing was paid, so the credit ends and no money moves" do
+      Payments.gateway = nil
+      travel_to t("2026-12-01 10:00")
+      package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+      purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: sports(:tennis), payer: sarah, hours: 10,
+                                         price_cents: 95_500, expiry_weeks: 52, payout: "per_lesson")
+      Buy.grant(purchase, charged_cents: 0, now: Time.current)
+
+      remove
+
+      assert_equal 0, purchase.credit_batch.reload.left_minutes
+      assert_empty CardRefund.all
+      assert_equal "Daniel Reyes is no longer on HiCoach, so your 10 h of tennis credit with Daniel can't be used.",
+                   Push::Words.new(told(sarah).sole).message.body
+    end
+
+    test "only staff named to approve payouts remove a coach, with a reason, and never themselves" do
+      buy
+      travel_to now
+      remove_as = ->(by, reason = "Gone") { assert_raises(Admin::Refused) { Admin::CoachRemovals.remove(daniel, reason: reason, by: by, now: now) }.message }
+      StaffMember.create!(email: "lisa@hicoach.app", user: lisa)
+
+      assert_equal "Only staff named to approve payouts can remove a coach.", remove_as.(lisa)
+      assert_equal "Write why Daniel Reyes is removed.", remove_as.(nina, " ")
+      StaffMember.create!(email: "daniel@hicoach.app", user: daniel.user, approves_payouts: true)
+      assert_equal "You can't remove your own account.", remove_as.(daniel.user)
+      assert_nil daniel.reload.removed_at
+      assert_not Identity::Access.refused?(daniel.user.reload)
+      assert_empty CardRefund.all
+    end
+
+    test "a coach whose account was already switched off can be removed, and one switched on again is a coach again" do
+      first = buy
+      travel_to now
+      Admin::AccountSwitches.off(daniel.user, reason: "Looking into a complaint", by: nina, now: Time.current)
+      assert_empty CardRefund.all, "switching off alone pays nothing back"
+      LapseRequestsJob.perform_now
+      assert_equal 600, first.credit_batch.reload.left_minutes
+
+      remove
+      assert_equal [ 91_512 ], refunds(first).pluck(:amount_cents)
+      assert_equal %w[removed switched_off], AccountSwitch.where(user: daniel.user).pluck(:action).sort
+
+      Admin::AccountSwitches.on(daniel.user.reload, by: nina, now: Time.current)
+      assert_nil daniel.reload.removed_at
+      later = buy(lisa, at: "2026-12-13 10:00")
+      LapseRequestsJob.perform_now
+      assert_equal 600, later.credit_batch.reload.left_minutes
+      assert_empty refunds(later)
+    end
+
+    test "a package the bank approves after the coach was removed is not taken" do
+      travel_to now
+      package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+      run = Buy.new(PackageLink.create!(coach_profile: daniel, package: package), sarah, now: Time.current)
+      intent_id = run.start[:intent_id]
+      remove
+      @fake.approve(intent_id)
+
+      assert_raises(Requests::Refused) { run.finish(intent_id) }
+      assert_equal [ "failed", [], [ intent_id ] ], [ PackagePurchase.find_by!(intent_id: intent_id).status, @fake.captured, @fake.released ]
+      assert_empty CreditBatch.where(payer: sarah)
+    end
+  end
+end

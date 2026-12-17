@@ -96,6 +96,7 @@ Rails.application.routes.draw do
             post :join
             post :wait
             post :leave
+            post :wait_way
             post :stop_waiting
           end
         end
@@ -116,6 +117,10 @@ Rails.application.routes.draw do
             post :auto_renew_off, action: :off
             post :auto_renew_on, action: :on
           end
+        end
+        # A package the coach sent, by its link's code, and buying it (Api::V1::Student::PackageLinksController).
+        resources :package_links, only: :show, param: :code, format: false do
+          post :buy, on: :member
         end
         # The Account tab, and "Your children" as on hicoach.app/account/children (Api::V1::Student::ChildrenController).
         resource :account, only: :show, format: false
@@ -258,7 +263,7 @@ Rails.application.routes.draw do
         resources :invited_students, only: %i[index create destroy], format: false do
           post :sent, on: :member
         end
-        resources :lessons, only: %i[index show update], format: false do
+        resources :lessons, only: %i[index show create update], format: false do
           resource :reschedule_options, only: :show, format: false
           resource :week_options, only: :show, format: false
           resources :reschedule_requests, only: :create, format: false, controller: "lesson_reschedule_requests"
@@ -361,6 +366,10 @@ Rails.application.routes.draw do
         resources :penalty_points, only: %i[create destroy]
         delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }
         resources :sports, only: :update, controller: "coach_sports"
+        # Removing the coach, with students' unused package credit paid back (Admin::CoachRemovals).
+        resource :removal, only: :create, controller: "coach_removals" do
+          post "refunds/:refund_id/again", action: :refund_again, as: :refund_again
+        end
       end
       # A payout's :id is its withdrawal's.
       resources :payouts, only: :index do
@@ -445,9 +454,9 @@ Rails.application.routes.draw do
     post "p/:code/pay", to: "package_links#pay"
     get "g/:code", to: "group_classes#show", as: :group_class_page
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page
-    post "g/:code/pay_monthly", to: "group_classes#pay_monthly", as: :pay_monthly_group_class_page
     post "g/:code/leave", to: "group_classes#leave", as: :leave_group_class_page
     post "g/:code/wait", to: "group_classes#wait", as: :wait_for_group_class_page
+    post "g/:code/wait_way", to: "group_classes#wait_way", as: :wait_way_for_group_class_page
     post "g/:code/stop_waiting", to: "group_classes#stop_waiting", as: :stop_waiting_for_group_class_page
     post "auth/password", to: "sessions#create"
     post "auth/google", to: "sessions#google"

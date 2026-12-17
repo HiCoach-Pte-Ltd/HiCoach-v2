@@ -30,6 +30,8 @@ const _mapped = {
   '/daniel-reyes/custom': '/my/coaches/daniel-reyes/book',
   '/l/K7QM4-XP2RD': '/my/links/K7QM4-XP2RD',
   '/l/k7qm4xp2rd': '/my/links/k7qm4xp2rd',
+  '/p/K7QM4-XP2RD': '/my/package-links/K7QM4-XP2RD',
+  '/p/k7qm4xp2rd': '/my/package-links/k7qm4xp2rd',
   '/home': '/my/home',
   '/lessons': '/my/lessons',
   '/home/history': '/my/lessons?show=history',
@@ -52,10 +54,9 @@ const _mapped = {
   '/explore': '/my/find',
 };
 
-/// Pages the app doesn't show (paying, the card, a package, joining a class,
+/// Pages the app doesn't show (paying, the card, joining a class,
 /// a parent's invitation, the website), and addresses in the wrong shape.
 const _browser = [
-  '/p/K7QM4-XP2RD',
   '/g/K7QM4-XP2RD',
   '/account/card',
   '/account/pay/$_lesson',
@@ -72,6 +73,7 @@ const _browser = [
   '/daniel--reyes',
   '/daniel-reyes/money',
   '/l/K7QM4',
+  '/p/K7QM4',
   '/chat/home',
 ];
 
@@ -151,6 +153,10 @@ ResponseBody _reply(RequestOptions o, List<String> sides) => switch ((
     200,
     _example('lesson_link'),
   ),
+  ('GET', '/api/v1/student/package_links/K7QM4-XP2RD') => jsonReply(
+    200,
+    _example('package_link'),
+  ),
   ('GET', '/api/v1/coach/home') => jsonReply(200, readExample('coach_home')),
   ('GET', '/api/v1/coach/requests') => jsonReply(200, {
     'requests': <Object?>[],
@@ -213,6 +219,72 @@ void main() {
       },
     );
 
+    test('a refusal\'s card and approval pages are the app\'s own screens; '
+        'a package\'s approval and other pages are not', () {
+      expect(
+        cardScreenFor(_link('/account/card?return_to=%2Fdaniel-reyes')),
+        Routes.studentCard,
+      );
+      expect(
+        cardScreenFor(_link('/account/pay/$_lesson?return_to=%2Fl%2FK7QM4')),
+        Routes.studentLessonPayment(_lesson),
+      );
+      expect(
+        cardScreenFor(_link('/account/pay/class/$_lesson')),
+        Routes.studentClassPlacePayment(_lesson),
+      );
+      for (final path in [
+        '/account/pay/month/$_lesson',
+        '/account/pay/42',
+        '/account/pay/class/42',
+        '/p/K7QM4-XP2RD?approve=1',
+        '/account',
+        '/home/lessons/$_lesson',
+      ]) {
+        expect(cardScreenFor(_link(path)), isNull, reason: path);
+      }
+    });
+
+    test('the card and approval pages are read by their whole path: a page '
+        'under them, a longer or shorter one and junk are left to the '
+        'browser', () {
+      // The test site's own address before cutover names the same pages.
+      expect(
+        cardScreenFor(Uri.parse('https://test.example.sg/account/card/')),
+        Routes.studentCard,
+      );
+      for (final path in [
+        // What the pages post to, and anything else under them.
+        '/account/card/setup',
+        '/account/card/pay',
+        '/account/pay/$_lesson/setup',
+        '/account/pay/class/$_lesson/setup',
+        // Too short, or the kind where the id goes.
+        '/account/pay',
+        '/account/pay/class',
+        '/account/pay/class/class',
+        '/account/pay/month',
+        // The same words somewhere else in the address.
+        '/explore/account/card',
+        '/daniel-reyes/account/pay/$_lesson',
+        '/Account/Card',
+        '/account/cards',
+        // Ids that aren't the server's.
+        '/account/pay/$_lesson$_lesson',
+        '/account/pay/${_lesson.substring(1)}',
+        '/account/pay/..%2F$_lesson',
+        '/account/pay/class/$_lesson%2Fsetup',
+        '/',
+        '',
+      ]) {
+        expect(cardScreenFor(_link(path)), isNull, reason: path);
+      }
+      expect(cardScreenFor(Uri()), isNull);
+      // Named only in what follows the path: not the page.
+      expect(cardScreenFor(_link('/home?return_to=%2Faccount%2Fcard')), isNull);
+      expect(cardScreenFor(_link('/home#/account/card')), isNull);
+    });
+
     test('only hicoach.app addresses are its links', () {
       expect(isWebLink(_link('/daniel-reyes')), isTrue);
       expect(isWebLink(Uri.parse('http://hicoach.app/home')), isTrue);
@@ -257,6 +329,15 @@ void main() {
       await _tapLink(t, app, '/l/K7QM4-XP2RD');
       expect(_at(app), '/my/links/K7QM4-XP2RD');
       expect(find.text("Chloe's serve with Daniel Reyes"), findsWidgets);
+    });
+
+    testPhone('a package link opens the package Daniel sent', (t) async {
+      final app = _app();
+      await app.pump(t);
+      await _tapLink(t, app, '/p/K7QM4-XP2RD');
+      expect(_at(app), '/my/package-links/K7QM4-XP2RD');
+      expect(find.text('10 hours of tennis with Daniel Reyes'), findsWidgets);
+      expect(find.text('Pay S\$955'), findsOneWidget);
     });
 
     testPhone('History opens the Lessons tab on History', (t) async {
@@ -339,8 +420,8 @@ void main() {
       expect(_at(app), Routes.signInEmail);
       await t.enterText(find.byType(TextField).at(0), 'lisa@example.com');
 
-      await _tapLink(t, app, '/p/K7QM4-XP2RD');
-      expect(sharing.opened, [_link('/p/K7QM4-XP2RD')]);
+      await _tapLink(t, app, '/g/K7QM4-XP2RD');
+      expect(sharing.opened, [_link('/g/K7QM4-XP2RD')]);
       expect(_at(app), Routes.signInEmail);
       expect(find.text('lisa@example.com'), findsOneWidget);
     });
@@ -354,6 +435,16 @@ void main() {
       await _signInWithGoogle(t);
       expect(_at(app), '/my/coaches/daniel-reyes/book');
       expect(find.text('Book Daniel Reyes'), findsOneWidget);
+    });
+
+    testPhone('a package link opens the package once signed in', (t) async {
+      final app = _app(signedIn: false);
+      await app.pump(t);
+      await _tapLink(t, app, '/p/K7QM4-XP2RD');
+      expect(find.text('Continue with Google'), findsOneWidget);
+      await _signInWithGoogle(t);
+      expect(_at(app), '/my/package-links/K7QM4-XP2RD');
+      expect(find.text('Pay S\$955'), findsOneWidget);
     });
 
     testPhone('the screen opens once: signing in again later opens Home', (
@@ -379,8 +470,8 @@ void main() {
       final sharing = FakeSharing();
       final app = _app(signedIn: false, sharing: sharing);
       await app.pump(t);
-      await _tapLink(t, app, '/p/K7QM4-XP2RD');
-      expect(sharing.opened, [_link('/p/K7QM4-XP2RD')]);
+      await _tapLink(t, app, '/g/K7QM4-XP2RD');
+      expect(sharing.opened, [_link('/g/K7QM4-XP2RD')]);
       await _signInWithGoogle(t);
       expect(_at(app), Routes.studentHome);
     });
@@ -503,16 +594,17 @@ void main() {
       }
     });
 
-    test(
-      'takes every page the app shows, but the lesson link and the chat',
-      () {
-        for (final path in _mapped.keys) {
-          final kept = path.startsWith('/l/') || path.startsWith('/chat/');
-          expect(filter(path), !kept, reason: path);
-        }
-        expect(filter('/mary-jane-tan/custom'), isTrue);
-      },
-    );
+    test('takes every page the app shows, but the lesson and package links and '
+        'the chat', () {
+      for (final path in _mapped.keys) {
+        final kept =
+            path.startsWith('/l/') ||
+            path.startsWith('/p/') ||
+            path.startsWith('/chat/');
+        expect(filter(path), !kept, reason: path);
+      }
+      expect(filter('/mary-jane-tan/custom'), isTrue);
+    });
   });
 
   testPhone('on the coach side a student page opens Home, not the browser', (

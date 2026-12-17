@@ -5,23 +5,48 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/router.dart';
+import '../../app/web_links.dart' show cardScreenFor;
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 
 // Where to do what the app can't do yet. Piece A10 of the student app plan
 // took the line off a lesson opened from "Waiting for you" (a disagreement is
-// answered on the lesson now); piece A5 takes the rest away.
+// answered on the lesson now), and piece A5 off a payment (the lesson's alert
+// opens the app's approval screen).
 const answerOnTheWebsite = 'Answer on hicoach.app for now.';
-const fixOnTheWebsite = 'Do this on hicoach.app for now.';
 
-/// The button under a refusal that hicoach.app fixes (a card, the bank's
+/// The button under a refusal that hicoach.app fixes (a package's bank
 /// approval), whose answer names no button.
 const openOnTheWebsite = 'Open hicoach.app';
+
+/// The button under a refusal whose page (`web_url`) is the card or a
+/// payment's approval, which the app shows itself (piece A5); else
+/// [openOnTheWebsite].
+String fixButtonFor(String url) =>
+    switch (cardScreenFor(Uri.tryParse(url) ?? Uri())) {
+      Routes.studentCard => 'Your card',
+      _? => 'Approve the payment',
+      null => openOnTheWebsite,
+    };
+
+/// Opens the page a refusal names (`web_url`): the app's own "Your card" or
+/// "Approve your payment" (web_links.dart's [cardScreenFor]), finishing when
+/// it closes, or else hicoach.app. The caller then reads its page again.
+Future<void> openFix(GoRouter router, Sharing sharing, String url) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return;
+  if (cardScreenFor(uri) case final route?) {
+    await router.push(route);
+  } else {
+    await sharing.open(uri);
+  }
+}
 
 /// A change found the lesson gone (`404`): says so in the API's [message] and
 /// goes back to Lessons, which no longer lists it. From a sheet, the sheet
@@ -304,6 +329,35 @@ class StudentNotLoaded extends StatelessWidget {
                 ),
               ],
       ),
+    );
+  }
+}
+
+/// The button's words with a spinner while the answer is on its way; still
+/// with the phone's reduce-motion setting.
+class StudentSending extends StatelessWidget {
+  const StudentSending({super.key, required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: HiCoachShape.space8,
+      children: [
+        SizedBox.square(
+          dimension: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            value: still ? 0.75 : null,
+            color: context.colors.grey,
+            semanticsLabel: 'Sending',
+          ),
+        ),
+        Flexible(child: Text(label, textAlign: TextAlign.center)),
+      ],
     );
   }
 }

@@ -19,9 +19,6 @@ module GroupClasses
   #   be space every week, not only in the next class. Its time is held already, so it never closes
   #   as taken.
   #
-  # - A weekly class with a monthly price can be joined paying by the month (monthly): Subscribe then
-  #   takes the money and gives the places.
-  #
   # While payments are on (spec, "Paying per class, the hold"), joining needs a saved card, and an
   # account that owes for something it had can't join. For a class within 6 days each learner's place
   # is "paying" until the card is held for it (Payments::ClassHold), outside the coach's lock because
@@ -33,8 +30,8 @@ module GroupClasses
   class Join
     NAME_MAX = LessonLinks::Confirm::NAME_MAX
 
-    Result = Data.define(:status, :learners, :place, :month) do
-      def initialize(status:, learners: [], place: nil, month: nil) = super
+    Result = Data.define(:status, :learners, :place) do
+      def initialize(status:, learners: [], place: nil) = super
     end
 
     # Joins everyone this account is paying for in the class, once every one of them is held. Nil
@@ -44,13 +41,20 @@ module GroupClasses
     # Gives up what this account started and didn't finish: no place, and the holds are let go.
     def self.let_go(group_class, user, now:) = new(group_class, user, now: now).let_go
 
+    # The learners with a place in this class now: for a weekly class, those who are also members, as joining counts
+    # them (someone in this week only, from the waiting list, can still join). The class screen marks them.
+    def self.in_ids(group_class)
+      confirmed = group_class.places.confirmed.pluck(:learner_id)
+      series = group_class.group_class_series
+      series ? confirmed & series.members.confirmed.pluck(:learner_id) : confirmed
+    end
+
     # child_birth_years: the birth year typed beside each name, in the same order.
-    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [], monthly: false)
+    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [])
       @class = group_class
       @user = user
       @now = now
       @myself = ActiveModel::Type::Boolean.new.cast(myself) || false
-      @monthly = monthly
       years = Array(child_birth_years)
       @children = Array(child_names).each_with_index.map { |name, i| [ name.is_a?(String) ? name.strip : "", years[i] ] }
                                     .reject { _1.first.blank? }.uniq { _1.first.downcase }
@@ -60,17 +64,13 @@ module GroupClasses
     end
 
     # Result status :joined (learners: those who took a place now), :taken, or :needs_approval
-    # (place: the one whose payment the bank wants to approve, or month: the ClassMonth). Raises
-    # Requests::Refused (class_not_monthly, class_closed, class_gone, account_stopped, payment_owed,
+    # (place: the one whose payment the bank wants to approve). Raises
+    # Requests::Refused (class_closed, class_gone, account_stopped, payment_owed,
     # card_needed, class_who, class_name, class_full, child_birth_year, card_declined,
     # card_not_singapore, card_hold_unavailable).
     def call
       result = CoachLock.with(@coach) { start }
-      case result.status
-      when :paying then pay
-      when :subscribing then Subscribe.new(@class, @user, now: @now).call(result.learners)
-      else result
-      end
+      result.status == :paying ? pay : result
     end
 
     def finish
@@ -114,14 +114,13 @@ module GroupClasses
       in_class = @class.places.confirmed.pluck(:learner_id)
       return taken if in_class.empty? && !@series && !free?
 
-      # Someone in this week only, from the waiting list, can still join a weekly class.
-      there = @series ? in_class & members : in_class
+      there = self.class.in_ids(@class)
       wanted = wanted_learners.reject { there.include?(_1.id) }
       refuse("class_full") unless room?(wanted.map(&:id), behind_the_line: true)
-      return Result.new(status: :subscribing, learners: wanted) if @monthly && wanted.any?
 
-      # Back for a week they had given up: the month's payment covers it.
-      paid_monthly = @series ? @series.members.monthly.pluck(:learner_id) : []
+      # Back for a week they had given up, of a month paid before monthly payments were taken out:
+      # that payment covers it.
+      paid_monthly = ClassMonthShare.of_paid_months.where(group_class: @class).pluck("class_months.learner_id")
       back, wanted = wanted.partition { paid_monthly.include?(_1.id) }
       join(back) if back.any?
       fresh = wanted.reject { in_class.include?(_1.id) }
@@ -142,7 +141,7 @@ module GroupClasses
       new_ones = learner_ids - members
       return false if new_here.size > WaitingList.spaces(@class) || (@series && new_ones.size > WaitingList.spaces_every_week(@series))
 
-      !(behind_the_line && WaitingList.ahead?(@class, @now, one_week: new_ones.empty?))
+      !(behind_the_line && WaitingList.ahead?(@class, @now))
     end
 
     # Who has a place every week; nobody in a one-off class.
@@ -150,7 +149,6 @@ module GroupClasses
 
     def check
       refuse("class_closed") unless Page.open?(@class, @now)
-      refuse("class_not_monthly") if @monthly && @series&.monthly_price_cents.nil?
       refuse("class_gone") if Hiding.hidden_from?(@class, @user, now: @now)
       refuse("coach_off") unless Identity::Access.bookable?(@class.coach_profile)
       refuse("account_stopped") if BookingStop.stopped?(@user)

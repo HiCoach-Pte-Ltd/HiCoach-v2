@@ -1,0 +1,26 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# The admin panel's top bar: every page link is in a labelled nav landmark, and signed-out staff see no links.
+class AdminNavTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+
+  LINKS = [ "Chats", "Chat log", "Reviews", "Coaches", "Students", "Lessons", "Response times", "Sports",
+            "Payouts", "Unpaid", "Disputes", "Disagreements", "Staff" ].freeze
+
+  test "signed in, every admin page link is in the Admin nav, and the current page is marked" do
+    sign_in_staff
+    get admin_payouts_path
+    assert_response :ok
+    assert_select "nav[aria-label=Admin]" do
+      assert_equal LINKS, css_select("a").map { |a| a.text.sub(/ \(\d+\)\z/, "") }
+      assert_select "a.is-current", "Payouts"
+    end
+    assert_select "header form button", "Sign out"
+  end
+
+  test "signed out, the sign-in page has no nav" do
+    get admin_sign_in_path
+    assert_select "nav", count: 0
+  end
+end

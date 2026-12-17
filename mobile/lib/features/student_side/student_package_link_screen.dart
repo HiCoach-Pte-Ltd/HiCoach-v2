@@ -1,0 +1,271 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../../core/api/api_error.dart';
+import '../../core/sharing/sharing.dart';
+import '../../core/widgets/avatar.dart';
+import '../../core/widgets/milestone_row.dart' show HcList;
+import 'package_models.dart';
+import 'student_lesson_screen.dart' show StudentFact, StudentPageBand;
+import 'student_page.dart';
+import 'student_providers.dart';
+
+/// The app's words for a link this login can't open (`404`): the API's
+/// sentence is about a lesson.
+const packageLinkNotFound = "This package link isn't found.";
+
+/// A package the coach sent (spec, "Buying a package"; hicoach.app/p/CODE),
+/// in every state the API gives, in its words and order: the coach, the
+/// package's rows and what the credit is for, then buying it with the saved
+/// card ("Renew automatically", what paying does, the button), or what stops
+/// that for now with its button to hicoach.app. Bought, it offers booking the
+/// coach.
+class StudentPackageLinkScreen extends ConsumerStatefulWidget {
+  const StudentPackageLinkScreen({super.key, required this.code});
+
+  final String code;
+
+  @override
+  ConsumerState<StudentPackageLinkScreen> createState() =>
+      _StudentPackageLinkScreenState();
+}
+
+class _StudentPackageLinkScreenState
+    extends ConsumerState<StudentPackageLinkScreen> {
+  /// On its way: the button is off until it lands, so a double tap buys
+  /// once.
+  bool _sending = false;
+
+  /// The box as ticked; null until it is touched, so it starts as the API
+  /// says.
+  bool? _autoRenew;
+
+  /// Why the last Pay was refused, and the hicoach.app page that fixes it (a
+  /// card, money owed, the bank's approval) when there is one.
+  ({String message, String? webUrl})? _refusal;
+
+  AsyncNotifierProvider<PackageLinkController, PackageLinkPage> get _provider =>
+      packageLinkProvider(widget.code);
+
+  /// The card or the bank's approval in the app, then the page read again;
+  /// anything else on hicoach.app.
+  Future<void> _open(String url) async {
+    setState(() => _refusal = null);
+    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    if (mounted) ref.invalidate(_provider);
+  }
+
+  Future<void> _buy(String apiPath, bool autoRenew) async {
+    if (_sending) return;
+    setState(() {
+      _sending = true;
+      _refusal = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final notice = await ref
+          .read(_provider.notifier)
+          .buy(apiPath, autoRenew: autoRenew);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(notice)));
+      if (mounted) setState(() => _sending = false);
+    } on Object catch (e) {
+      // A 401 is a sign-out the session is already acting on.
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
+      // Closed meanwhile, or no longer this login's: the page says how it
+      // stands now.
+      if (e is ApiError &&
+          (e.status == 404 || (e.status == 409 && webUrl == null))) {
+        ref.invalidate(_provider);
+      }
+      setState(() {
+        _sending = false;
+        _refusal = e is ApiError && e.status == 404
+            ? null
+            : (message: refusalMessage(e), webUrl: webUrl);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final state = ref.watch(_provider);
+    final error = state.error;
+    final gone = error is ApiError && error.status == 404;
+    final page = gone ? null : state.value;
+    return StudentBandPage(
+      onRefresh: () {
+        setState(() => _refusal = null);
+        return ref.refresh(_provider.future);
+      },
+      band: StudentPageBand(
+        when: page?.title,
+        about: page?.intro,
+        back: Routes.studentHome,
+      ),
+      children: page == null
+          ? [
+              if (gone && !state.isLoading)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: HiCoachShape.space40,
+                  ),
+                  child: Text(
+                    packageLinkNotFound,
+                    textAlign: TextAlign.center,
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
+                )
+              else
+                StudentNotLoaded(
+                  state: state,
+                  failed: "Couldn't load this package.",
+                  onRetry: () => ref.invalidate(_provider),
+                ),
+            ]
+          : [
+              if (_refusal case final refusal?) ...[
+                StudentRefusal(refusal.message),
+                if (refusal.webUrl case final url?)
+                  FilledButton(
+                    onPressed: () => _open(url),
+                    child: Text(fixButtonFor(url)),
+                  ),
+              ],
+              _Coach(name: page.coachName, photoUrl: page.coachPhotoUrl),
+              if (page.rows.isNotEmpty)
+                HcList(
+                  children: [for (final row in page.rows) StudentFact(row)],
+                ),
+              if (page.terms case final terms?)
+                Text(terms, style: HiCoachText.label.copyWith(color: c.ink2)),
+              if (page.buy case final buy?) _buyBox(buy),
+              if (page.bookButton case final label?)
+                FilledButton(
+                  onPressed: () =>
+                      context.push(Routes.studentBook(page.coachSlug)),
+                  child: Text(label, textAlign: TextAlign.center),
+                ),
+            ],
+    );
+  }
+
+  /// The Buy step as hicoach.app's form has it, or what stops it.
+  Widget _buyBox(PackageBuy buy) {
+    final c = context.colors;
+    final blocked = buy.blocked;
+    final apiPath = buy.apiPath;
+    final autoRenew = _autoRenew ?? buy.autoRenewChecked;
+    final quiet = HiCoachText.label.copyWith(color: c.ink2);
+    return Semantics(
+      container: true,
+      child: Container(
+        padding: const EdgeInsets.all(HiCoachShape.space16),
+        decoration: BoxDecoration(
+          color: c.paper,
+          border: Border.all(color: c.line),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space12,
+          children: blocked != null
+              ? [
+                  Text(
+                    blocked.line,
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
+                  if ((blocked.button, blocked.webUrl) case (
+                    final button?,
+                    final url?,
+                  ))
+                    FilledButton(
+                      onPressed: () => _open(url),
+                      child: Text(button, textAlign: TextAlign.center),
+                    ),
+                ]
+              : [
+                  // Its own Material: a ListTile can't draw its ink through
+                  // the box's colour. Merged, so the words and the tick are
+                  // read as one.
+                  MergeSemantics(
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: CheckboxListTile(
+                        value: autoRenew,
+                        onChanged: _sending
+                            ? null
+                            : (on) => setState(() => _autoRenew = on == true),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        contentPadding: EdgeInsets.zero,
+                        activeColor: c.emerald700,
+                        title: Text(
+                          buy.autoRenewLabel,
+                          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Text(buy.autoRenewHint, style: quiet),
+                  if (buy.paymentLine case final line?)
+                    Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
+                  if (buy.payingWith case final line?)
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: HiCoachShape.space8,
+                      children: [
+                        Text(line, style: quiet),
+                        if (buy.cardUrl case final url?)
+                          TextButton(
+                            onPressed: () => _open(url),
+                            style: TextButton.styleFrom(
+                              foregroundColor: c.emerald700,
+                            ),
+                            child: const Text('Change'),
+                          ),
+                      ],
+                    ),
+                  FilledButton(
+                    onPressed: _sending || apiPath == null
+                        ? null
+                        : () => _buy(apiPath, autoRenew),
+                    child: _sending
+                        ? StudentSending(label: buy.button)
+                        : Text(buy.button, textAlign: TextAlign.center),
+                  ),
+                ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The coach who sent it, with their photo.
+class _Coach extends StatelessWidget {
+  const _Coach({required this.name, required this.photoUrl});
+
+  final String name;
+  final String? photoUrl;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: HiCoachShape.space12,
+    children: [
+      HcAvatar(name: name, photoUrl: photoUrl, size: 48),
+      Expanded(
+        child: Text(
+          name,
+          style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
+        ),
+      ),
+    ],
+  );
+}

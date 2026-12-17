@@ -7,8 +7,6 @@ module GroupClasses
   # except a member who is on holiday that day.
   # A class a student started has no week while they are away, after its first (StudentHolidays): they
   # cancel it for everyone (GiveUp).
-  # A class students can pay for by the month has every week of that month made before it begins,
-  # so the payment on the 1st knows its classes (Monthly).
   # Weeks already started are left alone. Idempotent; never a second class for a week.
   class ExtendWeekly
     AHEAD_DAYS = Series::Extend::AHEAD_DAYS
@@ -26,7 +24,7 @@ module GroupClasses
         next [] unless @series.status == "active"
 
         today = @now.in_time_zone.to_date
-        last_day = [ today + AHEAD_DAYS - 1, @series.starts_on, (today.next_day.end_of_month if @series.monthly_price_cents) ].compact.max
+        last_day = [ today + AHEAD_DAYS - 1, @series.starts_on ].max
         first_day = [ today, @series.weeks_created_until&.next_day ].compact.max
         made = (first_day..last_day).select { @series.runs_on?(_1) }.filter_map { make_week(_1) }
         @series.update!(weeks_created_until: last_day) if @series.weeks_created_until.nil? || @series.weeks_created_until < last_day

@@ -19,6 +19,8 @@ module Disagreements
       def none? = card_cents.zero? && owed_cents.zero? && credit_minutes.zero?
     end
 
+    CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
+
     def initialize(lesson, now:)
       @lesson = lesson
       @now = now
@@ -68,7 +70,7 @@ module Disagreements
                            credit_taken_back_minutes: given_batches.sum(&:minutes) - already_used)
       Credits::Settle.new(@lesson, now: @now).call
       charged.card_refunds.create!(amount_cents: back.card_cents) if back.card_cents.positive?
-      let_go_of_what_is_owed(by) if back.owed_cents.positive?
+      let_go_of_what_is_owed(by, minutes, back) if back.owed_cents.positive?
       take_off_wallet(back.coach_cents) if back.coach_cents.positive?
     end
 
@@ -124,10 +126,19 @@ module Disagreements
         ("#{Copy.credits(back.credit_minutes)} for #{payer_name}" if back.credit_minutes.positive?) ].compact.join(", and ")
     end
 
-    # A hold or bank approval still open is let go first, so the card isn't charged after all.
-    def let_go_of_what_is_owed(by)
+    # A hold or bank approval still open is let go first, so the card isn't charged after all. What is
+    # owed is then read again under its lock: a card payment begun since (Payments::Unpaid.card_paying?), or
+    # anything else that changes what goes back (paid, covered by HiCoach, part paid with credit), refuses,
+    # and nothing of the decision is kept.
+    def let_go_of_what_is_owed(by, minutes, back)
       @lesson.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now).call }
-      owing.update!(paid_at: @now, paid_to: UnpaidCharge::NOBODY, marked_paid_by: by)
+      unpaid.with_lock do
+        fresh = amounts(minutes)
+        still = [ fresh.owed_cents, fresh.coach_cents ] == [ back.owed_cents, back.coach_cents ]
+        raise Admin::Refused, CHANGED unless still && !Payments::Unpaid.card_paying?(unpaid)
+
+        unpaid.update!(paid_at: @now, paid_to: UnpaidCharge::NOBODY, marked_paid_by: by)
+      end
     end
 
     def take_off_wallet(cents)

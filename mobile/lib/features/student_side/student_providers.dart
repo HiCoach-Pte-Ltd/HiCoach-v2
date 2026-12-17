@@ -8,6 +8,7 @@ import '../../core/models/json_fields.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import 'account_models.dart';
 import 'booking_models.dart';
+import 'card_models.dart';
 import 'find_coach_models.dart';
 import 'holiday_models.dart';
 import 'package_models.dart';
@@ -182,25 +183,37 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
       GroupClassPage.fromJson(await ref.watch(apiClientProvider).get(_path));
 
   /// Cancels [learnerId]'s place, for [scope] (`this_class` or `every_week`).
-  Future<({String notice, bool gone})> leave(String learnerId, String scope) =>
-      _send('leave', {'learner_id': learnerId, 'scope': scope});
+  Future<({String? notice, bool gone})> leave(String learnerId, String scope) =>
+      _send('$_path/leave', {'learner_id': learnerId, 'scope': scope});
 
   /// Takes [learnerId] off the waiting list.
-  Future<({String notice, bool gone})> stopWaiting(String learnerId) =>
-      _send('stop_waiting', {'learner_id': learnerId});
+  Future<({String? notice, bool gone})> stopWaiting(String learnerId) =>
+      _send('$_path/stop_waiting', {'learner_id': learnerId});
 
-  /// Sends a change and gives the API's notice; [gone] when this login can't
-  /// read the class any more. Otherwise the page shows as it now reads. Sent
-  /// twice, the API answers as the first time. Home and Lessons are read
-  /// again. Throws the API's refusal; the page stays as it was.
-  Future<({String notice, bool gone})> _send(
-    String action,
+  /// Changes [learnerId], in line, to the other [way] of waiting.
+  Future<({String? notice, bool gone})> changeWay(
+    String apiPath,
+    String learnerId,
+    String way,
+  ) => _send(apiPath, {'learner_id': learnerId, 'way': way});
+
+  /// Joins the class or its waiting list at the step's [apiPath], for who
+  /// [body] names.
+  Future<({String? notice, bool gone})> join(
+    String apiPath,
+    Map<String, dynamic> body,
+  ) => _send(apiPath, body);
+
+  /// Sends a change and gives the API's notice, if any; [gone] when this
+  /// login can't read the class any more. Otherwise the page shows as it now
+  /// reads. Sent twice, the API answers as the first time. Home and Lessons
+  /// are read again. Throws the API's refusal; the page stays as it was.
+  Future<({String? notice, bool gone})> _send(
+    String path,
     Map<String, dynamic> body,
   ) async {
-    final json = await ref
-        .read(apiClientProvider)
-        .post('$_path/$action', body: body);
-    final notice = jsonString(json, 'notice');
+    final json = await ref.read(apiClientProvider).post(path, body: body);
+    final notice = jsonOptString(json, 'notice');
     final page = switch (jsonOptMap(json, 'group_class')) {
       final p? => GroupClassPage.fromJson(p),
       null => null,
@@ -764,6 +777,156 @@ class MyHolidaysController extends AsyncNotifier<MyHolidays> {
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider)
       ..invalidate(pastLessonsProvider);
+    return notice;
+  }
+}
+
+/// The address the Account tab's "Your card" row names (`api_path`).
+const cardPath = '/api/v1/student/card';
+
+/// "Your card" (piece A5): the saved card and what is owed.
+final cardScreenProvider =
+    AsyncNotifierProvider.autoDispose<CardScreenController, CardScreen>(
+      CardScreenController.new,
+      retry: (_, _) => null,
+    );
+
+class CardScreenController extends AsyncNotifier<CardScreen> {
+  @override
+  Future<CardScreen> build() async =>
+      CardScreen.fromJson(await ref.watch(apiClientProvider).get(cardPath));
+
+  /// What Airwallex's card screen needs to save a card. Nothing is saved
+  /// until [save].
+  Future<CardSession> setup() async => CardSession.fromJson(
+    jsonMap(
+      await ref.read(apiClientProvider).post('$cardPath/setup'),
+      'session',
+    ),
+  );
+
+  /// Airwallex's screen finished: the server checks the card with Airwallex
+  /// and keeps it, paying what is owed with it. Sent twice, it answers the
+  /// same. Throws the API's refusal; the screen stays as it was.
+  Future<void> save(String intentId) async => _show(
+    CardScreen.fromJson(
+      await ref
+          .read(apiClientProvider)
+          .post(cardPath, body: {'intent_id': intentId}),
+    ),
+  );
+
+  /// "Pay S$80 now": everything owed is tried on the saved card.
+  Future<PayAnswer> pay() async {
+    final json = await ref.read(apiClientProvider).post('$cardPath/pay');
+    final screen = CardScreen.fromJson(jsonMap(json, 'screen'));
+    _show(screen);
+    return (
+      notice: jsonOptString(json, 'notice'),
+      approve: switch (jsonOptMap(json, 'approve')) {
+        final a? => ApproveLink.fromJson(a),
+        null => null,
+      },
+      screen: screen,
+    );
+  }
+
+  /// The screen as the server answered it; the Account row's line and
+  /// what Home and Lessons say about an unpaid lesson are read again.
+  void _show(CardScreen screen) {
+    if (!ref.mounted) return;
+    state = AsyncData(screen);
+    ref
+      ..invalidate(studentAccountProvider)
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider);
+  }
+}
+
+/// "Approve your payment", by its address in the API
+/// (`/api/v1/student/payments/lessons/<id>`).
+final paymentScreenProvider = AsyncNotifierProvider.autoDispose
+    .family<PaymentScreenController, PaymentScreen, String>(
+      PaymentScreenController.new,
+      retry: (_, _) => null,
+    );
+
+class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
+  PaymentScreenController(this.path);
+
+  final String path;
+
+  @override
+  Future<PaymentScreen> build() async =>
+      PaymentScreen.fromJson(await ref.watch(apiClientProvider).get(path));
+
+  /// What Airwallex's card screen needs for the payment. Sent again, the
+  /// server lets the first go: the newest is used.
+  Future<CardSession> setup() async => CardSession.fromJson(
+    jsonMap(await ref.read(apiClientProvider).post('$path/setup'), 'session'),
+  );
+
+  /// Airwallex's screen finished: the server asks Airwallex whether the
+  /// amount is held (`{done: true}`). Sent twice, it answers the same. What
+  /// showed the payment is read again, an open lesson's page among them.
+  /// Returns the approval screen of the next place joined with this one
+  /// (`next`), or null when this was the last. Throws the API's refusal.
+  Future<String?> finish(String intentId) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(path, body: {'intent_id': intentId});
+    // `next` is sent only when there is one.
+    final next = switch (json.containsKey('next')
+        ? jsonOptMap(json, 'next')
+        : null) {
+      final n? => paymentRouteFor(jsonString(n, 'api_path')),
+      null => null,
+    };
+    if (!ref.mounted) return next;
+    ref
+      ..invalidate(studentLessonProvider)
+      ..invalidate(cardScreenProvider)
+      ..invalidate(studentAccountProvider)
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider);
+    return next;
+  }
+}
+
+/// A package the coach sent, by its link's code.
+final packageLinkProvider = AsyncNotifierProvider.autoDispose
+    .family<PackageLinkController, PackageLinkPage, String>(
+      PackageLinkController.new,
+      retry: (_, _) => null,
+    );
+
+class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
+  PackageLinkController(this.code);
+
+  final String code;
+
+  @override
+  Future<PackageLinkPage> build() async => PackageLinkPage.fromJson(
+    await ref
+        .watch(apiClientProvider)
+        .get('/api/v1/student/package_links/$code'),
+  );
+
+  /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
+  /// says, and gives the API's notice; the link then reads as bought. Sent
+  /// twice, the API answers as the first time. Home and "Your packages" are
+  /// read again. Throws the API's refusal; the link stays as it was.
+  Future<String> buy(String apiPath, {required bool autoRenew}) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(apiPath, body: {'auto_renew': autoRenew});
+    final notice = jsonString(json, 'notice');
+    final page = PackageLinkPage.fromJson(jsonMap(json, 'package_link'));
+    if (!ref.mounted) return notice;
+    state = AsyncData(page);
+    ref
+      ..invalidate(studentHomeProvider)
+      ..invalidate(studentPackagesProvider);
     return notice;
   }
 }

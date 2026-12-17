@@ -10,7 +10,6 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
@@ -133,14 +132,11 @@ class _StudentSkippedWeekScreenState
         ref.invalidate(skippedWeekProvider(widget.id));
       }
       if (at != _At.send) _showRefusal();
-      // hicoach.app's card page, coming back to this week, as booking opens
-      // it until the app has its own (piece A5).
+      // "Your card", as booking opens it; back on this week, the person
+      // sends again.
       if (e is ApiError &&
           const {'card_needed', 'payment_owed'}.contains(code)) {
-        if (Uri.tryParse(e.details['web_url'] as String? ?? '') case final uri?
-            when uri.hasScheme) {
-          ref.read(sharingProvider).open(uri);
-        }
+        context.push(Routes.studentCard);
       }
     }
   }
@@ -171,16 +167,13 @@ class _StudentSkippedWeekScreenState
       ..showSnackBar(
         SnackBar(content: Text([sent.notice, ?sent.approve?.line].join('\n'))),
       );
-    // hicoach.app's page for the bank's approval, as booking opens it. The
-    // other parent gets none: the line says the payer approves it.
-    if (sent.approve?.webUrl case final url?) {
-      if (Uri.tryParse(url) case final uri?) {
-        ref.read(sharingProvider).open(uri);
-      }
-    }
     router
       ..go(Routes.studentLessons)
       ..push(Routes.studentLesson(sent.lessonId));
+    // The bank's approval screen over the lesson's page, as booking opens it.
+    if (sent.approve?.lessonId case final id?) {
+      router.push(Routes.studentLessonPayment(id));
+    }
   }
 
   @override

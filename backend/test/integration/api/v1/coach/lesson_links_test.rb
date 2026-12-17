@@ -70,7 +70,8 @@ class CoachLessonLinksApiTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_equal({ "refusal" => nil, "warnings" => [], "price" => "S$80", "price_line" => "No distance charge.",
-                   "hourly_rate_cents" => 8000, "usual_hourly_rate_cents" => 8000, "ends_on" => nil }, response.parsed_body)
+                   "hourly_rate_cents" => 8000, "usual_hourly_rate_cents" => 8000, "ends_on" => nil, "confirm" => nil },
+                 response.parsed_body)
 
     at_sample_time do
       get "/api/v1/coach/lesson_links/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 45 }, headers: auth(:daniel)

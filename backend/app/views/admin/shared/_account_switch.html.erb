@@ -7,8 +7,9 @@
     <p>Switched off since <%= Copy.day_year(user.switched_off_at.in_time_zone("Asia/Singapore").to_date) %>.
       <%= user.name %> can't sign in, is signed out everywhere, and can't book or be booked.</p>
     <p class="admin-hint">The account's upcoming lessons are cancelled, its weekly lessons have ended and its packages don't renew by
-      themselves. Nothing was charged for them, and no card of this account is held or charged while it is off. Credit
-      and payouts aren't changed.</p>
+      themselves. Nothing was charged for them, and no card of this account is held or charged while it is off.
+      <%# A removed coach's students were paid back for their credit: the "Removed" card says so. %>
+      <% unless user.coach_profile&.removed_at %>Credit and payouts aren't changed.<% end %></p>
     <%# Something it had booked couldn't be cancelled yet, or was booked as it was switched off. %>
     <% left = SwitchedOff::Booked.new(user, now: Time.current).left_line %>
     <% if left %>
@@ -81,7 +82,7 @@
   <% if switches.any? %>
     <ul class="admin-list">
       <% switches.each do |switch| %>
-        <li><%= switch.action == "switched_off" ? "Switched off" : "Switched on again" %> by <%= switch.staff.name %>,
+        <li><%= AccountSwitch::WORDS.fetch(switch.action) %> by <%= switch.staff.name %>,
           <%= sg_time(switch.created_at) %><% if switch.note.present? %>: <span class="admin-text"><%= switch.note %></span><% end %></li>
       <% end %>
     </ul>

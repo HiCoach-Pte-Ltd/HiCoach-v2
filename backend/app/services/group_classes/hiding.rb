@@ -106,7 +106,7 @@ module GroupClasses
     # They aren't told: the class is simply not there for them any more.
     def off_the_list(learner_ids)
       hidden = learner_ids.flat_map { logins(_1) }
-      waits = WaitingList.waits(@class)
+      waits = WaitingList.waits(@class.weekly? ? @class.group_class_series.group_classes : @class)
       gone = waits.select { (logins(_1.learner_id) + [ _1.payer_id ]).intersect?(hidden) }
       waits.where(id: gone.map(&:id)).finish!("closed", now: @now)
     end

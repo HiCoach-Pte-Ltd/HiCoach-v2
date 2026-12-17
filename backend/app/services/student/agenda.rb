@@ -69,9 +69,8 @@ module Student
     # The waiting lists of full classes they are on, for classes still to come.
     def waits
       about = [ :sport, { coach_profile: :user } ]
-      rows = Family.waits(@user).waiting.includes(:learner, group_class: about, group_class_series: about).filter_map do |wait|
-        group_class = wait.group_class || wait.group_class_series.class_to_show(@now)
-        Wait.new(record: wait, group_class: group_class) if group_class&.to_come?(@now)
+      rows = Family.waits(@user).waiting.includes(:learner, group_class: about).filter_map do |wait|
+        Wait.new(record: wait, group_class: wait.group_class) if wait.group_class.to_come?(@now)
       end
       rows.sort_by { _1.group_class.starts_at }
     end

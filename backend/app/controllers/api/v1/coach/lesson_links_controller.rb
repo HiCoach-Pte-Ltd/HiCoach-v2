@@ -6,9 +6,13 @@ module Api
         # GET /api/v1/coach/lesson_links/check?starts_at=...&duration_minutes=60&repeats=false&sport_id=...
         # The coach's Google Calendar is read again first (at most once a minute), so the clash
         # warning goes by the calendar as it is now (GoogleCalendar::BusyNow).
+        # With student[learner_id] and student[payer_id], `confirm` says whether the lesson can be
+        # booked as confirmed for that student (Lessons::BookConfirmed.offer).
         def check
           ::GoogleCalendar::BusyNow.read(current_user, now: Time.current)
-          render json: ::LessonLinks::Check.for_params(coach_profile, params, now: Time.current)
+          result = ::LessonLinks::Check.for_params(coach_profile, params, now: Time.current)
+          offer = ::Lessons::BookConfirmed.offer(coach_profile, params, now: Time.current) unless result[:refusal]
+          render json: result.merge(confirm: offer)
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end

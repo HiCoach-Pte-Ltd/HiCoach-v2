@@ -10,8 +10,8 @@
 #   set up to pay by card is left alone: they joined before payments were on.
 # - A student who approved their payment while joining, and left before the page finished, joins now.
 #   One who didn't finish within 15 minutes is let go.
-# - Students who pay monthly: everything about their months (GroupClasses::Subscriptions). Their places
-#   are never held or charged for one by one.
+# - Months paid before monthly payments were taken out run to their end (GroupClasses::Subscriptions):
+#   a place a paid month covers is never held or charged for, and every other place is.
 # - Holds left on places given up in time, and on classes that aren't happening, are let go.
 #
 # What Airwallex can't be reached for is left for the next run.

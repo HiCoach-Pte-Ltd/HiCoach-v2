@@ -514,11 +514,10 @@ void main() {
       expect(find.text('7:00 am'), findsNothing);
     });
 
-    testPhone('no card yet: the button opens hicoach.app\'s card page', (
-      t,
-    ) async {
+    testPhone('no card yet: the button opens "Your card" in the app, and the '
+        'screen is read again on the way back', (t) async {
       final sharing = _FakeSharing();
-      await _book(
+      final app = await _book(
         t,
         _app(
           sharing: sharing,
@@ -534,7 +533,14 @@ void main() {
       );
       expect(find.text('Add a card before you book.'), findsOneWidget);
       await _tap(t, find.widgetWithText(FilledButton, 'Add a card to book'));
-      expect(sharing.opened, [Uri.parse(_cardUrl)]);
+      final router = app.container.read(routerProvider);
+      expect(router.state.uri.path, Routes.studentCard);
+      expect(sharing.opened, isEmpty);
+      final reads = app.adapter.requests.where((r) => r.path == _booking);
+      expect(reads, hasLength(1));
+      router.pop();
+      await t.pumpAndSettle();
+      expect(reads, hasLength(2));
     });
 
     testPhone('loading, then failed with a way to try again', (t) async {
@@ -828,10 +834,12 @@ void main() {
       expect(_path(app), Routes.studentLessons);
     });
 
-    testPhone('a hold the bank wants approved opens its page', (t) async {
+    testPhone('a hold the bank wants approved opens its approval screen', (
+      t,
+    ) async {
       final sharing = _FakeSharing();
       const url = 'https://hicoach.app/account/pay/$_lessonId';
-      await _book(
+      final app = await _book(
         t,
         _app(
           sharing: sharing,
@@ -851,10 +859,49 @@ void main() {
       );
       await _toDetails(t);
       await _ask(t);
-      expect(sharing.opened, [Uri.parse(url)]);
+      expect(_path(app), Routes.studentLessonPayment(_lessonId));
+      expect(sharing.opened, isEmpty);
       expect(
         find.textContaining('Your bank wants to approve the S\$80 hold.'),
         findsOneWidget,
+      );
+
+      // Back from it, the lesson's page.
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentLesson(_lessonId));
+    });
+
+    testPhone('a hold that is someone else\'s to approve (no page) says its '
+        'line and opens no approval screen', (t) async {
+      final sharing = _FakeSharing();
+      const line = "Lisa's bank wants Lisa to approve the payment.";
+      final app = await _book(
+        t,
+        _app(
+          sharing: sharing,
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? jsonReply(
+                  200,
+                  _sent(
+                    approve: {
+                      'lesson_id': _lessonId,
+                      'line': line,
+                      'web_url': null,
+                    },
+                  ),
+                )
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(_path(app), Routes.studentLesson(_lessonId));
+      expect(sharing.opened, isEmpty);
+      expect(find.textContaining(line), findsOneWidget);
+      expect(
+        app.adapter.requests.where((r) => r.path.contains('/payments/')),
+        isEmpty,
       );
     });
 
@@ -931,11 +978,11 @@ void main() {
       expect(find.text('test message for detail_needs_place'), findsOneWidget);
     });
 
-    testPhone('no card: the message, and hicoach.app\'s card page opens', (
+    testPhone('no card: the message, and "Your card" opens in the app', (
       t,
     ) async {
       final sharing = _FakeSharing();
-      await _book(
+      final app = await _book(
         t,
         _app(
           sharing: sharing,
@@ -952,8 +999,14 @@ void main() {
       );
       await _toDetails(t);
       await _ask(t);
+      expect(_path(app), Routes.studentCard);
+      expect(sharing.opened, isEmpty);
+
+      // Back with a card, the message is still there to send again.
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
       expect(find.text('Add a card before you book.'), findsOneWidget);
-      expect(sharing.opened, [Uri.parse(_cardUrl)]);
     });
 
     testPhone('any other refusal is said above the button', (t) async {

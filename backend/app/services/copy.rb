@@ -77,6 +77,12 @@ module Copy
     "link_student" => "Pick one of your students, or New student.",
     "link_place" => "Type the place, or leave it to the student.",
     "link_court" => "Choose who books the court.",
+    # Booking a lesson as confirmed (Lessons::BookConfirmed)
+    "confirm_student" => "Only one of your students can be booked as confirmed. Send a new student a lesson link.",
+    "confirm_place" => "Enter the place to book this lesson as confirmed, or send it as a lesson link.",
+    "confirm_distance" => "A lesson with a distance charge can't be booked as confirmed, because the distance charge is paid by card. " \
+                          "Send it as a lesson link.",
+    "confirm_notice" => "A lesson can be booked as confirmed only if it starts at least 24 hours from now. Send a sooner lesson as a lesson link.",
     # Creating a group class
     "class_capacity" => "Set how many students the class takes, from 2 to 30.",
     "class_minimum" => "Set the fewest students the class needs, from 1 to the number it takes.",
@@ -100,14 +106,14 @@ module Copy
     "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
     "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
     "class_full" => "There aren't enough places left for everyone you added.",
-    "class_list_closed" => "The waiting list has closed: places are given until 2 hours before the class.",
+    "class_list_closed" => "The waiting list has closed: it can be joined until 3 hours before the class.",
+    "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
     "class_not_in_line" => "That place in line isn't there any more.",
     "class_who" => "Tick yourself, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
     "class_card_needed" => "Add a card before you join.",
     "class_card_declined" => "Your card was declined, so nobody has joined. Change your card, then join again.",
-    "class_month_declined" => "Your card was declined. Change your card, then join again.",
     "class_not_monthly" => "This class is paid for each time, not monthly.",
     "class_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then join.",
     # Warnings on New lesson: they don't stop the link
@@ -233,10 +239,6 @@ module Copy
   end
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
-  def self.class_monthly_price(range)
-    "Set a monthly price from #{money(range.min)} to #{money(range.max)}."
-  end
-
   def self.package_price(min_cents, max_cents)
     "Set a price from #{money(min_cents)} to #{money(max_cents)}."
   end

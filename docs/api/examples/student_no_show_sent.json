@@ -15,6 +15,7 @@
       "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
     },
     "alerts": [],
+    "approve": null,
     "lines": [
       "You reported that Daniel didn't show up. Daniel can answer until midnight. If Daniel doesn't, the lesson is cancelled and nothing is charged."
     ],

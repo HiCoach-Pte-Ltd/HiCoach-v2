@@ -126,9 +126,8 @@ module Student
     end
 
     def wait_item(wait)
-      series = wait.record.group_class_series
-      item(cards.wait(wait), when_line: ("Every #{series.weekday_name}, #{Copy.time(wait.group_class.starts_at)}" if series),
-                             detail: "Full. You get a place when one opens and you're next.")
+      detail = wait.record.automatic? ? "Full. You get a place when one opens and you're next." : "Full. We'll tell you when there's a place."
+      item(cards.wait(wait), detail: detail)
     end
 
     def coach_first_name(coach) = Copy.first_name(coach.user.name)

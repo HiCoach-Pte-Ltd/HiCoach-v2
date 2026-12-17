@@ -14,6 +14,9 @@ module Student
     # for screen readers. The buttons together are "Change this lesson".
     MESSAGE_LABEL = "Message".freeze
     ACTIONS_LABEL = "Change this lesson".freeze
+    # The button under a payment alert: approving with the bank, or fixing a hold lost close to the lesson.
+    APPROVE_LABEL = "Approve the payment".freeze
+    FIX_LABEL = "Fix the payment".freeze
     # What the home says once a booking or weekly request is taken back.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
 
@@ -115,7 +118,20 @@ module Student
         end
       when "declined" then "#{coach_first_name} couldn't take this time."
       when "cancelled" then cancelled_line
+      when "confirmed" then booked_by_coach_line
       end
+    end
+
+    # A lesson the coach booked as confirmed (Lessons::BookConfirmed), or a week of a weekly lesson
+    # booked that way, while it is still free to cancel: who booked it, how it is paid when credit pays
+    # for all of it (the payment lines say what the card pays), and until when.
+    def booked_by_coach_line
+      free_until = @lesson.cancellation_window_closes_at
+      return unless @lesson.free_cancel_until && booked? && @now <= free_until
+
+      whose = @user.id == @lesson.payer_id ? "your" : "#{Copy.first_name(@lesson.payer.name)}'s"
+      paid = ", paid with #{whose} credit" if @lesson.reserved_credit_minutes >= @lesson.duration_minutes
+      "#{coach_first_name} booked this #{'weekly ' if @lesson.recurring_series_id}lesson#{paid}. Free to cancel until #{Copy.day_time(free_until)}."
     end
 
     # The coach's request to move the lesson, waiting for this login's answer; or nil.

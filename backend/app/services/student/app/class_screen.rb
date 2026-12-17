@@ -27,7 +27,7 @@ module Student
       end
 
       def self.had?(group_class, user)
-        Family.places(user).exists?(group_class: group_class) || GroupClassWait.for_class(group_class).exists?(id: Family.waits(user).select(:id))
+        Family.places(user).exists?(group_class: group_class) || GroupClassWait.where(group_class: group_class).exists?(id: Family.waits(user).select(:id))
       end
       private_class_method :had?
 
@@ -44,7 +44,7 @@ module Student
         { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.day_time(@class.starts_at),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
           lines: [ @page.intro, @page.weather_line, *@page.given_lines, *@page.late_lines ].compact,
-          waits: @page.my_wait_rows.map { { learner_id: _1.learner_id, line: _1.line, button: _1.button } },
+          waits: @page.my_wait_rows.map { wait_row(_1) },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button, message: @page.message_label },
           join: (join_step if @page.can_join?), wait: (wait_step if wait_button),
@@ -55,7 +55,8 @@ module Student
 
       def details? = @page.details?
 
-      # A payment for a place the bank wants approved, on hicoach.app's page for it (until the app has the card).
+      # A payment for a place the bank wants approved: hicoach.app's page for it, which the app opens as its own
+      # approval screen (piece A5).
       def approvals
         return [] unless Payments.on?
 
@@ -65,8 +66,7 @@ module Student
       def rows
         return [] unless details?
 
-        @page.rows.reject { _1.first == "Or monthly" }
-             .map { |label, value| { label: label, value: value, maps_url: (Places.maps_url(@class) if label == "Place") } }
+        @page.rows.map { |label, value| { label: label, value: value, maps_url: (Places.maps_url(@class) if label == "Place") } }
       end
 
       # The page's two boxes under the rows.
@@ -95,22 +95,36 @@ module Student
 
       # The join form: who, the lines under it (what is held on the card, and when), and its button.
       def join_step
-        { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?),
-          lines: [ @page.weekly_line, @page.payment_line ].compact, button: @page.join_button, blocked: blocked("Add a card to join") }
+        { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?, GroupClasses::Join),
+          lines: [ @page.weekly_line, @page.payment_line ].compact, ways: nil, button: @page.join_button,
+          blocked: blocked("Add a card to join") }
       end
 
-      # The waiting list's form, with what joining it means first.
+      # Someone in line: where they stand, leaving, and changing to the other way (sent to wait_way as way).
+      def wait_row(row)
+        { learner_id: row.learner_id, line: row.line, button: row.button,
+          other_way: { way: row.other_way, button: row.other_button, api_path: "#{api_path}/wait_way" } }
+      end
+
+      # The waiting list's form, with what joining it means first, and the two ways to pick from (sent as way).
       def wait_step
-        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?), lines: @page.wait_lines,
+        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: @page.wait_lines,
+          ways: { label: GroupClasses::Page::WAY_QUESTION,
+                  options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
           button: GroupClasses::Page::WAIT_BUTTON, blocked: blocked("Add a card to join the waiting list") }
       end
 
       def api_path = "/api/v1/student/group_classes/#{@class.id}"
 
       # The login itself (ticked to start with unless it is in already), each child it has, and a new child by name and
-      # birth year; each child named takes a place. Sent as myself, child_names and child_birth_years.
-      def who(label, myself)
-        { label: label, myself: { label: "Me, #{@user.name}", ticked: myself }, children: Children.of(@user).map(&:name),
+      # birth year; each child named takes a place. Sent as myself, child_names and child_birth_years. `in` says who
+      # has a place already, by the rule of the service the form is sent to (Join or JoinWaitingList), so the app doesn't
+      # send them again.
+      def who(label, myself, service)
+        placed = service.in_ids(@class)
+        own = Learner.find_by(user: @user)
+        { label: label, myself: { label: "Me, #{@user.name}", ticked: myself, in: placed.include?(own&.id) },
+          children: Children.of(@user).map { { name: _1.name, in: placed.include?(_1.id) } },
           new_child: { button: GroupClasses::Page::CHILD_BUTTON, name_label: "A child's name", birth_year_label: "That child's birth year",
                        birth_year_hint: "Needed for a child you haven't added before.", years: @page.birth_years,
                        max_length: GroupClasses::Join::NAME_MAX },

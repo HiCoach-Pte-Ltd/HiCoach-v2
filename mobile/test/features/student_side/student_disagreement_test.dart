@@ -32,6 +32,7 @@ const _added = 'Added. Daniel is told.';
 const _cantDisagree =
     "That can't be sent now: it was sent already, or the 48 hours after the "
     'lesson are over.';
+const _noUpload = "The upload didn't arrive. Try again.";
 const _lisaWords = 'Daniel left at 11:30, half an hour early.';
 const _danielWords = 'We finished at 12, as booked.';
 const _decision =
@@ -53,6 +54,28 @@ Map<String, dynamic> get _endedLesson => {
   'report_disagreement': {'label': 'Report', 'api_path': _path},
   'add_disagreement_files': null,
 };
+
+/// The written screen once file [id] is among what Lisa sent.
+Map<String, dynamic> _withFile(String id) {
+  final screen = _example('disagreement_written');
+  final written = screen['disagreement'] as Map<String, dynamic>;
+  final message = (written['messages'] as List).single as Map<String, dynamic>;
+  return {
+    ...screen,
+    'disagreement': {
+      ...written,
+      'messages': [
+        {
+          ...message,
+          'files': [
+            ...message['files'] as List,
+            {'id': id, 'label': 'Photo 3', 'api_path': '$_filesPath/$id'},
+          ],
+        },
+      ],
+    },
+  };
+}
 
 /// What Daniel wrote first, with one PDF.
 Map<String, dynamic> get _danielFirst => {
@@ -608,8 +631,8 @@ void main() {
 
   group('Refusals show the server\'s sentence', () {
     testPhone(
-      'sent already (a retry after a lost answer): the sentence with the way '
-      'back, and the lesson read again',
+      'sent already (a retry after a lost answer): simply shows the lesson, '
+      'with the sentence to read',
       (t) async {
         var refused = false;
         final a = await _open(
@@ -629,14 +652,70 @@ void main() {
         );
         await _type(t, _lisaWords);
         await _tap(t, _send);
-        expect(find.text(_cantDisagree), findsOneWidget);
-        expect(_send, findsNothing);
-        expect(_field, findsNothing);
-        expect(find.text('Report a problem with this lesson'), findsNothing);
-        await _tap(t, find.text('Back to the lesson'));
         expect(a.route, Routes.studentLesson(_id));
+        expect(find.text(_cantDisagree), findsOneWidget);
         expect(find.text('You wrote'), findsOneWidget);
         expect(find.text('Report'), findsNothing);
+      },
+    );
+
+    testPhone(
+      'files added again after a lost answer: simply shows the lesson, as the '
+      'files are already there',
+      (t) async {
+        var added = false;
+        final a = await _open(
+          t,
+          _App(
+            lesson: _writtenLesson,
+            screen: _example('disagreement_written'),
+            picker: FakePicker(pdf: pdf()),
+            reply: (o) {
+              if (o.method == 'PUT' && o.path == _filesPath) {
+                added = true;
+                return _refusal(409, 'media_missing', _noUpload);
+              }
+              // The first add went through: the files are on what was sent.
+              if (added && o.method == 'GET' && o.path == _path) {
+                return jsonReply(200, _withFile('upload-1'));
+              }
+              return null;
+            },
+          ),
+          label: 'Add photos or PDFs',
+        );
+        await _tap(t, find.text('Add a PDF'));
+        await _tap(t, _send);
+        expect(a.route, Routes.studentLesson(_id));
+        // They did arrive, so the refusal's sentence isn't said.
+        expect(find.text(_noUpload), findsNothing);
+      },
+    );
+
+    testPhone(
+      'a file that never arrived when adding is said under the files, not '
+      'taken for one sent already',
+      (t) async {
+        final a = await _open(
+          t,
+          _App(
+            lesson: _writtenLesson,
+            screen: _example('disagreement_written'),
+            picker: FakePicker(pdf: pdf()),
+            reply: (o) => o.method == 'PUT' && o.path == _filesPath
+                ? _refusal(409, 'media_missing', _noUpload)
+                : null,
+          ),
+          label: 'Add photos or PDFs',
+        );
+        await _tap(t, find.text('Add a PDF'));
+        await _tap(t, _send);
+        expect(a.route, Routes.studentDisagreement(_id));
+        expect(find.text(_noUpload), findsOneWidget);
+        expect(
+          t.getTopLeft(find.text(_noUpload)).dy,
+          greaterThan(t.getTopLeft(find.text('Add a PDF')).dy),
+        );
       },
     );
 
@@ -918,6 +997,46 @@ void main() {
       expect(a.requests('POST', _path), hasLength(1));
       expect(find.text(_sent), findsOneWidget);
     });
+
+    for (final size in const [Size(390, 844), Size(320, 640)]) {
+      testPhone(
+        'a long refusal above the button leaves room for the words and files, '
+        '${size.width.toInt()}x${size.height.toInt()}',
+        size: size,
+        (t) async {
+          _bigText(t);
+          const long =
+              "Daniel can't take lessons right now, so nothing was sent. "
+              'Message Daniel, or try again in a few minutes from the lesson. '
+              "Daniel can't take lessons right now, so nothing was sent. "
+              'Message Daniel, or try again in a few minutes from the lesson.';
+          await _open(
+            t,
+            _App(
+              reply: (o) => o.method == 'POST' && o.path == _path
+                  ? _refusal(409, 'coach_off', long)
+                  : null,
+            ),
+          );
+          await _type(t, _lisaWords);
+          await _tap(t, _send);
+          expect(t.takeException(), isNull);
+          expect(find.text(long), findsOneWidget);
+          expect(_send.hitTestable(), findsOne);
+          // The screen keeps a third of the height to scroll in.
+          expect(
+            t.getSize(find.byType(Scrollable).first).height,
+            greaterThan(size.height / 3),
+          );
+          await t.scrollUntilVisible(
+            find.text('Add a PDF'),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text('Add a PDF').hitTestable(), findsOne);
+        },
+      );
+    }
 
     testPhone(
       "the lesson's tile and what was written",

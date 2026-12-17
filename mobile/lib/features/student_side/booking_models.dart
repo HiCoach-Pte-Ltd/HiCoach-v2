@@ -485,7 +485,11 @@ class BookingSent {
       approve = switch (jsonOptMap(j, 'approve')) {
         final a? => (
           line: jsonString(a, 'line'),
-          webUrl: jsonOptString(a, 'web_url'),
+          // The payer's lesson to approve; null for the other parent, who
+          // gets no page (`web_url` null): the line says who approves.
+          lessonId: jsonOptString(a, 'web_url') == null
+              ? null
+              : jsonString(a, 'lesson_id'),
         ),
         null => null,
       },
@@ -504,9 +508,10 @@ class BookingSent {
   /// asked for (no lesson yet).
   final String? weeklyRequestId;
 
-  /// The bank wants to approve the hold: hicoach.app's page for it, null for
-  /// someone who doesn't pay (the line then says who approves).
-  final ({String line, String? webUrl})? approve;
+  /// The bank wants to approve the hold: the lesson whose approval screen
+  /// opens, null for someone who doesn't pay (the line then says who
+  /// approves).
+  final ({String line, String? lessonId})? approve;
 
   /// The card after a person's first booking; null when it isn't offered.
   final CalendarOffer? calendarOffer;

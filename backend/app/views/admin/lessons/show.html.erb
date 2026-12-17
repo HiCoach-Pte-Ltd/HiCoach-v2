@@ -3,4 +3,16 @@
 <h1 class="admin-title"><%= @lesson.learner.name %> with <%= @lesson.coach_profile.user.name %></h1>
 <p class="admin-hint"><%= sg_time(@lesson.starts_at) %> · <%= @lesson.location_name %> ·
   <%= @lesson.status.tr("_", " ").capitalize %><% if @lesson.payer %> · paid by <%= @lesson.payer.name %><% end %></p>
+<section class="admin-card" id="money">
+  <h2 class="admin-subtitle">Money</h2>
+  <% if @money.empty? %>
+    <p class="admin-muted">No money is recorded for this lesson yet.</p>
+  <% else %>
+    <dl class="admin-facts">
+      <% @money.each do |line| %>
+        <dt><%= line.label %></dt><dd><%= line.value %></dd>
+      <% end %>
+    </dl>
+  <% end %>
+</section>
 <%= render "admin/lessons/timeline", rows: @rows %>

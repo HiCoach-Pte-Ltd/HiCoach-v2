@@ -321,8 +321,8 @@ void main() {
   });
 
   testPhone(
-    'a report refused as no longer possible (a retry after a lost answer) is '
-    'said, and the way back shows the lesson as it now stands',
+    'a report refused as no longer possible (a retry after a lost answer) '
+    'simply shows the lesson as it now stands, with the sentence to read',
     (t) async {
       var refused = false;
       final app = await _open(
@@ -342,12 +342,9 @@ void main() {
       );
       await _tap(t, find.text('11:20 am · 30 min back'));
       await _tap(t, _report);
-      expect(find.text('test message for not_reportable'), findsOneWidget);
-      // Nothing left to pick or send.
-      expect(find.text('11:20 am · 30 min back'), findsNothing);
-      expect(_report, findsNothing);
-      await _tap(t, find.text('Back to the lesson'));
       expect(_path(app), Routes.studentLesson(_id));
+      expect(find.text('test message for not_reportable'), findsOneWidget);
+      expect(find.text('11:20 am · 30 min back'), findsNothing);
       expect(find.text(_reportedLine), findsOneWidget);
       expect(find.text('Report weather'), findsNothing);
     },

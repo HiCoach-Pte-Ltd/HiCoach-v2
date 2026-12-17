@@ -9,7 +9,8 @@
 #   its credit even when the lesson is later.
 #
 # What lessons take from it are its uses (CreditUse). Credits::Settle is the one place that
-# reserves, returns and adds credit.
+# reserves, returns and adds credit. paid_back_minutes of it were unused when its coach was removed
+# and went back to the payer as money (Packages::PayBack): they can't be booked with any more.
 class CreditBatch < ApplicationRecord
   SOURCES = %w[package weather waiver refund decision].freeze
 
@@ -34,9 +35,9 @@ class CreditBatch < ApplicationRecord
   # "Charging and credits", 10).
   scope :bookable, ->(today) { where(expires_on: today..).order(:expires_on, :added_at, :id) }
 
-  # The minutes lessons have reserved or used.
+  # The minutes lessons have reserved or used, and those paid back as money.
   def taken_minutes
-    credit_uses.reject(&:returned?).sum(&:minutes)
+    credit_uses.reject(&:returned?).sum(&:minutes) + paid_back_minutes
   end
 
   # The minutes still free to book with.

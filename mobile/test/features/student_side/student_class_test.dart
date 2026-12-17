@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/semantics.dart' show SemanticsNode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
@@ -9,6 +10,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+
+import 'package:hi_coach/features/student_side/student_page.dart'
+    show openOnTheWebsite;
+
 import '../links/links_test.dart' show FakeSharing;
 
 // A group class's page (piece A7), on the API's example answer
@@ -21,7 +26,6 @@ const _ethan = '00000000-0000-4000-8000-000000000105';
 const _path = '/api/v1/student/group_classes/$_id';
 const _homePath = '/api/v1/student/home';
 const _lessonsPath = '/api/v1/student/lessons';
-const _webUrl = 'https://hicoach.app/g/K7QM4-XP2RD';
 const _cancelled = 'The place is cancelled. Daniel has been told.';
 const _leftLine = 'The place in line is given up.';
 const _lateLine =
@@ -108,7 +112,8 @@ void testPhone(
   Future<void> Function(WidgetTester t) body, {
   double width = 390,
 }) => testWidgets(name, (t) async {
-  t.view.physicalSize = Size(width, 1800);
+  // Tall enough for the whole page, the place in line's two buttons included.
+  t.view.physicalSize = Size(width, 2000);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await body(t);
@@ -360,6 +365,105 @@ void main() {
     expect(_at(app), Routes.studentClass(_id));
   });
 
+  testPhone('someone in line changes to the other way: sent once, and the '
+      "page says the API's notice and reads as it now is", (t) async {
+    const told =
+        "We'll tell you when there's a place. You won't join "
+        'automatically.';
+    const button = 'Change to "Tell me when there\'s a place" for Ethan';
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == '$_path/wait_way'
+            ? jsonReply(200, {
+                'notice': told,
+                'group_class': _class({
+                  'waits': [
+                    {
+                      'learner_id': _ethan,
+                      'line': "We'll tell you when there's a place for Ethan.",
+                      'button': 'Take Ethan off the waiting list',
+                      'other_way': {
+                        'way': 'automatic',
+                        'button': 'Change to "Join automatically" for Ethan',
+                        'api_path': '$_path/wait_way',
+                      },
+                    },
+                  ],
+                }),
+              })
+            : null,
+      ),
+    );
+    await t.ensureVisible(find.text(button));
+    await t.pumpAndSettle();
+    await t.tap(find.text(button));
+    await t.tap(find.text(button), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$_path/wait_way'), hasLength(1));
+    expect(_sent(app, 'wait_way'), {'learner_id': _ethan, 'way': 'tell'});
+    expect(find.text(told), findsOneWidget);
+    expect(
+      find.text("We'll tell you when there's a place for Ethan."),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Change to "Join automatically" for Ethan'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('changing to automatic with no card says so, with the way to '
+      '"Your card" in the app', (t) async {
+    const button = 'Change to "Tell me when there\'s a place" for Ethan';
+    final sharing = FakeSharing();
+    final app = await _open(
+      t,
+      _app(
+        sharing: sharing,
+        reply: (o) => o.method == 'POST' && o.path == '$_path/wait_way'
+            ? jsonReply(409, {
+                'error': {
+                  'code': 'card_needed',
+                  'message': 'Add a card before you join.',
+                  'web_url': 'https://hicoach.app/account/card',
+                },
+              })
+            : null,
+      ),
+    );
+    await _tap(t, find.text(button));
+    expect(find.text('Add a card before you join.'), findsOneWidget);
+    await _tap(t, find.widgetWithText(FilledButton, 'Your card'));
+    expect(_at(app), Routes.studentCard);
+    expect(sharing.opened, isEmpty);
+  });
+
+  testPhone('a place in line with no other way offered has only its leave '
+      'button', (t) async {
+    await _open(
+      t,
+      _app(
+        reply: _page(
+          _class({
+            'waits': [
+              {
+                'learner_id': _ethan,
+                'line':
+                    "Automatic joining has stopped. We'll tell you when "
+                    "there's a place for Ethan.",
+                'button': 'Take Ethan off the waiting list',
+                'other_way': null,
+              },
+            ],
+          }),
+        ),
+      ),
+    );
+    expect(find.text('Take Ethan off the waiting list'), findsOneWidget);
+    expect(find.textContaining('Change to'), findsNothing);
+  });
+
   testPhone('leaving the line of a class that was only in line goes back', (
     t,
   ) async {
@@ -377,56 +481,25 @@ void main() {
     expect(_at(app), Routes.studentHome);
   });
 
-  testPhone('joining and the bank open hicoach.app, Message the app\'s chat', (
-    t,
-  ) async {
+  testPhone('the bank opens the app\'s approval screen, and the class is read '
+      'again on the way back; Message the app\'s chat', (t) async {
     final sharing = FakeSharing();
     final app = await _open(t, _app(sharing: sharing));
     await _tap(t, find.text('Approve the payment'));
-    expect(sharing.opened, [
-      Uri.parse(
-        'https://hicoach.app/account/pay/class/'
-        '00000000-0000-4000-8000-000000000601',
-      ),
-    ]);
-    await _tap(t, find.text('Add to the class'));
-    expect(sharing.opened.last, Uri.parse(_webUrl));
+    expect(
+      _at(app),
+      Routes.studentClassPlacePayment('00000000-0000-4000-8000-000000000601'),
+    );
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _path), hasLength(2));
     await _tap(t, find.text('Message Daniel'));
-    expect(sharing.opened, hasLength(2));
+    expect(sharing.opened, isEmpty);
     expect(
       app.container.read(routerProvider).state.uri.path,
       Routes.studentChat('daniel-reyes'),
     );
     expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
-  });
-
-  testPhone('a full class offers its waiting list on hicoach.app', (t) async {
-    final sharing = FakeSharing();
-    await _open(
-      t,
-      _app(
-        sharing: sharing,
-        reply: _page(
-          _class({
-            'state': 'full',
-            'title': 'This class is full',
-            'lines': ['4 of 4 places are taken.'],
-            'waits': <Object>[],
-            'approvals': <Object>[],
-            'learners': <Object>[],
-            'buttons': {
-              'join': null,
-              'wait': 'Join the waiting list',
-              'message': 'Message Daniel',
-            },
-          }),
-        ),
-      ),
-    );
-    expect(find.text('This class is full'), findsOneWidget);
-    expect(find.text('Add to the class'), findsNothing);
-    await _tap(t, find.text('Join the waiting list'));
-    expect(sharing.opened, [Uri.parse(_webUrl)]);
   });
 
   testPhone('the place opens its map', (t) async {
@@ -537,6 +610,796 @@ void main() {
     await _tap(t, find.text('Take Ethan off the waiting list'));
     expect(find.text('test message for class_not_in_line'), findsOneWidget);
     expect(app.requestsTo('GET', _path), hasLength(2));
+  });
+
+  group('Joining', () {
+    const joinPath = '$_path/join';
+    const waitPath = '$_path/wait';
+    const payLine =
+        'Payment comes in a later update: on this test site you join without '
+        'paying.';
+    const cardUrl = 'https://hicoach.app/account/card?return_to=%2Fg%2FK7QM4';
+    const joined =
+        "Daniel has been told. Chloe and Ethan are in Beginners' "
+        'clinic on Wed 16 Dec, 8:00 am.';
+
+    Map<String, dynamic> step([Map<String, dynamic> changes = const {}]) => {
+      ...(_class()['join'] as Map<String, dynamic>),
+      ...changes,
+    };
+
+    /// The class as it reads with nobody to tick but the login.
+    Map<String, dynamic> who(Map<String, dynamic> changes) => {
+      ...(step()['who'] as Map<String, dynamic>),
+      ...changes,
+    };
+
+    Finder inSheet(Finder f) =>
+        find.descendant(of: find.byType(BottomSheet), matching: f);
+    Finder sheetButton(String label) =>
+        inSheet(find.widgetWithText(FilledButton, label));
+    final send = sheetButton('Add to the class');
+
+    Future<void> openSheet(
+      WidgetTester t, [
+      String label = 'Add to the class',
+    ]) => _tap(t, find.widgetWithText(FilledButton, label).first);
+
+    ResponseBody? Function(RequestOptions) answering(
+      String path,
+      ResponseBody Function() answer,
+    ) =>
+        (o) => o.method == 'POST' && o.path == path ? answer() : null;
+
+    testPhone("the sheet asks who, in the API's words", (t) async {
+      await _open(t, _app());
+      await openSheet(t);
+      for (final text in [
+        'Who is joining?',
+        'Me, Lisa Moh',
+        'Chloe',
+        'Add a child',
+        payLine,
+      ]) {
+        expect(inSheet(find.text(text)), findsOneWidget, reason: text);
+      }
+      expect(send, findsOneWidget);
+      // Me starts ticked, as the API says; Chloe doesn't.
+      final ticks = t.widgetList<CheckboxListTile>(
+        inSheet(find.byType(CheckboxListTile)),
+      );
+      expect([for (final c in ticks) c.value], [true, false]);
+      expect(inSheet(find.text("A child's name")), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+
+    testPhone('sends who was ticked and each new child with a year, then '
+        'shows the class as it now reads', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: answering(
+            joinPath,
+            () => jsonReply(200, {
+              'notice': null,
+              'group_class': _class({
+                'lines': [joined],
+                'join': null,
+                'buttons': {
+                  'join': null,
+                  'wait': null,
+                  'message': 'Message Daniel',
+                },
+              }),
+            }),
+          ),
+        ),
+      );
+      await openSheet(t);
+      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
+      await _tap(t, inSheet(find.text('Chloe')));
+      await _tap(t, inSheet(find.text('Add a child')));
+      expect(
+        inSheet(find.text('Needed for a child you haven\'t added before.')),
+        findsOneWidget,
+      );
+      await t.enterText(inSheet(find.byType(TextField)), '  Ethan ');
+      await _tap(t, inSheet(find.text('Choose a year')));
+      await t.tap(find.text('2025').last);
+      await t.pumpAndSettle();
+      // A second new child left empty is not sent.
+      await _tap(t, inSheet(find.text('Add a child')));
+      // Chloe and two new children: the form takes no more.
+      expect(inSheet(find.text('Add a child')), findsNothing);
+      await _tap(t, send);
+
+      expect(_sent(app, 'join'), {
+        'myself': false,
+        'child_names': ['Chloe', 'Ethan'],
+        'child_birth_years': [null, 2025],
+      });
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text(joined), findsOneWidget);
+      expect(find.text('Add to the class'), findsNothing);
+      // No notice came, so none is shown.
+      expect(find.byType(SnackBar), findsNothing);
+      // Shown as it came back, not read again.
+      expect(app.requestsTo('GET', _path), hasLength(1));
+      expect(_at(app), Routes.studentClass(_id));
+      // Home is read again.
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _homePath), hasLength(2));
+    });
+
+    testPhone('a child who has a place is ticked, says so, can not be changed '
+        'and is not sent again', (t) async {
+      final semantics = t.ensureSemantics();
+      final page = _page(
+        _class({
+          'join': step({
+            'who': who({
+              'children': [
+                {'name': 'Chloe', 'in': true},
+                {'name': 'Ethan', 'in': false},
+              ],
+            }),
+          }),
+        }),
+      );
+      final sent = answering(
+        joinPath,
+        () => jsonReply(200, {
+          'notice': null,
+          'group_class': _class({'join': null}),
+        }),
+      );
+      final app = await _open(t, _app(reply: (o) => sent(o) ?? page(o)));
+      await openSheet(t);
+      expect(inSheet(find.text('Has a place')), findsOneWidget);
+      expect(
+        t.getSemantics(inSheet(find.text('Chloe'))),
+        isSemantics(
+          label: 'Chloe\nHas a place',
+          hasCheckedState: true,
+          isChecked: true,
+          hasTapAction: false,
+        ),
+      );
+      // Tapping her changes nothing; Ethan can be ticked.
+      await _tap(t, inSheet(find.text('Chloe')));
+      await _tap(t, inSheet(find.text('Ethan')));
+      final ticks = t.widgetList<CheckboxListTile>(
+        inSheet(find.byType(CheckboxListTile)),
+      );
+      expect([for (final c in ticks) c.value], [true, true, true]);
+      await _tap(t, send);
+      expect(_sent(app, 'join'), {
+        'myself': true,
+        'child_names': ['Ethan'],
+        'child_birth_years': [null],
+      });
+      semantics.dispose();
+    });
+
+    testWidgets('one with a place fits a 390x844 phone at 200% text', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(
+        t,
+        _app(
+          reply: _page(
+            _class({
+              'join': step({
+                'who': who({
+                  'children': [
+                    {'name': 'Chloe', 'in': true},
+                  ],
+                }),
+              }),
+            }),
+          ),
+        ),
+      );
+      await openSheet(t);
+      expect(t.takeException(), isNull);
+      expect(inSheet(find.text('Has a place')), findsOneWidget);
+      for (final tile in t.widgetList(inSheet(find.byType(CheckboxListTile)))) {
+        expect(t.getSize(find.byWidget(tile)).height, greaterThanOrEqualTo(48));
+      }
+    });
+
+    testPhone('everyone listed has a place: all ticked and fixed, and a new '
+        "child's name is asked for", (t) async {
+      await _open(
+        t,
+        _app(
+          reply: _page(
+            _class({
+              'join': step({
+                'who': who({
+                  'myself': {
+                    'label': 'Me, Lisa Moh',
+                    'ticked': false,
+                    'in': true,
+                  },
+                  'children': [
+                    {'name': 'Chloe', 'in': true},
+                  ],
+                }),
+              }),
+            }),
+          ),
+        ),
+      );
+      await openSheet(t);
+      expect(inSheet(find.text('Has a place')), findsNWidgets(2));
+      final ticks = t.widgetList<CheckboxListTile>(
+        inSheet(find.byType(CheckboxListTile)),
+      );
+      expect([for (final c in ticks) c.value], [true, true]);
+      expect(inSheet(find.text("A child's name")), findsOneWidget);
+    });
+
+    testPhone('a new child is asked for at once when there is nobody to '
+        'tick', (t) async {
+      await _open(
+        t,
+        _app(
+          reply: _page(
+            _class({
+              'join': step({
+                'who': who({
+                  'myself': {
+                    'label': 'Me, Lisa Moh',
+                    'ticked': false,
+                    'in': false,
+                  },
+                  'children': <Object>[],
+                }),
+              }),
+            }),
+          ),
+        ),
+      );
+      await openSheet(t);
+      expect(inSheet(find.text("A child's name")), findsOneWidget);
+      expect(inSheet(find.text("That child's birth year")), findsOneWidget);
+    });
+
+    testPhone('sends once, with a spinner, however often it is tapped', (
+      t,
+    ) async {
+      final gate = Completer<void>();
+      final app = await _open(
+        t,
+        _app(
+          reply: answering(
+            joinPath,
+            () => jsonReply(200, {
+              'notice': 'Chloe is in.',
+              'group_class': _class(),
+            }),
+          ),
+        ),
+      );
+      await openSheet(t);
+      app.adapter.hold = gate.future;
+      await t.tap(send);
+      await t.pump();
+      await t.tap(send, warnIfMissed: false);
+      await t.pump();
+      expect(t.widget<FilledButton>(send).onPressed, isNull);
+      expect(inSheet(find.byType(CircularProgressIndicator)), findsOneWidget);
+      expect(
+        t
+            .widget<CheckboxListTile>(
+              inSheet(find.byType(CheckboxListTile).first),
+            )
+            .onChanged,
+        isNull,
+      );
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', joinPath), hasLength(1));
+      // A notice the API gives is said.
+      expect(find.text('Chloe is in.'), findsOneWidget);
+    });
+
+    const placeUrl =
+        'https://hicoach.app/account/pay/class/'
+        '00000000-0000-4000-8000-000000000602?return_to=%2Fg%2FK7QM4';
+    for (final (code, url, button, screen) in [
+      ('card_needed', cardUrl, 'Your card', Routes.studentCard),
+      ('payment_owed', cardUrl, 'Your card', Routes.studentCard),
+      (
+        'card_needs_approval',
+        placeUrl,
+        'Approve the payment',
+        Routes.studentClassPlacePayment('00000000-0000-4000-8000-000000000602'),
+      ),
+    ]) {
+      testPhone('$code says the sentence with a button to the app\'s own '
+          'screen, and reads the class again on the way back', (t) async {
+        final sharing = FakeSharing();
+        final app = await _open(
+          t,
+          _app(
+            sharing: sharing,
+            reply: answering(
+              joinPath,
+              () => jsonReply(409, {
+                'error': {
+                  'code': code,
+                  'message': 'test message for $code',
+                  'web_url': url,
+                },
+              }),
+            ),
+          ),
+        );
+        await openSheet(t);
+        await _tap(t, send);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('test message for $code'), findsOneWidget);
+        expect(app.requestsTo('GET', _path), hasLength(1));
+        // The refusal's, above the page's own approval box.
+        await _tap(t, find.widgetWithText(FilledButton, button).first);
+        expect(_at(app), screen);
+        expect(sharing.opened, isEmpty);
+        app.container.read(routerProvider).pop();
+        await t.pumpAndSettle();
+        expect(app.requestsTo('GET', _path), hasLength(2));
+      });
+    }
+
+    testPhone('another refusal says the sentence and reads the class again', (
+      t,
+    ) async {
+      var refused = false;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('POST', joinPath) => () {
+              refused = true;
+              return errorReply(409, 'class_full');
+            }(),
+            ('GET', _path) when refused => jsonReply(
+              200,
+              _class({
+                'title': 'This class is full',
+                'join': null,
+                'buttons': {
+                  'join': null,
+                  'wait': null,
+                  'message': 'Message Daniel',
+                },
+              }),
+            ),
+            _ => null,
+          },
+        ),
+      );
+      await openSheet(t);
+      await _tap(t, send);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('test message for class_full'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, openOnTheWebsite), findsNothing);
+      expect(app.requestsTo('GET', _path), hasLength(2));
+      expect(find.text('This class is full'), findsOneWidget);
+    });
+
+    testPhone('a refusal of what was ticked or typed stays in the sheet, '
+        'which keeps it', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: answering(joinPath, () => errorReply(422, 'child_birth_year')),
+        ),
+      );
+      await openSheet(t);
+      await _tap(t, inSheet(find.text('Add a child')));
+      await t.enterText(inSheet(find.byType(TextField)), 'Ethan');
+      await _tap(t, send);
+      expect(
+        inSheet(find.text('test message for child_birth_year')),
+        findsOneWidget,
+      );
+      expect(inSheet(find.text('Ethan')), findsOneWidget);
+      expect(t.widget<FilledButton>(send).onPressed, isNotNull);
+      // The class is read again too.
+      expect(app.requestsTo('GET', _path), hasLength(2));
+    });
+
+    testPhone('with no connection it can be sent again from the sheet', (
+      t,
+    ) async {
+      var tries = 0;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('POST', joinPath) when tries++ == 0 => offline(o),
+            ('POST', joinPath) => jsonReply(200, {
+              'notice': null,
+              'group_class': _class(),
+            }),
+            _ => null,
+          },
+        ),
+      );
+      await openSheet(t);
+      await _tap(t, send);
+      expect(
+        inSheet(
+          find.text(
+            'Could not reach HiCoach. Check your connection and try again.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      await _tap(t, send);
+      expect(app.requestsTo('POST', joinPath), hasLength(2));
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testPhone('blocked: the line and its button to "Your card", nothing to '
+        'tick or send', (t) async {
+      const line = 'Lessons are paid by card. Add a card to join.';
+      final sharing = FakeSharing();
+      final app = await _open(
+        t,
+        _app(
+          sharing: sharing,
+          reply: _page(
+            _class({
+              'join': step({
+                'blocked': {
+                  'line': line,
+                  'button': 'Add a card to join',
+                  'web_url': cardUrl,
+                },
+              }),
+            }),
+          ),
+        ),
+      );
+      await openSheet(t);
+      expect(inSheet(find.text(line)), findsOneWidget);
+      expect(inSheet(find.byType(CheckboxListTile)), findsNothing);
+      expect(send, findsNothing);
+      await _tap(t, sheetButton('Add a card to join'));
+      expect(_at(app), Routes.studentCard);
+      expect(sharing.opened, isEmpty);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+      // Back from "Your card", the class is read again: with a card now, the
+      // sheet has its form.
+      expect(app.requestsTo('GET', _path), hasLength(1));
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _path), hasLength(2));
+    });
+
+    testPhone('a class that is gone says so and goes to Lessons', (t) async {
+      final app = await _open(
+        t,
+        _app(reply: answering(joinPath, () => errorReply(404, 'not_found'))),
+      );
+      await openSheet(t);
+      await _tap(t, send);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('test message for not_found'), findsOneWidget);
+      expect(_at(app), Routes.studentLessons);
+    });
+
+    testPhone('signed out meanwhile, it goes to Sign in without a failure', (
+      t,
+    ) async {
+      final app = await _open(
+        t,
+        _app(reply: answering(joinPath, () => errorReply(401, 'unauthorized'))),
+      );
+      await openSheet(t);
+      await _tap(t, send);
+      expect(find.text('test message for unauthorized'), findsNothing);
+      expect(_at(app), Routes.signIn);
+    });
+
+    const waitLine =
+        'Automatic joining stops 3 hours before the class. After that, '
+        'everyone on the list is told when a place opens.';
+    const automaticLine =
+        "You're in the class as soon as a place opens and you're first in "
+        'line.';
+    const tellLine =
+        'We tell you and everyone else who asked. The first to join the '
+        'class gets the place.';
+    const pickLine =
+        'Choose "Join automatically" or "Tell me when there\'s a place".';
+    final waitSend = sheetButton('Join the waiting list');
+
+    /// A full class whose waiting list can be joined; [answer] to the wait.
+    TestApp fullClass([ResponseBody Function()? answer]) => _app(
+      reply: (o) => switch ((o.method, o.path)) {
+        ('GET', _path) => jsonReply(
+          200,
+          _class({
+            'state': 'full',
+            'title': 'This class is full',
+            'waits': <Object>[],
+            'approvals': <Object>[],
+            'learners': <Object>[],
+            'buttons': {
+              'join': null,
+              'wait': 'Join the waiting list',
+              'message': 'Message Daniel',
+            },
+            'join': null,
+            'wait': step({
+              'api_path': waitPath,
+              'who': who({'label': 'Who is joining the waiting list?'}),
+              'lines': [waitLine],
+              'ways': {
+                'label': 'When a place opens',
+                'options': [
+                  {
+                    'way': 'automatic',
+                    'label': 'Join automatically',
+                    'line': automaticLine,
+                  },
+                  {
+                    'way': 'tell',
+                    'label': "Tell me when there's a place",
+                    'line': tellLine,
+                  },
+                ],
+              },
+              'button': 'Join the waiting list',
+            }),
+          }),
+        ),
+        ('POST', waitPath) =>
+          answer?.call() ??
+              jsonReply(200, {'notice': null, 'group_class': _class()}),
+        _ => null,
+      },
+    );
+
+    Future<TestApp> openWaitSheet(WidgetTester t, [TestApp? app]) async {
+      final opened = await _open(t, app ?? fullClass());
+      await openSheet(t, 'Join the waiting list');
+      return opened;
+    }
+
+    testPhone("a full class's waiting list has its own sheet, which asks "
+        "who and which of the two ways, in the API's words", (t) async {
+      await _open(t, fullClass());
+      expect(find.text('Add to the class'), findsNothing);
+      await openSheet(t, 'Join the waiting list');
+      for (final text in [
+        'Who is joining the waiting list?',
+        'When a place opens',
+        'Join automatically',
+        automaticLine,
+        "Tell me when there's a place",
+        tellLine,
+        waitLine,
+      ]) {
+        expect(inSheet(find.text(text)), findsOneWidget, reason: text);
+      }
+      // Neither way is picked for the person.
+      expect(
+        t
+            .widget<RadioGroup<String>>(find.byType(RadioGroup<String>))
+            .groupValue,
+        isNull,
+      );
+    });
+
+    for (final (label, way) in [
+      ('Join automatically', 'automatic'),
+      ("Tell me when there's a place", 'tell'),
+    ]) {
+      testPhone('"$label" is sent as the way, once on a double tap', (t) async {
+        final app = await openWaitSheet(t);
+        await _tap(t, inSheet(find.text(label)));
+        await t.ensureVisible(waitSend);
+        await t.pumpAndSettle();
+        await t.tap(waitSend);
+        await t.pump();
+        await t.tap(waitSend, warnIfMissed: false);
+        await t.pumpAndSettle();
+        expect(app.requestsTo('POST', waitPath), hasLength(1));
+        expect(_sent(app, 'wait'), {
+          'way': way,
+          'myself': true,
+          'child_names': <Object>[],
+          'child_birth_years': <Object>[],
+        });
+        expect(find.text('Your place is booked'), findsOneWidget);
+      });
+    }
+
+    testPhone('with no way picked the API says to choose one, and the sheet '
+        'stays for the choice', (t) async {
+      var refuse = true;
+      final app = await openWaitSheet(
+        t,
+        fullClass(
+          () => refuse
+              ? jsonReply(422, {
+                  'error': {'code': 'class_way', 'message': pickLine},
+                })
+              : jsonReply(200, {'notice': null, 'group_class': _class()}),
+        ),
+      );
+      await _tap(t, waitSend);
+      expect(_sent(app, 'wait')['way'], isNull);
+      expect(inSheet(find.text(pickLine)), findsOneWidget);
+      refuse = false;
+      await _tap(t, inSheet(find.text("Tell me when there's a place")));
+      await _tap(t, waitSend);
+      expect(
+        app.requestsTo('POST', waitPath).last.data,
+        containsPair('way', 'tell'),
+      );
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testPhone('a screen reader hears the two ways as one choice, each with '
+        'what it means', (t) async {
+      final semantics = t.ensureSemantics();
+      await openWaitSheet(t);
+      expect(
+        find.semantics
+            .byLabel('When a place opens')
+            .evaluate()
+            .single
+            .flagsCollection
+            .isHeader,
+        isTrue,
+      );
+      // The name, what it means and the radio are one node.
+      Matcher way(String label, String line, bool on) => isSemantics(
+        label: '$label\n$line',
+        hasCheckedState: true,
+        isChecked: on,
+        isInMutuallyExclusiveGroup: true,
+        hasTapAction: true,
+        hasEnabledState: true,
+        isEnabled: true,
+      );
+      SemanticsNode option(String label) =>
+          t.getSemantics(inSheet(find.text(label)));
+      const tell = "Tell me when there's a place";
+      expect(
+        option('Join automatically'),
+        way('Join automatically', automaticLine, false),
+      );
+      expect(option(tell), way(tell, tellLine, false));
+      await _tap(t, inSheet(find.text(tell)));
+      expect(option(tell), way(tell, tellLine, true));
+      expect(
+        option('Join automatically'),
+        way('Join automatically', automaticLine, false),
+      );
+      // Each way is at least 48 high to tap.
+      for (final tile in t.widgetList(
+        inSheet(find.byType(RadioListTile<String>)),
+      )) {
+        expect(t.getSize(find.byWidget(tile)).height, greaterThanOrEqualTo(48));
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('the two ways fit a 390x844 phone at 200% text', (t) async {
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = await openWaitSheet(t);
+      expect(t.takeException(), isNull);
+      final scrollable = inSheet(find.byType(Scrollable)).first;
+      await t.scrollUntilVisible(
+        inSheet(find.text("Tell me when there's a place")),
+        200,
+        scrollable: scrollable,
+      );
+      await t.tap(inSheet(find.text("Tell me when there's a place")));
+      await t.scrollUntilVisible(waitSend, 200, scrollable: scrollable);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      await t.tap(waitSend);
+      await t.pumpAndSettle();
+      expect(_sent(app, 'wait')['way'], 'tell');
+      expect(t.takeException(), isNull);
+    });
+
+    testPhone('a screen reader hears the heading, each tick and the button', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      SemanticsNode node(String label) =>
+          find.semantics.byLabel(label).evaluate().single;
+      await _open(t, _app());
+      await openSheet(t);
+      expect(node('Who is joining?').flagsCollection.isHeader, isTrue);
+      // The name and its tick are one node.
+      Matcher ticked(String label, bool on) => isSemantics(
+        label: label,
+        hasCheckedState: true,
+        isChecked: on,
+        hasTapAction: true,
+      );
+      SemanticsNode tick(String label) =>
+          t.getSemantics(inSheet(find.text(label)));
+      expect(tick('Me, Lisa Moh'), ticked('Me, Lisa Moh', true));
+      expect(tick('Chloe'), ticked('Chloe', false));
+      await _tap(t, inSheet(find.text('Chloe')));
+      expect(tick('Chloe'), ticked('Chloe', true));
+      expect(node('Add a child').flagsCollection.isButton, isTrue);
+      expect(
+        t.getSemantics(inSheet(find.bySemanticsLabel('Add to the class'))),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('fits a 390x844 phone at 200% text, with a new child', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(t, _app());
+      await openSheet(t);
+      expect(t.takeException(), isNull);
+      await _tap(t, inSheet(find.text('Add a child')));
+      await t.scrollUntilVisible(
+        send,
+        200,
+        scrollable: inSheet(find.byType(Scrollable)).first,
+      );
+      await t.pumpAndSettle();
+      expect(send, findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testPhone('with reduce motion the sheet opens at once and the spinner '
+        'stands still', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final gate = Completer<void>();
+      final app = await _open(t, _app());
+      await t.ensureVisible(find.text('Add to the class'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add to the class'));
+      await t.pump();
+      expect(send, findsOneWidget);
+      app.adapter.hold = gate.future;
+      await t.tap(send);
+      // Settles while the answer is on its way: nothing turns.
+      await t.pumpAndSettle();
+      final spinner = t.widget<CircularProgressIndicator>(
+        inSheet(find.byType(CircularProgressIndicator)),
+      );
+      expect(spinner.value, isNotNull);
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+    });
   });
 
   group('a class that can no longer be joined or left offers only Message', () {

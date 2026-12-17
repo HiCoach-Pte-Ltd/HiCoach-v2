@@ -94,6 +94,8 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
       assert_response :not_found
       post path(group_class, "stop_waiting"), params: { learner_id: chloe.id }, headers: auth(who), as: :json
       assert_response :not_found
+      post path(group_class, "wait_way"), params: { learner_id: chloe.id, way: "tell" }, headers: auth(who), as: :json
+      assert_response :not_found
     end
     get "/api/v1/student/group_classes/nonsense", headers: auth(:lisa)
     assert_response :not_found
@@ -104,7 +106,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
   test "a class Daniel hid from Chloe is not found by Lisa, who was in its line, on all three" do
     group_class = make_class(capacity: 2)
     %i[marcus priya].each { join(group_class, _1, myself: true) }
-    GroupClasses::JoinWaitingList.new(group_class, lisa, now: Time.current, child_names: [ "Chloe" ]).call
+    GroupClasses::JoinWaitingList.new(group_class, lisa, way: "automatic", now: Time.current, child_names: [ "Chloe" ]).call
     GroupClasses::Hiding.new(group_class, now: Time.current).save([ chloe.id ])
     get path(group_class), headers: auth(:lisa)
     assert_response :not_found
@@ -126,6 +128,25 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, group_class.joined
     get path(group_class), headers: headers
     assert_response :not_found
+  end
+
+  test "a place whose hold waits for Lisa's bank: her class has the line and the page to approve it, and Tom's has neither" do
+    group_class = make_class
+    join(group_class)
+    place = group_class.places.sole
+    CardPayment.create!(group_class_place: place, payer: lisa, payment_card: give_card(lisa), amount_cents: 6000, status: "needs_action",
+                        intent_id: "int_waiting")
+    tom = tom_headers
+    with_payments do
+      get path(group_class), headers: auth(:lisa)
+      assert_equal [ { "line" => "Your bank wants to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the " \
+                                 "place is given up.",
+                       "button" => "Approve the payment", "web_url" => "https://hicoach.app/account/pay/class/#{place.id}" } ], body["approvals"]
+
+      # Chloe's father sees her place, but the payment is Lisa's: nothing for him to approve.
+      get path(group_class), headers: tom
+      assert_equal [ "joined", [] ], body.values_at("state", "approvals")
+    end
   end
 
   test "leaving in time lets the hold go; sent twice, it answers the same and tells Daniel once" do
@@ -213,16 +234,18 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
   test "the waiting list: where Chloe stands, leaving it once, and the one ahead stays in line" do
     group_class = make_class(capacity: 2)
     %i[marcus priya].each { join(group_class, _1, myself: true) }
-    GroupClasses::JoinWaitingList.new(group_class, users(:nina), now: Time.current, myself: true).call
+    GroupClasses::JoinWaitingList.new(group_class, users(:nina), way: "automatic", now: Time.current, myself: true).call
     travel_to(t("2026-12-12 08:50"))
-    GroupClasses::JoinWaitingList.new(group_class, lisa, now: Time.current, child_names: [ "Chloe" ]).call
+    GroupClasses::JoinWaitingList.new(group_class, lisa, way: "automatic", now: Time.current, child_names: [ "Chloe" ]).call
 
     get "/api/v1/student/lessons", headers: auth(:lisa)
     card = body["lessons"].find { _1["kind"] == "group_class" }
     assert_equal [ group_class.id, "waiting_list" ], card.values_at("id", "state")
     get path(group_class), headers: auth(:lisa)
     assert_equal [ "waiting", "Chloe is on the waiting list" ], body.values_at("state", "title")
-    assert_equal [ { "learner_id" => chloe.id, "line" => "1 person is ahead of Chloe.", "button" => "Take Chloe off the waiting list" } ], body["waits"]
+    assert_equal [ { "learner_id" => chloe.id, "line" => "1 person is ahead of Chloe.", "button" => "Take Chloe off the waiting list",
+                     "other_way" => { "way" => "tell", "button" => %(Change to "Tell me when there's a place" for Chloe),
+                                      "api_path" => "#{path(group_class)}/wait_way" } } ], body["waits"]
     assert_equal [ nil, "Add someone else to the waiting list" ], body["buttons"].values_at("join", "wait")
 
     post path(group_class, "stop_waiting"), params: { learner_id: learners(:marcus).id }, headers: auth(:lisa), as: :json

@@ -48,15 +48,15 @@ final _id = RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 );
 
-/// A lesson link's code, "K7QM4-XP2RD", in either case and with or without
-/// the hyphen, as hicoach.app reads it (`LinkCode.normalize`).
+/// A lesson or package link's code, "K7QM4-XP2RD", in either case and with
+/// or without the hyphen, as hicoach.app reads it (`LinkCode.normalize`).
 final _code = RegExp(r'^[0-9A-Za-z]{5}-?[0-9A-Za-z]{5}$');
 
 /// The app's screen for a hicoach.app page someone is sent to by link (spec,
 /// "Deep links"), or null when the app doesn't show that page and the browser
-/// opens it instead: a package, a group class, the card, paying, a parent's
-/// invitation, an address in the wrong shape, and anything else. So a link
-/// never ends nowhere.
+/// opens it instead: a group class, the card, paying, a parent's invitation,
+/// an address in the wrong shape, and anything else. So a link never ends
+/// nowhere.
 String? appScreenFor(Uri link) {
   final parts = link.pathSegments.where((part) => part.isNotEmpty).toList();
   return switch (parts) {
@@ -90,6 +90,9 @@ String? appScreenFor(Uri link) {
     ['account', 'holidays'] => Routes.studentHolidays,
     ['account', 'calendar'] => Routes.studentCalendar,
     ['l', final code] when _code.hasMatch(code) => Routes.studentLink(code),
+    ['p', final code] when _code.hasMatch(code) => Routes.studentPackageLink(
+      code,
+    ),
     ['explore'] => _findCoach(link),
     // A coach's booking page, and its custom time.
     [final slug] ||
@@ -97,6 +100,21 @@ String? appScreenFor(Uri link) {
     _ => null,
   };
 }
+
+/// The app's own screen for hicoach.app's card page or a payment's approval
+/// page, which the API's refusals name (`web_url`): "Your card", or
+/// "Approve your payment" for a lesson or a class place (piece A5). Null for
+/// any other address, which the browser opens. Only the path is read: the
+/// address is the API's own.
+String? cardScreenFor(Uri page) =>
+    switch (page.pathSegments.where((part) => part.isNotEmpty).toList()) {
+      ['account', 'card'] => Routes.studentCard,
+      ['account', 'pay', final id] when _id.hasMatch(id) =>
+        Routes.studentLessonPayment(id),
+      ['account', 'pay', 'class', final id] when _id.hasMatch(id) =>
+        Routes.studentClassPlacePayment(id),
+      _ => null,
+    };
 
 /// Find a coach with hicoach.app/explore's filters, the sport, the tags
 /// (`tags=a&tags=b`) and the area; its page number is left behind.

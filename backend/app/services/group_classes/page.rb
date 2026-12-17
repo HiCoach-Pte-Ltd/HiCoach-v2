@@ -21,8 +21,8 @@ module GroupClasses
   # weekly class who cancelled this week's place still shows as joined: they have the later weeks.
   # Someone with one week's place from the waiting list is in that week only; a later week of theirs
   # has a page of its own (?week=2026-12-30), where they can cancel it.
-  # A weekly class with a monthly price (spec, "Monthly subscriptions") lets the student choose how to
-  # pay, and says what isn't refunded before they do. Someone paying for each class can change to it.
+  # Classes are paid for one at a time (spec, "Paying"). Someone who paid a month before monthly
+  # payments were taken out keeps what they paid for, and reads here what happens after it.
   # Every sentence is written here; the view shows it as given.
   class Page
     # How many children's names the join form asks for at once.
@@ -103,7 +103,7 @@ module GroupClasses
     #   cost      "It's less than 24 hours before the class, so you pay S$50 for the place.", or nil
     #             while cancelling is free
     #   choices   [[scope, button]]: this_class and, for a weekly class, every_week
-    #   monthly   they pay monthly, so cancelling says nothing about being charged
+    #   monthly   a month they paid covers it, so cancelling says nothing about being charged
     #   starter   they started the class, so cancelling it cancels it for everyone
     MyLearner = Data.define(:id, :name, :button, :question, :note, :cost, :choices, :monthly, :starter) do
       def initialize(starter: false, **) = super
@@ -134,8 +134,7 @@ module GroupClasses
     def cancel_line
       return unless Payments.on? && self.class.open?(@group_class, @now)
       if @series
-        return "#{monthly_price ? 'If you pay for each class, you' : 'You'} can cancel a week for free until #{window_line} its class. " \
-               "After that you pay for that week's place."
+        return "You can cancel a week for free until #{window_line} its class. After that you pay for that week's place."
       end
 
       closes_at = @group_class.cancellation_window_closes_at
@@ -190,16 +189,40 @@ module GroupClasses
       end
     end
 
-    # One of this account's learners on the waiting list, where they stand, and the button that takes
-    # them off it.
-    MyWait = Data.define(:learner_id, :line, :button)
+    # One of this account's learners on the waiting list: where they stand, the button that takes
+    # them off it, and the other way to wait they can change to (way and its button). The spec lets
+    # them change at any time; in the last 3 hours both ways are told.
+    MyWait = Data.define(:learner_id, :line, :button, :other_way, :other_button)
 
     def my_wait_rows
-      line = my_waits.any? ? WaitingList.line(@group_class).map(&:learner_id) : []
+      return [] if my_waits.empty?
+
+      gives = WaitingList.gives?(@group_class, @now)
+      line = WaitingList.line(@group_class)
+      automatic = line.select(&:automatic?).map(&:learner_id)
+      # A place nobody is given: whoever in line could take it can have it now.
+      free = gives && @joined < @group_class.capacity && !WaitingList.next_for(@group_class, line) ? WaitingList.takers(@group_class, line) : []
       my_waits.map do |wait|
-        MyWait.new(learner_id: wait.learner_id, line: stands(wait, line.index(wait.learner_id).to_i),
+        other = (GroupClassWait::WAYS - [ wait.way ]).first
+        words = if !gives then told_line(wait, stopped: wait.automatic?)
+        elsif wait.automatic? then stands(wait, automatic.index(wait.learner_id).to_i)
+        elsif free.include?(wait) then place_now_line(wait)
+        else told_line(wait)
+        end
+        MyWait.new(learner_id: wait.learner_id, line: words, other_way: other, other_button: other_button(wait, other),
                    button: own?(wait) ? "Leave the waiting list" : "Take #{Copy.first_name(wait.learner.name)} off the waiting list")
       end
+    end
+
+    # The two ways to wait, as the form offers them: [way, label, what it means].
+    WAY_LABELS = { "automatic" => "Join automatically", "tell" => "Tell me when there's a place" }.freeze
+    WAY_QUESTION = "When a place opens".freeze
+
+    def wait_ways
+      paid = Payments.on?
+      [ [ "automatic", WAY_LABELS.fetch("automatic"),
+          "You're in the class as soon as a place opens and you're first in line#{", and it's charged to your card like any class" if paid}." ],
+        [ "tell", WAY_LABELS.fetch("tell"), "We tell you and everyone else who asked. #{'Nothing is held. ' if paid}The first to join the class gets the place." ] ]
     end
 
     WAIT_BUTTON = "Join the waiting list".freeze
@@ -208,19 +231,16 @@ module GroupClasses
 
     # Whether the waiting list can be joined: the class is full, and places are still given.
     def can_wait?
-      !@one_week && self.class.open?(@group_class, @now) && !can_join? && WaitingList.open?(@group_class, @now)
+      !@one_week && self.class.open?(@group_class, @now) && !can_join? && WaitingList.gives?(@group_class, @now)
     end
 
     # What joining the list means (spec, "The waiting list"): read before joining it.
     def wait_lines
-      paid = Payments.on?
-      hours = WaitingList::CLOSES_BEFORE.in_hours.to_i
-      [ "If a place opens and you're next, you're in the class straight away#{" and it's charged to your card like any class" if paid}. " \
-        "We'll tell you when it happens. You can leave the list at any time.",
-        ("The list gives what opens: one week when someone gives up one week, or every week when someone leaves the class. " \
-         "After one week you stay in line for the rest." if @series),
-        "Places are given until #{hours} hours before #{@series ? 'each' : 'the'} class.",
-        ("Nothing is held on your card until you have a place. Then you can cancel it for free for at least an hour." if paid) ].compact
+      hours = WaitingList::AUTOMATIC_UNTIL.in_hours.to_i
+      [ "Choose what happens when a place opens. You can change your choice or leave the list at any time.",
+        ("This list is for the class on #{Copy.day(@group_class.starts_at)} only. Each week has its own list." if @series),
+        "Automatic joining stops #{hours} hours before the class. After that, everyone on the list is told when a place opens.",
+        ("A place you get automatically is told to you at once, and you can cancel it for free for at least an hour." if Payments.on?) ].compact
     end
 
     # Label and value pairs for the class.
@@ -230,8 +250,7 @@ module GroupClasses
         [ "Length", Copy.duration(@group_class.duration_minutes) ],
         [ "Place", @group_class.location_name ],
         [ "Places", "#{@joined} of #{@group_class.capacity} taken" ],
-        [ "Price", price_range ],
-        *([ [ "Or monthly", monthly_price ] ] if monthly_price)
+        [ "Price", price_range ]
       ]
     end
 
@@ -246,9 +265,7 @@ module GroupClasses
     # The price by class size in one sentence, for the booking page's list: "Each student pays S$90
     # with 2 in the class, S$75 with 3 or S$82.50 with 4.", or with many sizes "Each student pays
     # S$40 to S$90, by how many are in the class.".
-    def price_line = "#{class_price_line}#{" Or pay #{monthly_price}." if monthly_price}"
-
-    def class_price_line = Price.line(rates)
+    def price_line = Price.line(rates)
 
     # "Daniel adds a S$20 distance charge for this place, split among the students.", or nil.
     def distance_line
@@ -296,64 +313,25 @@ module GroupClasses
       "#{held}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card."
     end
 
-    # "S$180 a month", or nil for a class that isn't paid monthly.
-    def monthly_price = ("#{Copy.money(@series.monthly_price_cents)} a month" if @series&.monthly_price_cents)
-
-    # Whether the join form asks how to pay: not when one of theirs only wants this week back.
-    def pay_choice? = !monthly_price.nil? && !back_for_this_week?
-
-    # Under "Pay monthly": "S$108 for each student now, for the 3 classes left in December. Then S$180
-    # on the 1st of each month." learner: one of theirs who changes to it; nil for anyone new.
-    def month_line(learner = nil)
-      return "#{monthly_price}. On this test site you join without paying." unless Payments.on?
-
-      today = @now.in_time_zone.to_date
-      month = today.beginning_of_month
-      left = Monthly.classes_to_pay(@series, learner, joining: true, now: @now).size
-      price = Copy.money(@series.monthly_price_cents)
-      goes_on = @series.ends_on.nil? || @series.ends_on >= month.next_month
-      return "Nothing is taken now. #{price} is taken on #{month.next_month.strftime('%-d %B')}, then on the 1st of each month." if left.zero?
-
-      all = left == Monthly.weeks_in(@series, month)
-      "#{Copy.money(Monthly.value_cents(@series, month, left))}#{' for each student' if learner.nil?} now, for " \
-        "#{all ? month.strftime('%B') : "the #{left == 1 ? 'class' : "#{left} classes"} left in #{month.strftime('%B')}"}." \
-        "#{" Then #{price} on the 1st of each month." if goes_on}"
-    end
-
-    # What isn't refunded, read before paying monthly.
-    def month_notes
-      [ "A month costs the same with 4 classes in it as with 5.",
-        "A class you miss isn't refunded. Neither is one that weather cancels or stops.",
-        "A class #{coach_first_name} cancels comes off your next month, or goes back to your card if there isn't one.",
-        "You can stop at any time, and keep your place to the end of the month you've paid for." ]
-    end
-
-    # How each of this account's learners who pays monthly stands: "You pay monthly: S$180 on the 1st of
-    # each month.", "... S$45 for cancelled classes comes off the next payment.", or "You have stopped
-    # paying monthly. Your place is yours until Thu 31 Dec."
+    # How each of this account's learners with a month paid before monthly payments were taken out stands:
+    # "December is paid for. From 1 January you pay for each class.", or "You have cancelled the entire
+    # series. Your place is kept until Thu 31 Dec, which is paid for."
     def month_lines
-      my_members.select(&:pays_monthly).map do |member|
+      month = @now.in_time_zone.to_date.beginning_of_month
+      my_members.select(&:pays_monthly).filter_map do |member|
         own = own?(member)
         name = Copy.first_name(member.learner.name)
         if member.leaves_on
-          next "#{own ? 'You have' : "#{name} has"} stopped paying monthly. #{own ? 'Your' : "#{name}'s"} place is kept until #{Copy.day(member.leaves_on)}."
+          next "#{own ? 'You have' : "#{name} has"} cancelled the entire series. #{own ? 'Your' : "#{name}'s"} place is kept until " \
+               "#{Copy.day(member.leaves_on)}, which is paid for."
         end
+        next unless ClassMonth.paid.exists?(group_class_series: @series, learner_id: member.learner_id, month: month)
 
         back = ClassMonthShare.waiting_back.where(class_months: { group_class_series_id: @series.id, learner_id: member.learner_id }).sum(:cents)
-        "#{own ? 'You pay' : "#{name}'s place is paid"} monthly: #{Copy.money(@series.monthly_price_cents)} on the 1st of each month." \
-          "#{" #{Copy.money(back)} for a class that was cancelled comes off the next payment." if back.positive?}"
-      end
-    end
-
-    # This account's learners who pay for each class and could pay monthly instead.
-    MySwitch = Data.define(:id, :button, :title, :line)
-
-    def switches
-      return [] unless monthly_price && !@one_week && self.class.open?(@group_class, @now) && @series.status == "active"
-
-      my_members.select { !_1.pays_monthly && _1.payer_id == @user.id }.map do |member|
-        whose = own?(member) ? "your place" : "#{Copy.first_name(member.learner.name)}'s place"
-        MySwitch.new(id: member.learner_id, button: "Pay monthly for #{whose}", title: "Pay monthly for #{whose}?", line: month_line(member.learner))
+        goes_on = @series.ends_on.nil? || @series.ends_on >= month.next_month
+        "#{month.strftime('%B')} is paid for#{" for #{name}" unless own}." \
+          "#{" From #{month.next_month.strftime('%-d %B')} you pay for each class." if goes_on}" \
+          "#{" #{Copy.money(back)} for a class that was cancelled goes back to your card." if back.positive?}"
       end
     end
 
@@ -365,28 +343,11 @@ module GroupClasses
     # Someone who owes for something they had can't join until it is paid.
     def owes? = Payments.on? && UnpaidCharge.owing_by?(@user)
 
-    # A payment for a place this account has that needs them: the bank wants to approve it, or a month
-    # isn't paid. line: whose it is, and by when. path: the page where they pay it.
+    # A payment for a place this account has that needs them: the bank wants to approve it. line: whose
+    # it is, and by when. path: the page where they approve it.
     Waiting = Data.define(:path, :line, :button)
 
-    def waiting_for_bank
-      return [] unless Payments.on?
-
-      months_to_pay + places_to_approve
-    end
-
-    def months_to_pay
-      return [] unless @user && @series
-
-      ClassMonth.where(group_class_series: @series, payer: @user, status: "unpaid").includes(:learner, shares: :group_class).filter_map do |month|
-        by = month.pay_by or next
-        whose = own?(month) ? "your" : "#{Copy.first_name(month.learner.name)}'s"
-        money = Copy.money(month.amount_cents)
-        what = month.failure_code == "approval" ? "Your bank wants to approve #{money} for #{month.name}." : "#{money} for #{month.name} isn't paid: your card didn't go through."
-        Waiting.new(path: "/account/pay/month/#{month.id}", button: "Pay for #{month.name}",
-                    line: "#{what} Pay it by #{Copy.day_time(by)}, or #{whose} place is given up.")
-      end
-    end
+    def waiting_for_bank = Payments.on? ? places_to_approve : []
 
     def places_to_approve
       my_places.filter_map do |place|
@@ -406,7 +367,7 @@ module GroupClasses
       return @can_join if defined?(@can_join)
 
       @can_join = !@one_week && self.class.open?(@group_class, @now) && spaces_left.positive? &&
-                  !WaitingList.ahead?(@group_class, @now, one_week: back_for_this_week?)
+                  !WaitingList.ahead?(@group_class, @now)
     end
 
     # In this class; for a weekly class in every week too, unless one of theirs only wants this week back.
@@ -479,12 +440,30 @@ module GroupClasses
       "#{who} on the waiting list"
     end
 
-    # "You're next in line for a place every week.", or "2 people are ahead of Chloe Moh."
+    # "You're next in line.", or "2 people are ahead of Chloe Moh.": among those who join automatically.
     def stands(wait, ahead)
       name = own?(wait) ? "you" : wait.learner.name
       if ahead.positive? then "#{people(ahead)} ahead of #{name}."
-      else "#{own?(wait) ? "You're" : "#{name} is"} next in line#{' for a place every week' if @series}."
+      else "#{own?(wait) ? "You're" : "#{name} is"} next in line."
       end
+    end
+
+    # "We'll tell you when there's a place for Chloe Moh." stopped: they had picked to join automatically.
+    def told_line(wait, stopped: false)
+      line = "We'll tell you when there's a place#{" for #{wait.learner.name}" unless own?(wait)}."
+      stopped ? "Automatic joining has stopped. #{line}" : line
+    end
+
+    # A place is open and nobody is given it: joining the class takes it, as for anyone. Where the
+    # form doesn't show (a weekly class with no place every week), changing to automatic does.
+    def place_now_line(wait)
+      how = can_join? ? "Join the class" : "Choose \"#{WAY_LABELS.fetch('automatic')}\""
+      "There's a place now#{" for #{wait.learner.name}" unless own?(wait)}. #{how} to take it."
+    end
+
+    # "Change to "Tell me when there's a place"", with " for Chloe" for a child.
+    def other_button(wait, way)
+      "Change to \"#{WAY_LABELS.fetch(way)}\"#{" for #{Copy.first_name(wait.learner.name)}" unless own?(wait)}"
     end
 
     # A weekly class: one of theirs comes every week, but not to this one.
@@ -505,7 +484,8 @@ module GroupClasses
     # place: theirs in this class; nil for a member of a weekly class who cancelled this week.
     def my_learner(learner, place)
       member = my_members.find { _1.learner_id == learner.id }
-      return my_monthly_learner(member, place) if member&.pays_monthly
+      # A class their paid month doesn't cover is cancelled as anyone's, with what a late cancel costs.
+      return my_monthly_learner(member, place) if member&.pays_monthly && (place.nil? || place.monthly)
       return my_started_learner(learner, place) if learner.id == @group_class.started_by_id
 
       own = learner.user_id == @user.id
@@ -546,8 +526,9 @@ module GroupClasses
                     choices: choices, monthly: false, starter: true)
     end
 
-    # The same for someone who pays monthly: they give up one class, or stop paying. nil when they have
-    # done both.
+    # The same for someone with a month paid before monthly payments were taken out: they give up one
+    # class, or the entire series, which keeps their place to the end of what is paid. nil when they
+    # have done both.
     def my_monthly_learner(member, place)
       return if place.nil? && member.leaves_on
 
@@ -559,24 +540,24 @@ module GroupClasses
         if member.leaves_on
           [ "Cancel #{whose} place on #{day}?", "It isn't refunded.", [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif place
-          [ "Do you want to cancel just this class, or stop paying monthly?",
+          [ "Do you want to cancel just this class, or the entire series?",
             "Just this class is #{day}. It isn't refunded. #{stop_line(member, whose)}",
-            [ [ "this_class", "Just this class" ], [ "every_week", "Stop paying monthly" ] ] ]
+            [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ]
         else
-          [ "Stop paying monthly?", "#{own ? 'You have' : "#{name} has"} already cancelled #{day}. #{stop_line(member, whose)}",
-            [ [ "every_week", "Yes, stop paying monthly" ] ] ]
+          [ "Cancel the entire series?", "#{own ? 'You have' : "#{name} has"} already cancelled #{day}. #{stop_line(member, whose)}",
+            [ [ "every_week", "Yes, cancel the entire series" ] ] ]
         end
       MyLearner.new(id: member.learner_id, name: member.learner.name, button: "Cancel #{whose} place", question: question, note: note, cost: nil,
                     choices: choices, monthly: true)
     end
 
-    # What stopping now means: the place is kept to the end of a month that is paid for.
+    # What cancelling the entire series means: the place is kept to the end of a month that is paid for.
     def stop_line(member, whose)
       month = @now.in_time_zone.to_date.beginning_of_month
       paid = ClassMonth.paid.exists?(group_class_series: @series, learner_id: member.learner_id, month: month)
-      return "If you stop, #{whose} place is given up now." unless paid
+      return "If you cancel the entire series, #{whose} place is given up now." unless paid
 
-      "If you stop, #{whose} place is kept until #{Copy.day(month.end_of_month)} and you aren't charged again."
+      "If you cancel the entire series, #{whose} place is kept until #{Copy.day(month.end_of_month)}, which is paid for, and you aren't charged again."
     end
 
     def cost(place)
@@ -643,14 +624,14 @@ module GroupClasses
       end
     end
 
-    # For someone who pays monthly and was in a cancelled class: "S$45 of your month comes back to you. ",
-    # or for weather "You pay monthly, so nothing comes back for it. "
+    # For someone whose paid month covered a cancelled class: "S$45 of the month you paid goes back to your
+    # card. ", or for weather "The month you paid isn't refunded for weather. "
     def month_back_line
       return unless my_places.any?(&:monthly)
-      return "You pay monthly, so nothing comes back for it. " if @group_class.cancelled_reason == "weather"
+      return "The month you paid isn't refunded for weather. " if @group_class.cancelled_reason == "weather"
 
       cents = ClassMonthShare.of_paid_months.where(status: "back", group_class: @group_class, class_months: { payer_id: @user.id }).sum(:cents)
-      "#{Copy.money(cents)} of your month comes back to you. " if cents.positive?
+      "#{Copy.money(cents)} of the month you paid goes back to your card. " if cents.positive?
     end
 
     # "Fewer than 3 students had joined by 8 pm the night before", or, for the second check, "Fewer
@@ -706,7 +687,7 @@ module GroupClasses
       return :cancelled if @group_class.status == "cancelled"
       return :joined if my_places.any? || my_members.any?
       return :started unless @group_class.starts_at > @now
-      return :waiting if my_waits.any? && WaitingList.open?(@group_class, @now)
+      return :waiting if my_waits.any?
 
       can_join? ? :open : :full
     end

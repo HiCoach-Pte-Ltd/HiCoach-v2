@@ -6,7 +6,8 @@ module Student
     # or in those pages; the app shows them as given.
     module Booking
       REPEAT_LABEL = "Repeat every week".freeze
-      # The button and line that send a person to hicoach.app while the app has no card screens (A5).
+      # The button and line for a card to add or a lesson to pay for: hicoach.app's card page, which the app opens as
+      # its own "Your card" (piece A5).
       CARD_BUTTONS = { card: "Add a card to book", owes: "Your card" }.freeze
 
       # The booking screen for one coach at one length.
@@ -66,7 +67,7 @@ module Student
       end
 
       # What the app shows once the request is sent: the website's notice, what was made, the lesson's
-      # screen when it is one lesson, the hold the bank wants approved (on hicoach.app until A5), and the
+      # screen when it is one lesson, the hold the bank wants approved, and the
       # calendar card after a first booking (slice 9, choice 15).
       def self.sent(result, coach_profile, user, now:)
         made = result.lessons + result.series
@@ -78,8 +79,9 @@ module Student
       end
 
       # The lesson whose hold the bank wants to approve with the person: its line, and hicoach.app's page for
-      # it, which comes back to the lesson's page (until A5). Another time for a skipped week answers the same;
-      # there the hold is on the weekly lesson's payer, so the other parent gets the line with no page (nil).
+      # it, which comes back to the lesson's page (the app opens its approval screen for lesson_id). Another time for
+      # a skipped week answers the same; there the hold is on the weekly lesson's payer, so the other parent gets the
+      # line with no page (nil).
       def self.approve(held, user, now:)
         page = LessonPage.new(held, user, now: now)
         { lesson_id: held.id, line: page.approve_booking_line,

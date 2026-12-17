@@ -9,7 +9,9 @@ import '../features/students/students_screen.dart';
 import '../features/student_side/find_coach_models.dart';
 import '../features/student_side/find_coach_screen.dart';
 import '../features/student_side/student_booking_screen.dart';
+import '../features/student_side/card_models.dart' show paymentsPath;
 import '../features/student_side/student_calendar_screen.dart';
+import '../features/student_side/student_card_screen.dart';
 import '../features/student_side/student_chat_screen.dart';
 import '../features/student_side/student_children_screen.dart';
 import '../features/student_side/student_holidays_screen.dart';
@@ -21,6 +23,7 @@ import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_disagreement_screen.dart';
 import '../features/student_side/student_move_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
+import '../features/student_side/student_package_link_screen.dart';
 import '../features/student_side/student_packages_screen.dart';
 import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
@@ -121,6 +124,10 @@ abstract final class Routes {
   /// lesson's.
   static String studentLink(String code) => '/my/links/$code';
 
+  /// A package the coach sent, by its link's code. Opened with `push`, as a
+  /// lesson's.
+  static String studentPackageLink(String code) => '/my/package-links/$code';
+
   /// A group class the family is in, from its card on Home or Lessons.
   /// Opened with `push`, as a lesson's. [groupClass] is the coach's screen.
   static String studentClass(String id) => '/my/classes/$id';
@@ -184,6 +191,21 @@ abstract final class Routes {
 
   /// "Notifications", from Account (push).
   static const studentNotifications = '/my/account/notifications';
+
+  /// "Your card", from Account (push). A payment the bank wants to approve
+  /// opens `/my/payments/lessons/<id>` or `/my/payments/class_places/<id>`
+  /// (push, from the address the API gives: card_models.dart's
+  /// `ApproveLink.route`).
+  static const studentCard = '/my/account/card';
+
+  /// "Approve your payment" for a lesson whose hold the bank wants approved,
+  /// opened after a booking (push).
+  static String studentLessonPayment(String lessonId) =>
+      '/my/payments/lessons/$lessonId';
+
+  /// "Approve your payment" for a class place (push).
+  static String studentClassPlacePayment(String placeId) =>
+      '/my/payments/class_places/$placeId';
 
   /// The list of notices, from the bell on Home (push), on each side.
   static const notices = '/notifications';
@@ -626,6 +648,11 @@ GoRouter buildRouter({
             StudentLinkScreen(code: state.pathParameters['code']!),
       ),
       GoRoute(
+        path: '/my/package-links/:code',
+        builder: (_, state) =>
+            StudentPackageLinkScreen(code: state.pathParameters['code']!),
+      ),
+      GoRoute(
         path: '/my/classes/:id',
         builder: (_, state) =>
             StudentClassScreen(id: state.pathParameters['id']!),
@@ -695,6 +722,25 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.studentChildren,
         builder: (_, _) => const StudentChildrenScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentCard,
+        builder: (_, _) => const StudentCardScreen(),
+      ),
+      GoRoute(
+        path: '/my/payments/:kind/:id',
+        redirect: (_, state) =>
+            const {
+              'lessons',
+              'class_places',
+            }.contains(state.pathParameters['kind'])
+            ? null
+            : Routes.studentCard,
+        builder: (_, state) => StudentPaymentScreen(
+          path:
+              '$paymentsPath/${state.pathParameters['kind']}/'
+              '${state.pathParameters['id']}',
+        ),
       ),
       GoRoute(
         path: Routes.studentNumber,

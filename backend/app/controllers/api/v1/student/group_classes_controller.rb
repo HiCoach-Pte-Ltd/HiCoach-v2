@@ -3,8 +3,8 @@ module Api
     module Student
       # A group class's page, joining it or its waiting list, giving up a place and leaving the waiting list (spec,
       # "Group classes"): the same services and sentences as hicoach.app's /g/CODE. The id is the one a card of kind
-      # group_class carries. Adding a card, paying what is owed and the bank's approval stay on hicoach.app: those
-      # refusals carry web_url, its page, until the app's piece A5 brings the card. So does "Bring a friend".
+      # group_class carries. Adding a card, paying what is owed and the bank's approval carry web_url, hicoach.app's
+      # page for it, which the app opens as its own screen (piece A5). "Bring a friend" stays on hicoach.app.
       class GroupClassesController < StudentController
         before_action :find_class
 
@@ -30,12 +30,12 @@ module Api
           refused(e)
         end
 
-        # POST /api/v1/student/group_classes/:id/wait {myself, child_names: [], child_birth_years: []}: as hicoach.app's
-        # wait, and what is open already is given at once. Sent again for those in line already, or given their place
-        # from it, it answers the same.
+        # POST /api/v1/student/group_classes/:id/wait {way, myself, child_names: [], child_birth_years: []}: as
+        # hicoach.app's wait, way "automatic" or "tell", and what is open already is given at once, or told of. Sent
+        # again for those in line already, or given their place from it, it answers the same.
         def wait
           now = Time.current
-          ::GroupClasses::JoinWaitingList.new(class_to_join, current_user, now: now, myself: params[:myself],
+          ::GroupClasses::JoinWaitingList.new(class_to_join, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
                                               child_names: params[:child_names], child_birth_years: params[:child_birth_years]).call
           ::GroupClasses::GivePlaces.new(class_to_join, now: now).call
           answer(nil)
@@ -54,6 +54,21 @@ module Api
           left ? answer(leave.notice(left)) : render_error(e.http_status, e.code, e.message)
         end
 
+        # POST /api/v1/student/group_classes/:id/wait_way {learner_id, way}: someone in line changes to the other way,
+        # as hicoach.app's wait_way. Sent again, nothing changes and it answers the same; so it does once
+        # "automatic" has given them the place.
+        def wait_way
+          now = Time.current
+          way = params[:way].to_s
+          ::GroupClasses::WaitingList.change_way(@group_class, current_user, params[:learner_id], way: way, now: now)
+          ::GroupClasses::GivePlaces.new(@group_class, now: now).call
+          answer(::GroupClasses::WaitingList::WAY_NOTICES.fetch(way))
+        rescue ::Requests::Refused => e
+          given = e.code == "class_not_in_line" && way == "automatic" &&
+                  GroupClassWait.exists?(group_class: @group_class, learner_id: params[:learner_id].to_s, status: "given", id: Family.waits(current_user).select(:id))
+          given ? answer(::GroupClasses::WaitingList::WAY_NOTICES.fetch(way)) : refused(e)
+        end
+
         # POST /api/v1/student/group_classes/:id/stop_waiting {learner_id}. Sent again, it answers as the first time.
         def stop_waiting
           learner_id = params[:learner_id]
@@ -70,7 +85,7 @@ module Api
         # A login whose family only had a place or a place in line may send leave and stop_waiting again.
         def find_class
           @group_class = ::Student::App::ClassScreen.find(current_user, params[:id], now: Time.current,
-                                                          had: %w[leave stop_waiting].include?(action_name))
+                                                          had: %w[leave stop_waiting wait_way].include?(action_name))
           not_found unless @group_class
         end
 
@@ -92,15 +107,15 @@ module Api
         # Everyone named is on this class's waiting list for this family already, or was given their place from it (a
         # place that was open is given at once): the same wait sent again.
         def in_line_already?
-          line = GroupClassWait.for_class(class_to_join).where(status: %w[waiting given], id: Family.waits(current_user).select(:id))
+          line = GroupClassWait.where(group_class: class_to_join, status: %w[waiting given], id: Family.waits(current_user).select(:id))
                                .includes(:learner).map(&:learner)
           myself = ActiveModel::Type::Boolean.new.cast(params[:myself])
           names = Array(params[:child_names]).map { _1.to_s.strip }.compact_blank
           (!myself || line.any? { _1.user_id == current_user.id }) && names.all? { |name| line.any? { _1.user_id.nil? && _1.name.casecmp?(name) } }
         end
 
-        # The service's own sentence. A card to add or a lesson to pay for first is on hicoach.app's card page until the
-        # app has it: web_url opens it, and it comes back to the class's page.
+        # The service's own sentence. A card to add or a lesson to pay for first carries hicoach.app's card page as
+        # web_url (the app's "Your card"), which comes back to the class's page.
         def refused(error)
           web_url = WebAddress.url("account/card?#{{ return_to: page_path }.to_query}") if %w[card_needed payment_owed].include?(error.code)
           render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status

@@ -258,37 +258,43 @@ void main() {
     });
   });
 
-  testPhone('with no card saved, the card page opens and the times stay', (
+  testPhone(
+    'with no card saved, "Your card" opens in the app and the times stay',
+    (t) async {
+      final sharing = _FakeSharing();
+      final app = await _open(
+        t,
+        _app(
+          sharing: sharing,
+          reply: (o) => o.method == 'POST' && o.path == _week
+              ? jsonReply(409, {
+                  'error': {
+                    'code': 'card_needed',
+                    'message': 'Add a card to book.',
+                    'web_url': 'https://hicoach.app/account/card?return_to=/home/weeks/w1',
+                  },
+                })
+              : null,
+        ),
+      );
+      await _tap(t, _time('Sun 13 Dec, 7:00 am'));
+      await _tap(t, _ask);
+      expect(_path(app), Routes.studentCard);
+      expect(sharing.opened, isEmpty);
+
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentSkippedWeek(_cardId));
+      expect(find.text('Add a card to book.'), findsOneWidget);
+      expect(_time('Sun 13 Dec, 7:00 am, chosen'), findsOneWidget);
+    },
+  );
+
+  testPhone('a hold the bank wants approved opens its approval screen', (
     t,
   ) async {
     final sharing = _FakeSharing();
-    const url = 'https://hicoach.app/account/card?return_to=/home/weeks/w1';
-    await _open(
-      t,
-      _app(
-        sharing: sharing,
-        reply: (o) => o.method == 'POST' && o.path == _week
-            ? jsonReply(409, {
-                'error': {
-                  'code': 'card_needed',
-                  'message': 'Add a card to book.',
-                  'web_url': url,
-                },
-              })
-            : null,
-      ),
-    );
-    await _tap(t, _time('Sun 13 Dec, 7:00 am'));
-    await _tap(t, _ask);
-    expect(sharing.opened, [Uri.parse(url)]);
-    expect(find.text('Add a card to book.'), findsOneWidget);
-    expect(_time('Sun 13 Dec, 7:00 am, chosen'), findsOneWidget);
-  });
-
-  testPhone('a hold the bank wants approved opens its page', (t) async {
-    final sharing = _FakeSharing();
-    const url = 'https://hicoach.app/account/pay/$_lessonId';
-    await _open(
+    final app = await _open(
       t,
       _app(
         sharing: sharing,
@@ -298,7 +304,7 @@ void main() {
                 'approve': {
                   'lesson_id': _lessonId,
                   'line': 'Your bank wants to approve the S\$80 hold.',
-                  'web_url': url,
+                  'web_url': 'https://hicoach.app/account/pay/$_lessonId',
                 },
               })
             : null,
@@ -306,11 +312,17 @@ void main() {
     );
     await _tap(t, _time('Sun 13 Dec, 7:00 am'));
     await _tap(t, _ask);
-    expect(sharing.opened, [Uri.parse(url)]);
+    expect(_path(app), Routes.studentLessonPayment(_lessonId));
+    expect(sharing.opened, isEmpty);
     expect(
       find.textContaining('Your bank wants to approve the S\$80 hold.'),
       findsOneWidget,
     );
+
+    // Back from it, the lesson's page.
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(_path(app), Routes.studentLesson(_lessonId));
   });
 
   testPhone("Lisa's hold asked by Tom shows the line and opens no page", (
@@ -319,7 +331,7 @@ void main() {
     final sharing = _FakeSharing();
     const line =
         "Lisa's bank wants Lisa to approve the payment for this lesson.";
-    await _open(
+    final app = await _open(
       t,
       _app(
         sharing: sharing,
@@ -339,6 +351,8 @@ void main() {
     await _tap(t, _ask);
     expect(sharing.opened, isEmpty);
     expect(find.textContaining(line), findsOneWidget);
+    // The lesson's page, with no approval screen over it.
+    expect(_path(app), Routes.studentLesson(_lessonId));
   });
 
   group('A refusal is said where Lisa is looking, keeping her picks:', () {
@@ -363,6 +377,12 @@ void main() {
         await _tap(t, _time('Sun 13 Dec, 9:00 am'));
         await t.enterText(find.byType(TextField), 'Mornings are best');
         await _tap(t, _ask);
+        if (code == 'payment_owed') {
+          // "Your card" opened over the week; back from it.
+          expect(_path(app), Routes.studentCard);
+          app.container.read(routerProvider).pop();
+          await t.pumpAndSettle();
+        }
         final said = find.text('test message for $code');
         expect(said, findsOneWidget);
         final note = find.text('Note for Daniel (optional)');
@@ -561,5 +581,52 @@ void main() {
     expect(t.takeException(), isNull);
     await _tap(t, _ask);
     expect(_posts(app), hasLength(1));
+  });
+
+  group('A long refusal above the button at 200% text leaves the times:', () {
+    for (final size in const [Size(390, 844), Size(320, 640)]) {
+      testPhone('${size.width.toInt()}x${size.height.toInt()}', size: size, (
+        t,
+      ) async {
+        t.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        const long =
+            "Daniel can't take lessons right now, so nothing was asked. "
+            'Message Daniel to find a time, or try again later today. ' // x3
+            "Daniel can't take lessons right now, so nothing was asked. "
+            'Message Daniel to find a time, or try again later today.';
+        await _open(
+          t,
+          _app(
+            reply: (o) => o.method == 'POST' && o.path == _week
+                ? jsonReply(409, {
+                    'error': {'code': 'coach_off', 'message': long},
+                  })
+                : null,
+          ),
+        );
+        final time = _time('Sun 13 Dec, 9:00 am');
+        await t.scrollUntilVisible(
+          time,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await _tap(t, time);
+        await _tap(t, _ask);
+        expect(t.takeException(), isNull);
+        expect(find.text(long), findsOneWidget);
+        // The times keep a third of the screen to scroll in.
+        expect(
+          t.getSize(find.byType(ListView).first).height,
+          greaterThan(size.height / 3),
+        );
+        await t.scrollUntilVisible(
+          _time('Mon 14 Dec, 7:00 am'),
+          -200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(_time('Mon 14 Dec, 7:00 am').hitTestable(), findsOneWidget);
+      });
+    }
   });
 }

@@ -1,6 +1,8 @@
 require "test_helper"
 
-# The waiting list of a full class (spec, "The waiting list", Joshua, 11 Dec 2026). The class is 1 hour
+# The waiting list of a full class and its two choices (spec, "The waiting list: two choices", Joshua,
+# 11 Dec 2026): "Join automatically" (way "automatic") and "Tell me when there's a place" (way "tell").
+# The class is 1 hour
 # on Wed 16 Dec at 8:00 am, for up to 3 and needing 2: S$60 each for two, S$50 each for three, so S$60
 # is held for a place. Marcus, Priya and Sarah fill it. Free cancellation ends on Tue 15 Dec at 8:00 am.
 class GroupClasses::WaitingListTest < ActiveSupport::TestCase
@@ -34,9 +36,18 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     travel_to(at) { GroupClasses::Join.new(group_class, users(user), now: at, myself: true).call }
   end
 
-  def queue_up(group_class, user, at:)
-    travel_to(at) { GroupClasses::JoinWaitingList.new(group_class, users(user), now: at, myself: true).call }
+  def queue_up(group_class, user, at:, way: "automatic")
+    travel_to(at) { GroupClasses::JoinWaitingList.new(group_class, users(user), way: way, now: at, myself: true).call }
   end
+
+  def change_way(group_class, user, way, at:)
+    travel_to(at) do
+      GroupClasses::WaitingList.change_way(group_class, users(user), own(user).id, way: way, now: at)
+      GroupClasses::GivePlaces.new(group_class, now: at).call
+    end
+  end
+
+  def wait_line(group_class, user, at:) = GroupClasses::Page.new(group_class.reload, users(user), now: at).my_wait_rows.sole.line
 
   def leave(group_class, user, at:, scope: "this_class")
     travel_to(at) do
@@ -118,16 +129,228 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
-  test "places are given until 2 hours before; after that whoever joins first has it" do
+  test "automatic joining stops 3 hours before: after that everyone in line is told, nothing is held, and whoever joins first has it" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      queue_up(group_class, :nina, at: now + 2.minutes, way: "tell")
+      late = t("2026-12-16 05:01")
+      leave(group_class, :marcus, at: late)
+      give(group_class, at: late)
+
+      assert_not in_class?(group_class, :lisa)
+      assert_equal 3, fake.held.size, "a card was held after automatic joining stopped"
+      assert_equal [ 1, 1 ], [ told(:lisa, "class_place_open").count, told(:nina, "class_place_open").count ]
+      assert_empty told(:lisa, "class_place_given")
+      assert_equal "Automatic joining has stopped. We'll tell you when there's a place.", wait_line(group_class, :lisa, at: late)
+      # The spec lets her change way at any time (Decided); now nothing is held for it either.
+      assert_equal "automatic", GroupClasses::Page.new(group_class, users(:nina), now: late).my_wait_rows.sole.other_way
+      change_way(group_class, :nina, "automatic", at: late)
+      assert_equal [ "automatic", 3 ], [ wait_of(:nina).way, fake.held.size ]
+      assert_equal "class_list_closed", refusal { queue_up(group_class, :alex, at: late) }
+      assert_equal :joined, join(group_class, :alex, at: late).status
+      assert_equal 4, fake.held.size
+    end
+  end
+
+  test "the last moment of automatic joining is 3 hours before the class" do
     with_payments do
       group_class = full_class
       queue_up(group_class, :lisa, at: now + 1.minute)
-      late = t("2026-12-16 06:01")
-      leave(group_class, :marcus, at: late)
-      give(group_class, at: late)
+      leave(group_class, :marcus, at: t("2026-12-16 05:00"))
+      give(group_class, at: t("2026-12-16 05:00"))
+      assert in_class?(group_class, :lisa)
+    end
+  end
+
+  test "tell me: everyone who asked is told once, nothing is held, and the first to join has the place" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute, way: "tell")
+      queue_up(group_class, :nina, at: now + 2.minutes, way: "tell")
+      assert_equal "We'll tell you when there's a place.", wait_line(group_class, :lisa, at: now + 3.minutes)
+
+      at = now + 1.hour
+      leave(group_class, :marcus, at: at)
+      give(group_class, at: at)
+      travel_to(at + 10.minutes) { GiveClassPlacesJob.perform_now }
+
+      assert_equal [ 1, 1 ], [ told(:lisa, "class_place_open").count, told(:nina, "class_place_open").count ]
+      assert_equal 3, fake.held.size, "telling held a card"
+      assert_empty GroupClassPlace.where(learner: [ own(:lisa), own(:nina) ]), "telling gave or started a place"
+      assert_equal %w[waiting waiting], [ wait_of(:lisa).status, wait_of(:nina).status ]
+      assert_empty told(:daniel, "class_joined").select { _1.data["waiting_list"] }
+      assert_equal "There's a place now. Join the class to take it.", wait_line(group_class, :lisa, at: at)
+
+      # Nina, told second, is first to join: she pays as anyone who joins does, and Lisa stays in line.
+      assert_equal :joined, join(group_class, :nina, at: at + 11.minutes).status
+      assert_equal [ 4, "given", "waiting" ], [ fake.held.size, wait_of(:nina).status, wait_of(:lisa).status ]
+      assert_equal "class_full", refusal { join(group_class, :lisa, at: at + 12.minutes) }
+
+      # The next place that opens is told to Lisa again, once.
+      leave(group_class, :priya, at: at + 1.hour)
+      2.times { give(group_class, at: at + 1.hour) }
+      assert_equal 2, told(:lisa, "class_place_open").count
+      assert_equal 1, told(:nina, "class_place_open").count
+    end
+  end
+
+  test "tell me: someone who was never in line can take the place that was told of" do
+    with_payments do
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute, way: "tell")
+      leave(group_class, :marcus, at: now + 1.hour)
+      give(group_class, at: now + 1.hour)
+      assert_equal :joined, join(group_class, :alex, at: now + 1.hour).status
+      assert_equal "waiting", wait_of(:lisa).status
+    end
+  end
+
+  test "both kinds in line: the first who joins automatically gets the place and is held, and the others aren't told while one of them is left" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute, way: "tell")
+      queue_up(group_class, :nina, at: now + 2.minutes)
+      queue_up(group_class, :alex, at: now + 3.minutes)
+      assert_equal "You're next in line.", wait_line(group_class, :nina, at: now + 4.minutes)
+      assert_equal "1 person is ahead of you.", wait_line(group_class, :alex, at: now + 4.minutes)
+
+      leave(group_class, :marcus, at: now + 1.hour)
+      give(group_class, at: now + 1.hour)
+      assert_equal [ true, false, false ], [ in_class?(group_class, :nina), in_class?(group_class, :alex), in_class?(group_class, :lisa) ]
+      assert_equal [ users(:nina) ], CardPayment.where(status: "held", created_at: (now + 1.hour)..).map(&:payer)
+      assert_empty told(:lisa, "class_place_open")
+
+      leave(group_class, :priya, at: now + 2.hours)
+      give(group_class, at: now + 2.hours)
+      assert in_class?(group_class, :alex)
+      assert_empty told(:lisa, "class_place_open")
+
+      # Nobody who joins automatically is left: now Lisa is told, and nothing of hers is held.
+      leave(group_class, :sarah_koh, at: now + 3.hours)
+      give(group_class, at: now + 3.hours)
+      assert_equal 1, told(:lisa, "class_place_open").count
+      assert_empty CardPayment.where(payer: users(:lisa))
+      assert_equal 5, fake.held.size
+    end
+  end
+
+  test "a card that fails is skipped and told, and with nobody else to give it to the rest are told" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      queue_up(group_class, :nina, at: now + 2.minutes, way: "tell")
+      leave(group_class, :marcus, at: now + 1.hour)
+      fake.decline_with = "issuer_declined"
+      give(group_class, at: now + 1.hour)
+      assert_equal "declined", told(:lisa, "class_place_missed").sole.data["reason"]
+      assert_equal 1, told(:nina, "class_place_open").count
+      assert_empty CardPayment.where(payer: users(:nina))
+    end
+  end
+
+  test "someone told who is away that day, or whose account is switched off, isn't told" do
+    with_payments do
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute, way: "tell")
+      queue_up(group_class, :nina, at: now + 2.minutes, way: "tell")
+      queue_up(group_class, :alex, at: now + 3.minutes, way: "tell")
+      StudentHoliday.create!(learner: own(:lisa), starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 16), set_by: users(:lisa))
+      users(:nina).update_columns(switched_off_at: now + 4.minutes)
+      leave(group_class, :marcus, at: now + 1.hour)
+      give(group_class, at: now + 1.hour)
+      assert_equal [ 0, 0, 1 ], %i[lisa nina alex].map { told(_1, "class_place_open").count }
+      assert_equal %w[waiting left waiting], %i[lisa nina alex].map { wait_of(_1).status }
+      assert_empty Notification.where(user: users(:nina))
+    end
+  end
+
+  test "changing the way: to automatic takes a place that is open at once, to tell stops the place being given" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute, way: "tell")
+      queue_up(group_class, :nina, at: now + 2.minutes)
+      change_way(group_class, :nina, "tell", at: now + 3.minutes)
+      row = GroupClasses::Page.new(group_class, users(:nina), now: now + 4.minutes).my_wait_rows.sole
+      assert_equal [ "automatic", "Change to \"Join automatically\"" ], [ row.other_way, row.other_button ]
+
+      leave(group_class, :marcus, at: now + 1.hour)
+      give(group_class, at: now + 1.hour)
+      assert_not in_class?(group_class, :nina)
+      assert_equal 3, fake.held.size
+
+      # Sent twice: the place is hers once and her card is held once.
+      2.times { change_way(group_class, :lisa, "automatic", at: now + 2.hours) if wait_of(:lisa).status == "waiting" }
+      assert in_class?(group_class, :lisa)
+      assert_equal [ 4, "given" ], [ fake.held.size, wait_of(:lisa).status ]
+      assert_equal 1, told(:lisa, "class_place_given").count
+    end
+  end
+
+  test "changing to tell while the card is being held: the place isn't hers, what was held is let go, and she is told instead" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      leave(group_class, :marcus, at: now + 1.hour)
+      lisa, learner_id, hold = users(:lisa), own(:lisa).id, fake.method(:confirm_hold)
+      fake.define_singleton_method(:confirm_hold) do |*args, **kwargs|
+        hold.call(*args, **kwargs).tap { GroupClasses::WaitingList.change_way(group_class, lisa, learner_id, way: "tell", now: Time.current) }
+      end
+      give(group_class, at: now + 1.hour)
+
       assert_not in_class?(group_class, :lisa)
-      assert_equal "class_list_closed", refusal { queue_up(group_class, :nina, at: late) }
-      assert_equal :joined, join(group_class, :alex, at: late).status
+      assert_equal [ "waiting", "tell" ], [ wait_of(:lisa).status, wait_of(:lisa).way ]
+      assert_equal 3, fake.held.size, "what was held for her is let go"
+      assert_empty told(:lisa, "class_place_given")
+      assert_equal 1, told(:lisa, "class_place_open").count
+    end
+  end
+
+  test "leaving the list while the card is being held: the place isn't hers and what was held is let go" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      leave(group_class, :marcus, at: now + 1.hour)
+      lisa, learner_id, hold = users(:lisa), own(:lisa).id, fake.method(:confirm_hold)
+      fake.define_singleton_method(:confirm_hold) do |*args, **kwargs|
+        hold.call(*args, **kwargs).tap { GroupClasses::WaitingList.leave(group_class, lisa, learner_id, now: Time.current) }
+      end
+      give(group_class, at: now + 1.hour)
+
+      assert_not in_class?(group_class, :lisa)
+      assert_equal "left", wait_of(:lisa).status
+      assert_equal 3, fake.held.size, "what was held for her is let go"
+      assert_empty told(:lisa, "class_place_given")
+    end
+  end
+
+  test "changing to automatic keeps the place in line, and needs a saved card; an unknown way is refused" do
+    with_payments do
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute, way: "tell")
+      queue_up(group_class, :nina, at: now + 2.minutes)
+      change_way(group_class, :lisa, "automatic", at: now + 3.minutes)
+      change_way(group_class, :lisa, "automatic", at: now + 4.minutes)
+      assert_equal "You're next in line.", wait_line(group_class, :lisa, at: now + 5.minutes)
+      assert_equal "1 person is ahead of you.", wait_line(group_class, :nina, at: now + 5.minutes)
+
+      change_way(group_class, :lisa, "tell", at: now + 6.minutes)
+      users(:lisa).payment_cards.update_all(status: "disabled")
+      assert_equal "card_needed", refusal { change_way(group_class, :lisa, "automatic", at: now + 7.minutes) }
+      assert_equal "class_way", refusal { change_way(group_class, :lisa, "first", at: now + 7.minutes) }
+      assert_equal "class_not_in_line", refusal { change_way(group_class, :alex, "tell", at: now + 7.minutes) }
+      assert_equal "tell", wait_of(:lisa).way
+    end
+  end
+
+  test "joining the list needs one of the two ways, and a saved card for either" do
+    with_payments do
+      group_class = full_class
+      assert_equal "class_way", refusal { queue_up(group_class, :lisa, at: now, way: "") }
+      assert_equal "class_way", refusal { queue_up(group_class, :lisa, at: now, way: "first") }
+      users(:lisa).payment_cards.update_all(status: "disabled")
+      assert_equal %w[card_needed card_needed], %w[automatic tell].map { |way| refusal { queue_up(group_class, :lisa, at: now, way: way) } }
+      assert_not GroupClassWait.exists?(payer: users(:lisa))
     end
   end
 
@@ -233,16 +456,17 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
-  test "a weekly class gives one week when one opens, and every week when someone leaves" do
+  test "a weekly class has a list for each week: it gives that week's place, and no place every week" do
     with_payments do
       first = full_weekly
       series = first.group_class_series
       queue_up(first, :lisa, at: now + 1.minute)
+      assert_equal first, wait_of(:lisa).group_class
 
       leave(first, :priya, at: now + 1.hour)
       give(first, at: now + 1.hour)
       assert_equal [ first ], GroupClassPlace.confirmed.where(learner: own(:lisa)).map(&:group_class)
-      assert_equal "waiting", wait_of(:lisa).status
+      assert_equal "given", wait_of(:lisa).status
       note = told(:lisa, "class_place_given").sole
       message = Emails::Urgent.message(note)
       assert_equal "You're in the class on Wed 16 Dec", message.subject
@@ -250,19 +474,29 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_equal "https://hicoach.app/g/#{first.shared_code}?week=2026-12-16", message.url
       assert_equal "class_full", refusal { join(first, :priya, at: now + 1.hour) }
 
-      # She gives that week up again: it isn't handed straight back to her, and Priya can have it.
-      leave(first, :lisa, at: now + 2.hours)
-      give(first, at: now + 2.hours)
-      assert_not in_class?(first, :lisa)
-      assert_equal :joined, join(first, :priya, at: now + 2.hours).status
-
+      # Marcus leaves the weekly class: Lisa has her week and no more, and the place every week is nobody's.
       leave(first, :marcus, at: now + 3.hours, scope: "every_week")
       give(first, at: now + 3.hours)
-      assert series.members.confirmed.exists?(learner: own(:lisa))
-      assert_equal [ "23 Dec", "30 Dec", "6 Jan" ],
-                   GroupClassPlace.confirmed.where(learner: own(:lisa)).map { _1.group_class.starts_at.in_time_zone }.sort.map { _1.strftime("%-d %b") }
-      assert_equal "given", wait_of(:lisa).status
-      assert_equal 2, GroupClassPlace.confirmed.where(group_class: series.group_classes.order(:starts_at).second).count
+      assert_not series.members.confirmed.exists?(learner: own(:lisa))
+      assert_equal [ first ], GroupClassPlace.confirmed.where(learner: own(:lisa)).map(&:group_class)
+      assert_equal 1, GroupClassPlace.confirmed.where(group_class: series.group_classes.order(:starts_at).second).count
+    end
+  end
+
+  test "a weekly class: someone told of a week's place takes it by changing to automatic" do
+    with_payments do |fake|
+      first = full_weekly
+      queue_up(first, :lisa, at: now + 1.minute, way: "tell")
+      leave(first, :priya, at: now + 1.hour)
+      give(first, at: now + 1.hour)
+      assert_equal 1, told(:lisa, "class_place_open").count
+      assert_equal "https://hicoach.app/g/#{first.shared_code}", Emails::Urgent.message(told(:lisa, "class_place_open").sole).url
+      assert_equal 2, fake.held.size
+      assert_equal "There's a place now. Choose \"Join automatically\" to take it.", wait_line(first, :lisa, at: now + 1.hour)
+
+      change_way(first, :lisa, "automatic", at: now + 2.hours)
+      assert in_class?(first, :lisa)
+      assert_equal 3, fake.held.size
     end
   end
 
@@ -285,7 +519,8 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     queue_up(group_class, :lisa, at: now + 1.minute)
     details = GroupClasses::Details.call(group_class, now: now + 1.hour)
     assert_equal [ { learner_name: users(:lisa).name, learner_age: nil, payer_name: nil, pays_monthly: false } ], details[:waiting_list]
-    assert_equal "When a place opens, the first in line gets it, until 2 hours before the class.", details[:waiting_line]
+    assert_equal "When a place opens, the first in line who chose to join automatically gets it, until 3 hours before the class. " \
+                 "The others are told, and the first to join gets it.", details[:waiting_line]
     assert_equal "Its 3 students are told, and nobody is charged. The one on the waiting list is told too.", details[:cancel_line]
 
     GroupClasses::Cancel.new(coach, group_class, scope: "this_class", reason: "other", now: now + 1.hour).call

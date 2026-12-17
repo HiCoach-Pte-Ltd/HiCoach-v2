@@ -1,0 +1,128 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# Removing a coach from the coach's page in the admin panel, with students' unused package credit
+# paid back (spec, "A coach who leaves"). Sarah Koh bought Daniel's 10 hours of tennis for S$955,
+# "Paid upfront", and has used none of it: S$915.12 goes back, HiCoach's fee of S$39.88 doesn't.
+class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+  include ActiveJob::TestHelper
+
+  def coach = coach_profiles(:daniel)
+  def sarah = users(:sarah_koh)
+  def page = CGI.unescapeHTML(response.body).squish
+  def path = admin_coach_removal_path(coach)
+
+  setup do
+    @fake = Payments::Fake.new
+    Payments.gateway = @fake
+    travel_to t("2026-12-01 10:00")
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "upfront")
+    run = Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), sarah, now: Time.current)
+    intent_id = run.start[:intent_id]
+    @fake.approve(intent_id)
+    @purchase = run.finish(intent_id)
+    travel_to t("2026-12-12 08:45")
+  end
+  teardown { Payments.gateway = nil }
+
+  test "signed out, removing asks to sign in and changes nothing" do
+    post path, params: { reason: "Gone" }
+    assert_redirected_to admin_sign_in_path
+    assert_nil coach.reload.removed_at
+  end
+
+  test "staff who don't approve payouts read what would go back, and can't remove the coach" do
+    sign_in_staff
+    get admin_coach_path(coach)
+    assert_select "section#removal h2", "Remove this coach"
+    assert_select "table#pay-back tbody tr", count: 1
+    assert_select "table#pay-back tbody tr td", text: "Sarah Koh"
+    assert_select "table#pay-back tbody tr td", text: "10 h"
+    assert_select "table#pay-back tbody tr td", text: "S$915.12"
+    assert_select "section#removal form", count: 0
+    assert_includes page, "Only staff named to approve payouts can remove a coach."
+
+    post path, params: { reason: "Gone" }
+    assert_equal "Only staff named to approve payouts can remove a coach.", flash[:alert]
+    assert_nil coach.reload.removed_at
+    assert_empty CardRefund.all
+  end
+
+  test "an approver removes Daniel: the account is off, Sarah's money goes back once, and the page says where it stands" do
+    sam = sign_in_approver
+    get admin_coach_path(coach)
+    assert_includes page, "S$915.12 goes back to 1 student. S$915.12 of it comes off Daniel Reyes's wallet."
+    assert_select "section#removal form[action='#{path}'][onsubmit*=confirm] input[name=reason][required]", count: 1
+    assert_select "section#removal button[type=submit]", "Remove coach and pay students back"
+
+    post path, params: { reason: " " }
+    assert_equal "Write why Daniel Reyes is removed.", flash[:alert]
+    assert_nil coach.reload.removed_at
+
+    perform_enqueued_jobs(only: CardRefundsJob) { post path, params: { reason: "Stopped answering students" } }
+    assert_redirected_to admin_coach_path(coach, anchor: "removal")
+    assert_equal "Daniel Reyes is removed. S$915.12 is going back to 1 student.", flash[:notice]
+    assert Identity::Access.refused?(coach.user.reload)
+    assert_equal [ [ @purchase.intent_id, 91_512 ] ], @fake.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
+    assert_equal [ [ "removed", sam, "Stopped answering students" ] ],
+                 AccountSwitch.where(user: coach.user, action: "removed").map { [ _1.action, _1.staff, _1.note ] }
+
+    get admin_coach_path(coach)
+    assert_select "h1 .admin-pill-danger", "Removed"
+    assert_select "section#removal h2", "Removed"
+    assert_includes page, "Removed on 12 Dec 2026."
+    assert_select "table#paid-back tbody tr", count: 1
+    assert_select "table#paid-back tbody tr td", text: "S$915.12"
+    assert_select "table#paid-back tbody tr td", text: /Being sent by Airwallex/
+    assert_select "section#account li", /Removed by Sam Staff,\s+Sat 12 Dec 2026, 8:45 am: Stopped answering students/
+    assert_select "section#removal form", count: 0
+    assert_select "section#account", text: /Credit and payouts aren't changed/, count: 0
+
+    perform_enqueued_jobs(only: CardRefundsJob) { post path, params: { reason: "Again" } }
+    assert_equal "Daniel Reyes is already removed.", flash[:alert]
+    assert_equal 1, @fake.refunds.size
+  end
+
+  test "a wallet that can't cover it is said before, and what the coach owes after" do
+    Withdrawal.create!(coach_profile: coach, amount_cents: Coach::Wallet.available_cents(coach, Time.current) - 10_000,
+                       requested_at: t("2026-12-08 10:00"), paid_on: Date.new(2026, 12, 13), status: "paid")
+    sign_in_approver
+    get admin_coach_path(coach)
+    assert_includes page, "S$915.12 of it comes off Daniel Reyes's wallet, which is S$815.12 short: HiCoach pays that, and Daniel Reyes owes it."
+
+    post path, params: { reason: "Left" }
+    get admin_coach_path(coach)
+    assert_select "p#removal-owes", "Daniel Reyes owes HiCoach S$815.12. It comes off any later earnings."
+  end
+
+  test "a pay-back Airwallex refused is on the coach's page and on Disagreements, and an approver sends it again" do
+    sign_in_approver
+    @fake.refuse_refund = true
+    perform_enqueued_jobs(only: CardRefundsJob) { post path, params: { reason: "Left" } }
+    refund = CardRefund.sole
+    assert_equal "failed", refund.status
+
+    get admin_disagreements_path
+    assert_select "section.admin-card p", /S\$915\.12 to Sarah Koh's card, for unused package credit\s+with Daniel Reyes, who was removed\./
+    again = refund_again_admin_coach_removal_path(coach, refund.id)
+    assert_select "form[action='#{again}']", count: 1
+    get admin_coach_path(coach)
+    assert_select "table#paid-back form[action='#{again}'] button", "Send it again"
+
+    @fake.refuse_refund = false
+    perform_enqueued_jobs(only: CardRefundsJob) { post again }
+    assert_equal "S$915.12 is being sent back to the card again.", flash[:notice]
+    assert_equal "sent", refund.reload.status
+    post again
+    assert_response :not_found
+    assert_equal 1, @fake.refunds.size
+  end
+
+  test "credit with no package payment behind it is listed as not paid back" do
+    give_credit(users(:lisa), 90)
+    sign_in_approver
+    get admin_coach_path(coach)
+    assert_select "ul#not-paid-back li", /Lisa Moh: 1 h 30 min of tennis credit,\s+from a package with no payment on record\./
+  end
+end
