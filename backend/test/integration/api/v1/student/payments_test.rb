@@ -177,6 +177,32 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                      "lesson can go ahead when Daniel accepts." ], nil ], body.values_at("alerts", "approve")
   end
 
+  test "a confirmed lesson's hold waits for Lisa's bank, then is lost: Lisa has each button, and Tom has no line and no button" do
+    card = give_card(lisa)
+    lesson = chloes_lesson
+    tom = tom_headers
+    with_payments do
+      waiting = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: card, amount_cents: 8000, status: "needs_action",
+                                    intent_id: "int_waiting")
+      get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
+      assert_equal [ [ "Your bank wants to approve the payment for this lesson. Approve it by Mon 14 Dec, 10:00 am, or the lesson " \
+                       "is cancelled." ], { "label" => "Approve the payment", "api_path" => path(lesson) } ], body.values_at("alerts", "approve")
+      get "/api/v1/student/lessons/#{lesson.id}", headers: tom
+      assert_response :ok
+      assert_equal [ [], nil ], body.values_at("alerts", "approve")
+
+      # The hold was lost close to the lesson (LostHold): "Fix the payment" is Lisa's alone too.
+      waiting.update!(status: "released", held_at: t("2026-12-12 08:00"), settled_at: t("2026-12-14 15:00"))
+      LostHold.create!(lesson: lesson, card_payment: waiting, status: "waiting")
+      travel_to t("2026-12-14 15:10")
+      get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
+      assert_equal [ 1, { "label" => "Fix the payment", "api_path" => path(lesson) } ], [ body["alerts"].size, body["approve"] ]
+      get "/api/v1/student/lessons/#{lesson.id}", headers: tom
+      assert_response :ok
+      assert_equal [ [], nil ], body.values_at("alerts", "approve")
+    end
+  end
+
   test "starting twice asks for the price once, and finishing twice holds it once" do
     give_card(lisa)
     lesson = chloes_lesson
