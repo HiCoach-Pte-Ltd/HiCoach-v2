@@ -54,15 +54,15 @@ None of these can be read from code. Each needs the live database (or Stripe, wh
 
 | Number | Status | What the code tells us instead |
 |---|---|---|
-| Users, coaches, students | needs the live database (queries 8.1 to 8.7) | A user can have both a coach and a student profile; duplicates are possible because the database does not forbid them |
-| Live weekly lessons | needs the live database (8.10 to 8.18, 8.54, 8.57, 8.58) | "Live" means status `processing` and not soft-deleted. Some of these are probably stuck (see risk 1) |
-| Upcoming lessons at cutover | needs the live database (8.20) | A weekly lesson has at most its next week booked, so the count is smaller than in v2 |
-| Credit hours students still hold | needs the live database (8.27 to 8.30) | One balance per student per coach, in hours, with one expiry date |
-| Saved cards, and how many are usable | needs the live database (8.36 to 8.38); cards issued outside Singapore need Stripe | v1 does not store the card's country |
-| Money still owed to coaches | needs the live database (8.33) and Stripe | v1 does not keep Stripe's ID for transfers or refunds |
-| Students charged and not refunded | needs the live database (8.21, 8.56), then Stripe | A code fault makes this likely (see risk 5) |
-| Size of the files to copy | needs the live database (8.45) | Only original files are listed there; resized copies in the bucket are not |
-| The live platform fee | needs the live database (8.50, 8.51) | Default in code is 10%; the spec says 7% |
+| Users, coaches, students | 948 users, 58 coaches, 716 students (8.2 to 8.7, 18 Dec 2026) | A user can have both a coach and a student profile; duplicates are possible because the database does not forbid them |
+| Live weekly lessons | 10, of which 3 have no week booked in 3 weeks (18 Dec 2026) | "Live" means status `processing` and not soft-deleted. Some of these are probably stuck (see risk 1) |
+| Upcoming lessons at cutover | 10 on 18 Dec 2026: 1 by card, 9 on credit | A weekly lesson has at most its next week booked, so the count is smaller than in v2 |
+| Credit hours students still hold | 176.5 hours in 29 live wallets (18 Dec 2026) | One balance per student per coach, in hours, with one expiry date |
+| Saved cards, and how many are usable | 57 cards, 51 users (18 Dec 2026); cards issued outside Singapore need Stripe | v1 does not store the card's country |
+| Money still owed to coaches | 1 transfer, $110.40 (18 Dec 2026); check in Stripe | v1 does not keep Stripe's ID for transfers or refunds |
+| Students charged and not refunded | none flagged (18 Dec 2026); check in Stripe | A code fault makes this likely (see risk 5) |
+| Size of the files to copy | 1,043 files, 165 MB (18 Dec 2026) | Only original files are listed there; resized copies in the bucket are not |
+| The live platform fee | 8% (18 Dec 2026) | Default in code is 10%; the spec says 7% |
 
 ### Biggest risks for the move
 
@@ -1473,9 +1473,9 @@ has an answer line under it:
 - "Decided (Joshua, 12 Dec 2026)" is Joshua's own answer, in his words.
 - "Recommended: Claude's choice, 12 Dec 2026" means Claude took the recommendation so the import can be
   built. It stands until Joshua changes it.
-- "Left for Joshua" marks 9.16 to 9.19. They are about real money and real people at the move, and they
-  need counts from the rehearsal copy first. They are asked together, as one message, once the counts
-  are in.
+- 9.16 to 9.19 were about real money and real people at the move, so they waited for the counts from
+  the rehearsal copy. Joshua answered them together on 18 Dec 2026, with the counts in front of him:
+  "Decided (Joshua, 18 Dec 2026)".
 
 Joshua also said on 12 Dec 2026: "V1 shouldn't be touched. I don't care about V1. All edits and
 improvements will be done on v2". So no answer below asks for a change to v1's code or its live system.
@@ -1612,7 +1612,8 @@ Counts (18 Dec 2026): no lesson is flagged "waiting for refund" (8.21, 8.56), so
 has not happened in v1's data so far. 2 late cancellations were charged in full, which is v1's
 late-cancel rule working as meant. The free credit of money fault 4 is counted only by the private
 queries, which were not run.
-Left for Joshua, with the counts from the rehearsal copy.
+Decided (Joshua, 18 Dec 2026): as recommended. Any student found charged and not refunded is
+refunded before cutover; credit that was never paid for stands and is imported as it is.
 
 **9.17 Coaches owed money who never connected a Stripe account.** Their transfers stay pending and
 will not be paid by the last payout run.
@@ -1620,7 +1621,8 @@ Recommendation: list them from 8.33 and 8.39 and pay them by bank transfer befor
 wound down.
 Counts (18 Dec 2026): 1 transfer is pending, $110.40 (8.33). 13 coaches have a Stripe account and
 none has payouts switched on (8.37); 1 coach with open or weekly lessons has no working account (8.39).
-Left for Joshua, with the counts from the rehearsal copy.
+Decided (Joshua, 18 Dec 2026): as recommended. The coach owed $110.40 is paid by bank transfer before
+the Stripe account is wound down.
 
 **9.18 Weekly lessons on the "check by hand" list** (section 4, step 2).
 Recommendation: once the counts are in, a person looks at each with the coach. If the list is long,
@@ -1628,13 +1630,16 @@ the simplest fair rule is to cancel the stuck ones in v1 before cutover and tell
 again in v2.
 Counts (18 Dec 2026): 10 live weekly lessons; 3 are over 3 weeks old with no week booked in the
 last 3 weeks (8.58), and none has been stopped by v1 (8.57).
-Left for Joshua, with the counts from the rehearsal copy.
+Decided (Joshua, 18 Dec 2026): not as recommended. The 3 weekly lessons with no week booked for over
+3 weeks move to v2 as they are, as live weekly lessons, like the other 7. The import does not cancel
+or flag them.
 
 **9.19 Hot-slot bookings and weather cancellations still open at cutover.**
 Recommendation: have none. Stop new hot slots three days before cutover and settle open weather
 requests by hand.
 Counts (18 Dec 2026): v1 has no hot slots (8.47). Weather cancellations are not counted on their own.
-Left for Joshua, with the counts from the rehearsal copy.
+Decided (Joshua, 18 Dec 2026): as recommended. New hot slots stop 3 days before cutover, and any open
+weather request is settled by hand.
 
 **9.20 Coaches with two videos.** v2 has one.
 Recommendation: carry the intro video.
