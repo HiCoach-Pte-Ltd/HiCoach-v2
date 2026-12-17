@@ -62,7 +62,7 @@ None of these can be read from code. Each needs the live database (or Stripe, wh
 | Money still owed to coaches | 1 transfer, $110.40 (18 Dec 2026); check in Stripe | v1 does not keep Stripe's ID for transfers or refunds |
 | Students charged and not refunded | none flagged (18 Dec 2026); check in Stripe | A code fault makes this likely (see risk 5) |
 | Size of the files to copy | 1,043 files, 165 MB (18 Dec 2026) | Only original files are listed there; resized copies in the bucket are not |
-| The live platform fee | 8% (18 Dec 2026) | Default in code is 10%; the spec says 7% |
+| The live platform fee | 8% (18 Dec 2026) | Default in code is 10%. v1 has charged 8% since Jan 2026 (8.51). v2 replaces it with 3.6% + S$1 (3.6% + S$0.50 + S$0.50 an hour on a package; docs/requirements.md, Fees and payments, Decided 11 Dec 2026) |
 
 ### Biggest risks for the move
 
