@@ -9,6 +9,8 @@ Each step says what it unblocks. Do them in any order; the first three are the o
 
 ## 0. AWS: switch the rehearsal key back on (2 minutes)
 
+Done 17 Dec 2026: the second copy was loaded, and the key is inactive again. Next time, the same steps.
+
 AWS console → IAM → Users → `hicoach-rehearsal-claude` → Security credentials → Access keys. If the key shows
 **Inactive**: Actions → **Activate**. If there is no key, make one (`docs/migration/rehearsal-aws-steps.md`,
 part 1, steps 1.19 to 1.22) and put its two values in the Claude environment "HiCoach Testing" (step 2 of
