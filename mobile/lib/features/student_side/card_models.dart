@@ -22,21 +22,26 @@ class ApproveLink {
 
   /// The app's screen for [apiPath], `/my/payments/lessons/<id>`; null for
   /// an address of any other shape, which then opens nothing.
-  String? get route {
-    final rest = apiPath.startsWith('$paymentsPath/')
-        ? apiPath.substring(paymentsPath.length + 1).split('/')
-        : const <String>[];
-    return switch (rest) {
-      [final kind, final id]
-          when (kind == 'lessons' || kind == 'class_places') && id.isNotEmpty =>
-        '/my/payments/$kind/$id',
-      _ => null,
-    };
-  }
+  String? get route => paymentRouteFor(apiPath);
 }
 
 /// Where the approvals are in the API.
 const paymentsPath = '/api/v1/student/payments';
+
+/// The app's approval screen for its address in the API ([apiPath],
+/// `/api/v1/student/payments/lessons/<id>` or `.../class_places/<id>`):
+/// `/my/payments/lessons/<id>`. Null for an address of any other shape.
+String? paymentRouteFor(String apiPath) {
+  final rest = apiPath.startsWith('$paymentsPath/')
+      ? apiPath.substring(paymentsPath.length + 1).split('/')
+      : const <String>[];
+  return switch (rest) {
+    [final kind, final id]
+        when (kind == 'lessons' || kind == 'class_places') && id.isNotEmpty =>
+      '/my/payments/$kind/$id',
+    _ => null,
+  };
+}
 
 /// "Your card": the saved card, what is owed, and the words around them.
 /// While payments are off on the server only [title] and [offLine] are set.

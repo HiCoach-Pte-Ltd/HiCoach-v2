@@ -301,6 +301,12 @@ void main() {
     expect(_router(app).state.uri.path, Routes.studentCard);
     expect(sharing.opened, isEmpty);
     expect(app.requestsTo('POST', _on), isEmpty);
+    // Back from "Your card", the packages are read again: with a card now,
+    // the button turns it on.
+    expect(app.requestsTo('GET', _path), hasLength(1));
+    _router(app).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _path), hasLength(2));
   });
 
   testPhone('a card needed meanwhile is refused under the package, with '
@@ -333,6 +339,10 @@ void main() {
     await _tap(t, _button('Your card'));
     expect(_router(app).state.uri.path, Routes.studentCard);
     expect(sharing.opened, isEmpty);
+    expect(app.requestsTo('GET', _path), hasLength(1));
+    _router(app).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _path), hasLength(2));
   });
 
   testPhone('a package that can\'t renew any more is read again, with the '

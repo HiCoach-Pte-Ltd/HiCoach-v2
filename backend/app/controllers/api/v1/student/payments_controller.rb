@@ -34,10 +34,12 @@ module Api
           render json: { session: ::Payments::AppSession.payment(@approval.start, amount_cents: @approval.amount_cents) }
         end
 
-        # POST ... {intent_id}: Airwallex's screen finished; check with Airwallex and record it.
+        # POST ... {intent_id}: Airwallex's screen finished; check with Airwallex and record it. next: the approval
+        # screen of another place this login is joining the class with, which hicoach.app's page goes on to as well.
         def create
           @approval.finish(params[:intent_id])
-          render json: { done: true }
+          place = @approval.next_place if params[:kind] == "class_places"
+          render json: { done: true, next: place && { api_path: ::Student::App::PaymentScreen.path(place) } }.compact
         end
 
         private

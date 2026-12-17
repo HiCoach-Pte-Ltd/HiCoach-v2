@@ -1080,6 +1080,12 @@ void main() {
       expect(sharing.opened, isEmpty);
       expect(find.byType(BottomSheet), findsNothing);
       expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+      // Back from "Your card", the class is read again: with a card now, the
+      // sheet has its form.
+      expect(app.requestsTo('GET', _path), hasLength(1));
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _path), hasLength(2));
     });
 
     testPhone('a class that is gone says so and goes to Lessons', (t) async {

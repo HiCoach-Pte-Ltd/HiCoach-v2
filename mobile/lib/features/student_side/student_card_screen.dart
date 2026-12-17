@@ -407,7 +407,8 @@ class _AddButton extends StatelessWidget {
 /// API: the deadline, When, For and Amount, what is held or taken, and the
 /// button that opens Airwallex's screen for the bank's approval. Once the
 /// server has the hold (`{done: true}`) it goes back to the screen that
-/// opened it, which reads again.
+/// opened it, which reads again; with another place joined with this one
+/// still to approve (`next`), that place's screen opens first.
 class StudentPaymentScreen extends ConsumerStatefulWidget {
   const StudentPaymentScreen({super.key, required this.path});
 
@@ -442,7 +443,10 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
       final session = await control.setup();
       if (await form.open(session) == CardFormEnd.closed) return;
       if (mounted) setState(() => _finishing = true);
-      await control.finish(session.intentId);
+      final next = await control.finish(session.intentId);
+      // Another place joined with this one: its approval first, then back
+      // from both.
+      if (next != null && mounted) await context.push(next);
       if (mounted) _back();
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
