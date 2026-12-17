@@ -17,6 +17,7 @@
       "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
     },
     "alerts": [],
+    "approve": null,
     "lines": ["Daniel hasn't confirmed yet. If someone else is confirmed for this time first, you'll be told and can pick another time."],
     "rows": [
       { "label": "Place", "value": "Agree with Daniel", "maps_url": null },

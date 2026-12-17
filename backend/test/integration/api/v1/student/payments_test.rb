@@ -102,6 +102,11 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_equal "needs_action", waiting.status
 
       headers = auth(:lisa)
+      # The lesson's page in the app has the button under its alert, with this screen.
+      get "/api/v1/student/lessons/#{lesson.id}", headers: headers
+      assert_equal({ "label" => "Approve the payment", "api_path" => path(lesson) }, body["approve"])
+      assert_equal 1, body["alerts"].size
+
       get path(lesson), headers: headers
       assert_response :ok
       assert_matches_example "student_payment.json", body
@@ -139,6 +144,9 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_equal [ [ session["intent_id"], 8000 ] ], fake.held
       assert_empty fake.captured
 
+      get "/api/v1/student/lessons/#{lesson.id}", headers: headers
+      assert_equal [ [], nil ], body.values_at("alerts", "approve")
+
       # Nothing is left to approve: the screen says so, and nothing more can be started.
       get path(lesson), headers: headers
       assert_equal [ "There is nothing to approve for this lesson.", nil, nil, nil ],
@@ -147,6 +155,51 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_response :conflict
       assert_equal "nothing_to_approve", error.first
       assert_equal [ [ session["intent_id"], 8000 ] ], fake.held
+    end
+  end
+
+  test "a booking whose hold the bank wants to approve: the lesson's page has the button for Lisa, and none for Tom" do
+    card = give_card(lisa)
+    lesson = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    CardPayment.create!(lesson: lesson, payer: lisa, payment_card: card, amount_cents: 8000, status: "needs_action",
+                        intent_id: "int_waiting")
+
+    get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
+    assert_response :ok
+    assert_equal [ "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead " \
+                   "when Daniel accepts." ], body["alerts"]
+    assert_equal({ "label" => "Approve the payment", "api_path" => path(lesson) }, body["approve"])
+
+    # Chloe's father sees her lesson, but the payment is Lisa's: the line says Lisa approves it, and no button.
+    get "/api/v1/student/lessons/#{lesson.id}", headers: tom_headers
+    assert_response :ok
+    assert_equal [ [ "Lisa's bank wants Lisa to approve the payment for this lesson. Ask Lisa to approve it now, so the " \
+                     "lesson can go ahead when Daniel accepts." ], nil ], body.values_at("alerts", "approve")
+  end
+
+  test "a confirmed lesson's hold waits for Lisa's bank, then is lost: Lisa has each button, and Tom has no line and no button" do
+    card = give_card(lisa)
+    lesson = chloes_lesson
+    tom = tom_headers
+    with_payments do
+      waiting = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: card, amount_cents: 8000, status: "needs_action",
+                                    intent_id: "int_waiting")
+      get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
+      assert_equal [ [ "Your bank wants to approve the payment for this lesson. Approve it by Mon 14 Dec, 10:00 am, or the lesson " \
+                       "is cancelled." ], { "label" => "Approve the payment", "api_path" => path(lesson) } ], body.values_at("alerts", "approve")
+      get "/api/v1/student/lessons/#{lesson.id}", headers: tom
+      assert_response :ok
+      assert_equal [ [], nil ], body.values_at("alerts", "approve")
+
+      # The hold was lost close to the lesson (LostHold): "Fix the payment" is Lisa's alone too.
+      waiting.update!(status: "released", held_at: t("2026-12-12 08:00"), settled_at: t("2026-12-14 15:00"))
+      LostHold.create!(lesson: lesson, card_payment: waiting, status: "waiting")
+      travel_to t("2026-12-14 15:10")
+      get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa)
+      assert_equal [ 1, { "label" => "Fix the payment", "api_path" => path(lesson) } ], [ body["alerts"].size, body["approve"] ]
+      get "/api/v1/student/lessons/#{lesson.id}", headers: tom
+      assert_response :ok
+      assert_equal [ [], nil ], body.values_at("alerts", "approve")
     end
   end
 

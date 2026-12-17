@@ -7,7 +7,6 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
-import 'package:hi_coach/features/student_side/student_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -540,19 +539,63 @@ void main() {
       expect(_path(app), Routes.studentLessons);
     });
 
-    testPhone('says where to sort out a payment', (t) async {
+    testPhone('says a payment needs the person, with its button', (t) async {
       final app = _app(
         reply: _only('$_lessonsPath/pay', {
           ..._example('lesson'),
           'alerts': ['Your bank wants to approve the payment.'],
+          'approve': {
+            'label': 'Approve the payment',
+            'api_path': '/api/v1/student/payments/lessons/pay',
+          },
         }),
       );
       await app.pump(t);
       await _open(t, app, Routes.studentLesson('pay'));
       expect(
-        find.text('Your bank wants to approve the payment. $fixOnTheWebsite'),
+        find.text('Your bank wants to approve the payment.'),
         findsOneWidget,
       );
+      expect(
+        find.widgetWithText(FilledButton, 'Approve the payment'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('hicoach.app'), findsNothing);
+    });
+
+    testPhone("beside the coach's request, the payment's button is on Paper: "
+        'Accept stays the Emerald one', (t) async {
+      final app = _app(
+        reply: _only('$_lessonsPath/pay', {
+          ..._example('lesson'),
+          'alerts': ['Your bank wants to approve the payment.'],
+          'approve': {
+            'label': 'Approve the payment',
+            'api_path': '/api/v1/student/payments/lessons/pay',
+          },
+          'coach_request': {
+            'id': 'r1',
+            'title': 'Daniel asks to move this lesson',
+            'lines': ['Moving a lesson is free.'],
+            'choices': [
+              {
+                'starts_at': '2026-12-13T09:00:00.000+08:00',
+                'free': true,
+                'label': 'Accept',
+              },
+            ],
+            'decline_label': 'Decline',
+          },
+        }),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('pay'));
+      expect(
+        find.widgetWithText(OutlinedButton, 'Approve the payment'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Accept'), findsOneWidget);
+      expect(find.byType(FilledButton), findsOneWidget);
     });
 
     testPhone('that is not theirs shows no lesson', (t) async {

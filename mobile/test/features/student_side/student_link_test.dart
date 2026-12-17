@@ -54,8 +54,10 @@ const _cardUrl =
 const _approveLine =
     'Your bank wants to approve this payment with you. Approve it, then '
     'confirm again.';
+const _firstLesson = '00000000-0000-4000-8000-000000000701';
 const _approveUrl =
-    'https://hicoach.app/account/pay/l1?return_to=%2Fl%2FK7QM4-XP2RD';
+    'https://hicoach.app/account/pay/$_firstLesson'
+    '?return_to=%2Fl%2FK7QM4-XP2RD';
 const _distanceHint =
     'Daniel adds a distance charge for a place 5 km or more away. You\'ll '
     'see the price before you accept.';
@@ -372,7 +374,7 @@ void main() {
       expect(_sent(app), {'learner_name': 'Chloe', 'birth_year': 2016});
     });
 
-    testPhone('blocked: the line, and its button opens hicoach.app', (t) async {
+    testPhone('blocked: the line, and its button opens "Your card"', (t) async {
       final sharing = FakeSharing();
       final app = await _open(
         t,
@@ -400,7 +402,8 @@ void main() {
       expect(_decline, findsOneWidget);
       await t.tap(find.widgetWithText(FilledButton, 'Add a card'));
       await t.pumpAndSettle();
-      expect(sharing.opened, [Uri.parse(_cardUrl)]);
+      expect(_at(app), Routes.studentCard);
+      expect(sharing.opened, isEmpty);
       expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
     });
 
@@ -433,8 +436,8 @@ void main() {
       expect(_decline, findsOneWidget);
     });
 
-    testPhone('a refusal with a hicoach.app page says it, with a button to '
-        'the page', (t) async {
+    testPhone('the bank\'s approval refused says it, with a button to the '
+        'app\'s approval screen; back, the link is read again', (t) async {
       final sharing = FakeSharing();
       final app = await _open(
         t,
@@ -457,9 +460,14 @@ void main() {
       // The question stays, to accept again once approved.
       expect(find.text('Accept this lesson?'), findsOneWidget);
       expect(app.requestsTo('GET', _path), hasLength(1));
-      await t.tap(find.widgetWithText(FilledButton, openOnTheWebsite));
+      await t.tap(find.widgetWithText(FilledButton, 'Approve the payment'));
       await t.pumpAndSettle();
-      expect(sharing.opened, [Uri.parse(_approveUrl)]);
+      expect(_at(app), Routes.studentLessonPayment(_firstLesson));
+      expect(sharing.opened, isEmpty);
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _path), hasLength(2));
+      expect(find.text(_approveLine), findsNothing);
     });
 
     testPhone('a refusal of what was typed says the server\'s sentence and '

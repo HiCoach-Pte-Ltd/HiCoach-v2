@@ -414,10 +414,10 @@ void main() {
   });
 
   testPhone('changing to automatic with no card says so, with the way to '
-      'hicoach.app', (t) async {
+      '"Your card" in the app', (t) async {
     const button = 'Change to "Tell me when there\'s a place" for Ethan';
     final sharing = FakeSharing();
-    await _open(
+    final app = await _open(
       t,
       _app(
         sharing: sharing,
@@ -434,11 +434,9 @@ void main() {
     );
     await _tap(t, find.text(button));
     expect(find.text('Add a card before you join.'), findsOneWidget);
-    await _tap(t, find.text('Open hicoach.app'));
-    expect(
-      sharing.opened.single.toString(),
-      'https://hicoach.app/account/card',
-    );
+    await _tap(t, find.widgetWithText(FilledButton, 'Your card'));
+    expect(_at(app), Routes.studentCard);
+    expect(sharing.opened, isEmpty);
   });
 
   testPhone('a place in line with no other way offered has only its leave '
@@ -483,18 +481,20 @@ void main() {
     expect(_at(app), Routes.studentHome);
   });
 
-  testPhone('the bank opens hicoach.app, Message the app\'s chat', (t) async {
+  testPhone('the bank opens the app\'s approval screen, and the class is read '
+      'again on the way back; Message the app\'s chat', (t) async {
     final sharing = FakeSharing();
     final app = await _open(t, _app(sharing: sharing));
     await _tap(t, find.text('Approve the payment'));
-    expect(sharing.opened, [
-      Uri.parse(
-        'https://hicoach.app/account/pay/class/'
-        '00000000-0000-4000-8000-000000000601',
-      ),
-    ]);
+    expect(
+      _at(app),
+      Routes.studentClassPlacePayment('00000000-0000-4000-8000-000000000601'),
+    );
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _path), hasLength(2));
     await _tap(t, find.text('Message Daniel'));
-    expect(sharing.opened, hasLength(1));
+    expect(sharing.opened, isEmpty);
     expect(
       app.container.read(routerProvider).state.uri.path,
       Routes.studentChat('daniel-reyes'),
@@ -912,9 +912,21 @@ void main() {
       expect(find.text('Chloe is in.'), findsOneWidget);
     });
 
-    for (final code in ['card_needed', 'payment_owed', 'card_needs_approval']) {
-      testPhone('$code says the sentence with a button to hicoach.app, and '
-          'reads nothing again', (t) async {
+    const placeUrl =
+        'https://hicoach.app/account/pay/class/'
+        '00000000-0000-4000-8000-000000000602?return_to=%2Fg%2FK7QM4';
+    for (final (code, url, button, screen) in [
+      ('card_needed', cardUrl, 'Your card', Routes.studentCard),
+      ('payment_owed', cardUrl, 'Your card', Routes.studentCard),
+      (
+        'card_needs_approval',
+        placeUrl,
+        'Approve the payment',
+        Routes.studentClassPlacePayment('00000000-0000-4000-8000-000000000602'),
+      ),
+    ]) {
+      testPhone('$code says the sentence with a button to the app\'s own '
+          'screen, and reads the class again on the way back', (t) async {
         final sharing = FakeSharing();
         final app = await _open(
           t,
@@ -926,7 +938,7 @@ void main() {
                 'error': {
                   'code': code,
                   'message': 'test message for $code',
-                  'web_url': cardUrl,
+                  'web_url': url,
                 },
               }),
             ),
@@ -937,8 +949,13 @@ void main() {
         expect(find.byType(BottomSheet), findsNothing);
         expect(find.text('test message for $code'), findsOneWidget);
         expect(app.requestsTo('GET', _path), hasLength(1));
-        await _tap(t, find.widgetWithText(FilledButton, openOnTheWebsite));
-        expect(sharing.opened, [Uri.parse(cardUrl)]);
+        // The refusal's, above the page's own approval box.
+        await _tap(t, find.widgetWithText(FilledButton, button).first);
+        expect(_at(app), screen);
+        expect(sharing.opened, isEmpty);
+        app.container.read(routerProvider).pop();
+        await t.pumpAndSettle();
+        expect(app.requestsTo('GET', _path), hasLength(2));
       });
     }
 
@@ -1033,7 +1050,7 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
     });
 
-    testPhone('blocked: the line and its button to hicoach.app, nothing to '
+    testPhone('blocked: the line and its button to "Your card", nothing to '
         'tick or send', (t) async {
       const line = 'Lessons are paid by card. Add a card to join.';
       final sharing = FakeSharing();
@@ -1059,9 +1076,16 @@ void main() {
       expect(inSheet(find.byType(CheckboxListTile)), findsNothing);
       expect(send, findsNothing);
       await _tap(t, sheetButton('Add a card to join'));
-      expect(sharing.opened, [Uri.parse(cardUrl)]);
+      expect(_at(app), Routes.studentCard);
+      expect(sharing.opened, isEmpty);
       expect(find.byType(BottomSheet), findsNothing);
       expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+      // Back from "Your card", the class is read again: with a card now, the
+      // sheet has its form.
+      expect(app.requestsTo('GET', _path), hasLength(1));
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _path), hasLength(2));
     });
 
     testPhone('a class that is gone says so and goes to Lessons', (t) async {

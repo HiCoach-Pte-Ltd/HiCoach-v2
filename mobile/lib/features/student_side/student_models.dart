@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import '../lesson/lesson_details.dart' show DisagreeForm, DisagreementInfo;
+import 'card_models.dart' show ApproveLink;
 import 'review_models.dart';
 
 // What GET /api/v1/student/... answers (docs/api/README.md). Every sentence is
@@ -236,6 +237,13 @@ class StudentLesson {
       who = jsonString(j, 'who'),
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug'),
       alerts = jsonStrings(j, 'alerts'),
+      // A weekly request's page has no `approve`.
+      approve = switch (j.containsKey('approve')
+          ? jsonOptMap(j, 'approve')
+          : null) {
+        final a? => ApproveLink.fromJson(a),
+        null => null,
+      },
       lines = jsonStrings(j, 'lines'),
       rows = jsonList(j, 'rows', LessonFact.fromJson),
       notes = jsonList(
@@ -327,6 +335,10 @@ class StudentLesson {
 
   /// A payment that needs the person now.
   final List<String> alerts;
+
+  /// The button under [alerts] ("Approve the payment", "Fix the payment"),
+  /// opening the app's approval screen; null without an alert.
+  final ApproveLink? approve;
   final List<String> lines;
   final List<LessonFact> rows;
   final List<({String label, String text})> notes;
@@ -888,6 +900,9 @@ class LessonFact {
       value = jsonString(j, 'value'),
       mapsUrl = jsonOptString(j, 'maps_url');
 
+  /// A row that is no place (the approval screen's When, For and Amount).
+  const LessonFact(this.label, this.value) : mapsUrl = null;
+
   final String label;
   final String value;
 
@@ -1148,7 +1163,11 @@ class SkippedWeekSent {
       approve = switch (jsonOptMap(j, 'approve')) {
         final a? => (
           line: jsonString(a, 'line'),
-          webUrl: jsonOptString(a, 'web_url'),
+          // The payer's lesson to approve; null for the other parent, who
+          // gets no page (`web_url` null): the line says who approves.
+          lessonId: jsonOptString(a, 'web_url') == null
+              ? null
+              : jsonString(a, 'lesson_id'),
         ),
         null => null,
       };
@@ -1156,7 +1175,8 @@ class SkippedWeekSent {
   final String notice;
   final String lessonId;
 
-  /// The bank wants to approve the hold: hicoach.app's page for it, null for
-  /// the other parent when the weekly lesson's payer approves it.
-  final ({String line, String? webUrl})? approve;
+  /// The bank wants to approve the hold: the lesson whose approval screen
+  /// opens, null for the other parent when the weekly lesson's payer
+  /// approves it.
+  final ({String line, String? lessonId})? approve;
 }

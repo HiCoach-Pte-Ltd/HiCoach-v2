@@ -3,8 +3,8 @@ module Api
     module Student
       # A group class's page, joining it or its waiting list, giving up a place and leaving the waiting list (spec,
       # "Group classes"): the same services and sentences as hicoach.app's /g/CODE. The id is the one a card of kind
-      # group_class carries. Adding a card, paying what is owed and the bank's approval stay on hicoach.app: those
-      # refusals carry web_url, its page, until the app's piece A5 brings the card. So does "Bring a friend".
+      # group_class carries. Adding a card, paying what is owed and the bank's approval carry web_url, hicoach.app's
+      # page for it, which the app opens as its own screen (piece A5). "Bring a friend" stays on hicoach.app.
       class GroupClassesController < StudentController
         before_action :find_class
 
@@ -114,8 +114,8 @@ module Api
           (!myself || line.any? { _1.user_id == current_user.id }) && names.all? { |name| line.any? { _1.user_id.nil? && _1.name.casecmp?(name) } }
         end
 
-        # The service's own sentence. A card to add or a lesson to pay for first is on hicoach.app's card page until the
-        # app has it: web_url opens it, and it comes back to the class's page.
+        # The service's own sentence. A card to add or a lesson to pay for first carries hicoach.app's card page as
+        # web_url (the app's "Your card"), which comes back to the class's page.
         def refused(error)
           web_url = WebAddress.url("account/card?#{{ return_to: page_path }.to_query}") if %w[card_needed payment_owed].include?(error.code)
           render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status
