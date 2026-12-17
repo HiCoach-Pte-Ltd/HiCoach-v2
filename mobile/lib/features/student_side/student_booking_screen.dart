@@ -495,9 +495,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     }
   }
 
-  void _open(String url) {
-    final uri = Uri.tryParse(url);
-    if (uri != null) ref.read(sharingProvider).open(uri);
+  /// "Your card" in the app, then the screen read again (it may be open
+  /// now); anything else on hicoach.app.
+  Future<void> _open(String url) async {
+    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    if (mounted) ref.invalidate(bookingScreenProvider(_key));
   }
 
   @override
@@ -642,7 +644,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   }
 
   /// `closed`, `stopped`, `owes` or `card`: the API's line in place of the
-  /// form, and for a card its button to hicoach.app.
+  /// form, and for a card its button to "Your card".
   List<Widget> _shut(BookingScreen screen) => [
     if (screen.stateLine case final line?)
       Text(

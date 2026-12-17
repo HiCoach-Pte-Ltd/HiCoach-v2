@@ -331,7 +331,7 @@ void main() {
     final sharing = _FakeSharing();
     const line =
         "Lisa's bank wants Lisa to approve the payment for this lesson.";
-    await _open(
+    final app = await _open(
       t,
       _app(
         sharing: sharing,
@@ -351,6 +351,8 @@ void main() {
     await _tap(t, _ask);
     expect(sharing.opened, isEmpty);
     expect(find.textContaining(line), findsOneWidget);
+    // The lesson's page, with no approval screen over it.
+    expect(_path(app), Routes.studentLesson(_lessonId));
   });
 
   group('A refusal is said where Lisa is looking, keeping her picks:', () {

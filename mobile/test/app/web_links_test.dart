@@ -219,6 +219,32 @@ void main() {
       },
     );
 
+    test('a refusal\'s card and approval pages are the app\'s own screens; '
+        'a package\'s approval and other pages are not', () {
+      expect(
+        cardScreenFor(_link('/account/card?return_to=%2Fdaniel-reyes')),
+        Routes.studentCard,
+      );
+      expect(
+        cardScreenFor(_link('/account/pay/$_lesson?return_to=%2Fl%2FK7QM4')),
+        Routes.studentLessonPayment(_lesson),
+      );
+      expect(
+        cardScreenFor(_link('/account/pay/class/$_lesson')),
+        Routes.studentClassPlacePayment(_lesson),
+      );
+      for (final path in [
+        '/account/pay/month/$_lesson',
+        '/account/pay/42',
+        '/account/pay/class/42',
+        '/p/K7QM4-XP2RD?approve=1',
+        '/account',
+        '/home/lessons/$_lesson',
+      ]) {
+        expect(cardScreenFor(_link(path)), isNull, reason: path);
+      }
+    });
+
     test('only hicoach.app addresses are its links', () {
       expect(isWebLink(_link('/daniel-reyes')), isTrue);
       expect(isWebLink(Uri.parse('http://hicoach.app/home')), isTrue);

@@ -179,11 +179,16 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
-  testPhone('"Change" opens the card page on hicoach.app', (t) async {
+  testPhone('"Change" opens "Your card" in the app, and the link is read '
+      'again on the way back', (t) async {
     final sharing = FakeSharing();
-    await _open(t, _app(sharing: sharing));
+    final app = await _open(t, _app(sharing: sharing));
     await _tap(t, find.widgetWithText(TextButton, 'Change'));
-    expect(sharing.opened, [Uri.parse(_cardUrl)]);
+    expect(_at(app), Routes.studentCard);
+    expect(sharing.opened, isEmpty);
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _path), hasLength(2));
   });
 
   group('Pay', () {
@@ -240,23 +245,24 @@ void main() {
       expect(_at(app), Routes.studentBook('daniel-reyes'));
     });
 
-    for (final (code, message, url) in [
-      ('card_needed', 'Add a card before you buy.', _cardUrl),
+    // The card in the app; a package's bank approval stays on hicoach.app.
+    for (final (code, message, url, button) in [
+      ('card_needed', 'Add a card before you buy.', _cardUrl, 'Your card'),
       (
         'payment_owed',
         "A lesson you've had isn't paid for yet. Pay for it on Your card "
             'before you buy a package.',
         _cardUrl,
+        'Your card',
       ),
       (
         'card_needs_approval',
         'Your bank wants to approve this payment with you.',
         'https://hicoach.app/p/K7QM4-XP2RD?approve=1&auto_renew=1',
+        openOnTheWebsite,
       ),
     ]) {
-      testPhone('$code says the sentence, with a button to hicoach.app', (
-        t,
-      ) async {
+      testPhone('$code says the sentence, with a button to fix it', (t) async {
         final sharing = FakeSharing();
         final app = await _open(
           t,
@@ -270,8 +276,13 @@ void main() {
         // Still open, to pay again once it is fixed there.
         expect(_pay, findsOneWidget);
         expect(app.requestsTo('GET', _path), hasLength(1));
-        await _tap(t, find.widgetWithText(FilledButton, openOnTheWebsite));
-        expect(sharing.opened, [Uri.parse(url)]);
+        await _tap(t, find.widgetWithText(FilledButton, button));
+        if (button == openOnTheWebsite) {
+          expect(sharing.opened, [Uri.parse(url)]);
+        } else {
+          expect(_at(app), Routes.studentCard);
+          expect(sharing.opened, isEmpty);
+        }
       });
     }
 
@@ -378,7 +389,7 @@ void main() {
   });
 
   group('blocked', () {
-    testPhone('a card to add: the line, and its button opens hicoach.app', (
+    testPhone('a card to add: the line, and its button opens "Your card"', (
       t,
     ) async {
       final sharing = FakeSharing();
@@ -404,7 +415,8 @@ void main() {
       expect(_pay, findsNothing);
       expect(_box, findsNothing);
       await _tap(t, find.widgetWithText(FilledButton, 'Add a card to buy'));
-      expect(sharing.opened, [Uri.parse(_cardUrl)]);
+      expect(_at(app), Routes.studentCard);
+      expect(sharing.opened, isEmpty);
       expect(app.requestsTo('POST', _buyPath), isEmpty);
     });
 

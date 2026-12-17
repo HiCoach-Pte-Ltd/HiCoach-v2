@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/router.dart';
+import '../../app/web_links.dart' show cardScreenFor;
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
@@ -19,9 +21,32 @@ import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 // opens the app's approval screen).
 const answerOnTheWebsite = 'Answer on hicoach.app for now.';
 
-/// The button under a refusal that hicoach.app fixes (a card, the bank's
+/// The button under a refusal that hicoach.app fixes (a package's bank
 /// approval), whose answer names no button.
 const openOnTheWebsite = 'Open hicoach.app';
+
+/// The button under a refusal whose page (`web_url`) is the card or a
+/// payment's approval, which the app shows itself (piece A5); else
+/// [openOnTheWebsite].
+String fixButtonFor(String url) =>
+    switch (cardScreenFor(Uri.tryParse(url) ?? Uri())) {
+      Routes.studentCard => 'Your card',
+      _? => 'Approve the payment',
+      null => openOnTheWebsite,
+    };
+
+/// Opens the page a refusal names (`web_url`): the app's own "Your card" or
+/// "Approve your payment" (web_links.dart's [cardScreenFor]), finishing when
+/// it closes, or else hicoach.app. The caller then reads its page again.
+Future<void> openFix(GoRouter router, Sharing sharing, String url) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return;
+  if (cardScreenFor(uri) case final route?) {
+    await router.push(route);
+  } else {
+    await sharing.open(uri);
+  }
+}
 
 /// A change found the lesson gone (`404`): says so in the API's [message] and
 /// goes back to Lessons, which no longer lists it. From a sheet, the sheet

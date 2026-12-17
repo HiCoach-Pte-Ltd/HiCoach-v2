@@ -170,10 +170,11 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                    "when Daniel accepts." ], body["alerts"]
     assert_equal({ "label" => "Approve the payment", "api_path" => path(lesson) }, body["approve"])
 
-    # Chloe's father sees her lesson, but the payment is Lisa's: no alert and no button.
+    # Chloe's father sees her lesson, but the payment is Lisa's: the line says Lisa approves it, and no button.
     get "/api/v1/student/lessons/#{lesson.id}", headers: tom_headers
     assert_response :ok
-    assert_equal [ [], nil ], body.values_at("alerts", "approve")
+    assert_equal [ [ "Lisa's bank wants Lisa to approve the payment for this lesson. Ask Lisa to approve it now, so the " \
+                     "lesson can go ahead when Daniel accepts." ], nil ], body.values_at("alerts", "approve")
   end
 
   test "starting twice asks for the price once, and finishing twice holds it once" do

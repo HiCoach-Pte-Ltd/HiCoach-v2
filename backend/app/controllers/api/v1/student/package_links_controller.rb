@@ -5,7 +5,8 @@ module Api
       # card, the same service and sentences as hicoach.app's /p/CODE (Web::PackageLinksController). Only a login the
       # link is for may read it, as on hicoach.app: anyone else, the coach and a second parent of the child it was sent
       # for get "not found" (hicoach.app shows them "This link is for another account" and nothing of the package).
-      # Adding a card, paying what is owed and the bank's approval stay on hicoach.app: those refusals carry web_url.
+      # Adding a card, paying what is owed and the bank's approval carry web_url: the card page opens as the app's
+      # "Your card" (piece A5); a package's bank approval stays on hicoach.app.
       class PackageLinksController < StudentController
         # Each try opens a payment with Airwallex, so it is limited as tightly as hicoach.app's.
         rate_limit to: ::Web::PackageLinksController::TRIES_A_MINUTE, within: 1.minute, by: -> { current_user.id }, name: "package",
@@ -53,8 +54,8 @@ module Api
 
         def auto_renew? = ActiveModel::Type::Boolean.new.cast(params.fetch(:auto_renew, true)) != false
 
-        # The service's own sentence. A card to add or a lesson to pay for first is on hicoach.app's card page, and the
-        # bank's approval on the link's page there with its form open, until the app has them; each comes back to the link.
+        # The service's own sentence. A card to add or a lesson to pay for first carries hicoach.app's card page (the
+        # app's "Your card"), and the bank's approval the link's page there with its form open; each comes back to the link.
         def refused(error)
           code = CODES.fetch(error.code, error.code)
           web_url = case code

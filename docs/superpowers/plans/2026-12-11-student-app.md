@@ -588,3 +588,9 @@ goes back to Joshua, with the website's page as the way out.
   build never calls the package and shows `browser_line` linking to hicoach.app. Android's activity is now a
   `FlutterFragmentActivity`, as the package needs. Widget tests only (`student_card_test.dart`); not tried on a
   phone: the card trial is Joshua's, on the Codemagic test build.
+- 17 Dec 2026: A5 is built in the app. Every button that fixed a card, a lesson owed or the bank's approval on
+  hicoach.app now opens the app's own screen: `openFix` (`student_page.dart`) opens "Your card" or "Approve your
+  payment" for the API's `web_url` when it is the card page or a lesson's or class place's approval page
+  (`cardScreenFor`, `web_links.dart`), and reads the page again on the way back; anything else (a package's bank
+  approval, a month of classes) still opens hicoach.app. A lesson's `approve` button and the booking's approval
+  screen are left out for Tom when the hold is Lisa's: he sees the line only.

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
@@ -34,13 +35,16 @@ class StudentPackagesScreen extends ConsumerStatefulWidget {
 class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
   bool _sending = false;
 
-  /// The refusal, the package it was for, and the hicoach.app page that fixes
-  /// it when there is one.
+  /// The refusal, the package it was for, and the page that fixes it when
+  /// there is one.
   ({String id, String message, String? webUrl})? _refusal;
 
-  void _open(String url) {
-    final uri = Uri.tryParse(url);
-    if (uri != null) ref.read(sharingProvider).open(uri);
+  /// The card in the app, then the packages read again; anything else on
+  /// hicoach.app.
+  Future<void> _open(String url) async {
+    setState(() => _refusal = null);
+    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    if (mounted) ref.invalidate(studentPackagesProvider);
   }
 
   Future<void> _switch(PackageEntry package) async {
@@ -101,7 +105,7 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
           if (refusal.webUrl case final url?)
             FilledButton(
               onPressed: () => _open(url),
-              child: const Text(openOnTheWebsite),
+              child: Text(fixButtonFor(url)),
             ),
         ],
       );
@@ -236,8 +240,8 @@ class _CoachPackages extends StatelessWidget {
     );
   }
 
-  /// Turn off, Turn on, or "Add a card to turn it on" opening hicoach.app's
-  /// card page (off while payments are off there and it has none).
+  /// Turn off, Turn on, or "Add a card to turn it on" opening "Your card"
+  /// (off while payments are off and it has none).
   Widget _button(PackageEntry package) {
     // Read with its package, as a coach can have several.
     final label = Text(

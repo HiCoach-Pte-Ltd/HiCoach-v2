@@ -514,11 +514,10 @@ void main() {
       expect(find.text('7:00 am'), findsNothing);
     });
 
-    testPhone('no card yet: the button opens hicoach.app\'s card page', (
-      t,
-    ) async {
+    testPhone('no card yet: the button opens "Your card" in the app, and the '
+        'screen is read again on the way back', (t) async {
       final sharing = _FakeSharing();
-      await _book(
+      final app = await _book(
         t,
         _app(
           sharing: sharing,
@@ -534,7 +533,14 @@ void main() {
       );
       expect(find.text('Add a card before you book.'), findsOneWidget);
       await _tap(t, find.widgetWithText(FilledButton, 'Add a card to book'));
-      expect(sharing.opened, [Uri.parse(_cardUrl)]);
+      final router = app.container.read(routerProvider);
+      expect(router.state.uri.path, Routes.studentCard);
+      expect(sharing.opened, isEmpty);
+      final reads = app.adapter.requests.where((r) => r.path == _booking);
+      expect(reads, hasLength(1));
+      router.pop();
+      await t.pumpAndSettle();
+      expect(reads, hasLength(2));
     });
 
     testPhone('loading, then failed with a way to try again', (t) async {

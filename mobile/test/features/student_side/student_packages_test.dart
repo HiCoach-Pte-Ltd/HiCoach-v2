@@ -289,7 +289,7 @@ void main() {
     );
   });
 
-  testPhone('without a card, the button opens hicoach.app\'s card page', (
+  testPhone('without a card, the button opens "Your card" in the app', (
     t,
   ) async {
     final sharing = FakeSharing();
@@ -298,14 +298,15 @@ void main() {
       _app(screen: () => _noCard, sharing: sharing),
     );
     await _tap(t, _button('Add a card to turn it on'));
-    expect(sharing.opened, [Uri.parse(_cardPage)]);
+    expect(_router(app).state.uri.path, Routes.studentCard);
+    expect(sharing.opened, isEmpty);
     expect(app.requestsTo('POST', _on), isEmpty);
   });
 
-  testPhone('a card needed meanwhile is refused under the package, with Open '
-      'hicoach.app', (t) async {
+  testPhone('a card needed meanwhile is refused under the package, with '
+      '"Your card"', (t) async {
     final sharing = FakeSharing();
-    await _onPackages(
+    final app = await _onPackages(
       t,
       _app(
         screen: () => _isOff,
@@ -329,8 +330,9 @@ void main() {
       ),
       findsOneWidget,
     );
-    await _tap(t, _button('Open hicoach.app'));
-    expect(sharing.opened, [Uri.parse(_cardPage)]);
+    await _tap(t, _button('Your card'));
+    expect(_router(app).state.uri.path, Routes.studentCard);
+    expect(sharing.opened, isEmpty);
   });
 
   testPhone('a package that can\'t renew any more is read again, with the '

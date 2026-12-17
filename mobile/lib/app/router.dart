@@ -203,6 +203,10 @@ abstract final class Routes {
   static String studentLessonPayment(String lessonId) =>
       '/my/payments/lessons/$lessonId';
 
+  /// "Approve your payment" for a class place (push).
+  static String studentClassPlacePayment(String placeId) =>
+      '/my/payments/class_places/$placeId';
+
   /// The list of notices, from the bell on Home (push), on each side.
   static const notices = '/notifications';
   static const studentNotices = '/my/notifications';

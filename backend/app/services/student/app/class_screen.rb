@@ -55,7 +55,8 @@ module Student
 
       def details? = @page.details?
 
-      # A payment for a place the bank wants approved, on hicoach.app's page for it (until the app has the card).
+      # A payment for a place the bank wants approved: hicoach.app's page for it, which the app opens as its own
+      # approval screen (piece A5).
       def approvals
         return [] unless Payments.on?
 
