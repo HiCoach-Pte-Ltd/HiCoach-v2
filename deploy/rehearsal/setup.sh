@@ -1370,12 +1370,18 @@ SELECT status, (deleted_at IS NOT NULL) AS soft_deleted, count(*),
 FROM lesson_packages GROUP BY 1, 2;
 
 -- 8.32 Payment records by type and status, with totals in cents
-SELECT transaction_type, status, currency, count(*), sum(amount) AS cents,
-       count(*) FILTER (WHERE payment_intent_id IS NULL) AS no_intent,
-       count(*) FILTER (WHERE charge_id IS NULL) AS no_charge_id,
-       count(*) FILTER (WHERE stripe_transfer_id IS NOT NULL) AS has_transfer_id,
-       min(created_at)::date AS first, max(created_at)::date AS last
-FROM payment_transactions GROUP BY 1, 2, 3 ORDER BY 1, 2;
+--      The first rehearsal (17 Dec 2026) found a column here that v1 does not have, so the less
+--      certain columns are read by name through to_jsonb, which gives NULL for a missing one, and
+--      the second query lists the columns the table really has.
+SELECT p.transaction_type, p.status, to_jsonb(p)->>'currency' AS currency, count(*),
+       sum(p.amount) AS cents,
+       count(*) FILTER (WHERE p.payment_intent_id IS NULL) AS no_intent,
+       count(*) FILTER (WHERE to_jsonb(p)->>'charge_id' IS NULL) AS no_charge_id,
+       count(*) FILTER (WHERE to_jsonb(p)->>'stripe_transfer_id' IS NOT NULL) AS has_transfer_id,
+       min(p.created_at)::date AS first, max(p.created_at)::date AS last
+FROM payment_transactions p GROUP BY 1, 2, 3 ORDER BY 1, 2;
+SELECT string_agg(column_name, ' ' ORDER BY ordinal_position) AS columns
+FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'payment_transactions';
 
 -- 8.33 Money still owed to coaches, and charges with no transfer or refund yet
 SELECT count(*) AS pending_transfers, sum(amount) AS cents
