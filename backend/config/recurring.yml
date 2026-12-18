@@ -82,6 +82,10 @@ development:
     class: CalendarBusyJob
     queue: default
     schedule: "7-59/15 * * * *"
+  day_hours:
+    class: DayHoursJob
+    queue: default
+    schedule: "34 3 * * * Asia/Singapore"
   clear_email_codes:
     command: "EmailCodes.sweep"
     schedule: "29 3 * * * Asia/Singapore"
@@ -158,6 +162,10 @@ production:
     class: CalendarBusyJob
     queue: default
     schedule: "7-59/15 * * * *"
+  day_hours:
+    class: DayHoursJob
+    queue: default
+    schedule: "34 3 * * * Asia/Singapore"
   clear_email_codes:
     command: "EmailCodes.sweep"
     schedule: "29 3 * * * Asia/Singapore"
