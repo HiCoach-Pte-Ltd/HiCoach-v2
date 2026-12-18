@@ -1,8 +1,8 @@
 module Coach
   # How a coach's open hours were, or will be, used (decided 10 Dec 2026): lessons and group classes,
-  # travel and free. Open hours are the weekly hours as they are set now, without the coach's holidays
-  # and the times they are busy in Google Calendar; a lesson given in such a time still counts as open
-  # and taken. Lessons outside the weekly hours count for none of it.
+  # travel and free. Open hours are the weekly hours (for a day that is over, as they were on the day:
+  # see below), without the coach's holidays and the times they are busy in Google Calendar; a lesson
+  # given in such a time still counts as open and taken. Lessons outside the weekly hours count for none of it.
   #
   # Travel is what students can't book around each lesson: the coach's own travel time before and
   # after it (CoachProfile#travel_minutes). Between lessons the coach put back to back there is none.
