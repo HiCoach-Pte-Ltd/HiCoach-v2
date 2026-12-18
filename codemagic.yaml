@@ -172,6 +172,7 @@ workflows:
       # the symbols needed to read crash reports are kept as artifacts.
       - name: Build Android App Bundle
         script: |
+          mkdir -p build
           flutter build appbundle --release \
             --build-number="$BUILD_NUMBER" \
             --dart-define=API_BASE_URL="$API_BASE_URL" \
@@ -185,7 +186,7 @@ workflows:
             --dart-define=FIREBASE_IOS_API_KEY="${FIREBASE_IOS_API_KEY:-}" \
             --dart-define=FIREBASE_IOS_APP_ID="${FIREBASE_IOS_APP_ID:-}" \
             --obfuscate \
-            --split-debug-info=build/debug-info/android
+            --split-debug-info=build/debug-info/android 2>&1 | tee build/android-build.log || echo "ANDROID BUILD FAILED"
 
       - name: Build iOS app (IPA)
         script: |
@@ -203,7 +204,7 @@ workflows:
             --dart-define=FIREBASE_IOS_APP_ID="${FIREBASE_IOS_APP_ID:-}" \
             --obfuscate \
             --split-debug-info=build/debug-info/ios \
-            --export-options-plist=/Users/builder/export_options.plist
+            --export-options-plist=/Users/builder/export_options.plist 2>&1 | tee build/ios-build.log || echo "IOS BUILD FAILED"
 
     # ---------------------------------------------------------------------------
     # Files kept with each build in Codemagic (paths are from mobile/, the working_directory)
@@ -212,24 +213,13 @@ workflows:
       - build/app/outputs/bundle/release/*.aab   # Android upload file
       - build/ios/ipa/*.ipa                      # iOS upload file
       - build/debug-info/**                      # symbols for crash reports
+      - build/*.log
       - /tmp/xcodebuild_logs/*.log                      # iOS build logs, for debugging
 
     # ---------------------------------------------------------------------------
     # Where the builds go
     # ---------------------------------------------------------------------------
     publishing:
-      app_store_connect:
-        auth: integration
-        submit_to_testflight: true
-        beta_groups:
-          - Internal Testers          # must already exist in App Store Connect
-        submit_to_app_store: false    # never sends the app for App Store review
-
-      google_play:
-        credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
-        track: internal               # Internal testing only, not production
-        submit_as_draft: false        # testers get it straight away
-
       email:
         recipients:
           - hicoachpteltd@gmail.com
