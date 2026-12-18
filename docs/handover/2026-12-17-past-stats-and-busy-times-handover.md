@@ -14,13 +14,13 @@ dashboard", and under "Decisions made for Joshua" in `docs/roadmap.md`.
 - `coach_day_hours`: one row per coach per Singapore day that is over. It holds 24 numbers for each of lessons,
   travel, free and busy, in seconds for each hour from midnight. Busy is open time that the coach's calendar made
   unavailable and that had no lesson in it. Only these totals are kept, never the busy times or titles.
-- `Coach::DayHours` and `DayHoursJob`, every night at 00:13 Singapore time (`config/recurring.yml`, both
-  environments). For each coach it saves every day from their first lesson to yesterday that has no row yet.
+- `Coach::DayHours` and `DayHoursJob`, every night at 3:34 am Singapore time (`config/recurring.yml`, both
+  environments), late enough that a lesson running past midnight has ended. For each coach it saves every day from their first lesson to yesterday that has no row yet.
   It then deletes every `CalendarBusyBlock` that ended more than a day ago, for coaches and students alike. A
   coach whose days failed to save keeps their busy times until a night they are saved (the failure goes to the
   error report).
 - `Coach::OpenHours` reads a saved day from its row and works out a day with no row from what is set now (today,
-  and yesterday until 00:13). So the Stats page's open hours, its average month, its busy-hours grid and the
+  and yesterday until 3:34 am). So the Stats page's open hours, its average month, its busy-hours grid and the
   Earnings page's "of open hours taken" all read saved days. What the app receives is unchanged.
 
 ## What to know
