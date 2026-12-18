@@ -101,6 +101,21 @@ String? appScreenFor(Uri link) {
   };
 }
 
+/// The app's own screen for hicoach.app's card page or a payment's approval
+/// page, which the API's refusals name (`web_url`): "Your card", or
+/// "Approve your payment" for a lesson or a class place (piece A5). Null for
+/// any other address, which the browser opens. Only the path is read: the
+/// address is the API's own.
+String? cardScreenFor(Uri page) =>
+    switch (page.pathSegments.where((part) => part.isNotEmpty).toList()) {
+      ['account', 'card'] => Routes.studentCard,
+      ['account', 'pay', final id] when _id.hasMatch(id) =>
+        Routes.studentLessonPayment(id),
+      ['account', 'pay', 'class', final id] when _id.hasMatch(id) =>
+        Routes.studentClassPlacePayment(id),
+      _ => null,
+    };
+
 /// Find a coach with hicoach.app/explore's filters, the sport, the tags
 /// (`tags=a&tags=b`) and the area; its page number is left behind.
 String _findCoach(Uri link) {

@@ -52,14 +52,14 @@ class _StudentPackageLinkScreenState
   AsyncNotifierProvider<PackageLinkController, PackageLinkPage> get _provider =>
       packageLinkProvider(widget.code);
 
-  void _open(String url) {
-    final uri = Uri.tryParse(url);
-    if (uri != null) ref.read(sharingProvider).open(uri);
+  /// The card or the bank's approval in the app, then the page read again;
+  /// anything else on hicoach.app.
+  Future<void> _open(String url) async {
+    setState(() => _refusal = null);
+    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    if (mounted) ref.invalidate(_provider);
   }
 
-  // shortcut: the page isn't read again on coming back from hicoach.app
-  // (pulling down reads it), until the card and the bank's approval are in
-  // the app (piece A5).
   Future<void> _buy(String apiPath, bool autoRenew) async {
     if (_sending) return;
     setState(() {
@@ -137,7 +137,7 @@ class _StudentPackageLinkScreenState
                 if (refusal.webUrl case final url?)
                   FilledButton(
                     onPressed: () => _open(url),
-                    child: const Text(openOnTheWebsite),
+                    child: Text(fixButtonFor(url)),
                   ),
               ],
               _Coach(name: page.coachName, photoUrl: page.coachPhotoUrl),

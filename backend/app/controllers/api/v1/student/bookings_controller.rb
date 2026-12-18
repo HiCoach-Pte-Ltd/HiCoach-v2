@@ -78,7 +78,7 @@ module Api
 
         def rate_count = action_name.presence_in(%w[custom details])
 
-        # A card is needed first, or a lesson is unpaid: web_url opens hicoach.app's card page until the app has one.
+        # A card is needed first, or a lesson is unpaid: web_url is hicoach.app's card page; the app opens "Your card".
         def refused(error)
           web_url = (::Student::App::Booking.card_url(@coach) if %w[card_needed payment_owed].include?(error.code))
           render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status

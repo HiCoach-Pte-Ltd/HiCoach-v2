@@ -192,6 +192,35 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     assert_equal 1, group_class.reload.joined
   end
 
+  test "joining with two places whose holds the bank approves: approving the first names the next, and the second joins both" do
+    group_class = make_class
+    join_chloe(group_class)
+    give_card(lisa)
+    headers = auth(:lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      send_join(group_class, { myself: true, child_names: [ "Ethan" ], child_birth_years: [ "2016" ] }, headers: headers)
+      assert_response :conflict
+      first, second = group_class.places.paying.order(:created_at, :id).map { "/api/v1/student/payments/class_places/#{_1.id}" }
+      assert_equal "https://hicoach.app#{first.sub('/api/v1/student/payments/class_places', '/account/pay/class')}",
+                   error["web_url"].split("?").first
+
+      approve = lambda do |at|
+        post "#{at}/setup", headers: headers
+        intent = body.dig("session", "intent_id")
+        fake.approve(intent)
+        # Sent twice, it answers the same.
+        2.times.map { post(at, params: { intent_id: intent }, headers: headers, as: :json) && [ response.status, body ] }.uniq.sole
+      end
+      # The first is held, and nobody has joined yet: the app goes on to the second's approval.
+      assert_equal [ 200, { "done" => true, "next" => { "api_path" => second } } ], approve.call(first)
+      assert_equal 1, group_class.reload.joined
+      assert_equal [ 200, { "done" => true } ], approve.call(second)
+      assert_equal 3, group_class.reload.joined
+      assert_equal [ 6000, 6000 ], fake.held.map(&:last)
+    end
+  end
+
   test "other refusals are the service's own sentence, and change nothing" do
     group_class = make_class(capacity: 2)
     join_chloe(group_class)

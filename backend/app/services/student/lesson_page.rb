@@ -14,6 +14,9 @@ module Student
     # for screen readers. The buttons together are "Change this lesson".
     MESSAGE_LABEL = "Message".freeze
     ACTIONS_LABEL = "Change this lesson".freeze
+    # The button under a payment alert: approving with the bank, or fixing a hold lost close to the lesson.
+    APPROVE_LABEL = "Approve the payment".freeze
+    FIX_LABEL = "Fix the payment".freeze
     # What the home says once a booking or weekly request is taken back.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
 

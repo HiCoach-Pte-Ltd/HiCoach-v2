@@ -15,6 +15,7 @@
       "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
     },
     "alerts": [],
+    "approve": null,
     "lines": [
       "You reported that weather stopped play at 11:20 am. Daniel can agree or say no until 1:00 pm. If Daniel doesn't answer by then, the report is accepted."
     ],

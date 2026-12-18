@@ -130,6 +130,25 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a place whose hold waits for Lisa's bank: her class has the line and the page to approve it, and Tom's has neither" do
+    group_class = make_class
+    join(group_class)
+    place = group_class.places.sole
+    CardPayment.create!(group_class_place: place, payer: lisa, payment_card: give_card(lisa), amount_cents: 6000, status: "needs_action",
+                        intent_id: "int_waiting")
+    tom = tom_headers
+    with_payments do
+      get path(group_class), headers: auth(:lisa)
+      assert_equal [ { "line" => "Your bank wants to approve the payment for Chloe's place. Approve it by Tue 15 Dec, 8:00 am, or the " \
+                                 "place is given up.",
+                       "button" => "Approve the payment", "web_url" => "https://hicoach.app/account/pay/class/#{place.id}" } ], body["approvals"]
+
+      # Chloe's father sees her place, but the payment is Lisa's: nothing for him to approve.
+      get path(group_class), headers: tom
+      assert_equal [ "joined", [] ], body.values_at("state", "approvals")
+    end
+  end
+
   test "leaving in time lets the hold go; sent twice, it answers the same and tells Daniel once" do
     give_card(lisa)
     group_class = make_class

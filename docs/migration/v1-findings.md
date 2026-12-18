@@ -54,15 +54,15 @@ None of these can be read from code. Each needs the live database (or Stripe, wh
 
 | Number | Status | What the code tells us instead |
 |---|---|---|
-| Users, coaches, students | needs the live database (queries 8.1 to 8.7) | A user can have both a coach and a student profile; duplicates are possible because the database does not forbid them |
-| Live weekly lessons | needs the live database (8.10 to 8.18, 8.54, 8.57, 8.58) | "Live" means status `processing` and not soft-deleted. Some of these are probably stuck (see risk 1) |
-| Upcoming lessons at cutover | needs the live database (8.20) | A weekly lesson has at most its next week booked, so the count is smaller than in v2 |
-| Credit hours students still hold | needs the live database (8.27 to 8.30) | One balance per student per coach, in hours, with one expiry date |
-| Saved cards, and how many are usable | needs the live database (8.36 to 8.38); cards issued outside Singapore need Stripe | v1 does not store the card's country |
-| Money still owed to coaches | needs the live database (8.33) and Stripe | v1 does not keep Stripe's ID for transfers or refunds |
-| Students charged and not refunded | needs the live database (8.21, 8.56), then Stripe | A code fault makes this likely (see risk 5) |
-| Size of the files to copy | needs the live database (8.45) | Only original files are listed there; resized copies in the bucket are not |
-| The live platform fee | needs the live database (8.50, 8.51) | Default in code is 10%; the spec says 7% |
+| Users, coaches, students | 948 users, 58 coaches, 716 students (8.2 to 8.7, 18 Dec 2026) | A user can have both a coach and a student profile; duplicates are possible because the database does not forbid them |
+| Live weekly lessons | 10, of which 3 have no week booked in 3 weeks (18 Dec 2026) | "Live" means status `processing` and not soft-deleted. Some of these are probably stuck (see risk 1) |
+| Upcoming lessons at cutover | 10 on 18 Dec 2026: 1 by card, 9 on credit | A weekly lesson has at most its next week booked, so the count is smaller than in v2 |
+| Credit hours students still hold | 176.5 hours in 29 live wallets (18 Dec 2026) | One balance per student per coach, in hours, with one expiry date |
+| Saved cards, and how many are usable | 57 cards, 51 users (18 Dec 2026); cards issued outside Singapore need Stripe | v1 does not store the card's country |
+| Money still owed to coaches | 1 transfer, $110.40 (18 Dec 2026); check in Stripe | v1 does not keep Stripe's ID for transfers or refunds |
+| Students charged and not refunded | none flagged (18 Dec 2026); check in Stripe | A code fault makes this likely (see risk 5) |
+| Size of the files to copy | 1,043 files, 165 MB (18 Dec 2026) | Only original files are listed there; resized copies in the bucket are not |
+| The live platform fee | 8% (18 Dec 2026) | Default in code is 10%. v1 has charged 8% since Jan 2026 (8.51). v2 replaces it with 3.6% + S$1 (3.6% + S$0.50 + S$0.50 an hour on a package; docs/requirements.md, Fees and payments, Decided 11 Dec 2026) |
 
 ### Biggest risks for the move
 
@@ -912,7 +912,8 @@ or a schedule word.
 The first rehearsal copy was loaded on Google Cloud on 12 Dec 2026 from one of v1's own snapshots.
 The loading script printed these counts and nothing else: 52 tables, 47,157 rows in all. The 52 are the
 50 tables of v1's schema plus Rails's own two (`schema_migrations`, with 79 rows for the 79 migrations,
-and `ar_internal_metadata`). None of the queries below has been run on the copy yet.
+and `ar_internal_metadata`). The queries below were run on the second copy on 18 Dec 2026; what they
+found is under "What the counts found" at the end of this section.
 
 | Table | Rows |
 |---|---|
@@ -987,6 +988,9 @@ every deploy, so restoring one is the safest route. Set `SET statement_timeout =
 query that turns out heavy stops by itself. Run one at a time and look at each result before the
 next. The queries marked "scans ... once" read a whole table and are the ones to leave for a quiet
 hour. Before sharing results, check that nothing but counts, dates and the grouped values came back.
+
+On the rehearsal copy they are run by `bash rehearsal.sh counts` (`docs/deploy/rehearsal.md`, "The counts
+Claude asks for"). `deploy/rehearsal/setup.sh` holds a copy of the block below: change both together.
 
 ```sql
 -- 8.1 Size of every table without scanning (planner estimates) and its disk size
@@ -1219,12 +1223,18 @@ SELECT status, (deleted_at IS NOT NULL) AS soft_deleted, count(*),
 FROM lesson_packages GROUP BY 1, 2;
 
 -- 8.32 Payment records by type and status, with totals in cents
-SELECT transaction_type, status, currency, count(*), sum(amount) AS cents,
-       count(*) FILTER (WHERE payment_intent_id IS NULL) AS no_intent,
-       count(*) FILTER (WHERE charge_id IS NULL) AS no_charge_id,
-       count(*) FILTER (WHERE stripe_transfer_id IS NOT NULL) AS has_transfer_id,
-       min(created_at)::date AS first, max(created_at)::date AS last
-FROM payment_transactions GROUP BY 1, 2, 3 ORDER BY 1, 2;
+--      The first rehearsal (17 Dec 2026) found a column here that v1 does not have, so the less
+--      certain columns are read by name through to_jsonb, which gives NULL for a missing one, and
+--      the second query lists the columns the table really has.
+SELECT p.transaction_type, p.status, to_jsonb(p)->>'currency' AS currency, count(*),
+       sum(p.amount) AS cents,
+       count(*) FILTER (WHERE p.payment_intent_id IS NULL) AS no_intent,
+       count(*) FILTER (WHERE to_jsonb(p)->>'charge_id' IS NULL) AS no_charge_id,
+       count(*) FILTER (WHERE to_jsonb(p)->>'stripe_transfer_id' IS NOT NULL) AS has_transfer_id,
+       min(p.created_at)::date AS first, max(p.created_at)::date AS last
+FROM payment_transactions p GROUP BY 1, 2, 3 ORDER BY 1, 2;
+SELECT string_agg(column_name, ' ' ORDER BY ordinal_position) AS columns
+FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'payment_transactions';
 
 -- 8.33 Money still owed to coaches, and charges with no transfer or refund yet
 SELECT count(*) AS pending_transfers, sum(amount) AS cents
@@ -1415,6 +1425,44 @@ Not answerable from the database at all:
 - the bucket's real size including leftover resized images;
 - which mail provider is used.
 
+### What the counts found (18 Dec 2026)
+
+Run by Joshua with `bash rehearsal.sh counts` on the second rehearsal copy (v1's snapshot of 17 Dec
+2026, 52 tables, 46,420 rows), at 02:17 Singapore time on 18 Dec 2026. 56 of the 57 queries answered.
+8.32 failed on a column v1 does not have; it has since been rewritten so a missing column cannot stop
+it, and it also lists the table's columns. The full output is kept in Joshua's Cloud Shell, in
+`v1-counts-2026-12-18-0217.txt`. The numbers the move depends on:
+
+| What | Count | Query |
+|---|---|---|
+| Users; deleted; never confirmed | 948; 84; 91 | 8.2 |
+| Coaches; deleted; hidden | 58; 28; 34 | 8.6 |
+| Students; under 18 | 716; 120 | 8.7 |
+| Emails or sign-in IDs v2's unique indexes would reject | 0 | 8.4 |
+| Live weekly lessons (8 student and coach pairs have one, 1 pair has two) | 10 | 8.10, 8.16 |
+| Live weekly lessons v1 has stopped booking | 0 | 8.57 |
+| Live weekly lessons over 3 weeks old with no week booked in the last 3 | 3 | 8.58 |
+| Open lessons now: card; credit | 1; 9 | 8.20 |
+| Unpaid checkouts older than a day (bookings stuck in `booked`) | 35 | 8.21 |
+| Lessons flagged "waiting for refund" (money fault 3) | 0 | 8.21, 8.56 |
+| Late cancellations charged in full | 2 | 8.21 |
+| Wallets; live; live hours in all | 30; 29; 176.5 | 8.27 |
+| Credit hours already taken by open credit lessons | 9 | 8.30 |
+| Transfers to coaches still pending | 1, $110.40 | 8.33 |
+| Charges with no transfer or refund after them | 0 | 8.33 |
+| Open Stripe holds | 0 | 8.35 |
+| Saved cards; users with a card | 57; 51 | 8.36 |
+| Coaches with a Stripe account; with payouts switched on | 13; 0 | 8.37 |
+| Coaches with open or weekly lessons but no working Stripe account | 1 | 8.39 |
+| Hot slots and promo codes | none | 8.47 |
+| Status values the code does not know | none | 8.53 |
+| Files in the bucket | 1,043, 165 MB | 8.45 |
+| Platform settings: fee, late-cancel hours, payout rhythm | 8%, 24, daily | 8.50 |
+| Students paying by card who also hold credit with the same coach | 0 | 8.59 |
+
+The two queries kept in the private notes (8.23 and 8.55, money fault 4) are not part of the helper and
+were not run.
+
 ---
 
 ## 9. Questions for Joshua, and the answers so far
@@ -1425,9 +1473,9 @@ has an answer line under it:
 - "Decided (Joshua, 12 Dec 2026)" is Joshua's own answer, in his words.
 - "Recommended: Claude's choice, 12 Dec 2026" means Claude took the recommendation so the import can be
   built. It stands until Joshua changes it.
-- "Left for Joshua" marks 9.16 to 9.19. They are about real money and real people at the move, and they
-  need counts from the rehearsal copy first. They are asked together, as one message, once the counts
-  are in.
+- 9.16 to 9.19 were about real money and real people at the move, so they waited for the counts from
+  the rehearsal copy. Joshua answered them together on 18 Dec 2026, with the counts in front of him:
+  "Decided (Joshua, 18 Dec 2026)".
 
 Joshua also said on 12 Dec 2026: "V1 shouldn't be touched. I don't care about V1. All edits and
 improvements will be done on v2". So no answer below asks for a change to v1's code or its live system.
@@ -1560,24 +1608,38 @@ Recommendation: count them now (8.21, 8.56, and the two queries in the private n
 charged case in Stripe and refund
 before cutover. For the free credit, let it stand: taking credit back from students at the move would
 cost more goodwill than it saves.
-Left for Joshua, with the counts from the rehearsal copy.
+Counts (18 Dec 2026): no lesson is flagged "waiting for refund" (8.21, 8.56), so money fault 3
+has not happened in v1's data so far. 2 late cancellations were charged in full, which is v1's
+late-cancel rule working as meant. The free credit of money fault 4 is counted only by the private
+queries, which were not run.
+Decided (Joshua, 18 Dec 2026): as recommended. Any student found charged and not refunded is
+refunded before cutover; credit that was never paid for stands and is imported as it is.
 
 **9.17 Coaches owed money who never connected a Stripe account.** Their transfers stay pending and
 will not be paid by the last payout run.
 Recommendation: list them from 8.33 and 8.39 and pay them by bank transfer before the Stripe account is
 wound down.
-Left for Joshua, with the counts from the rehearsal copy.
+Counts (18 Dec 2026): 1 transfer is pending, $110.40 (8.33). 13 coaches have a Stripe account and
+none has payouts switched on (8.37); 1 coach with open or weekly lessons has no working account (8.39).
+Decided (Joshua, 18 Dec 2026): as recommended. The coach owed $110.40 is paid by bank transfer before
+the Stripe account is wound down.
 
 **9.18 Weekly lessons on the "check by hand" list** (section 4, step 2).
 Recommendation: once the counts are in, a person looks at each with the coach. If the list is long,
 the simplest fair rule is to cancel the stuck ones in v1 before cutover and tell both sides to book
 again in v2.
-Left for Joshua, with the counts from the rehearsal copy.
+Counts (18 Dec 2026): 10 live weekly lessons; 3 are over 3 weeks old with no week booked in the
+last 3 weeks (8.58), and none has been stopped by v1 (8.57).
+Decided (Joshua, 18 Dec 2026): not as recommended. The 3 weekly lessons with no week booked for over
+3 weeks move to v2 as they are, as live weekly lessons, like the other 7. The import does not cancel
+or flag them.
 
 **9.19 Hot-slot bookings and weather cancellations still open at cutover.**
 Recommendation: have none. Stop new hot slots three days before cutover and settle open weather
 requests by hand.
-Left for Joshua, with the counts from the rehearsal copy.
+Counts (18 Dec 2026): v1 has no hot slots (8.47). Weather cancellations are not counted on their own.
+Decided (Joshua, 18 Dec 2026): as recommended. New hot slots stop 3 days before cutover, and any open
+weather request is settled by hand.
 
 **9.20 Coaches with two videos.** v2 has one.
 Recommendation: carry the intro video.

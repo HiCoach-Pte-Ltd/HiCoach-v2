@@ -47,10 +47,12 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   AsyncNotifierProvider<GroupClassController, GroupClassPage> get _provider =>
       groupClassProvider(widget.id);
 
-  void _open(String url) {
+  /// The card or the bank's approval in the app, then the class read again;
+  /// anything else on hicoach.app.
+  Future<void> _open(String url) async {
     setState(() => _refusal = null);
-    final uri = Uri.tryParse(url);
-    if (uri != null) ref.read(sharingProvider).open(uri);
+    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    if (mounted) ref.invalidate(_provider);
   }
 
   /// Opens a sheet, and shows the refusal it gives back.
@@ -128,7 +130,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                 if (refusal.webUrl case final url?)
                   FilledButton(
                     onPressed: () => _open(url),
-                    child: const Text(openOnTheWebsite),
+                    child: Text(fixButtonFor(url)),
                   ),
               ],
               for (final line in page.lines)
@@ -218,9 +220,8 @@ void _answered(
   router.canPop() ? router.pop() : router.go(Routes.studentLessons);
 }
 
-/// The bank wants to approve a place's payment, which is done on hicoach.app
-/// until the app has the card (piece A5): amber, as anything that needs the
-/// person's answer.
+/// The bank wants to approve a place's payment, which its button opens in
+/// the app (piece A5): amber, as anything that needs the person's answer.
 class _ApprovalBox extends StatelessWidget {
   const _ApprovalBox({
     required this.line,
@@ -528,9 +529,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
         return leaveGoneLesson(context, e.message, fromSheet: true);
       }
       final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
-      // shortcut: the class isn't read again on coming back from
-      // hicoach.app (pulling down reads it), until the card and the bank's
-      // approval are in the app (piece A5).
+      // With a page to fix it, the class is read again on the way back.
       if (e is ApiError && e.status >= 400 && webUrl == null) {
         ref.invalidate(provider);
       }
@@ -545,10 +544,18 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
     }
   }
 
+  /// Closes the sheet, then opens the card in the app (or hicoach.app) and
+  /// reads the class again.
   void _open(String url) {
+    final router = GoRouter.of(context);
+    final sharing = ref.read(sharingProvider);
+    final container = ProviderScope.containerOf(context);
     Navigator.of(context).pop();
-    final uri = Uri.tryParse(url);
-    if (uri != null) ref.read(sharingProvider).open(uri);
+    openFix(
+      router,
+      sharing,
+      url,
+    ).then((_) => container.invalidate(groupClassProvider(widget.id)));
   }
 
   @override

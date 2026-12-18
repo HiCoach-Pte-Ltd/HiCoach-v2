@@ -20,6 +20,7 @@ class CoachSettings {
     required this.responseTime,
     this.customTimes = true,
     this.ratingLine,
+    this.confirmSameTimeAccept,
   });
 
   /// The coach's rating, "4.8 (12 reviews)" or "No reviews yet", under
@@ -29,6 +30,10 @@ class CoachSettings {
   /// Whether students can ask for a custom time on the booking page (spec,
   /// "A custom time, 11 Dec 2026"). On until the coach turns it off.
   final bool customTimes;
+
+  /// Whether Accept asks first when other students asked for the same time.
+  /// Null from a backend from before it existed: the row is then not shown.
+  final bool? confirmSameTimeAccept;
 
   /// "Usually replies within 1 hour": how fast the coach answers chat
   /// messages, as students see it. Null until the coach has replied 5 times.
@@ -150,6 +155,9 @@ class CoachSettings {
         final String line => line,
         _ => null,
       },
+      confirmSameTimeAccept: s.containsKey('confirm_same_time_accept')
+          ? jsonBool(s, 'confirm_same_time_accept')
+          : null,
     );
   }
 }
@@ -215,7 +223,12 @@ class SettingsLines {
     required this.rescheduleTimes,
     required this.surcharges,
     this.customTimes,
+    this.confirmSameTimeAccept,
   });
+
+  /// What Accept does when students ask for the same time; null when not
+  /// sent.
+  final String? confirmSameTimeAccept;
 
   final String cancellation;
   final String minimumNotice;
@@ -236,6 +249,10 @@ class SettingsLines {
     surcharges: jsonString(json, 'surcharges'),
     customTimes: json.containsKey('custom_times')
         ? jsonString(json, 'custom_times')
+        : null,
+    // Read only when sent, so an answer from before it existed loads.
+    confirmSameTimeAccept: json.containsKey('confirm_same_time_accept')
+        ? jsonOptString(json, 'confirm_same_time_accept')
         : null,
   );
 }

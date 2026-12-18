@@ -163,6 +163,19 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
       assert_equal "card_needs_approval", error["code"]
       assert_equal "https://hicoach.app/account/pay/#{lesson.id}?return_to=%2Fl%2F#{@link.display_code}", error["web_url"]
       assert_equal [ "waiting_for_student", [ "released" ] ], [ lesson.status, lesson.card_payments.pluck(:status) ]
+
+      # The app opens its own approval screen for that page; with the hold approved there, accepting again books it.
+      headers = auth(:lisa)
+      pay = "/api/v1/student/payments/lessons/#{lesson.id}"
+      post "#{pay}/setup", headers: headers
+      assert_response :ok
+      intent = response.parsed_body.dig("session", "intent_id")
+      fake.approve(intent)
+      post pay, params: { intent_id: intent }, headers: headers, as: :json
+      assert_equal({ "done" => true }, response.parsed_body)
+      post path("accept"), headers: headers
+      assert_response :ok
+      assert_equal [ "confirmed", [ intent ] ], [ lesson.reload.status, fake.held.map(&:first) ]
     end
   end
 

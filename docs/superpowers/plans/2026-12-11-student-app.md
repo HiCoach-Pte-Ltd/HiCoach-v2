@@ -578,3 +578,19 @@ goes back to Joshua, with the website's page as the way out.
   and the bought page, Home and "Your packages" read again. `blocked` and the three card refusals give the sentence
   and hicoach.app's page; other refusals the sentence; 404 "This package link isn't found."; 401 to sign-in. Tests:
   `student_package_link_test.dart`, `web_links_test.dart`.
+- 16 Dec 2026: A5's screens in the app, on the server merged in PR 426. "Your card" (`/my/account/card`, from
+  Account's new first row) shows the API's words: what is owed with "Pay S$80 now" and "Approve it with your
+  bank", the saved card or the line for none, and "Add a card" or "Use a different card", which opens Airwallex's
+  own card screen (`airwallex_payment_flutter` 0.4.0, `card_form.dart`) with the server's session and sends the
+  result back. "Approve your payment" (`/my/payments/lessons/:id`, `/class_places/:id`) opens the same card screen
+  for the bank and goes back, read again, on `{done: true}`. A lesson's payment alert has the API's new `approve`
+  button ("Approve the payment", "Fix the payment") in place of "Do this on hicoach.app for now.". The browser
+  build never calls the package and shows `browser_line` linking to hicoach.app. Android's activity is now a
+  `FlutterFragmentActivity`, as the package needs. Widget tests only (`student_card_test.dart`); not tried on a
+  phone: the card trial is Joshua's, on the Codemagic test build.
+- 17 Dec 2026: A5 is built in the app. Every button that fixed a card, a lesson owed or the bank's approval on
+  hicoach.app now opens the app's own screen: `openFix` (`student_page.dart`) opens "Your card" or "Approve your
+  payment" for the API's `web_url` when it is the card page or a lesson's or class place's approval page
+  (`cardScreenFor`, `web_links.dart`), and reads the page again on the way back; anything else (a package's bank
+  approval, a month of classes) still opens hicoach.app. A lesson's `approve` button and the booking's approval
+  screen are left out for Tom when the hold is Lisa's: he sees the line only.

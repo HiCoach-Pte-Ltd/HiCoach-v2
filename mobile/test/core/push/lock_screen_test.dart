@@ -110,12 +110,17 @@ void main() {
     await t.pumpAndSettle();
     expect(phone.asked, 1);
     expect(_answers(app), isEmpty);
+    // Still locked: not even the same-time question is asked.
+    expect(find.text('Accept James Wu?'), findsNothing);
     expect(alarm, findsOneWidget);
     expect(find.text(_cover), findsOneWidget);
 
     phone.lets = true;
     left = 0;
     await t.tap(_accept);
+    await t.pumpAndSettle();
+    // Unlocked, then asked: Priya asked for James's time too.
+    await t.tap(find.byKey(const ValueKey('same-time-accept')));
     await t.pumpAndSettle();
     expect(phone.asked, 2);
     expect(_answers(app), hasLength(1));
@@ -143,6 +148,9 @@ void main() {
     await app.pump(t);
     expect(find.text(_cover), findsNothing);
     await t.tap(_accept);
+    await t.pumpAndSettle();
+    // Priya asked for James's time too, so Accept asks first.
+    await t.tap(find.byKey(const ValueKey('same-time-accept')));
     await t.pumpAndSettle();
     expect(phone.asked, 0);
     expect(_answers(app), hasLength(1));

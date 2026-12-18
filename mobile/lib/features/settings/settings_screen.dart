@@ -293,6 +293,12 @@ class _Rules extends ConsumerWidget {
             _CustomTimes(settings: s),
           ],
         ),
+        if (s.confirmSameTimeAccept case final on?) ...[
+          const SizedBox(height: HiCoachShape.space24),
+          const HcSectionLabel('Same-time requests'),
+          const SizedBox(height: HiCoachShape.space8),
+          _SameTimeSwitch(on: on, line: s.lines.confirmSameTimeAccept),
+        ],
         const SizedBox(height: HiCoachShape.space24),
         const HcSectionLabel('Tags'),
         const SizedBox(height: HiCoachShape.space4),
@@ -389,6 +395,74 @@ class _CustomTimesState extends ConsumerState<_CustomTimes> {
                 ),
               ),
       ),
+    );
+  }
+}
+
+/// Whether Accept asks first when other students asked for the same time
+/// (spec, Joshua, 11 Dec 2026). "Don't ask me again" on that question turns
+/// it off; this is where it is turned back on. Saved as soon as it is flipped.
+class _SameTimeSwitch extends ConsumerStatefulWidget {
+  const _SameTimeSwitch({required this.on, required this.line});
+
+  final bool on;
+  final String? line;
+
+  @override
+  ConsumerState<_SameTimeSwitch> createState() => _SameTimeSwitchState();
+}
+
+class _SameTimeSwitchState extends ConsumerState<_SameTimeSwitch> {
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _flip(bool on) async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      await ref.read(settingsProvider.notifier).change({
+        'confirm_same_time_accept': on,
+      });
+    } on ApiError catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on FormatException {
+      if (mounted) setState(() => _error = settingsNotUnderstood);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final line = _error ?? widget.line;
+    return HcList(
+      children: [
+        // Its own Material: a ListTile can't draw its ink through the list's
+        // coloured box.
+        Material(
+          type: MaterialType.transparency,
+          child: SwitchListTile(
+            key: const ValueKey('setting-confirm-same-time'),
+            value: widget.on,
+            onChanged: _sending ? null : _flip,
+            title: Text(
+              'Ask before accepting one of several requests for the same time',
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
+            subtitle: line == null
+                ? null
+                : Text(
+                    line,
+                    style: HiCoachText.label.copyWith(
+                      color: _error == null ? c.grey : c.danger,
+                    ),
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }

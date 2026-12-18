@@ -66,6 +66,11 @@ dependencies:
   # both in firebase_push_phone.dart.
   # Kept below 23, which needs compileSdk 37 (Flutter's default is 36).
   flutter_local_notifications: ^22.3.3
+  # Airwallex's own card screen for saving a card and the bank's approval
+  # (slice 7, piece A5), reached only through
+  # lib/features/student_side/card_form.dart; the browser build never calls
+  # it. Pinned: the version the card trial was planned on.
+  airwallex_payment_flutter: 0.4.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

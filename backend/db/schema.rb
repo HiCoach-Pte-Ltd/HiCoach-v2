@@ -348,6 +348,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_100000) do
     t.boolean "custom_times", default: true, null: false
     t.boolean "daily_briefing", default: true, null: false
     t.boolean "review_notices", default: true, null: false
+    t.boolean "confirm_same_time_accept", default: true, null: false
     t.datetime "removed_at"
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["trips_start_place_id"], name: "index_coach_profiles_on_trips_start_place_id"

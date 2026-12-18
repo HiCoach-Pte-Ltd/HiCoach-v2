@@ -6,6 +6,8 @@
 # that day and finished. "load", "link", "site", "stop", "start" and "destroy" have NOT been run for
 # real: they pass "bash -n" and the shellcheck tool, and the key pair, decrypt, convert and count
 # steps were tried on a made-up database on a developer machine.
+# "counts" (added 17 Dec 2026) has NOT been run for real either: its queries were run through psql 16
+# against an empty database and against one made-up table, which checks their wording, not their answers.
 #
 # For Joshua, in Google Cloud Shell (steps in docs/deploy/rehearsal.md):
 #   bash rehearsal.sh setup     make everything, once (about 25 minutes; it is billed)
@@ -16,6 +18,8 @@
 #   bash rehearsal.sh stop      switch the database machine off between rehearsals
 #   bash rehearsal.sh start     switch it on again
 #   bash rehearsal.sh status    what exists, and the numbers Claude asks for
+#   bash rehearsal.sh counts    run the 57 count queries of docs/migration/v1-findings.md, section 8,
+#                               on v1_copy (switches the machine on if it is off)
 #   bash rehearsal.sh destroy   delete everything, after cutover (asks for a typed word)
 #
 # What it makes, all in Singapore (asia-southeast1), all named "rehearsal":
@@ -862,7 +866,12 @@ show_status() {
 
 switch_machine() {
   instance_exists || halt "The database machine isn't there."
-  gcloud sql instances patch "$INSTANCE" --project "$PROJECT" --activation-policy="$1" --quiet
+  # gcloud gives up waiting after about 10 minutes, and switching on took 11 (17 Dec 2026), so the
+  # change is sent without waiting and then waited for with no time limit.
+  local operation
+  operation=$(gcloud sql instances patch "$INSTANCE" --project "$PROJECT" --activation-policy="$1" --quiet --async \
+    --format='value(name)')
+  [ -n "$operation" ] && gcloud sql operations wait "$operation" --project "$PROJECT" --timeout=unlimited > /dev/null
   if [ "$1" = NEVER ]; then
     say "The database machine is off. Only its storage is billed now. The rehearsal site can't work until: bash rehearsal.sh start"
   else
@@ -928,6 +937,635 @@ set_up() {
   say "To open the rehearsal site: docs/deploy/rehearsal.md, 'Opening the rehearsal site'."
 }
 
+# ---- the counts of docs/migration/v1-findings.md, section 8 ------------------
+
+# Nothing in Cloud Shell can reach a database machine with no public address, so psql can't be used
+# here. Cloud SQL's own export runs each query instead and writes its answer as a small file to the
+# private bucket, where this script reads it and deletes it. An export takes only a SELECT, and the
+# program below refuses any query that isn't one. Cloud SQL runs it as its own login, not v1_reader,
+# and with no time limit: the copy is small (47,157 rows on 12 Dec 2026).
+# Each query's answer comes back as JSON written in hex digits, so no quote mark or comma inside a
+# value can upset the file.
+counts_program() {
+  cat <<'PY'
+import csv, json, os, re, sys
+
+EXPECTED = 57
+
+def queries(path):
+    found, current = [], None
+    for line in open(path, encoding="utf-8"):
+        line = line.rstrip("\n")
+        heading = re.match(r"-- (8\.\d+)\b ?(.*)", line)
+        if heading:
+            current = {"number": heading.group(1), "title": " ".join(heading.group(2).split()),
+                       "statements": [], "lines": []}
+            found.append(current)
+            continue
+        if not line.strip() or line.lstrip().startswith("--"):
+            continue
+        current["lines"].append(line)
+        if line.rstrip().endswith(";"):
+            current["statements"].append("\n".join(current["lines"]).rstrip().rstrip(";"))
+            current["lines"] = []
+    # The two kept in the private notes are a heading with no query.
+    found = [q for q in found if q["statements"]]
+    for q in found:
+        if q["lines"]:
+            sys.exit("Query %s does not end with a semicolon." % q["number"])
+        for statement in q["statements"]:
+            if not re.match(r"\s*SELECT\b", statement, re.IGNORECASE):
+                sys.exit("Query %s holds something other than a SELECT. Nothing was sent." % q["number"])
+    if len(found) != EXPECTED:
+        sys.exit("Found %d queries, not %d. Nothing was sent." % (len(found), EXPECTED))
+    return found
+
+def one_select(q):
+    parts = ["(SELECT coalesce(json_agg(counts_row), '[]'::json) FROM (\n%s\n) AS counts_row)" % s
+             for s in q["statements"]]
+    return ("SELECT '%s' AS query, encode(convert_to(json_build_array(\n%s\n)::text, 'UTF8'), 'hex') AS result"
+            % (q["number"], ",\n".join(parts)))
+
+def build(folder):
+    found = queries(os.path.join(folder, "counts.sql"))
+    os.makedirs(os.path.join(folder, "q"), exist_ok=True)
+    with open(os.path.join(folder, "all.query"), "w") as f:
+        f.write("\nUNION ALL\n".join(one_select(q) for q in found))
+    with open(os.path.join(folder, "numbers"), "w") as f:
+        for q in found:
+            f.write(q["number"] + "\n")
+            with open(os.path.join(folder, "q", q["number"] + ".query"), "w") as g:
+                g.write(one_select(q))
+
+def shown(value):
+    if value is None:
+        return "NULL"
+    if value is True or value is False:
+        return str(value).lower()
+    return str(value)
+
+def show(folder):
+    found = queries(os.path.join(folder, "counts.sql"))
+    answers = {}
+    results = os.path.join(folder, "results")
+    for name in sorted(os.listdir(results)):
+        with open(os.path.join(results, name), newline="", encoding="utf-8") as f:
+            for row in csv.reader(f):
+                if len(row) == 2:
+                    answers[row[0]] = json.loads(bytes.fromhex(row[1]).decode("utf-8"),
+                                                 object_pairs_hook=lambda pairs: pairs)
+    for q in found:
+        print("\n== %s %s" % (q["number"], q["title"]))
+        if q["number"] not in answers:
+            error = os.path.join(folder, "errors", q["number"])
+            why = open(error).read().strip() if os.path.exists(error) else "no answer came back"
+            print("NOT ANSWERED: " + why)
+            continue
+        for index, rows in enumerate(answers[q["number"]]):
+            if index:
+                print()
+            if not rows:
+                print("(no rows)")
+                continue
+            print(" | ".join(name for name, _ in rows[0]))
+            for row in rows:
+                print(" | ".join(shown(value) for _, value in row))
+    print("\nAnswered: %d of %d queries." % (sum(q["number"] in answers for q in found), len(found)))
+
+{"build": build, "show": show}[sys.argv[1]](sys.argv[2])
+PY
+}
+
+# Cloud SQL's own account writes the answers into the private bucket, so it may write there. Google
+# can take a minute to apply a new right, so the first time it is given, this waits.
+allow_export() {
+  local sql_account
+  sql_account=$(instance_field serviceAccountEmailAddress)
+  if gcloud storage buckets get-iam-policy "gs://$BUCKET" --format=json 2> /dev/null | python3 -c '
+import json, sys
+policy = json.load(sys.stdin)
+member = "serviceAccount:" + sys.argv[1]
+sys.exit(0 if any(b.get("role") == "roles/storage.objectAdmin" and member in b.get("members", [])
+                  for b in policy.get("bindings", [])) else 1)' "$sql_account" 2> /dev/null; then
+    return 0
+  fi
+  gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
+    --member="serviceAccount:$sql_account" --role=roles/storage.objectAdmin > /dev/null
+  say "Cloud SQL may now write its answers into the private bucket. Waiting a minute for Google to apply that."
+  sleep 60
+}
+
+# One request to Cloud SQL: runs the query in the file $2 and keeps its answer as results/$1.csv,
+# or the reason it failed as errors/$1. The reason is cut down as a failed load's is (load_problem).
+export_counts() {
+  local name=$1 object="gs://$BUCKET/counts/$1.csv" operation ended problem
+  operation=$(gcloud sql export csv "$INSTANCE" "$object" --project "$PROJECT" --database="$V1_DATABASE" \
+    --query="$(cat "$2")" --async --quiet --format='value(name)' 2> "$WORK/export-said.txt") || operation=""
+  if [ -z "$operation" ]; then
+    # gcloud's own words: about the request, which holds only the query. No data was read.
+    printf 'Cloud SQL did not take the request: %s\n' "$(tail -1 "$WORK/export-said.txt" | cut -c1-200)" > "$WORK/errors/$name"
+    return 1
+  fi
+  gcloud sql operations wait "$operation" --project "$PROJECT" --timeout=unlimited > /dev/null 2>&1 || true
+  ended=$(gcloud sql operations describe "$operation" --project "$PROJECT" --format='value(status)' 2> /dev/null || true)
+  if [ "$ended" != "DONE" ]; then
+    printf 'lost touch with Cloud SQL while it ran\n' > "$WORK/errors/$name"
+    return 1
+  fi
+  problem=$(load_problem "$operation")
+  if [ -n "$problem" ]; then
+    printf 'Cloud SQL could not run it (%s)\n' "$problem" > "$WORK/errors/$name"
+    return 1
+  fi
+  gcloud storage cat "$object" > "$WORK/results/$name.csv" 2> /dev/null || {
+    printf 'the answer file could not be read\n' > "$WORK/errors/$name"
+    return 1
+  }
+}
+
+run_counts() {
+  need_tools python3
+  instance_exists || halt "The database machine isn't there. Run: bash rehearsal.sh setup"
+  if [ "$(instance_field settings.activationPolicy)" != "ALWAYS" ]; then
+    step "Switching the database machine on (about 11 minutes)"
+    switch_machine ALWAYS
+  fi
+  local tries=0
+  until [ "$(instance_field state)" = "RUNNABLE" ]; do
+    tries=$((tries + 1))
+    [ "$tries" -le 180 ] || halt "The database machine didn't come on within 30 minutes. Run: bash rehearsal.sh status, and tell Claude."
+    sleep 10
+  done
+  [ -z "$(running_import)" ] ||
+    halt "Cloud SQL is loading a copy right now. Wait for it to finish, then run counts again."
+  have gcloud sql databases describe "$V1_DATABASE" --instance="$INSTANCE" --project "$PROJECT" ||
+    halt "There is no $V1_DATABASE on the machine. Run: bash rehearsal.sh load"
+
+  work_folder
+  mkdir -p "$WORK/results" "$WORK/errors"
+  counts_sql > "$WORK/counts.sql"
+  python3 -c "$(counts_program)" build "$WORK" || halt "The queries in this script couldn't be read. Nothing was sent. Tell Claude."
+  allow_export
+  gcloud storage rm "gs://$BUCKET/counts/**" --quiet > /dev/null 2>&1 || true
+
+  step "Asking Cloud SQL for the counts, all in one request (a minute or two)"
+  local number asked=0 total out
+  total=$(wc -l < "$WORK/numbers")
+  if ! export_counts all "$WORK/all.query"; then
+    say "As one request: $(cat "$WORK/errors/all")"
+    say "So each query now goes on its own. That takes about a minute per query, $total in all."
+    say "Leave this window open and press Enter now and then."
+    while read -r number; do
+      export_counts "$number" "$WORK/q/$number.query" < /dev/null || true
+      asked=$((asked + 1))
+      printf '\r  %s of %s asked. ' "$asked" "$total"
+    done < "$WORK/numbers"
+    say ""
+  fi
+  gcloud storage rm "gs://$BUCKET/counts/**" --quiet > /dev/null 2>&1 || true
+
+  out="$HOME/v1-counts-$(TZ=Asia/Singapore date +%Y-%m-%d-%H%M).txt"
+  step "The counts (queries 8.1 to 8.59 of docs/migration/v1-findings.md)"
+  {
+    say "From $V1_DATABASE on $INSTANCE, $(TZ=Asia/Singapore date '+%d %b %Y %H:%M') Singapore time."
+    python3 -c "$(counts_program)" show "$WORK"
+  } | tee "$out" || halt "Couldn't show the answers. Tell Claude, with the lines above."
+  say ""
+  say "Saved in Cloud Shell too: $out"
+  say ""
+  say "Paste everything above to Claude. It holds counts only, no names or contact details."
+  say "When you're done, switch the database machine off: bash rehearsal.sh stop"
+}
+
+# The queries exactly as in docs/migration/v1-findings.md, section 8. Change both together.
+counts_sql() {
+  cat <<'V1_COUNTS_SQL'
+-- 8.1 Size of every table without scanning (planner estimates) and its disk size
+SELECT c.relname AS table_name, c.reltuples::bigint AS approx_rows,
+       pg_size_pretty(pg_total_relation_size(c.oid)) AS size
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY c.reltuples DESC;
+
+-- 8.2 Users by state
+SELECT count(*) AS users,
+       count(*) FILTER (WHERE deleted_at IS NOT NULL) AS deleted,
+       count(*) FILTER (WHERE deactivate_at IS NOT NULL) AS deactivated,
+       count(*) FILTER (WHERE active IS NOT TRUE) AS inactive,
+       count(*) FILTER (WHERE confirmed_at IS NULL) AS never_confirmed,
+       count(*) FILTER (WHERE coalesce(first_name,'') = '' AND coalesce(last_name,'') = '') AS no_name,
+       count(*) FILTER (WHERE google_uid IS NOT NULL) AS with_google,
+       count(*) FILTER (WHERE apple_uid IS NOT NULL) AS with_apple,
+       count(*) FILTER (WHERE facebook_uid IS NOT NULL) AS with_facebook,
+       min(created_at)::date AS first_signup, max(created_at)::date AS last_signup
+FROM users;
+
+-- 8.3 Users by role, and users with no role
+SELECT coalesce(r.name, '(no role)') AS role, count(DISTINCT u.id) AS users
+FROM users u LEFT JOIN users_roles ur ON ur.user_id = u.id LEFT JOIN roles r ON r.id = ur.role_id
+GROUP BY 1;
+
+-- 8.4 Would v2's unique indexes reject anything? (emails differing only by case, repeated social IDs)
+SELECT 'email_case' AS what, count(*) AS groups FROM (SELECT 1 FROM users GROUP BY lower(email) HAVING count(*) > 1) x
+UNION ALL SELECT 'google_uid', count(*) FROM (SELECT 1 FROM users WHERE google_uid IS NOT NULL GROUP BY google_uid HAVING count(*) > 1) x
+UNION ALL SELECT 'apple_uid', count(*) FROM (SELECT 1 FROM users WHERE apple_uid IS NOT NULL GROUP BY apple_uid HAVING count(*) > 1) x;
+
+-- 8.5 Profiles per user: duplicates, both kinds, none
+SELECT count(*) FILTER (WHERE c > 1) AS users_with_2plus_coach_rows,
+       count(*) FILTER (WHERE s > 1) AS users_with_2plus_student_rows,
+       count(*) FILTER (WHERE c >= 1 AND s >= 1) AS users_with_both,
+       count(*) FILTER (WHERE c = 0 AND s = 0) AS users_with_neither
+FROM (SELECT u.id, (SELECT count(*) FROM coaches WHERE user_id = u.id) AS c,
+                   (SELECT count(*) FROM students WHERE user_id = u.id) AS s FROM users u) x;
+
+-- 8.6 Coaches: states and gaps
+SELECT count(*) AS coaches,
+       count(*) FILTER (WHERE deleted_at IS NOT NULL) AS deleted,
+       count(*) FILTER (WHERE hidden_from_search) AS hidden,
+       count(*) FILTER (WHERE verified) AS verified,
+       count(*) FILTER (WHERE hourly_rate IS NULL OR hourly_rate <= 0) AS no_rate,
+       count(*) FILTER (WHERE hourly_rate <> round(hourly_rate, 0)) AS rate_with_cents,
+       count(*) FILTER (WHERE demerit_points > 0) AS with_penalty_points,
+       count(*) FILTER (WHERE coalesce(phone_number,'') = '') AS no_phone,
+       min(hourly_rate) AS min_rate, max(hourly_rate) AS max_rate
+FROM coaches;
+
+-- 8.7 Students: states and gaps; phone country codes (codes only; anything that is not a short code is
+--     grouped as 'other', because the column is free text and could hold a whole number)
+SELECT count(*) AS students, count(*) FILTER (WHERE deleted_at IS NOT NULL) AS deleted,
+       count(*) FILTER (WHERE dob IS NULL) AS no_dob,
+       count(*) FILTER (WHERE dob > current_date - interval '18 years') AS under_18,
+       count(*) FILTER (WHERE coalesce(phone_number,'') = '') AS no_phone
+FROM students;
+SELECT CASE WHEN phone_code ~ '^\+?[0-9]{1,4}$' THEN phone_code ELSE 'other' END AS code, count(*)
+FROM students GROUP BY 1 ORDER BY 2 DESC;
+
+-- 8.8 Seed or test accounts on the company's own domain (count only). The private notes name a few
+--     developer test addresses; whoever runs this counts those too and does not write them down here.
+SELECT count(*) FROM users WHERE email ILIKE '%@hicoach.com';
+
+-- 8.9 Time zones users have saved (free text from the phone, so unusual values are grouped as 'other')
+SELECT CASE WHEN time_zone ~ '^[A-Za-z_]+/[A-Za-z_]+$|^[+-][0-9]{2}:[0-9]{2}$|^UTC$' THEN time_zone ELSE 'other' END AS zone,
+       count(*) FROM users GROUP BY 1 ORDER BY 2 DESC;
+
+-- 8.10 Weekly lessons: how many, in what state
+SELECT status, "interval", (deleted_at IS NOT NULL) AS soft_deleted, count(*),
+       min(next_time) AS earliest_next, max(next_time) AS latest_next
+FROM recurring_lessons GROUP BY 1, 2, 3 ORDER BY 4 DESC;
+
+-- 8.11 Live weekly lessons: shape of the stored times. next_time_in_past includes lessons booked for
+--      later today; 8.57 counts the ones v1 has stopped booking for good.
+SELECT jsonb_array_length(recurrence_times) AS slots, count(*),
+       count(*) FILTER (WHERE next_time < now()) AS next_time_in_past,
+       count(*) FILTER (WHERE next_time > now() + interval '8 days') AS next_time_over_a_week_away,
+       count(*) FILTER (WHERE demerit_points > 0) AS with_strikes
+FROM recurring_lessons WHERE status = 'processing' AND deleted_at IS NULL GROUP BY 1 ORDER BY 1;
+
+-- 8.12 Live weekly lessons that start before 08:00 Singapore time (UTC weekday differs), and ones whose
+--      times cross 00:00 UTC, which v1 could not re-book (section 4, fault 1). Corrected after the
+--      second reading: a slot that ends at exactly 00:00 UTC counts too.
+SELECT count(*) FILTER (WHERE extract(hour FROM next_time) >= 16) AS start_before_8am_sgt,
+       count(*) FILTER (WHERE EXISTS (
+         SELECT 1 FROM jsonb_array_elements(recurrence_times) t
+         WHERE t->>'start_time' < (recurrence_times->0->>'start_time')
+            OR t->>'end_time' = '00:00'
+            OR t->>'end_time' < t->>'start_time')) AS crosses_utc_midnight
+FROM recurring_lessons WHERE status = 'processing' AND deleted_at IS NULL;
+
+-- 8.13 Live weekly lessons: Singapore weekday and start hour spread (sanity check of the conversion)
+SELECT extract(isodow FROM next_time AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore') AS sgt_weekday,
+       extract(hour FROM next_time AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore') AS sgt_hour, count(*)
+FROM recurring_lessons WHERE status = 'processing' AND deleted_at IS NULL GROUP BY 1, 2 ORDER BY 1, 2;
+
+-- 8.14 Live weekly lessons with a problem partner or no history
+SELECT count(*) FILTER (WHERE c.deleted_at IS NOT NULL OR cu.deleted_at IS NOT NULL OR cu.deactivate_at IS NOT NULL) AS coach_gone,
+       count(*) FILTER (WHERE s.deleted_at IS NOT NULL OR su.deleted_at IS NOT NULL OR su.deactivate_at IS NOT NULL) AS student_gone,
+       count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM recurring_lesson_items i WHERE i.recurring_lesson_id = r.id)) AS no_items
+FROM recurring_lessons r
+JOIN coaches c ON c.id = r.coach_id JOIN users cu ON cu.id = c.user_id
+JOIN students s ON s.id = r.student_id JOIN users su ON su.id = s.user_id
+WHERE r.status = 'processing' AND r.deleted_at IS NULL;
+
+-- 8.15 Live weekly lessons whose first booking was never accepted (still waiting, or cancelled) and
+--      that have no later paid occurrence
+SELECT fb.status AS first_booking_status, count(*)
+FROM recurring_lessons r
+JOIN LATERAL (SELECT b.status, i.id FROM recurring_lesson_items i JOIN bookings b ON b.id = i.booking_id
+              WHERE i.recurring_lesson_id = r.id ORDER BY i.created_at LIMIT 1) fb ON true
+WHERE r.status = 'processing' AND r.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM recurring_lesson_items i2 JOIN bookings b2 ON b2.id = i2.booking_id
+                  WHERE i2.recurring_lesson_id = r.id AND i2.id <> fb.id AND b2.status IN ('upcoming','completed'))
+GROUP BY 1;
+
+-- 8.16 Same student, same coach, more than one live weekly lesson (fine if different days; shows scale)
+SELECT n AS live_series_per_pair, count(*) FROM (
+  SELECT count(*) AS n FROM recurring_lessons WHERE status = 'processing' AND deleted_at IS NULL
+  GROUP BY coach_id, student_id) x GROUP BY 1 ORDER BY 1;
+
+-- 8.17 Occurrence records
+SELECT status, (booking_id IS NULL) AS no_booking, count(*) FROM recurring_lesson_items GROUP BY 1, 2;
+SELECT count(*) AS bookings_linked_twice FROM (SELECT 1 FROM recurring_lesson_items WHERE booking_id IS NOT NULL
+  GROUP BY booking_id HAVING count(*) > 1) x;
+
+-- 8.18 Is this week's occurrence already a booking? (how far ahead v1 really has bookings)
+SELECT count(*) AS live_series,
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM recurring_lesson_items i JOIN bookings b ON b.id = i.booking_id
+                 WHERE i.recurring_lesson_id = r.id AND b.status = 'upcoming' AND b.start_at > now())) AS with_an_upcoming_booking
+FROM recurring_lessons r WHERE r.status = 'processing' AND r.deleted_at IS NULL;
+
+-- 8.19 Bookings by kind, status and how paid
+SELECT CASE WHEN lesson_package_id IS NOT NULL THEN 'package purchase'
+            WHEN weekly_repeat THEN 'weekly lesson' ELSE 'one-off lesson' END AS kind,
+       status, payment_type, (deleted_at IS NOT NULL) AS soft_deleted, count(*),
+       min(created_at)::date AS first, max(created_at)::date AS last
+FROM bookings GROUP BY 1, 2, 3, 4 ORDER BY 1, 5 DESC;
+
+-- 8.20 Open lessons at this moment (what cutover has to carry live)
+SELECT status, payment_type, count(*),
+       count(*) FILTER (WHERE payment_intent_id IS NOT NULL) AS with_stripe_intent,
+       min(start_at) AS earliest, max(start_at) AS latest
+FROM bookings
+WHERE lesson_package_id IS NULL AND deleted_at IS NULL
+  AND status IN ('waiting_for_confirmation','upcoming','cancellation_pending') GROUP BY 1, 2;
+
+-- 8.21 Booking gaps
+SELECT count(*) FILTER (WHERE start_at IS NULL) AS no_start,
+       count(*) FILTER (WHERE sub_total = 0) AS zero_price,
+       count(*) FILTER (WHERE status = 'booked' AND created_at < now() - interval '1 day') AS stale_unpaid_checkouts,
+       count(*) FILTER (WHERE status = 'upcoming' AND start_at < now() - interval '1 day') AS upcoming_but_in_past,
+       count(*) FILTER (WHERE status = 'cancelled' AND (cancelled_at IS NULL OR cancelled_user_id IS NULL)) AS cancelled_without_details,
+       count(*) FILTER (WHERE coalesce(promotion_code,'') <> '') AS used_promo,
+       count(*) FILTER (WHERE wait_refund) AS waiting_refund,
+       count(*) FILTER (WHERE is_full_capture) AS charged_in_full_after_late_cancel,
+       count(*) FILTER (WHERE short_id IS NULL) AS no_short_id
+FROM bookings;
+
+-- 8.22 Shapes of the refund text. A dollar amount means "would have been refunded"; it is also written
+--      when nothing was charged. Read it together with is_refund and a refund row.
+SELECT CASE WHEN refund_amount IS NULL OR refund_amount = '' THEN '(empty)'
+            WHEN refund_amount ~ '^\$' THEN 'dollar amount'
+            WHEN refund_amount ~ '(hour|minute)' THEN 'hours and minutes'
+            WHEN refund_amount IN ('No Refund','No Charge','No Credits') THEN refund_amount
+            ELSE 'other' END AS shape, status, payment_type, count(*)
+FROM bookings GROUP BY 1, 2, 3 ORDER BY 4 DESC;
+
+-- 8.23 (kept in the private notes: counts the unpaid credit of section 5, money fault 4)
+
+-- 8.24 Bookings with no lines, lessons with no address copy                       (scans booking_items once)
+SELECT count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM booking_items i WHERE i.booking_id = b.id)) AS no_items,
+       count(*) FILTER (WHERE lesson_package_id IS NULL AND NOT EXISTS
+           (SELECT 1 FROM locations l WHERE l.locationable_type = 'Booking' AND l.locationable_id = b.id)) AS lesson_without_location
+FROM bookings b;
+
+-- 8.25 Booking lines by type, and lines whose slot no longer exists               (scans booking_items once)
+SELECT i.bookable_type, count(*),
+       count(*) FILTER (WHERE i.bookable_type = 'LessonSession' AND s.id IS NULL) AS slot_gone,
+       count(*) FILTER (WHERE i.metadata IS NULL) AS no_snapshot,
+       count(*) FILTER (WHERE i.bookable_type = 'LessonSession' AND i.duration_minutes NOT IN (60)) AS not_60_minutes
+FROM booking_items i LEFT JOIN lesson_sessions s ON i.bookable_type = 'LessonSession' AND s.id = i.bookable_id
+GROUP BY 1;
+
+-- 8.26 Lesson lengths (minutes per lesson booking)                                 (scans booking_items once)
+SELECT total_minutes, count(*) FROM (
+  SELECT sum(i.duration_minutes) AS total_minutes FROM booking_items i
+  JOIN bookings b ON b.id = i.booking_id WHERE b.lesson_package_id IS NULL GROUP BY b.id) x
+GROUP BY 1 ORDER BY 2 DESC LIMIT 30;
+
+-- 8.27 Wallets: how many, live or expired, and bad values
+SELECT count(*) AS wallets,
+       count(*) FILTER (WHERE expired_at > now()) AS live,
+       count(*) FILTER (WHERE expired_at IS NULL) AS no_expiry,
+       count(*) FILTER (WHERE available_credits IS NULL) AS null_balance,
+       count(*) FILTER (WHERE available_credits < 0) AS negative,
+       count(*) FILTER (WHERE available_credits > total_credits) AS more_than_total,
+       count(*) FILTER (WHERE available_credits > 0 AND expired_at > now()) AS live_with_credit,
+       count(*) FILTER (WHERE (available_credits * 60)::numeric % 30 <> 0) AS not_half_hour_steps,
+       round(sum(available_credits) FILTER (WHERE expired_at > now())::numeric, 2) AS live_hours_total,
+       min(expired_at)::date AS earliest_expiry, max(expired_at)::date AS latest_expiry
+FROM wallets;
+
+-- 8.28 More than one wallet for the same student and coach
+SELECT n AS wallets_per_pair, count(*) FROM (SELECT count(*) AS n FROM wallets GROUP BY student_id, coach_id) x
+GROUP BY 1 ORDER BY 1;
+
+-- 8.29 Live credit whose coach is gone or hidden
+SELECT count(*) AS wallets, round(sum(w.available_credits)::numeric, 2) AS hours
+FROM wallets w JOIN coaches c ON c.id = w.coach_id JOIN users u ON u.id = c.user_id
+WHERE w.expired_at > now() AND w.available_credits > 0
+  AND (c.deleted_at IS NOT NULL OR c.hidden_from_search OR u.deleted_at IS NOT NULL OR u.deactivate_at IS NOT NULL);
+
+-- 8.30 Credit already taken by open credit lessons (to add back per the rule in section 3)
+SELECT count(DISTINCT b.id) AS open_credit_lessons, round(sum(i.credits)::numeric, 2) AS hours_taken,
+       count(DISTINCT b.id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM wallets w
+              WHERE w.student_id = b.student_id AND w.coach_id = b.coach_id)) AS lessons_with_no_wallet
+FROM bookings b JOIN booking_items i ON i.booking_id = b.id
+WHERE b.payment_type = 'credit' AND b.deleted_at IS NULL
+  AND b.status IN ('waiting_for_confirmation','upcoming','cancellation_pending');
+
+-- 8.31 Packages on sale
+SELECT status, (deleted_at IS NOT NULL) AS soft_deleted, count(*),
+       count(*) FILTER (WHERE credits IS NULL OR credits <= 0) AS bad_hours,
+       count(*) FILTER (WHERE credits < 2 OR credits > 100) AS outside_v2_range_2_to_100,
+       min(credits) AS min_hours, max(credits) AS max_hours,
+       count(*) FILTER (WHERE coalesce(discount_rate, 0) > 0) AS discounted
+FROM lesson_packages GROUP BY 1, 2;
+
+-- 8.32 Payment records by type and status, with totals in cents
+--      The first rehearsal (17 Dec 2026) found a column here that v1 does not have, so the less
+--      certain columns are read by name through to_jsonb, which gives NULL for a missing one, and
+--      the second query lists the columns the table really has.
+SELECT p.transaction_type, p.status, to_jsonb(p)->>'currency' AS currency, count(*),
+       sum(p.amount) AS cents,
+       count(*) FILTER (WHERE p.payment_intent_id IS NULL) AS no_intent,
+       count(*) FILTER (WHERE to_jsonb(p)->>'charge_id' IS NULL) AS no_charge_id,
+       count(*) FILTER (WHERE to_jsonb(p)->>'stripe_transfer_id' IS NOT NULL) AS has_transfer_id,
+       min(p.created_at)::date AS first, max(p.created_at)::date AS last
+FROM payment_transactions p GROUP BY 1, 2, 3 ORDER BY 1, 2;
+SELECT string_agg(column_name, ' ' ORDER BY ordinal_position) AS columns
+FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'payment_transactions';
+
+-- 8.33 Money still owed to coaches, and charges with no transfer or refund yet
+SELECT count(*) AS pending_transfers, sum(amount) AS cents
+FROM payment_transactions WHERE transaction_type = 'transferred_to_coach' AND status = 'pending';
+SELECT count(*) AS captured_without_child, sum(p.amount) AS cents FROM payment_transactions p
+WHERE p.transaction_type = 'captured' AND p.status = 'succeeded'
+  AND NOT EXISTS (SELECT 1 FROM payment_transactions c WHERE c.parent_transaction_id = p.id);
+
+-- 8.34 Payment records pointing at nothing
+SELECT count(*) FILTER (WHERE b.id IS NULL) AS booking_gone,
+       count(*) FILTER (WHERE p.parent_transaction_id IS NOT NULL AND par.id IS NULL) AS parent_gone
+FROM payment_transactions p
+LEFT JOIN bookings b ON p.payable_type = 'Booking' AND b.id = p.payable_id
+LEFT JOIN payment_transactions par ON par.id = p.parent_transaction_id;
+
+-- 8.35 Open Stripe holds (to cancel and re-hold at cutover)
+SELECT count(*), min(b.start_at) AS earliest, max(b.start_at) AS latest
+FROM bookings b JOIN payment_transactions t ON t.payment_intent_id = b.payment_intent_id
+WHERE t.status = 'requires_capture' AND b.status = 'upcoming' AND b.start_at > now();
+
+-- 8.36 Saved cards
+SELECT provider, active, is_default, count(*) AS cards, count(DISTINCT user_id) AS users,
+       count(*) FILTER (WHERE expiry_month BETWEEN 1 AND 12 AND expiry_year >= 2000
+                          AND make_date(expiry_year, expiry_month, 1) < date_trunc('month', now())) AS expired,
+       count(*) FILTER (WHERE NOT (expiry_month BETWEEN 1 AND 12) OR expiry_year < 2000) AS odd_expiry
+FROM payment_methods GROUP BY 1, 2, 3;
+SELECT cards_per_user, count(*) FROM (SELECT count(*) AS cards_per_user FROM payment_methods WHERE active GROUP BY user_id) x GROUP BY 1 ORDER BY 1;
+SELECT count(*) AS users_with_2plus_default FROM (SELECT 1 FROM payment_methods WHERE active AND is_default GROUP BY user_id HAVING count(*) > 1) x;
+
+-- 8.37 Stripe links per user
+SELECT count(*) AS rows, count(DISTINCT user_id) AS users,
+       count(*) FILTER (WHERE customer_id IS NOT NULL) AS with_customer,
+       count(*) FILTER (WHERE account_id IS NOT NULL) AS with_coach_account,
+       count(*) FILTER (WHERE stripe_connected) AS connected,
+       count(*) FILTER (WHERE payouts_enabled) AS payouts_enabled,
+       count(*) FILTER (WHERE last_4 IS NOT NULL) AS with_old_card_fields
+FROM stripe_credentials;
+SELECT kyc_status, count(*) FROM stripe_credentials WHERE account_id IS NOT NULL GROUP BY 1;
+SELECT 'customer' AS what, count(*) FROM (SELECT 1 FROM stripe_credentials WHERE customer_id IS NOT NULL GROUP BY customer_id HAVING count(*) > 1) x
+UNION ALL SELECT 'account', count(*) FROM (SELECT 1 FROM stripe_credentials WHERE account_id IS NOT NULL GROUP BY account_id HAVING count(*) > 1) x;
+
+-- 8.38 Cards with no Stripe customer on record, and students with open card lessons but no usable card
+SELECT count(*) FROM payment_methods pm
+WHERE NOT EXISTS (SELECT 1 FROM stripe_credentials sc WHERE sc.user_id = pm.user_id AND sc.customer_id IS NOT NULL);
+SELECT count(DISTINCT s.user_id) FROM bookings b JOIN students s ON s.id = b.student_id
+WHERE b.payment_type = 'card' AND b.status IN ('waiting_for_confirmation','upcoming') AND b.start_at > now()
+  AND NOT EXISTS (SELECT 1 FROM payment_methods pm WHERE pm.user_id = s.user_id AND pm.active);
+
+-- 8.39 Coaches with open lessons or live weekly lessons but no working Stripe account
+--      (they are owed money through a route that is closing)
+SELECT count(DISTINCT c.id) FROM coaches c
+WHERE EXISTS (SELECT 1 FROM bookings b WHERE b.coach_id = c.id AND b.status = 'upcoming' AND b.start_at > now())
+  AND NOT EXISTS (SELECT 1 FROM stripe_credentials sc WHERE sc.user_id = c.user_id AND sc.account_id IS NOT NULL AND sc.payouts_enabled);
+
+-- 8.40 Availability: which mode, and how the stored hours are spread (checks the UTC reading)
+SELECT same_time_everyday, buffer_time_minutes, count(*) FROM schedules GROUP BY 1, 2 ORDER BY 3 DESC;
+SELECT weekday, extract(hour FROM start_time) AS utc_start_hour, count(*) FROM weekly_availabilities GROUP BY 1, 2 ORDER BY 1, 2;
+SELECT count(*) AS coaches_without_schedule FROM coaches c WHERE NOT EXISTS (SELECT 1 FROM schedules s WHERE s.coach_id = c.id);
+SELECT count(*) AS coaches_with_2plus_schedules FROM (SELECT 1 FROM schedules GROUP BY coach_id HAVING count(*) > 1) x;
+
+-- 8.41 Blocked dates and special hours
+SELECT unavailable,
+       CASE WHEN time_zone ~ '^[A-Za-z_]+/[A-Za-z_]+$|^[+-][0-9]{2}:[0-9]{2}$|^UTC$' THEN time_zone ELSE 'other' END AS zone,
+       count(*), count(*) FILTER (WHERE date >= current_date) AS in_future
+FROM specific_date_availabilities GROUP BY 1, 2 ORDER BY 3 DESC;
+
+-- 8.42 Calendar slots by status (uses no index; lesson_sessions may be the biggest table, run once)
+SELECT status, (deleted_at IS NOT NULL) AS soft_deleted, count(*),
+       count(*) FILTER (WHERE start_time > now()) AS in_future
+FROM lesson_sessions GROUP BY 1, 2 ORDER BY 3 DESC;
+
+-- 8.43 Chats: how many people per thread, and threads that include an admin
+SELECT people, count(*) AS threads FROM (SELECT count(*) AS people FROM participants GROUP BY conversation_id) x GROUP BY 1 ORDER BY 1;
+SELECT count(DISTINCT p.conversation_id) AS threads_with_admin
+FROM participants p JOIN users_roles ur ON ur.user_id = p.user_id JOIN roles r ON r.id = ur.role_id WHERE r.name = 'admin';
+SELECT count(*) AS coach_student_pairs_with_2plus_threads FROM (
+  SELECT 1 FROM (SELECT conversation_id, min(user_id::text) AS a, max(user_id::text) AS b FROM participants
+                 GROUP BY conversation_id HAVING count(*) = 2) t GROUP BY a, b HAVING count(*) > 1) x;
+
+-- 8.44 Messages                                                                    (scans messages once)
+SELECT count(*) AS messages, count(*) FILTER (WHERE coalesce(content,'') = '') AS no_text,
+       count(*) FILTER (WHERE length(content) > 2000) AS over_v2_limit_of_2000,
+       min(created_at)::date AS first, max(created_at)::date AS last,
+       count(*) FILTER (WHERE created_at > now() - interval '2 years') AS within_2_years
+FROM messages;
+
+-- 8.45 Files: what kind, how many, how big
+SELECT a.record_type, a.name, count(*) AS files, pg_size_pretty(sum(b.byte_size)) AS total_size,
+       count(*) FILTER (WHERE b.metadata LIKE '%robohash%') AS auto_avatars
+FROM active_storage_attachments a JOIN active_storage_blobs b ON b.id = a.blob_id GROUP BY 1, 2 ORDER BY sum(b.byte_size) DESC;
+SELECT service_name, count(*), pg_size_pretty(sum(byte_size)) FROM active_storage_blobs GROUP BY 1;
+SELECT count(*) AS blobs_not_attached FROM active_storage_blobs b
+WHERE NOT EXISTS (SELECT 1 FROM active_storage_attachments a WHERE a.blob_id = b.id);
+SELECT count(*) AS users_with_2plus_avatars FROM (SELECT 1 FROM active_storage_attachments
+  WHERE record_type = 'User' AND name = 'avatar' GROUP BY record_id HAVING count(*) > 1) x;
+
+-- 8.46 Reviews
+SELECT reviewable_type, sourceable_type, rating, count(*) FROM reviews GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
+SELECT count(*) AS reviews_of_missing_coach FROM reviews r
+LEFT JOIN coaches c ON r.reviewable_type = 'Coach' AND c.id = r.reviewable_id WHERE c.id IS NULL;
+
+-- 8.47 Favourites, penalty events, promo codes, hot slots
+SELECT favoritable_type, count(*), count(DISTINCT user_id) AS users FROM favorites GROUP BY 1;
+SELECT reason, count(*), count(*) FILTER (WHERE created_at > now() - interval '30 days') AS last_30_days FROM demerits GROUP BY 1;
+SELECT active, (expires_at > now()) AS not_expired, count(*), sum(used_count) AS uses FROM promotions GROUP BY 1, 2;
+SELECT count(*) AS promo_usage_rows FROM promotion_usages;
+SELECT count(*) AS banners, count(*) FILTER (WHERE active) AS active FROM promotion_banners;
+SELECT status, count(*), count(*) FILTER (WHERE expires_at > now()) AS still_open FROM hot_slots GROUP BY 1;
+
+-- 8.48 Addresses
+SELECT locationable_type, count(*), count(*) FILTER (WHERE latitude IS NULL OR longitude IS NULL) AS no_position,
+       count(*) FILTER (WHERE coalesce(display_name,'') = '' AND coalesce(address,'') = '') AS no_text,
+       count(*) FILTER (WHERE upper(coalesce(country_code,'SG')) <> 'SG') AS outside_sg
+FROM locations GROUP BY 1;
+
+-- 8.49 Tables expected to be empty or tiny
+SELECT 'disputes' AS t, count(*) FROM disputes UNION ALL SELECT 'dispute_messages', count(*) FROM dispute_messages
+UNION ALL SELECT 'dispute_actions', count(*) FROM dispute_actions
+UNION ALL SELECT 'action_text_rich_texts', count(*) FROM action_text_rich_texts
+UNION ALL SELECT 'active_storage_variant_records', count(*) FROM active_storage_variant_records
+UNION ALL SELECT 'cancellation_requests_pending', count(*) FROM cancellation_requests WHERE status = 'pending'
+UNION ALL SELECT 'categories', count(*) FROM categories UNION ALL SELECT 'experiences', count(*) FROM experiences
+UNION ALL SELECT 'achievements', count(*) FROM achievements;
+SELECT categorizable_type, count(*) FROM categorizations GROUP BY 1;
+
+-- 8.50 Platform settings: the numbers only (fee, late-cancel hours, payout rhythm) and duplicate keys
+SELECT key, value FROM platform_settings WHERE key IN ('commission_rate','platform_fee_percentage','late_policy','payout_schedule');
+SELECT key, count(*) FROM platform_settings GROUP BY 1 HAVING count(*) > 1;
+
+-- 8.51 Fee actually charged over time (did the rate change?)
+SELECT tax_percentage, count(*), min(created_at)::date AS first, max(created_at)::date AS last
+FROM bookings WHERE payment_type = 'card' GROUP BY 1 ORDER BY 3;
+
+-- 8.52 Notifications and push tokens (size only)          (scans notifications once; may be a big table)
+SELECT type, count(*) FROM notifications GROUP BY 1 ORDER BY 2 DESC;
+SELECT platform, count(*), count(DISTINCT user_id) AS users FROM notification_tokens GROUP BY 1;
+
+-- 8.53 Any status values the code does not know
+SELECT 'bookings' AS t, status, count(*) FROM bookings WHERE status NOT IN
+  ('booked','upcoming','refunded','completed','cancelled','cancellation_pending','waiting_for_confirmation')
+  OR status IS NULL GROUP BY 2
+UNION ALL SELECT 'payment_transactions', status, count(*) FROM payment_transactions WHERE status NOT IN
+  ('requires_capture','pending','succeeded','failed','processed') OR status IS NULL GROUP BY 2
+UNION ALL SELECT 'recurring_lessons', status, count(*) FROM recurring_lessons WHERE status NOT IN ('processing','cancelled') OR status IS NULL GROUP BY 2;
+
+-- 8.54 Weekly bookings with no occurrence record (section 4, fault 4)
+SELECT b.status, count(*) FROM bookings b
+WHERE b.weekly_repeat AND b.lesson_package_id IS NULL
+  AND NOT EXISTS (SELECT 1 FROM recurring_lesson_items i WHERE i.booking_id = b.id)
+GROUP BY 1;
+
+-- 8.55 (kept in the private notes: counts coach pay for uncharged lessons, section 5, money fault 4)
+
+-- 8.56 Bookings flagged "waiting for refund", by status (section 5, money fault 3). The cancelled ones
+--      are students who were probably charged and not refunded; check each in Stripe.
+SELECT status, is_refund, count(*) FROM bookings WHERE wait_refund GROUP BY 1, 2;
+
+-- 8.57 Weekly lessons v1 has stopped booking: still "live" but next_time is before today (section 4, fault 2)
+SELECT count(*) AS stopped_in_v1, min(next_time)::date AS oldest
+FROM recurring_lessons
+WHERE status = 'processing' AND deleted_at IS NULL AND next_time < date_trunc('day', now());
+
+-- 8.58 Live weekly lessons more than 3 weeks old with no week booked in the last 3 weeks
+SELECT count(*) FROM recurring_lessons r
+WHERE r.status = 'processing' AND r.deleted_at IS NULL AND r.created_at < now() - interval '21 days'
+  AND NOT EXISTS (SELECT 1 FROM recurring_lesson_items i
+                  WHERE i.recurring_lesson_id = r.id AND i.created_at > now() - interval '21 days');
+
+-- 8.59 Students who pay by card but hold credit with the same coach (question 9.5):
+--      open card lessons, then live weekly lessons whose first booking was by card
+SELECT count(DISTINCT (b.student_id, b.coach_id)) AS pairs, count(DISTINCT b.id) AS open_card_lessons
+FROM bookings b JOIN wallets w ON w.student_id = b.student_id AND w.coach_id = b.coach_id
+WHERE b.payment_type = 'card' AND b.lesson_package_id IS NULL AND b.deleted_at IS NULL
+  AND b.status IN ('waiting_for_confirmation','upcoming') AND b.start_at > now()
+  AND w.available_credits > 0 AND w.expired_at > now();
+SELECT count(*) AS card_weekly_lessons_with_credit FROM recurring_lessons r
+JOIN wallets w ON w.student_id = r.student_id AND w.coach_id = r.coach_id
+JOIN LATERAL (SELECT b.payment_type FROM recurring_lesson_items i JOIN bookings b ON b.id = i.booking_id
+              WHERE i.recurring_lesson_id = r.id ORDER BY i.created_at LIMIT 1) f ON true
+WHERE r.status = 'processing' AND r.deleted_at IS NULL AND f.payment_type = 'card'
+  AND w.available_credits > 0 AND w.expired_at > now();
+V1_COUNTS_SQL
+}
+
 case "${1:-}" in
   setup) start_up; set_up ;;
   key) start_up; need_tools gpg; show_public_key ;;
@@ -937,9 +1575,10 @@ case "${1:-}" in
   stop) start_up; switch_machine NEVER ;;
   start) start_up; switch_machine ALWAYS ;;
   status) start_up; show_status ;;
+  counts) start_up; run_counts ;;
   destroy) start_up; destroy_everything ;;
   *)
-    say "Use: bash rehearsal.sh setup | key | load | link | site | stop | start | status | destroy"
+    say "Use: bash rehearsal.sh setup | key | load | link | site | stop | start | status | counts | destroy"
     say "The steps are in docs/deploy/rehearsal.md."
     exit 1
     ;;

@@ -217,6 +217,7 @@ Claude's steps, for the record:
    - shuts the machine down when it ends, however it ends (a `trap`), and sets a hard limit of 4 hours at its start (`shutdown -h +240`);
    - installs a `pg_dump` that is at least as new as v1's PostgreSQL and no newer than the `pg_restore` in Google Cloud Shell;
    - gives the password to `pg_dump` through `PGPASSWORD`, not on the command line;
+   - swaps Amazon Linux 2023's `gnupg2-minimal` for `gnupg2-full` (`dnf swap`), because the minimal one refuses `--trust-model` (seen 17 Dec 2026: the first helper machine stopped there);
    - runs `pg_dump --format=custom --no-owner --no-acl`, locks the output with the public key (`gpg --batch --yes --trust-model always --compress-algo none --recipient-file`), and cuts it into parts of 4 GB (`split -b 4G --filter`);
    - writes each part to a temporary file, notes its size and fingerprint, uploads it with `curl -sS --fail -T`, and deletes it. S3 refuses an upload sent straight from a pipe with no length, and one upload can be 5 GB at most;
    - uploads `status.txt` last. It lists how each command ended and each part's size and fingerprint.
