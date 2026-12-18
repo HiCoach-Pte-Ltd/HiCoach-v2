@@ -401,6 +401,9 @@ void main() {
 
     await t.tap(find.text('Accept'));
     await t.pumpAndSettle();
+    // Priya asked for James's time too, so Home asks first.
+    await t.tap(find.byKey(const ValueKey('same-time-accept')));
+    await t.pumpAndSettle();
     final first = (requests['requests'] as List<Object?>).first as Map;
     expect(
       app.requestsTo('POST', '/api/v1/coach/bookings/${first['id']}/accept'),
@@ -416,6 +419,10 @@ void main() {
     final requests = readExample('coach_requests') as Map<String, dynamic>;
     await appWith(home(), requests: requests).pump(t);
     await t.tap(find.byKey(const ValueKey('home-requests-row')));
+    await t.pumpAndSettle();
+    // James's and Priya's requests are one stack, which is taller than a
+    // card: the button can be below the fold.
+    await t.ensureVisible(find.text('See all 4 requests'));
     await t.pumpAndSettle();
     await t.tap(find.text('See all 4 requests'));
     await t.pumpAndSettle();
