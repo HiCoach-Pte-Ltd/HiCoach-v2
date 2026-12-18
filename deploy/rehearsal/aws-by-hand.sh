@@ -160,6 +160,12 @@ look() {
   free=$(df -Pm "$HOME" | awk 'NR == 2 { print $4 }')
   say "Free storage in CloudShell: $free MB."
   have command -v gpg || halt "This CloudShell has no gpg. Tell Claude."
+  # Amazon Linux 2023's gnupg2-minimal refuses --trust-model, which dump uses (seen 17 Dec 2026 on the
+  # helper machine; CloudShell runs the same system), so the full gnupg2 takes its place.
+  if rpm -q gnupg2-minimal > /dev/null 2>&1; then
+    sudo dnf swap -y gnupg2-minimal gnupg2-full > /dev/null ||
+      halt "Couldn't install the full gpg (gnupg2-full). Tell Claude."
+  fi
   # Kept only once every check above has passed. The other steps refuse to run without it.
   settings_fingerprint "$live" > "$FOLDER/live-before"
   printf '%s' "$live" > "$FOLDER/live-name"

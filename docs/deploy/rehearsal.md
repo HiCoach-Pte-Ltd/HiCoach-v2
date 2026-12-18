@@ -311,7 +311,7 @@ Anyone else who finds the site's address gets "Forbidden" from Google before the
 
 ```sh
 bash rehearsal.sh stop      # the database machine off; only its storage is billed
-bash rehearsal.sh start     # on again, a few minutes
+bash rehearsal.sh start     # on again, about 11 minutes (seen 17 Dec 2026)
 bash rehearsal.sh status    # what exists, and the numbers Claude asks for
 bash rehearsal.sh site      # put the test site's newest code on the rehearsal site
 ```
