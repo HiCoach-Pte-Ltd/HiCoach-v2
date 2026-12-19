@@ -174,7 +174,10 @@ as Daniel and as Lisa, and the links that open the app. Each needs a real phone 
 - Once v2 has replaced v1 in production on Google Play: Play Console → App content → **Advertising ID**:
   change the answer to **No**. The "Yes" saved on 26 Sep 2025 is v1's; v2 asks for no advertising ID
   permission and has no analytics or ads library (checked in the 2.0.0 bundle, 18 Dec 2026). Until then,
-  Play's warning that a v2 release lacks the advertising ID permission can be skipped.
+  Play's error that a v2 release lacks the advertising ID permission is skipped with **Release without
+  permission** (Play won't save "No" while v1's release is live; seen 19 Dec 2026). So Codemagic uploads
+  each Android build as a draft, and Joshua presses Save and publish on Internal testing. When this answer
+  becomes "No", set `submit_as_draft` in `codemagic.yaml` back to `false`.
 - At the same time: App content → **Location permissions**. The ACCESS_FINE_LOCATION declaration filled on
   18 Dec 2026 is for v1's release; v2 asks for no location permission. Once no active release asks for it,
   check that Play no longer lists it.
