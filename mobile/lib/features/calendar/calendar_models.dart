@@ -96,9 +96,9 @@ String? calendarResultLine(String? result) => switch (result) {
   'connected' => 'Google Calendar connected.',
   'cancelled' => 'Nothing was connected. You can connect any time.',
   'not_allowed' =>
-    'HiCoach needs every box ticked on Google’s page. Connect again and '
+    'HiCoach needs every box ticked on Google\'s page. Connect again and '
         'leave them all ticked.',
   'expired' => 'That took too long. Connect again.',
-  'unavailable' => 'Google didn’t answer just now. Try again in a minute.',
+  'unavailable' => 'Google didn\'t answer just now. Try again in a minute.',
   _ => null,
 };

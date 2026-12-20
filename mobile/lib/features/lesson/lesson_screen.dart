@@ -952,7 +952,7 @@ class _Facts extends StatelessWidget {
             key: const ValueKey('add-to-calendar'),
             icon: Symbols.calendar_add_on_rounded,
             title: 'Add to calendar',
-            sub: 'Saves this lesson to your phone or computer’s calendar',
+            sub: 'Saves this lesson to your phone or computer\'s calendar',
             onTap: onAddToCalendar,
           ),
         if (rain?.line case final line?)
