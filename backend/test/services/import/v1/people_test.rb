@@ -28,11 +28,13 @@ class Import::V1::PeopleTest < ActiveSupport::TestCase
     assert_nil lisa.airwallex_customer_id
   end
 
-  test "a name is tidied, and a login with no name gets the start of its email" do
+  test "a name is tidied, and a login with no name gets the start of its email and is asked for one" do
     import
 
     assert_equal "Daniel Reyes", moved(:daniel).name
+    assert_not moved(:daniel).name_needed
     assert_equal "tom", moved(:tom).name
+    assert moved(:tom).name_needed
   end
 
   test "v1's Google and Apple ids are kept aside, not trusted" do

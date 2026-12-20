@@ -18,5 +18,20 @@ module Web
       end
       redirect_to back
     end
+
+    # POST /account/name {name, return_to}: asked of a login moved from v1 without a name.
+    def name
+      back = safe_return_path(params[:return_to]) || "/"
+      return redirect_to(back) unless current_user
+
+      name = User.given_name(params[:name])
+      if name
+        current_user.update!(name: name, name_needed: false)
+      else
+        flash[:name_error] = User::NAME_ASK
+        flash[:name_typed] = params[:name].to_s.first(User::NAME_MAX)
+      end
+      redirect_to back
+    end
   end
 end

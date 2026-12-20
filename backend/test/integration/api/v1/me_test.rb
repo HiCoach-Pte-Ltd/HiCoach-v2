@@ -35,6 +35,29 @@ class MeTest < ActionDispatch::IntegrationTest
     assert_equal "+6591230001", users(:daniel).reload.whatsapp_number
   end
 
+  test "a login moved from the old app without a name says so, and PATCH with a name settles it" do
+    users(:daniel).update!(name: "daniel", name_needed: true)
+    headers = auth(:daniel)
+    get "/api/v1/me", headers: headers
+    assert response.parsed_body.dig("user", "name_needed")
+
+    patch "/api/v1/me", params: { name: "  Daniel   Reyes " }, headers: headers, as: :json
+    assert_response :success
+    assert_equal [ "Daniel Reyes", false ], response.parsed_body["user"].values_at("name", "name_needed")
+    assert_equal "+6591230001", users(:daniel).reload.whatsapp_number, "the number is left as it was"
+  end
+
+  test "an empty or too long name is refused, and the old one stays" do
+    users(:daniel).update!(name: "daniel", name_needed: true)
+    headers = auth(:daniel)
+    [ "", "   ", nil, "x" * (User::NAME_MAX + 1) ].each do |typed|
+      patch "/api/v1/me", params: { name: typed }, headers: headers, as: :json
+      assert_response :unprocessable_entity
+      assert_equal [ "invalid_name", User::NAME_ASK ], response.parsed_body["error"].values_at("code", "message")
+    end
+    assert_equal [ "daniel", true ], users(:daniel).reload.slice(:name, :name_needed).values
+  end
+
   test "PATCH needs a sign-in" do
     patch "/api/v1/me", params: { whatsapp_number: "91234567" }, as: :json
     assert_response :unauthorized

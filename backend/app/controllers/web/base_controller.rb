@@ -72,14 +72,18 @@ module Web
 
     # Someone signed in who hasn't given their WhatsApp number is asked for it before anything else
     # (spec, "Chat, 8 Dec 2026": it is part of signing up). page: where to come back to.
+    # A login moved from v1 without a name is asked for one first (v1 findings, 9.14).
     def ask_for_number(page)
-      return unless current_user && current_user.whatsapp_number.blank?
+      ask = if current_user&.name_needed then "web/shared/your_name"
+      elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
+      end
+      return unless ask
 
-      # A form sent without a number goes back to the page, which then asks.
+      # A form sent before answering goes back to the page, which then asks.
       if request.post?
         redirect_to page
       else
-        render "web/shared/whatsapp_number", locals: { return_to: page }
+        render ask, locals: { return_to: page }
       end
     end
 
