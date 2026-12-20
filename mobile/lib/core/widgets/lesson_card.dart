@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../format/sg_format.dart';
+import '../layout/wide_layout.dart';
 import '../models/lesson_card.dart';
 import 'package_progress.dart';
 import 'pressable.dart';
@@ -99,6 +100,7 @@ class HcLessonCard extends StatelessWidget {
         : confirmed
         ? (c.emerald50, c.emerald800, c.emerald800)
         : (c.paper2, over ? c.grey : c.ink, c.grey);
+    final large = HcLayout.largeTextOf(context);
 
     return HcPressable(
       onTap: onTap,
@@ -114,8 +116,12 @@ class HcLessonCard extends StatelessWidget {
             border: Border.all(color: pressed ? c.emerald600 : c.line),
             borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
           ),
+          // With large text the time goes above the lesson, not beside it:
+          // beside, on a phone, the big time leaves the rest a column too
+          // narrow for a word (coach screens audit, finding 1).
           child: IntrinsicHeight(
-            child: Row(
+            child: Flex(
+              direction: large ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
@@ -126,8 +132,12 @@ class HcLessonCard extends StatelessWidget {
                     vertical: HiCoachShape.space16,
                   ),
                   color: blockFill,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Wrap(
+                    direction: large ? Axis.horizontal : Axis.vertical,
+                    spacing: large ? HiCoachShape.space8 : 0,
+                    crossAxisAlignment: large
+                        ? WrapCrossAlignment.center
+                        : WrapCrossAlignment.start,
                     children: [
                       if (next)
                         Text(
@@ -146,7 +156,9 @@ class HcLessonCard extends StatelessWidget {
                     ],
                   ),
                 ),
+                // Flex 0 when stacked: under the time it takes its own height.
                 Expanded(
+                  flex: large ? 0 : 1,
                   child: Padding(
                     padding: const EdgeInsets.all(HiCoachShape.space16),
                     child: Column(

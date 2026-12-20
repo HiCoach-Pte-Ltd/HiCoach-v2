@@ -1,8 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Size;
 
+import 'package:hi_coach/app/router.dart';
+
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/word_split.dart';
+import '../insights/earnings_screen_test.dart' show earningsApp;
+import '../students/students_screen_test.dart' show loadAppFonts;
 import '../schedule/schedule_support.dart' show openSchedule, scheduleApp;
 import 'home_screen_test.dart' show appWith, home;
 
@@ -72,6 +77,22 @@ void main() {
     });
   }
 
+  // With the app's own fonts, so a word's width is the real one.
+  for (final phone in phones) {
+    for (final (name, open) in [
+      ('Home', (WidgetTester t) => _go(t, Routes.home)),
+      ('Wallet', (WidgetTester t) => _go(t, Routes.wallet)),
+      ('Schedule', (WidgetTester t) => openSchedule(t, scheduleApp())),
+      ('Messages', openMessages),
+    ]) {
+      testAt('$name breaks no word in the middle', phone, 2, (t) async {
+        await t.runAsync(loadAppFonts);
+        await open(t);
+        expect(splitWords(t), isEmpty);
+      });
+    }
+  }
+
   testAt('at normal size the wallet sits beside the month', phones.first, 1, (
     t,
   ) async {
@@ -96,4 +117,12 @@ void main() {
       }
     });
   }
+}
+
+/// The coach's app (with the Wallet's figures) opened at [route].
+Future<void> _go(WidgetTester t, String route) async {
+  final app = earningsApp();
+  await app.pump(t);
+  app.container.read(routerProvider).go(route);
+  await t.pumpAndSettle();
 }
