@@ -220,6 +220,10 @@ Smaller, found while building:
 - Fixed 20 Dec: the request pop-up at 200% text left less than one request between its title and Snooze. With
   large text the title, the requests and Snooze scroll together, and the bell beside the title goes (audit
   finding 7).
+- Fixed 20 Dec: on a computer, Tab on Home zigzagged between the two columns (the lesson card, then the
+  leaderboard and chart, then back up to the requests). Each column is now its own Tab group, so Tab finishes
+  the left column first (coach screens audit, finding 8). Whether every stop shows its ring is still to check
+  in a browser.
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
