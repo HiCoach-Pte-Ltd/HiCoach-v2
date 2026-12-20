@@ -225,6 +225,10 @@ Smaller, found while building:
 - Fixed 20 Dec: the student cards drew Message and Package as filled icons, which the brand rules out, and
   Package showed a send arrow. Both are outlined now, and Package shows the ticket that Settings uses for
   packages (coach screens audit, finding 15).
+- Fixed 20 Dec: the student app with very large text (audit 004, `docs/reviews/2026-12-20-student-app-design-audit.md`,
+  finding 1). At 200% a lesson card's time read "11:00 / am", and the booking and holiday calendars "Mo / n" and
+  "2 / 0". The time goes above the lesson on one line, and a day's name and number, the month and a coach's tag
+  are drawn smaller rather than split. A test checks Home, Lessons, booking and Holidays at 390 and 320 wide.
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
@@ -560,6 +564,9 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   The build loop fixed 3 (a lesson's buttons split words), 4 (an off switch) and 5 (text boxes' edge) on 20 Dec,
   as they break `docs/brand.md` and the antislop rules; 3's fix also ends 1's "Messa / ge" on a lesson. The rest
   still wait on you.
+- Which of the student app's design findings 3 to 6 should be fixed? (docs/reviews/2026-12-20-student-app-design-audit.md:
+  an empty Your packages with no next step, Your card in the browser with no link, two kinds of back control,
+  the notifications list's own header.) The build loop fixes 1 and 2, which break the large-text rule.
 - When Tom adds Chloe back for one week of a weekly class Lisa booked, should only that week be his (Lisa keeps paying the rest, as "the parent who booked a lesson still pays for it" says), or should the whole class move to Tom as it does today? Recommended: only that week. Nothing waits on it.
 - Should "Tell me when there's a place" need a saved card? The spec asks a card of "Join automatically" only;
   as built, both ways need one (Claude's choice, 16 Dec 2026), so someone with no card can't ask only to be told.

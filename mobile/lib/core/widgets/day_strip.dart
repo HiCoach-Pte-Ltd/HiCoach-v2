@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import 'pressable.dart';
 import 'status_chip.dart' show HcDashedBorderPainter;
+import 'whole_text.dart';
 
 /// One day of the [HcDayStrip].
 class HcDayStripDay {
@@ -146,12 +147,18 @@ class _Day extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 spacing: 2,
                 children: [
-                  Text(day.name, style: dayStyle),
-                  Text(
+                  // Whole, drawn smaller at large text rather than "Mo / n".
+                  HcWholeText(
+                    day.name,
+                    style: dayStyle,
+                    alignment: Alignment.center,
+                  ),
+                  HcWholeText(
                     day.date,
                     style: HiCoachText.price.copyWith(
                       color: day.off ? c.grey : c.ink,
                     ),
+                    alignment: Alignment.center,
                   ),
                   if (day.off && day.offNote != null)
                     Text(
