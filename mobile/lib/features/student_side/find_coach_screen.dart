@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../app/web_links.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
@@ -139,6 +140,7 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
       },
       band: _Band(title: filters?.title, line: filters?.line),
       children: [
+        if (filters?.banner case final banner?) _Banner(banner),
         if (filters != null)
           _Filters(
             page: filters,
@@ -176,6 +178,75 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
             ),
         ],
       ],
+    );
+  }
+}
+
+/// The banner HiCoach staff put up (slice 11, piece 10), read out by its
+/// words. Its hicoach.app page opens in the app when the app has that screen,
+/// else in the browser; any other address opens nothing. An image that
+/// doesn't load shows its words in its place, as a web page does.
+class _Banner extends ConsumerWidget {
+  const _Banner(this.banner);
+
+  final FindCoachBanner banner;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final radius = BorderRadius.circular(HiCoachShape.radiusLg);
+    final link = switch (banner.linkUrl) {
+      final url? => Uri.tryParse(url),
+      null => null,
+    };
+    final open =
+        link != null &&
+            isOwnPage(link, serverHost: ref.read(serverHostProvider))
+        ? () {
+            final screen = link.host == webHost ? appScreenFor(link) : null;
+            if (screen != null) {
+              context.push(screen);
+            } else {
+              ref.read(openInBrowserProvider)(link);
+            }
+          }
+        : null;
+    return Semantics(
+      key: const ValueKey('find-coach-banner'),
+      container: true,
+      image: true,
+      link: open != null,
+      label: banner.altText,
+      onTap: open,
+      excludeSemantics: true,
+      child: HcPressable(
+        onTap: open,
+        radius: radius,
+        builder: (context, _) => ClipRRect(
+          borderRadius: radius,
+          child: Image.network(
+            banner.imageUrl,
+            width: double.infinity,
+            fit: BoxFit.fitWidth,
+            webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+            errorBuilder: (context, _, _) {
+              final c = context.colors;
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(HiCoachShape.space16),
+                decoration: BoxDecoration(
+                  color: c.paper2,
+                  border: Border.all(color: c.line),
+                  borderRadius: radius,
+                ),
+                child: Text(
+                  banner.altText,
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }

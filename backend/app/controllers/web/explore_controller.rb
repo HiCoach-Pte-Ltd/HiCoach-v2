@@ -32,6 +32,7 @@ module Web
       @own_coach_id = current_user&.coach_profile&.id
       @favourites = @result.page == 1 ? ::Explore::Search.cards(::Favourites::For.coaches(current_user), area: @area&.key, now: now) : []
       @return_to = explore_path(page: (@result.page if @result.page > 1))
+      @banner = ::Explore::Banner.call(now: now)
     end
 
     private

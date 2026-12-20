@@ -15,6 +15,15 @@
     <p class="web-page-sub"><%= Explore::Words::LINE %></p>
   </div>
 
+  <%# The banner staff put up, while one is live (Explore::Banner). %>
+  <% if @banner %>
+    <% if @banner.link_url %>
+      <a class="web-explore-banner" href="<%= @banner.link_url %>"><img src="<%= @banner.image_url %>" alt="<%= @banner.alt_text %>"></a>
+    <% else %>
+      <div class="web-explore-banner"><img src="<%= @banner.image_url %>" alt="<%= @banner.alt_text %>"></div>
+    <% end %>
+  <% end %>
+
   <form class="web-box web-explore-filters" action="/explore" method="get" role="search" aria-label="Find a coach"
         data-controller="explore-filters" data-action="submit->explore-filters#send">
     <fieldset class="web-explore-group" data-action="change->explore-filters#picked">

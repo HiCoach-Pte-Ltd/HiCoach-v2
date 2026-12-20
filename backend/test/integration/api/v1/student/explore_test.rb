@@ -158,7 +158,20 @@ class StudentExploreApiTest < ActionDispatch::IntegrationTest
     assert_equal "account_switched_off", body.dig("error", "code")
   end
 
+  test "the live banner, with its image's words and its page; null while none is live" do
+    get PATH, headers: auth(:lisa)
+    assert_nil body["banner"]
+
+    Banner.create!(image_key: "banners/december.png", alt_text: "20% off your first package", link_path: "/explore",
+                   starts_on: Date.new(2026, 12, 14), ends_on: Date.new(2026, 12, 14))
+    get PATH, headers: auth(:lisa)
+    assert_equal [ "20% off your first package", "#{WebAddress.base}/explore" ], body["banner"].values_at("alt_text", "link_url")
+    assert_match "banners/december.png", body["banner"]["image_url"]
+  end
+
   test "the answer matches the example in docs/api" do
+    Banner.create!(image_key: "banners/december.png", alt_text: "20% off your first package", link_path: "/explore",
+                   starts_on: Date.new(2026, 12, 1), ends_on: Date.new(2026, 12, 31))
     ada = make_coach("Ada Low", rates: { "Tennis" => 8000, "Pickleball" => 6000 }, tags: %w[kid_friendly], verified: true, place: :kallang)
     make_coach("Ben Ong", tags: %w[kid_friendly])
     22.times { make_coach("Coach #{format('%02d', _1)}", tags: %w[kid_friendly]) }

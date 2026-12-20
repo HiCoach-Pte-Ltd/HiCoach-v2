@@ -390,6 +390,8 @@ Rails.application.routes.draw do
           post :keep
         end
       end
+      # Find a coach's banners (Admin::BannersController).
+      resources :banners, only: %i[index create destroy]
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end

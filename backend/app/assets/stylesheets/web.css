@@ -1175,6 +1175,10 @@ button.web-action { cursor: pointer; }
 .web-main-explore { max-width: 1080px; }
 .web-explore { display: flex; flex-direction: column; gap: var(--space-5); }
 .web-explore-intro .web-page-title { margin-top: 0; }
+/* The banner staff put up (slice 11, piece 10): the image as made, the page's width. */
+.web-explore-banner { display: block; border-radius: var(--radius-lg); }
+.web-explore-banner img { display: block; width: 100%; height: auto; border-radius: var(--radius-lg); }
+a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
 .web-explore-filters { gap: var(--space-5); }
 .web-explore-filters .web-button { margin-top: 0; }
 .web-explore-group { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -1253,7 +1257,7 @@ button.web-action { cursor: pointer; }
 }
 @media (min-width: 960px) {
   .web-explore { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: var(--space-6) var(--space-8); }
-  .web-explore-intro { grid-column: 1 / -1; }
+  .web-explore-intro, .web-explore-banner { grid-column: 1 / -1; }
 }
 
 /* =============================================================================

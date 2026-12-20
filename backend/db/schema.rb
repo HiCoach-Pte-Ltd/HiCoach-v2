@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_16_170000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_20_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -34,6 +34,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_170000) do
     t.datetime "updated_at", null: false
     t.index ["jti"], name: "index_allowlisted_jwts_on_jti", unique: true
     t.index ["user_id"], name: "index_allowlisted_jwts_on_user_id"
+  end
+
+  create_table "banners", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "image_key", null: false
+    t.string "alt_text", null: false
+    t.string "link_path"
+    t.date "starts_on", null: false
+    t.date "ends_on", null: false
+    t.uuid "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_banners_on_created_by_id"
+    t.index ["starts_on", "ends_on"], name: "index_banners_on_starts_on_and_ends_on"
   end
 
   create_table "booking_page_views", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1441,6 +1454,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_16_170000) do
   add_foreign_key "account_switches", "users"
   add_foreign_key "account_switches", "users", column: "staff_id"
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
+  add_foreign_key "banners", "users", column: "created_by_id"
   add_foreign_key "booking_page_views", "coach_profiles"
   add_foreign_key "booking_stops", "users"
   add_foreign_key "booking_stops", "users", column: "lifted_by_id"
