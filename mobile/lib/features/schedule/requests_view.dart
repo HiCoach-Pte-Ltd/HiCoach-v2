@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/push/lock_screen.dart';
@@ -266,6 +267,7 @@ class _RequestCard extends StatelessWidget {
     final c = context.colors;
     final lesson = request.lesson;
     final start = SgFormat.toSingapore(lesson.startsAt);
+    final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);
     final place = lesson.locationName;
     final note = request.studentNote;
@@ -466,11 +468,20 @@ class _RequestCard extends StatelessWidget {
                   ),
                 )
               else
-                Row(
+                // With large text the two go one under another, the answer that
+                // moves the lesson on top: side by side, "Decline" split.
+                Flex(
+                  direction: large ? Axis.vertical : Axis.horizontal,
+                  verticalDirection: large
+                      ? VerticalDirection.up
+                      : VerticalDirection.down,
+                  crossAxisAlignment: large
+                      ? CrossAxisAlignment.stretch
+                      : CrossAxisAlignment.center,
                   spacing: HiCoachShape.space8,
                   children: [
                     Expanded(
-                      flex: 10,
+                      flex: large ? 0 : 10,
                       child: _AnswerButton(
                         label: report?.kind.declineLabel ?? 'Decline',
                         accept: false,
@@ -479,7 +490,7 @@ class _RequestCard extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      flex: 16,
+                      flex: large ? 0 : 16,
                       child: _AnswerButton(
                         sending: sending,
                         // A request offering several times waits for a pick.

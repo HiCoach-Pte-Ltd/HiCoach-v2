@@ -1,10 +1,12 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart'
-    show BoxDecoration, DecoratedBox, Text, TextDecoration, ValueKey;
+    show BoxDecoration, DecoratedBox, Size, Text, TextDecoration, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/word_split.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'lesson_support.dart';
 
 /// A coach request on Chloe's lesson, for the Reschedule-sent and
@@ -326,6 +328,30 @@ void main() {
       await t.tap(find.text(text).last);
       await t.pumpAndSettle();
     }
+
+    testWidgets('at 200% text Accept goes above Decline, both whole', (
+      t,
+    ) async {
+      t.view.physicalSize = const Size(320, 3000);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.runAsync(loadAppFonts);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      await pumpLesson(t, change: studentAsked);
+      final accept = t.getRect(find.text('Accept new time'));
+      final decline = t.getRect(find.text('Decline'));
+      expect(accept.bottom, lessThan(decline.top));
+      expect(splitWords(t), isEmpty);
+    });
+
+    testPhone('at normal size Decline sits beside Accept', (t) async {
+      await pumpLesson(t, change: studentAsked);
+      expect(
+        t.getCenter(find.text('Decline')).dy,
+        t.getCenter(find.text('Accept new time')).dy,
+      );
+    });
 
     testPhone('Accept moves the lesson and reloads it', (t) async {
       final app = await pumpLesson(
