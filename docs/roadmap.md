@@ -201,6 +201,10 @@ Smaller, found while building:
 - Fixed 20 Dec: the coach's Messages tab with very large text. At 200% "New message" ran 26px past the edge
   (96px on a 320-wide phone) and a chat's time 29px; now "New message" goes under the title and the time under
   the name. The test above covers Messages too.
+- Fixed 20 Dec: a lesson's row of buttons split words ("cancellatio / n" at normal size when a reschedule
+  request gave it four buttons; "Messa / ge" at 200%). The row now measures the longest word of its buttons at
+  the reader's text size and moves buttons to a second row before a word would break (coach screens audit,
+  findings 1 and 3).
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
@@ -530,8 +534,9 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - Is a new chat message emailed? The spec says two things, both Decided. Under Chat (8 Dec 2026): "Push and email come with notifications (slice 8)". Under Notifications, "Channels" (9 Dec 2026): email is only for password changes, the urgent reminders and price rises, and "no other reminder or notice is emailed". Slice 8's plan builds push only for chat messages, as the later decision says. If chat messages should be emailed too, that is a piece of its own.
 - Are the review page's words right (slice 11, piece 4)? "Rate Daniel", "Your rating", "A few words, if you like", "You can rate Daniel once a lesson with Daniel has been taught.", and the coach's "Lisa rated you 5 stars." They are in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
 - Which of the coach screens' 25 design findings should be fixed? (docs/reviews/2026-12-16-coach-screens-design-audit.md)
-  The build loop fixed 4 (an off switch) and 5 (text boxes' edge) on 20 Dec, as they break `docs/brand.md`'s
-  Grey-edge rule; the rest still wait on you.
+  The build loop fixed 3 (a lesson's buttons split words), 4 (an off switch) and 5 (text boxes' edge) on 20 Dec,
+  as they break `docs/brand.md` and the antislop rules; 3's fix also ends 1's "Messa / ge" on a lesson. The rest
+  still wait on you.
 - When Tom adds Chloe back for one week of a weekly class Lisa booked, should only that week be his (Lisa keeps paying the rest, as "the parent who booked a lesson still pays for it" says), or should the whole class move to Tom as it does today? Recommended: only that week. Nothing waits on it.
 - Should "Tell me when there's a place" need a saved card? The spec asks a card of "Join automatically" only;
   as built, both ways need one (Claude's choice, 16 Dec 2026), so someone with no card can't ask only to be told.
