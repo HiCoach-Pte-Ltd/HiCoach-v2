@@ -8,6 +8,8 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../chat/chat_controller.dart';
 import '../payments/wallet_frame.dart';
 import 'busy_hours_card.dart';
@@ -179,8 +181,7 @@ class _HoursSplit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // With large text the columns sit closer, so the labels keep whole words.
-    final large = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    final large = HcLayout.largeTextOf(context);
     BoxDecoration paint(String key, double radius) => BoxDecoration(
       color: switch (key) {
         'lessons' => c.emerald400,
@@ -206,12 +207,16 @@ class _HoursSplit extends StatelessWidget {
           ],
         ),
         const SizedBox(height: HiCoachShape.space12),
-        Row(
+        // With large text the parts go one under another: side by side,
+        // "Lessons" had no room.
+        Flex(
+          direction: large ? Axis.vertical : Axis.horizontal,
           crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: large ? HiCoachShape.space4 : HiCoachShape.space12,
+          spacing: HiCoachShape.space12,
           children: [
             for (final p in parts)
               Expanded(
+                flex: large ? 0 : 1,
                 child: MergeSemantics(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -270,17 +275,12 @@ class _LessonsCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: HiCoachShape.space8),
             child: MergeSemantics(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      row.label,
-                      style: HiCoachText.label.copyWith(color: c.ink),
-                    ),
-                  ),
-                  const SizedBox(width: HiCoachShape.space12),
-                  EarningsNumber(row.line),
-                ],
+              child: HcLabelAndValue(
+                label: Text(
+                  row.label,
+                  style: HiCoachText.label.copyWith(color: c.ink),
+                ),
+                value: EarningsNumber(row.line),
               ),
             ),
           ),

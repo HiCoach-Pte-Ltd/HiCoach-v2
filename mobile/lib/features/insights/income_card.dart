@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/sharing/sharing.dart';
 import 'earnings_screen.dart';
 
@@ -174,18 +175,13 @@ class _IncomeCardState extends ConsumerState<IncomeCard> {
     Widget row(String label, String amount, {bool total = false}) => Padding(
       padding: const EdgeInsets.only(top: HiCoachShape.space8),
       child: MergeSemantics(
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: (total ? HiCoachText.labelStrong : HiCoachText.label)
-                    .copyWith(color: c.ink),
-              ),
-            ),
-            const SizedBox(width: HiCoachShape.space12),
-            EarningsNumber(amount, color: total ? c.emerald800 : null),
-          ],
+        child: HcLabelAndValue(
+          label: Text(
+            label,
+            style: (total ? HiCoachText.labelStrong : HiCoachText.label)
+                .copyWith(color: c.ink),
+          ),
+          value: EarningsNumber(amount, color: total ? c.emerald800 : null),
         ),
       ),
     );
