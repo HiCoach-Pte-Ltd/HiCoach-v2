@@ -217,6 +217,9 @@ Smaller, found while building:
   request gave it four buttons; "Messa / ge" at 200%). The row now measures the longest word of its buttons at
   the reader's text size and moves buttons to a second row before a word would break (coach screens audit,
   findings 1 and 3).
+- Fixed 20 Dec: the request pop-up at 200% text left less than one request between its title and Snooze. With
+  large text the title, the requests and Snooze scroll together, and the bell beside the title goes (audit
+  finding 7).
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
