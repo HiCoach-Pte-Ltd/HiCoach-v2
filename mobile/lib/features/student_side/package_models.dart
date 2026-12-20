@@ -80,6 +80,10 @@ class PackageLinkPage {
         (r) => LessonFact.fromJson({'maps_url': null, ...r}),
       ),
       terms = jsonOptString(j, 'terms'),
+      deal = switch (jsonOptMap(j, 'deal')) {
+        final d? => PackageDeal.fromJson(d),
+        null => null,
+      },
       buy = switch (jsonOptMap(j, 'buy')) {
         final b? => PackageBuy.fromJson(b),
         null => null,
@@ -96,13 +100,45 @@ class PackageLinkPage {
   final String coachSlug;
   final String? coachPhotoUrl;
 
-  /// Package, Price, Use it by; none once closed.
+  /// Package, Price, Use it by; none once closed. A [deal] takes the Price
+  /// row's place.
   final List<LessonFact> rows;
   final String? terms;
+
+  /// A package priced as a discount off the coach's rate, while it can be
+  /// bought; null otherwise.
+  final PackageDeal? deal;
   final PackageBuy? buy;
 
   /// "Book a lesson with Daniel", once bought.
   final String? bookButton;
+}
+
+/// A package priced as a discount off the coach's hourly rate (Joshua, 20
+/// Dec 2026), in the API's words: the rate's price to cross out, the price,
+/// the label and the saving.
+class PackageDeal {
+  PackageDeal.fromJson(Map<String, dynamic> j)
+    : was = jsonString(j, 'was'),
+      now = jsonString(j, 'now'),
+      badge = jsonString(j, 'badge'),
+      anHour = jsonString(j, 'an_hour'),
+      line = jsonString(j, 'line');
+
+  /// "S$1,000", shown crossed out.
+  final String was;
+
+  /// "S$900".
+  final String now;
+
+  /// "10% off".
+  final String badge;
+
+  /// "S$90 an hour".
+  final String anHour;
+
+  /// "You save S$100 on Daniel's S$100 hourly rate."
+  final String line;
 }
 
 /// Buying an open link: the "Renew automatically" box, what paying does and

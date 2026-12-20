@@ -27,7 +27,9 @@ module Prices
         plan.series.each { _1.settle_rate!(@now) }
         change = record(plan)
         coach_sport.update!(hourly_rate_cents: plan.rate_cents)
-        next [ "#{plan.sport_name} is now #{Lines.rate(plan.rate_cents)} for new bookings." ] unless change
+        # A package priced as a discount off the rate follows it (Joshua, 20 Dec 2026).
+        packages = Package.follow_rate!(coach_sport)
+        next [ "#{plan.sport_name} is now #{Lines.rate(plan.rate_cents)} for new bookings.", *Lines.packages(packages) ] unless change
 
         counts = Hash.new(0)
         plan.chosen.each { counts[reach(plan, change, _1)] += 1 }
@@ -37,7 +39,8 @@ module Prices
         end
         Emails::PriceChange.send_for(@coach, coach_sport.sport, @told)
         Lines.done(plan.sport_name, plan.rate_cents, counts: counts, rises_from: plan.rises_from,
-                   one_offs: plan.one_off_lessons.size, kept: plan.rise_for_new_bookings? ? plan.kept.size : 0, told: plan.rise_for_new_bookings?)
+                   one_offs: plan.one_off_lessons.size, kept: plan.rise_for_new_bookings? ? plan.kept.size : 0, told: plan.rise_for_new_bookings?) +
+          Lines.packages(packages)
       end
     end
 

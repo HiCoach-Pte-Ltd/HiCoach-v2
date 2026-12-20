@@ -12,6 +12,11 @@ module GroupClasses
     Item = Data.define(:title, :when_line, :location_name, :places_line, :price_line, :first_line, :path)
 
     def self.call(coach_profile, user, now:)
+      classes(coach_profile, user, now: now).map { item(Page.new(_1, user, now: now)) }
+    end
+
+    # The classes themselves, soonest first: Explore::Classes lists them across coaches.
+    def self.classes(coach_profile, user, now:)
       hidden = user ? Hiding.from(user, coach_profile) : GroupClassHiding.none
       one_offs = coach_profile.group_classes.where(group_class_series_id: nil, listed: true, status: "open").where("starts_at > ?", now)
                               .where.not(id: hidden.where.not(group_class_id: nil).select(:group_class_id))
@@ -19,7 +24,7 @@ module GroupClasses
       weekly = coach_profile.group_class_series.where(listed: true)
                             .where.not(id: hidden.where.not(group_class_series_id: nil).select(:group_class_series_id))
                             .filter_map { _1.class_to_show(now) }.select { _1.to_come?(now) }
-      (one_offs + weekly).sort_by(&:starts_at).map { item(Page.new(_1, user, now: now)) }
+      (one_offs + weekly).sort_by(&:starts_at)
     end
 
     def self.item(page)
@@ -35,6 +40,6 @@ module GroupClasses
 
       page.can_wait? ? "Full. You can join the waiting list." : "Full"
     end
-    private_class_method :item, :places_line
+    private_class_method :places_line
   end
 end

@@ -89,13 +89,38 @@ module PackageLinks
 
     def rows? = %i[open other_account yours bought].include?(state)
 
-    # Label and value pairs for the package: as it is now, or as it was bought.
+    # Label and value pairs for the package: as it is now, or as it was bought. A deal shows the price itself.
     def rows
       [
         [ "Package", package_title ],
-        [ "Price", "#{Copy.money(shown_price)} · #{Copy.money((shown_price.to_f / shown_hours).round)} an hour" ],
+        ([ "Price", "#{Copy.money(shown_price)} · #{an_hour(shown_price)}" ] unless deal),
         [ "Use it by", Copy.day_year(use_by) ]
-      ]
+      ].compact
+    end
+
+    # A package priced as a discount off the coach's rate, while it can be bought (Joshua, 20 Dec 2026: "make
+    # them feel like they are getting a deal by doing strike offs"): { was: "S$1,000" (crossed out), now: "S$900",
+    # badge: "10% off", an_hour: "S$90 an hour", line: "You save S$100 on Daniel's S$100 hourly rate." }. Nil
+    # without a discount.
+    def deal
+      return @deal if defined?(@deal)
+
+      @deal = find_deal
+    end
+
+    # "S$90 an hour".
+    def an_hour(cents) = "#{Copy.money((cents.to_f / shown_hours).round)} an hour"
+
+    private def find_deal
+      return unless %i[open other_account yours].include?(state) && @package.discounted?
+
+      rate = @coach.coach_sports.find_by(sport_id: @package.sport_id)&.hourly_rate_cents
+      was = rate && rate * @package.hours
+      return unless was && was > @package.price_cents
+
+      { was: Copy.money(was), now: Copy.money(@package.price_cents), badge: "#{@package.discount_percent}% off",
+        an_hour: an_hour(@package.price_cents),
+        line: "You save #{Copy.money(was - @package.price_cents)} on #{coach_first_name}'s #{Copy.money(rate)} hourly rate." }
     end
 
     # What the credit is for, under the rows of a link that can still be bought through.

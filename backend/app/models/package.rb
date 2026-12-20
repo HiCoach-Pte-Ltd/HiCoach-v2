@@ -8,6 +8,9 @@ class Package < ApplicationRecord
   HOURS_CHOICES = [ 5, 10, 20 ].freeze
   DEFAULT_EXPIRY_WEEKS = 52
   EXPIRY_WEEKS = (4..104)
+  # A package can be priced as a whole percentage off the coach's hourly rate times its hours (Joshua,
+  # 20 Dec 2026). The price must still cover the package's fee, which a large discount may not.
+  DISCOUNTS = (1..99)
 
   belongs_to :coach_profile
   belongs_to :sport
@@ -19,6 +22,7 @@ class Package < ApplicationRecord
   validates :expiry_weeks, numericality: { only_integer: true, in: EXPIRY_WEEKS }
   validates :payout, inclusion: { in: PAYOUTS }
   validates :status, inclusion: { in: STATUSES }
+  validates :discount_percent, numericality: { only_integer: true, in: DISCOUNTS }, allow_nil: true
   validate :price_between_its_fee_and_the_most_an_hour
 
   scope :kept, -> { where.not(status: "deleted") }
@@ -29,6 +33,31 @@ class Package < ApplicationRecord
 
   # The most a package can cost: the most an hourly rate can be, for each of its hours.
   def self.max_price_cents(hours) = hours * CoachSport::MAX_RATE_CENTS
+
+  # The hourly rate times the hours, less the discount, rounded up to the whole dollar (Joshua, 20 Dec
+  # 2026: 15% off S$85 for 10 hours is S$723, not S$722.50).
+  def self.discounted_price_cents(rate_cents, hours, percent)
+    hundredths = rate_cents * hours * (100 - percent)
+    -(-hundredths / 10_000) * 100
+  end
+
+  # The packages of this sport priced as a discount follow the coach's new rate (Joshua, 20 Dec 2026),
+  # kept between their fee and the most an hour. Only later purchases see it: credit already bought is
+  # its own CreditBatch, and a renewal at a higher price asks the student first (Packages::Renew).
+  # Returns how many packages follow it.
+  def self.follow_rate!(coach_sport)
+    return 0 if coach_sport.hourly_rate_cents.nil?
+
+    following = where(coach_profile_id: coach_sport.coach_profile_id, sport_id: coach_sport.sport_id)
+                .kept.where.not(discount_percent: nil).to_a
+    following.each do |package|
+      cents = discounted_price_cents(coach_sport.hourly_rate_cents, package.hours, package.discount_percent)
+      package.update!(price_cents: cents.clamp(min_price_cents(package.hours), max_price_cents(package.hours)))
+    end
+    following.size
+  end
+
+  def discounted? = !discount_percent.nil?
 
   def active? = status == "active"
   def paused? = status == "paused"
