@@ -175,11 +175,6 @@ class HomeScreen extends ConsumerWidget {
 
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 
-/// Text set larger than 130% in the phone's settings: rows that sit side by
-/// side at normal size stack instead, so nothing is cut or squeezed.
-bool _largeText(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(100) > 130;
-
 class _Header extends StatelessWidget {
   const _Header({
     required this.summary,
@@ -244,7 +239,7 @@ class _Header extends StatelessWidget {
     ];
     // With large text the greeting would be squeezed to a word a line
     // between the photo and the buttons, so it goes under them.
-    final large = _largeText(context);
+    final large = HcLayout.largeTextOf(context);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -263,7 +258,8 @@ class _Header extends StatelessWidget {
       ),
       child: large
           ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              // Stretched, so the row's buttons keep to the right edge.
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: HiCoachShape.space8,
               children: [
                 // On a narrow phone the bell and Invite go to their own
@@ -1322,7 +1318,7 @@ class _MoneyBand extends StatelessWidget {
     final best = summary.bestMonthCents;
     final showMonth = earned != null && best != null && best > 0;
     final wallet = SgFormat.money(summary.walletCents);
-    final large = _largeText(context);
+    final large = HcLayout.largeTextOf(context);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(

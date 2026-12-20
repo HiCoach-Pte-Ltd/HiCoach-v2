@@ -18,6 +18,11 @@ class HcLayout extends InheritedWidget {
   static bool wideOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<HcLayout>()?.wide ?? false;
 
+  /// Text set larger than 130% in the phone's settings: rows that sit side by
+  /// side at normal size stack instead, so nothing is cut or squeezed.
+  static bool largeTextOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(100) > 130;
+
   @override
   bool updateShouldNotify(HcLayout old) => old.wide != wide;
 }

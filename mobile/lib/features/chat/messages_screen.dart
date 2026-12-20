@@ -39,6 +39,16 @@ class MessagesScreen extends ConsumerWidget {
       body = Center(child: CircularProgressIndicator(color: c.emerald700));
     }
 
+    final title = Semantics(
+      header: true,
+      child: Text('Messages', style: HiCoachText.title1.copyWith(color: c.ink)),
+    );
+    final newMessage = TextButton.icon(
+      key: const ValueKey('messages-new'),
+      onPressed: () => context.push(Routes.newChat),
+      icon: const Icon(Symbols.edit_rounded, size: 20),
+      label: const Text('New message'),
+    );
     return Scaffold(
       backgroundColor: c.paper2,
       body: SafeArea(
@@ -59,25 +69,19 @@ class MessagesScreen extends ConsumerWidget {
                     HiCoachShape.space12,
                     HiCoachShape.space8,
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Messages',
-                            style: HiCoachText.title1.copyWith(color: c.ink),
-                          ),
+                  // With large text New message goes under the title rather
+                  // than past the edge.
+                  child: HcLayout.largeTextOf(context)
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [title, newMessage],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(child: title),
+                            newMessage,
+                          ],
                         ),
-                      ),
-                      TextButton.icon(
-                        key: const ValueKey('messages-new'),
-                        onPressed: () => context.push(Routes.newChat),
-                        icon: const Icon(Symbols.edit_rounded, size: 20),
-                        label: const Text('New message'),
-                      ),
-                    ],
-                  ),
                 ),
                 Expanded(
                   child: RefreshIndicator(
