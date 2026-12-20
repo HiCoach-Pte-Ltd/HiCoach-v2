@@ -90,7 +90,7 @@ the plan review, 7 Dec 2026" (Money).
   dispute is won or dropped; a withdrawal not yet paid is reduced first; the coach is told and sees
   it in the wallet and on the lesson's screen; staff see a "Disputes" page in the admin panel.
   A disputed lesson's evidence on one page for staff, to print or save as a PDF, was built 20 Dec 2026
-  (`Admin::DisputeEvidence`); a group class's dispute has none yet.
+  (`Admin::DisputeEvidence`), for a lesson and, the same day, for a group class place.
 - **E, Apple Pay and Google Pay** on the card page, once HiCoach's web address is registered with
   Airwallex and Apple.
 - **With the admin panel (slice 13):** Joshua approves the Sunday list and the transfers are sent

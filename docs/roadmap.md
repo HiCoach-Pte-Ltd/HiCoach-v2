@@ -278,7 +278,7 @@ Smaller, found while building:
   link" under each lesson that stays cancelled) was built 16 Dec 2026.
 - **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
   Apple); a student disputing a package payment with their bank. A disputed lesson's evidence on one page
-  for staff was built 20 Dec 2026 (a group class's dispute has none yet).
+  for staff was built 20 Dec 2026, for a lesson and for a group class place.
 - **Slice 5:** PayNow at the package checkout; buying a package from the coach's booking page; a coach
   closing their own account (HiCoach removing a coach, with students' unused package credit paid back, is
   built, 16 Dec).

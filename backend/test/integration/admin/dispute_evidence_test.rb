@@ -73,4 +73,32 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
     evidence
     assert_redirected_to admin_sign_in_path
   end
+
+  test "a class place's dispute shows the class, the place, its history and the payer's chat, and no lesson reports" do
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-10T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 2, title: "Beginners' clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+    group_class = travel_to(t("2026-12-01 09:00")) do
+      GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: t("2026-12-01 09:00")).call
+    end
+    place = group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "cancelled",
+                                       cancelled_at: t("2026-12-09 20:00"), late_charge_cents: 6000, created_at: t("2026-12-02 09:00"))
+    payment = CardPayment.create!(group_class_place: place, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged",
+                                  amount_cents: 6000, charged_cents: 6000, intent_id: "int_class")
+    class_dispute = CardDispute.create!(card_payment: payment, airwallex_id: "dst_class", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                                        amount_cents: 6000, reason: "DUPLICATE", opened_at: t("2026-12-12 08:45"))
+    chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
+    Message.create!(conversation: chat, sent_by: "student", sender: users(:lisa), body: "Chloe can't come on Thursday", created_at: t("2026-12-09 19:55"))
+
+    get evidence_admin_dispute_path(class_dispute)
+    assert_response :ok
+    assert_select "h1", "Evidence for a disputed group class"
+    assert_select "a[href=?]", admin_group_class_path(group_class), "Beginners' clinic"
+    [ "Thu 10 Dec 2026, 8:00 am to 9:00 am", "Kallang Tennis Centre", "Chloe", "Lisa", "Class open, left the class",
+      "Wed 9 Dec 2026, 8:00 pm", "Late cancellation charge", "Class made", "Chloe can&#39;t come on Thursday" ].each do |text|
+      assert_includes response.body, text
+    end
+    assert_select "h2", { text: "Reports", count: 0 }
+    assert_equal [ chat.id ], ChatOpening.pluck(:conversation_id)
+  end
 end
