@@ -220,6 +220,9 @@ Smaller, found while building:
 - Fixed 20 Dec: the request pop-up at 200% text left less than one request between its title and Snooze. With
   large text the title, the requests and Snooze scroll together, and the bell beside the title goes (audit
   finding 7).
+- Fixed 20 Dec: the student cards drew Message and Package as filled icons, which the brand rules out, and
+  Package showed a send arrow. Both are outlined now, and Package shows the ticket that Settings uses for
+  packages (coach screens audit, finding 15).
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
