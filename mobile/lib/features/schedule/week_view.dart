@@ -283,9 +283,12 @@ class _Legend extends StatelessWidget {
     children: [
       mark,
       const SizedBox(width: 6),
-      Text(
-        label,
-        style: HiCoachText.caption.copyWith(color: context.colors.grey),
+      // Wraps with large text rather than running past the screen's edge.
+      Flexible(
+        child: Text(
+          label,
+          style: HiCoachText.caption.copyWith(color: context.colors.grey),
+        ),
       ),
     ],
   );

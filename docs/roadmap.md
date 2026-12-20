@@ -193,10 +193,11 @@ Smaller, found while building:
 - Fixed 16 Dec: the student app's tab bar cut its labels with very large text ("Messag", "Accoun" at 200%);
   the labels of both tab bars now stop growing at 120% and stay whole (a Recommended in `docs/requirements.md`, "Student screens in the phone app", waiting for
   Joshua as `docs/brand.md` says not to clamp text).
-- The coach app's Home with very large text: the earnings row (Month to date beside Wallet) overflows by
-  29px at 200%, the greeting breaks mid-word ("Evenin / g, Daniel") and the tab bar cuts its labels ("Sche",
-  "Stude"; the tab bar is fixed 16 Dec, the rest is not). Found 12 Dec. Seen again 13 Dec while building slice 8 piece 8: at 200% on a 390 by 844 phone the
-  page is also taller than the screen and overflows at the bottom, besides the money band's 29px sideways.
+- Fixed 20 Dec: the coach app's Home and Schedule with very large text. At 200% the Wallet goes under Month to
+  date, the Withdraw button under its line, the bell and Invite to a line of their own when the photo leaves them
+  no room, a Week legend wraps, and on a small phone (320 by 640) Schedule's header keeps to half the screen and
+  scrolls inside it. A test runs both screens at 200% on 390 by 844 and 320 by 640 phones and fails on any
+  overflow. (The greeting and the tab bar were fixed before.)
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own

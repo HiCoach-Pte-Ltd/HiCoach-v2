@@ -175,6 +175,11 @@ class HomeScreen extends ConsumerWidget {
 
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 
+/// Text set larger than 130% in the phone's settings: rows that sit side by
+/// side at normal size stack instead, so nothing is cut or squeezed.
+bool _largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(100) > 130;
+
 class _Header extends StatelessWidget {
   const _Header({
     required this.summary,
@@ -239,7 +244,7 @@ class _Header extends StatelessWidget {
     ];
     // With large text the greeting would be squeezed to a word a line
     // between the photo and the buttons, so it goes under them.
-    final large = MediaQuery.textScalerOf(context).scale(100) > 130;
+    final large = _largeText(context);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -261,7 +266,19 @@ class _Header extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space8,
               children: [
-                Row(children: [profile, const Spacer(), ...actions]),
+                // On a narrow phone the bell and Invite go to their own
+                // line rather than past the edge.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    profile,
+                    const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: actions,
+                    ),
+                  ],
+                ),
                 words,
               ],
             )
@@ -1305,6 +1322,7 @@ class _MoneyBand extends StatelessWidget {
     final best = summary.bestMonthCents;
     final showMonth = earned != null && best != null && best > 0;
     final wallet = SgFormat.money(summary.walletCents);
+    final large = _largeText(context);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -1345,27 +1363,25 @@ class _MoneyBand extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      // With large text the wallet goes under the month,
+                      // which no longer leaves it room beside.
+                      _besideOrUnder(
+                        under: large,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _Figure(
-                              label: 'Month to date',
-                              amount: SgFormat.money(earned),
-                              big: true,
-                              caption: summary.bookedCents > 0
-                                  ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(width: HiCoachShape.space16),
-                          _Figure(
-                            label: 'Wallet',
-                            amount: wallet,
-                            caption: _pendingLine,
-                            alignEnd: true,
-                          ),
-                        ],
+                        first: _Figure(
+                          label: 'Month to date',
+                          amount: SgFormat.money(earned),
+                          big: true,
+                          caption: summary.bookedCents > 0
+                              ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
+                              : null,
+                        ),
+                        second: _Figure(
+                          label: 'Wallet',
+                          amount: wallet,
+                          caption: _pendingLine,
+                          alignEnd: !large,
+                        ),
                       ),
                       if (showMonth) ...[
                         const SizedBox(height: HiCoachShape.space16),
@@ -1401,30 +1417,34 @@ class _MoneyBand extends StatelessWidget {
                 border: Border.all(color: c.lineDark),
                 borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _withdrawLine,
-                      style: HiCoachText.caption.copyWith(color: c.greyOnDark),
-                    ),
+              // With large text the button goes under the line.
+              child: _besideOrUnder(
+                under: large,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                gap: HiCoachShape.space8,
+                first: Padding(
+                  padding: EdgeInsets.only(
+                    top: large ? HiCoachShape.space12 : 0,
                   ),
-                  const SizedBox(width: HiCoachShape.space8),
-                  // To the Wallet tab, where the withdrawal is made.
-                  TextButton(
-                    onPressed: () => context.go(Routes.wallet),
-                    style: TextButton.styleFrom(
-                      foregroundColor: c.emerald400,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: HiCoachShape.space12,
-                        vertical: 10,
-                      ),
-                      minimumSize: const Size(44, 44),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text('Withdraw'),
+                  child: Text(
+                    _withdrawLine,
+                    style: HiCoachText.caption.copyWith(color: c.greyOnDark),
                   ),
-                ],
+                ),
+                // To the Wallet tab, where the withdrawal is made.
+                second: TextButton(
+                  onPressed: () => context.go(Routes.wallet),
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.emerald400,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: HiCoachShape.space12,
+                      vertical: 10,
+                    ),
+                    minimumSize: const Size(44, 44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Withdraw'),
+                ),
               ),
             ),
           ],
@@ -1433,6 +1453,29 @@ class _MoneyBand extends StatelessWidget {
     );
   }
 }
+
+/// [first] filling the row with [second] beside it, or, [under], [second]
+/// below [first].
+Widget _besideOrUnder({
+  required bool under,
+  required CrossAxisAlignment crossAxisAlignment,
+  required Widget first,
+  required Widget second,
+  double gap = HiCoachShape.space16,
+}) => under
+    ? Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [first, second],
+      )
+    : Row(
+        crossAxisAlignment: crossAxisAlignment,
+        children: [
+          Expanded(child: first),
+          SizedBox(width: gap),
+          second,
+        ],
+      );
 
 /// A label and an amount on Ink. [big] is the screen's lead number: Sora 34
 /// in Emerald 400.
