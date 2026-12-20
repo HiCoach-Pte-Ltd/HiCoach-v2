@@ -1264,6 +1264,11 @@ button.web-action { cursor: pointer; }
 @media (min-width: 960px) {
   .web-explore { display: grid; grid-template-columns: 320px minmax(0, 1fr); align-items: start; gap: var(--space-6) var(--space-8); }
   .web-explore-intro { grid-column: 1 / -1; }
+  /* "Group classes" under the coaches, in the same column, with the filters beside both; the last row takes
+     what the filters need beyond the coaches, so no gap opens between the two lists. */
+  .web-explore:has(.web-explore-classes) { grid-template-rows: auto auto 1fr; }
+  .web-explore-filters { grid-row: span 2; }
+  .web-explore-classes { grid-column: 2; }
 }
 
 /* =============================================================================

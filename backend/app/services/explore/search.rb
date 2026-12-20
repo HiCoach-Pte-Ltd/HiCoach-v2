@@ -100,7 +100,7 @@ module Explore
                sports: row.sports.map { { key: Sports.key(_1.sport), name: _1.sport.name, rate_cents: _1.hourly_rate_cents } },
                sport_lines: sport_lines(row.sports),
                tags: CoachProfile::TAGS.filter_map { |key, label| { key: key, label: label } if coach.tags.include?(key) },
-               verified: coach.verified?, distance_km: km, distance_line: km && distance_line(km), rating: rating)
+               verified: coach.verified?, distance_km: km, distance_line: km && Areas.distance_line(km, @area), rating: rating)
     end
 
     def sport_lines(sports)
@@ -109,7 +109,5 @@ module Explore
       more = sports.size - SPORTS_SHOWN
       more.positive? ? lines + [ "and #{more} more" ] : lines
     end
-
-    def distance_line(km) = "#{km.zero? ? 'Under 1 km' : "About #{km} km"} from #{@area.name}"
   end
 end
