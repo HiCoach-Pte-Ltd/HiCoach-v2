@@ -219,6 +219,8 @@ Smaller, found while building:
   findings 1 and 3).
 - Fixed 20 Dec: Google Calendar settings showed "Calendars that block lesson times" over nothing when the account
   had no calendars of its own; one sentence now says so instead (audit finding 19).
+- Fixed 20 Dec: the coach app mixed curly and straight apostrophes ("computer’s" beside "Alex's card" on a
+  lesson). All are straight now, and a test keeps them that way (audit finding 23).
 - Fixed 20 Dec: the request pop-up at 200% text left less than one request between its title and Snooze. With
   large text the title, the requests and Snooze scroll together, and the bell beside the title goes (audit
   finding 7).

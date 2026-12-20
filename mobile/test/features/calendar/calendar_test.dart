@@ -221,7 +221,7 @@ void main() {
     await _open(t, app, '?calendar=not_allowed');
     expect(
       find.text(
-        'HiCoach needs every box ticked on Google’s page. Connect again and '
+        'HiCoach needs every box ticked on Google\'s page. Connect again and '
         'leave them all ticked.',
       ),
       findsOneWidget,
