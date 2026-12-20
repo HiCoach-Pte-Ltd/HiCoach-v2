@@ -91,7 +91,9 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   box, dropdown or time chip on a Paper card with a Line border measures 1.21:1, and 3:1 is the
   least a control's edge needs. On the student pages their border is Grey (5.31:1 on Paper), and
   example text inside a box is Grey too, not Grey 2 (3.04:1). Cards keep the Line border. The
-  coach app's boxes are checked when the app is audited.
+  app's boxes have the same Grey edge and Grey example text (coach screens audit, finding 5,
+  fixed 20 Dec 2026), and a switch that is off is a Paper 2 track with a Grey edge and a Grey
+  thumb, as on hicoach.app (finding 4).
 - **The student pages look like the student side of the app** (Joshua, 12 Dec 2026: "The student
   page looks very ugly, and there is no navigation bars, everything looks messy and blotchy. I
   needs to follow the aesthetics and design principles of what we have been doing. It needs to be

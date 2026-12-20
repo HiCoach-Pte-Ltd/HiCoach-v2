@@ -51,6 +51,40 @@ void main() {
     });
   });
 
+  // A control's edge needs 3:1 against what is around it (WCAG 1.4.11).
+  test('text boxes have an edge and example text a coach can see', () {
+    final input = buildHiCoachTheme().inputDecorationTheme;
+    final edge = (input.enabledBorder! as OutlineInputBorder).borderSide.color;
+    expect(contrast(edge, Colors.white), greaterThanOrEqualTo(3));
+    expect(contrast(edge, c.paper), greaterThanOrEqualTo(3));
+    expect(
+      contrast(input.hintStyle!.color!, Colors.white),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
+
+  test('a switch shows off and on plainly, off included', () {
+    final s = buildHiCoachTheme().switchTheme;
+    const off = <WidgetState>{};
+    const on = {WidgetState.selected};
+    expect(
+      contrast(s.trackOutlineColor!.resolve(off)!, c.paper),
+      greaterThanOrEqualTo(3),
+    );
+    expect(
+      contrast(s.thumbColor!.resolve(off)!, s.trackColor!.resolve(off)!),
+      greaterThanOrEqualTo(3),
+    );
+    expect(
+      contrast(s.trackColor!.resolve(on)!, c.paper),
+      greaterThanOrEqualTo(3),
+    );
+    expect(
+      contrast(s.thumbColor!.resolve(on)!, s.trackColor!.resolve(on)!),
+      greaterThanOrEqualTo(3),
+    );
+  });
+
   test('white on Emerald 500 stays out: it fails contrast', () {
     expect(contrast(Colors.white, c.emerald500), lessThan(4.5));
   });
