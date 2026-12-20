@@ -447,8 +447,8 @@ Smaller, found while building:
 - **Slice 15:** the import from v1, the rest of piece 2 and pieces 3 to 13 of
   `docs/superpowers/plans/2026-12-12-v1-import.md` (piece 1, the frame and logins, and piece 2's Google and
   Apple sign-in and switched-off accounts are built), and its rehearsals; moving saved cards from Stripe; cards that
-  don't move; closing an account; the clean-up jobs and the 2-year
-  archive in `docs/data-retention.md`; the terms and privacy policy, with the line that HiCoach keeps the
+  don't move; closing an account; the 2-year archive in `docs/data-retention.md` (the daily
+  clean-up of notices, chat text and chat reports is built, 20 Dec 2026); the terms and privacy policy, with the line that HiCoach keeps the
   interest; the cutover night.
   Added 12 Dec 2026 from the findings' section 9: the credit value "moved from the old app" (9.4); the 2
   weeks of grace for cards that did not move, with imported lessons inside 24 hours (9.11); asking a
@@ -482,6 +482,9 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- Chat blocks under the data retention policy: the policy deletes a chat's reports and blocks 2 years after
+  its last message, but the chat itself stays, so deleting a block would let the blocked person write again.
+  Recommended: keep blocks until the account closes. Built that way for now (20 Dec 2026, the clean-up job).
 - The rest of the v1 import (pieces 3 to 13: coaches, students, credit, lessons, chat, files) needs v1's
   exact tables. The made-up v1 its tests read must copy v1's own `db/schema.rb` column for column, and the
   build loop may not open v1's repos. Can Claude read v1's `db/schema.rb` (reading only, nothing copied
