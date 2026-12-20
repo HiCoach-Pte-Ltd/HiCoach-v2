@@ -153,13 +153,13 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
             onAsk: _ask,
             onArea: (area) => _pickArea(shown, area),
           ),
-        if (filters?.classesHeading case final classesHeading?)
+        if (filters case FindCoachPage(
+          :final coachesHeading,
+          classesHeading: final classesHeading?,
+        ))
           HcSegmentedControl(
             key: const ValueKey('find-coach-switch'),
-            segments: [
-              HcSegment(filters!.coachesHeading),
-              HcSegment(classesHeading),
-            ],
+            segments: [HcSegment(coachesHeading), HcSegment(classesHeading)],
             selectedIndex: _showClasses ? 1 : 0,
             onChanged: (i) => setState(() => _showClasses = i == 1),
           ),

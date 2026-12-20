@@ -16,7 +16,8 @@ module Explore
     # coach lists more than about 50 classes.
     def self.call(user, sport: nil, area: nil, now: Time.current)
       area = Areas.find(area)
-      rows = Listed.coaches(now: now).flat_map do |coach|
+      ids = with_classes(now)
+      rows = Listed.coaches(now: now).select { ids.include?(_1.id) }.flat_map do |coach|
         GroupClasses::Listed.classes(coach, user, now: now)
                             .select { sport.blank? || Sports.key(_1.sport) == sport.to_s }
                             .map { [ _1, kilometres(_1, area, now) ] }
@@ -27,10 +28,17 @@ module Explore
       end
     end
 
+    # The coaches with a class to come open to "Anyone", one query, so the coaches without one cost nothing.
+    def self.with_classes(now)
+      to_come = GroupClass.where(status: "open").where("starts_at > ?", now)
+      to_come.where(listed: true).or(to_come.where(group_class_series_id: GroupClassSeries.where(listed: true).select(:id)))
+             .distinct.pluck(:coach_profile_id).to_set
+    end
+
     def self.kilometres(group_class, area, now)
       place = group_class.place
       Areas.km(area, place.latitude, place.longitude) if area && place&.position?(now)
     end
-    private_class_method :kilometres
+    private_class_method :with_classes, :kilometres
   end
 end
