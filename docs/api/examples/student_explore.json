@@ -1,6 +1,11 @@
 {
   "title": "Find a coach",
   "line": "Pick a sport and your area. Open a coach to see their free times and book a lesson.",
+  "banner": {
+    "image_url": "https://storage.googleapis.com/hicoach-media/banners/2f1c9a52-7c1e-4d0b-9a57-1e0c3b8d6a41.png?X-Goog-Signature=...",
+    "alt_text": "20% off your first package this December",
+    "link_url": "https://hicoach.app/explore?sport=tennis"
+  },
   "sport_label": "Sport",
   "sport": "tennis",
   "sports": [

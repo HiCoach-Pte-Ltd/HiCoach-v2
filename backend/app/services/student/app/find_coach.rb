@@ -17,7 +17,7 @@ module Student
       end
 
       def call
-        { title: Explore::Words::TITLE, line: Explore::Words::LINE,
+        { title: Explore::Words::TITLE, line: Explore::Words::LINE, banner: Explore::Banner.call(now: @now)&.to_h,
           sport_label: Explore::Words::SPORT, sport: @sport&.key,
           sports: [ { key: nil, name: Explore::Words::ANY_SPORT } ] + @sports.map { { key: _1.key, name: _1.name } },
           tags_label: Explore::Words::TAGS, tags_hint: Explore::Words::TAGS_HINT, tags: tags,

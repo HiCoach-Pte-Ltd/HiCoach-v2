@@ -158,6 +158,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-card .admin-table { margin-top: var(--space-3); }
 .admin-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); }
 .admin-photo { width: 200px; height: 200px; object-fit: cover; border-radius: var(--radius-md); display: block; margin-bottom: var(--space-2); }
+.admin-banner-image { width: 240px; height: auto; border-radius: var(--radius-sm); display: block; }
 .admin-video { width: 100%; max-width: 420px; border-radius: var(--radius-md); display: block; margin-bottom: var(--space-2); background: var(--ink); }
 
 /* Two listings side by side */

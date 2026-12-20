@@ -19,6 +19,10 @@ module MediaStore
       @objects[key] = { byte_size: byte_size, content_type: content_type }
     end
 
+    def write(key, data, content_type:)
+      put(key, byte_size: data.bytesize, content_type: content_type)
+    end
+
     def read_url(key, expires_in:)
       "#{BASE}/#{key}?expires_in=#{expires_in.to_i}"
     end

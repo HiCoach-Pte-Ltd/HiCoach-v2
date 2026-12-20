@@ -29,6 +29,7 @@
           <%= link_to "Lessons", admin_lessons_path, class: ("is-current" if controller_name.in?(%w[lessons group_classes])) %>
           <%= link_to "Response times", admin_response_times_path, class: ("is-current" if controller_name == "response_times") %>
           <%= link_to "Sports", admin_sports_path, class: ("is-current" if controller_name == "sports") %>
+          <%= link_to "Banners", admin_banners_path, class: ("is-current" if controller_name == "banners") %>
           <% to_pay = Payouts::List.due_count(Time.current) %>
           <%= link_to(to_pay.zero? ? "Payouts" : "Payouts (#{to_pay})", admin_payouts_path,
                       class: ("is-current" if controller_name == "payouts")) %>

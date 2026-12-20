@@ -88,11 +88,23 @@ FindCoachChoice _choice(Map<String, dynamic> j) =>
 /// A tag once a sport is picked, and whether it is ticked.
 typedef FindCoachTag = ({String key, String label, bool picked});
 
+/// The banner at the top of Find a coach: its image, the words a screen
+/// reader says for it, and the hicoach.app page it opens.
+typedef FindCoachBanner = ({String imageUrl, String altText, String? linkUrl});
+
 /// One page of Find a coach, with the words of the whole screen.
 class FindCoachPage {
   FindCoachPage.fromJson(Map<String, dynamic> j)
     : title = jsonString(j, 'title'),
       line = jsonString(j, 'line'),
+      banner = switch (j['banner']) {
+        final Map<String, dynamic> b => (
+          imageUrl: jsonString(b, 'image_url'),
+          altText: jsonString(b, 'alt_text'),
+          linkUrl: jsonOptString(b, 'link_url'),
+        ),
+        _ => null,
+      },
       sportLabel = jsonString(j, 'sport_label'),
       sport = jsonOptString(j, 'sport'),
       sports = jsonList(j, 'sports', _choice),
@@ -138,6 +150,7 @@ class FindCoachPage {
   FindCoachPage._more(FindCoachPage first, FindCoachPage next)
     : title = first.title,
       line = first.line,
+      banner = first.banner,
       sportLabel = first.sportLabel,
       sport = first.sport,
       sports = first.sports,
@@ -165,6 +178,11 @@ class FindCoachPage {
 
   final String title;
   final String line;
+
+  /// The banner HiCoach staff put up, at the top of the screen; null while
+  /// none is live, and from a server older than slice 11's piece 10. Opens
+  /// [FindCoachBanner.linkUrl] on hicoach.app, or nothing without one.
+  final FindCoachBanner? banner;
   final String sportLabel;
 
   /// The sport in use; null for any.

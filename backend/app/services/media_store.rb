@@ -7,6 +7,7 @@
 # A store answers:
 #   upload(key, content_type:, max_bytes:, expires_in:) -> { url:, headers: } for one PUT
 #   read_url(key, expires_in:) -> a link that shows the file
+#   write(key, data, content_type:) saves a file the backend holds (a banner staff upload)
 #   info(key) -> { byte_size:, content_type: }, or nil when there is no such file
 #   delete(key)
 module MediaStore

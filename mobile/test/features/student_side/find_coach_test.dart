@@ -86,10 +86,14 @@ TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
   TokenStore? lastArea,
   Sharing? sharing,
+  List<Uri>? browser,
 }) => TestApp(
   token: 'tok',
   lastArea: lastArea,
-  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
+  overrides: [
+    if (sharing != null) sharingProvider.overrideWithValue(sharing),
+    if (browser != null) openInBrowserProvider.overrideWithValue(browser.add),
+  ],
   reply: (o) =>
       reply?.call(o) ??
       switch ((o.method, o.path)) {
@@ -674,5 +678,99 @@ void main() {
     await _open(t, app, Routes.studentBook('daniel-reyes'));
     expect(find.text('Book Daniel Reyes'), findsOneWidget);
     expect(find.byType(FavouriteHeart), findsNothing);
+  });
+
+  group('the banner (slice 11, piece 10)', () {
+    const bannerWords = '20% off your first package this December';
+
+    Map<String, dynamic> withLink(String? link) => {
+      ..._example('explore'),
+      'banner': {
+        ...(_example('explore')['banner'] as Map<String, dynamic>),
+        'link_url': link,
+      },
+    };
+
+    ResponseBody? Function(RequestOptions) answering(
+      Map<String, dynamic> body,
+    ) =>
+        (o) => o.path == _explore ? jsonReply(200, body) : null;
+
+    Finder banner() => find.byKey(const ValueKey('find-coach-banner'));
+
+    testPhone('shows at the top, read out by its words, and opens its page '
+        'in the app when the app has that screen', (t) async {
+      final app = _app(
+        reply: answering(withLink('https://hicoach.app/daniel-reyes')),
+      );
+      await app.pump(t);
+      await _open(t, app);
+
+      expect(banner(), findsOneWidget);
+      expect(
+        t.getSemantics(banner()),
+        matchesSemantics(
+          label: '20% off your first package this December',
+          isImage: true,
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        t.getTopLeft(banner()).dy,
+        lessThan(t.getTopLeft(find.byKey(const ValueKey('sport-null'))).dy),
+        reason: 'above the filters',
+      );
+      expect(
+        find.descendant(of: banner(), matching: find.text(bannerWords)),
+        findsOneWidget,
+        reason: "an image that doesn't load shows its words",
+      );
+      await _tap(t, banner());
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
+    });
+
+    testPhone('a page the app has no screen for opens in the browser; another '
+        'site, or no link, opens nothing', (t) async {
+      final opened = <Uri>[];
+      for (final link in [
+        'https://hicoach.app/terms',
+        'https://evil.example/explore',
+        null,
+      ]) {
+        final app = _app(reply: answering(withLink(link)), browser: opened);
+        await app.pump(t);
+        await _open(t, app);
+        if (link != 'https://hicoach.app/terms') {
+          expect(
+            t.getSemantics(banner()),
+            matchesSemantics(
+              label: '20% off your first package this December',
+              isImage: true,
+            ),
+            reason: '$link',
+          );
+        }
+        await _tap(t, banner());
+        expect(opened, [Uri.parse('https://hicoach.app/terms')]);
+        expect(_path(app), Routes.studentFind);
+      }
+    });
+
+    testPhone('no banner while none is live, or from an older server', (
+      t,
+    ) async {
+      final app = _app(
+        reply: answering({..._example('explore'), 'banner': null}),
+      );
+      await app.pump(t);
+      await _open(t, app);
+      expect(banner(), findsNothing);
+      expect(
+        FindCoachPage.fromJson({..._example('explore')}..remove('banner'))
+            .banner,
+        isNull,
+      );
+    });
   });
 }
