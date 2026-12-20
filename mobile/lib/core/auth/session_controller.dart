@@ -15,6 +15,7 @@ class User {
     required this.name,
     required this.sides,
     this.whatsappNumber,
+    this.nameNeeded = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -25,6 +26,7 @@ class User {
         if ((json['sides'] as List).contains(side.name)) side,
     ],
     whatsappNumber: json['whatsapp_number'] as String?,
+    nameNeeded: json['name_needed'] == true,
   );
 
   final String id;
@@ -37,6 +39,12 @@ class User {
   /// "+6591234567"; null until the person has given it (they are asked right
   /// after signing in).
   final String? whatsappNumber;
+
+  /// True for a login moved from the old app without a name: it was given
+  /// the start of its email, and is asked for a real name right after
+  /// signing in, before the WhatsApp number. Read leniently, so an older
+  /// server that doesn't send it asks nothing.
+  final bool nameNeeded;
 
   /// "Lisa" for "Lisa Moh", to greet them with.
   String get firstName => name.trim().split(' ').first;
@@ -365,6 +373,16 @@ class SessionController extends Notifier<SessionState> {
     final answer = await ref
         .read(apiClientProvider)
         .patch('/api/v1/me', body: {'whatsapp_number': typed.trim()});
+    final user = _userIn(answer);
+    final now = state;
+    if (now is SignedIn) state = SignedIn(user, last: now.side);
+  }
+
+  /// Saves the name asked of a login moved from the old app without one.
+  Future<void> saveName(String typed) async {
+    final answer = await ref
+        .read(apiClientProvider)
+        .patch('/api/v1/me', body: {'name': typed.trim()});
     final user = _userIn(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);

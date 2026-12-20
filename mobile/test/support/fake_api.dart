@@ -71,12 +71,14 @@ ResponseBody offline(RequestOptions o) =>
 Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],
   String? whatsappNumber = '+6591234567',
+  bool nameNeeded = false,
 }) => {
   'id': 'u1',
   'name': 'Mei Tan',
   'roles': sides,
   'sides': sides,
   'whatsapp_number': whatsappNumber,
+  'name_needed': nameNeeded,
 };
 
 Map<String, dynamic> sessionJson({List<String> sides = const ['coach']}) => {
