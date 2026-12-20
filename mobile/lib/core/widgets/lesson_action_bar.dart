@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
@@ -39,13 +41,16 @@ class HcLessonActionBar extends StatelessWidget {
       label: 'Lesson actions',
       child: LayoutBuilder(
         builder: (context, box) {
-          // One row while every item is wide enough for its longest word
-          // ("Reschedule"); else rows of the same column count, so five
-          // actions on a phone sit 3 + 2 instead of splitting words.
+          // One row while every item is wide enough for the longest word of
+          // any label, at this text size; else rows of the same column count,
+          // so five actions on a phone sit 3 + 2 instead of splitting words.
           const gap = HiCoachShape.space8;
+          final narrowest = itemWidthFor(context, [
+            for (final a in actions) a.label,
+          ]);
           var columns = actions.length;
           while (columns > 1 &&
-              (box.maxWidth - gap * (columns - 1)) / columns < minItemWidth) {
+              (box.maxWidth - gap * (columns - 1)) / columns < narrowest) {
             columns--;
           }
           // Balance the rows: five that fit four a row sit 3 + 2, not 4 + 1.
@@ -63,8 +68,25 @@ class HcLessonActionBar extends StatelessWidget {
     );
   }
 
-  /// The narrowest an item may be: room for "Reschedule" in the caption face.
-  static const double minItemWidth = 72;
+  /// The narrowest an item may be: room for the longest word of [labels]
+  /// ("cancellation", say) on one line at the reader's text size, and never
+  /// under 72. A word is measured, not guessed, so "Weather cancellation" and
+  /// 200% text don't break mid-word (coach screens audit, findings 1 and 3).
+  static double itemWidthFor(BuildContext context, Iterable<String> labels) {
+    final scaler = MediaQuery.textScalerOf(context);
+    var widest = 0.0;
+    for (final word in labels.expand((l) => l.split(' '))) {
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: _labelStyle),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    // The item's side padding and its border, both sides.
+    return math.max(72, widest.ceilToDouble() + 2 * (_sidePadding + 1));
+  }
 
   // Every item as tall as the tallest, so a wrapped word lines the row up.
   Widget _row(List<HcLessonAction> row, int columns) => IntrinsicHeight(
@@ -98,7 +120,10 @@ class _Item extends StatelessWidget {
         onTap: action.onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: _sidePadding,
+            vertical: 10,
+          ),
           decoration: BoxDecoration(
             color: pressed ? (action.danger ? c.paper : c.emerald50) : c.paper2,
             border: Border.all(
@@ -116,10 +141,7 @@ class _Item extends StatelessWidget {
               Text(
                 action.label,
                 textAlign: TextAlign.center,
-                style: HiCoachText.caption.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: _labelStyle.copyWith(color: color),
               ),
             ],
           ),
@@ -128,3 +150,9 @@ class _Item extends StatelessWidget {
     );
   }
 }
+
+const double _sidePadding = 4;
+
+final TextStyle _labelStyle = HiCoachText.caption.copyWith(
+  fontWeight: FontWeight.w600,
+);
