@@ -249,6 +249,22 @@ void main() {
     expect(sent['blocking_ids'], [_main, _family]);
   });
 
+  // Coach screens audit, finding 19: no heading over an empty list.
+  testPhone(
+    'an account with no calendars of its own says so, under no heading',
+    (t) async {
+      final calendar = _calendar()..['calendars'] = <Object?>[];
+      await _open(t, _app(calendar));
+      expect(find.text('Connected as $_main'), findsOneWidget);
+      expect(find.byKey(const ValueKey('calendar-none')), findsOneWidget);
+      expect(find.text('Calendars that block lesson times'), findsNothing);
+      expect(
+        find.text('Busy times are checked every 15 minutes.'),
+        findsNothing,
+      );
+    },
+  );
+
   testPhone('Disconnect asks first, then disconnects', (t) async {
     final app = _app(_calendar(), after: _calendar(connected: false));
     await _open(t, app);
