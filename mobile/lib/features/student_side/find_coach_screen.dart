@@ -16,6 +16,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/whole_text.dart';
 import 'booking_coach.dart';
 import 'find_coach_models.dart';
 import 'review_widgets.dart';
@@ -401,6 +402,17 @@ class _Filters extends StatelessWidget {
                       key: ValueKey('find-coach-area-$area'),
                       initialValue: area,
                       isExpanded: true,
+                      // Rows in the list grow with large text; the area
+                      // picked stays on one line, smaller if need be, as the
+                      // box shows one line ("Anywhere in" was all of it).
+                      itemHeight: null,
+                      selectedItemBuilder: (context) => [
+                        for (final a in page.areas)
+                          HcWholeText(
+                            a.name,
+                            style: HiCoachText.bodyText.copyWith(color: c.ink),
+                          ),
+                      ],
                       items: [
                         for (final a in page.areas)
                           DropdownMenuItem(value: a.key, child: Text(a.name)),
