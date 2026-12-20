@@ -200,8 +200,11 @@ Smaller, found while building:
   A lesson card, and a lesson in Schedule's week list, put the time above the lesson instead of beside it;
   Schedule's Day and Week go under its title; a money figure, "Schedule", the weekday names and a day's number
   are drawn smaller to fit rather than split. A test with the app's own fonts fails on any word split across
-  two lines on Home, Schedule, Wallet and Messages, on 390 and 320 wide phones. Still to do: Earnings, Stats and
-  the Students tab's buttons.
+  two lines on Home, Schedule, Wallet and Messages, on 390 and 320 wide phones.
+- Fixed 20 Dec: the same on Earnings, Stats and the Students tab. Rows of figures go one under another; a label
+  and its figure (the income statement, the average month, next month, how lessons went) put the figure under the
+  label when both don't fit; a student's three buttons go one under another, each icon beside its word. The test
+  above covers these three screens too. Still open from finding 1: "Decli / ne" on a lesson.
 - Fixed 20 Dec: the coach app's Home and Schedule with very large text. At 200% the Wallet goes under Month to
   date, the Withdraw button under its line, the bell and Invite to a line of their own when the photo leaves them
   no room, a Week legend wraps, and on a small phone (320 by 640) Schedule's header keeps to half the screen and
