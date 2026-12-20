@@ -224,6 +224,10 @@ Smaller, found while building:
 - Fixed 20 Dec: the request pop-up at 200% text left less than one request between its title and Snooze. With
   large text the title, the requests and Snooze scroll together, and the bell beside the title goes (audit
   finding 7).
+- Fixed 20 Dec: on a computer, Tab on Home zigzagged between the two columns (the lesson card, then the
+  leaderboard and chart, then back up to the requests). Each column is now its own Tab group, so Tab finishes
+  the left column first (coach screens audit, finding 8). Whether every stop shows its ring is still to check
+  in a browser.
 - Fixed 20 Dec: the student cards drew Message and Package as filled icons, which the brand rules out, and
   Package showed a send arrow. Both are outlined now, and Package shows the ticket that Settings uses for
   packages (coach screens audit, finding 15).

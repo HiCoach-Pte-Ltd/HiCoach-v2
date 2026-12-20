@@ -496,57 +496,63 @@ class _WideHome extends StatelessWidget {
         ],
       );
     } else if (s != null) {
+      // Each column is its own Tab group, so Tab finishes the day on the left
+      // before the money on the right instead of zigzagging between them.
       content = Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             flex: 13,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!s.setup.complete) _SetupCard(progress: s.setup),
-                const _Requests(),
-                _Today(
-                  lessons: s.lessons,
-                  groupClasses: s.groupClasses,
-                  nextLesson: s.nextLesson,
-                  nextClass: s.nextClass,
-                  now: now,
-                  hoursSet: _hoursSet(s),
-                ),
-                if (s.earnedCents == null) ...[
-                  const SizedBox(height: HiCoachShape.space24),
-                  _Section(
-                    title: 'Money coming in',
-                    child: HcEmptyStateCard(
-                      row: true,
-                      title: 'Invite a student',
-                      text: 'Money from lessons shows here.',
-                      actionLabel: 'Invite',
-                      onAction: () => context.go(Routes.inviteFrom(0)),
-                    ),
+            child: FocusTraversalGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!s.setup.complete) _SetupCard(progress: s.setup),
+                  const _Requests(),
+                  _Today(
+                    lessons: s.lessons,
+                    groupClasses: s.groupClasses,
+                    nextLesson: s.nextLesson,
+                    nextClass: s.nextClass,
+                    now: now,
+                    hoursSet: _hoursSet(s),
                   ),
+                  if (s.earnedCents == null) ...[
+                    const SizedBox(height: HiCoachShape.space24),
+                    _Section(
+                      title: 'Money coming in',
+                      child: HcEmptyStateCard(
+                        row: true,
+                        title: 'Invite a student',
+                        text: 'Money from lessons shows here.',
+                        actionLabel: 'Invite',
+                        onAction: () => context.go(Routes.inviteFrom(0)),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           const SizedBox(width: HiCoachShape.space24),
           Expanded(
             flex: 10,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_MoneyBand.shows(s))
-                  _MoneyBand(summary: s, now: now, card: true),
-                if (_MoneyBand.shows(s) && s.students != null)
-                  const SizedBox(height: HiCoachShape.space24),
-                if (s.students != null) _StudentsCard(students: s.students!),
-                if (s.earnedCents != null) ...[
-                  if (_MoneyBand.shows(s) || s.students != null)
+            child: FocusTraversalGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_MoneyBand.shows(s))
+                    _MoneyBand(summary: s, now: now, card: true),
+                  if (_MoneyBand.shows(s) && s.students != null)
                     const SizedBox(height: HiCoachShape.space24),
-                  const _TrendSection(),
+                  if (s.students != null) _StudentsCard(students: s.students!),
+                  if (s.earnedCents != null) ...[
+                    if (_MoneyBand.shows(s) || s.students != null)
+                      const SizedBox(height: HiCoachShape.space24),
+                    const _TrendSection(),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ],
