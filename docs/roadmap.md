@@ -219,6 +219,9 @@ Smaller, found while building:
   findings 1 and 3).
 - Fixed 20 Dec: Google Calendar settings showed "Calendars that block lesson times" over nothing when the account
   had no calendars of its own; one sentence now says so instead (audit finding 19).
+- Fixed 20 Dec: the request pop-up at 200% text left less than one request between its title and Snooze. With
+  large text the title, the requests and Snooze scroll together, and the bell beside the title goes (audit
+  finding 7).
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
