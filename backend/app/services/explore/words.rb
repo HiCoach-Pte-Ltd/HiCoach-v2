@@ -15,6 +15,8 @@ module Explore
     MORE = "Show more coaches".freeze
     NO_MATCH = "No coaches match. Try fewer tags or another area.".freeze
     CLEAR_TAGS = "Clear the tags".freeze
+    CLASSES = "Group classes".freeze
+    NO_CLASSES = "No group classes to join yet.".freeze
     NONE_YET = "No coaches are in Find a coach yet. If you have a coach, open the link to their booking page.".freeze
   end
 end

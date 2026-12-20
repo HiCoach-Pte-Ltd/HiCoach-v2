@@ -26,6 +26,21 @@ class TripStartPositionsJobTest < ActiveJob::TestCase
     assert_equal [ 2 ], Explore::Search.call(area: "geylang", now: NOW).cards.map(&:distance_km)
   end
 
+  # Slice 11, piece 9: "Group classes" measures from the class's own place.
+  test "the cleared place of a listed coach's class anyone can find is read again; a class only for the link is not" do
+    coach = make_coach("Ada Low")
+    put_class_at(make_class(coach, "Open clinic"), :kallang)
+    put_class_at(make_class(coach, "Link only", listed: false), :farrer)
+    Place.update_all(position_fetched_at: NOW - 31.days)
+    Place.clear_old_positions!(now: NOW)
+
+    with_places do |google|
+      TripStartPositionsJob.perform_now
+      assert_equal [ [ "ChIJkallang01", nil ] ], google.lookups
+    end
+    assert Place.find_by!(google_place_id: "ChIJkallang01").position?(NOW)
+  end
+
   test "a position that is still valid is not read again" do
     make_coach("Fresh", place: :kallang, fetched_at: NOW - 29.days)
     with_places do |google|

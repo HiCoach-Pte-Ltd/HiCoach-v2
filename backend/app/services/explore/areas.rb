@@ -32,6 +32,10 @@ module Explore
     # The area with that key (from the address, "tampines"), or nil.
     def self.find(key) = BY_KEY[key.to_s]
 
+    # What a card says about a whole number of km from the area: "About 4 km from Tampines", "Under 1 km from
+    # Tampines".
+    def self.distance_line(km, area) = "#{km.zero? ? 'Under 1 km' : "About #{km} km"} from #{area.name}"
+
     # The straight-line distance in km from the area's centre to a point.
     def self.km(area, latitude, longitude)
       from = [ area.latitude, area.longitude ].map { Math::PI / 180 * _1 }

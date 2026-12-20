@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/features/packages/package_form_screen.dart'
+    show packageLiveDelay, packageWorkingOut;
 import 'package:hi_coach/features/packages/package_models.dart';
 import 'package:material_ui/material_ui.dart' show Size, TextField, ValueKey;
 
@@ -93,7 +97,8 @@ class _FakeSharing implements Sharing {
 /// A signed-in coach: the examples answer, and any of [replies] (by method
 /// and path) answers instead. [sharing] stands in for the phone's apps.
 TestApp packagesApp({
-  Map<(String, String), ResponseBody Function(RequestOptions)> replies =
+  Map<(String, String), FutureOr<ResponseBody> Function(RequestOptions)>
+      replies =
       const {},
   Sharing? sharing,
 }) => TestApp(
@@ -351,7 +356,7 @@ void main() {
     await tapKey(t, 'package-hours-10');
     await t.enterText(box('package-price'), '750');
     await tapText(t, 'Continue');
-    expect(previews(app).single.queryParameters, {
+    expect(previews(app).last.queryParameters, {
       'sport_id': _tennis,
       'hours': '10',
       'price_cents': '75000',
@@ -372,6 +377,91 @@ void main() {
     // Back on the list.
     expect(find.text('Add a package'), findsOneWidget);
     expect(find.text('New package'), findsNothing);
+  });
+
+  // Joshua, 20 Dec 2026: "a small line below the input box".
+  testPhone('the line under the price says what the coach receives as they '
+      'type, and "Working out" while it is on its way', (t) async {
+    final answer = Completer<ResponseBody>();
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages/preview'): (_) => answer.future,
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-price'), '750');
+    await t.pump();
+    // Nothing is asked while the coach is still typing.
+    expect(previews(app), isEmpty);
+    await t.pump(packageLiveDelay);
+    expect(previews(app).single.queryParameters['price_cents'], '75000');
+    expect(find.text(packageWorkingOut), findsOneWidget);
+
+    answer.complete(jsonReply(200, _preview()));
+    await t.pumpAndSettle();
+    expect(find.text(packageWorkingOut), findsNothing);
+    expect(find.text(_receives), findsOneWidget);
+  });
+
+  // Joshua, 20 Dec 2026: a percentage off the hourly rate times the hours.
+  testPhone('a discount sets the price, which the API works out, and is sent '
+      'in its place', (t) async {
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages/preview'): (o) => jsonReply(
+          200,
+          _preview({
+            ..._nothingSuggested,
+            'price_cents': 72000,
+            'discount_percent': 10,
+            'discount_line':
+                r'10% off S$800 (10 hours at your S$80 rate). It follows your '
+                'rate if you change it.',
+            'receive_line': r'You receive S$688.58 after the S$31.42 fee.',
+          }),
+        ),
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-discount'), '10');
+    await t.pumpAndSettle(packageLiveDelay);
+    expect(previews(app).last.queryParameters, {
+      'sport_id': _tennis,
+      'hours': '10',
+      'discount_percent': '10',
+      'expiry_weeks': '52',
+      'payout': 'per_lesson',
+    });
+    final price = t.widget<TextField>(box('package-price'));
+    expect(price.controller!.text, '720');
+    expect(price.enabled, isFalse);
+    expect(find.textContaining(r'10% off S$800'), findsOneWidget);
+    expect(
+      find.text(r'You receive S$688.58 after the S$31.42 fee.'),
+      findsOneWidget,
+    );
+
+    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
+    expect(app.requestsTo('POST', '/api/v1/coach/packages').single.data, {
+      'sport_id': _tennis,
+      'hours': 10,
+      'discount_percent': 10,
+      'expiry_weeks': 52,
+      'payout': 'per_lesson',
+    });
+  });
+
+  testPhone('a discount that can\'t be is not sent', (t) async {
+    final app = packagesApp();
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-discount'), '100');
+    await tapText(t, 'Continue');
+    expect(find.text('Type a whole number from 1 to 99.'), findsOneWidget);
+    expect(previews(app), isEmpty);
   });
 
   testPhone('Continue suggests the price to charge; Use takes it and asks '
@@ -450,7 +540,7 @@ void main() {
     await t.enterText(box('package-price'), '1000');
     await t.enterText(box('package-weeks'), '40');
     await tapText(t, 'Continue');
-    expect(previews(app).single.queryParameters, {
+    expect(previews(app).last.queryParameters, {
       'sport_id': _tennis,
       'hours': '12',
       'price_cents': '100000',
@@ -469,7 +559,7 @@ void main() {
     await t.enterText(box('package-price'), '400');
     await tapKey(t, 'payout-upfront');
     await tapText(t, 'Continue');
-    expect(previews(app).single.queryParameters['payout'], 'per_lesson');
+    expect(previews(app).last.queryParameters['payout'], 'per_lesson');
   });
 
   testPhone('a coach who may be paid upfront, teaching two sports', (t) async {
@@ -503,7 +593,7 @@ void main() {
 
     await tapKey(t, 'package-sport-$_padel');
     await tapText(t, 'Continue');
-    expect(previews(app).single.queryParameters, {
+    expect(previews(app).last.queryParameters, {
       'sport_id': _padel,
       'hours': '20',
       'price_cents': '150000',
@@ -537,7 +627,7 @@ void main() {
 
     await t.enterText(box('package-price'), '700');
     await tapText(t, 'Continue');
-    expect(previews(app).single.queryParameters, {
+    expect(previews(app).last.queryParameters, {
       'id': _package,
       'price_cents': '70000',
       'expiry_weeks': '52',

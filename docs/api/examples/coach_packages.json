@@ -6,6 +6,8 @@
       "sport": "Tennis",
       "hours": 10,
       "price_cents": 75000,
+      "discount_percent": null,
+      "discount_line": null,
       "expiry_weeks": 52,
       "payout": "per_lesson",
       "status": "active",

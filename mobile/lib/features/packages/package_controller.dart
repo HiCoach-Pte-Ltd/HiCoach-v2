@@ -26,7 +26,7 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
   Future<void> add({
     required String sportId,
     required int hours,
-    required int priceCents,
+    required PackagePrice price,
     required int expiryWeeks,
     required String payout,
   }) => _apply(
@@ -37,7 +37,7 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
           body: {
             'sport_id': sportId,
             'hours': hours,
-            'price_cents': priceCents,
+            ...price.fields,
             'expiry_weeks': expiryWeeks,
             'payout': payout,
           },
@@ -48,7 +48,7 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
   /// [status] (`active` or `paused`). It reaches later purchases only.
   Future<void> change(
     String id, {
-    int? priceCents,
+    PackagePrice? price,
     int? expiryWeeks,
     String? payout,
     String? status,
@@ -58,7 +58,7 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
         .patch(
           '/api/v1/coach/packages/$id',
           body: {
-            'price_cents': ?priceCents,
+            ...?price?.fields,
             'expiry_weeks': ?expiryWeeks,
             'payout': ?payout,
             'status': ?status,
@@ -118,7 +118,7 @@ Future<PackagePreview> fetchPackagePreview(
   String? id,
   String? sportId,
   int? hours,
-  required int priceCents,
+  required PackagePrice price,
   required int expiryWeeks,
   required String payout,
 }) async {
@@ -128,10 +128,37 @@ Future<PackagePreview> fetchPackagePreview(
       'id': ?id,
       'sport_id': ?sportId,
       if (hours != null) 'hours': '$hours',
-      'price_cents': '$priceCents',
+      for (final MapEntry(:key, :value) in price.fields.entries) key: '$value',
       'expiry_weeks': '$expiryWeeks',
       'payout': payout,
     },
   );
   return PackagePreview.fromJson(json);
+}
+
+/// How the coach prices a package: a typed price, or a percentage off the
+/// hourly rate times the hours, which the API turns into the price (Joshua,
+/// 20 Dec 2026).
+sealed class PackagePrice {
+  const PackagePrice();
+
+  Map<String, Object> get fields;
+}
+
+class TypedPrice extends PackagePrice {
+  const TypedPrice(this.cents);
+
+  final int cents;
+
+  @override
+  Map<String, Object> get fields => {'price_cents': cents};
+}
+
+class DiscountPrice extends PackagePrice {
+  const DiscountPrice(this.percent);
+
+  final int percent;
+
+  @override
+  Map<String, Object> get fields => {'discount_percent': percent};
 }
