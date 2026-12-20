@@ -40,6 +40,15 @@ final lastAreaStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_last_area'),
 );
 
+/// The coach's Home and Schedule as last loaded, shown with no signal
+/// (core/offline/last_loaded.dart). Signing out deletes them.
+final lastHomeStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_last_home'),
+);
+final lastScheduleStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_last_schedule'),
+);
+
 final socialSignInProvider = Provider<SocialSignIn>(
   (_) => PluginSocialSignIn(),
 );

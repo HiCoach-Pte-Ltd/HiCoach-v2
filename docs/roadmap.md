@@ -458,8 +458,9 @@ Smaller, found while building:
   Built 12 Dec 2026: the import replaces every email address and phone number on the rehearsal site
   (`docs/deploy/rehearsal.md`, "The import replaces every contact"). Before the first import on the real
   copy, Joshua runs `bash rehearsal.sh site` once so the site has that setting.
-- **The app itself:** the last loaded Home and Schedule kept for when there is no signal; crash reports
-  (Sentry) and Firebase Analytics; the "Update required" screen.
+- **The app itself:** crash reports (Sentry) and Firebase Analytics; the "Update required" screen. The last
+  loaded Home and Schedule kept for when there is no signal is built for the coach, 20 Dec 2026 (tests only;
+  not run on a phone with the signal off).
 
 ### The eight stories
 

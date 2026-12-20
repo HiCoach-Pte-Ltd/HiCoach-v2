@@ -10,6 +10,8 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/offline/last_loaded.dart';
+import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
@@ -89,6 +91,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             onView: (day) => setState(() => _dayView = day),
             onShow: (i) => setState(() => _show = _Show.values[i]),
           ),
+          if (_show == _Show.upcoming && schedule.value != null)
+            if (ref.watch(scheduleOfflineSinceProvider) case final since?)
+              LastUpdatedStrip(savedAt: since, now: ref.watch(clockProvider)()),
           Expanded(
             child: RefreshIndicator(
               color: c.emerald700,
