@@ -13,12 +13,12 @@ module Admin
       @over = disputes.where(status: CardDispute::OVER_STATUSES).order(updated_at: :desc).limit(OVER_SHOWN)
     end
 
-    # GET /admin/disputes/:id/evidence: a lesson's booking, acceptance, calendar events, chat and reports in one
-    # page to print or save as a PDF. It shows the chat, so the opening is logged as for Chats.
+    # GET /admin/disputes/:id/evidence: a lesson's or class place's booking, answers, calendar events, chat and
+    # reports in one page to print or save as a PDF. It shows the chat, so the opening is logged as for Chats.
     def evidence
-      dispute = CardDispute.includes(card_payment: { lesson: [ :learner, :payer, { coach_profile: :user } ] }).find(params[:id])
-      return redirect_to(admin_disputes_path, alert: "A group class's dispute has no evidence page yet.") unless dispute.card_payment.lesson
-
+      dispute = CardDispute.includes(card_payment: [ { lesson: [ :learner, :payer, { coach_profile: :user } ] },
+                                                     { group_class_place: [ :learner, :payer, { group_class: { coach_profile: :user } } ] } ])
+                           .find(params[:id])
       @evidence = DisputeEvidence.new(dispute)
       ChatOpening.create!(staff: current_staff, conversation: @evidence.chat, opened_at: Time.current) if @evidence.chat
     end
