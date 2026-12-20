@@ -2525,7 +2525,7 @@ The plan is `docs/superpowers/plans/2026-12-12-v1-import.md`. It builds on the r
   - A switched-off account whose email v2 already has is left out and counted on its own (`switched_off_in_v1_login_in_v2`). v2's login may be open or switched off. The import changes nothing on a login v2 already has, so a person settles it before the last run.
   - Where a switched-off account and one open account have the same email apart from capital letters, the open one is moved and the switched-off one is left out.
 - A v1 account whose email v2 already has is joined to that login. Nothing on the login is changed, and what v1 holds for the person (coach profile, credit, lessons) is attached to it by the later pieces.
-- Passwords carry over as they are, so an email-and-password login keeps working. An account with no name gets the part of its email before the "@".
+- Passwords carry over as they are, so an email-and-password login keeps working. An account with no name gets the part of its email before the "@". It is asked for a real name right after its first sign-in, in the app and on hicoach.app, before the WhatsApp number and before anything else: "Your name", "HiCoach moved your account from the old app without a name.", up to 80 characters (built 20 Dec 2026; Recommended: Claude's choice for the words and the limit). "Sign out" is the way out.
 - The Google and Apple ids v1 holds are kept aside and are not trusted. v2 links a Google or Apple sign-in to a moved account only after checking the sign-in itself. How a kept id is then used is in "Google and Apple for accounts moved from v1" (built 12 Dec 2026).
 
 ### Cutover plan (Decided)

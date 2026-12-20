@@ -1,0 +1,44 @@
+require "test_helper"
+
+# A login moved from the old app without a name is asked for one at its first sign-in on hicoach.app,
+# before the page and before the WhatsApp number (v1 findings, 9.14).
+class WebYourNameTest < ActionDispatch::IntegrationTest
+  setup do
+    users(:lisa).update!(name: "lisa.moh", name_needed: true, whatsapp_number: nil)
+    travel_to(t("2026-12-12 08:45"))
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+  end
+
+  test "the name is asked first, then the WhatsApp number, then the page" do
+    get "/home"
+    assert_response :ok
+    assert_select "h1", "Your name"
+    assert_select "form[action='/account/name'] input[name=return_to][value='/home']"
+
+    post "/account/name", params: { name: "  Lisa   Moh ", return_to: "/home" }
+    assert_redirected_to "/home"
+    assert_equal [ "Lisa Moh", false ], users(:lisa).reload.slice(:name, :name_needed).values
+
+    get "/home"
+    assert_select "h1", "Your WhatsApp number"
+  end
+
+  test "an empty or too long name is refused with the reason, and the typed text stays" do
+    [ "   ", "x" * (User::NAME_MAX + 1) ].each do |typed|
+      post "/account/name", params: { name: typed, return_to: "/home" }
+      assert_redirected_to "/home"
+      follow_redirect!
+      assert_select "h1", "Your name"
+      assert_select "#your-name-error", text: User::NAME_ASK
+      assert_select "#your-name[aria-invalid=true]"
+    end
+    assert users(:lisa).reload.name_needed
+    assert_equal "lisa.moh", users(:lisa).name
+  end
+
+  test "a login with a name is never asked" do
+    users(:lisa).update!(name_needed: false, whatsapp_number: "+6591234567")
+    get "/home"
+    assert_select "h1", { text: "Your name", count: 0 }
+  end
+end
