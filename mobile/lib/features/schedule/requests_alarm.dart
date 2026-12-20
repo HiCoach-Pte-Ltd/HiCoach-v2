@@ -9,6 +9,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
@@ -225,6 +226,10 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     List<CoachRequest> requests,
   ) {
     final c = context.colors;
+    // With large text everything scrolls together, so the title and Snooze
+    // don't leave the requests less than one card's height (coach screens
+    // audit, finding 7).
+    final large = HcLayout.largeTextOf(context);
     return SafeArea(
       minimum: const EdgeInsets.all(HiCoachShape.space16),
       child: Center(
@@ -242,73 +247,87 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
               clipBehavior: Clip.antiAlias,
               child: Padding(
                 padding: const EdgeInsets.all(HiCoachShape.space20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: c.amberSoft,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Symbols.notifications_active_rounded,
-                            color: c.amberDeep,
-                          ),
-                        ),
-                        const SizedBox(width: HiCoachShape.space12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Semantics(
-                                header: true,
-                                child: Text(
-                                  title,
-                                  style: HiCoachText.title2.copyWith(
-                                    color: c.ink,
+                child: _scrollTogether(
+                  large: large,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          // A decoration: with large text the title takes
+                          // its room.
+                          if (!large) ...[
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: c.amberSoft,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                Symbols.notifications_active_rounded,
+                                color: c.amberDeep,
+                              ),
+                            ),
+                            const SizedBox(width: HiCoachShape.space12),
+                          ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    title,
+                                    style: HiCoachText.title2.copyWith(
+                                      color: c.ink,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: HiCoachShape.space4),
-                              Text(
-                                'Answer now, or snooze for 30 minutes.',
-                                style: HiCoachText.label.copyWith(
-                                  color: c.grey,
+                                const SizedBox(height: HiCoachShape.space4),
+                                Text(
+                                  'Answer now, or snooze for 30 minutes.',
+                                  style: HiCoachText.label.copyWith(
+                                    color: c.grey,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            key: const ValueKey('alarm-close'),
+                            onPressed: _close,
+                            tooltip: 'Close for now',
+                            icon: Icon(Symbols.close_rounded, color: c.grey),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: HiCoachShape.space16),
+                      Flexible(
+                        // Inside the whole pop-up's scroll, at large text, the
+                        // list takes its own height.
+                        flex: large ? 0 : 1,
+                        child: SingleChildScrollView(
+                          primary: false,
+                          physics: large
+                              ? const NeverScrollableScrollPhysics()
+                              : null,
+                          child: RequestCardList(
+                            requests: requests,
+                            openLessons: false,
                           ),
                         ),
-                        IconButton(
-                          key: const ValueKey('alarm-close'),
-                          onPressed: _close,
-                          tooltip: 'Close for now',
-                          icon: Icon(Symbols.close_rounded, color: c.grey),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: HiCoachShape.space16),
-                    Flexible(
-                      child: SingleChildScrollView(
-                        child: RequestCardList(
-                          requests: requests,
-                          openLessons: false,
-                        ),
                       ),
-                    ),
-                    const SizedBox(height: HiCoachShape.space16),
-                    OutlinedButton.icon(
-                      key: const ValueKey('alarm-snooze'),
-                      onPressed: _snoozing ? null : () => _snooze(context),
-                      icon: const Icon(Symbols.snooze_rounded, size: 18),
-                      label: const Text('Snooze for 30 minutes'),
-                    ),
-                  ],
+                      const SizedBox(height: HiCoachShape.space16),
+                      OutlinedButton.icon(
+                        key: const ValueKey('alarm-snooze'),
+                        onPressed: _snoozing ? null : () => _snooze(context),
+                        icon: const Icon(Symbols.snooze_rounded, size: 18),
+                        label: const Text('Snooze for 30 minutes'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -317,4 +336,8 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
       ),
     );
   }
+
+  /// With large text, the pop-up's whole content in one scroll.
+  Widget _scrollTogether({required bool large, required Widget child}) =>
+      large ? SingleChildScrollView(child: child) : child;
 }
