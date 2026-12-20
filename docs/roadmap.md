@@ -193,6 +193,9 @@ Smaller, found while building:
 - Fixed 16 Dec: the student app's tab bar cut its labels with very large text ("Messag", "Accoun" at 200%);
   the labels of both tab bars now stop growing at 120% and stay whole (a Recommended in `docs/requirements.md`, "Student screens in the phone app", waiting for
   Joshua as `docs/brand.md` says not to clamp text).
+- Fixed 20 Dec: "Decline" split at 200% where a coach answers a request, on the lesson and in Schedule's
+  Requests (audit finding 1). With large text the two answers go one under another, the one that moves the lesson
+  on top (Recommended: Claude's choice, 20 Dec 2026). The 200% word test covers Requests and such a lesson.
 - Fixed 20 Dec: words broken in the middle at 200% on the coach's Home, Schedule and Wallet (audit finding 1).
   A lesson card, and a lesson in Schedule's week list, put the time above the lesson instead of beside it;
   Schedule's Day and Week go under its title; a money figure, "Schedule", the weekday names and a day's number
@@ -544,6 +547,9 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - The coach's header on a 390px phone now wraps "Good morning, Mei" to two lines, because the bell sits there (slice 8, piece 12). Keep it, or change the layout?
 - Is a new chat message emailed? The spec says two things, both Decided. Under Chat (8 Dec 2026): "Push and email come with notifications (slice 8)". Under Notifications, "Channels" (9 Dec 2026): email is only for password changes, the urgent reminders and price rises, and "no other reminder or notice is emailed". Slice 8's plan builds push only for chat messages, as the later decision says. If chat messages should be emailed too, that is a piece of its own.
 - Are the review page's words right (slice 11, piece 4)? "Rate Daniel", "Your rating", "A few words, if you like", "You can rate Daniel once a lesson with Daniel has been taught.", and the coach's "Lisa rated you 5 stars." They are in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
+- At 200% text, a word or figure wider than the whole screen (a money figure, "Schedule", a weekday in the month
+  grid) is drawn smaller to fit rather than split (20 Dec 2026). `docs/brand.md` says not to clamp text. Keep it,
+  or let such a word break? (The same kind of question as the tab bars' labels.)
 - Which of the coach screens' 25 design findings should be fixed? (docs/reviews/2026-12-16-coach-screens-design-audit.md)
   The build loop fixed 3 (a lesson's buttons split words), 4 (an off switch) and 5 (text boxes' edge) on 20 Dec,
   as they break `docs/brand.md` and the antislop rules; 3's fix also ends 1's "Messa / ge" on a lesson. The rest

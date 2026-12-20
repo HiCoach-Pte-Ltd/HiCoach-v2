@@ -98,6 +98,8 @@ loading circle (number 6), all from `docs/roadmap.md`, "To fix".
 
 Fixed 20 Dec 2026 by the build loop: 4 (the off switch is a Paper 2 track with a Grey edge and a
 Grey thumb) and 5 (text boxes have a Grey edge and Grey example text), in the app's theme.
+Fixed 20 Dec 2026: 1's "Decli / ne", on a lesson and in Requests; the two answers go one under another at
+large text.
 
 1 to 5: they stop a coach reading or using a screen. Then 9 to 12, which are small word and layout
 changes. 14 and 17 need one answer from you first.

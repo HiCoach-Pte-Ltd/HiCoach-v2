@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/sharing/sharing.dart';
@@ -763,6 +764,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
     final c = context.colors;
     final times = widget.reschedule.times;
     final waitsForPick = times != null && _picked == null;
+    final large = HcLayout.largeTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
@@ -786,18 +788,27 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
             ],
           ),
         ],
-        Row(
+        // With large text the two go one under another, the answer that
+        // moves the lesson on top: side by side, "Decline" split.
+        Flex(
+          direction: large ? Axis.vertical : Axis.horizontal,
+          verticalDirection: large
+              ? VerticalDirection.up
+              : VerticalDirection.down,
+          crossAxisAlignment: large
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.center,
           spacing: HiCoachShape.space8,
           children: [
             Expanded(
-              flex: 10,
+              flex: large ? 0 : 10,
               child: OutlinedButton(
                 onPressed: _sending ? null : () => _answer(accept: false),
                 child: const Text('Decline'),
               ),
             ),
             Expanded(
-              flex: 16,
+              flex: large ? 0 : 16,
               child: FilledButton(
                 onPressed: _sending || waitsForPick
                     ? null

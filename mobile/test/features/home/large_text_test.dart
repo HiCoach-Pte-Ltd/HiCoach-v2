@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show Size;
+import 'package:material_ui/material_ui.dart' show Scrollable, Size;
 
 import 'package:hi_coach/app/router.dart';
 
@@ -84,6 +84,20 @@ void main() {
       ('Wallet', (WidgetTester t) => _go(t, Routes.wallet)),
       ('Schedule', (WidgetTester t) => openSchedule(t, scheduleApp())),
       ('Messages', openMessages),
+      (
+        'Requests',
+        (WidgetTester t) async {
+          final app = scheduleApp();
+          await app.pump(t);
+          app.container.read(routerProvider).go(Routes.scheduleRequests);
+          await t.pumpAndSettle();
+          await t.scrollUntilVisible(
+            find.text('Decline').first,
+            300,
+            scrollable: find.byType(Scrollable).last,
+          );
+        },
+      ),
       ('Earnings', (WidgetTester t) => _go(t, Routes.earnings)),
       ('Stats', (WidgetTester t) => _go(t, Routes.stats)),
       ('Students', (WidgetTester t) => openStudents(t)),
