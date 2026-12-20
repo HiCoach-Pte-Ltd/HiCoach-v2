@@ -694,6 +694,16 @@ button.web-head-back { background: none; border: 0; }
 .web-fact dt .web-icon { width: 18px; height: 18px; }
 .web-fact dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .web-map { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; color: var(--emerald-700); font-weight: 600; }
+/* A package priced as a discount: an Emerald 50 box above the facts, the label in Emerald 800 on Emerald 100,
+   the rate's price crossed out in Grey, the price in Sora and the saving in Emerald 800 (Joshua, 20 Dec 2026). */
+.web-deal { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); background: var(--emerald-50); border-radius: var(--radius-lg); }
+.web-deal p { margin: 0; }
+.web-deal-badge { align-self: flex-start; padding: 2px var(--space-2); background: var(--emerald-100); color: var(--emerald-800); border-radius: var(--radius-sm); font: 700 13px/20px var(--font-body); }
+.web-deal-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+.web-deal-was { color: var(--grey); font: 500 16px/24px var(--font-body); text-decoration-thickness: 2px; }
+.web-deal-now { color: var(--ink); font: 700 28px/34px var(--font-display); letter-spacing: -0.02em; }
+.web-deal-hour { color: var(--grey); font: 500 14px/20px var(--font-body); }
+.web-deal-line { color: var(--emerald-800); font: 600 14px/20px var(--font-body); }
 .web-notes { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
 .web-notes-item { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) var(--space-4); }
 .web-notes-item + .web-notes-item { border-top: 1px solid var(--line); }

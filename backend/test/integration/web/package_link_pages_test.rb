@@ -45,6 +45,23 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # Joshua, 20 Dec 2026: "make them feel like they are getting a deal by doing strike offs".
+  test "a package priced as a discount shows the rate's price crossed out, the price and the saving" do
+    @package.update!(discount_percent: 15, price_cents: 68_000)
+    at_sample_time { get path }
+    assert_response :ok
+    assert_select ".web-deal-badge", text: "15% off"
+    assert_select ".web-deal-was", text: "Usually S$800"
+    assert_select ".web-deal-now", text: "now S$680"
+    assert_select ".web-deal-line", text: "You save S$120 on Daniel's S$80 hourly rate."
+    assert_not_includes response.body, "S$680 · S$68 an hour"
+
+    @package.update!(discount_percent: nil, price_cents: 68_000)
+    at_sample_time { get path }
+    assert_select ".web-deal", count: 0
+    assert_includes response.body, "S$680 · S$68 an hour"
+  end
+
   test "on a site with payments off Lisa gets the credit without paying, once" do
     at_sample_time do
       sign_in
