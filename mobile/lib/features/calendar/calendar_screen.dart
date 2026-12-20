@@ -332,25 +332,36 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
         const SizedBox(height: HiCoachShape.space24),
       ] else ...[
-        const HcSectionLabel('Calendars that block lesson times'),
-        const SizedBox(height: HiCoachShape.space8),
-        HcList(
-          children: [
-            for (final calendar in page.calendars)
-              _TickRow(
-                key: ValueKey('calendar-${calendar.id}'),
-                title: calendar.name,
-                sub: calendar.main ? 'Your main calendar' : null,
-                ticked: calendar.blocks,
-                onTap: _busy ? null : () => _toggle(page, calendar),
-              ),
-          ],
-        ),
-        const SizedBox(height: HiCoachShape.space8),
-        Text(
-          'Busy times are checked every 15 minutes.',
-          style: HiCoachText.caption.copyWith(color: c.grey),
-        ),
+        // No heading over an empty list (coach screens audit, finding 19):
+        // an account with only HiCoach's own calendar says so instead.
+        if (page.calendars.isEmpty)
+          Text(
+            'This Google account has no calendars of its own, so no busy '
+            'times block lesson times.',
+            key: const ValueKey('calendar-none'),
+            style: HiCoachText.bodyText.copyWith(color: c.grey),
+          )
+        else ...[
+          const HcSectionLabel('Calendars that block lesson times'),
+          const SizedBox(height: HiCoachShape.space8),
+          HcList(
+            children: [
+              for (final calendar in page.calendars)
+                _TickRow(
+                  key: ValueKey('calendar-${calendar.id}'),
+                  title: calendar.name,
+                  sub: calendar.main ? 'Your main calendar' : null,
+                  ticked: calendar.blocks,
+                  onTap: _busy ? null : () => _toggle(page, calendar),
+                ),
+            ],
+          ),
+          const SizedBox(height: HiCoachShape.space8),
+          Text(
+            'Busy times are checked every 15 minutes.',
+            style: HiCoachText.caption.copyWith(color: c.grey),
+          ),
+        ],
         if (page.lessonsWritten) ...[
           const SizedBox(height: HiCoachShape.space24),
           const HcSectionLabel('Your lessons'),
