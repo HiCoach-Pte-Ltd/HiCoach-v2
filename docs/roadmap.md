@@ -198,6 +198,9 @@ Smaller, found while building:
   no room, a Week legend wraps, and on a small phone (320 by 640) Schedule's header keeps to half the screen and
   scrolls inside it. A test runs both screens at 200% on 390 by 844 and 320 by 640 phones and fails on any
   overflow. (The greeting and the tab bar were fixed before.)
+- Fixed 20 Dec: the coach's Messages tab with very large text. At 200% "New message" ran 26px past the edge
+  (96px on a 320-wide phone) and a chat's time 29px; now "New message" goes under the title and the time under
+  the name. The test above covers Messages too.
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own

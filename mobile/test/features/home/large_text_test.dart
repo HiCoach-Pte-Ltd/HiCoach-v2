@@ -1,10 +1,33 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Size;
 
+import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
 import '../schedule/schedule_support.dart' show openSchedule, scheduleApp;
 import 'home_screen_test.dart' show appWith, home;
 
-/// The coach's Home and Schedule with the phone's text set to 200%: nothing
+/// A coach whose Messages tab lists the example's chats.
+TestApp messagesApp() => TestApp(
+  token: 'tok',
+  now: DateTime.utc(2026, 12, 12, 0, 45),
+  reply: (o) => switch (o.path) {
+    '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+    '/api/v1/coach/home' => jsonReply(200, home()),
+    '/api/v1/coach/conversations' => jsonReply(
+      200,
+      readExample('coach_conversations'),
+    ),
+    _ => errorReply(404, 'not_found'),
+  },
+);
+
+Future<void> openMessages(WidgetTester t) async {
+  await messagesApp().pump(t);
+  await t.tap(find.text('Messages').last);
+  await t.pumpAndSettle();
+}
+
+/// The coach's Home, Schedule and Messages with the phone's text set to 200%: nothing
 /// runs past the screen's edge (a Flutter overflow fails the test), on a
 /// 390 by 844 phone and a small 320 by 640 one.
 
@@ -38,6 +61,11 @@ void main() {
       expect(wallet.dx, month.dx);
     });
 
+    testAt('Messages fits', phone, 2, (t) async {
+      await openMessages(t);
+      expect(find.text('New message'), findsOneWidget);
+    });
+
     testAt('Schedule fits', phone, 2, (t) async {
       await openSchedule(t, scheduleApp());
       expect(find.text('Schedule'), findsWidgets);
@@ -53,4 +81,19 @@ void main() {
     expect(wallet.dy, month.dy);
     expect(wallet.dx, greaterThan(month.dx));
   });
+
+  for (final text in [1.0, 2.0]) {
+    testAt('New message beside or under the title', phones.first, text, (
+      t,
+    ) async {
+      await openMessages(t);
+      final title = t.getRect(find.text('Messages').first);
+      final button = t.getRect(find.text('New message'));
+      if (text == 1) {
+        expect(button.left, greaterThan(title.right));
+      } else {
+        expect(button.top, greaterThanOrEqualTo(title.bottom));
+      }
+    });
+  }
 }
