@@ -147,6 +147,27 @@ class StudentExploreApiTest < ActionDispatch::IntegrationTest
     assert_equal [ false, "Add Ada Low to your favourites" ], other.values_at("favourite", "heart_label")
   end
 
+  # Slice 11, piece 9.
+  test "the Anyone classes of the sport picked, nearest the area first, with the class page's address" do
+    ada = make_coach("Ada Low")
+    far = make_class(ada, "Far clinic", days: 1)
+    put_class_at(far, :farrer)
+    put_class_at(make_class(ada, "Near clinic", days: 3), :kallang)
+
+    get PATH, params: { area: "kallang" }, headers: auth(:lisa)
+    assert_response :ok
+    assert_equal [ "Group classes", "No group classes to join yet." ], body.values_at("classes_heading", "classes_empty")
+    assert_equal [ "Near clinic", "Far clinic" ], body["classes"].map { _1["title"] }
+    row = body["classes"].last
+    assert_equal [ "Tue 15 Dec, 8:00 am · 1 h", "With Ada Low", "Kallang Tennis Centre", "2 of 2 places left", nil ],
+                 row.values_at("when_line", "coach_line", "location_name", "places_line", "first_line")
+    assert_match(/ from Kallang\z/, row["distance_line"])
+    assert_equal "#{WebAddress.url('g/')}#{far.shared_code}", row["web_url"]
+
+    get PATH, params: { page: 2 }, headers: auth(:lisa)
+    assert_equal [], body["classes"], "the classes come with the first page only"
+  end
+
   test "signed out is 401, and a switched-off account's token opens nothing" do
     get PATH
     assert_response :unauthorized
@@ -177,6 +198,7 @@ class StudentExploreApiTest < ActionDispatch::IntegrationTest
     22.times { make_coach("Coach #{format('%02d', _1)}", tags: %w[kid_friendly]) }
     make_review(ada)
     Favourites::Add.call(user: lisa, coach: ada)
+    put_class_at(make_class(ada, "Beginners' clinic", prerequisite: "Can hit 10 rallies in a row"), :kallang)
 
     get PATH, params: { sport: "tennis", tags: %w[kid_friendly], area: "tampines" }, headers: auth(:lisa)
     assert_response :ok

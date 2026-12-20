@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/booking_coach.dart';
 import 'package:hi_coach/features/student_side/find_coach_models.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
@@ -66,15 +67,31 @@ Map<String, dynamic> _answer(RequestOptions o) {
   return base;
 }
 
+/// Records what the app asked to open in the browser.
+class _FakeSharing implements Sharing {
+  @override
+  dynamic noSuchMethod(Invocation _) => throw UnimplementedError();
+
+  final opened = <Uri>[];
+
+  @override
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    return true;
+  }
+}
+
 /// Lisa's phone. [reply] answers first; the examples the rest.
 TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
   TokenStore? lastArea,
+  Sharing? sharing,
   List<Uri>? browser,
 }) => TestApp(
   token: 'tok',
   lastArea: lastArea,
   overrides: [
+    if (sharing != null) sharingProvider.overrideWithValue(sharing),
     if (browser != null) openInBrowserProvider.overrideWithValue(browser.add),
   ],
   reply: (o) =>
@@ -150,6 +167,85 @@ void main() {
     expect(StudentHome.fromJson(_example('home')).findCoach, isNull);
   });
 
+  // Slice 11, piece 9.
+  testPhone('Group classes on the switch: the rows, each opening its page '
+      'in the browser, and the filters kept', (t) async {
+    final sharing = _FakeSharing();
+    final app = _app(sharing: sharing);
+    await app.pump(t);
+    await _open(t, app);
+    final classes = find.descendant(
+      of: find.byKey(const ValueKey('find-coach-switch')),
+      matching: find.text('Group classes'),
+    );
+    expect(find.text("Beginners' clinic"), findsNothing);
+
+    await _tap(t, classes);
+    expect(
+      find.text('Ada Low'),
+      findsNothing,
+      reason: 'the coaches are switched off',
+    );
+    for (final line in [
+      "Beginners' clinic",
+      'Wed 16 Dec, 8:00 am · 1 h',
+      'With Daniel Reyes',
+      'Kallang Tennis Centre',
+      'About 6 km from Tampines',
+      '2 of 4 places left',
+      'What you need first: Can hit 10 rallies in a row',
+    ]) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
+    await _tap(t, find.text("Beginners' clinic"));
+    expect(sharing.opened, [Uri.parse('https://hicoach.app/g/K7QM4XP2RD')]);
+    expect(
+      _path(app),
+      Routes.studentFind,
+      reason: 'the app stays where it was',
+    );
+
+    await _tap(t, _sport('tennis'));
+    expect(_asked(app)['sport'], 'tennis');
+    expect(
+      find.text("Beginners' clinic"),
+      findsOneWidget,
+      reason: 'still on classes',
+    );
+
+    await _tap(
+      t,
+      find.descendant(
+        of: find.byKey(const ValueKey('find-coach-switch')),
+        matching: find.text('Coaches'),
+      ),
+    );
+    expect(find.text('Ada Low'), findsOneWidget);
+  });
+
+  testPhone('with no class, the line for none; from a server without '
+      'classes, no switch', (t) async {
+    var old = false;
+    final app = _app(
+      reply: (o) => o.path != _explore
+          ? null
+          : jsonReply(200, {
+              for (final MapEntry(:key, :value) in _answer(o).entries)
+                if (!old || !key.startsWith('classes')) key: value,
+              if (!old) 'classes': <Object?>[],
+            }),
+    );
+    await app.pump(t);
+    await _open(t, app);
+    await _tap(t, find.text('Group classes'));
+    expect(find.text('No group classes to join yet.'), findsOneWidget);
+
+    old = true;
+    await _tap(t, _sport('tennis'));
+    expect(find.byKey(const ValueKey('find-coach-switch')), findsNothing);
+    expect(find.text('Ada Low'), findsOneWidget);
+  });
+
   testPhone('waits, says when it failed, and tries again', (t) async {
     var fail = true;
     final gate = Completer<void>();
@@ -197,7 +293,8 @@ void main() {
     expect(find.text('Tags'), findsNothing);
     expect(
       t.getTopLeft(find.text('Your favourites')).dy,
-      lessThan(t.getTopLeft(find.text('Coaches')).dy),
+      // The list's heading, under the switch's "Coaches".
+      lessThan(t.getTopLeft(find.text('Coaches').last).dy),
     );
     expect(t.takeException(), isNull);
   });
@@ -474,6 +571,10 @@ void main() {
     await _tap(t, find.text('Show more coaches'));
     expect(t.takeException(), isNull);
     await t.ensureVisible(find.text('Mei Tan'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    await _tap(t, find.text('Group classes'));
+    await t.ensureVisible(find.text("Beginners' clinic"));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
   });

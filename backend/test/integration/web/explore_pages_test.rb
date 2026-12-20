@@ -198,6 +198,32 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_select "div.web-explore-banner img[alt=?]", "20% off your first package"
   end
 
+  # Slice 11, piece 9.
+  test "Group classes under the coaches: the Anyone classes of the sport picked, each row opening its class page" do
+    ada = make_coach("Ada Low", rates: { "Tennis" => 8000, "Padel" => 5000, "Pickleball" => 6000 })
+    tennis = make_class(ada, "Beginners' clinic")
+    make_class(ada, "Padel clinic", sport: "Padel")
+    make_class(ada, "Link only", listed: false)
+
+    get "/explore?sport=tennis"
+    assert_response :ok
+    section = css_select("section.web-explore-classes").sole
+    assert_select section, "h2", "Group classes"
+    row = css_select(section, "a.web-book-class").sole
+    assert_equal "/g/#{tennis.shared_code}", row["href"]
+    assert_equal [ "Wed 16 Dec, 8:00 am · 1 h", "Beginners' clinic", "With Ada Low", "Kallang Tennis Centre", "2 of 2 places left",
+                   "Each student pays S$90 with 1 in the class or S$60 with 2." ], row.css("span").map(&:text)
+    assert_operator response.body.index("explore-coaches"), :<, response.body.index("explore-classes"), "under the coaches"
+
+    get "/explore?sport=pickleball"
+    assert_select "section.web-explore-classes .web-empty-text", "No group classes to join yet."
+
+    make_coach("Coach 21")
+    20.times { make_coach("Coach #{format('%02d', _1)}") }
+    get "/explore?page=2"
+    assert_select "section.web-explore-classes", 0, "the classes are on the first page only"
+  end
+
   test "too many requests from one address answer with the slow-down page" do
     store = ActiveSupport::Cache::MemoryStore.new
     ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do

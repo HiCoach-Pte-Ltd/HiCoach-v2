@@ -10,6 +10,9 @@ module Coach
     # The most packages a coach can have on offer or paused.
     LIMIT = 20
 
+    # A discount sets the price, so there is no price to suggest in its place.
+    NO_ADVICE = { advice_line: nil, suggested_cents: nil, use_label: nil }.freeze
+
     # Whether the coach may offer "Paid upfront" (spec, "Package money").
     def self.upfront_allowed?(coach_profile) = new(coach_profile).send(:upfront_allowed?)
 
@@ -32,12 +35,14 @@ module Coach
     # changes; without: a new one. Nothing is written.
     def preview(params)
       package = params[:id].present? ? changed(find(params[:id]), params) : built(params)
-      shown(package).slice(:title, :price_line, :terms_line, :receive_line)
-                    .merge(PriceAdvice.package(package.price_cents, package.hours))
+      shown(package).slice(:title, :price_cents, :discount_percent, :discount_line, :price_line, :terms_line, :receive_line)
+                    .merge(package.discounted? ? NO_ADVICE : PriceAdvice.package(package.price_cents, package.hours))
     end
 
-    # {sport_id, hours, price_cents, expiry_weeks, payout}. The sport can be left out by a coach who
-    # teaches one; the weeks default to 52 and the payout to "per_lesson". Returns call.
+    # {sport_id, hours, price_cents or discount_percent, expiry_weeks, payout}. The sport can be left
+    # out by a coach who teaches one; the weeks default to 52 and the payout to "per_lesson". With
+    # discount_percent the price is the sport's hourly rate times the hours, less that percentage,
+    # rounded up to the whole dollar, and it follows the rate (Package.follow_rate!). Returns call.
     def create!(params)
       CoachLock.with(@coach) do
         refuse("package_limit") if @coach.packages.kept.count >= LIMIT
@@ -47,7 +52,8 @@ module Coach
       call
     end
 
-    # {price_cents, expiry_weeks, payout, status}, each optional; status is "active" or "paused".
+    # {price_cents or discount_percent, expiry_weeks, payout, status}, each optional; status is
+    # "active" or "paused". A price typed without a discount ends the discount.
     def update!(id, params)
       CoachLock.with(@coach) { changed(find(id), params).save! }
       call
@@ -78,8 +84,10 @@ module Coach
       hours = whole(params[:hours])
       refuse("package_hours") unless hours && Package::HOURS.cover?(hours)
 
-      package = @coach.packages.new(sport: read_sport(params[:sport_id]), hours: hours, price_cents: read_price(params[:price_cents], hours),
+      package = @coach.packages.new(sport: read_sport(params[:sport_id]), hours: hours,
                                     expiry_weeks: Package::DEFAULT_EXPIRY_WEEKS, payout: "per_lesson")
+      # Neither a price nor a discount: refused as a missing price.
+      price(package, params) || read_price(nil, hours)
       changed(package, params.slice(:expiry_weeks, :payout))
     end
 
@@ -87,12 +95,33 @@ module Coach
     def changed(package, params)
       refuse("package_fixed") if differs?(params[:sport_id], package.sport_id) || differs?(whole(params[:hours]) || params[:hours], package.hours)
 
-      package.price_cents = read_price(params[:price_cents], package.hours) if given?(params, :price_cents)
+      price(package, params)
       package.expiry_weeks = read_weeks(params[:expiry_weeks]) if given?(params, :expiry_weeks)
       package.payout = read_payout(params[:payout], package) if given?(params, :payout)
       package.status = read_status(params[:status]) if given?(params, :status)
       package
     end
+
+    # Sets the package's price from a discount or a typed price, whichever was given; nil for neither.
+    def price(package, params)
+      if given?(params, :discount_percent)
+        percent = whole(params[:discount_percent])
+        refuse("package_discount") unless percent && Package::DISCOUNTS.cover?(percent)
+        refuse("package_discount_rate") unless (rate = rate_cents(package))
+
+        cents = Package.discounted_price_cents(rate, package.hours, percent)
+        min = Package.min_price_cents(package.hours)
+        raise ::Requests::Refused.new("package_price", Copy.package_discount_too_big(min)) if cents < min
+
+        package.discount_percent = percent
+        package.price_cents = cents
+      elsif given?(params, :price_cents)
+        package.discount_percent = nil
+        package.price_cents = read_price(params[:price_cents], package.hours)
+      end
+    end
+
+    def rate_cents(package) = coach_sports.find { _1.sport_id == package.sport_id }&.hourly_rate_cents
 
     def given?(params, key) = !params[key].nil? && params[key] != ""
 
@@ -148,16 +177,26 @@ module Coach
 
     def shown(package)
       { id: package.id, sport_id: package.sport_id, sport: package.sport.name, hours: package.hours,
-        price_cents: package.price_cents, expiry_weeks: package.expiry_weeks, payout: package.payout, status: package.status,
+        price_cents: package.price_cents, discount_percent: package.discount_percent, discount_line: discount_line(package),
+        expiry_weeks: package.expiry_weeks, payout: package.payout, status: package.status,
         title: Copy.package_title(package.hours, package.sport.name),
         price_line: price_line(package), terms_line: terms_line(package), receive_line: receive_line(package) }
     end
 
-    # "S$900 · S$90 an hour, S$10 less than your rate".
+    # "10% off S$1,000 (10 hours at your S$100 rate). It follows your rate if you change it."
+    def discount_line(package)
+      return unless package.discounted? && (rate = rate_cents(package))
+
+      "#{package.discount_percent}% off #{Copy.money(rate * package.hours)} (#{package.hours} hours at your " \
+        "#{Copy.money(rate)} rate). It follows your rate if you change it."
+    end
+
+    # "S$900 · S$90 an hour, S$10 less than your rate", or "..., 10% off your rate" for a discount.
     def price_line(package)
       an_hour = (package.price_cents.to_f / package.hours).round
-      rate = coach_sports.find { _1.sport_id == package.sport_id }&.hourly_rate_cents
+      rate = rate_cents(package)
       beside = if rate.nil? then nil
+      elsif package.discounted? then "#{package.discount_percent}% off your rate"
       elsif an_hour < rate then "#{Copy.money(rate - an_hour)} less than your rate"
       elsif an_hour > rate then "#{Copy.money(an_hour - rate)} more than your rate"
       else "the same as your rate"

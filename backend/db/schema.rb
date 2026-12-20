@@ -946,6 +946,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_170000) do
     t.string "status", default: "active", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "discount_percent"
     t.index ["coach_profile_id"], name: "index_packages_on_coach_profile_id"
     t.index ["sport_id"], name: "index_packages_on_sport_id"
   end
