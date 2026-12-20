@@ -365,11 +365,8 @@ class _MonthsCard extends StatelessWidget {
                     padding: const EdgeInsets.only(top: HiCoachShape.space8),
                     child: HcLabelAndValue(
                       label: Text(label, style: style),
-                      value: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: gap,
-                        children: values,
-                      ),
+                      // Several figures wrap rather than run off the edge.
+                      value: Wrap(spacing: gap, children: values),
                     ),
                   ),
               ],
