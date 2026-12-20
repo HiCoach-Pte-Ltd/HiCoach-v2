@@ -219,7 +219,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
                     onTap: _newLesson,
                   ),
                   _Action(
-                    icon: Symbols.send_rounded,
+                    icon: Symbols.confirmation_number_rounded,
                     label: 'Package',
                     semanticsLabel: 'Send ${s.payerFirstName} a package',
                     onTap: _package,
@@ -296,7 +296,6 @@ class _Credit extends StatelessWidget {
                 child: Icon(
                   Symbols.confirmation_number_rounded,
                   size: 18,
-                  fill: 1,
                   color: c.emerald700,
                 ),
               ),
@@ -358,7 +357,7 @@ class _Action extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: large ? HiCoachShape.space8 : 2,
               children: [
-                Icon(icon, size: 18, fill: 1, color: c.ink),
+                Icon(icon, size: 18, color: c.ink),
                 Text(
                   label,
                   maxLines: 2,

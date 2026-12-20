@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:material_ui/material_ui.dart';
 
+import 'package:material_symbols_icons/symbols.dart';
+
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
 import '../home/home_screen_test.dart' show deepCopy, saturdayMorning;
@@ -249,6 +251,27 @@ void main() {
       );
     }
     handle.dispose();
+  });
+
+  // Brand "Icons": outlined, never filled; a package is a ticket, as in Settings.
+  testPhone('the card icons are outlined and Package shows a ticket', (
+    t,
+  ) async {
+    await openStudents(t);
+    final icons = t.widgetList<Icon>(find.byType(Icon)).toList();
+    expect(icons, isNotEmpty);
+    for (final icon in icons) {
+      expect(icon.fill ?? 0, 0, reason: '${icon.icon} is filled');
+    }
+    final packageButton = find.bySemanticsLabel('Send Lisa a package');
+    expect(
+      find.descendant(
+        of: packageButton,
+        matching: find.byIcon(Symbols.confirmation_number_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Symbols.send_rounded), findsNothing);
   });
 
   testWidgets('with large text on a small phone the button words fit', (

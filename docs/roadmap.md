@@ -226,6 +226,9 @@ Smaller, found while building:
   leaderboard and chart, then back up to the requests). Each column is now its own Tab group, so Tab finishes
   the left column first (coach screens audit, finding 8). Whether every stop shows its ring is still to check
   in a browser.
+- Fixed 20 Dec: the student cards drew Message and Package as filled icons, which the brand rules out, and
+  Package showed a send arrow. Both are outlined now, and Package shows the ticket that Settings uses for
+  packages (coach screens audit, finding 15).
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
