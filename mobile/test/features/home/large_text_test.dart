@@ -7,7 +7,7 @@ import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../../support/word_split.dart';
 import '../insights/earnings_screen_test.dart' show earningsApp;
-import '../students/students_screen_test.dart' show loadAppFonts;
+import '../students/students_screen_test.dart' show loadAppFonts, openStudents;
 import '../schedule/schedule_support.dart' show openSchedule, scheduleApp;
 import 'home_screen_test.dart' show appWith, home;
 
@@ -84,6 +84,9 @@ void main() {
       ('Wallet', (WidgetTester t) => _go(t, Routes.wallet)),
       ('Schedule', (WidgetTester t) => openSchedule(t, scheduleApp())),
       ('Messages', openMessages),
+      ('Earnings', (WidgetTester t) => _go(t, Routes.earnings)),
+      ('Stats', (WidgetTester t) => _go(t, Routes.stats)),
+      ('Students', (WidgetTester t) => openStudents(t)),
     ]) {
       testAt('$name breaks no word in the middle', phone, 2, (t) async {
         await t.runAsync(loadAppFonts);
