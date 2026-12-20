@@ -79,7 +79,8 @@ and test-only work does not.
 - When to use it is decided: both ways. Do not ask the skill's "during or after" question. New and
   changed screens follow the rules as they are built. Screens that already exist are audited one
   area at a time: a numbered list of findings goes to Joshua, and only the numbers he picks are
-  fixed.
+  fixed. The one exception is the build loop (below): it fixes findings that plainly break
+  `docs/brand.md` or the antislop rules without asking, and still sends matters of taste to Joshua.
 - The skill's PASS/FAIL report goes in the pull request description. To Joshua, say in plain words
   what was checked, what failed and what was fixed. If a page could not be run on the machine, say
   "not run" (rule R-35); never claim a click-through that did not happen.
@@ -95,7 +96,8 @@ and test-only work does not.
 Joshua asked for these skills to be used while building the app. They live in `.claude/skills/`;
 where they come from is in `.claude/skills/README.md`. The rules in this file win where a skill
 says otherwise: every change still comes with tests, `docs/requirements.md` gaps still go to
-Joshua, and pull requests are never merged by Claude.
+Joshua, and pull requests are never merged by Claude, except by the build loop (below) or when
+Joshua asks for a merge in chat.
 
 - Coding work (backend, mobile, website): follow `ponytail` at the full level: the smallest change
   that fully solves the task, using what the repo already has. A deliberate limit gets a
@@ -115,3 +117,22 @@ Joshua, and pull requests are never merged by Claude.
   `get-pr-comments` for review comments. `verify-this` when a fix needs proof that it worked.
 - Only when Joshua asks: `ponytail-audit` (a whole folder or the repo), `ponytail-debt`,
   `thermo-nuclear-review`, `bro`.
+
+## The build loop (Joshua, 20 Dec 2026)
+
+Joshua runs a self-paced build loop (`/loop`) to finish a polished student and parent app, coach app
+and admin panel on iOS, Android and the web, and the v1 data copy. Its rules:
+
+- Each piece gets its own `claude/<topic>` branch from the latest `main` and its own pull request.
+- The loop merges the pull requests it opened itself (squash, with the head commit) once every check
+  is green, the pull request can merge cleanly and no review asks for changes. It merges no other
+  pull request and never force-pushes.
+- It fixes design findings that plainly break `docs/brand.md` or the antislop rules without asking
+  first. Findings that are a matter of taste go to Joshua as a numbered list.
+- It may settle small UI details the spec doesn't fix (wording, empty states, spacing, order on a
+  screen). Each is marked "Recommended: Claude's choice, <date>" in `docs/requirements.md` and listed in
+  the pull request.
+- It never guesses about money, credits, fees, refunds, payouts, legal text or privacy, or about
+  anything that needs Joshua's keys or accounts. That question goes under "Questions for Joshua" in
+  `docs/roadmap.md`, Joshua is told in chat, and the loop moves on.
+- It never touches v1 or its repos, commits secrets, deploys or starts Codemagic builds.
