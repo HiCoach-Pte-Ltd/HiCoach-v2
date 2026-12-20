@@ -422,6 +422,53 @@ void main() {
     });
   });
 
+  // Slice 11, piece 10.
+  testPhone('the hidden line shows only when the server sends it, and the '
+      'trips box says how Find a coach uses it', (t) async {
+    await openSettings(t, settingsApp());
+    expect(find.byKey(const ValueKey('settings-hidden-line')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('rule-surcharges')));
+    await t.pumpAndSettle();
+    expect(
+      find.text(
+        'Find a coach shows students how far this is from their area. '
+        'They never see the place.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('while hidden for points, Settings says so under the name', (
+    t,
+  ) async {
+    const hidden =
+        "You're hidden from Find a coach until you have fewer than 5 "
+        'penalty points. Your students can still book you.';
+    final body = settingsWith();
+    (body['find_coach'] as Map<String, dynamic>)['hidden_line'] = hidden;
+    await openSettings(
+      t,
+      settingsApp(
+        replies: {
+          ('GET', '/api/v1/coach/settings'): (_) => jsonReply(200, body),
+        },
+      ),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('settings-hidden-line')),
+        matching: find.text(hidden),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  test('a server without the Find a coach lines reads as none', () {
+    final body = settingsWith()..remove('find_coach');
+    final settings = CoachSettings.fromJson(body);
+    expect((settings.hiddenLine, settings.tripsStartLine), (null, null));
+  });
+
   testPhone('distance surcharges are saved together', (t) async {
     final app = settingsApp(
       replies: {

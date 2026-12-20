@@ -86,5 +86,9 @@
     "confirm_same_time_accept": "When students ask for the same time, you're asked before accepting one, because the others are declined."
   },
   "response_time": null,
-  "rating_line": "No reviews yet"
+  "rating_line": "No reviews yet",
+  "find_coach": {
+    "hidden_line": null,
+    "trips_start_line": "Find a coach shows students how far this is from their area. They never see the place."
+  }
 }
