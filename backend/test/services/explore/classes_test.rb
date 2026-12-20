@@ -34,7 +34,7 @@ class Explore::ClassesTest < ActiveSupport::TestCase
 
   test "with an area, the nearest class first, and a class without a position after those with one" do
     ada = make_coach("Ada Low")
-    put_class_at(make_class(ada, "Far", days: 1), :farrer)
+    put_class_at(make_class(ada, "Far", days: 3), :farrer)
     put_class_at(make_class(ada, "Near", days: 2), :kallang)
     make_class(ada, "Typed place", days: 1)
 
@@ -42,7 +42,7 @@ class Explore::ClassesTest < ActiveSupport::TestCase
     assert_equal [ "Near", "Far", "Typed place" ], rows.map { _1.item.title }
     assert_match(/\A(Under 1 km|About \d+ km) from Kallang\z/, rows.first.distance_line)
     assert_nil rows.last.distance_line
-    assert_equal [ "Far", "Typed place", "Near" ], titles, "the area alone orders by distance; without it, soonest first"
+    assert_equal [ "Typed place", "Near", "Far" ], titles, "the area alone orders by distance; without it, soonest first"
   end
 
   test "the sport picked keeps its classes; the tags don't narrow them" do
