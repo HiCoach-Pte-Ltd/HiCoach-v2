@@ -401,7 +401,23 @@ class SessionController extends Notifier<SessionState> {
     try {
       await ref.read(tokenStoreProvider).clear();
     } finally {
+      await _forgetKeptScreens();
       state = const SignedOut();
+    }
+  }
+
+  /// Deletes the screens kept for no signal, so the next person on this phone
+  /// never sees them.
+  Future<void> _forgetKeptScreens() async {
+    for (final store in [
+      ref.read(lastHomeStoreProvider),
+      ref.read(lastScheduleStoreProvider),
+    ]) {
+      try {
+        await store.clear();
+      } on Object {
+        // Each copy is kept with its login and never shown to another.
+      }
     }
   }
 
@@ -423,6 +439,7 @@ class SessionController extends Notifier<SessionState> {
     } on Object {
       // Storage trouble: still leave the session; the token is refused anyway.
     }
+    await _forgetKeptScreens();
     state = SignedOut(notice: notice);
   }
 }

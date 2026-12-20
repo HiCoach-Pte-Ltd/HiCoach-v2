@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/offline/last_loaded.dart';
 import 'home_summary.dart';
 
 /// Loads the coach's Home. Dropped when the screen is left, so the next visit
@@ -23,14 +24,26 @@ final homeControllerProvider = FutureProvider.autoDispose<HomeSummary>((
     ref.onDispose(again.cancel);
   }
 
+  final api = ref.watch(apiClientProvider);
   final HomeSummary summary;
   try {
-    final json = await ref.watch(apiClientProvider).get('/api/v1/coach/home');
+    final json = await loadOrLastKept(
+      ref,
+      store: ref.read(lastHomeStoreProvider),
+      since: homeOfflineSinceProvider,
+      load: () => api.get('/api/v1/coach/home'),
+      now: ref.read(clockProvider)(),
+    );
     summary = HomeSummary.fromJson(json);
   } on Object {
     // Out of signal, say: the screen keeps what it had and goes on trying.
     againIn(_rainEvery);
     rethrow;
+  }
+  if (ref.mounted && ref.read(homeOfflineSinceProvider) != null) {
+    // The copy kept from before: try for a fresh one again soon.
+    againIn(_rainEvery);
+    return summary;
   }
   if (ref.mounted) {
     ref.read(requestsWaitingProvider.notifier).set(summary.requestsWaiting);

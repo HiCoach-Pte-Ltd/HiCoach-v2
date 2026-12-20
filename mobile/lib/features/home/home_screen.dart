@@ -22,6 +22,8 @@ import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/offline/last_loaded.dart';
+import '../../core/widgets/last_updated_strip.dart';
 import '../notices/notice_bell.dart';
 import '../rain/rain.dart';
 import '../schedule/requests_view.dart';
@@ -83,6 +85,10 @@ class HomeScreen extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final state = ref.watch(homeControllerProvider);
     final summary = state.value;
+    final offlineSince = ref.watch(homeOfflineSinceProvider);
+    final lastUpdated = offlineSince != null && summary != null
+        ? LastUpdatedStrip(savedAt: offlineSince, now: now)
+        : null;
 
     Future<void> reload() async {
       try {
@@ -101,17 +107,26 @@ class HomeScreen extends ConsumerWidget {
     if (HcLayout.wideOf(context)) {
       return Scaffold(
         backgroundColor: c.paper2,
-        body: RefreshIndicator(
-          color: c.emerald700,
-          backgroundColor: c.paper,
-          onRefresh: reload,
-          child: _WideHome(
-            summary: summary,
-            now: now,
-            failed:
-                summary == null && state.hasError && !_isSignOut(state.error),
-            onRetry: () => ref.invalidate(homeControllerProvider),
-          ),
+        body: Column(
+          children: [
+            ?lastUpdated,
+            Expanded(
+              child: RefreshIndicator(
+                color: c.emerald700,
+                backgroundColor: c.paper,
+                onRefresh: reload,
+                child: _WideHome(
+                  summary: summary,
+                  now: now,
+                  failed:
+                      summary == null &&
+                      state.hasError &&
+                      !_isSignOut(state.error),
+                  onRetry: () => ref.invalidate(homeControllerProvider),
+                ),
+              ),
+            ),
+          ],
         ),
         bottomNavigationBar: const SizedBox.shrink(),
       );
@@ -136,6 +151,7 @@ class HomeScreen extends ConsumerWidget {
             now: now,
             joined: summary != null && _MoneyBand.shows(summary),
           ),
+          ?lastUpdated,
           Expanded(
             child: RefreshIndicator(
               color: c.emerald700,

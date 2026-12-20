@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/json_fields.dart';
+import '../../core/offline/last_loaded.dart';
 import '../home/home_controller.dart';
 import '../lesson/lesson_controller.dart';
 import '../lesson/student_report.dart';
@@ -14,9 +17,24 @@ import 'schedule_models.dart';
 
 /// The coach's four weeks (the API's default range). Dropped when the screen
 /// is left; reload with `ref.invalidate`.
+///
+/// With no signal it shows the copy kept from the last load, read-only
+/// (docs/requirements.md, "No signal"), and tries again every 2 minutes.
 final scheduleProvider = FutureProvider.autoDispose<ScheduleData>((ref) async {
-  final json = await ref.watch(apiClientProvider).get('/api/v1/coach/schedule');
+  final api = ref.watch(apiClientProvider);
+  final json = await loadOrLastKept(
+    ref,
+    store: ref.read(lastScheduleStoreProvider),
+    since: scheduleOfflineSinceProvider,
+    load: () => api.get('/api/v1/coach/schedule'),
+    now: ref.read(clockProvider)(),
+  );
   final data = ScheduleData.fromJson(json);
+  if (ref.mounted && ref.read(scheduleOfflineSinceProvider) != null) {
+    final again = Timer(const Duration(minutes: 2), ref.invalidateSelf);
+    ref.onDispose(again.cancel);
+    return data;
+  }
   if (ref.mounted) {
     ref.read(requestsWaitingProvider.notifier).set(data.requestsWaiting);
   }
