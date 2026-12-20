@@ -81,28 +81,41 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final schedule = ref.watch(scheduleProvider);
     return Scaffold(
       backgroundColor: c.paper2,
-      body: Column(
-        children: [
-          _Header(
-            calendarLabel: schedule.value?.calendarLabel,
-            dayView: _dayView,
-            show: _show.index,
-            requestsWaiting: waiting,
-            onView: (day) => setState(() => _dayView = day),
-            onShow: (i) => setState(() => _show = _Show.values[i]),
-          ),
-          if (_show == _Show.upcoming && schedule.value != null)
-            if (ref.watch(scheduleOfflineSinceProvider) case final since?)
-              LastUpdatedStrip(savedAt: since, now: ref.watch(clockProvider)()),
-          Expanded(
-            child: RefreshIndicator(
-              color: c.emerald700,
-              backgroundColor: c.paper,
-              onRefresh: _reload,
-              child: _body(today),
+      body: LayoutBuilder(
+        builder: (context, box) => Column(
+          children: [
+            // With large text on a small phone the header alone could fill
+            // the screen: it keeps to half and scrolls inside that.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight / 2),
+              child: SingleChildScrollView(
+                primary: false,
+                child: _Header(
+                  calendarLabel: schedule.value?.calendarLabel,
+                  dayView: _dayView,
+                  show: _show.index,
+                  requestsWaiting: waiting,
+                  onView: (day) => setState(() => _dayView = day),
+                  onShow: (i) => setState(() => _show = _Show.values[i]),
+                ),
+              ),
             ),
-          ),
-        ],
+            if (_show == _Show.upcoming && schedule.value != null)
+              if (ref.watch(scheduleOfflineSinceProvider) case final since?)
+                LastUpdatedStrip(
+                  savedAt: since,
+                  now: ref.watch(clockProvider)(),
+                ),
+            Expanded(
+              child: RefreshIndicator(
+                color: c.emerald700,
+                backgroundColor: c.paper,
+                onRefresh: _reload,
+                child: _body(today),
+              ),
+            ),
+          ],
+        ),
       ),
       floatingActionButton: const NewLessonButton(
         tabIndex: HcTabBar.scheduleIndex,
