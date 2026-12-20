@@ -43,6 +43,8 @@ class SettingsScreen extends ConsumerWidget {
     final bankLine = ref.watch(bankAccountProvider).value?.currentLine;
     // "4.8 (12 reviews)", once the settings have loaded.
     final ratingLine = ref.watch(settingsProvider).value?.ratingLine;
+    // While the coach has 5 or more penalty points (slice 11, piece 10).
+    final hiddenLine = ref.watch(settingsProvider).value?.hiddenLine;
     return Scaffold(
       backgroundColor: c.paper,
       body: SafeArea(
@@ -90,6 +92,10 @@ class SettingsScreen extends ConsumerWidget {
                       name,
                       style: HiCoachText.bodyText.copyWith(color: c.grey),
                     ),
+                  ],
+                  if (hiddenLine != null) ...[
+                    const SizedBox(height: HiCoachShape.space16),
+                    _HiddenNotice(hiddenLine),
                   ],
                   const SizedBox(height: HiCoachShape.space24),
                   const HcSectionLabel('Profile'),
@@ -463,6 +469,44 @@ class _SameTimeSwitchState extends ConsumerState<_SameTimeSwitch> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The server's line while the coach is hidden from Find a coach for penalty
+/// points: a plain box, as it asks for no answer (amber is only for that,
+/// docs/brand.md).
+class _HiddenNotice extends StatelessWidget {
+  const _HiddenNotice(this.line);
+
+  final String line;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      key: const ValueKey('settings-hidden-line'),
+      padding: const EdgeInsets.all(HiCoachShape.space12),
+      decoration: BoxDecoration(
+        color: c.paper2,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [
+          ExcludeSemantics(
+            child: Icon(Symbols.info_rounded, size: 20, color: c.ink),
+          ),
+          Expanded(
+            child: Text(
+              line,
+              style: HiCoachText.bodyText.copyWith(color: c.ink),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
