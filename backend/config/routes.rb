@@ -416,7 +416,10 @@ Rails.application.routes.draw do
           post :paid
         end
       end
-      resources :disputes, only: :index
+      resources :disputes, only: :index do
+        # A disputed lesson's evidence in one page (Admin::DisputeEvidence).
+        get :evidence, on: :member
+      end
       # The dispute log: lessons a student or coach disagrees about.
       resources :disagreements, only: :index do
         member do

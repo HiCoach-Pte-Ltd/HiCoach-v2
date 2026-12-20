@@ -209,3 +209,10 @@ fieldset.admin-field label { display: flex; align-items: center; min-height: 32p
 .admin-review-hide { display: flex; flex-direction: column; gap: 2px; }
 .admin-row-form input[name="reason"] { min-width: 220px; }
 .admin-row-form input[aria-invalid="true"] { border-color: var(--danger); }
+
+/* Printing a page (the dispute evidence, saved as a PDF): the page alone, without the bar or its buttons. */
+@media print {
+  .admin-bar, .admin-no-print, .admin-flash { display: none; }
+  .admin-card { break-inside: avoid; }
+  .admin-message { break-inside: avoid; }
+}

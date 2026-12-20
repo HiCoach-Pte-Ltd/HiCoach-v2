@@ -277,8 +277,8 @@ Smaller, found while building:
 - **Slice 2:** nothing left. The button after a coach removes or changes a holiday ("Send Marcus a lesson
   link" under each lesson that stays cancelled) was built 16 Dec 2026.
 - **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
-  Apple); a disputed lesson's evidence gathered into one file for staff; a student disputing a package
-  payment with their bank.
+  Apple); a student disputing a package payment with their bank. A disputed lesson's evidence on one page
+  for staff was built 20 Dec 2026 (a group class's dispute has none yet).
 - **Slice 5:** PayNow at the package checkout; buying a package from the coach's booking page; a coach
   closing their own account (HiCoach removing a coach, with students' unused package credit paid back, is
   built, 16 Dec).
@@ -491,6 +491,11 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   student may have used some of its credit. When the bank takes the money back, what happens to credit not
   yet used (taken away, kept), and does the coach pay the whole price or only the hours used? The spec
   says nothing (found 20 Dec 2026).
+- Slice 5's three pieces aren't in the spec well enough to build (found 20 Dec 2026, the build loop):
+  PayNow at the package checkout needs Airwallex's test keys; buying a package from the coach's booking page
+  is marked "Not covered yet" (where does the choice sit, and does it replace the lesson's payment?); a coach
+  closing their own account is "not built", and what "Closed" means (lessons, packages, payouts, the profile)
+  isn't decided.
 - The move from v1: four of the findings' section 9 questions are left for him, 9.16 to 9.19 (students charged and not refunded, and credit never paid for; coaches owed money who never connected Stripe; weekly lessons to check by hand; hot slots and weather requests still open at cutover). They are asked as one message once the rehearsal copy gives the counts. The other 16 are decided or chosen (see "Decisions made for Joshua").
 - Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
   decision 34).
