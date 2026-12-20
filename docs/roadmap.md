@@ -201,6 +201,10 @@ Smaller, found while building:
 - Fixed 20 Dec: the coach's Messages tab with very large text. At 200% "New message" ran 26px past the edge
   (96px on a 320-wide phone) and a chat's time 29px; now "New message" goes under the title and the time under
   the name. The test above covers Messages too.
+- Fixed 20 Dec: a lesson's row of buttons split words ("cancellatio / n" at normal size when a reschedule
+  request gave it four buttons; "Messa / ge" at 200%). The row now measures the longest word of its buttons at
+  the reader's text size and moves buttons to a second row before a word would break (coach screens audit,
+  findings 1 and 3).
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
