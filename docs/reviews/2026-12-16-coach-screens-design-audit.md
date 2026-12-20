@@ -67,7 +67,7 @@ loading circle (number 6), all from `docs/roadmap.md`, "To fix".
 
 | # | What is wrong | Where | Rule | Photo |
 | --- | --- | --- | --- | --- |
-| 15 | **Filled icons on the student cards** (Message, Package), where the brand asks for outlined icons only; and "Package" shows a send arrow. | Students, a student | Brand "Icons"; R-04 | 05-students-390 |
+| 15 | **Filled icons on the student cards** (Message, Package), where the brand asks for outlined icons only; and "Package" shows a send arrow. Fixed 20 Dec: both outlined, and Package shows the ticket Settings uses for packages. | Students, a student | Brand "Icons"; R-04 | 05-students-390 |
 | 16 | **New lesson's student list shows the same grey person outline for everyone,** where Students, Messages and New message show each person's initial. | New lesson | Brand rule 5 "Faces" | 22-new-lesson-390 |
 | 17 | **The dark band is not applied the same way.** On a phone, Students and Messages (two of the five tabs) have none, while Home, Schedule and Wallet do. On a computer, Home, Wallet's Stats and Students away show two dark areas: the side menu and the dark money card. Needs your say on which screens carry the band. | Students, Messages; computer | Brand rule 1 "One dark area per screen"; R-20 | 05-students-390, 06-messages-390, 40-home-1280 |
 | 18 | **Time ranges are written three ways**: "9:00 am to 10:00 am" on a lesson, "8:00 to 9:00 am" in a student's history, "7:00 am – 10:00 am" with a dash in Weekly hours. On a lesson, "10:00 am to 11:00 am" also wraps with "am" alone on the second line. | Lesson, student, Weekly hours | C-1 | 15-lesson-confirmed-390, 19c-student-chloe-390-end, 35-weekly-hours-390, 18-lesson-reschedule-asked-390 |
