@@ -193,6 +193,12 @@ Smaller, found while building:
 - Fixed 16 Dec: the student app's tab bar cut its labels with very large text ("Messag", "Accoun" at 200%);
   the labels of both tab bars now stop growing at 120% and stay whole (a Recommended in `docs/requirements.md`, "Student screens in the phone app", waiting for
   Joshua as `docs/brand.md` says not to clamp text).
+- Fixed 20 Dec: words broken in the middle at 200% on the coach's Home, Schedule and Wallet (audit finding 1).
+  A lesson card, and a lesson in Schedule's week list, put the time above the lesson instead of beside it;
+  Schedule's Day and Week go under its title; a money figure, "Schedule", the weekday names and a day's number
+  are drawn smaller to fit rather than split. A test with the app's own fonts fails on any word split across
+  two lines on Home, Schedule, Wallet and Messages, on 390 and 320 wide phones. Still to do: Earnings, Stats and
+  the Students tab's buttons.
 - Fixed 20 Dec: the coach app's Home and Schedule with very large text. At 200% the Wallet goes under Month to
   date, the Withdraw button under its line, the bell and Invite to a line of their own when the photo leaves them
   no room, a Week legend wraps, and on a small phone (320 by 640) Schedule's header keeps to half the screen and

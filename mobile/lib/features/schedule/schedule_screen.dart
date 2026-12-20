@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/offline/last_loaded.dart';
+import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -289,48 +290,28 @@ class _Header extends StatelessWidget {
               Column(
                 spacing: HiCoachShape.space12,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 2,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                'Schedule',
-                                style: HiCoachText.title1.copyWith(
-                                  color: c.paper,
-                                ),
-                              ),
-                            ),
-                            if (calendarLabel case final label?)
-                              Row(
-                                children: [
-                                  Icon(
-                                    Symbols.event_available_rounded,
-                                    size: 16,
-                                    color: c.emerald400,
-                                  ),
-                                  const SizedBox(width: HiCoachShape.space4),
-                                  Flexible(
-                                    child: Text(
-                                      label,
-                                      style: HiCoachText.caption.copyWith(
-                                        color: c.greyOnDark,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
+                  // With large text Day and Week go under the title, which
+                  // beside them had too little room for its words.
+                  if (HcLayout.largeTextOf(context))
+                    SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: HiCoachShape.space12,
+                        children: [
+                          _title(context),
+                          SizedBox(width: 144, child: _views()),
+                        ],
                       ),
-                      const SizedBox(width: HiCoachShape.space12),
-                      SizedBox(width: 144, child: _views()),
-                    ],
-                  ),
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(child: _title(context)),
+                        const SizedBox(width: HiCoachShape.space12),
+                        SizedBox(width: 144, child: _views()),
+                      ],
+                    ),
                   HcSegmentedControl(
                     segments: [
                       HcSegment(
@@ -372,7 +353,7 @@ class _Header extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(
+          child: HcWholeText(
             'Schedule',
             style: HiCoachText.title1.copyWith(color: c.paper),
           ),

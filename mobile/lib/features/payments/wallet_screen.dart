@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -432,8 +433,11 @@ class _Figure extends StatelessWidget {
         children: [
           Text(label, style: HiCoachText.label.copyWith(color: c.greyOnDark)),
           const SizedBox(height: 2),
-          Text(
+          HcWholeText(
             amount,
+            alignment: alignEnd
+                ? AlignmentDirectional.centerEnd
+                : AlignmentDirectional.centerStart,
             style: big
                 ? HiCoachText.displayLarge.copyWith(color: c.emerald400)
                 : HiCoachText.price.copyWith(color: c.paper),
