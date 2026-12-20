@@ -169,14 +169,21 @@ ThemeData buildHiCoachTheme() {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: Colors.white,
-      hintStyle: HiCoachText.bodyText.copyWith(color: c.grey2),
+      // A box's edge and its example text are Grey, not Line and Grey 2: a
+      // control's edge needs 3:1 (docs/brand.md, "Boxes to type or pick in
+      // have a Grey edge"; coach screens audit, finding 5).
+      hintStyle: HiCoachText.bodyText.copyWith(color: c.grey),
       labelStyle: HiCoachText.label.copyWith(color: c.grey),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(
         borderRadius: radiusMd,
-        borderSide: BorderSide(color: c.line),
+        borderSide: BorderSide(color: c.grey),
       ),
       enabledBorder: OutlineInputBorder(
+        borderRadius: radiusMd,
+        borderSide: BorderSide(color: c.grey),
+      ),
+      disabledBorder: OutlineInputBorder(
         borderRadius: radiusMd,
         borderSide: BorderSide(color: c.line),
       ),
@@ -188,6 +195,24 @@ ThemeData buildHiCoachTheme() {
         borderRadius: radiusMd,
         borderSide: BorderSide(color: c.danger),
       ),
+    ),
+    // As hicoach.app's switch (web.css, ".web-toggle"): off is a Paper 2
+    // track with a Grey edge and a Grey thumb, which a coach can see (coach
+    // screens audit, finding 4: the default was 1.2:1); on is Emerald 700
+    // with a Paper thumb at the right. The thumb's place says it too.
+    switchTheme: SwitchThemeData(
+      trackColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return c.paper2;
+        return states.contains(WidgetState.selected) ? c.emerald700 : c.paper2;
+      }),
+      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return c.line;
+        return states.contains(WidgetState.selected) ? c.emerald700 : c.grey;
+      }),
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return c.line;
+        return states.contains(WidgetState.selected) ? c.paper : c.grey;
+      }),
     ),
     cardTheme: CardThemeData(
       color: Colors.white,
