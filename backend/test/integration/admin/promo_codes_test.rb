@@ -19,12 +19,15 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     code = PromoCode.sole
     assert_equal sam, code.created_by
     code.uses.create!(user: users(:lisa))
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-22 10:00"), ends_at: t("2026-12-22 11:00"), promo_code: code)
+    CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, source: "promo_code", amount_cents: 3856, earned_at: Time.current)
 
     get "/admin/promo_codes"
     assert_response :ok
     assert_select "nav a.is-current", "Promo codes"
     assert_select "form[action='/admin/promo_codes'] input[name=code]"
-    assert_select "tr", text: /SUMMER10.*50% off.*The first lesson only.*Coaches: daniel-reyes.*Sports: Tennis.*Lessons from Mon 4 Jan 2027.*Starting from 9:00 am until 5:30 pm.*1 of 100.*Sun 31 Jan 2027.*Can be used/m
+    assert_select "th", "Paid to coaches"
+    assert_select "tr", text: /SUMMER10.*50% off.*The first lesson only.*Coaches: daniel-reyes.*Sports: Tennis.*Lessons from Mon 4 Jan 2027.*Starting from 9:00 am until 5:30 pm.*1 of 100.*S\$38\.56.*Sun 31 Jan 2027.*Can be used/m
     assert_select "tr button", "Stop"
 
     delete "/admin/promo_codes/#{code.id}"

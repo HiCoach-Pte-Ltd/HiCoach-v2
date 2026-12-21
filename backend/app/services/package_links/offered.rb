@@ -74,8 +74,9 @@ module PackageLinks
 
     # The link this login buys the package through: the open one it already has for it (one the coach sent, or one
     # made here before), else a new one that is theirs alone, as one the coach sent them. Raises Requests::Refused
-    # (account_stopped, package_not_offered).
+    # (account_stopped, package_not_offered, or person_switched_off while either account is switched off).
     def link_for(package_id)
+      Identity::Access.check_people!(@user, @coach.user)
       refuse("account_stopped") if state == :stopped
       package = (packages.find { _1.id == package_id.to_s } if state == :open) || refuse("package_not_offered")
       # One at a time for a login, so a double click doesn't make two links.

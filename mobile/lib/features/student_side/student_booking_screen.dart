@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -40,6 +42,7 @@ const _placeRefusals = {
 };
 const _childRefusals = {'child_name', 'child_birth_year'};
 const _cardRefusals = {'card_needed', 'payment_owed'};
+const _promoRefusals = {'promo_code', 'promo_class', 'promo_no_card'};
 
 /// The times, the custom time, or the details.
 enum _Step { times, custom, details }
@@ -93,6 +96,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   bool _detailsFailed = false;
   int _detailsAsked = 0;
 
+  /// Runs out once the promo code has stopped being typed.
+  Timer? _promoWait;
+
   /// The request is on its way: everything is off until it lands.
   bool _sending = false;
   ({String message, BookingAt at})? _refusal;
@@ -111,6 +117,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   @override
   void dispose() {
     _resumed.dispose();
+    _promoWait?.cancel();
     form.dispose();
     super.dispose();
   }
@@ -131,6 +138,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   /// starts picked before still picked.
   void _back() {
     if (_step == _Step.times) return _leave();
+    _promoWait?.cancel();
     setState(() {
       if (_step == _Step.custom) {
         _customAsked++; // an answer still on its way is dropped
@@ -168,8 +176,26 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       _details = null;
       _refusal = null;
       form.startFor(screen);
+      // The coach's codes ended since it was typed: there is no row to take
+      // it out of.
+      if (screen.promo == null) form.promo.clear();
     });
     _readDetails(screen);
+  }
+
+  /// The promo code typed: the details are asked for again once the typing
+  /// stops, and the button waits for them. What was refused about the code
+  /// before goes.
+  void _promoTyped(BookingScreen screen) {
+    _promoWait?.cancel();
+    _promoWait = Timer(
+      const Duration(milliseconds: 400),
+      () => _readDetails(screen),
+    );
+    setState(() {
+      _detailsLoading = true;
+      if (_refusal?.at == BookingAt.promo) _refusal = null;
+    });
   }
 
   /// The custom time asked for, once "Next" took it to the details.
@@ -265,6 +291,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   /// it stands. A late answer to an older request is dropped.
   Future<void> _readDetails(BookingScreen screen) async {
     final asked = ++_detailsAsked;
+    _promoWait?.cancel();
     setState(() {
       _detailsLoading = true;
       _detailsFailed = false;
@@ -446,6 +473,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
               ? BookingAt.place
               : _childRefusals.contains(code)
               ? BookingAt.child
+              : _promoRefusals.contains(code)
+              ? BookingAt.promo
               : BookingAt.send,
         );
         if (code == 'slot_not_offered') {
@@ -455,6 +484,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
           ref.invalidate(bookingScreenProvider(_key));
         }
         if (_placeRefusals.contains(code)) form.open = BookingRow.place;
+        // The code stays in its row, opened to fix it or take it out.
+        if (_promoRefusals.contains(code)) form.open = BookingRow.promo;
       });
       // "Your card", to add a card or pay what is owed; back here, the
       // person sends the booking again.
@@ -585,9 +616,15 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                   onPickPlace: _pickPlace,
                                   onChanged: () => setState(() {}),
                                   onRequestChanged: () => _readDetails(screen),
+                                  onPromoTyped: () => _promoTyped(screen),
                                 ),
                                 _MoneyLine(
-                                  line: _details?.moneyLine ?? screen.moneyLine,
+                                  // What the code typed does, then the money
+                                  // line, as hicoach.app joins them.
+                                  line: [
+                                    ?_details?.promoLine,
+                                    _details?.moneyLine ?? screen.moneyLine,
+                                  ].join(' '),
                                   failed: _detailsFailed,
                                   onRetry: () => _readDetails(screen),
                                 ),
@@ -603,9 +640,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
               switch (_step) {
                 _Step.details => _AskFooter(
                   button: screen.button,
-                  refusal: _refusal?.at == BookingAt.send
-                      ? _refusal!.message
-                      : null,
+                  refusal: switch (_refusal) {
+                    (:final message, at: BookingAt.send || BookingAt.promo) =>
+                      message,
+                    _ => null,
+                  },
                   onAsk:
                       _sending ||
                           _detailsLoading ||

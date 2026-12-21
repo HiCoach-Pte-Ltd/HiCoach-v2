@@ -14,6 +14,8 @@ Rails.application.routes.draw do
 
   namespace :api do
     namespace :v1, defaults: { format: :json } do
+      # The app's "Update required" check, asked before sign-in (AppVersion).
+      resource :app_version, only: :show, format: false
       resources :sessions, only: :create, format: false do
         collection do
           post :google
@@ -403,6 +405,8 @@ Rails.application.routes.draw do
       resources :banners, only: %i[index create destroy]
       # HiCoach's own promo codes (Admin::PromoCodesController); destroy stops one.
       resources :promo_codes, only: %i[index create destroy]
+      # The oldest app version allowed, for iPhone and Android (Admin::AppVersionsController); :id is the platform.
+      resources :app_versions, only: %i[index update]
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end

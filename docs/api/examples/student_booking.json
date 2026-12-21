@@ -99,6 +99,13 @@
     ]
   },
   "note": { "unset": "Add", "label": "Note for Daniel", "max": 300 },
+  "promo": {
+    "row": "Promo code",
+    "unset": "Add",
+    "label": "Promo code",
+    "hint": "What it takes off shows above the button once you pick a time.",
+    "max": 40
+  },
   "money_line": "Free to cancel until 24 hours before.",
   "button": "Ask Daniel"
 }

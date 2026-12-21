@@ -12,6 +12,7 @@ import '../features/students/students_screen_test.dart'
     show loadAppFonts, openStudents;
 import '../support/fake_api.dart';
 import '../support/parse_example.dart';
+import 'update_required_test.dart' show updateApp, updateRequiredJson;
 
 TestApp _student() => TestApp(
   token: 'tok',
@@ -115,6 +116,13 @@ void main() {
       await _check(t);
     });
   }
+  testAt('Update required', const Size(390, 844), 1, (t) async {
+    await t.runAsync(loadAppFonts);
+    await updateApp((_) => jsonReply(200, updateRequiredJson)).pump(t);
+    await _check(t);
+    // One line of text and one button: here the contrast check applies.
+    await expectLater(t, meetsGuideline(textContrastGuideline));
+  });
   testAt('coach Home', const Size(390, 844), 1, (t) async {
     await t.runAsync(loadAppFonts);
     await appWith(
@@ -151,6 +159,8 @@ void main() {
     ('coach', 'Settings', Routes.settings),
     ('coach', 'Notifications', Routes.notices),
     ('coach', 'Packages', Routes.settingsPackages),
+    ('coach', 'Promo codes', Routes.settingsPromoCodes),
+    ('coach', 'New promo code', Routes.settingsPromoCodeNew),
     ('coach', 'a lesson', Routes.lesson('lsn_1')),
   ]) {
     testAt('$side $name', const Size(390, 844), 1, (t) async {

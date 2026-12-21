@@ -595,10 +595,12 @@ void main() {
         'Court booking',
         'Not sure yet',
         'Note',
-        'Add',
+        'Promo code',
       ]) {
         expect(find.text(word), findsOneWidget, reason: word);
       }
+      // The note and the promo code, neither set.
+      expect(find.text('Add'), findsNWidgets(2));
     });
 
     testPhone('the money line is read again as the request changes', (t) async {
@@ -732,6 +734,183 @@ void main() {
       await _tap(t, find.byTooltip('Back'));
       expect(find.text('Morning'), findsOneWidget);
       expect(find.text('Sun 13 Dec, 7:00 am'), findsOneWidget);
+    });
+  });
+
+  group('The promo code', () {
+    const off = 'This lesson is S\$40 (S\$40 off with SUMMER10).';
+    const held40 =
+        'S\$40 is held on your card, not taken. Free to cancel until 24 hours '
+        'before.';
+    const unknown = "NOSUCH isn't a code we know. Check the spelling.";
+
+    /// The details as the API answers a code: SUMMER10 takes half off, any
+    /// other is unknown and changes nothing.
+    ResponseBody? details(RequestOptions o) {
+      if (o.path != '$_booking/details') return null;
+      return switch (o.queryParameters['promo_code']) {
+        null => null,
+        'SUMMER10' => jsonReply(200, {
+          ..._details(money: held40),
+          'promo_line': off,
+        }),
+        _ => jsonReply(200, {..._details(), 'promo_line': unknown}),
+      };
+    }
+
+    Future<void> typeCode(WidgetTester t, String code) async {
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      await typeIn(t, 'Promo code', code);
+    }
+
+    bool canAsk(WidgetTester t) =>
+        t
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Ask Daniel'),
+            )
+            .onPressed !=
+        null;
+
+    testPhone('no row while the coach has no code running', (t) async {
+      final app = await _book(
+        t,
+        _app(screen: _screen(changes: {'promo': null})),
+      );
+      await _toDetails(t);
+      expect(find.text('Note'), findsOneWidget);
+      expect(find.text('Promo code'), findsNothing);
+      await _ask(t);
+      expect(_lastBody(app), isNot(contains('promo_code')));
+    });
+
+    testPhone('a code typed is asked about once the typing stops, and the '
+        "API's line shows before the money line", (t) async {
+      final app = await _book(t, _app(reply: details));
+      await _toDetails(t);
+      await typeCode(t, 'summer10');
+      expect(
+        find.text(
+          'What it takes off shows above the button once you pick a time.',
+        ),
+        findsOneWidget,
+      );
+      // In capitals as typed: in the box and on the row.
+      expect(find.text('SUMMER10'), findsNWidgets(2));
+      // Not asked yet, and the button waits for the answer.
+      expect(_requests(app, 'GET', '$_booking/details'), hasLength(1));
+      expect(canAsk(t), isFalse);
+      await pause(t);
+      final asked = _requests(app, 'GET', '$_booking/details');
+      expect(asked, hasLength(2));
+      expect(asked.last.queryParameters['promo_code'], 'SUMMER10');
+      expect(asked.last.queryParameters['times[]'], [
+        '2026-12-13T07:00:00+08:00',
+      ]);
+      expect(find.text('$off $held40'), findsOneWidget);
+      expect(canAsk(t), isTrue);
+
+      // Taken out again: asked without it, and the line goes.
+      await typeIn(t, 'Promo code', '');
+      await pause(t);
+      expect(
+        _requests(app, 'GET', '$_booking/details').last.queryParameters,
+        isNot(contains('promo_code')),
+      );
+      expect(find.text(_held), findsOneWidget);
+      expect(find.text('Add'), findsNWidgets(2));
+    });
+
+    testPhone("a code that can't be used: the API's sentence says why", (
+      t,
+    ) async {
+      await _book(t, _app(reply: details));
+      await _toDetails(t);
+      await typeCode(t, 'nosuch');
+      await pause(t);
+      expect(find.text('$unknown $_held'), findsOneWidget);
+    });
+
+    testPhone('the code is sent with the request', (t) async {
+      final app = await _book(t, _app(reply: details));
+      await _toDetails(t);
+      await typeCode(t, ' summer10 ');
+      await pause(t);
+      await _ask(t);
+      expect(_lastBody(app), containsPair('promo_code', 'SUMMER10'));
+      expect(_path(app), Routes.studentLesson(_lessonId));
+    });
+
+    testPhone('a refusal is said above the button and keeps the code, in its '
+        'row opened to fix it', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? jsonReply(422, {
+                  'error': {'code': 'promo_code', 'message': unknown},
+                })
+              : details(o),
+        ),
+      );
+      await _toDetails(t);
+      await typeCode(t, 'nosuch');
+      await pause(t);
+      // The row shut again before asking.
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      expect(find.text('NOSUCH'), findsOneWidget);
+      await _ask(t);
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
+      expect(find.text(unknown), findsOneWidget);
+      expect(find.text('NOSUCH'), findsNWidgets(2));
+
+      // Typed over, what was said about the old code goes.
+      await typeIn(t, 'Promo code', 'summer10');
+      await pause(t);
+      expect(find.text(unknown), findsNothing);
+      expect(find.text('$off $held40'), findsOneWidget);
+    });
+
+    testPhone("the coach's codes ended since it was typed: with the row gone, "
+        'the code is not sent', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) => o.path == _booking && o.method == 'GET'
+              ? jsonReply(
+                  200,
+                  o.queryParameters['length'] == '90'
+                      ? _screen(minutes: 90, changes: {'promo': null})
+                      : _screen(),
+                )
+              : details(o),
+        ),
+      );
+      await _toDetails(t);
+      await typeCode(t, 'summer10');
+      await pause(t);
+      await _tap(t, find.byTooltip('Back'));
+      await _tapText(t, '1 h 30 min');
+      await _toDetails(t);
+      expect(find.byKey(const Key('booking-row-promo')), findsNothing);
+      expect(
+        _requests(app, 'GET', '$_booking/details').last.queryParameters,
+        isNot(contains('promo_code')),
+      );
+      await _ask(t);
+      expect(_lastBody(app), isNot(contains('promo_code')));
+    });
+
+    testPhone('a custom time takes a code too', (t) async {
+      final app = await _book(t, _app(reply: details));
+      await _toCustom(t);
+      await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+      await typeCode(t, 'summer10');
+      await pause(t);
+      final asked = _requests(app, 'GET', '$_booking/details').last;
+      expect(asked.queryParameters['promo_code'], 'SUMMER10');
+      expect(asked.queryParameters['day'], '2026-12-13');
+      await _ask(t);
+      expect(_lastBody(app), containsPair('promo_code', 'SUMMER10'));
     });
   });
 
@@ -1591,6 +1770,8 @@ void main() {
       expect(t.takeException(), isNull);
       await _tap(t, find.widgetWithText(FilledButton, 'Next'));
       await _tapText(t, 'Court booking');
+      expect(t.takeException(), isNull);
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
       expect(t.takeException(), isNull);
       await _tapText(t, 'Place');
       await _tapText(t, 'A new child');
