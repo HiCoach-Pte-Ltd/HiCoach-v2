@@ -206,6 +206,10 @@ Smaller, found while building:
   Notifications and a lesson; coach Wallet, Earnings, Stats, Settings, Notifications, Packages and a lesson). Only
   Earnings failed: its month-by-month chart was a wordless button above the months, which are buttons of their own.
   The chart no longer offers itself to screen readers; each month still does.
+- Checked 21 Dec: with the server down, all 22 main screens of both apps (student Home, Lessons, Booking,
+  Holidays, Account, Messages, Find a coach, Your packages, Your children, Notifications and a lesson; coach Home,
+  Schedule, Students, Messages, Wallet, Earnings, Stats, Settings, Notifications, Packages and a lesson) say what
+  failed and offer "Try again". None needed a fix; `test/app/error_states_test.dart` keeps it that way.
 - Fixed 20 Dec: "Decline" split at 200% where a coach answers a request, on the lesson and in Schedule's
   Requests (audit finding 1). With large text the two answers go one under another, the one that moves the lesson
   on top (Recommended: Claude's choice, 20 Dec 2026). The 200% word test covers Requests and such a lesson.
