@@ -28,6 +28,7 @@ class BookingScreen {
       stateLine = jsonOptString(j, 'state_line'),
       webLabel = jsonOptString(j, 'web_label'),
       webUrl = jsonOptString(j, 'web_url'),
+      packages = _packages(j),
       lengthLabel = jsonString(j, 'length_label'),
       lengths = jsonList(
         j,
@@ -131,6 +132,16 @@ class BookingScreen {
   final String? webUrl;
 
   bool get open => state == 'open';
+
+  /// "Buy a package", while the coach has a package on offer that this login
+  /// could buy; null otherwise, and from a server older than 22 Dec 2026.
+  final String? packages;
+
+  static String? _packages(Map<String, dynamic> j) {
+    if (!j.containsKey('packages')) return null;
+    final packages = jsonOptMap(j, 'packages');
+    return packages == null ? null : jsonString(packages, 'label');
+  }
 
   final String lengthLabel;
   final List<({int minutes, String label, bool current})> lengths;

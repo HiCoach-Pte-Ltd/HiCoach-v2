@@ -893,6 +893,18 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
   }
 }
 
+/// The packages coach [slug] has on offer, from their booking screen's "Buy a
+/// package".
+final coachPackagesProvider = FutureProvider.autoDispose
+    .family<CoachPackages, String>(
+      retry: (_, _) => null,
+      (ref, slug) async => CoachPackages.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get('/api/v1/student/coaches/$slug/packages'),
+      ),
+    );
+
 /// A package the coach sent, by its link's code.
 final packageLinkProvider = AsyncNotifierProvider.autoDispose
     .family<PackageLinkController, PackageLinkPage, String>(
