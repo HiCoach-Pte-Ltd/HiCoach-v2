@@ -411,6 +411,37 @@ void main() {
       expect(_box, findsNothing);
     });
 
+    testPhone(
+      'a coach who closed their account: the chat is read, and the menu '
+      'has no Block',
+      (t) async {
+        const line =
+            'Daniel is no longer on HiCoach. You can still read this chat, '
+            'but no new messages can be sent.';
+        final app = _app(
+          replies: {
+            ('GET', _daniel): (_) => jsonReply(
+              200,
+              _chat({
+                'blocked': 'by_them',
+                'blocked_line': line,
+                'can_block': false,
+                'can_write': false,
+              }),
+            ),
+          },
+        );
+        await _openDaniel(t, app);
+        expect(find.text(line), findsOneWidget);
+        expect(_box, findsNothing);
+        await t.tap(find.byKey(const ValueKey('chat-menu')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const ValueKey('menu-report')), findsOneWidget);
+        expect(find.byKey(const ValueKey('menu-block')), findsNothing);
+        expect(find.byKey(const ValueKey('menu-unblock')), findsNothing);
+      },
+    );
+
     testPhone('Block from the menu asks first, then shows the blocked line', (
       t,
     ) async {

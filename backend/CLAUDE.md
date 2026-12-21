@@ -41,9 +41,19 @@ Read the root `CLAUDE.md` first; its rules apply here too.
 - `app/services/identity/access.rb` – the one rule for an account that is switched off
   (`users.switched_off_at`; spec, "Accounts that are switched off"). Every way of signing in asks it,
   and so does every request of a sign-in the person already has. A new way in, or a new long-lived
-  token or link that acts for a person, must ask it too. "Closed" will be one more name in its
-  `SHUT_BY` list. Switching off ends every sign-in for good (`Admin::AccountSwitches.off` deletes
-  the tokens and sets `users.sign_ins_ended_at`): a new kind of session must keep
+  token or link that acts for a person, must ask it too. "Closed" (`users.closed_at`, a coach who
+  closed their own account with nothing outstanding: `Coach::CloseAccount`) is the second name in its
+  `SHUT_BY` list, so every check that refuses a switched-off account refuses a closed one. A refusal
+  is worded by `Identity::Access.sentence(user)`, never by a constant: a closed account doesn't read
+  "switched off". Only a closed coach's chats stay for their students to read (`chats_hidden`,
+  `chat_kept?`). A closed coach's photo and video are shown to nobody (`CoachProfile#photo_link`,
+  `video_link`), and `Coach::CloseAccount.sweep` (hourly, in `PackageCreditsJob`) deletes what
+  closing couldn't delete in the bucket or at Google, and asks for the payout of money that reached
+  the wallet later. What the sweep can't settle (a student left holding credit, money with no bank
+  account to pay it to) is listed for staff at the top of the admin Payouts page
+  (`Coach::CloseAccount.for_staff`), since an error report only goes to the server's log until crash reporting is set up; a new file or outside access a coach's account holds must be deleted in
+  `Coach::CloseAccount#delete_outside`. Shutting an account either way ends every sign-in for good (`Identity::Access.shut!`
+  deletes the tokens and sets `users.sign_ins_ended_at`): a new kind of session must keep
   `Identity::Access.stamp` when it starts and compare it at each request, as the web and admin
   sessions do. A service that makes something new for two people (a booking, a message, a link)
   asks `check_people!`, `check_coach!` or `check_chat!` there.

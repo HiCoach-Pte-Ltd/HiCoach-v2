@@ -105,13 +105,17 @@ class CoachProfile < ApplicationRecord
   def booking_page_url = WebAddress.url(slug)
 
   # The photo to show: an uploaded one through a signed link (Coach::Media), else photo_url (a photo
-  # from elsewhere, such as the v1 import), else nil.
+  # from elsewhere, such as the v1 import), else nil. Nil for a coach who closed their account: the
+  # file is deleted then, and nobody is shown it while the bucket hasn't done so yet
+  # (Coach::CloseAccount#delete_outside).
   def photo_link
+    return if Identity::Access.closed?(user)
+
     photo_key ? Coach::Media.link(photo_key) : photo_url.presence
   end
 
-  # The showcase video's signed link, or nil.
-  def video_link = video_key && Coach::Media.link(video_key)
+  # The showcase video's signed link, or nil; nil for a coach who closed their account, as the photo.
+  def video_link = (Coach::Media.link(video_key) if video_key && !Identity::Access.closed?(user))
 
   private
 

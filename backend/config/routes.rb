@@ -217,6 +217,8 @@ Rails.application.routes.draw do
           post :report, on: :member
         end
         resources :withdrawals, only: :create, format: false
+        # The coach closes their own account (Coach::CloseAccount).
+        resource :account_closure, only: %i[show create], format: false
         resource :bank_account, only: %i[show update], format: false
         # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.
         resource :calendar, only: %i[show update destroy], format: false do
@@ -434,7 +436,7 @@ Rails.application.routes.draw do
         end
       end
       resources :disputes, only: :index do
-        # A disputed lesson's evidence in one page (Admin::DisputeEvidence).
+        # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member
       end
       # The dispute log: lessons a student or coach disagrees about.

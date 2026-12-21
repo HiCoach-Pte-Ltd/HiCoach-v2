@@ -188,7 +188,26 @@ in the store and at least one phone has it.
 
 To undo it: clear the box and press **Save**. The page then says "Every version is allowed."
 
-### L. Changing HiCoach's fee (5 minutes, only when the fee must change)
+### L. Reading what went wrong on the server (3 minutes, only when something looks wrong)
+
+Nothing to do now. When the server catches a problem and carries on (a photo that couldn't be deleted, a
+notice that couldn't be sent, a closed coach who couldn't be paid), it writes one line to its log that
+starts with "Error report:". Until crash reports are set up, this log is the only place those lines go, and
+Google keeps it for 30 days. Not tried on the test site yet.
+
+1. Open `https://console.cloud.google.com` and pick the project `hicoach-app` at the top.
+2. In the search box at the top, type **Logs Explorer** and press it in the list.
+3. In the box that says "Search all fields", type `"Error report:"` with the quote marks, and press
+   **Run query**.
+4. At the top right, press the time (it says "Last 1 hour") and choose **Last 7 days**.
+5. What you should see: one line for each problem, the newest first. Each says what kind of problem it was,
+   a sentence about it, and what it was about (for example `"coach_profile_id":"..."`). No lines means
+   nothing was caught in that time.
+6. Copy the lines into a chat with Claude and ask what they mean. The "context" part of a line holds ids,
+   not names, emails or phone numbers. Read the sentence before it once before you paste: it is whatever
+   the outside service (Google, Airwallex) answered.
+
+### M. Changing HiCoach's fee (5 minutes, only when the fee must change)
 
 Nothing to do now. Use this when the fee must change. Only the staff who approve payouts can do it; other
 staff can read the page. A change starts at least 14 days ahead, and every coach gets a notice in the app
@@ -196,7 +215,7 @@ and an email as soon as you save. Tried on the build machine in a browser; not t
 no email has reached a real inbox yet.
 
 Before you start: read "Changing the fee" under "Questions for Joshua" in `docs/roadmap.md`. It lists what a
-change does and doesn't reach, and nine choices you can still change.
+change does and doesn't reach, and the choices you can still change.
 
 1. Open the admin panel and sign in with your HiCoach Google account, as in K.
 2. Press **Fee** in the bar at the top, beside **Promo codes**.

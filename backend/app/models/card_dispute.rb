@@ -8,6 +8,10 @@
 #   PENDING_DECISION, EXPIRED, WON, LOST, REVERSED (the bank dropped it).
 # - amount_cents: what is disputed, never more than was charged.
 # - respond_by: when Airwallex needs HiCoach's answer.
+#
+# It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
+# Joshua, 21 Dec 2026; Packages::Chargeback). While the bank has a package's money the dispute holds
+# what it took: credit_minutes of the package's unused credit, worth credit_cents to the coach.
 class CardDispute < ApplicationRecord
   # From these stages on the bank has the money, until the dispute is won or dropped.
   TAKEN_STAGES = %w[CHARGEBACK PRE_ARBITRATION ARBITRATION].freeze
@@ -16,12 +20,14 @@ class CardDispute < ApplicationRecord
   CONCEDED_STATUSES = %w[ACCEPTED LOST].freeze
   OVER_STATUSES = (RETURNED_STATUSES + CONCEDED_STATUSES + %w[EXPIRED]).freeze
 
-  belongs_to :card_payment
+  belongs_to :card_payment, optional: true
+  belongs_to :package_purchase, optional: true
   has_one :lesson, through: :card_payment
   has_many :coach_earnings, dependent: :nullify
 
   validates :airwallex_id, :stage, :status, :opened_at, presence: true
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
+  validate { errors.add(:base, "is of one card payment or one package purchase") unless card_payment_id.present? ^ package_purchase_id.present? }
 
   scope :needing_answer, -> { where(status: "REQUIRES_RESPONSE") }
 
@@ -33,6 +39,10 @@ class CardDispute < ApplicationRecord
   end
 
   def over? = OVER_STATUSES.include?(status)
+
+  # Who paid, and the coach they paid: the card payment's or the package purchase's.
+  def payer = (card_payment || package_purchase).payer
+  def coach_profile = package_purchase ? package_purchase.coach_profile : card_payment.occasion.coach_profile
 
   # Where it stands, in words, for HiCoach's staff.
   def standing

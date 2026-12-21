@@ -126,6 +126,48 @@ module Push
           "/my/packages" ]
       end
 
+      # The student's bank took a package's payment back, or gave it back (Packages::Chargeback). The coach is
+      # told what happened to the credit that wasn't used: off the wallet when the package was paid upfront
+      # (amount_cents), else never paid.
+      def package_charge_disputed
+        credit = Copy.duration(@data.fetch("minutes"))
+        cents = @data.fetch("amount_cents")
+        what = if cents.positive? then "#{Copy.money(cents)} is off your wallet for the #{credit} not used, and goes back if the dispute is won."
+        else "The #{credit} not used can't be booked, and pays you nothing unless the dispute is won."
+        end
+        [ "Package payment disputed", "#{package_disputed} and the bank took it back. #{what}", "/wallet" ]
+      end
+
+      def package_dispute_returned
+        credit = "the #{Copy.duration(@data.fetch('minutes'))} of credit can be booked again"
+        cents = @data.fetch("amount_cents")
+        what = cents.positive? ? "#{Copy.money(cents)} is back in your wallet, and #{credit}." : "#{credit.upcase_first}."
+        [ "Package payment back", "#{package_disputed} and the bank gave it back. #{what}", "/wallet" ]
+      end
+
+      # "Sarah disputed the payment for 10 hours of tennis"
+      def package_disputed = "#{Copy.first_name(@data.fetch('payer_name'))} disputed the payment for #{package_title}"
+
+      # The payer: the credit they hadn't used can't be booked, and they owe for what they used (Student::CardPage).
+      def package_payment_taken_back
+        minutes, owed = @data.values_at("minutes", "owed_cents").map(&:to_i)
+        [ "Package payment taken back",
+          [ "Your bank took back the #{Copy.money(@data.fetch('price_cents'))} you paid for #{package_title} with #{package_coach}.",
+            ("Your #{Copy.duration(minutes)} of unused credit can't be booked." if minutes.positive?),
+            ("You owe #{Copy.money(owed)} for the credit you used, and can't book until it is paid. Message HiCoach on WhatsApp to pay it." if owed.positive?) ]
+            .compact.join(" "),
+          "/my/packages" ]
+      end
+
+      def package_payment_given_back
+        minutes, owed = @data.values_at("minutes", "owed_cents").map(&:to_i)
+        [ "Package credit is back",
+          [ "Your bank gave back the #{Copy.money(@data.fetch('price_cents'))} you paid for #{package_title} with #{package_coach}.",
+            ("Your #{Copy.duration(minutes)} of credit can be booked again." if minutes.positive?),
+            ("You no longer owe #{Copy.money(owed)} for the credit you used." if owed.positive?) ].compact.join(" "),
+          "/my/packages" ]
+      end
+
       def package_link = (package_link_screen(@data["link_url"]) if @data["link_url"])
 
       def package_title = Copy.package_title(@data.fetch("hours"), @data.fetch("sport_name"))

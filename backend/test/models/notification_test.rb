@@ -18,6 +18,7 @@ class NotificationTest < ActiveSupport::TestCase
                     no_show_reported no_show_withdrawn no_show_accepted no_show_declined rain_before_lesson
                     lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added
                     lesson_disagreement_decided lesson_cancelled_account_off review_left lesson_booked_by_coach week_sent_as_link
+                    package_charge_disputed package_dispute_returned package_payment_taken_back package_payment_given_back
                     fee_change fee_change_cancelled], Notification::KINDS
   end
 

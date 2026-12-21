@@ -120,6 +120,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
       (_) => ChatMenuSheet(
         firstName: chat.coach.firstName,
         blockedByMe: chat.blocked == ChatBlock.byYou,
+        canBlock: chat.canBlock,
       ),
     );
     if (!mounted) return;

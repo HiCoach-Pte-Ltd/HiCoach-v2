@@ -89,7 +89,7 @@ module Web
     # A coach whose account is switched off is not found, as on their booking page: by any address,
     # before any forwarding, signed in or not (Chat::StudentChat.coach).
     def find_coach
-      @coach = ::Chat::StudentChat.coach(params[:slug])
+      @coach = ::Chat::StudentChat.coach(params[:slug], reader: current_user)
       return not_found unless @coach
 
       redirect_to("/chat/#{@coach.slug}", status: :moved_permanently) if @coach.slug != params[:slug]

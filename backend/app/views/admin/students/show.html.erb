@@ -53,7 +53,11 @@
     <h2 class="admin-subtitle">Owed</h2>
     <ul>
       <% @page.owed.each do |charge| %>
-        <li><%= Copy.money(charge.amount_cents) %> for the <%= charge.noun %> on <%= sg_time(charge.occasion.starts_at) %> (<%= charge.reason.tr("_", " ") %>).</li>
+        <% if charge.for_package? %>
+          <li><%= Copy.money(charge.amount_cents) %> for credit used from the package bought on <%= sg_time(charge.package_purchase.paid_at) %> (<%= charge.reason.tr("_", " ") %>).</li>
+        <% else %>
+          <li><%= Copy.money(charge.amount_cents) %> for the <%= charge.noun %> on <%= sg_time(charge.occasion.starts_at) %> (<%= charge.reason.tr("_", " ") %>).</li>
+        <% end %>
       <% end %>
     </ul>
     <p class="admin-hint">They can't book until it is paid. <%= link_to "Unpaid lessons", admin_unpaid_lessons_path %></p>

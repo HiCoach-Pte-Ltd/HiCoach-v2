@@ -72,7 +72,7 @@ module Api
         def live_request? = action_name.in?(%w[show read])
 
         def find_coach
-          @coach = ::Chat::StudentChat.coach(params[:slug])
+          @coach = ::Chat::StudentChat.coach(params[:slug], reader: current_user)
           not_found unless @coach && ::Chat::StudentChat.person?(@coach, current_user)
         end
 

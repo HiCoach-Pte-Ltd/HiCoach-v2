@@ -294,6 +294,68 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # --- Coaches who closed their account and left something only staff can settle -----------------
+  # (Coach::CloseAccount.for_staff). Ben Ong has just signed up and has nothing outstanding.
+
+  def ben = coach_profiles(:new_coach)
+  def close_ben = Coach::CloseAccount.new(ben, now: Time.current).close!("CLOSE")
+
+  test "while no closed coach needs anything, the page says nothing about closed accounts" do
+    sign_in_staff
+    travel_to t(SATURDAY)
+    close_ben
+
+    page
+    assert_select "#closed-coaches", count: 0
+    assert_not_includes response.body, "Closed accounts"
+  end
+
+  test "a closed coach whose student holds unused credit is at the top of the page, with what goes back and a link to remove the coach" do
+    with_payments do |fake|
+      sign_in_staff
+      travel_to t(SATURDAY)
+      # Sarah's payment went through as Ben closed, and HiCoach learns of it an hour later.
+      package = Package.create!(coach_profile: ben, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "per_lesson")
+      link = PackageLink.create!(coach_profile: ben, package: package)
+      intent_id = Packages::Buy.new(link, users(:sarah_koh), now: Time.current).start[:intent_id]
+      fake.intent_becomes(intent_id, "SUCCEEDED")
+      link.update!(cancelled_at: Time.current)
+      close_ben
+      travel_to t(SATURDAY) + 1.hour
+      PackageCreditsJob.perform_now
+
+      page
+      assert_select "section#closed-coaches[aria-labelledby=closed-coaches-title] h2#closed-coaches-title", "Closed accounts that need you"
+      assert_select "ul#closed-credit li", "Ben Ong: Sarah Koh has unused credit. Removing the coach pays back S$915.12."
+      assert_select "ul#closed-credit li a[href=?]", admin_coach_path(ben, anchor: "removal"), "Ben Ong"
+      assert_select "ul#closed-unpaid", count: 0
+
+      # The link leads to the card that pays her back.
+      get admin_coach_path(ben)
+      assert_select "section#removal h2", "Remove this coach"
+    end
+  end
+
+  test "a closed coach with money that can't be paid out is at the top of the page, with the reason" do
+    with_payments do
+      sign_in_staff
+      travel_to t(SATURDAY)
+      # An empty wallet and no bank account: nothing stops Ben closing. A dispute is then won.
+      close_ben
+      CoachEarning.create!(coach_profile: ben, amount_cents: 5000, source: "chargeback_returned", earned_at: Time.current)
+      travel_to t(SATURDAY) + 1.hour
+      PackageCreditsJob.perform_now
+      assert_empty ben.withdrawals
+
+      page
+      assert_select "section#closed-coaches h2", "Closed accounts that need you"
+      assert_select "ul#closed-unpaid li",
+                    "Ben Ong: S$50. This is in the wallet with no bank account to pay it to, and the coach can't sign in to add one."
+      assert_select "ul#closed-unpaid li a[href=?]", admin_coach_path(ben), "Ben Ong"
+      assert_select "ul#closed-credit", count: 0
+    end
+  end
+
   test "the coach's page says where their payouts go" do
     sign_in_staff
     get admin_coach_path(daniel)

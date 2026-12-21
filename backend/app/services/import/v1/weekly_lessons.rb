@@ -56,7 +56,7 @@ module Import
         learners = V1Import.where(v1_table: "students", v2_table: "learners").pluck(:v1_id, :v2_id).to_h
         payers = Learner.where(id: learners.values.uniq).pluck(:id, :user_id).to_h
         coaches = CoachProfile.where(id: profiles.values).index_by(&:id)
-        off = User.where(id: payers.values + coaches.values.map(&:user_id)).where.not(switched_off_at: nil).pluck(:id).to_set
+        off = User.where(id: payers.values + coaches.values.map(&:user_id)).merge(Identity::Access.shut).pluck(:id).to_set
         rates = CoachSport.where(coach_profile_id: profiles.values, sport_id: tennis).pluck(:coach_profile_id, :hourly_rate_cents).to_h
 
         written = {}

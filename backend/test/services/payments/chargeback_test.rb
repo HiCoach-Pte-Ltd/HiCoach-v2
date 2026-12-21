@@ -168,6 +168,31 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     end
   end
 
+  test "two messages at once: what is written is what Airwallex says under the coach's lock, not an older answer" do
+    with_payments do |fake|
+      payment = charged_payment
+      fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+      # The dispute is won, and that message is dealt with, between this message's first question to Airwallex
+      # and its turn at the coach's lock.
+      asked = fake.method(:dispute)
+      won = lambda do
+        fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: now).call
+      end
+      fake.define_singleton_method(:dispute) do |id|
+        asked.call(id).tap do
+          other, won = won, nil
+          other&.call
+        end
+      end
+
+      recorded = Payments::Chargeback.new("dst_1", now: now).call
+      assert_equal [ "WON", false ], [ recorded.status, recorded.money_taken? ]
+      assert_equal 0, CardDispute.sole.coach_earnings.sum(:amount_cents)
+      assert_equal 147_568, available
+    end
+  end
+
   test "with nothing left to recover it from the wallet goes below zero and withdrawals stop" do
     with_payments do |fake|
       payment = charged_payment
