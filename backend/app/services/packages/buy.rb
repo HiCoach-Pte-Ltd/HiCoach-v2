@@ -149,6 +149,22 @@ module Packages
       end
     end
 
+    # The payer closed their account (Student::CloseAccount): their payments still unfinished are given up
+    # now, not after GIVE_UP_AFTER. Airwallex is asked first, so money it has already taken still gives its
+    # credit; a hold is let go, since no card of a closed account is charged (take). The use of a promo code
+    # an ended try was keeping for the bank's form comes back too. Raises Payments::Unavailable when
+    # Airwallex can't be asked: sweep then settles what is left, in its own time.
+    def self.drop_unfinished(payer, now:)
+      PackagePurchase.where(payer: payer, status: "starting").find_each do |purchase|
+        settle(purchase, now: now)
+        next unless purchase.reload.status == "starting"
+
+        purchase.update!(status: "failed", failure_code: "abandoned")
+        Payments.gateway.release(purchase.intent_id) if purchase.intent_id.present?
+      end
+      PromoCodes::Uses.give_back_waiting(before: now, now: now, user: payer)
+    end
+
     # The price is held on the card: taken if the purchase can go ahead, let go if not.
     def self.take(purchase, intent, now)
       link = purchase.package_link

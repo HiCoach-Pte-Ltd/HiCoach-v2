@@ -85,7 +85,8 @@ module Student
         "Your coaches can still read their chats with you. Nobody can send new messages.",
         "Reviews you wrote stay, without your name.",
         "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
-        ("Your packages stop renewing by themselves." if PackagePurchase.exists?(payer_id: @user.id, auto_renew: true)),
+        ("A package payment you haven't finished is given up. Nothing is taken from your card." if PackagePurchase.exists?(payer_id: @user.id, status: "starting")),
+        ("Your packages stop renewing by themselves." if PackagePurchase.paid.exists?(payer_id: @user.id, auto_renew: true)),
         ("Your saved card, #{card.label}, is removed. The records of your payments stay." if card),
         ("Your children's profiles stay with the records of their lessons. A child with another parent linked stays on " \
          "that parent's account. Nobody can open the profile of a child without one." if Children.of(@user).any?) ].compact
@@ -102,11 +103,15 @@ module Student
       self.class.links(@user.id).update_all(cancelled_at: @now, updated_at: @now)
     end
 
-    # What closing removes outside the database: HiCoach's permission to charge the saved card, at
-    # Airwallex. The card's row stays as the record its payments point at, and stays active until
-    # Airwallex has answered, so a failure is tried again by the hourly sweep. No card of a closed
-    # account is held or charged meanwhile (Identity::Access.check_payer!).
+    # What closing ends outside the database, at Airwallex. A package payment they hadn't finished is
+    # given up (Packages::Buy.drop_unfinished: a hold is let go, and a promo code's use comes back);
+    # if Airwallex can't be asked, Packages::Buy.sweep settles it within the hour or gives it up after
+    # its 2 days. Then HiCoach's permission to charge the saved card: the card's row stays as the
+    # record its payments point at, and stays active until Airwallex has answered, so a failure is
+    # tried again by the hourly sweep. No card of a closed account is held or charged meanwhile
+    # (Identity::Access.check_payer!).
     def delete_outside
+      Identity::CloseAccount.attempt(@user, package: "unfinished payment") { Packages::Buy.drop_unfinished(@user, now: @now) }
       @user.payment_cards.active.each do |card|
         Identity::CloseAccount.attempt(@user, card: card.id) do
           gateway = Payments.gateway or raise Payments::Unavailable, "payments are off"

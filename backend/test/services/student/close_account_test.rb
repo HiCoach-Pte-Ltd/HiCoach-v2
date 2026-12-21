@@ -76,7 +76,8 @@ module Student
     test "the screen names the saved card that is removed, a package that stops renewing, and what happens to children's profiles" do
       give_card(sarah)
       PackagePurchase.create!(package: Package.create!(coach_profile: daniel, sport: tennis, hours: 10, price_cents: 95_500), coach_profile: daniel,
-                              sport: tennis, payer: sarah, hours: 10, price_cents: 95_500, expiry_weeks: 52, payout: "per_lesson", auto_renew: true)
+                              sport: tennis, payer: sarah, hours: 10, price_cents: 95_500, expiry_weeks: 52, payout: "per_lesson", auto_renew: true,
+                              status: "paid", paid_at: now - 30.days, charged_cents: 95_500)
       assert_equal [ "Your packages stop renewing by themselves.",
                      "Your saved card, Visa ending 4242, is removed. The records of your payments stay." ], screen.dig(:does, :lines)[4, 2]
 
@@ -311,6 +312,91 @@ module Student
         assert_equal [ card.consent_id ], fake.disabled
         assert_equal "disabled", card.reload.status
         assert_empty CloseAccount.for_staff(now: Time.current)
+      end
+    end
+
+    # --- A package payment she hadn't finished ---------------------------------------------------
+
+    def package_link
+      @package_link ||= PackageLink.create!(coach_profile: daniel,
+                                            package: Package.create!(coach_profile: daniel, sport: tennis, hours: 10, price_cents: 95_500))
+    end
+
+    def ten_off = @ten_off ||= PromoCode.create!(code: "TENOFF", coach_profile: daniel, packages: true, weekly_weeks: 1, percent_off: 10)
+    def buying = Packages::Buy.new(package_link.reload, sarah, now: Time.current, promo_code: ten_off.code)
+
+    test "a package payment her bank approved and HiCoach hasn't taken is given up: the hold is let go and the code's use comes back" do
+      with_payments do |fake|
+        intent_id = buying.start[:intent_id]
+        fake.approve(intent_id)
+        assert_equal 1, ten_off.uses.counted.count
+
+        assert_includes screen[:does][:lines], "A package payment you haven't finished is given up. Nothing is taken from your card."
+        assert_empty codes, "it doesn't stop her closing"
+        assert_no_error_reported { close }
+
+        assert_equal [ intent_id ], fake.released
+        assert_empty fake.captured
+        assert_equal "failed", PackagePurchase.sole.status
+        assert_empty CreditBatch.where(payer: sarah)
+        assert_empty ten_off.uses.counted
+      end
+    end
+
+    test "a form she opened and left, and a try waiting for her bank, are given up at once and not after 2 days" do
+      give_card(sarah)
+      with_payments do |fake|
+        fake.needs_action = true
+        assert_equal "package_needs_approval", assert_raises(::Requests::Refused) { buying.call }.code
+        waiting = PackagePurchase.sole
+        assert_equal [ "failed", "needs_approval", 1 ], [ waiting.status, waiting.failure_code, ten_off.uses.counted.count ]
+        fake.needs_action = false
+        other = PackageLink.create!(coach_profile: mei, package: Package.create!(coach_profile: mei, sport: tennis, hours: 5, price_cents: 50_000))
+        left_open = Packages::Buy.new(other, sarah, now: Time.current).start[:intent_id]
+
+        close
+
+        assert_empty ten_off.uses.counted
+        assert_equal [ %w[failed abandoned] ], PackagePurchase.where(intent_id: left_open).pluck(:status, :failure_code)
+        assert_includes fake.released, left_open
+        assert_empty fake.captured
+        assert_empty CreditBatch.where(payer: sarah)
+      end
+    end
+
+    test "money her bank had already paid as she closed still gives its credit, and staff read that she holds it" do
+      with_payments do |fake|
+        intent_id = buying.start[:intent_id]
+        fake.approve(intent_id)
+        fake.intent_becomes(intent_id, "SUCCEEDED")
+
+        close
+
+        assert_equal now, sarah.reload.closed_at
+        assert_equal [ 600 ], CreditBatch.where(payer: sarah).map(&:left_minutes)
+        assert_equal [ "Unused: 10 h of credit with Daniel Reyes. It can't be booked with, and nothing pays it back by itself: settle it by hand." ],
+                     CloseAccount.for_staff(now: Time.current).map(&:line)
+      end
+    end
+
+    test "Airwallex doesn't answer about an unfinished package payment: she is closed, and the hourly run lets the hold go" do
+      with_payments do |fake|
+        intent_id = buying.start[:intent_id]
+        fake.approve(intent_id)
+        fake.down = true
+        reports = capture_error_reports(Payments::Unavailable) { close }
+
+        assert_equal now, sarah.reload.closed_at
+        assert_equal [ { closed_account: "User #{sarah.id}", package: "unfinished payment" } ], reports.map { _1.context.slice(:closed_account, :package) }
+        assert_empty fake.released
+
+        fake.down = false
+        travel_to now + 1.hour
+        PackageCreditsJob.perform_now
+        assert_equal [ intent_id ], fake.released
+        assert_empty fake.captured
+        assert_empty CreditBatch.where(payer: sarah)
+        assert_empty ten_off.uses.counted
       end
     end
 

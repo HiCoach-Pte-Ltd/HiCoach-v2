@@ -162,6 +162,11 @@ are in `docs/requirements.md`, "A student or parent who leaves".
   its last day like any other credit. The other choice is to refund it to the card.
 - **M68. A login that is both a coach and a student or parent.** Built: one close of the login, from either
   app's screen, and both sides must be clear. The other choice is two closings, one for each side.
+- **M69. A package payment not finished when they close.** Built: it doesn't stop closing. An amount held on
+  the card is let go, no credit is given, and a promo code's use that the try was keeping comes back at once
+  (not after the 2 days of M54), so the coach's code is free for someone else. Money Airwallex had already
+  taken still gives its credit, which staff then read as in M67. The other choices: stop them closing until
+  the payment is finished or 2 days have passed, or take the held money and give the credit.
 
 ### Changing the fee
 
@@ -308,7 +313,7 @@ Nothing is waiting here now.
   password and the calendar connections. The WhatsApp number, bio, bank record and the Google or Apple ids are
   kept. Whether they should go needs the policy changed.
 - **P2. A student or parent closing their account.** Built 22 Dec 2026, in the student app (which is what
-  Apple asks for), on hicoach.app and on the server. The money side is M60 to M68. Nothing about privacy was
+  Apple asks for), on hicoach.app and on the server. The money side is M60 to M69. Nothing about privacy was
   decided for you: only the retention policy's "at once" list is deleted (the password, sign-ins with their
   phones, calendar connections), and no child's profile is deleted or changed. Left for you, in
   `docs/roadmap.md` under "Questions for Joshua": a child's profile when the last parent closes, which the

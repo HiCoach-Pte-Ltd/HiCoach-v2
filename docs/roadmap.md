@@ -634,7 +634,7 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
       Nothing more is built. How is that coach paid? (Question 11 is the same for a payout the bank turns
       away.)
 - A student or parent closing their account (built 22 Dec 2026; `docs/requirements.md`, "A student or parent
-  who leaves", points 1 to 17). You have not answered these eleven questions, so each is built on the
+  who leaves", points 1 to 18). You have not answered these eleven questions, so each is built on the
   cautious side, which moves no money and deletes nothing extra. You can change any of them:
   1. Unused package credit: stop them closing until it is used or expired, pay it back as removing a coach
      does (each hour's value, without the fee), or let them give it up with a typed confirmation? Built:
@@ -936,8 +936,8 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 - Money decisions to check before launch (22 Dec 2026), from a student or parent closing their own account.
   You had not answered the eleven questions above, so each is built on the side that moves no money. Each is
-  in `docs/requirements.md`, "A student or parent who leaves", points 1 to 17, and in
-  `docs/decisions-to-check.md` as M60 to M68:
+  in `docs/requirements.md`, "A student or parent who leaves", points 1 to 18, and in
+  `docs/decisions-to-check.md` as M60 to M69:
   1. Unused credit of every kind stops closing, and closing pays nothing back and takes nothing away
      (point 2).
   2. Lessons, weekly lessons, class places, a lesson still being charged and the 48 hours after a lesson
@@ -950,6 +950,8 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   6. Credit that reaches a closed account later is not paid back by itself. Staff read it on the Payouts
      page (point 16).
   7. A login that is both a coach and a student closes once, with both sides clear (point 1).
+  8. A package payment not finished is given up at closing: an amount held on the card is let go, no credit
+     is given, and a promo code's use it was keeping comes back at once (point 18).
   The other choices are wording and placement: the screen's sentences, the row on Account, the link and page
   on hicoach.app, the "Closed" mark in the admin panel, what a coach reads in the chat, "A former student"
   on a review (points 7 to 15 and 17).
