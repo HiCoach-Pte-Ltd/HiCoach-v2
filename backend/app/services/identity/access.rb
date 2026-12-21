@@ -5,9 +5,10 @@ module Identity
   # with the account. Nothing else reads the columns below.
   #
   # An account is shut by HiCoach's staff (switched_off_at, Admin::AccountSwitches) or by the person
-  # who closed it themself (closed_at, Coach::CloseAccount). Both are refused at every door. They
-  # differ in two things only: what the person is told (sentence), and that a coach who closed their
-  # own account leaves their chats to be read (chats_hidden).
+  # who closed it themself (closed_at, Identity::CloseAccount). Both are refused at every door. They
+  # differ in what people are told (sentence, check_people!), and in what the person wrote for
+  # others to read: a closed account's chats stay to be read (chats_hidden), and its reviews stay
+  # without the name (reviews_hidden).
   #
   # What shutting does to the lessons the account has booked is SwitchedOff's; credit and money it
   # already has stay.
@@ -25,6 +26,8 @@ module Identity
     CLOSED = "This account has been closed. Write to HiCoach if you have a question about it.".freeze
     # Said to a coach about one of their students.
     PERSON_SWITCHED_OFF = "This person's account is switched off.".freeze
+    # The same, about a student who closed their own account (Recommended: Claude's choice, 22 Dec 2026).
+    PERSON_CLOSED = "This person has closed their account.".freeze
 
     # The account can't be used: `code` for apps, the message for the person.
     class Refused < StandardError
@@ -42,6 +45,9 @@ module Identity
 
     # Every account that is shut now.
     def self.shut = SHUT_BY.map { User.where.not(_1 => nil) }.reduce(:or)
+
+    # Every account its own person closed.
+    def self.closed = User.where.not(closed_at: nil)
 
     # Shuts the account by one of SHUT_BY and ends every sign-in it has, for good: the app's tokens
     # are deleted (and each one's phone with it), and a browser's sign-in is older than
@@ -74,16 +80,22 @@ module Identity
     # Whether a student can still open their chat with this coach, to read it at least.
     def self.chat_kept?(coach_profile) = coach_profile.user.switched_off_at.nil?
 
+    # The accounts whose reviews of coaches nobody is shown: the ones staff switched off. A student who
+    # closed their own account leaves their reviews, without their name (Reviews::Shown).
+    def self.reviews_hidden = chats_hidden
+
     # Whether other people can book this coach, reach their booking page or write to them: not while
     # the coach's own account is shut. To them the coach is then as one who doesn't exist.
     def self.bookable?(coach_profile) = !refused?(coach_profile.user)
 
     # For a coach about to do something new with other people (send a lesson or a package, accept a
-    # request, write in a chat): Requests::Refused while the account of any of them is shut.
+    # request, write in a chat): Requests::Refused while the account of any of them is shut. One code
+    # for the app, and the sentence for how it was shut.
     def self.check_people!(*users)
-      return if users.compact.none? { refused?(_1) }
+      shut = users.compact.select { refused?(_1) }
+      return if shut.empty?
 
-      raise Requests::Refused.new("person_switched_off", PERSON_SWITCHED_OFF)
+      raise Requests::Refused.new("person_switched_off", shut.all? { closed?(_1) } ? PERSON_CLOSED : PERSON_SWITCHED_OFF)
     end
 
     # The same for one of the coach's students: the learner and the person who pays.

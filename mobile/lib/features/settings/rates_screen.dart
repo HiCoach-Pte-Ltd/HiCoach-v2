@@ -385,7 +385,9 @@ class _LoadingOrRetry extends StatelessWidget {
 }
 
 /// A page under Settings: Back, a [title] and [line], its [children], and an
-/// optional [action] fixed at the bottom.
+/// optional [action] fixed at the bottom. [back] is where Back goes when the
+/// page was opened by its address: Settings, unless the page is also opened
+/// from somewhere else.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
@@ -393,12 +395,14 @@ class SettingsPage extends StatelessWidget {
     this.line,
     required this.children,
     this.action,
+    this.back = Routes.settings,
   });
 
   final String title;
   final String? line;
   final List<Widget> children;
   final Widget? action;
+  final String back;
 
   @override
   Widget build(BuildContext context) {
@@ -420,9 +424,8 @@ class SettingsPage extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: IconButton(
                   tooltip: 'Back',
-                  onPressed: () => context.canPop()
-                      ? context.pop()
-                      : context.go(Routes.settings),
+                  onPressed: () =>
+                      context.canPop() ? context.pop() : context.go(back),
                   icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
                 ),
               ),

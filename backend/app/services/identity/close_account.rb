@@ -1,0 +1,151 @@
+module Identity
+  # A person closes their own account: a coach, a student or a parent (spec, "A coach who leaves" and
+  # "A student or parent who leaves", built 22 Dec 2026). The one place that decides it. An account is
+  # a login, and closing shuts the whole login (users.closed_at, Identity::Access), so a login that is
+  # both a coach and a student or parent closes once, with both sides clear.
+  #
+  # Each side says what is outstanding on it, what closing does to it and what it holds outside the
+  # database: Coach::CloseAccount and Student::CloseAccount. The student side is asked for every
+  # login, since a coach who once booked a lesson for themself may owe for it.
+  #
+  # Decided by Joshua for a coach (21 Dec 2026): "if they have outstanding, they cannot close their
+  # account". The same rule for a student or parent, and everything else here, is Recommended:
+  # Claude's choice, 22 Dec 2026 (the spec lists each one), each on the side that moves no money.
+  #
+  # What is deleted at once is what docs/data-retention.md, "Closed accounts", point 1 names and
+  # nothing more: here the password, the sign-in tokens with their phones, and the calendar
+  # connection; each side adds its own (delete_outside).
+  class CloseAccount
+    # What the person types to confirm.
+    WORD = "CLOSE".freeze
+    NOTICE = "Your HiCoach account is closed.".freeze
+    # docs/data-retention.md, "Closed accounts", points 2 and 3.
+    KEPT = [
+      "Your name and email stay on your lessons and money records for 7 years, because the law requires it. They are used for nothing else.",
+      "Chat messages are deleted 2 years after they were sent."
+    ].freeze
+
+    # One thing still outstanding: what it is, and where the person deals with it.
+    Item = Data.define(:code, :line, :where)
+
+    # Every hour (PackageCreditsJob), for the accounts their own people closed. What closing couldn't
+    # delete at Google, in the bucket or at Airwallex is tried again, for the accounts that still hold
+    # something there (one query finds them). Then each side's own work: money that has reached a
+    # closed coach's wallet, and what staff must be told about a closed student.
+    def self.sweep(now:)
+      left_outside.find_each { new(_1, now: now).delete_outside }
+      Coach::CloseAccount.sweep(now: now)
+      Student::CloseAccount.sweep(now: now)
+    end
+
+    # The closed accounts that still have something outside the database.
+    def self.left_outside
+      closed = Access.closed
+      files = CoachProfile.where.not(photo_key: nil).or(CoachProfile.where.not(video_key: nil))
+      closed.where(id: CalendarConnection.select(:user_id)).or(closed.where(id: PaymentCard.active.select(:user_id)))
+            .or(closed.where(id: files.select(:user_id)))
+    end
+
+    # One part of what closing deletes outside the database, tried on its own: a failure is reported
+    # with what it was about, and the rest is still tried.
+    def self.attempt(user, **about)
+      yield
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { closed_account: "User #{user.id}", **about })
+    end
+
+    def initialize(user, now: Time.current)
+      @user = user
+      @coach = user.coach_profile
+      @now = now.in_time_zone
+    end
+
+    # The screen: what closing does, what is kept, and either what is outstanding or the word to type.
+    def call
+      items = outstanding
+      { title: "Close your account",
+        does: { title: "What closing does", lines: does },
+        kept: { title: "What HiCoach keeps", lines: KEPT },
+        outstanding: (if items.any?
+                        { title: "Finish these first",
+                          line: "You can close your account once nothing is outstanding.",
+                          items: items.map(&:to_h) }
+                      end),
+        confirm: (if items.empty?
+                    { word: WORD, label: "Type #{WORD} to confirm", button: "Close my account",
+                      line: "Closing can't be undone." }
+                  end) }
+    end
+
+    # Closes the account. typed: the word the person typed. Returns { notice }, said on the sign-in
+    # screen. Raises Requests::Refused (close_word, close_outstanding), and Identity::Access::Refused
+    # for an account that is already shut.
+    def close!(typed)
+      refuse("close_word", "Type #{WORD} to close your account.") unless typed.to_s.strip.casecmp?(WORD)
+
+      # A coach's lock: a booking, a package bought or a charge that is going through with them is
+      # either seen here as outstanding, or finds the account closed. A student has no lock of their
+      # own: what they book in this very second is closed free by SwitchedOff's sweep.
+      locked do
+        @user.lock!("FOR NO KEY UPDATE")
+        Access.check!(@user)
+        # As it is now (the lock read the user again, and the profile with it): a photo changed
+        # while this request was on its way is the one to delete.
+        @coach = @user.coach_profile
+        @sides = nil
+        refuse("close_outstanding", "Something is still outstanding, so your account can't be closed yet.") if outstanding.any?
+
+        sides.each(&:settle)
+        Access.shut!(@user, :closed_at, now: @now)
+        @user.update_columns(encrypted_password: nil)
+      end
+      delete_outside
+      # Open chat connections are cut, and what was still waiting for an answer is closed free
+      # (SwitchedOff::Close): requests, links, waiting-list places, and anything booked in this very
+      # second. Now, or by the sweep that runs every minute.
+      SwitchedOff.follow(@user, now: @now)
+      { notice: NOTICE }
+    end
+
+    # What closing deletes outside the database (docs/data-retention.md, "Closed accounts", point 1),
+    # once the closing is saved and with no lock held: the account is closed whatever happens here,
+    # and sweep tries again what failed. HiCoach's access to the person's Google Calendar, then each
+    # side's own (a coach's photo and video, a student's saved card). The calendar's tokens are not
+    # kept for another try: GoogleCalendar::Disconnect forgets them whatever Google answers, as the
+    # policy's "at once" asks.
+    def delete_outside
+      self.class.attempt(@user, calendar: "Google") { GoogleCalendar::Disconnect.new(@user).call(now: @now) }
+      # Whatever Google said, no calendar token is kept.
+      self.class.attempt(@user, calendar: "tokens") { @user.calendar_connections.destroy_all }
+      sides.each(&:delete_outside)
+    end
+
+    private
+
+    def sides
+      @sides ||= [ (Coach::CloseAccount.new(@coach, now: @now) if @coach), Student::CloseAccount.new(@user, now: @now) ].compact
+    end
+
+    # Whether the login has student screens to speak of: any login that isn't a coach's alone.
+    def student? = @coach.nil? || Sides.student?(@user)
+
+    def does
+      spoken = sides.select { student? || _1.is_a?(Coach::CloseAccount) }
+      [ *spoken.flat_map(&:does),
+        "Your #{[ *spoken.flat_map(&:deleted), 'password', 'calendar connection' ].to_sentence(last_word_connector: ' and ')} are deleted at once.",
+        "You are signed out on every phone and browser, and can't sign in again." ]
+    end
+
+    # Everything outstanding, the coach's side first. A login with both sides reads which screens
+    # each one is on.
+    def outstanding
+      return sides.flat_map(&:outstanding) unless @coach && student?
+
+      sides.flat_map { |side| side.outstanding.map { _1.with(where: "#{side.class::SCREENS}: #{_1.where}") } }
+    end
+
+    def locked(&) = @coach ? CoachLock.with(@coach, &) : ActiveRecord::Base.transaction(&)
+
+    def refuse(code, message) = raise(::Requests::Refused.new(code, message))
+  end
+end

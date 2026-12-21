@@ -5,9 +5,9 @@
   list tells Airwallex to send each payout from HiCoach's balance to the coach's bank account. A payout that fails
   comes back onto this list to send again; its money doesn't go back into the coach's wallet.</p>
 
-<%# Coaches who closed their own account and left something the hourly run can't settle
-    (Coach::CloseAccount.for_staff). Shown only when there is one. %>
-<% if @closed.values.any?(&:any?) %>
+<%# People who closed their own account and left something the hourly run can't settle
+    (Coach::CloseAccount.for_staff, Student::CloseAccount.for_staff). Shown only when there is one. %>
+<% if @closed.values.any?(&:any?) || @closed_students.any? %>
   <section class="admin-note" id="closed-coaches" aria-labelledby="closed-coaches-title">
     <h2 class="admin-subtitle" id="closed-coaches-title">Closed accounts that need you</h2>
     <% if @closed[:credit].any? %>
@@ -24,6 +24,16 @@
       <ul class="admin-list" id="closed-unpaid">
         <% @closed[:unpaid].each do |row| %>
           <li><%= link_to row.coach.user.name, admin_coach_path(row.coach) %>: <%= Copy.money(row.cents) %>. <%= row.line %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if @closed_students.any? %>
+      <p>A student or parent who closed their account still has something with HiCoach. They can't sign in to deal with it.</p>
+      <ul class="admin-list" id="closed-students">
+        <% @closed_students.each do |row| %>
+          <%# A login that is also a coach has no student page: its coach page is the one. %>
+          <% coach = row.user.coach_profile %>
+          <li><%= link_to row.user.name, coach ? admin_coach_path(coach) : admin_student_path(row.user) %>: <%= row.line %></li>
         <% end %>
       </ul>
     <% end %>

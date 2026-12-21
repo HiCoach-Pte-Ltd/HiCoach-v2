@@ -1,7 +1,7 @@
 require "test_helper"
 require_relative "admin_test_helper"
 
-# A coach who closed their own account (Coach::CloseAccount), on their page in the admin panel:
+# A person who closed their own account (Identity::CloseAccount), on their page in the admin panel:
 # the page says who closed it and when, and no button there switches it on, off or removes the coach.
 class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
@@ -11,7 +11,7 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
   def page = CGI.unescapeHTML(response.body)
 
   setup do
-    travel_to(t("2026-12-12 08:45")) { Coach::CloseAccount.new(coach).close!("CLOSE") }
+    travel_to(t("2026-12-12 08:45")) { Identity::CloseAccount.new(ben).close!("CLOSE") }
   end
 
   test "the coach's page says Closed by the coach and the day, with no way to switch it on, off or remove the coach" do
@@ -25,6 +25,55 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_select "section#account form", count: 0
     assert_select "section#account button", count: 0
     assert_select "section#removal", count: 0
+  end
+
+  # A student or parent who closed their own account (Student::CloseAccount), on their page.
+  test "a student's page says Closed, who closed it and the day, what closing did, and has no way to switch it on or off" do
+    sarah = users(:sarah_koh)
+    travel_to(t("2026-12-12 08:45")) { Identity::CloseAccount.new(sarah).close!("CLOSE") }
+    sign_in_staff
+
+    get admin_student_path(sarah)
+    assert_response :ok
+    assert_select "h1 .admin-pill-danger", "Closed"
+    assert_select "p#account-closed", /\AClosed by Sarah Koh on 12 Dec 2026\./
+    assert_select "p#closed-student-side", /no unused credit.*and the payment records stay\.\s*\z/m
+    assert_not_includes page, "saved card"
+    assert_not_includes page, "Closed by the coach"
+    assert_not_includes page, "Switched off"
+    assert_select "section#account form", count: 0
+
+    post admin_account_switch_path(sarah), params: { reason: "By mistake" }
+    assert_equal "Sarah Koh closed this account, so it can't be switched off or on.", flash[:alert]
+    assert_nil sarah.reload.switched_off_at
+  end
+
+  test "a closed student's page says whether Airwallex has removed their saved card" do
+    sarah = users(:sarah_koh)
+    card = give_card(sarah)
+    # Payments are off here, so Airwallex can't be asked as she closes.
+    capture_error_reports { travel_to(t("2026-12-12 08:45")) { Identity::CloseAccount.new(sarah).close!("CLOSE") } }
+    sign_in_staff
+
+    get admin_student_path(sarah)
+    assert_select "p#closed-student-side", /The saved card isn't removed at Airwallex yet\. HiCoach tries again every hour, and never charges it\./
+
+    with_payments { Identity::CloseAccount.sweep(now: t("2026-12-12 09:05")) }
+    assert_equal "disabled", card.reload.status
+    get admin_student_path(sarah)
+    assert_select "p#closed-student-side", /The saved card was removed at Airwallex\./
+    assert_not_includes page, "isn't removed"
+  end
+
+  test "a login that was a coach and a student reads what closing did to both sides, on the coach's page" do
+    sign_in_staff
+    get admin_coach_path(coach)
+    assert_select "p#closed-student-side", count: 0
+
+    ben.update_columns(roles: %w[coach student])
+    get admin_coach_path(coach)
+    assert_select "p#account-closed", /\AClosed by the coach on 12 Dec 2026\./
+    assert_select "p#closed-student-side", /\AAs a student or parent, they had nothing outstanding/
   end
 
   test "switching a closed account on or off is refused and changes nothing" do

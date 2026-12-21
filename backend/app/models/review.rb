@@ -16,8 +16,9 @@ class Review < ApplicationRecord
   has_many :moderations, class_name: "ReviewModeration"
 
   # The reviews other people see and the rating counts: not hidden by staff, and not by an author whose
-  # account is switched off (Identity::Access). Either takes effect at the next page read.
-  scope :shown, -> { where(hidden_at: nil).where.not(author_id: Identity::Access.shut.select(:id)) }
+  # account is switched off (Identity::Access). Either takes effect at the next page read. An author
+  # who closed their own account leaves theirs, shown without the name (Reviews::Shown).
+  scope :shown, -> { where(hidden_at: nil).where.not(author_id: Identity::Access.reviews_hidden.select(:id)) }
 
   validates :stars, inclusion: { in: STARS }
   validates :words, length: { maximum: WORDS_MAX }, allow_nil: true

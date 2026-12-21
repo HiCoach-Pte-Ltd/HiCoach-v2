@@ -298,7 +298,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
   # (Coach::CloseAccount.for_staff). Ben Ong has just signed up and has nothing outstanding.
 
   def ben = coach_profiles(:new_coach)
-  def close_ben = Coach::CloseAccount.new(ben, now: Time.current).close!("CLOSE")
+  def close_ben = Identity::CloseAccount.new(ben.user, now: Time.current).close!("CLOSE")
 
   test "while no closed coach needs anything, the page says nothing about closed accounts" do
     sign_in_staff
@@ -353,6 +353,35 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
                     "Ben Ong: S$50. This is in the wallet with no bank account to pay it to, and the coach can't sign in to add one."
       assert_select "ul#closed-unpaid li a[href=?]", admin_coach_path(ben), "Ben Ong"
       assert_select "ul#closed-credit", count: 0
+    end
+  end
+
+  # Student::CloseAccount.for_staff: the same notice, for a student or parent who closed their account.
+  test "a closed student who holds unused credit, or whose card Airwallex hasn't removed, is in the same notice with a link to their page" do
+    sarah = users(:sarah_koh)
+    give_card(sarah)
+    with_payments do |fake|
+      sign_in_staff
+      travel_to t(SATURDAY)
+      fake.down = true
+      Identity::CloseAccount.new(sarah, now: Time.current).close!("CLOSE")
+      # Credit given back by a decision HiCoach made after she left.
+      give_credit(sarah, 60, source: "decision")
+
+      page
+      assert_select "section#closed-coaches h2", "Closed accounts that need you"
+      assert_select "ul#closed-students li a[href=?]", admin_student_path(sarah), text: "Sarah Koh", count: 2
+      assert_select "ul#closed-students li", "Sarah Koh: Unused: 1 h of credit with Daniel Reyes. It can't be booked with, and nothing pays it back by itself: settle it by hand."
+      assert_select "ul#closed-students li", "Sarah Koh: The saved card (Visa ending 4242) isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it."
+      assert_select "ul#closed-credit", count: 0
+
+      # Airwallex is back, and staff settled the credit by hand: nothing is left to say.
+      fake.down = false
+      CreditBatch.where(payer: sarah).update_all(paid_back_minutes: 60)
+      travel_to t(SATURDAY) + 1.hour
+      PackageCreditsJob.perform_now
+      page
+      assert_select "#closed-coaches", count: 0
     end
   end
 

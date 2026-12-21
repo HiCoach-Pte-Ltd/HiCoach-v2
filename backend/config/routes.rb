@@ -126,6 +126,8 @@ Rails.application.routes.draw do
         end
         # The Account tab, and "Your children" as on hicoach.app/account/children (Api::V1::Student::ChildrenController).
         resource :account, only: :show, format: false
+        # A student or parent closes their own account (Identity::CloseAccount).
+        resource :account_closure, only: %i[show create], format: false
         # "Your card" as on hicoach.app/account/card (Api::V1::Student::CardsController): the screen, what
         # Airwallex's card screen needs to start, saving the card it checked, and paying what is owed.
         resource :card, only: %i[show create], format: false do
@@ -217,7 +219,7 @@ Rails.application.routes.draw do
           post :report, on: :member
         end
         resources :withdrawals, only: :create, format: false
-        # The coach closes their own account (Coach::CloseAccount).
+        # The coach closes their own account (Identity::CloseAccount).
         resource :account_closure, only: %i[show create], format: false
         resource :bank_account, only: %i[show update], format: false
         # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.
@@ -568,6 +570,9 @@ Rails.application.routes.draw do
     # Turning a package's auto-renew off or on (Packages::Renew).
     post "account/packages/:id/auto_renew_off", to: "package_renewals#off"
     post "account/packages/:id/auto_renew_on", to: "package_renewals#on"
+    # A student or parent closes their own account (Identity::CloseAccount).
+    get "account/close", to: "account_closures#show"
+    post "account/close", to: "account_closures#create"
     # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page
     post "account/card/setup", to: "cards#setup"

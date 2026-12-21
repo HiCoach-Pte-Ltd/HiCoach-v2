@@ -2,7 +2,8 @@
 <% content_for :title, user.name %>
 <p class="admin-back"><%= link_to "← Students", admin_students_path %></p>
 <h1 class="admin-title"><%= user.name %>
-  <% if user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
+  <% if Identity::Access.closed?(user) %><span class="admin-pill admin-pill-danger">Closed</span>
+  <% elsif user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
   <% if @page.stop %><span class="admin-pill admin-pill-danger">Booking stopped</span><% end %>
 </h1>
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·

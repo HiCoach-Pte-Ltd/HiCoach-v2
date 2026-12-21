@@ -10,7 +10,7 @@ class WebClosedAccountsTest < ActionDispatch::IntegrationTest
 
   def ben = coach_profiles(:new_coach)
   def now = t("2026-12-12 08:45")
-  def close = travel_to(now) { Coach::CloseAccount.new(ben).close!("CLOSE") }
+  def close = travel_to(now) { Identity::CloseAccount.new(ben.user).close!("CLOSE") }
 
   def sign_in_on_web(user, return_to: "/home")
     post "/auth/password", params: { email: user.email, password: "correct-horse", return_to: return_to }

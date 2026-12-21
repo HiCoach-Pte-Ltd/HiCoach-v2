@@ -4,12 +4,31 @@
 <section class="admin-card" id="account">
   <h2 class="admin-subtitle">Account</h2>
   <% if Identity::Access.closed?(user) %>
-    <%# Closed by its own coach (Coach::CloseAccount): no button here switches it on or off. %>
-    <p id="account-closed">Closed by the coach on <%= Copy.day_year(user.closed_at.in_time_zone("Asia/Singapore").to_date) %>.
-      <%= user.name %> can't sign in, is signed out everywhere, and can't be found or booked.</p>
-    <p class="admin-hint">The coach had nothing outstanding: no unused credit with students, no lessons to come and no money
-      owed. Students can still read their chats and nobody can write in them. Money in the wallet is paid with the Sunday
-      payouts as usual. The photo, showcase video, password and calendar connection were deleted.</p>
+    <%# Closed by its own person (Identity::CloseAccount): no button here switches it on or off. A login
+        closes once, so one that is a coach and a student or parent reads what closing did to both sides. %>
+    <% closed_on = Copy.day_year(user.closed_at.in_time_zone("Asia/Singapore").to_date) %>
+    <% if user.coach_profile %>
+      <p id="account-closed">Closed by the coach on <%= closed_on %>.
+        <%= user.name %> can't sign in, is signed out everywhere, and can't be found or booked.</p>
+      <p class="admin-hint">The coach had nothing outstanding: no unused credit with students, no lessons to come and no money
+        owed. Students can still read their chats and nobody can write in them. Money in the wallet is paid with the Sunday
+        payouts as usual. The photo, showcase video, password and calendar connection were deleted.</p>
+    <% else %>
+      <p id="account-closed">Closed by <%= user.name %> on <%= closed_on %>.
+        They can't sign in, are signed out everywhere, and can't book or be sent a lesson or a package.</p>
+    <% end %>
+    <% if user.coach_profile.nil? || Identity::Sides.student?(user) %>
+      <p class="admin-hint" id="closed-student-side">As a student or parent, they had nothing outstanding: no unused credit, no
+        lessons to come and nothing owed. Requests and links still waiting were cancelled free, and packages don't renew by
+        themselves. Their coaches can still read their chats and nobody can write in them. Reviews they wrote stay, without
+        their name. Children's profiles stay with the records of their lessons. The password and calendar connection were
+        deleted, and the payment records stay.
+        <% if user.payment_cards.active.any? %>
+          The saved card isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it.
+        <% elsif user.payment_cards.any? %>
+          The saved card was removed at Airwallex.
+        <% end %></p>
+    <% end %>
     <% left = SwitchedOff::Booked.new(user, now: Time.current).left_line %>
     <% if left %>
       <p class="admin-note" id="not-cancelled-yet"><%= left %></p>
