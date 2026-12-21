@@ -5,7 +5,8 @@ module Coach
   class PromoCodes
     # The most codes a coach can have running.
     LIMIT = 20
-    AMOUNT_CENTS = (100..CoachSport::MAX_RATE_CENTS)
+    AMOUNT_CENTS = (100..100_000)
+    DAY = /\A\d{4}-\d{2}-\d{2}\z/
 
     TITLE = "Promo codes".freeze
     INTRO = "A code takes a percentage or an amount off for a student who types it when they book from your page. " \
@@ -102,21 +103,28 @@ module Coach
 
     def state_line(code, state)
       case state
-      when "stopped" then "Stopped on #{Copy.day(code.stopped_at)}"
-      when "ended" then "Ended on #{Copy.day(code.ends_on)}"
-      else code.ends_on ? "Can be typed until #{Copy.day(code.ends_on)}" : "Running"
+      when "stopped" then "Stopped on #{day(code.stopped_at)}"
+      when "ended" then "Ended on #{day(code.ends_on)}"
+      else code.ends_on ? "Can be typed until #{day(code.ends_on)}" : "Running"
       end
+    end
+
+    # "Sun 31 Jan", or "5 Jan 2028" for a day more than half a year away.
+    def day(value)
+      date = value.in_time_zone("Asia/Singapore").to_date
+      (date - today).abs < 183 ? Copy.day(date) : Copy.day_year(date)
     end
 
     # What a 1-hour lesson at the coach's rate brings with the code, as the price advice says it. With
     # several sports it is the first one's; nil for a coach with no rate yet.
     def receive_line(code)
-      first = @coach.coach_sports.includes(:sport).where.not(hourly_rate_cents: nil).min_by(&:created_at)
+      @sports ||= @coach.coach_sports.includes(:sport).to_a
+      first = @sports.select(&:hourly_rate_cents).min_by(&:created_at)
       return unless first
 
       rate = first.hourly_rate_cents
       after = ::PromoCodes::Price.after_cents(code, rate)
-      sport = @coach.coach_sports.size > 1 ? "#{first.sport.name.downcase} " : ""
+      sport = @sports.size > 1 ? "#{first.sport.name.downcase} " : ""
       start = "With this code a 1-hour #{sport}lesson at #{Copy.money(rate)}"
       return "#{start} is free for your student, and you receive nothing for it." if after.zero?
 
@@ -137,9 +145,9 @@ module Coach
     end
 
     def discount(params)
-      percent, amount = params[:percent_off], params[:amount_off_cents]
-      if amount.nil? && percent.is_a?(Integer) && percent.between?(1, 100) then { percent_off: percent }
-      elsif percent.nil? && amount.is_a?(Integer) && AMOUNT_CENTS.cover?(amount) then { amount_off_cents: amount }
+      percent, amount = whole(params[:percent_off]), whole(params[:amount_off_cents])
+      if !given?(params[:amount_off_cents]) && percent&.between?(1, 100) then { percent_off: percent }
+      elsif !given?(params[:percent_off]) && amount && AMOUNT_CENTS.cover?(amount) then { amount_off_cents: amount }
       else refuse("promo_discount")
       end
     end
@@ -149,32 +157,44 @@ module Coach
       when "first" then 1
       when "every" then nil
       when "weeks"
-        weeks = params[:weeks]
-        refuse("promo_weekly") unless weeks.is_a?(Integer) && weeks.between?(1, ::PromoCodes::MOST_WEEKS)
+        weeks = whole(params[:weeks])
+        refuse("promo_weekly") unless weeks&.between?(1, ::PromoCodes::MOST_WEEKS)
         weeks
       else refuse("promo_weekly")
       end
     end
 
     def max_uses(value)
-      return if value.nil?
+      return unless given?(value)
 
-      refuse("promo_uses") unless value.is_a?(Integer) && value.between?(1, 1_000_000)
-      value
+      uses = whole(value)
+      refuse("promo_uses") unless uses&.between?(1, 1_000_000)
+      uses
     end
 
     def last_day(value)
-      return if value.nil?
+      return unless given?(value)
 
-      day = value.is_a?(String) && Date.iso8601(value)
+      day = value.is_a?(String) && DAY.match?(value) && Date.iso8601(value)
       refuse("promo_day") unless day && day >= today
       day
     rescue Date::Error
       refuse("promo_day")
     end
 
-    # true only for a JSON true; anything else is no.
-    def flag(value) = value == true
+    # Yes or no, or not sent (no). Anything else is refused, so a "true" in quotes never saves as no.
+    def flag(value)
+      return value == true if [ true, false, nil ].include?(value)
+
+      refuse("promo_flag")
+    end
+
+    def given?(value) = !value.nil? && value != ""
+
+    # A whole number, sent as one or as its digits (a query string's "50"); nil for anything else.
+    def whole(value)
+      value.is_a?(Integer) ? value : (Integer(value, 10, exception: false) if value.is_a?(String))
+    end
 
     def refuse(code, as: code) = raise(::Requests::Refused.new(as, Copy.refusal(code)))
   end

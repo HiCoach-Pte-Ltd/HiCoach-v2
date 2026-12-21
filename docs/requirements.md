@@ -764,7 +764,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   4. A coach can have 20 codes running. Stopped codes and codes past their last day don't count.
   5. A coach can't reuse a word they have had before, or take a word HiCoach has: "That word is already a code. Pick another." Two coaches can have the same word, each on their own page.
   6. Under the discount the coach reads what a 1-hour lesson at their rate then costs the student and brings them, for their first sport: "With this code a 1-hour lesson at S$80 costs your student S$40. You receive S$37.56 after HiCoach's S$2.44 fee (3.6% + S$1)." A free lesson reads "... is free for your student, and you receive nothing for it.", and a price under S$1.04 "... costs your student S$1.04 (HiCoach doesn't allow a payment below S$1.04). ..." (rule 9).
-  7. The coach's screen says of each code: what it takes off, "Lessons only" or "Lessons and packages", what it does on a weekly lesson, "New students only", how often it was used, and "Running", "Can be typed until Sun 31 Jan", "Stopped on Tue 22 Dec" or "Ended on Mon 21 Dec".
+  7. The coach's screen says of each code: what it takes off, "Lessons only" or "Lessons and packages", what it does on a weekly lesson, "New students only", how often it was used, and "Running", "Can be typed until Sun 31 Jan", "Stopped on Tue 22 Dec" or "Ended on Mon 21 Dec". A day more than half a year away reads with its year: "Can be typed until 5 Jan 2028".
 
 ### Decisions of 21 Dec 2026 (Joshua)
 

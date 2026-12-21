@@ -233,6 +233,7 @@ module Copy
     "promo_weekly" => "Pick which lessons of a weekly lesson get the discount: the first, every one, or 1 to 52 weeks.",
     "promo_uses" => "The most uses is a whole number, 1 or more.",
     "promo_day" => "Pick a last day from today on.",
+    "promo_flag" => "Pick yes or no again.",
     "promo_limit" => "You have 20 codes running. Stop one before making another.",
     "promo_not_found" => "That isn't one of your codes.",
     "package_paused" => "This package is paused. Put it back on offer before you send it.",

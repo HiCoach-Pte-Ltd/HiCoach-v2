@@ -15,7 +15,7 @@ module Api
 
         # GET /api/v1/coach/promo_codes/preview?percent_off=50, or ?amount_off_cents=1000
         def preview
-          render json: codes.preview(%i[percent_off amount_off_cents].index_with { whole(params[_1]) })
+          render json: codes.preview(%i[percent_off amount_off_cents].index_with { params[_1] })
         end
 
         # POST /api/v1/coach/promo_codes {code, percent_off or amount_off_cents, packages, weekly, weeks,
@@ -36,9 +36,6 @@ module Api
         def fields
           %i[code percent_off amount_off_cents packages weekly weeks new_students_only max_uses ends_on].index_with { params[_1] }
         end
-
-        # A query string's number: "50" is 50; anything else stays as sent, to be refused.
-        def whole(value) = value.is_a?(String) ? Integer(value, 10, exception: false) || value : value
       end
     end
   end

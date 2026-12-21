@@ -4,6 +4,8 @@ module PromoCodes
   # amount takes off no more than the price.
   module Price
     def self.off_cents(code, price_cents)
+      raise ArgumentError, "a price is whole cents, 0 or more" unless price_cents.is_a?(Integer) && price_cents >= 0
+
       off = code.percent_off ? price_cents * code.percent_off / 100 : code.amount_off_cents
       [ off, price_cents ].min
     end

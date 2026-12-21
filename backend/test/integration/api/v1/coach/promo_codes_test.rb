@@ -66,7 +66,8 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
   end
 
   test "a coach with two sports reads the first sport's lesson, and one with no rate reads no line" do
-    CoachSport.create!(coach_profile: daniel, sport: Sport.create!(name: "Golf"), hourly_rate_cents: 12_000)
+    CoachSport.create!(coach_profile: daniel, sport: Sport.create!(name: "Golf"), hourly_rate_cents: 12_000, created_at: 1.day.from_now)
+    CoachSport.create!(coach_profile: daniel, sport: Sport.create!(name: "Yoga"), hourly_rate_cents: 6000, created_at: 2.days.from_now)
     preview(percent_off: 10)
     assert_includes body["receive_line"], "a 1-hour tennis lesson at S$80 costs your student S$72."
 
@@ -79,19 +80,45 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     { { code: "abc" } => %w[promo_word],
       { code: 12_345 } => %w[promo_word],
       { percent_off: 101 } => %w[promo_discount],
-      { percent_off: "50" } => %w[promo_discount],
+      { percent_off: "half" } => %w[promo_discount],
+      { percent_off: 12.5 } => %w[promo_discount],
+      { percent_off: nil, amount_off_cents: 100_001 } => %w[promo_discount],
       { percent_off: nil, amount_off_cents: 99 } => %w[promo_discount],
       { amount_off_cents: 500 } => %w[promo_discount],
       { weekly: "weeks", weeks: 53 } => %w[promo_weekly],
       { weekly: nil } => %w[promo_weekly],
       { max_uses: 0 } => %w[promo_uses],
+      { max_uses: 1_000_001 } => %w[promo_uses],
       { ends_on: "2026-12-21" } => %w[promo_day],
-      { ends_on: "soon" } => %w[promo_day]
+      { ends_on: "soon" } => %w[promo_day],
+      { ends_on: "20270131" } => %w[promo_day],
+      { ends_on: "2027-01-31#{'0' * 200}" } => %w[promo_day],
+      { new_students_only: "true" } => %w[promo_flag],
+      { packages: 1 } => %w[promo_flag]
     }.each do |fields, (code)|
       make(**fields)
       refused 422, code, Copy.refusal(code)
     end
     assert_equal 0, PromoCode.count
+  end
+
+  test "the edges are taken: today as the last day, the largest amount and uses, numbers as text, each weekly choice" do
+    make(code: "EDGE1", percent_off: nil, amount_off_cents: 100_000, max_uses: 1_000_000, ends_on: "2026-12-22", weekly: "every")
+    assert_response :created
+    make(code: "EDGE2", percent_off: "25", weekly: "weeks", weeks: "4", max_uses: "3", packages: false)
+    assert_response :created
+    make(code: "EDGE3", ends_on: "2028-01-05")
+    assert_response :created
+
+    edge1, edge2 = daniel.promo_codes.find_by!(code: "EDGE1"), daniel.promo_codes.find_by!(code: "EDGE2")
+    assert_equal [ 100_000, 1_000_000, Date.new(2026, 12, 22), nil, false, false ],
+                 [ edge1.amount_off_cents, edge1.max_uses, edge1.ends_on, edge1.weekly_weeks, edge1.packages, edge1.new_students_only ]
+    assert_equal [ 25, 4, 3 ], [ edge2.percent_off, edge2.weekly_weeks, edge2.max_uses ]
+    shown = body["codes"].index_by { _1["code"] }
+    assert_equal [ "On a weekly lesson: every lesson" ], shown["EDGE1"]["lines"]
+    assert_equal "Can be typed until Tue 22 Dec", shown["EDGE1"]["state_line"]
+    assert_equal [ "On a weekly lesson: the first 4 weeks" ], shown["EDGE2"]["lines"]
+    assert_equal "Can be typed until 5 Jan 2028", shown["EDGE3"]["state_line"]
   end
 
   test "a word Daniel or HiCoach already has is refused; another coach may use Daniel's word" do
@@ -108,6 +135,10 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     make(headers: auth(:other_coach))
     assert_response :created
     assert_equal %w[SUMMER10], coach_profiles(:mei).promo_codes.pluck(:code)
+    assert_equal 1, body["codes"].size
+
+    get "/api/v1/coach/promo_codes", headers: auth(:daniel)
+    assert_equal [ daniel.promo_codes.sole.id ], body["codes"].pluck("id")
   end
 
   test "Daniel stops his code, twice is fine, and another coach's code is not found" do

@@ -156,6 +156,12 @@ class PromoCodesTest < ActiveSupport::TestCase
     CoachStudent.join!(daniel, payer: lisa, learner: Learner.create!(name: "Chloe"), on: Date.new(2026, 12, 1))
     assert_equal "WELCOME is for students new to this coach.", refusal("welcome")
     assert find("welcome", payer: users(:marcus))
+    PromoCode.create!(code: "ANYONE", coach_profile: daniel, percent_off: 20)
+    assert find("anyone"), "a code without the box works for someone already on the Students list"
+  end
+
+  test "a price that isn't whole cents, 0 or more, is a mistake in the code and raises" do
+    [ -1, 85.5, nil ].each { |price| assert_raises(ArgumentError) { PromoCodes::Price.off_cents(PromoCode.new(percent_off: 10), price) } }
   end
 
   test "a percentage's part of a cent is dropped, and an amount takes off no more than the price" do
