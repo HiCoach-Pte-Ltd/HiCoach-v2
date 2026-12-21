@@ -42,7 +42,7 @@ module Requests
   # the page. A login uses a code once, so it comes off one lesson: the earliest lesson asked for that a card
   # pays anything for (rule 3), or the first weekly lesson asked for, whose lessons then take it for as long
   # as the code says (rule 4). The use is counted here, as the request is sent (rule 14). Never on a group
-  # class (rule 5). HiCoach's own codes aren't taken yet: they come with HiCoach's part of the price.
+  # class (rule 5). One of HiCoach's own codes is taken as a coach's is: HiCoach pays its part (HicoachPays).
   #
   # Refused (Requests::Refused): promo_code (the code can't be used: the message says why), promo_class,
   # promo_no_card (credit pays for every lesson asked for), book_class_size (a size the coach has no rate for in the sport),
