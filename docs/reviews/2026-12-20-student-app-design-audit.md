@@ -30,7 +30,7 @@ The photos are on the build machine, in the session's scratch folder `sa/`, name
 | # | What | Where | Rule |
 | --- | --- | --- | --- |
 | 1 | **With large text, words break in the middle.** At 200% a lesson card reads "11:00 / am" and "Sat 26 / Dec" in its narrow time column; the booking calendar reads "Mo / n", "We / d" and "2 / 2"; the holiday calendar "Mo / n" and, 320 wide, "2 / 0" and "Decem / ber"; a coach's tag "Kid- / Friendly". Fixed 20 Dec: the time goes above the lesson on one line, and a day's name and number, the month and a tag are drawn smaller rather than split, as on the coach side. | Home, Lessons, booking, Holidays | R-03 |
-| 2 | **With large text, Find a coach cuts words off.** The area box reads "Anywhere in" with the rest of "Anywhere in Singapore" gone, and the "Coaches / Group classes" switch runs past the screen's edge. | Find a coach | R-03 |
+| 2 | **With large text, Find a coach cuts words off.** The area box reads "Anywhere in" with the rest of "Anywhere in Singapore" gone, and the "Coaches / Group classes" switch runs past the screen's edge. Fixed 21 Dec: the area picked is drawn on one line, smaller if need be, and rows in the list grow with the text; the switch was cut by the bottom of the photo, not the side (its words already shrink to fit). | Find a coach | R-03 |
 | 3 | **Your packages, empty, is a dead end**: "You have no packages or credit yet." with no next step. A package is bought from a coach's link, so the step could be "Ask your coach for a package link" or a way to their booking page. | Your packages | Empty states |
 | 4 | **Your card in the browser** says "Cards can't be added here yet." and nothing else; hicoach.app's card page could be linked. | Your card | Empty states |
 | 5 | **Two kinds of back control**: a chevron (‹) on the inner screens, an arrow (←) on "Sign in with email". | Sign in, inner screens | Consistency |
@@ -42,4 +42,4 @@ own, words whole), Account, History, the Google Calendar page and the holiday fo
 
 ## What the build loop did
 
-Fixed 20 Dec 2026: 1. Number 2 is next. 3 to 6 are matters of taste, for Joshua to pick.
+Fixed 20 Dec 2026: 1. Fixed 21 Dec 2026: 2. 3 to 6 are matters of taste, for Joshua to pick.

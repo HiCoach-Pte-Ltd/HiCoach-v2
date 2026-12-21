@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/router.dart';
@@ -14,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
+import '../students/students_screen_test.dart' show loadAppFonts;
 
 // Find a coach in the app (slice 11, piece 8), on the API's example answer
 // (docs/api/examples/student_explore.json): the filters send what was picked,
@@ -154,6 +156,42 @@ bool _filled(WidgetTester t, Finder heart) =>
     1;
 
 void main() {
+  // Student app audit (004), finding 2: at 200% the box read "Anywhere in",
+  // the rest of the name cut off under it.
+  testWidgets('at 200% text the area picked shows whole in its box', (t) async {
+    t.view.physicalSize = const Size(390, 2400);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.runAsync(loadAppFonts);
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app);
+
+    final box = find.byType(DropdownButtonFormField<String?>);
+    final name = find.descendant(
+      of: box,
+      matching: find.text('Anywhere in Singapore'),
+    );
+    // On a phone the box stays one line tall, so a second line is hidden.
+    final paragraph = t.renderObject<RenderParagraph>(name.first);
+    final lines = paragraph
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 21),
+        )
+        .map((b) => b.top)
+        .toSet();
+    expect(lines, hasLength(1), reason: 'the name wraps onto a second line');
+    final field = t.getRect(box);
+    final text = t.getRect(name.first);
+    expect(
+      field.contains(text.topLeft) && field.contains(text.bottomRight),
+      isTrue,
+      reason: 'name at $text, box at $field',
+    );
+  });
+
   test('the example parses, and the own card has no heart', () {
     final page = FindCoachPage.fromJson(_example('explore'));
     expect(page.favourites.single.heart, (
