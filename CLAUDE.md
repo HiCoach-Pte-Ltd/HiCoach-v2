@@ -136,3 +136,6 @@ and admin panel on iOS, Android and the web, and the v1 data copy. Its rules:
   anything that needs Joshua's keys or accounts. That question goes under "Questions for Joshua" in
   `docs/roadmap.md`, Joshua is told in chat, and the loop moves on.
 - It never touches v1 or its repos, commits secrets, deploys or starts Codemagic builds.
+- Every decision it makes also goes in `docs/decisions-to-check.md`, the money ones first (Joshua, 22 Dec 2026:
+  "Whatever decisions you make, just compile them into a list and I will look through them at my own timing").
+  A pull request that makes a decision adds it there, or the next docs pull request does.
