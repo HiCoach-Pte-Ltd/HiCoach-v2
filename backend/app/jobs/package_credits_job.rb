@@ -8,8 +8,9 @@
 # - A package nearly used up is told about, or renewed, if that was missed when its credit was
 #   reserved (Packages::Renew).
 # - Money that has reached the wallet of a coach who closed their account is asked to be paid on the
-#   next Sunday, as the coach can no longer ask (Coach::CloseAccount.pay_out). After the expired
-#   credit above, which can be such money.
+#   next Sunday, as the coach can no longer ask, and a photo, video or calendar connection that
+#   closing couldn't delete is tried again (Coach::CloseAccount.sweep). After the expired credit
+#   above, which can be such money.
 class PackageCreditsJob < ApplicationJob
   queue_as :default
 
@@ -18,6 +19,6 @@ class PackageCreditsJob < ApplicationJob
     Packages::Earn.expired(now: now)
     Packages::Buy.sweep(now: now) if Payments.on?
     Packages::Renew.sweep(now: now)
-    Coach::CloseAccount.pay_out(now: now)
+    Coach::CloseAccount.sweep(now: now)
   end
 end

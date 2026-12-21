@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 require "support/explore_world"
 
 # A coach closes their own account (spec, "A coach who leaves", built 22 Dec 2026).
@@ -155,15 +156,22 @@ module Coach
       Lesson.where(coach_profile: ben).update_all(status: "declined")
       waiting.update!(cancelled_at: now)
       assert_empty codes
+
+      # A link a student made for themself on the booking page was never sent: the coach can't see or
+      # cancel it, and nothing is bought through it once the account is closed.
+      PackageLink.create!(coach_profile: ben, package: package, payer: sarah, from_booking_page: true)
+      assert_empty codes
     end
 
     test "choice: where cards are charged, a lesson that ended and isn't charged yet stops closing" do
-      lesson("2026-12-12 07:00")
+      # Three days ago, so the 48 hours a student has to disagree are over.
+      lesson("2026-12-09 07:00")
       assert_empty codes, "where payments are off nothing is ever charged, so nothing waits"
 
       with_payments do
         assert_equal [ "A lesson or class that ended, or was cancelled late, is still being charged.",
                        "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again." ], item("settling")
+        assert_equal %w[settling], codes
         assert_not_closed
       end
     end
@@ -178,8 +186,46 @@ module Coach
     test "choice: money still pending, inside the 48 hours a student has to contest, stops closing" do
       earn(7612, ended: "2026-12-11 19:00")
       assert_equal [ "S$76.12 from your latest lessons is still pending.",
-                     "Wallet shows the day it becomes available. Close your account after that." ], item("pending")
+                     "A student has 48 hours after a lesson to disagree with it. You can close your account after Sun 13 Dec, 7:00 pm." ],
+                   item("pending")
       assert_equal %w[pending], codes
+      assert_not_closed
+    end
+
+    # Booked with credit HiCoach gave, or with a code for the whole price: nothing reaches the wallet,
+    # and the student can disagree with the lesson all the same.
+    test "choice: a lesson that ended less than 48 hours ago stops closing even when it earned the coach nothing" do
+      taught = lesson("2026-12-12 07:00", status: "completed")
+      assert_empty CoachEarning.where(coach_profile: ben)
+      assert Disagreements.open?(taught, side: "student", now: Time.current)
+      assert_equal [ "A lesson or class of yours ended less than 48 hours ago.",
+                     "A student has 48 hours after a lesson to disagree with it. You can close your account after Mon 14 Dec, 8:00 am." ],
+                   item("pending")
+      assert_equal %w[pending], codes
+      assert_not_closed
+
+      # Mon 14 Dec, 8:00 am: the student can no longer disagree, and the coach can close.
+      travel_to t("2026-12-14 08:00")
+      assert_not Disagreements.open?(taught.reload, side: "student", now: Time.current)
+      assert_empty codes
+      close
+      assert user.reload.closed_at
+    end
+
+    test "choice: a group class that ended less than 48 hours ago stops closing, and a lesson the coach cancelled late does while the student can disagree" do
+      held = GroupClass.create!(coach_profile: ben, sport: sports(:tennis), starts_at: t("2026-12-11 09:00"), ends_at: t("2026-12-11 10:00"),
+                                location_name: "Kallang Tennis Centre", capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+      assert_equal "A student has 48 hours after a lesson to disagree with it. You can close your account after Sun 13 Dec, 10:00 am.",
+                   item("pending").last
+      held.update_columns(status: "cancelled")
+      assert_empty codes
+
+      # Ben cancelled Tuesday's lesson late "because the student asked", which is charged: Sarah can
+      # disagree until 48 hours after the time it was booked for.
+      late = lesson("2026-12-15 10:00", status: "cancelled")
+      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_by: user, cancelled_at: now)
+      assert_equal "A student has 48 hours after a lesson to disagree with it. You can close your account after Thu 17 Dec, 11:00 am.",
+                   item("pending").last
       assert_not_closed
     end
 
@@ -273,6 +319,72 @@ module Coach
       assert_equal now, user.reload.closed_at
     end
 
+    # --- What is deleted outside the database: the bucket's files and Google's access ----------------
+
+    test "the bucket can't delete the files: the account is closed, nobody is shown them, each failure names its file, and the hourly sweep deletes them" do
+      keys = [ "coaches/#{ben.id}/photo/a.jpg", "coaches/#{ben.id}/video/b.mp4" ]
+      ben.update!(photo_key: keys.first, video_key: keys.last)
+      @store.put(keys.first, byte_size: 10, content_type: "image/jpeg")
+      @store.put(keys.last, byte_size: 10, content_type: "video/mp4")
+      assert ben.photo_link && ben.video_link
+      down = true
+      delete = @store.method(:delete)
+      @store.define_singleton_method(:delete) { |key| down ? raise(MediaStore::Unavailable, "bucket down") : delete.call(key) }
+
+      reports = capture_error_reports(MediaStore::Unavailable) { close }
+
+      assert_equal now, user.reload.closed_at
+      assert_equal keys.map { { closed_account: "User #{user.id}", file: _1 } }, reports.map { _1.context.slice(:closed_account, :file) }
+      # The keys are kept, so the files can be found and tried again; nobody is shown them meanwhile.
+      assert_equal keys, ben.reload.values_at(:photo_key, :video_key)
+      assert(keys.all? { @store.info(_1) })
+      assert_equal [ nil, nil ], [ ben.photo_link, ben.video_link ]
+      assert_nil Chat::StudentView.new(ben, sarah).coach_photo_url
+
+      # An hour later the bucket is still down: told again, nothing forgotten.
+      travel_to now + 1.hour
+      assert_equal keys, capture_error_reports(MediaStore::Unavailable) { PackageCreditsJob.perform_now }.map { _1.context[:file] }
+      assert_equal keys, ben.reload.values_at(:photo_key, :video_key)
+
+      # The bucket is back: the next sweep deletes both files and forgets their keys.
+      down = false
+      travel_to now + 2.hours
+      assert_no_error_reported { PackageCreditsJob.perform_now }
+      assert_equal [ nil, nil ], ben.reload.values_at(:photo_key, :video_key)
+      assert_equal keys, @store.deleted
+      assert(keys.none? { @store.info(_1) })
+    end
+
+    test "Google breaks as the coach closes: the account is closed, the failure is reported, and no calendar token is kept" do
+      calendar = CalendarConnection.create!(user: user, google_account: "ben.ong@gmail.example", access_token: "at", refresh_token: "rt")
+      with_google_calendar do |google|
+        google.define_singleton_method(:revoke) { |_token| raise "Google answered with something new" }
+
+        reports = capture_error_reports(RuntimeError) { close }
+
+        assert_equal now, user.reload.closed_at
+        assert_equal [ { closed_account: "User #{user.id}", calendar: "Google" } ], reports.map { _1.context.slice(:closed_account, :calendar) }
+        assert_not CalendarConnection.exists?(calendar.id)
+      end
+    end
+
+    # The server stopped after the account was closed and before anything outside was deleted.
+    test "what a closing that was cut short left behind is deleted by the hourly sweep" do
+      ben.update!(photo_key: "coaches/#{ben.id}/photo/a.jpg")
+      @store.put(ben.photo_key, byte_size: 10, content_type: "image/jpeg")
+      calendar = CalendarConnection.create!(user: user, google_account: "ben.ong@gmail.example", access_token: "at", refresh_token: "rt")
+      user.update_columns(closed_at: now, sign_ins_ended_at: now)
+
+      with_google_calendar do |google|
+        PackageCreditsJob.perform_now
+
+        assert_equal [ "rt" ], google.revoked
+        assert_not CalendarConnection.exists?(calendar.id)
+        assert_nil ben.reload.photo_key
+        assert_equal [ "coaches/#{ben.id}/photo/a.jpg" ], @store.deleted
+      end
+    end
+
     # --- The wallet -----------------------------------------------------------------------------
 
     test "decided: a wallet above zero is paid on the next Sunday as usual, by the Sunday payouts staff approve" do
@@ -326,6 +438,68 @@ module Coach
       assert_equal 1, ben.withdrawals.count
     end
 
+    test "a closed coach whose withdrawal breaks is reported, and the next closed coach is still paid" do
+      amy = make_coach("Amy Goh")
+      close
+      CloseAccount.new(amy, now: now).close!("CLOSE")
+      earn(7612, ended: "2026-12-01 19:00", source: "chargeback_returned")
+      taught = create_confirmed(learner: :sarah_koh, coach_profile: amy, starts_at: t("2026-12-01 10:00"), ends_at: t("2026-12-01 11:00"), status: "completed")
+      CoachEarning.create!(coach_profile: amy, lesson: taught, source: "lesson_charge", amount_cents: 5000, earned_at: t("2026-12-01 11:00"))
+      # The sweep takes the coaches in the order of their ids: the first one's withdrawal breaks.
+      broken, paid = [ ben, amy ].sort_by(&:id)
+      withdraw = Withdraw.method(:new)
+
+      reports = Withdraw.stub(:new, ->(coach, **more) { coach.id == broken.id ? raise("the database hiccupped") : withdraw.call(coach, **more) }) do
+        capture_error_reports(RuntimeError) { CloseAccount.sweep(now: now + 1.hour) }
+      end
+
+      assert_equal [ { closed_coach: "CoachProfile #{broken.id}" } ], reports.map { _1.context.slice(:closed_coach) }
+      assert_equal [ 0, 1 ], [ broken, paid ].map { _1.withdrawals.count }
+    end
+
+    # Sarah paid for Ben's package as he closed: her bank took the money and its answer never reached
+    # HiCoach, so Ben cancelled the link he thought nobody had bought, and closed. The hourly job
+    # then learns of the payment and gives her the credit she paid for (Packages::Buy.settle).
+    test "credit that reaches a student after closing: nothing is paid out, staff are told every hour, and removing the coach pays the student back" do
+      with_payments do |fake|
+        bank
+        nina = users(:nina)
+        StaffMember.create!(email: "nina@hicoach.app", user: nina, approves_payouts: true)
+        package = Package.create!(coach_profile: ben, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "upfront")
+        link = PackageLink.create!(coach_profile: ben, package: package)
+        intent_id = ::Packages::Buy.new(link, sarah, now: Time.current).start[:intent_id]
+        fake.intent_becomes(intent_id, "SUCCEEDED")
+        link.update!(cancelled_at: now)
+        close
+        assert_equal "Ben Ong closed this account and no student has unused credit, so there is nobody to remove.",
+                     assert_raises(Admin::Refused) { Admin::CoachRemovals.remove(ben.reload, reason: "Asked", by: nina, now: now) }.message
+
+        # An hour later Sarah has her 10 hours, with a coach nobody can book. The money for them is in
+        # Ben's wallet (paid upfront) and is not asked to be paid out.
+        travel_to now + 1.hour
+        reports = capture_error_reports(CloseAccount::CreditLeft) { PackageCreditsJob.perform_now }
+        purchase = PackagePurchase.find_by!(intent_id: intent_id)
+        assert_equal [ "paid", 600 ], [ purchase.status, CreditBatch.find_by!(package_purchase: purchase).left_minutes ]
+        assert_equal [ { closed_coach: "CoachProfile #{ben.id}" } ], reports.map { _1.context.slice(:closed_coach) }
+        assert_operator Wallet.available_cents(ben, Time.current), :>, 0
+        assert_empty ben.withdrawals
+
+        # Staff remove the coach: the account stays closed, and Sarah gets back what her credit is worth.
+        assert_not Admin::CoachRemovals.nobody_to_remove?(ben.reload, now: Time.current)
+        Admin::CoachRemovals.remove(ben.reload, reason: "Closed with a package paid for late", by: nina, now: Time.current)
+        assert_equal [ now, nil ], user.reload.values_at(:closed_at, :switched_off_at)
+        assert ben.reload.removed_at
+        assert_equal [ purchase.coach_cents ], CardRefund.where(package_purchase: purchase).pluck(:amount_cents)
+        assert_equal 0, CreditBatch.find_by!(package_purchase: purchase).left_minutes
+        assert_equal 0, Wallet.available_cents(ben, Time.current)
+
+        # The next hour: nothing to tell staff, and nothing to pay out.
+        travel_to now + 2.hours
+        assert_no_error_reported { PackageCreditsJob.perform_now }
+        assert_empty ben.withdrawals
+      end
+    end
+
     # --- What closing leaves for the others -------------------------------------------------------
 
     test "decided: the chats stay to read only: the student still finds the chat, and nobody can write in it" do
@@ -344,6 +518,7 @@ module Coach
       assert_equal [ "See you Tuesday", "See you then" ], shown[:messages].map { _1[:text] }
       assert_equal [ false, "by_them", "Ben is no longer on HiCoach. You can still read this chat, but no new messages can be sent.", nil, nil ],
                    shown.values_at(:can_write, :blocked, :blocked_line, :whatsapp_url, :reply_line)
+      assert_equal false, shown[:can_block], "nobody to block: the app's menu has no Block row"
 
       refused = assert_raises(::Requests::Refused) { Chat::StudentChat.send!(ben, sarah, "Are you there?") }
       assert_equal "coach_off", refused.code
@@ -394,7 +569,7 @@ module Coach
                    [ error.code, error.message ]
     end
 
-    test "staff can't switch a closed account on or off, or remove its coach" do
+    test "staff can't switch a closed account on or off, or remove its coach while no student has credit" do
       close
       nina = users(:nina)
       StaffMember.create!(email: "nina@hicoach.app", user: nina, approves_payouts: true)
@@ -402,7 +577,7 @@ module Coach
 
       assert_equal said, assert_raises(Admin::Refused) { Admin::AccountSwitches.on(user.reload, by: nina, now: now) }.message
       assert_equal said, assert_raises(Admin::Refused) { Admin::AccountSwitches.off(user.reload, reason: "Asked", by: nina, now: now) }.message
-      assert_equal "Ben Ong closed this account, so there is nobody to remove.",
+      assert_equal "Ben Ong closed this account and no student has unused credit, so there is nobody to remove.",
                    assert_raises(Admin::Refused) { Admin::CoachRemovals.remove(ben.reload, reason: "Asked", by: nina, now: now) }.message
       assert_equal [ now, nil ], user.reload.values_at(:closed_at, :switched_off_at)
       assert_empty AccountSwitch.where(user: user)

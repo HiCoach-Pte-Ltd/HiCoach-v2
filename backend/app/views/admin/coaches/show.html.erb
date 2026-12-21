@@ -17,8 +17,9 @@
   The account number is with Airwallex only.</p>
 
 <%= render "admin/shared/account_switch", user: user %>
-<%# A coach who closed their own account had no credit outstanding: there is nobody to remove. %>
-<%= render "removal", coach: @coach, now: @now unless Identity::Access.closed?(user) %>
+<%# A coach who closed their own account had no credit outstanding: there is nobody to remove, unless
+    credit has reached a student since (Admin::CoachRemovals.nobody_to_remove?). %>
+<%= render "removal", coach: @coach, now: @now unless Admin::CoachRemovals.nobody_to_remove?(@coach, now: @now) %>
 
 <section class="admin-card" id="earnings">
   <h2 class="admin-subtitle">Earnings</h2>

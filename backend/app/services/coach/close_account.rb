@@ -19,8 +19,13 @@ module Coach
   # money: the coach is told what to finish and can't close yet.
   #
   # Paid "as usual" means through a withdrawal, which only the coach can ask for, and a closed coach
-  # can't sign in. So closing asks for it (Coach::Withdraw), and pay_out asks again for money that
+  # can't sign in. So closing asks for it (Coach::Withdraw), and sweep asks again for money that
   # reaches a closed coach's wallet later.
+  #
+  # The photo and video are files in the bucket, and the calendar connection is access HiCoach has
+  # at Google. Each is forgotten here once it is gone there (delete_outside), right after closing and
+  # again by sweep, so a file the bucket couldn't delete is not left behind with nothing pointing at
+  # it. Nobody is shown a closed coach's photo or video meanwhile (CoachProfile#photo_link).
   class CloseAccount
     # What the coach types to confirm.
     WORD = "CLOSE".freeze
@@ -34,19 +39,22 @@ module Coach
     # One thing still outstanding: what it is, and where the coach deals with it.
     Item = Data.define(:code, :line, :where)
 
-    # Money that reaches a closed coach's wallet later is paid as the rest was: a lesson a student
-    # paid for late, a disputed payment the bank gave back, package credit that expired the day they
-    # closed. PackageCreditsJob runs it every hour. A coach with nothing available, or no bank
-    # account, is passed over.
+    # A student holds package credit with a coach who closed their account: it arrived after closing.
+    # Reported every hour until staff remove the coach, which pays the student back.
+    class CreditLeft < StandardError; end
+
+    # Every hour (PackageCreditsJob), for each coach who closed their account: what closing couldn't
+    # delete at Google or in the bucket is tried again, and money that has reached the wallet since
+    # is asked to be paid. One coach's failure is reported and the next is still done.
     # shortcut: a few queries an hour for each closed coach, for good; when they are hundreds, pick
-    # the coaches with an earning since their last withdrawal in one query.
-    def self.pay_out(now:)
-      CoachProfile.where(user_id: User.where.not(closed_at: nil).select(:id)).find_each do |coach|
-        Withdraw.new(coach, now: now).call
-      rescue ::Requests::Refused
-        next
+    # the coaches with a file, a calendar or an earning since their last withdrawal in one query.
+    def self.sweep(now:)
+      CoachProfile.where(user_id: User.where.not(closed_at: nil).select(:id)).includes(:user).find_each do |coach|
+        closing = new(coach, now: now)
+        closing.delete_outside
+        closing.pay_later
       rescue StandardError => e
-        Rails.error.report(e, handled: true, context: { closed_coach_not_paid: "CoachProfile #{coach.id}" })
+        Rails.error.report(e, handled: true, context: { closed_coach: "CoachProfile #{coach.id}" })
       end
     end
 
@@ -54,6 +62,47 @@ module Coach
       @coach = coach_profile
       @user = coach_profile.user
       @now = now.in_time_zone
+    end
+
+    # What closing deletes outside the database (docs/data-retention.md, "Closed accounts", point 1):
+    # HiCoach's access to the coach's Google Calendar, and the photo and video in the bucket. A file's
+    # key is kept until the bucket has deleted the file, so a failure can be tried again. The
+    # calendar's tokens are not kept for another try: GoogleCalendar::Disconnect forgets them
+    # whatever Google answers, as the policy's "at once" asks. Each part is tried on its own, and a
+    # failure is reported with what it was about.
+    def delete_outside
+      attempt(calendar: "Google") { GoogleCalendar::Disconnect.new(@user).call(now: @now) }
+      # Whatever Google said, no calendar token is kept.
+      attempt(calendar: "tokens") { @user.calendar_connections.destroy_all }
+      %i[photo_key video_key].each do |column|
+        key = @coach[column] or next
+        attempt(file: key) do
+          store = MediaStore.current or raise MediaStore::Unavailable, "no bucket to delete from"
+          store.delete(key)
+          @coach.update_columns(column => nil, updated_at: @now)
+        end
+      end
+    end
+
+    # Money that reaches a closed coach's wallet later is paid as the rest was: a lesson a student
+    # paid for late, a disputed payment the bank gave back, package credit that expired the day they
+    # closed. A coach with nothing available, or no bank account, is passed over.
+    #
+    # Not while a student holds package credit with them that arrived after closing (a package paid
+    # for as the coach closed, whose answer from Airwallex came late; credit given back when HiCoach
+    # decided a disagreement): the student can't use it, so staff remove the coach
+    # (Admin::CoachRemovals), which pays the student back, some of it from this wallet. Until then
+    # nothing is asked to be paid out, and staff are told every hour. A removed coach's students are
+    # paid back within minutes (Packages::PayBack.sweep), and the wallet is paid after that.
+    def pay_later
+      if ::Packages::PayBack.preview(@coach, now: @now).any?
+        raise CreditLeft, "A student holds package credit with a coach who closed their account. Remove the coach to pay it back." unless @coach.removed_at
+
+        return
+      end
+      Withdraw.new(@coach, now: @now).call
+    rescue ::Requests::Refused
+      nil
     end
 
     # The screen: what closing does, what is kept, and either what is outstanding or the word to type.
@@ -79,7 +128,6 @@ module Coach
     def close!(typed)
       refuse("close_word", "Type #{WORD} to close your account.") unless typed.to_s.strip.casecmp?(WORD)
 
-      files = nil
       # The coach's lock: a booking, a package bought or a charge that is going through is either seen
       # here as outstanding, or finds the account closed.
       CoachLock.with(@coach) do
@@ -90,9 +138,9 @@ module Coach
 
         pay_wallet
         Identity::Access.shut!(@user, :closed_at, now: @now)
-        files = delete_at_once
+        delete_at_once
       end
-      after_closing(files)
+      after_closing
       { notice: NOTICE }
     end
 
@@ -190,12 +238,14 @@ module Coach
     end
 
     # What the coach sent that a student hasn't answered: lesson links, weekly lesson links, new times
-    # proposed for a lesson, and package links.
+    # proposed for a lesson, and package links. Not a link a student made for themself on the booking
+    # page (PackageLinks::Offered): the coach never sent it and can't cancel it, and nothing can be
+    # bought through it once the account is closed.
     def sent
       links = Lesson.where(coach_profile: @coach, status: "waiting_for_student", recurring_series_id: nil).where("starts_at > ?", @now).count +
               RecurringSeries.where(coach_profile: @coach, status: "waiting_for_student").count
       moves = Requests.waiting_reschedules_all_sides(@coach).where(requested_by_id: @user.id).count
-      packages = @coach.package_links.where(cancelled_at: nil).where.not(id: PackagePurchase.paid.select(:package_link_id))
+      packages = @coach.package_links.where(cancelled_at: nil, from_booking_page: false).where.not(id: PackagePurchase.paid.select(:package_link_id))
                        .joins(:package).where.not(packages: { status: "deleted" }).count
       parts = [ ([ links, "lesson link" ] if links.positive?), ([ moves, "new time" ] if moves.positive?),
                 ([ packages, "package link" ] if packages.positive?) ].compact
@@ -217,13 +267,39 @@ module Coach
       Item.new("owed", "Your wallet is #{Copy.money(-available)} below zero.", "Wallet. Write to HiCoach to settle what you owe.")
     end
 
-    # The 48 hours a student has to contest a lesson are over before the coach leaves.
+    # The 48 hours a student has to disagree with a lesson are over before the coach leaves: nobody
+    # could answer a disagreement written after. That goes for a lesson or class that earned the
+    # coach nothing too (booked with credit HiCoach gave, or with a code for the whole price), which
+    # the wallet doesn't show as pending.
     def pending
       earnings = Wallet.pending_earnings(@coach, @now)
-      return unless earnings.exists?
+      free_at = contest_over_at
+      return unless earnings.exists? || free_at
 
-      Item.new("pending", "#{Copy.money(earnings.sum('coach_earnings.amount_cents'))} from your latest lessons is still pending.",
-               "Wallet shows the day it becomes available. Close your account after that.")
+      line = if earnings.exists?
+        "#{Copy.money(earnings.sum('coach_earnings.amount_cents'))} from your latest lessons is still pending."
+      else
+        "A lesson or class of yours ended less than #{Wallet::CONTEST_HOURS} hours ago."
+      end
+      where = if free_at
+        "A student has #{Wallet::CONTEST_HOURS} hours after a lesson to disagree with it. You can close your account after #{Copy.day_time(free_at)}."
+      else
+        "Wallet shows the day it becomes available. Close your account after that."
+      end
+      Item.new("pending", line, where)
+    end
+
+    # When the last contest window still open closes (Disagreements.until), or nil when none is open:
+    # a lesson or class that ended less than 48 hours ago, and a cancelled lesson the student can
+    # still disagree with, whose 48 hours run from the time it was booked for.
+    def contest_over_at
+      since = @now - Wallet::CONTEST_HOURS.hours
+      lessons = Lesson.where(coach_profile: @coach).where("ends_at > ?", since)
+      ended = lessons.where(status: %w[confirmed completed], ends_at: ..@now).maximum(:ends_at)
+      cancelled = lessons.where(status: "cancelled").includes(:cancellation, :disagreement)
+                         .select { Disagreements.open?(_1, side: "student", now: @now) }.map(&:ends_at).max
+      classes = GroupClass.where(coach_profile: @coach, status: "open", ends_at: ..@now).where("ends_at > ?", since).maximum(:ends_at)
+      [ ended, cancelled, classes ].compact.max&.+(Wallet::CONTEST_HOURS.hours)
     end
 
     # A payout HiCoach holds back, or one the bank turned away: neither can be sorted out with a
@@ -258,32 +334,27 @@ module Coach
     # and showcase video, device and calendar tokens, sign-in tokens and the password. The sign-in
     # tokens went with shut!, and each one's phone (push token) and iPhone calendar with it, by the
     # database's cascade. Chat photos and videos: v2 stores none. Removed from search and from other
-    # people's lists: Identity::Access does that. Returns the files to delete from the bucket once
-    # this is saved.
+    # people's lists: Identity::Access does that. The files in the bucket and the Google Calendar
+    # connection go once this is saved (delete_outside); a photo from elsewhere (photo_url, from the
+    # v1 import) is only a link, forgotten here.
     def delete_at_once
-      files = [ @coach.photo_key, @coach.video_key ].compact
-      @coach.update_columns(photo_key: nil, video_key: nil, photo_url: nil, updated_at: @now)
+      @coach.update_columns(photo_url: nil, updated_at: @now)
       @user.update_columns(encrypted_password: nil)
-      files
     end
 
-    # What needs Google or the bucket, after the closing is saved and with no lock held. Each part is
-    # tried on its own and a failure is reported: the account is closed all the same.
-    def after_closing(files)
-      # HiCoach gives up its access at Google and takes the lessons out of the calendar.
-      attempt { GoogleCalendar::Disconnect.new(@user).call(now: @now) }
-      # Whatever Google said, no calendar token is kept.
-      attempt { @user.calendar_connections.destroy_all }
-      files.each { |key| attempt { MediaStore.current&.delete(key) } }
+    # What needs Google or the bucket, after the closing is saved and with no lock held: the account
+    # is closed whatever happens here, and sweep tries again what failed.
+    def after_closing
+      delete_outside
       # Open chat connections are cut, and anything booked in this very second is closed free
       # (SwitchedOff::Close), now or by the sweep that runs every minute.
       SwitchedOff.follow(@user, now: @now)
     end
 
-    def attempt
+    def attempt(**about)
       yield
     rescue StandardError => e
-      Rails.error.report(e, handled: true, context: { closed_account: "User #{@user.id}" })
+      Rails.error.report(e, handled: true, context: { closed_account: "User #{@user.id}", **about })
     end
 
     def refuse(code, message) = raise(::Requests::Refused.new(code, message))

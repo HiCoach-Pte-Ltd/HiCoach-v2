@@ -588,16 +588,19 @@ class ChatSheet extends StatelessWidget {
 }
 
 /// The chat's menu: report the chat, or block the other person (unblock
-/// once [blockedByMe]). Pops the [ChatMenu] picked.
+/// once [blockedByMe]). No "Block" row unless [canBlock]: there is nobody to
+/// block once a coach has closed their account. Pops the [ChatMenu] picked.
 class ChatMenuSheet extends StatelessWidget {
   const ChatMenuSheet({
     super.key,
     required this.firstName,
     required this.blockedByMe,
+    this.canBlock = true,
   });
 
   final String firstName;
   final bool blockedByMe;
+  final bool canBlock;
 
   @override
   Widget build(BuildContext context) {
@@ -622,7 +625,7 @@ class ChatMenuSheet extends StatelessWidget {
                 sub: 'You can both send messages again',
                 onTap: () => Navigator.of(context).pop(ChatMenu.unblock),
               )
-            else
+            else if (canBlock)
               HcListRow(
                 key: const ValueKey('menu-block'),
                 icon: Symbols.block_rounded,

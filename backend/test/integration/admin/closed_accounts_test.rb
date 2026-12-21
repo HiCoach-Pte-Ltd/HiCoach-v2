@@ -44,8 +44,33 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
   test "removing a closed coach is refused: there is no credit to pay back and nobody to remove" do
     sign_in_approver
     post admin_coach_removal_path(coach), params: { reason: "Asked to leave", confirm: "Ben Ong" }
-    assert_equal "Ben Ong closed this account, so there is nobody to remove.", flash[:alert]
+    assert_equal "Ben Ong closed this account and no student has unused credit, so there is nobody to remove.", flash[:alert]
     assert_nil coach.reload.removed_at
     assert_empty AccountSwitch.where(user: ben)
+  end
+
+  # Credit reached a student after the coach closed (a package paid for as the account closed, credit
+  # given back after a disagreement): staff can remove the coach, which is how the student is paid back.
+  test "a closed coach a student has had credit with since can be removed: the page says why, and the account stays closed" do
+    give_credit(users(:sarah_koh), 120, coach_profile: coach, source: "weather")
+    sign_in_approver
+
+    get admin_coach_path(coach)
+    assert_select "section#removal h2", "Remove this coach"
+    assert_select "p#closed-with-credit", /\ABen Ong closed this account, and a student has had credit with them since/
+    assert_includes page, "Removing Ben Ong\n      leaves the account closed"
+    assert_select "ul#not-paid-back li", "Sarah Koh: 2 h of tennis credit, weather credit."
+    assert_select "section#removal form button", "Remove coach and pay students back"
+
+    post admin_coach_removal_path(coach), params: { reason: "Credit came back after closing" }
+    assert_nil flash[:alert]
+    assert coach.reload.removed_at
+    assert_equal [ t("2026-12-12 08:45"), nil ], ben.reload.values_at(:closed_at, :switched_off_at)
+    assert_equal %w[removed], AccountSwitch.where(user: ben).pluck(:action)
+
+    get admin_coach_path(coach)
+    assert_select "section#removal h2", "Removed"
+    assert_includes page, "Ben Ong closed this account, so it can't be switched on again."
+    assert_not_includes page, "brings Ben Ong back as a coach"
   end
 end

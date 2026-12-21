@@ -63,6 +63,7 @@ class StudentChat {
     required this.emptyLine,
     required this.blocked,
     required this.blockedLine,
+    required this.canBlock,
     required this.canWrite,
     required this.writeLine,
     required this.whatsappUrl,
@@ -87,6 +88,10 @@ class StudentChat {
 
   /// What shows in place of the box to write in while [blocked].
   final String? blockedLine;
+
+  /// Whether the menu offers "Block": not for a coach who closed their
+  /// account.
+  final bool canBlock;
   final bool canWrite;
 
   /// Why this login can't write here ("Add your WhatsApp number on
@@ -123,6 +128,7 @@ class StudentChat {
     emptyLine: emptyLine,
     blocked: blocked,
     blockedLine: blockedLine,
+    canBlock: canBlock,
     canWrite: canWrite,
     writeLine: writeLine,
     whatsappUrl: whatsappUrl,
@@ -145,6 +151,7 @@ class StudentChat {
       ),
     },
     blockedLine: jsonOptString(j, 'blocked_line'),
+    canBlock: jsonBool(j, 'can_block'),
     canWrite: jsonBool(j, 'can_write'),
     writeLine: jsonOptString(j, 'write_line'),
     whatsappUrl: jsonOptString(j, 'whatsapp_url'),

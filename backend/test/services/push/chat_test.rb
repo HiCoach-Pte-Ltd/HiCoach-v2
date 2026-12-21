@@ -120,6 +120,20 @@ class Push::ChatTest < ActiveSupport::TestCase
     end
   end
 
+  # A coach who closed their own account leaves the chat for the student to read (Joshua, 21 Dec 2026).
+  test "a staff message in the chat of a coach who closed their account reaches the person's phone" do
+    give_phone(@lisa)
+
+    with_push do |fake|
+      @daniel.update_columns(closed_at: t(NOW) - 1.day)
+      say("staff", "Daniel has left HiCoach. Write to us about your lessons.")
+      travel_to(t(NOW) + Push::CHAT_WAIT) { perform_enqueued_jobs }
+
+      assert_equal 1, fake.sent.size
+      assert_equal 1, PushMessage.where(user_id: @lisa.id).count
+    end
+  end
+
   test "a reader whose sign-in ends before the push goes gets nothing" do
     give_phone(@daniel, exp: t(NOW) + 3.seconds)
 

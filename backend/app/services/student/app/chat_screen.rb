@@ -21,6 +21,8 @@ module Student
         { coach: ChatList.coach(@coach), reply_line: Chat::ResponseTime.new(@coach, now: @now).line,
           conversation_id: @view.conversation&.id, messages: messages.map { message(_1) }, earlier: @view.earlier,
           empty_line: (@view.empty_line if messages.empty?), blocked: blocked, blocked_line: @view.blocked_line,
+          # The menu's "Block" row: not for a coach who closed their account, where there is nobody to block.
+          can_block: !@view.closed?,
           can_write: writer && blocked.nil?, write_line: (Copy.refusal("number_needed") unless writer),
           # hicoach.app shows it under the box to write in.
           whatsapp_url: (@view.whatsapp_url if writer && blocked.nil?),

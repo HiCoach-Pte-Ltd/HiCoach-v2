@@ -46,7 +46,11 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   `SHUT_BY` list, so every check that refuses a switched-off account refuses a closed one. A refusal
   is worded by `Identity::Access.sentence(user)`, never by a constant: a closed account doesn't read
   "switched off". Only a closed coach's chats stay for their students to read (`chats_hidden`,
-  `chat_kept?`). Shutting an account either way ends every sign-in for good (`Identity::Access.shut!`
+  `chat_kept?`). A closed coach's photo and video are shown to nobody (`CoachProfile#photo_link`,
+  `video_link`), and `Coach::CloseAccount.sweep` (hourly, in `PackageCreditsJob`) deletes what
+  closing couldn't delete in the bucket or at Google, and asks for the payout of money that reached
+  the wallet later; a new file or outside access a coach's account holds must be deleted in
+  `Coach::CloseAccount#delete_outside`. Shutting an account either way ends every sign-in for good (`Identity::Access.shut!`
   deletes the tokens and sets `users.sign_ins_ended_at`): a new kind of session must keep
   `Identity::Access.stamp` when it starts and compare it at each request, as the web and admin
   sessions do. A service that makes something new for two people (a booking, a message, a link)
