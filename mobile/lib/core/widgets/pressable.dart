@@ -16,7 +16,14 @@ class HcPressable extends StatefulWidget {
     required this.builder,
     this.radius = BorderRadius.zero,
     this.onDark = false,
+    this.tapInBuilder = false,
   });
+
+  /// The [builder]'s own `Semantics(container: true, onTap: ...)` carries the
+  /// tap, so a screen reader finds the card's words and its tap on one node.
+  /// Without it the tap sits on a node of its own, with no words, above the
+  /// builder's.
+  final bool tapInBuilder;
 
   final VoidCallback? onTap;
   final Widget Function(BuildContext context, bool pressed) builder;
@@ -74,6 +81,7 @@ class _HcPressableState extends State<HcPressable> {
       onShowFocusHighlight: (v) => setState(() => _focused = v),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: widget.tapInBuilder,
         onTapDown: (_) => _set(true),
         onTapUp: (_) => _set(false),
         onTapCancel: () => _set(false),

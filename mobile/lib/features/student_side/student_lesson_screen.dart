@@ -664,11 +664,14 @@ class StudentFact extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final url = fact.mapsUrl;
+    final VoidCallback? open = url == null ? null : () => openInMaps(ref, url);
     return HcPressable(
-      onTap: url == null ? null : () => openInMaps(ref, url),
+      onTap: open,
+      tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
         button: url != null,
+        onTap: open,
         hint: url == null ? null : 'Opens Google Maps',
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),

@@ -206,9 +206,11 @@ class _NoticeRow extends StatelessWidget {
     final unread = !notice.read;
     return HcPressable(
       onTap: onTap,
+      tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
         button: true,
+        onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 64),
           padding: const EdgeInsets.fromLTRB(

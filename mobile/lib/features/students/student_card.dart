@@ -138,7 +138,11 @@ class StudentCardState extends ConsumerState<StudentCard> {
                 hint: 'Opens their page',
                 excludeSemantics: true,
                 onTap: open,
-                child: who,
+                // 44 high, so the part a screen reader taps is a full target.
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Align(alignment: Alignment.centerLeft, child: who),
+                ),
               ),
             const SizedBox(height: HiCoachShape.space12),
             if (s.lessonsTaught > 0) ...[
