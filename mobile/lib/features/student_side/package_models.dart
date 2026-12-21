@@ -114,6 +114,70 @@ class PackageLinkPage {
   final String? bookButton;
 }
 
+/// A coach's packages on offer (`GET /api/v1/student/coaches/:slug/packages`),
+/// as hicoach.app/daniel-reyes/packages reads them, from the booking screen's
+/// "Buy a package". Only the way in: a package picked is bought on the
+/// package link's screen.
+class CoachPackages {
+  CoachPackages.fromJson(Map<String, dynamic> j)
+    : title = jsonString(j, 'title'),
+      line = jsonString(j, 'line'),
+      coachName = jsonString(jsonMap(j, 'coach'), 'name'),
+      coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
+      offers = jsonList(j, 'packages', PackageOffer.fromJson),
+      bookButton = jsonOptString(j, 'book_button');
+
+  /// "Buy a package".
+  final String title;
+
+  /// Above the packages ("Choose a package to see it in full. ..."), or in
+  /// their place when there is none to pick: nothing on offer, or a login
+  /// HiCoach stopped from booking.
+  final String line;
+  final String coachName;
+  final String? coachPhotoUrl;
+
+  /// By sport, then the fewest hours first; empty with nothing to pick.
+  final List<PackageOffer> offers;
+
+  /// "Book a lesson with Daniel", only with nothing on offer.
+  final String? bookButton;
+}
+
+/// One package on offer, with its button.
+class PackageOffer {
+  PackageOffer.fromJson(Map<String, dynamic> j)
+    : id = jsonString(j, 'id'),
+      title = jsonString(j, 'title'),
+      // A package's rows have no place to open in Maps.
+      rows = jsonList(
+        j,
+        'rows',
+        (r) => LessonFact.fromJson({'maps_url': null, ...r}),
+      ),
+      deal = switch (jsonOptMap(j, 'deal')) {
+        final d? => PackageDeal.fromJson(d),
+        null => null,
+      },
+      button = jsonString(j, 'button'),
+      apiPath = jsonString(j, 'api_path');
+
+  final String id;
+
+  /// "10 hours of tennis".
+  final String title;
+
+  /// Price and Use it by. A [deal] takes the Price row's place.
+  final List<LessonFact> rows;
+  final PackageDeal? deal;
+
+  /// "Buy 10 hours of tennis".
+  final String button;
+
+  /// POSTed to pick it: answers the code of the link to buy it through.
+  final String apiPath;
+}
+
 /// A package priced as a discount off the coach's hourly rate (Joshua, 20
 /// Dec 2026), in the API's words: the rate's price to cross out, the price,
 /// the label and the saving.

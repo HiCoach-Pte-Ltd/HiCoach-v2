@@ -924,6 +924,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
     t.datetime "cancelled_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "from_booking_page", default: false, null: false
     t.index ["claimed_by_id"], name: "index_package_links_on_claimed_by_id"
     t.index ["coach_profile_id"], name: "index_package_links_on_coach_profile_id"
     t.index ["code"], name: "index_package_links_on_code", unique: true

@@ -893,18 +893,27 @@ button.web-head-back { background: none; border: 0; }
 .web-book-title { margin: 0; font: 600 20px/26px var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .web-book-coach-line { margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }
 .web-head .web-book-coach-line { color: var(--grey-on-dark); }
-.web-book-message { gap: var(--space-2); margin-top: 0; color: var(--ink); text-decoration: none; }
+/* Message and "Buy a package": one under the other on a phone, side by side from 720. */
+.web-book-ways { display: flex; flex-direction: column; gap: var(--space-2); }
+.web-book-message, .web-book-packages { gap: var(--space-2); margin-top: 0; color: var(--ink); text-decoration: none; }
 .web-book-message .web-icon { width: 20px; height: 20px; }
-/* On the Ink band Message is a Paper button, so the band's one Emerald stays for what is picked. */
-.web-head .web-book-message { background: var(--paper); border-color: var(--paper); }
-.web-head .web-book-message:hover { background: var(--paper-2); }
-.web-head .web-book-message:focus-visible { outline-color: var(--emerald-400); }
+/* On the Ink band Message and "Buy a package" are Paper buttons, so the band's one Emerald stays for what is picked. */
+.web-head .web-book-message, .web-head .web-book-packages { background: var(--paper); border-color: var(--paper); }
+.web-head .web-book-message:hover, .web-head .web-book-packages:hover { background: var(--paper-2); }
+.web-head .web-book-message:focus-visible, .web-head .web-book-packages:focus-visible { outline-color: var(--emerald-400); }
 .web-book-welcome { margin-bottom: var(--space-6); }
 .web-book-welcome .web-button { margin-top: 0; }
 .web-book-welcome-line { color: var(--ink); }
 @media (min-width: 720px) {
-  .web-book-message, .web-book-welcome .web-button, .web-book-play { align-self: flex-start; width: auto; }
+  .web-book-ways { flex-direction: row; }
+  .web-book-message, .web-book-packages, .web-book-welcome .web-button, .web-book-play { align-self: flex-start; width: auto; }
 }
+
+/* The coach's packages on offer (web/booking_pages/packages): each as its package link page shows it, the name,
+   the deal or the price, "Use it by" and its button 12 apart; 32 between packages, so each reads as one thing. */
+.web-offers { display: flex; flex-direction: column; gap: var(--space-8); }
+.web-offer { display: flex; flex-direction: column; gap: var(--space-3); }
+.web-offer > * { margin: 0; }
 
 /* The badge as on the Find a coach card, as a button whose line shows under it on hover, keyboard focus or a
    tap, over what follows rather than pushing it down. The words keep a tight focus ring and pressed fill;

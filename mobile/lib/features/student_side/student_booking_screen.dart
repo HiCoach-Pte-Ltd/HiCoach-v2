@@ -1032,13 +1032,30 @@ class _Band extends StatelessWidget {
                   ),
               ],
             ),
-          // Only behind its button: nothing of the video loads before.
-          if ((title, screen?.coachVideo) case (null, final video?))
-            OutlinedButton.icon(
-              style: inkFocusRing(c, rest: BorderSide(color: c.line)),
-              onPressed: () => openCoachVideo(context, url: video.url),
-              icon: const Icon(Symbols.play_arrow_rounded, size: 20),
-              label: Text(video.label),
+          if (title == null &&
+              (screen?.coachVideo != null || screen?.packages != null))
+            Wrap(
+              spacing: HiCoachShape.space8,
+              runSpacing: HiCoachShape.space8,
+              children: [
+                // Only behind its button: nothing of the video loads before.
+                if (screen?.coachVideo case final video?)
+                  OutlinedButton.icon(
+                    style: inkFocusRing(c, rest: BorderSide(color: c.line)),
+                    onPressed: () => openCoachVideo(context, url: video.url),
+                    icon: const Icon(Symbols.play_arrow_rounded, size: 20),
+                    label: Text(video.label),
+                  ),
+                // Its own way in beside booking (Joshua, 21 Dec 2026): the
+                // coach's packages on offer. Booking below stays as it is.
+                if (screen?.packages case final label?)
+                  OutlinedButton(
+                    style: inkFocusRing(c, rest: BorderSide(color: c.line)),
+                    onPressed: () =>
+                        context.push(Routes.studentCoachPackages(slug)),
+                    child: Text(label),
+                  ),
+              ],
             ),
         ],
       ),
