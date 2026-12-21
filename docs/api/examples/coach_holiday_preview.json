@@ -22,6 +22,7 @@
         "rain": null,
         "money": null,
         "credit": null,
+        "card_missing": false,
         "series": {
           "weekday": 4
         },
@@ -49,6 +50,7 @@
         "rain": null,
         "money": null,
         "credit": null,
+        "card_missing": false,
         "series": {
           "weekday": 6
         },

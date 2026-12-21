@@ -14,7 +14,8 @@
 #   never set up to pay by card: it was booked before payments were turned on. A payer moved from
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
-#   "Cards that don't transfer").
+#   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
+#   once and then daily at 10 am, and the coach sees "card missing" (Payments::CardGrace).
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
 #   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).
 # - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and
@@ -102,6 +103,8 @@ class CardHoldsJob < ApplicationJob
         Payments::HoldFailed.new(lesson, now: now).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
+      elsif payment.nil?
+        Payments::CardGrace.remind(lesson, now)
       end
     end
   end

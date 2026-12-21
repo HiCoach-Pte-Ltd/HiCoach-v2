@@ -16,6 +16,7 @@
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
+      "card_missing": false,
       "series": null,
       "reschedule": null
     },
@@ -44,6 +45,7 @@
         "unlock_line": null,
         "offer": null
       },
+      "card_missing": false,
       "series": {
         "weekday": 6
       },
@@ -65,6 +67,7 @@
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
+      "card_missing": false,
       "series": null,
       "reschedule": null
     },
@@ -84,6 +87,7 @@
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
+      "card_missing": false,
       "series": null,
       "reschedule": {
         "new_starts_at": "2026-12-13T07:00:00+08:00",
@@ -116,6 +120,7 @@
         "unlock_line": null,
         "offer": null
       },
+      "card_missing": false,
       "series": {
         "weekday": 1
       },
@@ -137,6 +142,7 @@
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
+      "card_missing": false,
       "series": {
         "weekday": 4
       },
@@ -167,6 +173,7 @@
         "unlock_line": null,
         "offer": null
       },
+      "card_missing": false,
       "series": {
         "weekday": 6
       },
@@ -197,6 +204,7 @@
         "unlock_line": null,
         "offer": null
       },
+      "card_missing": false,
       "series": {
         "weekday": 1
       },
@@ -227,6 +235,7 @@
         "unlock_line": null,
         "offer": null
       },
+      "card_missing": false,
       "series": {
         "weekday": 1
       },
@@ -248,6 +257,7 @@
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
+      "card_missing": false,
       "series": {
         "weekday": 4
       },
@@ -278,6 +288,7 @@
         "unlock_line": null,
         "offer": null
       },
+      "card_missing": false,
       "series": {
         "weekday": 6
       },

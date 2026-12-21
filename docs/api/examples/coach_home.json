@@ -22,6 +22,7 @@
         "rain": null,
         "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
         "credit": null,
+        "card_missing": false,
         "series": null,
         "reschedule": null
       },
@@ -50,6 +51,7 @@
           "unlock_line": null,
           "offer": null
         },
+        "card_missing": false,
         "series": {
           "weekday": 6
         },
@@ -73,6 +75,7 @@
       "rain": null,
       "money": { "line": "You earn S$76.12", "card_cents": 8000, "coach_receives_cents": 7612 },
       "credit": null,
+      "card_missing": false,
       "series": null,
       "reschedule": null
     },
