@@ -190,7 +190,7 @@ module PackageLinks
     def promo_hint = "Type a code #{coach_first_name} gave you. What it takes off shows before you pay."
 
     # The most characters the field takes, as the booking page's.
-    def promo_max = 40
+    def promo_max = PromoCodes::MAX_TYPED
 
     # Whether pressing the button takes money from the saved card.
     def charges? = pays? && quote.due_cents.positive?
@@ -220,11 +220,12 @@ module PackageLinks
 
     def purchase = @link.purchase
 
-    # The package's price for this login with the code they typed (Packages::Quote). A code that can't be
-    # used takes nothing off, and promo_refusal says why. Only someone who can buy here has a code read.
+    # The package's price for this login, through this link, with the code they typed (Packages::Quote). A
+    # code that can't be used takes nothing off, and promo_refusal says why. Only someone who can buy here has
+    # a code read.
     def quote
       @quote ||= begin
-        Packages::Quote.call(@package, payer: @user, typed: (@promo if @user && state == :open), now: @now)
+        Packages::Quote.call(@package, payer: @user, typed: (@promo if @user && state == :open), now: @now, link: @link)
       rescue PromoCodes::Refused => e
         @promo_refusal = e.message
         Packages::Quote.call(@package, payer: @user, typed: nil, now: @now)

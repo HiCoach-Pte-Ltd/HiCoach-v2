@@ -25,7 +25,10 @@ module Packages
   # this purchase: the card is asked for the price less what the code takes off (Quote,
   # PackagePurchase#due_cents), and HiCoach's fee and the coach's money follow what was charged. The login's
   # use of the code is counted when the purchase is made, under the coach's lock, and given back when that
-  # payment fails or is given up (PromoCodes::Uses). A code that takes the whole price gives the credit with
+  # payment fails or is given up (PromoCodes::Uses). A try the bank wants to approve with the student keeps
+  # the use: the login's next try through the same link takes it over, so the bank's form asks for the price
+  # they pressed even when the code has stopped since, and sweep gives it back when nobody comes back within
+  # GIVE_UP_AFTER. A code that takes the whole price gives the credit with
   # nothing paid, as a site with payments off does: no payment at Airwallex, no fee, nothing for the coach.
   class Buy
     NOT_SINGAPORE = "card_not_singapore".freeze
@@ -131,6 +134,9 @@ module Packages
       # card, and it is given up after the same wait, so the use of its promo code comes back.
       PackagePurchase.where(status: "starting", intent_id: nil, created_at: ..(now - GIVE_UP_AFTER))
                      .find_each { _1.update!(status: "failed", failure_code: "abandoned") }
+      # A try the bank wanted to approve keeps its code's use for the bank's form. Nobody opened the form, or
+      # the next try was refused before it could take the use over.
+      PromoCodes::Uses.give_back_waiting(before: now - GIVE_UP_AFTER, now: now)
       PackagePurchase.where(status: "starting").where.not(intent_id: nil).where(created_at: ..(now - 10.minutes)).find_each do |purchase|
         settle(purchase, now: now)
         next unless purchase.reload.status == "starting" && purchase.created_at < now - GIVE_UP_AFTER
@@ -230,18 +236,19 @@ module Packages
     end
 
     # A fresh purchase of the package as it is now, less what the promo code typed takes off; an earlier
-    # try by this login through this link is given up, and its hold let go if it got that far (the use of
-    # its code comes back with it). The purchase is made under the coach's lock, where the link and the code
-    # are read again and the code's use is counted, so two people can never both take a code's last use.
+    # try by this login through this link is given up, and its hold let go if it got that far. The purchase
+    # is made under the coach's lock, where the link and the code are read again and the code's use is
+    # counted, so two people can never both take a code's last use. A use the earlier try held moves to this
+    # one when the same code is sent, and is given back when it isn't (PromoCodes::Uses.count_on_purchase!).
     # With nothing to pay (payments are off, or the code took the whole price) the credit is given there.
     def open_purchase
       PackagePurchase.where(package_link: @link, payer: @user, status: "starting").find_each { give_up(_1, "replaced") }
       CoachLock.with(@link.coach_profile) do
         @link.reload
         check!
-        quote = Quote.call(@link.package, payer: @user, typed: @promo, now: @now)
+        quote = Quote.call(@link.package, payer: @user, typed: @promo, now: @now, link: @link)
         purchase = PackagePurchase.create!(snapshot(quote))
-        PromoCodes::Uses.count!(quote.code, payer: @user, on: purchase) if quote.code
+        PromoCodes::Uses.count_on_purchase!(quote.code, payer: @user, purchase: purchase, waiting: PromoCodes::Uses.waiting(@link, @user), now: @now)
         self.class.grant(purchase, charged_cents: 0, now: @now) unless Payments.on? && purchase.due_cents.positive?
         purchase
       end

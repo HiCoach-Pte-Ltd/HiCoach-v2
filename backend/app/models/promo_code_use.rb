@@ -1,6 +1,7 @@
 # One login's use of a promo code (spec, "Promo codes", rules 13 and 14): counted when the request is sent,
 # given back (given_back_at) when the request is declined or lapses or the lesson is cancelled free. On a
-# package it is counted when the payment starts and given back when that payment fails or is given up.
+# package it is counted when the payment starts and given back when that payment fails or is given up; a
+# payment the bank wants to approve keeps it for the login's next try through the same link, for up to 2 days.
 class PromoCodeUse < ApplicationRecord
   belongs_to :promo_code
   belongs_to :user

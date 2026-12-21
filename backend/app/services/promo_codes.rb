@@ -7,6 +7,8 @@ module PromoCodes
 
   # A code is 4 to 20 capital letters and digits. It is kept that way, so "summer 10" is SUMMER10.
   WORD = /\A[A-Z0-9]{4,20}\z/
+  # The most characters a code's box takes, and that a page keeps of what was typed: room for spaces and a slip.
+  MAX_TYPED = 40
   MOST_WEEKS = 52
 
   # Every kind of space goes, the ones a paste brings too (no-break and zero-width).

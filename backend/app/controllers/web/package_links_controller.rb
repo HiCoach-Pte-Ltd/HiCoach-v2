@@ -28,13 +28,15 @@ module Web
       @auto_renew = (flash[:package_auto_renew] || params[:auto_renew]) != "0"
     end
 
-    # POST /p/:code/promo {promo_code, auto_renew}: "Apply" beside the promo code. Nothing is bought or
+    # POST /p/:code/promo {promo_typed, auto_renew}: "Apply" beside the promo code. Nothing is bought or
     # counted: the page opens again at its buy box with the code read and the box as it was.
     def promo
-      redirect_to "#{back_path}#buy"
+      redirect_to "#{page_with(text_param(:promo_typed))}#buy"
     end
 
-    # POST /p/:code/buy: the one click. The saved card pays, or on a site with payments off nothing does.
+    # POST /p/:code/buy {promo_code, auto_renew}: the one click. The saved card pays, or on a site with payments
+    # off nothing does. promo_code is the code that was applied, so the price paid is the price the button
+    # showed: what is typed in the code's box (promo_typed) and not applied is not read here.
     def buy
       return redirect_to(page_path) unless current_user
 
@@ -50,7 +52,7 @@ module Web
       end
       flash[:buy_error] = e.message
       # A code that can't be used is taken out, so the button says what the next press pays.
-      redirect_to e.code == "promo_code" ? page_path : back_path
+      redirect_to page_with(e.code == "promo_code" ? nil : text_param(:promo_code))
     end
 
     # POST /p/:code/setup: what Airwallex's form needs to start.
@@ -90,9 +92,9 @@ module Web
 
     def page_path = "/p/#{@link.display_code}"
 
-    # The page with the promo code typed and an unticked "Renew automatically" kept.
-    def back_path
-      kept = { promo_code: text_param(:promo_code).to_s.strip.first(40).presence, auto_renew: ("0" unless auto_renew?) }.compact
+    # The page with this promo code read (none when nil) and an unticked "Renew automatically" kept.
+    def page_with(promo)
+      kept = { promo_code: promo.to_s.strip.first(PromoCodes::MAX_TYPED).presence, auto_renew: ("0" unless auto_renew?) }.compact
       kept.empty? ? page_path : "#{page_path}?#{kept.to_query}"
     end
 

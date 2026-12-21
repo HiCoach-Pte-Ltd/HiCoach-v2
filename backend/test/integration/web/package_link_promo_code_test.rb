@@ -29,8 +29,36 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
 
   # "Apply" beside the code, then the page it opens.
   def apply(typed, **more)
-    post "#{path}/promo", params: { promo_code: typed, auto_renew: "1" }.merge(more)
+    post "#{path}/promo", params: { promo_typed: typed, auto_renew: "1" }.merge(more)
     follow_redirect!
+  end
+
+  # What a browser sends from the buy box: every field as the page drew it, the tick box only while ticked.
+  def form_fields
+    css_select("form#buy input[name]").reject { _1["type"] == "checkbox" && !_1["checked"] }.to_h { [ _1["name"], _1["value"].to_s ] }
+  end
+
+  def promo_box = css_select("#package-promo").sole["name"]
+
+  # The buy button pressed in a browser, with typed in the code's box when it was changed after the page was drawn.
+  def press_pay(typed: nil)
+    post "#{path}/buy", params: form_fields.merge(typed ? { promo_box => typed } : {})
+  end
+
+  # The page opened, the code typed in its box and "Apply" pressed in a browser, then the page it opens.
+  def apply_in_browser(typed, untick: false)
+    get path
+    fields = form_fields.merge(promo_box => typed).merge(untick ? { "auto_renew" => "0" } : {})
+    post css_select("#buy button[formaction]").sole["formaction"], params: fields
+    follow_redirect!
+  end
+
+  # Tests run with the forgery check off, and a browser doesn't.
+  def with_forgery_check
+    ActionController::Base.allow_forgery_protection = true
+    yield
+  ensure
+    ActionController::Base.allow_forgery_protection = false
   end
 
   def money_line = css_select("#buy p.web-money").last.text
@@ -53,7 +81,8 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       code
       get path
       assert_select "details.web-pick:not([open]) summary", text: /Promo code\s+Add/
-      assert_select "#package-promo[name=promo_code][maxlength='40'][value='']"
+      assert_select "#package-promo[name=promo_typed][maxlength='40'][value='']"
+      assert_equal "", css_select("form#buy input[type=hidden][name=promo_code]").sole["value"].to_s
       assert_select "button[formaction='#{path}/promo']", text: "Apply"
       assert_select "#package-promo-hint", text: "Type a code Daniel gave you. What it takes off shows before you pay."
       assert_equal "S$955 is taken from your card now.", money_line
@@ -70,7 +99,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
     code
     with_payments do |fake|
       sign_in
-      post "#{path}/promo", params: { promo_code: " summer ", auto_renew: "0" }
+      post "#{path}/promo", params: { promo_typed: " summer ", auto_renew: "0" }
       assert_redirected_to "#{path}?auto_renew=0&promo_code=summer#buy"
       follow_redirect!
 
@@ -176,19 +205,43 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       sign_in
       post "#{path}/buy", params: { promo_code: "summer" }
       assert_redirected_to path
+      # The use stays hers while the bank is waited for, so the code stopping meanwhile doesn't change the
+      # price she pressed.
+      assert_equal 1, promo.uses.counted.count
+      promo.update!(stopped_at: Time.current)
       follow_redirect!
       assert_includes response.body, "Your bank wants to approve this payment with you. S$915 is taken from your card once it has."
       assert_select "#pay-start[data-promo-code=SUMMER]"
+      assert_select "section[aria-label='Approve with your bank'] p.web-error:not([hidden])", count: 0
 
       post "#{path}/setup", params: { promo_code: "SUMMER", auto_renew: "1" }, as: :json
       assert_response :ok
+      assert_equal 91_500, fake.intent(response.parsed_body.fetch("intent_id")).amount_cents
+
+      # She loads the page again while the bank's form is open: the same price, and the form opens for it again.
+      get "#{path}?approve=1&promo_code=SUMMER"
+      assert_includes response.body, "S$915 is taken from your card once it has."
+      assert_select "section[aria-label='Approve with your bank'] p.web-error:not([hidden])", count: 0
+      post "#{path}/setup", params: { promo_code: "SUMMER", auto_renew: "1" }, as: :json
+      assert_response :ok
       intent_id = response.parsed_body.fetch("intent_id")
-      assert_equal 91_500, fake.intent(intent_id).amount_cents
+      assert_equal [ 91_500, 1 ], [ fake.intent(intent_id).amount_cents, promo.uses.counted.count ]
       fake.approve(intent_id)
       post "#{path}/pay", params: { intent_id: intent_id }, as: :json
       assert_response :ok
       assert_equal [ [ intent_id, 91_500 ] ], fake.captured
       assert_equal [ 600, 1 ], [ credit.sole.minutes, promo.uses.counted.count ]
+    end
+  end
+
+  test "the approval page says why when the code it was opened with can't be used, and the price it then asks for" do
+    code("LESSONS", packages: false)
+    with_payments do
+      sign_in
+      get "#{path}?approve=1&promo_code=LESSONS"
+      assert_select "section[aria-label='Approve with your bank'] p.web-error[role=alert]", text: "LESSONS is for lessons, not packages."
+      assert_includes response.body, "S$955 is taken from your card once it has."
+      assert_select "#pay-start[data-promo-code='']"
     end
   end
 
@@ -204,31 +257,96 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Tests run with the forgery check off, and a browser doesn't: "Apply" and the buy button send the same
-  # form, with its one token, to two addresses.
+  # "Apply" and the buy button send the same form, with its one token, to two addresses.
   test "the buy box's own token is taken by Apply and by the buy button, and neither works without it" do
     promo = code
     with_payments do |fake|
       sign_in
-      ActionController::Base.allow_forgery_protection = true
-      begin
+      with_forgery_check do
         get path
         token = css_select("form#buy input[name='authenticity_token']").sole["value"]
 
-        post "#{path}/promo", params: { promo_code: "SUMMER", auto_renew: "1" }
+        post "#{path}/promo", params: { promo_typed: "SUMMER", auto_renew: "1" }
         assert_response :unprocessable_content
         post "#{path}/buy", params: { promo_code: "SUMMER", auto_renew: "1" }
         assert_response :unprocessable_content
         assert_empty credit
 
-        post "#{path}/promo", params: { promo_code: "SUMMER", auto_renew: "1", authenticity_token: token }
+        post "#{path}/promo", params: { promo_typed: "SUMMER", auto_renew: "1", authenticity_token: token }
         assert_redirected_to "#{path}?promo_code=SUMMER#buy"
         post "#{path}/buy", params: { promo_code: "SUMMER", auto_renew: "1", authenticity_token: token }
         assert_redirected_to path
         assert_equal [ 91_500 ], fake.captured.map(&:last)
         assert_equal [ 600, 1 ], [ credit.sole.minutes, promo.uses.counted.count ]
-      ensure
-        ActionController::Base.allow_forgery_protection = false
+      end
+    end
+  end
+
+  # The box and the button are one form. The button pays for the code that was applied, which is what it
+  # says; what sits in the box when it is pressed changes nothing until "Apply" has shown its price.
+  test "the button takes the price it shows when the code's box was emptied after Apply" do
+    promo = code
+    with_payments do |fake|
+      sign_in
+      with_forgery_check do
+        apply_in_browser("SUMMER")
+        assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$915"
+        press_pay(typed: "")
+        assert_redirected_to path
+        assert_equal [ 91_500 ], fake.captured.map(&:last)
+        assert_equal [ 4000, 1 ], [ PackagePurchase.where(package_link: @link).sole.promo_off_cents, promo.uses.counted.count ]
+      end
+    end
+  end
+
+  test "the button takes the price it shows when another code was typed after Apply and never applied" do
+    promo = code
+    small = code("TENOFF", amount_off_cents: 1000)
+    with_payments do |fake|
+      sign_in
+      with_forgery_check do
+        apply_in_browser("SUMMER")
+        assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$915"
+        press_pay(typed: "TENOFF")
+        assert_redirected_to path
+        assert_equal [ 91_500 ], fake.captured.map(&:last)
+        assert_equal [ 1, 0 ], [ promo.uses.counted.count, small.uses.count ]
+      end
+    end
+  end
+
+  test "a code typed and never applied is not used: the button takes the price it shows" do
+    promo = code
+    with_payments do |fake|
+      sign_in
+      with_forgery_check do
+        get path
+        assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$955"
+        press_pay(typed: "SUMMER")
+        assert_redirected_to path
+        assert_equal [ 95_500 ], fake.captured.map(&:last)
+        assert_equal [ nil, 0 ], [ PackagePurchase.where(package_link: @link).sole.promo_code, promo.uses.count ]
+      end
+    end
+  end
+
+  test "a code that stopped working between Apply and the button buys nothing, is taken out, and leaves Renew automatically unticked" do
+    promo = code
+    with_payments do |fake|
+      sign_in
+      with_forgery_check do
+        apply_in_browser("SUMMER", untick: true)
+        assert_select "#buy input[type=checkbox][name=auto_renew]:not([checked])"
+        promo.update!(stopped_at: Time.current)
+
+        press_pay
+        assert_redirected_to "#{path}?auto_renew=0"
+        follow_redirect!
+        assert_select "p.web-error[role=alert]", text: "SUMMER has ended."
+        assert_select "#buy input[type=checkbox][name=auto_renew]:not([checked])"
+        assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$955"
+        assert_empty fake.captured
+        assert_empty credit
       end
     end
   end

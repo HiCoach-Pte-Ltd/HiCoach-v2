@@ -227,27 +227,61 @@ module Packages
       end
     end
 
-    test "through the bank's form the use is held while the payment is open, kept once paid and given back when it is abandoned" do
+    test "when the bank wants to approve it the use stays the student's, and the bank's form asks for the price they pressed" do
       @code.update!(max_uses: 1)
       give_card(lisa)
       with_payments do |fake|
         fake.needs_action = true
         assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("SUMMER").call }.code
-        assert_equal 0, uses
+        # The last use is still Sarah's between pressing Pay and opening the bank's form, so nobody takes it
+        # from under the price she pressed.
+        assert_equal 1, uses
+        assert_equal "SUMMER has been used as many times as it allows.", refusal("SUMMER", fake, link: link_for, user: lisa)
+        # Nor does the coach stopping the code change it (choice 8: once counted, the price stands). The page
+        # that asks for the bank's approval says the price she pressed.
+        @code.update!(stopped_at: Time.current)
+        page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "SUMMER")
+        assert_equal [ "SUMMER", nil ], [ page.promo_code, page.promo_refusal ]
+        assert_includes page.approve_line, "S$915 is taken from your card once it has."
 
         setup = buy("SUMMER").start
         assert_equal [ 91_500, 1 ], [ fake.intent(setup[:intent_id]).amount_cents, uses ]
-        # The last use is Sarah's while her payment is open.
+        assert_equal PackagePurchase.find_by!(intent_id: setup[:intent_id]), @code.uses.counted.sole.package_purchase
+        # While her payment is open too.
+        @code.update!(stopped_at: nil)
         fake.needs_action = false
         assert_equal "SUMMER has been used as many times as it allows.", refusal("SUMMER", fake, link: link_for, user: lisa)
 
-        # Opening the form again replaces her try: still one use, on the new try.
+        # Opening the form again replaces her try: still one use, on the new try, at the price she pressed,
+        # the code stopped or not.
+        @code.update!(stopped_at: Time.current)
         again = buy("SUMMER").start
-        assert_equal 1, uses
+        assert_equal [ 91_500, 1 ], [ fake.intent(again[:intent_id]).amount_cents, uses ]
+        assert_equal PackagePurchase.find_by!(intent_id: again[:intent_id]), @code.uses.counted.sole.package_purchase
         fake.approve(again[:intent_id])
         purchase = buy("SUMMER").finish(again[:intent_id])
         assert_equal [ "paid", 91_500, 1 ], [ purchase.status, purchase.charged_cents, uses ]
         assert_equal [ [ again[:intent_id], 91_500 ] ], fake.captured
+      end
+    end
+
+    test "a use kept for the bank's approval comes back when the student goes on without the code, or never comes back" do
+      give_card(lisa)
+      with_payments do |fake|
+        fake.needs_action = true
+        assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("SUMMER").call }.code
+        assert_equal 1, uses
+        # She opens the bank's form with no code: the full price, and the use is hers to spend elsewhere.
+        setup = buy(nil).start
+        assert_equal [ 95_500, 0 ], [ fake.intent(setup[:intent_id]).amount_cents, uses ]
+
+        # Lisa presses Pay with the code, is asked to approve, and walks away.
+        assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("SUMMER", link: link_for, user: lisa).call }.code
+        assert_equal 1, uses
+        Buy.sweep(now: Time.current + 1.day)
+        assert_equal 1, uses
+        Buy.sweep(now: Time.current + 2.days + 1.hour)
+        assert_equal 0, uses
       end
     end
 
