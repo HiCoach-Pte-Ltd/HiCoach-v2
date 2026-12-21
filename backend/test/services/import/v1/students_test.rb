@@ -73,7 +73,8 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
     import
 
     # Lisa first booked at 1am on 2 Jul in Singapore; Chloe's weekly lesson (5 Sep) came before her booking (1 Oct).
-    assert_equal [ [ "Chloe Moh", Date.new(2025, 9, 5) ], [ "Lisa Moh", Date.new(2025, 7, 2) ], [ "Priya Lim", Date.new(2025, 10, 2) ] ],
+    # Alex, switched off, met Daniel through a weekly lesson (test/support/v1/weekly.rb): a past student is still one.
+    assert_equal [ [ "Alex Tan", Date.new(2027, 1, 4) ], [ "Chloe Moh", Date.new(2025, 9, 5) ], [ "Lisa Moh", Date.new(2025, 7, 2) ], [ "Priya Lim", Date.new(2025, 10, 2) ] ],
                  students_of(:daniel)
     assert_equal [ [ "tom", Date.new(2025, 8, 10) ] ], students_of(:maya)
     assert moved(:daniel).coach_profile.coach_students.all? { _1.payer == _1.learner.user && !_1.invited_by_coach }
@@ -92,6 +93,6 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
     import
 
     overview = Coach::StudentsOverview.new(moved(:daniel).coach_profile).call
-    assert_equal "3 students", overview[:count_line]
+    assert_equal "4 students", overview[:count_line]
   end
 end
