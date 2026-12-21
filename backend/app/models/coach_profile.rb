@@ -148,14 +148,20 @@ class CoachProfile < ApplicationRecord
   # with no Latin letters starts from "coach" (itself a site word, so "coach-2"). An underscore, which
   # parameterize keeps and an address can't have, is a space, so "Jo_Tan" is jo-tan and the loop ends.
   def generate_slug
-    base = user&.name.to_s.tr("_", " ").parameterize.first(Coach::BookingPage::LENGTH.max).chomp("-").presence || "coach"
+    self.slug = self.class.free_slug(user&.name)
+  end
+
+  # taken: addresses given out in this same go and not saved yet (the v1 import writes many at once).
+  def self.free_slug(name, taken: Set.new)
+    base = name.to_s.tr("_", " ").parameterize.first(Coach::BookingPage::LENGTH.max).chomp("-").presence || "coach"
     candidate = base
     n = 2
-    until Coach::BookingPage.usable?(candidate) && !CoachProfile.exists?(slug: candidate) && !CoachProfileOldSlug.exists?(slug: candidate)
+    until Coach::BookingPage.usable?(candidate) && !taken.include?(candidate) &&
+          !CoachProfile.exists?(slug: candidate) && !CoachProfileOldSlug.exists?(slug: candidate)
       suffix = "-#{n}"
       candidate = base.first(Coach::BookingPage::LENGTH.max - suffix.length).chomp("-") + suffix
       n += 1
     end
-    self.slug = candidate
+    candidate
   end
 end

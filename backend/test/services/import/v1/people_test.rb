@@ -5,7 +5,10 @@ require "support/v1_database"
 class Import::V1::PeopleTest < ActiveSupport::TestCase
   include V1Database::Connected
 
-  def import(**options) = Import::V1::Run.call(write: true, **options)
+  # Piece 1 alone: later pieces add roles and rows of their own (coaches_test.rb).
+  def import(test_accounts: Import::V1::People::TEST_ACCOUNTS, **options)
+    Import::V1::Run.call(write: true, steps: [ Import::V1::People.new(test_accounts:) ], **options)
+  end
 
   test "an email-and-password login still works, whatever capitals v1 kept the email in" do
     import

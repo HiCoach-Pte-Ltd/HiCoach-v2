@@ -45,7 +45,7 @@ class Import::V1::RunTest < ActiveSupport::TestCase
     assert_equal 20, V1Import.where(v1_table: "users").distinct.count(:v1_id)
     assert_equal 20, V1Import.where(v1_table: "users").count
     assert_equal users.written + users.joined.values.sum, V1Import.where(v2_table: "users").count
-    assert_equal users.skipped, V1Import.where(v2_id: nil).group(:skip_reason).count
+    assert_equal users.skipped, V1Import.where(v1_table: "users", v2_id: nil).group(:skip_reason).count
   end
 
   test "the database refuses a v1 row left out twice" do

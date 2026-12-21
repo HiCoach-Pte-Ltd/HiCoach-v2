@@ -56,3 +56,84 @@ CREATE TABLE users_roles (
   user_id uuid,
   role_id uuid
 );
+
+-- v1 has foreign keys from coaches to users and down from there (coaches, schedules, the hours and the
+-- dates). They are left out here: Rails' fixture check walks every foreign key in the test database and
+-- fails on this schema's. That makes these tables looser than v1's, never stricter, and the import reads
+-- them without relying on the keys.
+CREATE TABLE coaches (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  bio text,
+  dob date,
+  gender varchar,
+  phone_code varchar,
+  phone_number varchar,
+  last_demerit_at timestamp(6),
+  last_demerit_warning_at timestamp(6),
+  demerit_points integer DEFAULT 0,
+  languages varchar[] DEFAULT '{}',
+  hourly_rate decimal(10,2),
+  verified boolean NOT NULL DEFAULT false,
+  rating decimal(10,2) DEFAULT 0.0,
+  hidden_from_search boolean NOT NULL DEFAULT false,
+  age_ranges varchar[] NOT NULL DEFAULT '{}',
+  user_id uuid NOT NULL,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  deleted_at timestamp(6)
+);
+CREATE INDEX index_coaches_on_user_id ON coaches (user_id);
+
+CREATE TABLE schedules (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  coach_id uuid NOT NULL,
+  buffer_time_minutes integer DEFAULT 0,
+  same_time_everyday boolean NOT NULL DEFAULT false,
+  weekdays varchar[] DEFAULT '{}',
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+CREATE INDEX index_schedules_on_coach_id ON schedules (coach_id);
+
+-- start_time and end_time are UTC moments whose date part v1 never reads.
+CREATE TABLE weekly_availabilities (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  schedule_id uuid NOT NULL,
+  weekday varchar NOT NULL,
+  start_time timestamp(6) NOT NULL,
+  end_time timestamp(6) NOT NULL,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+CREATE INDEX index_weekly_availabilities_on_schedule_id ON weekly_availabilities (schedule_id);
+
+CREATE TABLE daily_availabilities (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  start_time timestamp(6) NOT NULL,
+  end_time timestamp(6) NOT NULL,
+  schedule_id uuid NOT NULL,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+CREATE INDEX index_daily_availabilities_on_schedule_id ON daily_availabilities (schedule_id);
+
+CREATE TABLE specific_date_availabilities (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  schedule_id uuid NOT NULL,
+  date date,
+  unavailable boolean DEFAULT false,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  time_zone varchar DEFAULT 'UTC'
+);
+CREATE INDEX index_specific_date_availabilities_on_schedule_id ON specific_date_availabilities (schedule_id);
+
+CREATE TABLE specific_date_availability_slots (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  specific_date_availability_id uuid NOT NULL,
+  start_time timestamp(6) NOT NULL,
+  end_time timestamp(6) NOT NULL,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+CREATE INDEX idx_on_specific_date_availability_id_5f7f02e540 ON specific_date_availability_slots (specific_date_availability_id);
