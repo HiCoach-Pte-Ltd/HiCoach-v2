@@ -11,6 +11,7 @@
 <% if @owing.empty? %>
   <p class="admin-hint">Nothing is owed.</p>
 <% else %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Unpaid">
   <table class="admin-table">
     <thead><tr><th>Lesson or package</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th><th></th></tr></thead>
     <tbody>
@@ -51,10 +52,12 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>
 
 <% if @paid.any? %>
   <h2 class="admin-subtitle">Paid since</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Paid since">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Lesson or package</th><th>Paid by</th><th>Coach</th><th>Amount</th><th>Paid</th><th>How</th></tr></thead>
     <tbody>
@@ -79,4 +82,5 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>

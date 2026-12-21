@@ -10,6 +10,7 @@
 <% if @open.empty? %>
   <p class="admin-hint">No open disputes.</p>
 <% else %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Open disputes">
   <table class="admin-table">
     <thead><tr><th>Lesson or package</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Answer by</th><th>Airwallex's id</th><th></th></tr></thead>
     <tbody>
@@ -30,10 +31,12 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>
 
 <% if @over.any? %>
   <h2 class="admin-subtitle">Over</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Disputes that are over">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Lesson or package</th><th>Paid by</th><th>Coach</th><th>Disputed</th><th>How it ended</th><th>Airwallex's id</th><th></th></tr></thead>
     <tbody>
@@ -50,4 +53,5 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>

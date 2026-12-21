@@ -54,6 +54,8 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
     [ "Disputes (1)", "Package: 10 hours of tennis, bought Tue 1 Dec 2026, 10:00 am", sarah.name, sarah.email, "Daniel Reyes", NOTE,
       "Needs HiCoach's answer", "dst_9" ].each { assert_includes body, _1 }
     assert_not_includes body, "Evidence</a>"
+    # On a phone the wide table scrolls inside its own box, not the page.
+    assert_select "div.admin-table-scroll[role=region][tabindex='0'] table.admin-table", count: 1
     get evidence_admin_dispute_path(@dispute)
     assert_response :not_found
 
@@ -79,6 +81,7 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
       "confirm('Mark Sarah Koh\\'s S\\$366.04 as paid to HiCoach? Daniel Reyes was paid already.')" ].each { assert_includes body, _1 }
     assert_not_includes body, "Paid the coach directly</button>"
     assert_not_includes body, "HiCoach pays the coach</button>"
+    assert_select "div.admin-table-scroll[role=region][tabindex='0'] table.admin-table", count: 1
 
     # The buttons that aren't shown are refused all the same, and pay the coach nothing.
     earned = daniel.coach_earnings.sum(:amount_cents)
