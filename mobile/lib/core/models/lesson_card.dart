@@ -253,6 +253,7 @@ class LessonCard {
     this.money,
     this.credit,
     this.weatherStopped = false,
+    this.cardMissing = false,
   });
 
   final String id;
@@ -276,6 +277,10 @@ class LessonCard {
   /// Weather stopped play. The chip says "Stopped by weather" in place of
   /// "Confirmed", and of "Completed" once the lesson is charged.
   final bool weatherStopped;
+
+  /// The payer's card didn't move from the old app and the lesson's payment
+  /// is waiting for one, so the coach can remind them.
+  final bool cardMissing;
   final LessonSeries? series;
   final LessonReschedule? reschedule;
 
@@ -326,6 +331,9 @@ class LessonCard {
       // Read only when sent, so a response from before it existed still loads.
       weatherStopped:
           json.containsKey('weather_stopped') && _bool(json, 'weather_stopped'),
+      // Read only when sent, so a response from before it existed still loads.
+      cardMissing:
+          json.containsKey('card_missing') && _bool(json, 'card_missing'),
       series: series == null ? null : LessonSeries.fromJson(series),
       reschedule: reschedule == null
           ? null
