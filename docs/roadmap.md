@@ -348,7 +348,9 @@ Smaller, found while building:
 - **Slice 2:** nothing left. The button after a coach removes or changes a holiday ("Send Marcus a lesson
   link" under each lesson that stays cancelled) was built 16 Dec 2026.
 - **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
-  Apple); a student disputing a package payment with their bank. A disputed lesson's evidence on one page
+  Apple). A student disputing a package payment with their bank was built 22 Dec 2026 (branch
+  `claude/package-chargebacks`; its money questions are in "Questions for Joshua"); the "Evidence" page for a
+  disputed package is not built. A disputed lesson's evidence on one page
   for staff was built 20 Dec 2026, for a lesson and for a group class place.
 - **Slice 5:** PayNow at the package checkout; a coach
   closing their own account (HiCoach removing a coach, with students' unused package credit paid back, is
@@ -559,6 +561,51 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- A student disputing a package payment with their bank (built 22 Dec 2026, `Packages::Chargeback`; spec,
+  "Chargebacks"). Your words of 21 Dec fix the main rule. Ten things about the money they don't say. For each,
+  the version built is the one that moves nothing extra. The example throughout: 10 hours of tennis for S$955,
+  fee S$39.88, the coach's share S$915.12, so S$91.51 an hour; 4 hours used when the bank takes the payment.
+  Reply with the number and the letter, or "keep all".
+  1. When the credit is taken. You said "if the bank rules against us". A chargeback takes the money from
+     HiCoach before the bank has ruled. (a) Built: the unused credit and the coach's S$549.08 are taken at the
+     chargeback, as a lesson's money is, and go back if the dispute is won. (b) Take nothing until the dispute
+     is lost for good; until then HiCoach is out the S$955 and the student can still book with credit whose
+     payment is gone. Recommended: (a).
+  2. What a used hour is owed at. (a) Built: the coach's share, S$91.51, so S$366.04 for 4 hours, from "one
+     credit is worth the coach's share". (b) The price paid, S$95.50, so S$382. With (a) HiCoach loses its
+     S$39.88 fee. Recommended: (a).
+  3. Credit a booked lesson already holds. Say 2 of the 6 unused hours are booked. (a) Built: the lessons stay,
+     the coach pays back S$366.06 for the 4 free hours now, and each booked lesson that is taught adds S$91.51
+     to what the student owes (S$549.06 in all). (b) Cancel those lessons free when the bank takes the money, so
+     their credit is taken too and the coach pays back S$549.08. (c) Keep the lessons and put them on the
+     student's card. Recommended: (b), since each lesson taught to someone who has just taken a payment back is
+     more for HiCoach to collect.
+  4. Unused credit past its last day. Say the 6 unused hours had expired before the dispute. (a) Built: expired
+     credit is the coach's, as always; the coach pays back nothing, the student owes S$366.04, and HiCoach is out
+     S$549.08 and its fee. (b) The student owes for it too, S$915.12 in all. (c) The coach pays it back.
+     Recommended: (b).
+  5. A dispute of only part of the payment, say S$500 of the S$955. (a) Built: it is recorded, nothing moves,
+     and the Disputes page tells staff to settle it by hand. (b) Take unused credit up to the disputed amount.
+     Recommended: (a) until one is seen.
+  6. How the student pays what they owe. (a) Built: no card is tried ("Pay now" and adding a card leave it
+     out); they pay HiCoach another way and staff mark it "Paid to HiCoach". (b) "Pay now" charges their card.
+     Recommended: (a), since a card whose owner has just disputed a payment may be disputed again.
+  7. A dispute won after the student paid what they owed. HiCoach then has the S$955 back and their S$366.04.
+     (a) Built: the payment stays on record and the Disputes page says "look at it by hand"; nothing is
+     refunded by itself. (b) Refund it to them by itself. Recommended: (a); staff send it back by hand.
+  8. Money already refunded to the card. The coach was removed, so S$549.08 for the unused credit went back to
+     the student's card ("A coach who leaves"). The student then disputes all S$955 and the bank takes it: they
+     have the S$549.08 twice. (a) Built: nothing more is taken by itself; the student owes S$366.04, and the
+     Disputes page says "S$549.08 of this payment was already refunded to the card: it is not in what the
+     student owes, settle it by hand". (b) The student owes it too, S$915.12 in all. (c) It comes off the coach
+     again. Who bears it is yours to decide. Recommended: (b).
+  9. Other packages that renew by themselves. A student who owes can't buy a package (`Packages::Buy` refuses),
+     but another package they already hold with auto-renew on still renews on the same card, as it does for a
+     student who owes for a lesson. (a) Built: left as it is. (b) No renewal while the student owes for a
+     disputed package. Recommended: (b).
+  10. Airwallex's fee for a dispute (its amount isn't known yet, open decision 2). (a) Built: HiCoach bears it,
+      as for a lesson's dispute. (b) It is added to what the coach pays back, or to what the student owes.
+      Recommended: (a) until the amount is known.
 - Promo codes, "new students only" (rule 13) on a HiCoach code: does "new" mean new to HiCoach (never booked a
   lesson with any coach) or new to the coach being booked? Recommended: new to HiCoach, since HiCoach pays for
   the code to bring a student in. On a coach's own code it means new to that coach. Until you answer, a HiCoach
@@ -683,6 +730,18 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Decisions made for Joshua
 
+- Money decisions to check before launch: a student disputing a package payment with their bank (22 Dec 2026).
+  Your rule is built; where it says nothing, the cautious version is built and the question is in "Questions for
+  Joshua". What is built for each: (1) the credit is taken when the bank takes the money, before it rules, as
+  for a lesson, and goes back if the dispute is won; (2) a used hour is owed at the coach's share, not the price
+  paid; (3) credit a booked lesson holds stays with the lesson, and is owed once the lesson is taught; (4) unused
+  credit past its last day stays the coach's and nobody is asked for it; (5) a dispute of part of the payment
+  moves nothing, staff settle it by hand; (6) no card is tried for what the student owes, staff mark it paid to
+  HiCoach; (7) a dispute won after the student paid refunds nothing by itself; (8) money already refunded to the
+  card when a coach was removed is not asked of anyone, staff are told the amount on the Disputes page; (9) the
+  student's other packages still renew by themselves; (10) HiCoach bears Airwallex's dispute fee. The smaller
+  choices (rounding, who is told and in what words, no renewal of the disputed package, more than one dispute of
+  a purchase) are in `docs/requirements.md`, "Chargebacks", each as Claude's choice.
 - Buying a package from a coach's booking page (22 Dec 2026): 19 choices about the "Buy a package" button, the
   list of packages and its states, on hicoach.app and in the app. Each is in `docs/requirements.md`, "Buying a
   package from the coach's booking page". Five of them are more than wording, so check these first:
@@ -746,8 +805,8 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   through any booking, wallet or weekly lesson. Each is in the import plan, piece 4, "As built".
 - Joshua's answers of 21 Dec 2026: (1) Claude may read v1's `db/schema.rb`, reading only ("read it"); the import's
   made-up v1 copies its tables column for column. (2) A disputed package payment the bank rules against HiCoach:
-  the coach pays back the value of the credit not yet used (spec, "Chargebacks"; three parts still in "Questions
-  for Joshua"). (3) A coach with anything outstanding can't close their account (spec, "A coach who leaves").
+  the coach pays back the value of the credit not yet used (spec, "Chargebacks"; built 22 Dec 2026 on branch
+  `claude/package-chargebacks`, with what his words leave open in "Questions for Joshua"). (3) A coach with anything outstanding can't close their account (spec, "A coach who leaves").
   (4) Claude may change the test bucket's CORS settings; with no Google Cloud sign-in here, it is
   `docs/deploy/joshua-steps.md`, B.
 
@@ -1280,6 +1339,21 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 ### Not tried for real yet
 
+- A student disputing a package payment with their bank (22 Dec 2026, branch `claude/package-chargebacks`) has
+  run in tests, and on a local server with made-up data: the admin Disputes and Unpaid lessons pages and the
+  student's "Your card" page, 1280 and 390 wide, in headless Chrome. Nothing has run on the test site or in
+  Airwallex's test system, so a real dispute message for a package payment is assumed to look like a lesson's.
+  Not built: the "Evidence" page for a disputed package (the link is not shown for one). Small gaps, none of
+  which moves money: (1) the coach's lesson card, for a booked lesson that still holds credit of a disputed
+  package, shows the package's bar as if no credit was taken, and its "to your wallet" line can be a few cents
+  low; (2) the student's Packages screen still lists the package with its auto-renew switch and no word about
+  the dispute (the notice and "Your card" say it); (3) a coach can stop teaching a sport while a dispute holds
+  its credit, and the credit comes back for that sport if the dispute is won; (4) for a "Paid per lesson"
+  package, what the student owes is what the wallet received for used credit, so a lesson HiCoach later gave
+  back after a disagreement could leave it too high, for staff to correct by hand; (5) when two disputes of one
+  purchase swap which has the money, the coach's wallet lists the three entries (off, back, off) though the
+  total is right; (6) Airwallex is asked about a dispute a second time while the coach's lock is held, so a slow
+  answer holds that coach's other money actions for as long.
 - The app's "Update required" screen (22 Dec 2026) has only run in tests. Not tried: the screen on an iPhone
   and an Android phone, its button opening the App Store and Google Play, the check when the app comes back to
   the front, VoiceOver and TalkBack, and the oldest version changed in the admin panel on the test site. It waits on a

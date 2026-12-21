@@ -68,13 +68,9 @@ Each is built as the "Built" line says and can be changed.
 - **M21. "Renew by itself" starts ticked**, as on a link the coach sends. The student can untick it before
   paying.
 
-## Money decisions in work that is not merged yet
-
-Package chargebacks and a coach closing their account are built and tested, and a second reviewer is reading
-each before it merges. The promo code on a package is being built now, to the rules below. Each group moves to
-the section above when it merges, and this list is corrected then if the build ended differently.
-
 ### When a bank takes back a package payment
+
+The full questions, with the S$955 example, are in `docs/roadmap.md` under "Questions for Joshua".
 
 - **M22. What a used hour is owed at.** Built: the coach's share of the hour (S$91.51 in the example), not the
   price the student paid (S$95.50). HiCoach loses its fee.
@@ -91,6 +87,12 @@ the section above when it merges, and this list is corrected then if the build e
 - **M30. The student's other packages still renew by themselves while they owe money**, though buying by hand
   is refused. Built: left as it is.
 - **M31. Airwallex's dispute fee.** Nothing says who bears it and nothing is built for it, so HiCoach bears it.
+
+## Money decisions in work that is not merged yet
+
+A coach closing their account is built and tested, and is being corrected after a second reviewer read it. The
+promo code on a package is being built now, to the rules below. Each group moves to the section above when it
+merges, and this list is corrected then if the build ended differently.
 
 ### A coach's promo code on a package
 

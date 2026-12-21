@@ -11,7 +11,8 @@ module Coach
   #   and is available at once. A withdrawal takes all of it.
   # - A chargeback (spec, "Chargebacks") is an earning below zero that counts at once, and so does
   #   the amount coming back. Available can then be below zero: nothing can be withdrawn, and the
-  #   next earnings make it up.
+  #   next earnings make it up. A disputed package takes what its unused credit was worth, when it
+  #   was "Paid upfront" (Packages::Chargeback).
   # - Money HiCoach gave back to the student after a disagreement is an earning below zero too, and
   #   counts from the same time as the lesson's own pay.
   # - So is what the unused credit of a "Paid upfront" package was worth when HiCoach removed the
@@ -226,6 +227,11 @@ module Coach
 
     def title(earning)
       name = earning.learner&.name
+      # A package's payment the bank took back, for its unused credit (Packages::Chargeback).
+      if earning.card_dispute_id && earning.package_purchase_id
+        return buyer(earning, earning.source == "chargeback" ? "Disputed package payment" : "Disputed package payment returned")
+      end
+
       case earning.source
       when "lesson_charge" then name ? "Lesson with #{name}" : "Lesson"
       when "cancellation_charge" then [ cancelled(earning), name ].compact.join(", ")
