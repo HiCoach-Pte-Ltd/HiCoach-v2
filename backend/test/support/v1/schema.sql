@@ -320,3 +320,38 @@ CREATE TABLE demerits (
   created_at timestamp(6) NOT NULL,
   updated_at timestamp(6) NOT NULL
 );
+
+CREATE TABLE conversations (
+  id uuid PRIMARY KEY,
+  name varchar,
+  creator_id uuid NOT NULL,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL
+);
+
+CREATE TABLE participants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  conversation_id uuid NOT NULL,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL,
+  deleted boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE messages (
+  id uuid PRIMARY KEY,
+  conversation_id uuid NOT NULL,
+  sender_id uuid NOT NULL,
+  content text,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL
+);
+
+CREATE TABLE message_reads (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  message_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  seen_at timestamp,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL
+);
