@@ -343,5 +343,24 @@ module Packages
         assert_equal [ 0, 600 ], [ free.reload.paid_back_cents, free.credit_batch.paid_back_minutes ]
       end
     end
+
+    # Rule 12: after a chargeback the coach pays back only what the student was charged (Packages::Chargeback,
+    # unchanged by this piece: it works from what the purchase says the card paid).
+    test "a bank that takes back a package bought with a code takes the discounted purchase's value off the wallet" do
+      package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "upfront")
+      with_payments do |fake|
+        purchase = buy("SUMMER", link: link_for(package)).call
+        assert_equal [ [ "package_upfront", 87_656 ] ], earnings(purchase)
+
+        fake.dispute_becomes("dst_1", intent_id: purchase.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 91_500)
+        dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+
+        # All 10 hours are unused: what Daniel received for the S$915, not what S$955 would have brought him.
+        assert_equal [ purchase, 600, 87_656 ], [ dispute.package_purchase, dispute.credit_minutes, dispute.credit_cents ]
+        assert_equal [ [ "package_upfront", 87_656 ], [ "chargeback", -87_656 ] ], earnings(purchase).sort.reverse
+        assert_equal 0, purchase.credit_batch.reload.left_minutes
+        assert_not UnpaidCharge.owing_by?(sarah)
+      end
+    end
   end
 end

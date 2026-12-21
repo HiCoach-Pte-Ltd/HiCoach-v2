@@ -12,7 +12,9 @@
 #
 # What lessons take from it are its uses (CreditUse). Credits::Settle is the one place that
 # reserves, returns and adds credit. paid_back_minutes of it were unused when its coach was removed
-# and went back to the payer as money (Packages::PayBack): they can't be booked with any more.
+# and went back to the payer as money (Packages::PayBack): they can't be booked with any more. Unused
+# credit taken while the payer's bank has the package's money counts there too, until the dispute is
+# won or dropped (Packages::Chargeback).
 class CreditBatch < ApplicationRecord
   SOURCES = %w[package weather waiver refund decision moved].freeze
 

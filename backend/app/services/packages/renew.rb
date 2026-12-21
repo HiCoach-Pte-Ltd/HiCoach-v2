@@ -21,6 +21,8 @@ module Packages
   #   student is emailed a link to the package, where they pay and their bank asks them to approve
   #   (package_renewal_needs_approval). "Renew automatically" stays checked there, so the package
   #   they buy renews in turn.
+  # - Nothing while the student's bank has the package's payment (a dispute; Packages::Chargeback): its
+  #   credit was taken, not used.
   #
   # Credits::Settle asks for this as soon as a lesson's reservation leaves a package with an hour or
   # less, and when the coach accepts a request that took some of it (RenewPackageJob);
@@ -80,6 +82,9 @@ module Packages
     # The checks call makes before anything else, so the line price_now_cents backs is never said where call does nothing.
     def renewable?(batch)
       return false if Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
+      # Its credit is gone because the payer's bank took its payment back, not because it was used
+      # (Chargeback): no card is charged for another.
+      return false if @purchase.card_disputes.any?(&:money_taken?)
 
       batch.present? && batch.expires_on >= Credits.today(@now)
     end

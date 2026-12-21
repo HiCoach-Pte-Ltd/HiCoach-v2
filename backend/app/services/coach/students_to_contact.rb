@@ -29,10 +29,12 @@ module Coach
     end
 
     # Packages a student bought and can still book with, with 2 hours or less not yet booked and
-    # something still to be used: the next lessons finish them.
+    # something still to be used: the next lessons finish them. Not one whose unused credit was taken
+    # back (the student's bank took its payment back: Packages::Chargeback): lessons didn't finish it.
     def finishing_packages
       @finishing_packages ||= batches.select do |batch|
-        batch.package_purchase_id && batch.left_minutes <= FINISHING_MINUTES && used_minutes(batch) < batch.minutes
+        batch.package_purchase_id && batch.paid_back_minutes.zero? && batch.left_minutes <= FINISHING_MINUTES &&
+          used_minutes(batch) < batch.minutes
       end
     end
 

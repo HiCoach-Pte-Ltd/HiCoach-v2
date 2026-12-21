@@ -14,6 +14,9 @@ module Payments
   # approve payouts can have HiCoach cover the coach, or mark it paid outside the app.
   module Unpaid
     APPROVERS_ONLY = "Only staff named to approve payouts can do this: it changes what a coach is paid.".freeze
+    # Credit used from a package whose payment the student's bank took back (Packages::Chargeback): the
+    # coach kept their pay for it, so there is nothing to cover and no cash for the coach to take.
+    COACH_KEPT = "The coach kept their pay for this credit, so the money is HiCoach's: mark it paid to HiCoach once it is.".freeze
     # Records that the lesson's charge didn't go through; payment is the CardPayment that failed, or nil
     # when the payer has no card left to try. reason: given when no card was tried (SwitchedOff.cover).
     # Returns the UnpaidCharge, or nil when there is nothing to owe. Safe to call again.
@@ -43,8 +46,11 @@ module Payments
     # Tries every lesson this payer still owes again on the card they have now, oldest first.
     # Returns the UnpaidCharges tried; paid? says which went through. Raises Unavailable when
     # Airwallex can't be reached: what was paid before that stays paid.
+    # shortcut: what is owed for a disputed package's used credit is never tried on a card (the same
+    # login's bank has just taken a payment back); staff mark it paid. Charge it here if Joshua decides so.
     def self.pay(user, now:)
-      UnpaidCharge.owing.where(payer: user).includes(:lesson, group_class_place: :group_class).order(:created_at).to_a.each { settle(_1, now: now) }
+      UnpaidCharge.owing.for_card.where(payer: user).includes(:lesson, group_class_place: :group_class).order(:created_at).to_a
+                  .each { settle(_1, now: now) }
     end
 
     # Tries one unpaid lesson, or place in a class, again. Returns the UnpaidCharge.
@@ -62,6 +68,8 @@ module Payments
     # money has been taken though this still reads as owing (paid_already).
     def self.cover(charge, by:, now:)
       approver!(by)
+      raise Admin::Refused, COACH_KEPT if charge.for_package?
+
       paid = nil
       charge.with_lock do
         next if (paid = paid_already(charge, now))
@@ -82,6 +90,7 @@ module Payments
     def self.mark_paid(charge, to:, by:, now:)
       approver!(by)
       raise ArgumentError, "paid to #{to.inspect}" unless UnpaidCharge::PAID_TO.include?(to)
+      return mark_package_paid(charge, to: to, by: by, now: now) if charge.for_package?
 
       lesson = charge.subject
       lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: now).call }
@@ -101,6 +110,20 @@ module Payments
 
       charge
     end
+
+    # What a student owes for a disputed package's used credit, paid to HiCoach outside the app. No card
+    # pays it and the coach earns nothing more: they kept their pay for that credit.
+    def self.mark_package_paid(charge, to:, by:, now:)
+      raise Admin::Refused, COACH_KEPT if to == "coach"
+
+      charge.with_lock do
+        raise Admin::Refused, "That #{charge.noun} is paid already." if charge.paid?
+
+        charge.update!(paid_at: now, paid_to: to, marked_paid_by: by)
+      end
+      charge
+    end
+    private_class_method :mark_package_paid
 
     # Whether a card is paying for what is owed, or has paid: money held for it that a charge is about to
     # take (Charge), begun since the caller let the open payments go, or money taken. Read under the charge's
