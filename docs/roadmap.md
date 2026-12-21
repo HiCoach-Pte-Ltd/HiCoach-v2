@@ -554,12 +554,6 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
-- Past lessons moved from v1: should each say whether it was paid? (the v1 import, piece 8). v2's lesson
-  history builds its payment line from v2's own payment records, and a lesson moved from v1 has none, so
-  today it shows the lesson and its price with no payment line. v1 does know which lessons were paid.
-  Recommended: add one line, "Paid in the old app" or "Not paid in the old app", read from v1's payment
-  record at the move and never used to charge anyone. Reply "yes" for that line, or "no" to leave old
-  lessons without one.
 - PayNow at the package checkout (slice 5) needs Airwallex's test keys: `docs/deploy/joshua-steps.md`, step C.
 - The retention policy (`docs/data-retention.md`, approved text) needs three rows changed after your 21 Dec
   answers: chat blocks and reports kept until the account closes, how long a reset code for an unknown address
