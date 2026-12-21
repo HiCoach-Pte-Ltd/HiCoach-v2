@@ -124,6 +124,32 @@ Access:
 - Never show a state by colour alone. Add a word, a tick or an icon.
 - Text must be able to grow. Do not fix the height of boxes that hold text.
 
+## How it should look and feel
+
+It should look calm and well made, and a parent should be able to book a lesson without thinking.
+
+Easy to use:
+
+- One main action on each screen. It is the only Emerald 500 button, and it sits at the foot of the screen where a thumb reaches it.
+- Show only what the next tap needs. Put optional things behind a row that opens, not on the screen.
+- Booking a lesson from the coach page takes three taps after the time is picked: Next, Ask Daniel, done. Do not add steps.
+- Keep the picked day, time and price in view at the foot of the screen while the person scrolls.
+- Every screen says where the person is and has a way back.
+- Use the same card, the same chip and the same button everywhere. A thing that looks the same works the same.
+- At most one short line of explanation on a screen, and only about money or cancelling.
+- Draw the empty and loading states of screens 1, 2 and 11. An empty screen offers one useful action.
+
+Good to look at:
+
+- Photos carry the screen. Keep text off the photos and keep everything else quiet.
+- Give things room. Use 20 pixel screen margins, 16 pixels inside cards and 24 to 32 pixels between sections.
+- Make the order of importance plain by size. Names, prices and times are large and in Sora. Details are smaller and Grey.
+- Line things up on one left edge. Do not centre blocks of text.
+- Separate things with space and the page colour. Use lines only at card edges and between list rows.
+- Do not put a card inside a card. Do not give every row an icon in a coloured circle.
+- No decoration that carries no meaning: no patterns, no blobs, no illustrations of sports gear.
+- Motion is small and quick, about 0.2 seconds, and only where something changes. Nothing moves by itself.
+
 ## What to deliver
 
 - A working web prototype in plain HTML and CSS, with a little JavaScript for the day strip, the list and map switch, the sheets and picking a time. No sign-in and no server.
