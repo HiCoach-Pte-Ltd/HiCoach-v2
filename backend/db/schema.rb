@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1065,6 +1065,45 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_100000) do
     t.index ["sport_id"], name: "index_price_changes_on_sport_id"
   end
 
+  create_table "promo_code_uses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "promo_code_id", null: false
+    t.uuid "user_id", null: false
+    t.datetime "given_back_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["promo_code_id", "user_id"], name: "index_promo_code_uses_once_a_login", unique: true, where: "(given_back_at IS NULL)"
+    t.index ["promo_code_id"], name: "index_promo_code_uses_on_promo_code_id"
+    t.index ["user_id"], name: "index_promo_code_uses_on_user_id"
+  end
+
+  create_table "promo_codes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "code", null: false
+    t.uuid "coach_profile_id"
+    t.integer "percent_off"
+    t.integer "amount_off_cents"
+    t.boolean "packages", default: false, null: false
+    t.integer "weekly_weeks"
+    t.uuid "only_coach_ids", default: [], null: false, array: true
+    t.uuid "only_sport_ids", default: [], null: false, array: true
+    t.date "lessons_from"
+    t.date "lessons_to"
+    t.integer "from_minute"
+    t.integer "to_minute"
+    t.integer "max_uses"
+    t.date "ends_on"
+    t.datetime "stopped_at"
+    t.uuid "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "code"], name: "index_promo_codes_on_coach_profile_id_and_code", unique: true, where: "(coach_profile_id IS NOT NULL)"
+    t.index ["code"], name: "index_promo_codes_on_hicoach_code", unique: true, where: "(coach_profile_id IS NULL)"
+    t.index ["created_by_id"], name: "index_promo_codes_on_created_by_id"
+    t.check_constraint "(percent_off IS NULL) <> (amount_off_cents IS NULL)", name: "promo_codes_one_discount"
+    t.check_constraint "amount_off_cents > 0", name: "promo_codes_amount"
+    t.check_constraint "code::text ~ '^[A-Z0-9]{4,20}$'::text", name: "promo_codes_word"
+    t.check_constraint "percent_off >= 1 AND percent_off <= 100", name: "promo_codes_percent"
+  end
+
   create_table "push_devices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "token", null: false
     t.string "platform", null: false
@@ -1628,6 +1667,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_100000) do
   add_foreign_key "penalty_points", "users", column: "removed_by_id"
   add_foreign_key "price_changes", "coach_profiles"
   add_foreign_key "price_changes", "sports"
+  add_foreign_key "promo_code_uses", "promo_codes"
+  add_foreign_key "promo_code_uses", "users"
+  add_foreign_key "promo_codes", "coach_profiles"
+  add_foreign_key "promo_codes", "users", column: "created_by_id"
   add_foreign_key "push_devices", "allowlisted_jwts", on_delete: :cascade
   add_foreign_key "push_devices", "users", on_delete: :cascade
   add_foreign_key "push_messages", "messages", on_delete: :cascade

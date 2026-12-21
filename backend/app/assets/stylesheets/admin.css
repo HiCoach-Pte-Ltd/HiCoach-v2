@@ -21,7 +21,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
    one line on a 1280 screen, wrapping only on a narrower one. */
 .admin-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); flex: 1 1 100%; order: 3; margin: 0 calc(-1 * var(--space-2)); }
 .admin-nav a {
-  color: var(--grey-on-dark); text-decoration: none; font-weight: 600; padding: var(--space-2);
+  color: var(--grey-on-dark); text-decoration: none; font-weight: 600; font-size: 14px; padding: var(--space-2);
   border-radius: var(--radius-sm);
 }
 .admin-nav a:hover, .admin-nav a.is-current { color: var(--white); background: var(--ink-2); }
@@ -183,12 +183,13 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-stack-form > .admin-field:has(textarea) { width: min(100%, 560px); }
 .admin-stack-form > .admin-field textarea { min-width: 0; }
 .admin-field input[type="date"], .admin-field input[type="time"] { min-width: 0; }
-.admin-field input[type="radio"] { min-width: 0; min-height: 0; margin: 0 var(--space-2) 0 0; accent-color: var(--emerald-700); }
+.admin-field input[type="radio"], .admin-field input[type="checkbox"] { min-width: 0; min-height: 0; margin: 0 var(--space-2) 0 0; accent-color: var(--emerald-700); }
 .admin-field select {
   font: 400 15px var(--font-body); color: var(--ink); background: var(--white);
   border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); min-height: 44px; max-width: 100%;
 }
 fieldset.admin-field { border: 0; margin: 0; padding: 0; }
+fieldset.admin-field legend { padding: 0; }
 fieldset.admin-field label { display: flex; align-items: center; min-height: 32px; }
 .admin-place p { margin: 0; }
 .admin-place [hidden] { display: none; }

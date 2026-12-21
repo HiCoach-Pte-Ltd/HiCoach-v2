@@ -1,0 +1,87 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# The admin panel's Promo codes page (slice 11, piece 11; spec, "Promo codes"): HiCoach's own codes.
+class AdminPromoCodesTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+
+  setup { travel_to(t("2026-12-21 10:00")) }
+
+  FIELDS = { code: "summer10", kind: "percent", value: "50", weekly: "first" }.freeze
+
+  test "a payout approver makes a code, reads it in the list and stops it" do
+    sam = sign_in_approver
+    post "/admin/promo_codes", params: FIELDS.merge(coaches: "daniel-reyes", sport_ids: [ sports(:tennis).id ],
+                                                    lessons_from: "2027-01-04", from_time: "09:00", to_time: "17:30",
+                                                    max_uses: "100", ends_on: "2027-01-31")
+    assert_redirected_to "/admin/promo_codes"
+    assert_equal "SUMMER10 is saved.", flash[:notice]
+    code = PromoCode.sole
+    assert_equal sam, code.created_by
+    code.uses.create!(user: users(:lisa))
+
+    get "/admin/promo_codes"
+    assert_response :ok
+    assert_select "nav a.is-current", "Promo codes"
+    assert_select "form[action='/admin/promo_codes'] input[name=code]"
+    assert_select "tr", text: /SUMMER10.*50% off.*The first lesson only.*Coaches: daniel-reyes.*Sports: Tennis.*Lessons from Mon 4 Jan 2027.*Starting from 9:00 am until 5:30 pm.*1 of 100.*Sun 31 Jan 2027.*Can be used/m
+    assert_select "tr button", "Stop"
+
+    delete "/admin/promo_codes/#{code.id}"
+    assert_equal "SUMMER10 is stopped.", flash[:notice]
+    get "/admin/promo_codes"
+    assert_select "tr", text: /SUMMER10.*Stopped Mon 21 Dec 2026/m
+    assert_select "tr button", count: 0
+  end
+
+  test "a refused code says why and saves nothing" do
+    sign_in_approver
+    post "/admin/promo_codes", params: FIELDS.merge(value: "150")
+    assert_equal "The percentage is a whole number from 1 to 100.", flash[:alert]
+    post "/admin/promo_codes", params: FIELDS.merge(code: [ "A" ])
+    assert_equal "A code is 4 to 20 letters and digits.", flash[:alert]
+    post "/admin/promo_codes", params: FIELDS.merge(sport_ids: [ SecureRandom.uuid ])
+    assert_equal "Pick the sports again.", flash[:alert]
+    assert_equal 0, PromoCode.count
+  end
+
+  test "staff who don't approve payouts read the list and can't make or stop a code" do
+    code = PromoCode.create!(code: "WELCOME", amount_off_cents: 1000)
+    sign_in_staff
+    get "/admin/promo_codes"
+    assert_response :ok
+    assert_select "form[action='/admin/promo_codes']", count: 0
+    assert_select "p", "Only the staff who approve payouts can make or stop a HiCoach code."
+    assert_select "tr", text: /WELCOME.*S\$10 off.*Every lesson.*Every coach, sport, day and time.*0.*None.*Can be used/m
+    assert_select "tr button", count: 0
+
+    post "/admin/promo_codes", params: FIELDS
+    assert_equal "Only the staff who approve payouts can make or stop a HiCoach code.", flash[:alert]
+    delete "/admin/promo_codes/#{code.id}"
+    assert_equal "Only the staff who approve payouts can make or stop a HiCoach code.", flash[:alert]
+    assert_equal [ "WELCOME" ], PromoCode.pluck(:code)
+    assert_nil code.reload.stopped_at
+  end
+
+  test "a coach's own code isn't on the page and can't be stopped from it" do
+    own = PromoCode.create!(code: "DANIEL5", coach_profile: coach_profiles(:daniel), percent_off: 5)
+    sign_in_approver
+    get "/admin/promo_codes"
+    assert_select "p", "None yet."
+    delete "/admin/promo_codes/#{own.id}"
+    assert_response :not_found
+    assert_nil own.reload.stopped_at
+  end
+
+  test "signed out, the page asks for sign-in" do
+    code = PromoCode.create!(code: "WELCOME", amount_off_cents: 1000)
+    get "/admin/promo_codes"
+    assert_redirected_to "/admin/sign_in"
+    post "/admin/promo_codes", params: FIELDS
+    assert_redirected_to "/admin/sign_in"
+    delete "/admin/promo_codes/#{code.id}"
+    assert_redirected_to "/admin/sign_in"
+    assert_equal [ "WELCOME" ], PromoCode.pluck(:code)
+    assert_nil code.reload.stopped_at
+  end
+end

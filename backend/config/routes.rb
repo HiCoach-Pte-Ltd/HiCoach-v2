@@ -392,6 +392,8 @@ Rails.application.routes.draw do
       end
       # Find a coach's banners (Admin::BannersController).
       resources :banners, only: %i[index create destroy]
+      # HiCoach's own promo codes (Admin::PromoCodesController); destroy stops one.
+      resources :promo_codes, only: %i[index create destroy]
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end

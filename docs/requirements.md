@@ -743,6 +743,20 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   17. HiCoach's part goes into the coach's wallet and is paid out on Sunday.
   18. The coach chooses, for each code, lessons only or packages too (this replaces "lessons, packages or both" above: there is no packages-only code). A code on packages can also take more off a package the coach already discounted.
 
+- HiCoach's own codes in the admin panel, built 22 Dec 2026 (slice 11, piece 11). Nothing changes a price yet: that comes with the booking page (piece 13). Each line is Recommended: Claude's choice, 22 Dec 2026, and stands until Joshua changes it.
+  1. A code is 4 to 20 letters and digits. It is kept in capitals without spaces, so "summer 10" typed any way is SUMMER10.
+  2. A HiCoach code's word is used once: a stopped code's word can't be given to a new code, so a report never mixes two codes.
+  3. A code is stopped, never deleted. Nobody can type it from then on; it stays on what was booked with it (rule 15).
+  4. Only the staff who approve payouts make and stop HiCoach's codes, as HiCoach pays for them. Everyone on staff can read the list. For Joshua to confirm (roadmap, "Questions for Joshua").
+  5. "Lesson days" limit the day the lesson starts, and "lesson times" the time it starts, both in Singapore time, the first and the last included.
+  6. The last day is the last Singapore day the code can be typed.
+  7. The total limit counts uses that weren't given back (rule 14).
+  8. Where a coach's own code and a HiCoach code are the same word, the coach's own is the one found on that coach's page while it runs; once it is stopped or past its last day, HiCoach's is. A coach's code doesn't stop HiCoach making a code with the same word. For Joshua to confirm (roadmap, "Questions for Joshua").
+  9. A HiCoach code has no "new students only" box yet: whether "new" means new to HiCoach or new to that coach is Joshua's (roadmap, "Questions for Joshua").
+  10. What the person who types a code reads when it can't be used: "NOPE isn't a code we know. Check the spelling.", "SUMMER10 has ended." (stopped, or past its last day), "SUMMER10 is for lessons, not packages.", "SUMMER10 can't be used with this coach.", "SUMMER10 can't be used for golf.", "SUMMER10 is for lessons from Mon 4 Jan until Sun 31 Jan.", "SUMMER10 is for lessons that start from 9:00 am until 5:00 pm.", "You've already used SUMMER10." and "SUMMER10 has been used as many times as it allows." Text that isn't shaped like a code reads "That isn't a code we know. Check the spelling."
+  11. "A set number of weeks" (rule 4) is weeks on the calendar, counted from the first lesson; "the first lesson only" is one week. For Joshua to confirm (roadmap, "Questions for Joshua").
+  12. A code's last day and its last lesson day can't already be past when it is made. A sport that has since been merged away is refused: "Pick the sports again." When staff merge a sport into another, a code limited to it follows.
+
 ### Decisions of 21 Dec 2026 (Joshua)
 
 Decided, Joshua, 21 Dec 2026. Where one changes an older line, that line says so.
