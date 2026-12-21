@@ -39,6 +39,10 @@ class GroupClasses::HidingTest < ActiveSupport::TestCase
     e.code
   end
 
+  test "a coach can't join their own class" do
+    assert_equal "class_own", refusal { join(make_class, :daniel, myself: true) }
+  end
+
   test "a class hidden from a child is hidden from both parents, and from nobody else" do
     group_class = make_class
     hiding(group_class).save([ chloe.id ])

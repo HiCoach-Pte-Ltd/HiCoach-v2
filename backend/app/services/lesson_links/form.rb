@@ -100,7 +100,8 @@ module LessonLinks
       return Student.new(learner: nil, payer: nil, for_child: for_child) if ActiveModel::Type::Boolean.new.cast(given[:new])
 
       pair = @coach.coach_students.includes(:learner, :payer).find_by(learner_id: given[:learner_id].to_s, payer_id: given[:payer_id].to_s)
-      refuse("link_student") unless pair
+      # A coach who got onto their own Students list can't send themselves a lesson.
+      refuse("link_student") unless pair && pair.payer_id != @coach.user_id
       Identity::Access.check_student!(pair)
       Student.new(learner: pair.learner, payer: pair.payer, for_child: pair.learner.user_id != pair.payer_id)
     end

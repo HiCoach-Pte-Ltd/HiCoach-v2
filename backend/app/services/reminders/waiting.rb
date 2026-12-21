@@ -128,6 +128,7 @@ module Reminders
         next unless LessonLinks::Page.open?(link, lesson, @now)
 
         user_id = link.claimed_by_id || lesson.payer_id or next
+        next if user_id == link.coach_profile.user_id
         thing("link", link, user_id, link.created_at, lesson.starts_at)
       end
     end
