@@ -6,6 +6,7 @@
 # that day and finished. "load", "link", "site", "stop", "start" and "destroy" have NOT been run for
 # real: they pass "bash -n" and the shellcheck tool, and the key pair, decrypt, convert and count
 # steps were tried on a made-up database on a developer machine.
+# "import" (added 21 Dec 2026) has NOT been run for real: it passes "bash -n" and shellcheck only.
 # "counts" (added 17 Dec 2026) has NOT been run for real either: its queries were run through psql 16
 # against an empty database and against one made-up table, which checks their wording, not their answers.
 #
@@ -15,6 +16,9 @@
 #   bash rehearsal.sh load      check, open and load an encrypted copy of v1 into the database v1_copy
 #   bash rehearsal.sh link      by hand only: make the one-time upload link for the AWS steps
 #   bash rehearsal.sh site      put the test site's newest code on the rehearsal site
+#   bash rehearsal.sh import X  run one step of the v1 import on the rehearsal site's database, where X is
+#                               dry | write | fill-dry | fill | check | empty (docs/deploy/rehearsal.md,
+#                               "Running the import")
 #   bash rehearsal.sh stop      switch the database machine off between rehearsals
 #   bash rehearsal.sh start     switch it on again
 #   bash rehearsal.sh status    what exists, and the numbers Claude asks for
@@ -34,8 +38,9 @@
 # Safe to run again: what exists is kept, and no password or key is ever changed or shown.
 # The test site (hicoach-backend-staging, hicoach-staging) is only read, for the name of its image.
 #
-# Not built yet (next pull requests): the GitHub button "Run the rehearsal import" and deploying
-# this site from GitHub. Replacing every email and phone number is built into the import itself
+# Not built yet (next pull requests): deploying this site from GitHub. The import is run from here
+# ("import", 21 Dec 2026), not from a GitHub button: no account outside Google Cloud is given a way to
+# start something that reads the copy. Replacing every email and phone number is built into the import itself
 # (backend/app/services/import/v1/contact_scrub.rb); the site's part is the setting
 # HICOACH_REHEARSAL_DATABASE, added 12 Dec 2026 and not yet run for real.
 # =============================================================================
@@ -67,7 +72,12 @@ V2_ROLE=v2_rehearsal
 POSTGRES=17
 RUN_SA_NAME=hicoach-rehearsal-run
 UPLOAD_SA_NAME=hicoach-rehearsal-upload
+IMPORT_SA_NAME=hicoach-rehearsal-import
+IMPORT_JOB=hicoach-rehearsal-import
+# Optional: up to 5 addresses the import leaves as they are (V1_KEEP_EMAILS). Made by hand, never here.
+KEEP_SECRET=rehearsal-keep-emails
 RUN_SA=$RUN_SA_NAME@$PROJECT.iam.gserviceaccount.com
+IMPORT_SA=$IMPORT_SA_NAME@$PROJECT.iam.gserviceaccount.com
 UPLOAD_SA=$UPLOAD_SA_NAME@$PROJECT.iam.gserviceaccount.com
 KEY_NAME="HiCoach rehearsal copy"
 
@@ -431,10 +441,109 @@ make_site_account() {
     gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
       --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor > /dev/null
   done
-  # PLACEHOLDER (next pull request, "Run the rehearsal import"): the account that runs the import
-  # is given rehearsal-v1-database-url there. The rehearsal site itself never gets it. Whatever
-  # runs the import must carry the site's HICOACH_REHEARSAL_DATABASE too, and takes the keep list
-  # (V1_KEEP_EMAILS) from a secret of its own, never from this script or the repository.
+  # The rehearsal site itself never gets rehearsal-v1-database-url: only the import's own account
+  # does (make_import_account).
+}
+
+# ---- running the import -----------------------------------------------------
+
+# The import runs as an account of its own. It reads what the site reads, plus the one secret the
+# site never gets: where the copy of v1 is. The keep list is read only when its secret exists.
+make_import_account() {
+  have gcloud iam service-accounts describe "$IMPORT_SA" --project "$PROJECT" ||
+    gcloud iam service-accounts create "$IMPORT_SA_NAME" --project "$PROJECT" \
+      --display-name="Rehearsal import"
+  local secret
+  for secret in "${SITE_SECRETS[@]}" rehearsal-v1-database-url; do
+    gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
+      --member="serviceAccount:$IMPORT_SA" --role=roles/secretmanager.secretAccessor > /dev/null
+  done
+  if secret_exists "$KEEP_SECRET"; then
+    gcloud secrets add-iam-policy-binding "$KEEP_SECRET" --project "$PROJECT" \
+      --member="serviceAccount:$IMPORT_SA" --role=roles/secretmanager.secretAccessor > /dev/null
+  fi
+}
+
+# One step of the import, as a Cloud Run job on the rehearsal site's own image and private network:
+# the same code the site runs, the same database, no way out to the internet, no timed jobs.
+#   dry       bin/rails db:prepare v1:import            counts only, nothing written
+#   write     the same with WRITE=1                     writes, and replaces every contact
+#   fill-dry  bin/rails v1:fill_forward                 counts only
+#   fill      the same with WRITE=1
+#   check     bin/rails v1:check                        the go or no-go numbers; writes nothing
+#   empty     bin/rails db:schema:load                  empties the rehearsal v2, for another try
+# What the job prints is counts and v2 ids, never a name or an address (backend/lib/tasks/
+# v1_import.rake), and this shows it. HICOACH_REHEARSAL_DATABASE is what makes the import replace
+# every contact: without it the import refuses to write here.
+run_import() {
+  local what=${1:-} tasks write=0 typed
+  case "$what" in
+    dry) tasks="db:prepare,v1:import" ;;
+    write) tasks="db:prepare,v1:import"; write=1 ;;
+    fill-dry) tasks="v1:fill_forward" ;;
+    fill) tasks="v1:fill_forward"; write=1 ;;
+    check) tasks="v1:check" ;;
+    empty) tasks="db:schema:load" ;;
+    *) halt "Use: bash rehearsal.sh import dry | write | fill-dry | fill | check | empty" ;;
+  esac
+  step "The v1 import on the rehearsal site: $what"
+  need_running
+  if [ "$what" = empty ]; then
+    say "This empties the rehearsal site's own database, $V2_DATABASE: everything an import wrote there."
+    say "It does not touch $V1_DATABASE, the test site, the live v2 or anything on AWS."
+    read -r -p "Type $V2_DATABASE to empty it, or anything else to stop: " typed
+    [ "$typed" = "$V2_DATABASE" ] || halt "Nothing was emptied."
+  elif [ "$write" = 1 ]; then
+    read -r -p "This writes to the rehearsal site's database. Type yes to go on: " typed
+    [ "$typed" = "yes" ] || halt "Nothing was written."
+  fi
+
+  local image address settings secrets
+  image=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" \
+    --format='value(spec.template.spec.containers[0].image)' 2> /dev/null || true)
+  [ -n "$image" ] || halt "The rehearsal site isn't there, so there is no code to run. Run: bash rehearsal.sh site"
+  make_import_account
+  address=$(private_address)
+  settings="DATABASE_URL=postgres://$V2_ROLE@$address/$V2_DATABASE"
+  settings="$settings|CACHE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cache"
+  settings="$settings|QUEUE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_queue"
+  settings="$settings|CABLE_DATABASE_URL=postgres://$V2_ROLE@$address/${V2_DATABASE}_cable"
+  settings="$settings|HICOACH_REHEARSAL_DATABASE=$V2_DATABASE"
+  [ "$write" = 1 ] && settings="$settings|WRITE=1"
+  # Rails refuses to load a schema over a production database unless told to.
+  [ "$what" = empty ] && settings="$settings|DISABLE_DATABASE_ENVIRONMENT_CHECK=1"
+  secrets="HICOACH_DATABASE_PASSWORD=rehearsal-v2-database-password:latest,SECRET_KEY_BASE=rehearsal-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=rehearsal-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=rehearsal-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=rehearsal-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=rehearsal-ar-key-derivation-salt:latest"
+  if [ "$what" != empty ]; then
+    secrets="$secrets,V1_DATABASE_URL=rehearsal-v1-database-url:latest"
+    secret_exists "$KEEP_SECRET" && secrets="$secrets,V1_KEEP_EMAILS=$KEEP_SECRET:latest"
+  fi
+
+  gcloud run jobs deploy "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" \
+    --image "$image" --command ./bin/rails --args "$tasks" --service-account "$IMPORT_SA" \
+    --network "$NETWORK" --subnet "$SUBNET" --vpc-egress all-traffic \
+    --max-retries 0 --task-timeout 30m --memory 2Gi \
+    --set-env-vars "^|^$settings" --set-secrets "$secrets" --quiet > /dev/null
+
+  local started ended result=0 execution
+  started=$(date +%s)
+  gcloud run jobs execute "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" --wait --quiet > /dev/null 2>&1 || result=$?
+  ended=$(date +%s)
+  execution=$(gcloud run jobs executions list --job "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" \
+    --sort-by='~metadata.creationTimestamp' --limit 1 --format='value(metadata.name)' 2> /dev/null || true)
+  # The job's lines reach the log a few seconds after it ends.
+  sleep 15
+  say ""
+  if [ -n "$execution" ]; then
+    gcloud logging read "resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$IMPORT_JOB\" AND labels.\"run.googleapis.com/execution_name\"=\"$execution\"" \
+      --project "$PROJECT" --order=asc --limit 2000 --format='value(textPayload)' 2> /dev/null | grep -v '^$' || true
+  fi
+  say ""
+  say "Step: $what. It took $((ended - started)) seconds. Send Claude everything between the two blank lines, and this line."
+  if [ "$result" != 0 ]; then
+    say "The step ended with an error. For check, that means a number failed (a line starting NO)."
+    say "If nothing is printed above, wait a minute and tell Claude: the lines may not have reached the log yet."
+    return 1
+  fi
 }
 
 # The rehearsal site: the same image the test site runs, with almost every setting left out.
@@ -889,6 +998,7 @@ destroy_everything() {
   [ "$typed" = "$INSTANCE" ] || halt "Nothing was deleted."
 
   gcloud run services delete "$SERVICE" --project "$PROJECT" --region "$REGION" --quiet || true
+  gcloud run jobs delete "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" --quiet || true
   if instance_exists; then
     # Said again here for a machine made before these two were part of setup: no backup of the
     # real data is kept once the machine is deleted.
@@ -902,6 +1012,8 @@ destroy_everything() {
   done
   gcloud iam service-accounts delete "$RUN_SA" --project "$PROJECT" --quiet || true
   gcloud iam service-accounts delete "$UPLOAD_SA" --project "$PROJECT" --quiet || true
+  gcloud iam service-accounts delete "$IMPORT_SA" --project "$PROJECT" --quiet || true
+  gcloud secrets delete "$KEEP_SECRET" --project "$PROJECT" --quiet || true
   # Google can hold the link to Cloud SQL for some days after the machine is gone. The network
   # costs nothing; if these four fail, run destroy again a week later.
   gcloud services vpc-peerings delete --project "$PROJECT" --network="$NETWORK" \
@@ -1572,13 +1684,14 @@ case "${1:-}" in
   load) start_up; load_copy ;;
   link) start_up; upload_link ;;
   site) start_up; deploy_site ;;
+  import) start_up; run_import "${2:-}" ;;
   stop) start_up; switch_machine NEVER ;;
   start) start_up; switch_machine ALWAYS ;;
   status) start_up; show_status ;;
   counts) start_up; run_counts ;;
   destroy) start_up; destroy_everything ;;
   *)
-    say "Use: bash rehearsal.sh setup | key | load | link | site | stop | start | status | counts | destroy"
+    say "Use: bash rehearsal.sh setup | key | load | link | site | import | stop | start | status | counts | destroy"
     say "The steps are in docs/deploy/rehearsal.md."
     exit 1
     ;;
