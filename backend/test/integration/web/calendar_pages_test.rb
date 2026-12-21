@@ -55,6 +55,20 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
       travel 16.minutes
       get "/calendar/google/return", params: { code: "the-code", state: state }
       assert_redirected_to "#{PATH}?calendar=expired"
+
+      # Finished in another browser that isn't signed in: the note still says a student started it.
+      reset!
+      get "/calendar/google/return", params: { code: "the-code", state: state }
+      assert_redirected_to "#{PATH}?calendar=expired"
+    end
+  end
+
+  test "a coach's note that has run out, in a browser not signed in, still goes to the coach app" do
+    with_google_calendar do
+      state = GoogleCalendar.state_for(users(:daniel))
+      travel 16.minutes
+      get "/calendar/google/return", params: { code: "the-code", state: state }
+      assert_redirected_to GoogleCalendar.app_url("expired")
     end
   end
 

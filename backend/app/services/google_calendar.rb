@@ -46,6 +46,9 @@ module GoogleCalendar
   STUDENT_PHONE_APP = "com.app.hicoach://app/my/account/calendar".freeze
   PHONE_STATE = "phone.".freeze
   STUDENT_PHONE_STATE = "phone.student.".freeze
+  # A student who started in a browser: a note that has run out names nobody, so this says where they
+  # go back to when the browser isn't signed in either.
+  STUDENT_STATE = "student.".freeze
   RESULTS = %w[connected cancelled not_allowed expired unavailable].freeze
 
   # Google couldn't be reached, or refused the request.
@@ -121,21 +124,26 @@ module GoogleCalendar
   # it in (Identity::Access.stamp). It lasts 15 minutes.
   # "phone." in front says they started in the phone app ("phone.student." for a student, whose own
   # screen opens there); it stays outside the signature, so a note that has run out still leads back
-  # there. Changing it changes only which of the two screens opens.
+  # there. Changing it changes only which of the two screens opens. "student." does the same for a
+  # student in a browser.
   def self.state_for(user, phone: false)
-    prefix = (student?(user) ? STUDENT_PHONE_STATE : PHONE_STATE) if phone
+    prefix = if phone then student?(user) ? STUDENT_PHONE_STATE : PHONE_STATE
+    elsif student?(user) then STUDENT_STATE
+    end
     "#{prefix}#{verifier.generate([ user.id, Identity::Access.stamp(user) ], purpose: :connect, expires_in: 15.minutes)}"
   end
 
   # Nobody for a note that has run out, or whose account has been switched off since
   # (Identity::Access), even if it is switched on again by now.
   def self.user_for(state)
-    id, stamp = verifier.verified(state.to_s.delete_prefix(STUDENT_PHONE_STATE).delete_prefix(PHONE_STATE), purpose: :connect)
+    note = state.to_s.delete_prefix(STUDENT_PHONE_STATE).delete_prefix(PHONE_STATE).delete_prefix(STUDENT_STATE)
+    id, stamp = verifier.verified(note, purpose: :connect)
     user = id && User.find_by(id: id)
     user unless user.nil? || Identity::Access.refused?(user) || Identity::Access.stamp(user) != stamp
   end
 
   def self.from_phone?(state) = state.to_s.start_with?(PHONE_STATE)
+  def self.student_state?(state) = state.to_s.start_with?(STUDENT_STATE)
 
   def self.verifier = Rails.application.message_verifier("google_calendar")
 end

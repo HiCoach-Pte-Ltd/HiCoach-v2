@@ -73,6 +73,8 @@ Smaller, found while building:
 - A student whose browser note has run out, and who comes back from Google's page in a browser where they
   aren't signed in to hicoach.app, still lands on the coach app's calendar screen. Rare: Google's page left
   open over 15 minutes, then finished in another browser. Found 12 Dec.
+  Fixed 21 Dec: a student's note to Google starts with "student." outside its signature, so with no sign-in it
+  still leads back to their Google Calendar page on hicoach.app, saying the link ran out.
 - On the test site the front address `/` says the page doesn't exist, because the website that sits there in
   real life isn't part of the test site. The sign-in code page and the forgotten password pages fall back to
   it when opened with nowhere to return to. Found 12 Dec.
