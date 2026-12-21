@@ -16,24 +16,44 @@ module Fees
     # How many coaches have this notice, for the admin page.
     def self.told(fee, kind) = Notification.where(kind: kind).where("data->>'fee_id' = ?", fee.id)
 
-    # Tells each coach once. Run again after a fault, it passes over the coaches already told. One
-    # coach's fault doesn't keep the rest waiting: it is raised at the end, so the job runs again.
+    # Tells each coach once. Run again after a fault, it passes over the coaches already told, and emails
+    # the ones whose email was never queued. One coach's fault doesn't keep the rest waiting: it is raised
+    # at the end, so the job runs again.
     #
-    # A change called off before its telling ran is told to nobody, and a change that is off is told only
-    # to the coaches who heard of it.
+    # A change called off before its telling ran is told to nobody, one called off part of the way through
+    # is told to nobody more, and a change that is off is told only to the coaches who heard of it.
     def self.send_for(fee, kind)
       off = kind == "fee_change_cancelled"
       return if fee.cancelled? && !off
 
       data = data_for(fee)
       fault = nil
+      # A coach an earlier run told, whose email it couldn't queue, gets the email now.
+      told(fee, kind).where(emailed_at: nil, user_id: coaches.select(:id)).includes(:user).find_each do |notice|
+        email(notice)
+      rescue StandardError => e
+        fault = e
+      end
       heard = off ? coaches.where(id: told(fee, "fee_change").select(:user_id)) : coaches
       heard.where.not(id: told(fee, kind).select(:user_id)).find_each do |user|
-        email(Notify.record(user: user, kind: kind, data: data))
+        notice = record(user, fee, kind, data) or break
+        email(notice)
       rescue StandardError => e
         fault = e
       end
       raise fault if fault
+    end
+
+    # One coach's notice, or nil once the change is off. The fee is read again for each coach, under a
+    # lock that a cancel waits for (Change.cancel! locks the same row). So a cancel lands between two
+    # coaches, never in the middle of one, and its own telling, queued once it is saved, finds every
+    # coach who was told.
+    def self.record(user, fee, kind, data)
+      Fee.transaction do
+        next if kind == "fee_change" && Fee.lock("FOR SHARE").where(id: fee.id).pick(:cancelled_at)
+
+        Notify.record(user: user, kind: kind, data: data)
+      end
     end
 
     # What the notice says, kept on it, so a later change to the fee doesn't reword an older notice:
@@ -61,13 +81,15 @@ module Fees
 
     def self.day(data) = Date.iso8601(data.fetch("starts_on")).strftime("%a %-d %b %Y")
 
+    # The email is queued first and marked after: if queueing fails, the notice doesn't say an email went
+    # that never did.
     def self.email(notice)
       user = notice.user
       return unless Emails.on? && user.email.present? && !Emails.sample?(user)
 
-      notice.update_columns(emailed_at: Time.current)
       FeeMailer.change(notice).deliver_later
+      notice.update_columns(emailed_at: Time.current)
     end
-    private_class_method :data_for, :day, :email
+    private_class_method :data_for, :day, :email, :record
   end
 end

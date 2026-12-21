@@ -234,7 +234,7 @@ module Packages
         assert_equal 60, plain.reserved_credit_minutes
         assert_equal [ renewal.hour_cents ], CoachEarning.where(lesson: plain, source: "package_credit_used").pluck(:amount_cents)
         # The distance charge is still owed by card; the other coach's lesson isn't touched.
-        assert_equal Fees.charge_cents(1_500), far.reload.unpaid_charge.amount_cents
+        assert_equal far.fee.charge_cents(1_500), far.reload.unpaid_charge.amount_cents
         assert_equal 8_000, with_mei.reload.unpaid_charge.amount_cents
         assert UnpaidCharge.owing_by?(sarah)
 
@@ -385,9 +385,9 @@ module Packages
         PayOwed.call(first, now: now)
 
         assert Payments::Unpaid.settle(stale, now: now).paid?
-        assert_equal [ Fees.charge_cents(1_500) ], fake.captured.map(&:last)
+        assert_equal [ far.fee.charge_cents(1_500) ], fake.captured.map(&:last)
         assert_equal %w[lesson_charge package_credit_used], CoachEarning.where(lesson: far).order(:source).pluck(:source)
-        assert_equal Fees.coach_receives_cents(Fees.charge_cents(1_500)), CoachEarning.find_by!(lesson: far, source: "lesson_charge").amount_cents
+        assert_equal far.fee.coach_receives_cents(far.fee.charge_cents(1_500)), CoachEarning.find_by!(lesson: far, source: "lesson_charge").amount_cents
       end
     end
   end

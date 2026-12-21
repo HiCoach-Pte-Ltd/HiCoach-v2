@@ -91,8 +91,8 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
         daniel_headers = auth(:daniel)
         lisa_headers = auth(:lisa)
         lesson, lisa_card = book_and_accept(fake, daniel_headers)
-        charge_cents = Fees.charge_cents(lesson.price_cents)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        charge_cents = lesson.fee.charge_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         hold = holds_on(fake, lisa_card).sole
         assert_equal charge_cents, fake.intent(hold).amount_cents, "the lesson's price should be held on Lisa's card"
         push.sent.clear
@@ -176,7 +176,7 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
         daniel_headers = auth(:daniel)
         lisa_headers = auth(:lisa)
         lesson, lisa_card = book_and_accept(fake, daniel_headers)
-        charge_cents = Fees.charge_cents(lesson.price_cents)
+        charge_cents = lesson.fee.charge_cents(lesson.price_cents)
         hold = holds_on(fake, lisa_card).sole
         push.sent.clear
         ActionMailer::Base.deliveries.clear
@@ -280,8 +280,8 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
         daniel_headers = auth(:daniel)
         lisa_headers = auth(:lisa)
         lesson, lisa_card = book_and_accept(fake, daniel_headers)
-        charge_cents = Fees.charge_cents(lesson.price_cents)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        charge_cents = lesson.fee.charge_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         hold = holds_on(fake, lisa_card).sole
         push.sent.clear
         ActionMailer::Base.deliveries.clear

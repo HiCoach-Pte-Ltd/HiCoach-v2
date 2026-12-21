@@ -98,6 +98,18 @@ class Fees::AcrossAChangeTest < ActiveSupport::TestCase
     assert_equal [ first, @new, @new ], %w[2027-01-25 2027-02-01 2027-02-08].map { Series::Extend.fee_for(t("#{_1} 19:00")) }
   end
 
+  test "a weekly lesson asked for before and accepted after: every lesson takes the new fee, as they are made when the coach accepts" do
+    # Sarah Koh asks for Wednesdays at 7:00 pm from 13 Jan, on the evening before the start day.
+    travel_to before
+    asked = recurring_series(:sarah_koh_wednesdays).dup.tap { _1.update!(starts_on: Date.new(2027, 1, 13), created_at: Time.current) }
+    assert_equal "waiting_for_coach", asked.status
+    travel_to after
+    lessons = Requests::AcceptSeries.new(daniel, asked, now: Time.current).call.lessons
+    assert_equal t("2027-01-13 19:00"), lessons.first.starts_at
+    assert_equal [ @new ], lessons.map(&:fee).uniq
+    assert_equal 7400, Coach::LessonMoney.for(lessons.first, now: Time.current)[:coach_receives_cents]
+  end
+
   # --- packages ---
 
   # Sarah buys Daniel's 10 hours of tennis for S$955 through Airwallex's form, at this moment.
@@ -207,6 +219,51 @@ class Fees::AcrossAChangeTest < ActiveSupport::TestCase
     assert_not cheap.update(price_cents: 263)
     cheap.update!(price_cents: 264, status: "active")
     assert cheap.on_sale?
+  end
+
+  # Sarah starts paying for Daniel's 2 hours at S$2 two minutes before the new fee starts. Its lowest price
+  # is S$1.56 at the first fee and S$2.64 at the new one.
+  def start_cheap
+    travel_to t("2027-01-04 23:58")
+    cheap = Package.create!(coach_profile: daniel, sport: tennis, hours: 2, price_cents: 200)
+    link = PackageLink.create!(coach_profile: daniel, package: cheap)
+    [ cheap, link, Packages::Buy.new(link, sarah, now: Time.current).start[:intent_id] ]
+  end
+
+  test "a package the student started paying for before midnight is bought when their bank approves after it, at the fee it was started at" do
+    with_payments do |fake|
+      cheap, link, intent_id = start_cheap
+      travel_to t("2027-01-05 00:03")
+      fake.approve(intent_id)
+      assert_not cheap.reload.on_sale?, "the new fee passes its price, so nobody can start buying it now"
+
+      purchase = Packages::Buy.new(link, sarah, now: Time.current).finish(intent_id)
+
+      assert_equal [ "paid", first, 200 ], [ purchase.status, purchase.fee, purchase.charged_cents ]
+      assert_equal [ [ intent_id, 200 ] ], fake.captured
+      assert_equal 120, purchase.credit_batch.minutes
+      # S$2 less the first fee on it: 8 cents, 50 cents, and 50 cents for each of the 2 hours.
+      assert_equal 42, purchase.coach_cents
+      # Nobody else can start after midnight: the link is bought, and the package is under the new fee.
+      again = PackageLink.create!(coach_profile: daniel, package: cheap)
+      error = assert_raises(Requests::Refused) { Packages::Buy.new(again, users(:lisa), now: Time.current).start }
+      assert_equal "package_link_closed", error.code
+    end
+  end
+
+  test "the same purchase is still refused for every other reason a link closes" do
+    with_payments do |fake|
+      cheap, link, intent_id = start_cheap
+      travel_to t("2027-01-05 00:03")
+      cheap.update!(status: "paused")
+      fake.approve(intent_id)
+
+      error = assert_raises(Requests::Refused) { Packages::Buy.new(link, sarah, now: Time.current).finish(intent_id) }
+
+      assert_equal "package_link_closed", error.code
+      assert_equal [ [ intent_id ], [] ], [ fake.released, fake.captured ]
+      assert_empty CreditBatch.where(package_purchase: PackagePurchase.where(package_link: link))
+    end
   end
 
   # --- the lowest card payment, rates and promo codes ---

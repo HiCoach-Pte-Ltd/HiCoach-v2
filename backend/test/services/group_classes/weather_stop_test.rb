@@ -51,7 +51,7 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
           run_job(t("2026-12-16 09:00"))
         end
         assert_equal [ cents ] * 3, fake.captured.map(&:last)
-        assert_equal [ Fees.coach_receives_cents(cents) ] * 3, CoachEarning.where(group_class_place: group_class.places).map(&:amount_cents)
+        assert_equal [ group_class.fee.coach_receives_cents(cents) ] * 3, CoachEarning.where(group_class_place: group_class.places).map(&:amount_cents)
       end
     end
   end

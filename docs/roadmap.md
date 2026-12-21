@@ -813,6 +813,16 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
      its questions section states the fee. Neither was changed: legal text and the website's words are yours.
      Before the first change, decide whether the terms should promise the 14 days, and change the website's
      figures by hand on the start day.
+  10. A weekly lesson a student asked for before the change and the coach accepted after it: every lesson it
+     makes takes the new fee, the first weeks too, because a weekly request has no lessons until the coach
+     accepts. One lesson asked for before the change keeps the old fee (question 2), so the two differ. The
+     other choice: the fee of the day the weekly lesson was asked for.
+  11. Credit with no purchase and no earlier lesson behind it (for example credit moved over from v1) has no
+     fee of its own. On the coach's earnings dashboard an hour of it is valued at the fee of the lesson it is
+     used on. No money moves by this: only package credit pays the coach when it is used. The other choice:
+     value it at the fee HiCoach started with.
+  These eleven, and the smaller money choices beside them, are in `docs/decisions-to-check.md` under
+  "Changing the fee" (M70 to M83).
 - Promo codes on packages: a coach's code can take a package under the lowest price a package is allowed to
   have. Example: 90% off a S$50 10-hour package leaves S$5, and the package fee (3.6% + S$0.50 + S$0.50 an hour)
   is S$5.68, so the coach would owe S$0.68. Recommended: a code can't take a package under its lowest allowed
@@ -851,14 +861,16 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 ### Decisions made for Joshua
 
 - Money decisions to check before launch: changing the fee (22 Dec 2026). The admin panel's "Fee" page was
-  built with the five recommendations as written and 15 more choices, each in `docs/requirements.md`,
-  "Changing the fee, built 22 Dec 2026". Nine of them move money or decide who is told, and are asked one by one
+  built with the five recommendations as written and 19 more choices, each in `docs/requirements.md`,
+  "Changing the fee, built 22 Dec 2026". Eleven of them move money or decide who is told, and are asked one by one
   under "Questions for Joshua" above: weekly lessons already on the calendar keep the old fee; a request
   accepted after the change keeps the old fee; a group class has one fee for every place; a package under
   its new lowest price can't be sold until the coach sets a price; the lines under a price use today's fee;
   the limits of 0% to 20% and S$0 to S$10; cancelling until an hour before the start; who is told and that
-  the email has no stop link; the terms and the website. Nothing that existed before this was built moved by
-  a cent: every lesson, class and purchase has the fee HiCoach started with.
+  the email has no stop link; the terms and the website; a weekly lesson asked for before and accepted after
+  takes the new fee; credit with nothing behind it is valued at the fee of the lesson it is used on. Nothing
+  that existed before this was built moved by a cent: every lesson, class and purchase has the fee HiCoach
+  started with. The same decisions are in `docs/decisions-to-check.md`, M41 and M70 to M83.
 - Money decisions to check before launch (22 Dec 2026), from a coach closing their own account. Your words
   decide who can close and what closing does; these fill what they left open, each on the side that moves no
   money, and each is in `docs/requirements.md`, "A coach who leaves", points 1 to 16, with its question above:

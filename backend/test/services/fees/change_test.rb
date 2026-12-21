@@ -232,6 +232,38 @@ class Fees::ChangeTest < ActiveSupport::TestCase
     assert_operator notices("fee_change_cancelled").count, :>, 0
   end
 
+  test "a change called off while coaches are being told stops there, and only the coaches told hear that it is off" do
+    fee = enter
+    record = Notify.method(:record)
+    # The cancel is saved just after the first coach is told.
+    cancelled_after_one = lambda do |**given|
+      record.call(**given).tap { Fees::Change.cancel!(fee, staff: sam) unless Fee.find(fee.id).cancelled? }
+    end
+    Notify.stub(:record, cancelled_after_one) { Fees::Told.send_for(fee, "fee_change") }
+    assert_equal 1, notices("fee_change").count
+    assert_operator Fees::Told.coaches.count, :>, 1
+
+    # The tellings that were queued (the change's own, which now tells nobody, and the cancel's), then their emails.
+    2.times { perform_enqueued_jobs }
+    assert_equal 1, notices("fee_change").count
+    assert_equal notices("fee_change").pluck(:user_id), notices("fee_change_cancelled").pluck(:user_id)
+    assert_equal [ "HiCoach's fee changes on Tue 5 Jan 2027", "HiCoach's fee isn't changing on Tue 5 Jan 2027" ], emails.map(&:subject)
+  end
+
+  test "an email that couldn't be queued isn't marked as sent, and the next run sends it" do
+    fee = enter
+    queue_down = ->(*) { raise IOError, "the queue is down" }
+    FeeMailer.stub(:change, queue_down) { assert_raises(IOError) { Fees::Told.send_for(fee, "fee_change") } }
+    # Every coach has the notice in the app; none is marked as emailed.
+    assert_equal Fees::Told.coaches.count, notices("fee_change").count
+    assert_equal [ nil ], notices("fee_change").pluck(:emailed_at).uniq
+
+    perform_enqueued_jobs { Fees::Told.send_for(fee, "fee_change") }
+    assert_equal Fees::Told.coaches.count, notices("fee_change").count
+    assert_equal notices("fee_change").pluck(:user_id).sort, emails.map { User.find_by!(email: _1.to.sole).id }.sort
+    assert_empty notices("fee_change").where(emailed_at: nil)
+  end
+
   test "an older notice keeps its words when the fee changes again" do
     enter_and_tell
     notice = notices("fee_change").find_by!(user: users(:daniel))

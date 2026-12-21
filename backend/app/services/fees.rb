@@ -11,6 +11,8 @@
 #   (HasFee), so code that has one of them asks it: lesson.fee, purchase.fee, group_class.fee;
 # - only what is said about a booking still to be made (a price as a coach types it, the lowest rate) asks
 #   Fees.now. test/services/fees/typed_figures_test.rb lists the files that may.
+# Fees itself answers no sum: Fees.coach_receives_cents(8000) raises NoMethodError, so code written before
+# fees could change fails in its tests instead of quietly using today's fee for an old booking.
 #
 # Every sum takes the amount due in cents (0 or more):
 # - S$0 due: nothing is charged, so there is no fee (a lesson fully covered by credits or a 100% promo code).
@@ -160,7 +162,4 @@ module Fees
   end
 
   def self.words(*parts) = parts.compact.join(" + ").presence || "no fee"
-
-  # Each sum asked of Fees itself is at the fee in force now.
-  singleton_class.delegate(*Sums.public_instance_methods, to: :now)
 end
