@@ -39,9 +39,12 @@ class AdminSportsTest < ActionDispatch::IntegrationTest
     purchase = PackagePurchase.create!(package: package, coach_profile: coach_profiles(:daniel), sport: paddle, payer: users(:priya),
                                        hours: 10, price_cents: 75_000, expiry_weeks: 52, payout: "per_lesson")
 
+    code = PromoCode.create!(code: "PADEL20", percent_off: 20, only_sport_ids: [ sports(:tennis).id, paddle.id ])
+
     post "/admin/sports/#{paddle.id}/merge", params: { into_id: padel.id }
     assert_equal "Paddle is merged into Padel.", flash[:notice]
     assert_nil Sport.find_by(id: paddle.id)
+    assert_equal [ sports(:tennis).id, padel.id ], code.reload.only_sport_ids, "a promo code limited to it follows the merge"
     assert_equal [ padel.id ] * 3, [ package, credit, purchase ].map { _1.reload.sport_id }
     assert_equal 9000, coach_profiles(:daniel).coach_sports.find_by!(sport: padel).hourly_rate_cents
     assert_equal padel.id, lesson.reload.sport_id

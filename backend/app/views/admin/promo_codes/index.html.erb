@@ -85,7 +85,7 @@
         <tr>
           <td><%= code.code %></td>
           <td><%= code.discount_words %></td>
-          <td><%= case code.weekly_lessons when nil then "Every lesson" when 1 then "The first lesson only" else "The first #{code.weekly_lessons} weeks" end %></td>
+          <td><%= case code.weekly_weeks when nil then "Every lesson" when 1 then "The first lesson only" else "The first #{code.weekly_weeks} weeks" end %></td>
           <td><% limits(code).each do |line| %><div><%= line %></div><% end %></td>
           <td><%= @used.fetch(code.id, 0) %><%= " of #{code.max_uses}" if code.max_uses %></td>
           <td><%= code.ends_on ? code.ends_on.strftime("%a %-d %b %Y") : "None" %></td>
@@ -93,7 +93,7 @@
           <td class="admin-actions">
             <% if @approver && !code.stopped? %>
               <%= button_to "Stop", admin_promo_code_path(code), method: :delete, class: "admin-link-button admin-danger",
-                            form: { onsubmit: "return confirm('Stop #{code.code}? It stays on lessons already booked with it.')" } %>
+                            form: { onsubmit: "return confirm('Stop #{j code.code}? It stays on lessons already booked with it.')" } %>
             <% end %>
           </td>
         </tr>

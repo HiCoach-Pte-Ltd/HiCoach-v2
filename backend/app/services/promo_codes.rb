@@ -9,33 +9,55 @@ module PromoCodes
   WORD = /\A[A-Z0-9]{4,20}\z/
   MOST_WEEKS = 52
 
-  def self.word(typed) = typed.to_s.gsub(/\s+/, "").upcase
+  # Every kind of space goes, the ones a paste brings too (no-break and zero-width).
+  def self.word(typed) = typed.to_s.gsub(/[[:space:]\u200B-\u200D\uFEFF]+/, "").upcase
 
   # Minutes into the Singapore day, as a limit keeps a start time: 1050 -> "5:30 pm".
   def self.clock(minute) = format("%d:%02d %s", (minute / 60 - 1) % 12 + 1, minute % 60, minute < 720 ? "am" : "pm")
 
-  # A HiCoach code, from what staff typed on the admin page (every value a string or nil). Raises
-  # Admin::Refused with what to change.
+  APPROVERS_ONLY = "Only the staff who approve payouts can make or stop a HiCoach code.".freeze
+
+  # A HiCoach code, from what staff typed on the admin page (every value a string or nil). HiCoach pays for
+  # it, so only the staff who approve payouts make one. Raises Admin::Refused with what to change.
   def self.create_hicoach!(staff:, code:, kind:, value:, weekly:, weeks: nil, coaches: nil, sport_ids: nil,
-                           lessons_from: nil, lessons_to: nil, from_time: nil, to_time: nil, max_uses: nil, ends_on: nil)
+                           lessons_from: nil, lessons_to: nil, from_time: nil, to_time: nil, max_uses: nil, ends_on: nil,
+                           now: Time.current)
+    raise Admin::Refused, APPROVERS_ONLY unless StaffMember.approves_payouts?(staff)
+
     code = word(code)
     raise Admin::Refused, "A code is 4 to 20 letters and digits." unless WORD.match?(code)
-    raise Admin::Refused, "#{code} is already a code." if PromoCode.exists?(code: code)
+    # A coach's own code can have the same word: on that coach's page theirs is found first (Find).
+    raise Admin::Refused, "#{code} is already a code." if PromoCode.hicoach.exists?(code: code)
 
+    today = now.in_time_zone("Asia/Singapore").to_date
     first = day(lessons_from, "first lesson day")
     last = day(lessons_to, "last lesson day")
     raise Admin::Refused, "The last lesson day can't be before the first." if first && last && last < first
+    raise Admin::Refused, "The last lesson day has passed. Pick today or later." if last && last < today
+
+    last_day = day(ends_on, "last day")
+    raise Admin::Refused, "The last day has passed. Pick today or later." if last_day && last_day < today
+
+    sports = Array(sport_ids).uniq
+    raise Admin::Refused, "Pick the sports again." unless Sport.where(id: sports).count == sports.size
 
     from = minute(from_time, "earliest start")
     to = minute(to_time, "latest start")
     raise Admin::Refused, "The latest start can't be before the earliest." if from && to && to < from
 
-    PromoCode.create!(code: code, created_by: staff, **discount(kind, value), weekly_lessons: weekly_lessons(weekly, weeks),
-                      only_coach_ids: coach_ids(coaches), only_sport_ids: Sport.where(id: Array(sport_ids)).ids,
+    PromoCode.create!(code: code, created_by: staff, **discount(kind, value), weekly_weeks: weekly_weeks(weekly, weeks),
+                      only_coach_ids: coach_ids(coaches), only_sport_ids: sports,
                       lessons_from: first, lessons_to: last, from_minute: from, to_minute: to,
-                      max_uses: whole(max_uses, "total limit"), ends_on: day(ends_on, "last day"))
+                      max_uses: whole(max_uses, "total limit"), ends_on: last_day)
   rescue ActiveRecord::RecordNotUnique
     raise Admin::Refused, "#{code} is already a code."
+  end
+
+  # Staff stop a HiCoach code: the same staff who make one.
+  def self.stop_hicoach!(promo_code, staff:, now: Time.current)
+    raise Admin::Refused, APPROVERS_ONLY unless StaffMember.approves_payouts?(staff)
+
+    stop!(promo_code, now: now)
   end
 
   # Nobody can type the code from now on. It stays on what was booked with it (rule 15).
@@ -61,7 +83,7 @@ module PromoCodes
   end
   private_class_method :discount
 
-  def self.weekly_lessons(weekly, weeks)
+  def self.weekly_weeks(weekly, weeks)
     case weekly
     when "first" then 1
     when "every" then nil
@@ -73,7 +95,7 @@ module PromoCodes
     else raise Admin::Refused, "Pick which lessons of a weekly lesson get the discount."
     end
   end
-  private_class_method :weekly_lessons
+  private_class_method :weekly_weeks
 
   # Booking page names, one on each line or separated by commas; none is every coach.
   def self.coach_ids(typed)

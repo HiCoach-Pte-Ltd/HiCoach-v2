@@ -3,7 +3,6 @@ module Admin
   # approve payouts make and stop them; everyone on staff can read the list. A coach's own codes are the
   # coach's, in the app.
   class PromoCodesController < BaseController
-    before_action :require_approver, only: %i[create destroy]
     helper_method :limits, :state
 
     # GET /promo_codes
@@ -28,17 +27,13 @@ module Admin
     # DELETE /promo_codes/:id: stops it. It stays on what was booked with it.
     def destroy
       code = PromoCode.hicoach.find(params[:id])
-      ::PromoCodes.stop!(code)
+      ::PromoCodes.stop_hicoach!(code, staff: current_staff)
       redirect_to admin_promo_codes_path, notice: "#{code.code} is stopped."
+    rescue Refused => e
+      redirect_to admin_promo_codes_path, alert: e.message
     end
 
     private
-
-    def require_approver
-      return if StaffMember.approves_payouts?(current_staff)
-
-      redirect_to admin_promo_codes_path, alert: "Only the staff who approve payouts can make or stop a HiCoach code."
-    end
 
     def state(code)
       return "Stopped #{sg_day(code.stopped_at)}" if code.stopped?

@@ -1,18 +1,25 @@
 module PromoCodes
   # The code a person typed, if they can use it here (spec, "Promo codes"): with this coach, for this sport,
-  # for a lesson starting at starts_at (Singapore days and times), paid by this login. A coach's own code is
-  # looked for before HiCoach's. Raises PromoCodes::Refused with what the person reads. It only reads: the
-  # use is counted by whoever books with the code, inside its own transaction.
+  # for a lesson starting at starts_at (Singapore days and times) or for a package, paid by this login. A
+  # coach's own code is looked for before HiCoach's; one of the coach's that has ended gives way to a HiCoach
+  # code with the same word. Raises PromoCodes::Refused with what the person reads. It only reads: the use is
+  # counted by whoever books with the code, inside its own transaction.
   module Find
     ZONE = "Asia/Singapore".freeze
 
     def self.call(typed:, coach:, sport:, payer:, starts_at: nil, package: false, now: Time.current)
+      # Without the start, the day and time limits would pass unread.
+      raise ArgumentError, "a lesson's code needs starts_at" unless starts_at || package
+
       code = PromoCodes.word(typed)
-      found = PromoCode.where(code: code, coach_profile_id: [ coach.id, nil ]).order(:coach_profile_id).first
-      refuse "#{code.presence || 'That'} isn't a code we know. Check the spelling." unless found
+      refuse "That isn't a code we know. Check the spelling." unless WORD.match?(code)
 
       today = now.in_time_zone(ZONE).to_date
-      refuse "#{code} has ended." if found.stopped? || (found.ends_on && today > found.ends_on)
+      # The coach's own sorts before HiCoach's (an empty coach sorts last).
+      both = PromoCode.where(code: code, coach_profile_id: [ coach.id, nil ]).order(:coach_profile_id).to_a
+      found = both.find { !ended?(_1, today) } || both.first
+      refuse "#{code} isn't a code we know. Check the spelling." unless found
+      refuse "#{code} has ended." if ended?(found, today)
       refuse "#{code} is for lessons, not packages." if package && !found.packages
       refuse "#{code} can't be used with this coach." if found.only_coach_ids.any? && found.only_coach_ids.exclude?(coach.id)
       refuse "#{code} can't be used for #{sport.name.downcase}." if found.only_sport_ids.any? && found.only_sport_ids.exclude?(sport.id)
@@ -22,6 +29,9 @@ module PromoCodes
 
       found
     end
+
+    def self.ended?(code, today) = code.stopped? || (code.ends_on.present? && today > code.ends_on)
+    private_class_method :ended?
 
     def self.check_lesson_time(found, start)
       first, last = found.lessons_from, found.lessons_to

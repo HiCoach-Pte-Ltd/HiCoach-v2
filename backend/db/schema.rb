@@ -1082,7 +1082,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_200000) do
     t.integer "percent_off"
     t.integer "amount_off_cents"
     t.boolean "packages", default: false, null: false
-    t.integer "weekly_lessons"
+    t.integer "weekly_weeks"
     t.uuid "only_coach_ids", default: [], null: false, array: true
     t.uuid "only_sport_ids", default: [], null: false, array: true
     t.date "lessons_from"
@@ -1100,6 +1100,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_200000) do
     t.index ["created_by_id"], name: "index_promo_codes_on_created_by_id"
     t.check_constraint "(percent_off IS NULL) <> (amount_off_cents IS NULL)", name: "promo_codes_one_discount"
     t.check_constraint "amount_off_cents > 0", name: "promo_codes_amount"
+    t.check_constraint "code::text ~ '^[A-Z0-9]{4,20}$'::text", name: "promo_codes_word"
     t.check_constraint "percent_off >= 1 AND percent_off <= 100", name: "promo_codes_percent"
   end
 

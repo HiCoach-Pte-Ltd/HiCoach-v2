@@ -560,6 +560,18 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   code has no "new students only" box. Reply "new to HiCoach" or "new to the coach".
 - Promo codes: only the staff who approve payouts can make or stop a HiCoach code (built that way, 22 Dec), as
   with changing the fee. Reply "yes" to keep it, or "all staff".
+- Promo codes, "a set number of weeks" on a weekly lesson (rule 4): are they weeks on the calendar, or lessons
+  taken? Example: a 4-week code on a weekly lesson from Mon 4 Jan, and the coach is on holiday on 11 Jan. By
+  weeks, the lessons of 4, 18 and 25 Jan get the discount (3 lessons). By lessons, 1 Feb's does too (4 lessons).
+  Built as weeks, counted from the first lesson, which is what the rule says. Reply "weeks" or "lessons".
+- Promo codes, a HiCoach code limited to lesson days (say "lessons until 31 Jan") that takes money off every
+  lesson of a weekly lesson: do February's lessons get the discount? Recommended: no, each lesson is checked
+  against the code's days and times on its own day. Reply "no" or "yes".
+- Promo codes, the same word as a coach's own code and a HiCoach code: on that coach's page the coach's own code
+  is the one used while it runs, so the coach pays for the discount, not HiCoach. Once the coach's code is
+  stopped or past its last day, HiCoach's is used. A coach can't take a word HiCoach already has, so this
+  happens only when HiCoach makes a code with a word a coach had first. Reply "yes" to keep it, or say which
+  code should win.
 - The retention policy (`docs/data-retention.md`, approved text) needs three rows changed after your 21 Dec
   answers: chat blocks and reports kept until the account closes, how long a reset code for an unknown address
   is kept, and calendar busy times. Claude opens that as its own pull request for you to read and merge.

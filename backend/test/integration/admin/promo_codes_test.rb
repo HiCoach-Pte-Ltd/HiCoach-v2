@@ -38,8 +38,10 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     sign_in_approver
     post "/admin/promo_codes", params: FIELDS.merge(value: "150")
     assert_equal "The percentage is a whole number from 1 to 100.", flash[:alert]
-    post "/admin/promo_codes", params: FIELDS.merge(code: [ "A" ], sport_ids: "x")
+    post "/admin/promo_codes", params: FIELDS.merge(code: [ "A" ])
     assert_equal "A code is 4 to 20 letters and digits.", flash[:alert]
+    post "/admin/promo_codes", params: FIELDS.merge(sport_ids: [ SecureRandom.uuid ])
+    assert_equal "Pick the sports again.", flash[:alert]
     assert_equal 0, PromoCode.count
   end
 
@@ -72,7 +74,14 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
   end
 
   test "signed out, the page asks for sign-in" do
+    code = PromoCode.create!(code: "WELCOME", amount_off_cents: 1000)
     get "/admin/promo_codes"
     assert_redirected_to "/admin/sign_in"
+    post "/admin/promo_codes", params: FIELDS
+    assert_redirected_to "/admin/sign_in"
+    delete "/admin/promo_codes/#{code.id}"
+    assert_redirected_to "/admin/sign_in"
+    assert_equal [ "WELCOME" ], PromoCode.pluck(:code)
+    assert_nil code.reload.stopped_at
   end
 end

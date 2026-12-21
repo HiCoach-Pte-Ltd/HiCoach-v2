@@ -11,8 +11,9 @@ class CreatePromoCodes < ActiveRecord::Migration[8.1]
       t.integer :amount_off_cents
       # Whether it also works on the coach's packages (rule 18). Never for a HiCoach code (rules 6, 7).
       t.boolean :packages, null: false, default: false
-      # How many lessons of a weekly lesson it discounts (rule 4): 1 is the first only; empty is every one.
-      t.integer :weekly_lessons
+      # How many weeks of a weekly lesson it comes off, counted from the first lesson (rule 4): 1 is the first
+      # lesson only; empty is every lesson.
+      t.integer :weekly_weeks
       # A HiCoach code's limits; an empty list or an empty value is no limit.
       t.uuid :only_coach_ids, array: true, null: false, default: []
       t.uuid :only_sport_ids, array: true, null: false, default: []
@@ -28,6 +29,8 @@ class CreatePromoCodes < ActiveRecord::Migration[8.1]
     end
     add_index :promo_codes, :code, unique: true, where: "coach_profile_id IS NULL", name: "index_promo_codes_on_hicoach_code"
     add_index :promo_codes, %i[coach_profile_id code], unique: true, where: "coach_profile_id IS NOT NULL"
+    # The word as PromoCodes::WORD keeps it: Find matches nothing else.
+    add_check_constraint :promo_codes, "code ~ '^[A-Z0-9]{4,20}$'", name: "promo_codes_word"
     add_check_constraint :promo_codes, "(percent_off IS NULL) <> (amount_off_cents IS NULL)", name: "promo_codes_one_discount"
     add_check_constraint :promo_codes, "percent_off BETWEEN 1 AND 100", name: "promo_codes_percent"
     add_check_constraint :promo_codes, "amount_off_cents > 0", name: "promo_codes_amount"

@@ -44,6 +44,9 @@ module Admin
 
       Sport.transaction do
         TABLES.each { _1.where(sport_id: from.id).update_all(sport_id: into.id) }
+        # A HiCoach promo code limited to the sport is limited to the one it became.
+        PromoCode.where("? = ANY(only_sport_ids)", from.id)
+                 .update_all([ "only_sport_ids = array_replace(only_sport_ids, ?::uuid, ?::uuid)", from.id, into.id ])
         from.reload.destroy!
       end
       into

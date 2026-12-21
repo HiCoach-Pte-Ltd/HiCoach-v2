@@ -751,9 +751,11 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   5. "Lesson days" limit the day the lesson starts, and "lesson times" the time it starts, both in Singapore time, the first and the last included.
   6. The last day is the last Singapore day the code can be typed.
   7. The total limit counts uses that weren't given back (rule 14).
-  8. Where a coach's own code and a HiCoach code are the same word, the coach's own is the one found on that coach's page.
+  8. Where a coach's own code and a HiCoach code are the same word, the coach's own is the one found on that coach's page while it runs; once it is stopped or past its last day, HiCoach's is. A coach's code doesn't stop HiCoach making a code with the same word. For Joshua to confirm (roadmap, "Questions for Joshua").
   9. A HiCoach code has no "new students only" box yet: whether "new" means new to HiCoach or new to that coach is Joshua's (roadmap, "Questions for Joshua").
-  10. What the person who types a code reads when it can't be used: "NOPE isn't a code we know. Check the spelling.", "SUMMER10 has ended." (stopped, or past its last day), "SUMMER10 is for lessons, not packages.", "SUMMER10 can't be used with this coach.", "SUMMER10 can't be used for golf.", "SUMMER10 is for lessons from Mon 4 Jan until Sun 31 Jan.", "SUMMER10 is for lessons that start from 9:00 am until 5:00 pm.", "You've already used SUMMER10." and "SUMMER10 has been used as many times as it allows."
+  10. What the person who types a code reads when it can't be used: "NOPE isn't a code we know. Check the spelling.", "SUMMER10 has ended." (stopped, or past its last day), "SUMMER10 is for lessons, not packages.", "SUMMER10 can't be used with this coach.", "SUMMER10 can't be used for golf.", "SUMMER10 is for lessons from Mon 4 Jan until Sun 31 Jan.", "SUMMER10 is for lessons that start from 9:00 am until 5:00 pm.", "You've already used SUMMER10." and "SUMMER10 has been used as many times as it allows." Text that isn't shaped like a code reads "That isn't a code we know. Check the spelling."
+  11. "A set number of weeks" (rule 4) is weeks on the calendar, counted from the first lesson; "the first lesson only" is one week. For Joshua to confirm (roadmap, "Questions for Joshua").
+  12. A code's last day and its last lesson day can't already be past when it is made. A sport that has since been merged away is refused: "Pick the sports again." When staff merge a sport into another, a code limited to it follows.
 
 ### Decisions of 21 Dec 2026 (Joshua)
 
