@@ -312,6 +312,8 @@ module Student
     def promo_unset = "Add"
     def promo_label = "Promo code"
     def promo_hint = "What it takes off shows above the button once you pick a time."
+    # The most characters the field takes, here and in the app.
+    def promo_max = 40
 
     def place_label = "Where?"
     def place_hint = "Leave it empty to agree the place with #{coach_first_name}."
