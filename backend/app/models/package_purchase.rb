@@ -14,7 +14,8 @@
 #
 # A coach who is removed pays back what the unused credit is worth (Packages::PayBack):
 # paid_back_cents went back to the card it was bought with (its CardRefunds), for the batch's
-# paid_back_minutes.
+# paid_back_minutes. Unused credit taken while the student's bank has the package's money counts in
+# both in the same way, and its dispute keeps how much, so it can go back (Packages::Chargeback).
 class PackagePurchase < ApplicationRecord
   STATUSES = %w[starting paid failed].freeze
 
@@ -26,6 +27,10 @@ class PackagePurchase < ApplicationRecord
   has_one :credit_batch, dependent: :nullify
   has_many :coach_earnings, dependent: :nullify
   has_many :card_refunds, dependent: :restrict_with_exception
+  # The student disputing its payment with their bank, and what they then owe for the credit they
+  # had used (Packages::Chargeback).
+  has_many :card_disputes, dependent: :restrict_with_exception
+  has_one :unpaid_charge, dependent: :restrict_with_exception
   # Auto-renew (Packages::Renew): the purchase this one renewed, and the latest try at renewing it.
   belongs_to :renewed_from, class_name: "PackagePurchase", optional: true
   has_one :renewal, -> { order(created_at: :desc) }, class_name: "PackagePurchase", foreign_key: :renewed_from_id,

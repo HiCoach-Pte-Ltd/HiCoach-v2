@@ -11,7 +11,8 @@ module Payments
   # - payment_consent.disabled: the saved card can no longer be charged, so it stops being the
   #   login's card and they are asked for a card again when they next book.
   # - payment_dispute.*: a student disputed a charge with their bank; it is recorded and the
-  #   coach's wallet follows it (Payments::Chargeback).
+  #   coach's wallet follows it (Payments::Chargeback). For a package's payment its unused credit
+  #   and what the student owes follow it too (Packages::Chargeback).
   # - payout.transfer.*: a payout to a coach moved on (paid, failed); Airwallex is asked where it
   #   stands and the payout and its withdrawal follow (Payouts::Sync).
   #

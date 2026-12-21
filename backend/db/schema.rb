@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_110000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -153,7 +153,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_100000) do
   end
 
   create_table "card_disputes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
-    t.uuid "card_payment_id", null: false
+    t.uuid "card_payment_id"
     t.string "airwallex_id", null: false
     t.string "stage", null: false
     t.string "status", null: false
@@ -163,8 +163,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_100000) do
     t.datetime "opened_at", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "package_purchase_id"
+    t.integer "credit_minutes", default: 0, null: false
+    t.integer "credit_cents", default: 0, null: false
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
+    t.index ["package_purchase_id"], name: "index_card_disputes_on_package_purchase_id"
+    t.check_constraint "(card_payment_id IS NULL) <> (package_purchase_id IS NULL)", name: "card_disputes_one_payment"
   end
 
   create_table "card_payments", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1418,10 +1423,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_100000) do
     t.string "paid_to"
     t.uuid "marked_paid_by_id"
     t.uuid "group_class_place_id"
+    t.uuid "package_purchase_id"
     t.index ["covered_by_id"], name: "index_unpaid_charges_on_covered_by_id"
     t.index ["group_class_place_id"], name: "index_unpaid_charges_on_group_class_place_id", unique: true
     t.index ["lesson_id"], name: "index_unpaid_charges_on_lesson_id", unique: true
     t.index ["marked_paid_by_id"], name: "index_unpaid_charges_on_marked_paid_by_id"
+    t.index ["package_purchase_id"], name: "index_unpaid_charges_on_package_purchase_id", unique: true
     t.index ["payer_id"], name: "index_unpaid_charges_on_payer_id"
   end
 
@@ -1534,6 +1541,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_100000) do
   add_foreign_key "cancellations", "users", column: "cancelled_by_id"
   add_foreign_key "cancellations", "users", column: "waived_by_id"
   add_foreign_key "card_disputes", "card_payments"
+  add_foreign_key "card_disputes", "package_purchases"
   add_foreign_key "card_payments", "group_class_places"
   add_foreign_key "card_payments", "lessons"
   add_foreign_key "card_payments", "payment_cards"
@@ -1734,6 +1742,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_100000) do
   add_foreign_key "trip_starts", "places"
   add_foreign_key "unpaid_charges", "group_class_places"
   add_foreign_key "unpaid_charges", "lessons"
+  add_foreign_key "unpaid_charges", "package_purchases"
   add_foreign_key "unpaid_charges", "users", column: "covered_by_id"
   add_foreign_key "unpaid_charges", "users", column: "marked_paid_by_id"
   add_foreign_key "unpaid_charges", "users", column: "payer_id"
