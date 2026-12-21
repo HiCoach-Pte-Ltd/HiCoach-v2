@@ -283,6 +283,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_190000) do
     t.index ["coach_profile_id"], name: "index_coach_bank_accounts_on_current", unique: true, where: "(replaced_at IS NULL)"
   end
 
+  create_table "coach_day_hours", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.date "on", null: false
+    t.integer "lessons_seconds", null: false, array: true
+    t.integer "travel_seconds", null: false, array: true
+    t.integer "free_seconds", null: false, array: true
+    t.integer "busy_seconds", null: false, array: true
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "on"], name: "index_coach_day_hours_on_coach_profile_id_and_on", unique: true
+  end
+
   create_table "coach_earnings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "coach_profile_id", null: false
     t.uuid "lesson_id"
@@ -1493,6 +1505,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_20_190000) do
   add_foreign_key "class_months", "learners"
   add_foreign_key "class_months", "users", column: "payer_id"
   add_foreign_key "coach_bank_accounts", "coach_profiles"
+  add_foreign_key "coach_day_hours", "coach_profiles", on_delete: :cascade
   add_foreign_key "coach_earnings", "card_disputes"
   add_foreign_key "coach_earnings", "coach_profiles"
   add_foreign_key "coach_earnings", "group_class_places"
