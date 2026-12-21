@@ -517,7 +517,7 @@ class _Week extends StatelessWidget {
         if (inWeek(sgDay(l.startsAt)))
           _Entry(
             SgFormat.toSingapore(l.startsAt),
-            _LessonRow(lesson: l, monday: monday),
+            _LessonRow(lesson: l, monday: monday, today: today),
           ),
       for (final g in data.groupClasses)
         if (inWeek(sgDay(g.startsAt)))
@@ -583,11 +583,15 @@ class _DateAndTime extends StatelessWidget {
     required this.date,
     required this.time,
     this.muted = false,
+    this.onAmber = false,
   });
 
   final String? date;
   final String time;
   final bool muted;
+
+  /// On the amber fill of a row that needs an answer: Grey is too faint there.
+  final bool onAmber;
 
   /// Wide enough for the widest time ("10:00 pm") on one line at the phone's
   /// text size, so the times of every row line up.
@@ -620,7 +624,12 @@ class _DateAndTime extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (date != null)
-            Text(date!, style: HiCoachText.caption.copyWith(color: c.grey)),
+            Text(
+              date!,
+              style: HiCoachText.caption.copyWith(
+                color: onAmber ? c.amberDeep : c.grey,
+              ),
+            ),
           Text(
             time,
             style: HiCoachText.startTime.copyWith(
@@ -633,11 +642,37 @@ class _DateAndTime extends StatelessWidget {
   }
 }
 
+/// Where the eye should go first in a week's list (Joshua, 21 Dec 2026: every
+/// row looked the same). One tint each, and most rows have none:
+/// - amber, a lesson that waits for the coach's answer (docs/brand.md, "Amber");
+/// - the palest green, a booked lesson that is today;
+/// - none, a lesson booked for another day or waiting for the student;
+/// - none and grey words, a lesson that is over (done, cancelled, declined).
+enum _RowWeight { needsAnswer, today, plain, over }
+
 class _LessonRow extends StatelessWidget {
-  const _LessonRow({required this.lesson, required this.monday});
+  const _LessonRow({
+    required this.lesson,
+    required this.monday,
+    required this.today,
+  });
 
   final LessonCard lesson;
   final DateTime monday;
+  final DateTime today;
+
+  _RowWeight _weight(StatusChipKind kind, DateTime day) => switch (kind) {
+    StatusChipKind.requested ||
+    StatusChipKind.rescheduleRequested => _RowWeight.needsAnswer,
+    StatusChipKind.completed ||
+    StatusChipKind.stoppedByWeather ||
+    StatusChipKind.cancelled ||
+    StatusChipKind.cancelledLate ||
+    StatusChipKind.declined => _RowWeight.over,
+    StatusChipKind.confirmed || StatusChipKind.rescheduleSent =>
+      day == today ? _RowWeight.today : _RowWeight.plain,
+    StatusChipKind.waitingForConfirmation => _RowWeight.plain,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -650,13 +685,20 @@ class _LessonRow extends StatelessWidget {
     final kind = StatusChipKind.forLesson(lesson);
     final place = lesson.locationName;
     final large = HcLayout.largeTextOf(context);
+    final weight = _weight(kind, day);
+    final over = weight == _RowWeight.over;
+    final fill = switch (weight) {
+      _RowWeight.needsAnswer => c.amberSoft,
+      _RowWeight.today => c.emerald50,
+      _RowWeight.plain || _RowWeight.over => null,
+    };
     return HcPressable(
       onTap: () => context.push(Routes.lesson(lesson.id)),
       builder: (context, pressed) => Semantics(
         button: true,
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
-          color: pressed ? c.emerald50 : null,
+          color: pressed ? (fill == null ? c.emerald50 : c.emerald100) : fill,
           padding: const EdgeInsets.symmetric(
             horizontal: HiCoachShape.space16,
             vertical: HiCoachShape.space12,
@@ -667,7 +709,12 @@ class _LessonRow extends StatelessWidget {
             direction: large ? Axis.vertical : Axis.horizontal,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _DateAndTime(date: date, time: SgFormat.time(start)),
+              _DateAndTime(
+                date: date,
+                time: SgFormat.time(start),
+                muted: over,
+                onAmber: weight == _RowWeight.needsAnswer,
+              ),
               const SizedBox(
                 width: HiCoachShape.space12,
                 height: HiCoachShape.space4,
@@ -679,12 +726,18 @@ class _LessonRow extends StatelessWidget {
                   children: [
                     Text(
                       lesson.whoLabel,
-                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                      style: HiCoachText.bodyStrong.copyWith(
+                        color: over ? c.grey : c.ink,
+                      ),
                     ),
                     if (place != null)
                       Text(
                         place,
-                        style: HiCoachText.label.copyWith(color: c.grey),
+                        style: HiCoachText.label.copyWith(
+                          color: weight == _RowWeight.needsAnswer
+                              ? c.amberDeep
+                              : c.grey,
+                        ),
                       ),
                     if (kind != StatusChipKind.confirmed ||
                         lesson.series != null) ...[
