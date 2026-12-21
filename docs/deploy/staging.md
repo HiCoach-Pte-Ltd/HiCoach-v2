@@ -260,9 +260,16 @@ unset AWX_ID AWX_KEY
 read -r -s -p "Paste the sandbox Client ID and press Enter: " AWX_ID; echo
 read -r -s -p "Paste the sandbox API key and press Enter: " AWX_KEY; echo
 
-# the keys, kept in Secret Manager
-printf %s "$AWX_ID" | gcloud secrets create staging-airwallex-client-id --data-file=- --replication-policy=automatic
-printf %s "$AWX_KEY" | gcloud secrets create staging-airwallex-api-key --data-file=- --replication-policy=automatic
+# the keys, kept in Secret Manager: made the first time, given a new version when they are already there
+store() {
+  if gcloud secrets describe "$1" >/dev/null 2>&1; then
+    printf %s "$2" | gcloud secrets versions add "$1" --data-file=-
+  else
+    printf %s "$2" | gcloud secrets create "$1" --data-file=- --replication-policy=automatic
+  fi
+}
+store staging-airwallex-client-id "$AWX_ID"
+store staging-airwallex-api-key "$AWX_KEY"
 unset AWX_ID AWX_KEY
 
 # the test backend may read them
@@ -293,9 +300,10 @@ To try it: open a lesson link as a student, choose **Add a card to confirm**, an
 (type `1234`). Any later expiry date and any 3 digits on the back work. Never type a real card on the
 test site.
 
-If a key ever leaks, make a new one in the sandbox and store it with
-`printf %s "NEW VALUE" | gcloud secrets versions add staging-airwallex-api-key --data-file=-`
-(typed in Cloud Shell, not in a chat). The live app gets its own keys at cutover.
+If a key ever leaks, or you make a new one in the sandbox (the old one stops working at once), paste the
+block above again: it stores the new values as new versions. The test backend reads a key when it
+starts, so it uses the new one from its next start: after it has been idle, or after the "Staging"
+workflow runs (any merge to the backend runs it). The live app gets its own keys at cutover.
 
 ### 8. The Google Maps key (for picking a lesson's place)
 
