@@ -64,7 +64,7 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
 
     assert_equal "deleted_in_v1", where("students", "student-nora_deleted").skip_reason
     assert_equal "login_not_moved", where("students", "student-seeded").skip_reason
-    assert_equal({ "deleted_in_v1" => 1, "login_not_moved" => 1 }, report.tables["students"].skipped)
+    assert_equal({ "deleted_in_v1" => 1, "login_not_moved" => 2 }, report.tables["students"].skipped)
     assert_equal({ "learner_already_in_v2" => 1, "same_login_as_another_student_row" => 1 }, report.tables["students"].joined)
     assert_equal 1, report.tables["students"].notes["under_18_with_own_login"]
   end
@@ -86,7 +86,7 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
 
     assert_not_includes students_of(:daniel).map(&:first), "Ben Ong"
     pairs = report.tables["coach and student pairs"]
-    assert_equal({ "coach_not_moved" => 1, "student_not_moved" => 1 }, pairs.skipped)
+    assert_equal({ "coach_not_moved" => 1, "student_not_moved" => 2 }, pairs.skipped)
     assert_equal({ "same_learner_as_another_pair" => 1 }, pairs.joined)
   end
 

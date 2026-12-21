@@ -732,7 +732,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   6. No codes on lesson links. A coach's code works on packages; a HiCoach code works on lessons only.
   7. No HiCoach codes on packages at launch.
   8. A 100% HiCoach code: the coach gets the full price less the fee (S$76.12 on S$80), all of it paid by HiCoach.
-  9. The minimum charge: the code is accepted, but the student pays the minimum. The screen says HiCoach doesn't allow a payment below that amount. Read with the 5 Dec rule above (Recommended: Claude's reading, 21 Dec 2026; in the roadmap's "Questions for Joshua" to confirm): this is for a price a code brings under S$1.04 but not to S$0. A code that takes the price to S$0 still charges nothing.
+  9. The minimum charge: the code is accepted, but the student pays the minimum. The screen says HiCoach doesn't allow a payment below that amount. Read with the 5 Dec rule above (Decided, Joshua, 21 Dec 2026: "agree"): this is for a price a code brings under S$1.04 but not to S$0. A code that takes the price to S$0 still charges nothing.
   10. A late cancellation is charged at the discounted price. With a HiCoach code the coach still gets the full price less the fee.
   11. Credit given back is always the full hour.
   12. A chargeback: the coach pays back only what the student was charged. HiCoach carries its own part.
@@ -751,9 +751,9 @@ Decided, Joshua, 21 Dec 2026. Where one changes an older line, that line says so
 - Reviews: any student can post one anonymously. An anonymous review hides the writer from everyone, the coach included. Staff can still see who wrote it. The terms and the privacy policy must say this.
 - Reviews have no photos. v1's review photos don't move.
 - hicoach.app/explore and the coaches' booking pages are open to search engines. Lesson and package links stay out, as "Link addresses" says.
-- The fee can be changed from the admin panel. Only some staff can change it. A new fee applies only to lessons and packages booked after the change. Every change is logged with who made it. Open (in the roadmap's "Questions for Joshua"): which staff, a new permission or an existing role.
+- The fee can be changed from the admin panel. Only some staff can change it. A new fee applies only to lessons and packages booked after the change. Every change is logged with who made it. Which staff (Decided, Joshua, 21 Dec 2026: "agree"): the staff who approve payouts.
 - The "Group Lessons" tag also finds coaches with an open class.
-- The "Trial Class" tag is dropped until promo codes exist. It then comes back as a coach's code for a cheaper first lesson. Joshua said "yes" to this recommendation; to confirm with him (roadmap).
+- The "Trial Class" tag is dropped until promo codes exist. It then comes back as a coach's code for a cheaper first lesson. Confirmed by Joshua, 21 Dec 2026 ("agree").
 - Coaches get a "Show me in Find a coach" switch in Settings, on by default. This replaces "A coach can't take themselves out of Find a coach".
 - Buying a package from the coach's booking page: its own button beside "Book", which doesn't replace the lesson's payment. His words: "Yes make it easy for people who want to buy a package".
 - A coach who closes their account with nothing outstanding: the profile and booking page are hidden at once, the chats stay to read only, and a wallet above zero is paid on the next Sunday as usual.
