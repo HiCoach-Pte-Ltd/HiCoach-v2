@@ -3,15 +3,17 @@ require "test_helper"
 # The app's "Update required" check (AppVersion): GET /api/v1/app_version, asked with no sign-in.
 class AppVersionApiTest < ActionDispatch::IntegrationTest
   NOT_REQUIRED = { "update_required" => false }.freeze
-  VARIABLES = %w[MIN_APP_VERSION_IOS MIN_APP_VERSION_ANDROID].freeze
 
   setup do
-    @before = ENV.to_h.slice(*VARIABLES)
-    ENV["MIN_APP_VERSION_IOS"] = "2.1.0"
-    ENV["MIN_APP_VERSION_ANDROID"] = "2.3.0"
+    oldest("ios", "2.1.0")
+    oldest("android", "2.3.0")
   end
 
-  teardown { VARIABLES.each { ENV[_1] = @before[_1] } }
+  # Staff's oldest version allowed on a platform, written straight to its row; nil takes it away.
+  def oldest(platform, version)
+    OldestAppVersion.where(platform: platform).delete_all
+    OldestAppVersion.insert!({ platform: platform, version: version, changed_by_id: users(:daniel).id }) if version
+  end
 
   def ask(**params)
     get "/api/v1/app_version", params: params
@@ -45,7 +47,7 @@ class AppVersionApiTest < ActionDispatch::IntegrationTest
   end
 
   test "versions are compared as numbers, part by part" do
-    ENV["MIN_APP_VERSION_IOS"] = "2.10.0"
+    oldest("ios", "2.10.0")
     assert_equal true, ask(platform: "ios", version: "2.9.0")["update_required"]
     assert_equal NOT_REQUIRED, ask(platform: "ios", version: "2.10.0")
   end
@@ -58,14 +60,14 @@ class AppVersionApiTest < ActionDispatch::IntegrationTest
 
   test "with no oldest version set, or a blank one, no update is ever required" do
     [ nil, "", "  " ].each do |unset|
-      ENV["MIN_APP_VERSION_IOS"] = unset
+      oldest("ios", unset)
       assert_equal NOT_REQUIRED, ask(platform: "ios", version: "0.0.1"), unset.inspect
     end
     assert_equal true, ask(platform: "android", version: "0.0.1")["update_required"], "Android keeps its own"
   end
 
   test "an oldest version that can't be read requires no update" do
-    ENV["MIN_APP_VERSION_IOS"] = "2.1.O"
+    oldest("ios", "2.1.O")
     assert_equal NOT_REQUIRED, ask(platform: "ios", version: "0.0.1")
   end
 

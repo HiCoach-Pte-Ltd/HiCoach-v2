@@ -1,0 +1,44 @@
+<% content_for :title, "App versions" %>
+<h1 class="admin-title">App versions</h1>
+<p class="admin-hint">A phone whose HiCoach is older than the oldest version allowed sees "Update HiCoach" with a
+  button to the store, and can't use the app until it updates. Raise it only after the newer version is in the store.
+  Leave it empty to allow every version.</p>
+
+<% @platforms.each do |row| %>
+  <section class="admin-card" aria-labelledby="versions-<%= row[:platform] %>">
+    <h2 class="admin-subtitle" id="versions-<%= row[:platform] %>"><%= row[:phones] %></h2>
+    <%= form_with url: admin_app_version_path(row[:platform]), method: :patch, class: "admin-inline-form",
+                  html: { onsubmit: "return confirm('Change the oldest version allowed for #{j row[:phones]}? Phones older than it must update before they can use HiCoach.')" } do %>
+      <label class="admin-field">
+        <span class="admin-label">Oldest version allowed (numbers and dots, for example 2.1.0)</span>
+        <input type="text" name="version" value="<%= row[:oldest]&.version %>" maxlength="40" inputmode="decimal" autocomplete="off">
+      </label>
+      <button type="submit" class="admin-button">Save</button>
+    <% end %>
+    <% if row[:oldest] %>
+      <p class="admin-hint">Set by <%= row[:oldest].changed_by.name %> on <%= sg_day(row[:oldest].updated_at) %>.</p>
+    <% else %>
+      <p class="admin-hint">Every version is allowed.</p>
+    <% end %>
+
+    <% if row[:in_use].empty? %>
+      <p class="admin-hint">No <%= row[:phones] %> are signed in yet.</p>
+    <% else %>
+      <% oldest = AppVersion.read(row[:oldest]&.version) %>
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="<%= row[:phones] %> signed in, by version">
+        <table class="admin-table">
+          <thead><tr><th>Version</th><th>Phones signed in</th><th>Can use HiCoach</th></tr></thead>
+          <tbody>
+            <% row[:in_use].each do |version, phones| %>
+              <tr>
+                <td><%= version %></td>
+                <td><%= phones %></td>
+                <td><%= oldest && version < oldest ? "Must update" : "Yes" %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </section>
+<% end %>
