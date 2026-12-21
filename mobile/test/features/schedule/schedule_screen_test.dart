@@ -125,13 +125,13 @@ void main() {
         '2 students asked for this time',
         'Sarah Koh',
         'Every Wed',
-        '7:00 pm · 1 hr, from Wed 16 Dec',
+        '7:00 pm · 1 h, from Wed 16 Dec',
         'Accept every Wed',
         'Alex Tan',
         'Booked',
         'New time',
         'Sun 13 Dec, 10:00 am',
-        'Sun 13 Dec, 7:00 am · 1 hr',
+        'Sun 13 Dec, 7:00 am · 1 h',
         'The 10:00 am lesson stands unless you accept.',
         "Alex's note",
       ]) {
@@ -139,14 +139,14 @@ void main() {
       }
       // James and Priya both asked for Tue 15 Dec, 6:00 pm at Kallang: one
       // stack, James's card in front and Priya's behind it.
-      expect(find.text('Tue 15 Dec, 6:00 pm · 1 hr'), findsOneWidget);
+      expect(find.text('Tue 15 Dec, 6:00 pm · 1 h'), findsOneWidget);
       expect(find.text('Kallang Tennis Centre'), findsOneWidget);
       expect(find.text('Priya'), findsOneWidget);
       expect(find.text('Priya Lim'), findsNothing);
       expect(find.text('Requested'), findsNWidgets(2));
       final booked = t.widget<Text>(find.text('Sun 13 Dec, 10:00 am'));
       expect(booked.style?.decoration, TextDecoration.lineThrough);
-      final fresh = t.widget<Text>(find.text('Sun 13 Dec, 7:00 am · 1 hr'));
+      final fresh = t.widget<Text>(find.text('Sun 13 Dec, 7:00 am · 1 h'));
       expect(fresh.style?.decoration, isNot(TextDecoration.lineThrough));
       expect(
         app.requestsTo('GET', '/api/v1/coach/requests'),

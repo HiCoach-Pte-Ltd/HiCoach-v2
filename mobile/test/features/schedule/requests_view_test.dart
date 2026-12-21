@@ -341,7 +341,7 @@ void main() {
       final app = scheduleApp(requests: offered());
       await openRequests(t, app);
       for (final s in [
-        'Pick one of the times Alex offered · 1 hr',
+        'Pick one of the times Alex offered · 1 h',
         'Sun 13 Dec, 7:00 am',
         'Sun 13 Dec, 8:00 am',
         'No longer free',
@@ -435,7 +435,7 @@ void main() {
       await openRequests(t, app);
       for (final s in [
         "Instead of James Wu's Sat 26 Dec lesson, which was skipped.",
-        'Pick one of the times James offered · 1 hr',
+        'Pick one of the times James offered · 1 h',
         'Mon 28 Dec, 9:00 am',
         'Tue 29 Dec, 9:00 am',
         'No longer free',

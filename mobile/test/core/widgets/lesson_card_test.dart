@@ -26,7 +26,7 @@ void main() {
   testWidgets('lesson card shows time, who, place and status', (t) async {
     await t.pumpWidget(wrap(HcLessonCard(lesson: chloe)));
     expect(find.text('11:00 am'), findsOneWidget);
-    expect(find.text('1 hr'), findsOneWidget);
+    expect(find.text('1 h'), findsOneWidget);
     expect(find.text('Chloe (Lisa Moh)'), findsOneWidget);
     expect(find.text('Condo court, East Coast'), findsOneWidget);
     expect(find.text('Confirmed'), findsOneWidget);
@@ -270,7 +270,7 @@ void main() {
       ),
     );
     expect(find.text('9:00 am'), findsOneWidget);
-    expect(find.text('1 hr 30 min'), findsOneWidget);
+    expect(find.text('1 h 30 min'), findsOneWidget);
   });
 
   testWidgets('a reschedule shows Reschedule requested', (t) async {
