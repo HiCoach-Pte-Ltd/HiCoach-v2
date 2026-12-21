@@ -151,6 +151,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S5. A coach closing their account, the screen** (14 choices; "A coach who leaves"). Three matters of taste:
   the sign-in screen shows "Your HiCoach account is closed." in the red notice style, the Settings row sits
   above Sign out, and the "finish these first" rows can't be tapped.
+- **S6. The "Evidence" page for a disputed package** (6 choices; "Chargebacks in the app"). It works as a
+  lesson's does: staff print it or save it as a PDF and send it in Airwallex's web app, and HiCoach's server
+  sends nothing to Airwallex. It lists the purchase, what became of the credit, the lessons paid with it and
+  the chat. It leaves off what the dispute took from the coach's wallet and what the student owes, which stay
+  on the Disputes page.
 
 ## Design findings waiting for your pick
 
