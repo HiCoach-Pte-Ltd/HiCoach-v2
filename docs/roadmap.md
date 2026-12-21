@@ -529,7 +529,12 @@ Smaller, found while building:
   Built 12 Dec 2026: the import replaces every email address and phone number on the rehearsal site
   (`docs/deploy/rehearsal.md`, "The import replaces every contact"). Before the first import on the real
   copy, Joshua runs `bash rehearsal.sh site` once so the site has that setting.
-- **The app itself:** crash reports (Sentry) and Firebase Analytics; the "Update required" screen. The last
+- **The app itself:** crash reports (Sentry) and Firebase Analytics. The "Update required" screen is built,
+  22 Dec 2026 (tests only; not run on a phone). What remains for it: a try on an iPhone and an Android phone
+  from a test build; the live site's deploy, when it is written, must set `MIN_APP_VERSION_IOS` and
+  `MIN_APP_VERSION_ANDROID` from somewhere that lasts, because the test site's deploy sets every variable
+  again on each run and so drops a value typed in the Google Cloud console; and a page in the admin panel
+  when staff need to raise the version without Joshua. The last
   loaded Home and Schedule kept for when there is no signal is built for the coach, 20 Dec 2026 (tests only;
   not run on a phone with the signal off).
 
@@ -616,6 +621,11 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
+- The app's "Update required" screen (22 Dec 2026): the server decides from two settings, one for iPhone and
+  one for Android; what the screen says and that nothing closes it; a failed check never stops the app; a
+  version or setting that can't be read asks for no update; the browser build never asks; the check has no
+  limit on how often it is asked. Each is in `docs/requirements.md`, "Decisions from the plan review, 7 Dec
+  2026", "The app", "Update required". How to raise the version: `docs/deploy/joshua-steps.md`, K.
 - Promo codes, piece 12's server part (22 Dec 2026): how a percentage is rounded (its part of a cent is dropped),
   an amount off from S$1 to S$1,000, what "new students only" means on a coach's code, 20 codes running, a word
   not reused, and the sentences the coach reads. Each is in `docs/requirements.md`, "Promo codes", "A coach's own
@@ -1175,6 +1185,10 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 ### Not tried for real yet
 
+- The app's "Update required" screen (22 Dec 2026) has only run in tests. Not tried: the screen on an iPhone
+  and an Android phone, its button opening the App Store and Google Play, the check when the app comes back to
+  the front, VoiceOver and TalkBack, and a setting changed in the Google Cloud console. It waits on a
+  Codemagic test build.
 - Slice 8's notifications have never reached a phone. The test site has no Firebase, so its pushes are
   "recorded only". Not tried: a push with the app closed, in the background and open; the alarm over the lock
   screen, on silent and with the sound on; the briefing screen; the Android 14 full-screen question; the bell

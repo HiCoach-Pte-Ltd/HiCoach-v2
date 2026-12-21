@@ -14,6 +14,8 @@ Rails.application.routes.draw do
 
   namespace :api do
     namespace :v1, defaults: { format: :json } do
+      # The app's "Update required" check, asked before sign-in (AppVersion).
+      resource :app_version, only: :show, format: false
       resources :sessions, only: :create, format: false do
         collection do
           post :google

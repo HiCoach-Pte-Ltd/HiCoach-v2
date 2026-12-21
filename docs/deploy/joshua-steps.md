@@ -159,6 +159,43 @@ your Airwallex contact (Neil) and forward the answers to Claude:
 3. Turning on a name per payment ("dynamic descriptor") so card statements read HICOACH.
 4. Registering hicoach.app for Apple Pay and Google Pay.
 
+### K. Making old versions of the app update (5 minutes, only when an old version must stop working)
+
+Nothing to do now. Use this after launch, when a version of the app must no longer be used. Everyone on
+an older version then sees "Update HiCoach" with one button to the App Store or Google Play, and can't use
+the app until they update. iPhone and Android each have their own setting. Built 22 Dec 2026; not tried on
+a real phone or in the console yet.
+
+Before you start: the newer version must already be out in that store for everyone. If it is still in
+review or in a staged rollout, people are told to update to a version they can't get.
+
+1. Open `https://console.cloud.google.com` and pick the project `hicoach-app` at the top.
+2. In the search box at the top, type **Cloud Run** and open it. In the list of services, press the name of
+   the live backend. The live service doesn't exist yet (`docs/deploy/cutover.md`, "Not written yet"), so
+   its name isn't known: it is written here when the live site is set up. The test site's service is
+   `hicoach-backend-staging`.
+3. Press **Edit & deploy new revision** at the top of the service's page.
+4. Under **Container(s)**, open the **Variables & secrets** tab. Google changes these names now and then.
+   You are in the right place when you see a list headed **Environment variables**.
+5. Find `MIN_APP_VERSION_IOS` for iPhones or `MIN_APP_VERSION_ANDROID` for Android phones. If it is in the
+   list, change its value. If it isn't, press **Add variable**, type the name exactly as written here, and
+   type the value.
+6. The value is the oldest version still allowed, as the store shows it: numbers and dots only, for example
+   `2.1.0`. It is not the build number. Version 2.1.0 itself keeps working; 2.0.9 and older must update.
+7. Press **Deploy** at the bottom. Wait for the green tick beside the new revision (about a minute).
+8. Check it. The service's page shows its address at the top (**URL**). In your browser, open that address
+   followed by `/api/v1/app_version?platform=ios&version=0.0.1` (use `platform=android` for Android). What
+   you should see: `"update_required":true` and the words of the screen. Then change `0.0.1` to the version
+   you typed in step 6. What you should see: `{"update_required":false}`.
+
+To undo it: steps 1 to 5 again, then delete the variable with the bin icon beside it and press **Deploy**.
+With no value, nobody on that platform is asked to update. A value that isn't numbers and dots is ignored
+in the same way, so a typing mistake asks nobody to update: step 8 shows it.
+
+One thing to know: on the test site a value typed in the console lasts only until the next **Staging** run
+in GitHub, which sets every variable again from its own list. The live site's deploy isn't written yet;
+Claude makes it keep these two settings when it is (roadmap, "The app itself").
+
 ## The older list (16 Dec 2026)
 
 Each step says what it unblocks. Do them in any order; the first three are the ones most things wait on.
