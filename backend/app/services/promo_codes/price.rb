@@ -3,13 +3,20 @@ module PromoCodes
   # out. A percentage's part of a cent is dropped, so the discount is never more than the percentage; an
   # amount takes off no more than the price.
   module Price
+    # code: nil takes nothing off.
     def self.off_cents(code, price_cents)
       raise ArgumentError, "a price is whole cents, 0 or more" unless price_cents.is_a?(Integer) && price_cents >= 0
+      return 0 unless code
 
       off = code.percent_off ? price_cents * code.percent_off / 100 : code.amount_off_cents
       [ off, price_cents ].min
     end
 
     def self.after_cents(code, price_cents) = price_cents - off_cents(code, price_cents)
+
+    # What a week of a weekly lesson costs before its lesson is made: the code comes off while its weeks last.
+    def self.week_cents(series, usual_starts_at, minutes)
+      after_cents(series.promo_code_for(usual_starts_at), Lesson.price_cents_for(series.rate_for(usual_starts_at), minutes))
+    end
   end
 end

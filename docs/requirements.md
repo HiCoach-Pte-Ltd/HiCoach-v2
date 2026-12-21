@@ -766,6 +766,19 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   6. Under the discount the coach reads what a 1-hour lesson at their rate then costs the student and brings them, for their first sport: "With this code a 1-hour lesson at S$80 costs your student S$40. You receive S$37.56 after HiCoach's S$2.44 fee (3.6% + S$1)." A free lesson reads "... is free for your student, and you receive nothing for it.", and a price under S$1.04 "... costs your student S$1.04 (HiCoach doesn't allow a payment below S$1.04). ..." (rule 9).
   7. The coach's screen says of each code: what it takes off, "Lessons only" or "Lessons and packages", what it does on a weekly lesson, "New students only", how often it was used, and "Running", "Can be typed until Sun 31 Jan", "Stopped on Tue 22 Dec" or "Ended on Mon 21 Dec". A day more than half a year away reads with its year: "Can be typed until 5 Jan 2028".
 
+- A coach's own code on a lesson booked from their page, built 22 Dec 2026 (slice 11, piece 13, first part: hicoach.app and the server). HiCoach's own codes aren't taken on a booking yet: they come with HiCoach's part of the price, the second part. Each line is Recommended: Claude's choice, 22 Dec 2026, and stands until Joshua changes it.
+  1. A login uses a code once (rule 13), so when one request asks for several lessons the code comes off one of them: the earliest that a card pays anything for. The page says "Your first lesson is S$40 (S$40 off with SUMMER10). A code comes off one lesson." For Joshua to confirm (roadmap, "Questions for Joshua").
+  2. When credit pays in full for every lesson asked for, the code is refused and nothing is booked (rule 3): "A promo code comes off what your card pays, and your credit pays for this in full. Take the code out to book."
+  3. On a weekly lesson, "the first lesson only" is the first lesson the weekly lesson makes, so a first week lost to a holiday doesn't lose the discount. "A set number of weeks" is counted on the calendar from the first lesson's usual day.
+  4. A weekly request counts the use when it is sent. The use is given back when the request is declined, lapses or is taken back. Once the coach has accepted, the use stays, also when one of its lessons is cancelled free.
+  5. Taking a request back gives the use back, as a decline or a lapse does (rule 14 names those two).
+  6. A lesson that is put back on after a free cancellation counts its use again.
+  7. What the student reads. On the booking page, above the button, once a time is picked: "This lesson is S$40 (S$40 off with SUMMER10)."; for a weekly lesson "The first lesson is ...", "Every lesson is ..." or "Lessons in the first 4 weeks are ...", then "After that, S$80 a lesson." On the lesson's page the price reads "S$40 (S$40 off with SUMMER10)"; once the lesson is over the price is the full one and a row "Promo code" says "SUMMER10: S$40 off".
+  8. A price the code brings under S$1.04 (rule 9) reads "S$0.80 (S$79.20 off with SUMMER10). HiCoach doesn't allow a payment below S$1.04, so your card pays S$1.04".
+  9. What the coach reads. On the lesson's card "You earn S$37.56 with SUMMER10", and on the lesson's page "Lisa used your code SUMMER10: S$40 off."
+  10. The booking page has its "Promo code" row only while the coach has a code running. The custom time page has no row yet.
+  11. After a disagreement, part of a lesson given back is that part of the price after the code, never more than was charged.
+
 ### Decisions of 21 Dec 2026 (Joshua)
 
 Decided, Joshua, 21 Dec 2026. Where one changes an older line, that line says so.

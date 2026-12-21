@@ -44,6 +44,9 @@ class Lesson < ApplicationRecord
   has_one :disagreement, dependent: :destroy
   has_many :disagreement_files, dependent: :destroy
   has_one :credit_refund, dependent: :destroy
+  # The promo code it was booked with, which stays on it (rule 15), and the payer's use of that code.
+  belongs_to :promo_code, optional: true
+  has_one :promo_code_use, dependent: :destroy
   # The credit the lesson takes, and the credit given back for it (Credits::Settle).
   has_many :credit_uses, dependent: :destroy
   has_many :credit_batches, dependent: :nullify
@@ -68,6 +71,8 @@ class Lesson < ApplicationRecord
   # A lesson that is booked, moved, finished, cancelled or declined takes, keeps or gives back its
   # credit (Credits::Settle).
   after_save :settle_credit, if: -> { saved_change_to_status? || saved_change_to_starts_at? || saved_change_to_ends_at? }
+  # Declined, or cancelled free: the use of its promo code is given back (PromoCodes::Uses).
+  after_save -> { PromoCodes::Uses.settle(self) }, if: :saved_change_to_status?
   # Its history, for the admin panel (LessonEvent). Cancellations record their own step.
   has_many :events, -> { in_order }, class_name: "LessonEvent", dependent: :delete_all
   after_create do

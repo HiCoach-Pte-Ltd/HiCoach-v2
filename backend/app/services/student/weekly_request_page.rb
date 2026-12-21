@@ -94,7 +94,9 @@ module Student
     def price_rows
       return GroupClasses::AskedFor.student_rows(@series, coach_first_name) if @series.for_class?
 
-      [ [ "Price", "#{Copy.money(Lesson.price_cents_for(@series.rate_cents, @series.duration_minutes))} a lesson" ] ]
+      price = Lesson.price_cents_for(@series.rate_cents, @series.duration_minutes)
+      [ [ "Price", "#{Copy.money(price)} a lesson" ],
+        ([ "Promo code", Copy.promo_weekly(@series.promo_code, price) ] if @series.promo_code) ].compact
     end
 
     def court_line

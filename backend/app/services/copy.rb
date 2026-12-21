@@ -236,6 +236,8 @@ module Copy
     "promo_flag" => "Pick yes or no again.",
     "promo_limit" => "You have 20 codes running. Stop one before making another.",
     "promo_not_found" => "That isn't one of your codes.",
+    "promo_class" => "A promo code can't be used for a group class. Take the code out to ask for the class.",
+    "promo_no_card" => "A promo code comes off what your card pays, and your credit pays for this in full. Take the code out to book.",
     "package_paused" => "This package is paused. Put it back on offer before you send it.",
     "package_link_bought" => "A student has already bought through this link.",
     "package_link_closed" => "This package can't be bought through this link any more.",
@@ -423,8 +425,41 @@ module Copy
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
   # A lesson card's money line: only what the coach earns, "You earn S$76.12" (Joshua, 9 Dec 2026).
   # What the student's card pays is on the lesson's own page.
-  def self.card_money_line(receives_cents)
-    "You earn #{money(receives_cents)}"
+  # code: the word of the promo code that came off the lesson, when one did: "You earn S$37.56 with SUMMER10".
+  def self.card_money_line(receives_cents, code: nil)
+    "You earn #{money(receives_cents)}#{" with #{code}" if code}"
+  end
+
+  # A price a promo code came off, as the one who pays reads it (spec, "Promo codes", rule 16): "S$40 (S$40
+  # off with SUMMER10)".
+  def self.promo_price(after_cents, off_cents, word) = "#{money(after_cents)} (#{money(off_cents)} off with #{word})"
+
+  # The same for a lesson's payment (Lessons::Payment), nil when no code takes anything off. A card's part
+  # that the code brings under the minimum charge says so (rule 9).
+  def self.promo_price_of(payment)
+    return unless payment.promo_off_cents.positive?
+
+    least = money(Fees::MINIMUM_CHARGE_CENTS)
+    raised = payment.card_cents > payment.card_lesson_cents + payment.surcharge_cents
+    promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) +
+      (raised ? ". HiCoach doesn't allow a payment below #{least}, so your card pays #{least}" : "")
+  end
+
+  # What a code would do to the lesson it comes off, on the booking page before asking.
+  def self.promo_lesson(payment, first_of_several:)
+    "#{first_of_several ? 'Your first lesson is' : 'This lesson is'} #{promo_price_of(payment)}." \
+      "#{' A code comes off one lesson.' if first_of_several}"
+  end
+
+  # The same for a weekly lesson of that price: which of its lessons get the discount (rule 4).
+  def self.promo_weekly(code, price_cents)
+    off = PromoCodes::Price.off_cents(code, price_cents)
+    which = case code.weekly_weeks
+    when nil then "Every lesson is"
+    when 1 then "The first lesson is"
+    else "Lessons in the first #{code.weekly_weeks} weeks are"
+    end
+    "#{which} #{promo_price(price_cents - off, off, code.code)}#{'. After that, ' + money(price_cents) + ' a lesson' if code.weekly_weeks}."
   end
 
   def self.money(cents)

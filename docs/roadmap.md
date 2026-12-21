@@ -567,6 +567,9 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - Promo codes, a HiCoach code limited to lesson days (say "lessons until 31 Jan") that takes money off every
   lesson of a weekly lesson: do February's lessons get the discount? Recommended: no, each lesson is checked
   against the code's days and times on its own day. Reply "no" or "yes".
+- Promo codes, one request for several lessons: the code comes off one lesson, the earliest that a card pays
+  for, as a login uses a code once (rule 13). Built that way, 22 Dec. Reply "yes" to keep it, or "every lesson
+  in the request".
 - Promo codes, the same word as a coach's own code and a HiCoach code: on that coach's page the coach's own code
   is the one used while it runs, so the coach pays for the discount, not HiCoach. Once the coach's code is
   stopped or past its last day, HiCoach's is used. A coach can't take a word HiCoach already has, so this
