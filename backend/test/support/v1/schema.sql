@@ -273,3 +273,27 @@ CREATE TABLE platform_settings (
   created_at timestamp(6) NOT NULL,
   updated_at timestamp(6) NOT NULL
 );
+
+CREATE TABLE booking_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  booking_id uuid NOT NULL,
+  bookable_type varchar NOT NULL,
+  bookable_id uuid NOT NULL,
+  price decimal(10,2) NOT NULL,
+  credits double precision NOT NULL DEFAULT 0.0,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  metadata jsonb,
+  duration_minutes integer NOT NULL DEFAULT 0
+);
+
+CREATE TABLE cancellation_requests (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  cancellable_type varchar NOT NULL,
+  cancellable_id uuid NOT NULL,
+  coach_id uuid NOT NULL,
+  student_id uuid NOT NULL,
+  status varchar NOT NULL DEFAULT 'pending',
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);

@@ -1,0 +1,137 @@
+require "test_helper"
+require "support/v1_database"
+
+# Given the made-up v1 upcoming bookings (test/support/v1/upcoming.rb and weekly.rb), the lessons v2 holds after the import.
+class Import::V1::UpcomingLessonsTest < ActiveSupport::TestCase
+  include V1Database::Connected
+
+  # Monday 1 Mar 2027, noon in Singapore.
+  NOW = Time.utc(2027, 3, 1, 4)
+
+  def import(**options) = travel_to(NOW) { Import::V1::Run.call(write: true, **options) }
+
+  def where(name) = V1Import.find_by(v1_table: "bookings", v1_id: V1Database.id("booking-#{name}"))
+
+  def lesson(name) = Lesson.find(where(name).v2_id)
+
+  def series(name) = RecurringSeries.find(V1Import.find_by!(v1_table: "recurring_lessons", v1_id: V1Database.id("weekly-#{name}")).v2_id)
+
+  def batch(person) = CreditBatch.find_by!(payer: moved(person), coach_profile: moved(:daniel).coach_profile)
+
+  def credit_left(batch) = batch.minutes - CreditUse.where(credit_batch: batch, status: "reserved").sum(:minutes)
+
+  test "an upcoming single lesson moves with its time, length, price and place" do
+    import
+
+    single = lesson(:lisa_single)
+    assert_equal [ t("2027-03-03 11:00"), t("2027-03-03 12:00") ], [ single.starts_at, single.ends_at ]
+    assert_equal [ "confirmed", "student_booking", 8000, 12 ], [ single.status, single.created_via, single.rate_cents, single.cancellation_window_hours ]
+    assert_equal "Clementi Sports Hall, court 2", single.location_name
+    assert_equal moved(:lisa), single.payer
+    assert_equal moved(:daniel).coach_profile, single.coach_profile
+    assert_equal 0, single.reserved_credit_minutes
+    assert_nil single.recurring_series_id
+  end
+
+  test "a week of a weekly lesson joins its series at the usual start v2 works out, so v2 never books that week again" do
+    import
+
+    week = lesson(:daniel_lisa_now)
+    lisa = series(:daniel_lisa)
+    assert_equal lisa, week.recurring_series
+    assert_equal t("2027-03-02 10:00"), week.series_usual_starts_at
+    # 15 minutes late for the coach's travel time, and priced at S$140 for 105 minutes: still the usual week, at S$80 an hour.
+    assert_equal [ t("2027-03-02 10:15"), t("2027-03-02 12:00"), 8000, 0 ], [ week.starts_at, week.ends_at, week.rate_cents, week.times_rescheduled ]
+    assert_equal "series", week.created_via
+
+    travel_to(NOW) { Series::Extend.new(lisa, now: Time.current).call }
+    assert_equal 1, Lesson.where(recurring_series: lisa, series_usual_starts_at: t("2027-03-02 10:00")).count
+    assert_equal 1, Lesson.where(recurring_series: lisa, series_usual_starts_at: t("2027-03-09 10:00")).count
+  end
+
+  test "a first week still waiting for the coach moves waiting, with its weekly lesson" do
+    import
+
+    first = lesson(:chloe_waiting_first)
+    assert_equal "waiting_for_coach", first.status
+    assert_equal series(:chloe_waiting), first.recurring_series
+    assert_equal t("2027-03-04 18:30"), first.series_usual_starts_at
+    # v1 priced the credit lesson at nothing: it takes the coach's rate.
+    assert_equal 8000, first.rate_cents
+  end
+
+  test "a credit lesson reserves exactly its length, and each student's credit left is still v1's" do
+    report = import
+
+    chloe = batch(:chloe)
+    assert_equal 60, lesson(:chloe_waiting_first).reserved_credit_minutes
+    assert_equal [ 60 ], CreditUse.where(lesson: lesson(:chloe_waiting_first), status: "reserved").pluck(:minutes)
+    assert_equal 180 + 60, chloe.minutes
+    assert_equal 180, credit_left(chloe)
+    # Tom's wallet is empty: a batch holds just the hour his lesson took, with the wallet's expiry.
+    tom = batch(:tom)
+    assert_equal [ 60, 0, Date.new(2030, 6, 1), "moved" ], [ tom.minutes, credit_left(tom), tom.expires_on, tom.source ]
+    assert_nil tom.package_purchase_id
+    assert_equal 1, report.tables["upcoming bookings"].notes["credit_batch_made_for_a_lesson"]
+  end
+
+  test "a weekly booking v1 kept no record of joins its series, and a second one in the same week comes in alone" do
+    report = import
+
+    assert_equal series(:daniel_lisa), lesson(:lisa_no_record).recurring_series
+    assert_equal t("2027-03-09 10:00"), lesson(:lisa_no_record).series_usual_starts_at
+    assert_nil lesson(:lisa_second_this_week).recurring_series_id
+    assert_equal "student_booking", lesson(:lisa_second_this_week).created_via
+    notes = report.tables["upcoming bookings"].notes
+    assert_equal [ 2, 1 ], notes.values_at("weekly_booking_with_no_v1_record", "second_booking_in_one_week")
+  end
+
+  test "a week v1 moved to another day keeps its usual start, and shows as moved once" do
+    import
+
+    moved_week = lesson(:lisa_moved_week)
+    assert_equal t("2027-03-16 10:00"), moved_week.series_usual_starts_at
+    assert_equal t("2027-03-16 10:00"), moved_week.original_starts_at
+    assert_equal [ t("2027-03-18 11:00"), 1 ], [ moved_week.starts_at, moved_week.times_rescheduled ]
+  end
+
+  test "a week v1 tried and could not book is skipped, so v2 does not book it at short notice" do
+    import
+
+    skipped = SeriesWeek.where(recurring_series: series(:daniel_priya))
+    assert_equal [ [ t("2027-03-06 09:00"), "skipped", "coach_choice" ] ], skipped.pluck(:usual_starts_at, :status, :reason)
+  end
+
+  test "the ones settled by hand, and those of a switched-off or missing account, are left out and counted" do
+    report = import
+
+    { priya_credit: "credit_lesson_with_no_usable_wallet", lisa_pending_cancel: "cancellation_pending_in_v1", lisa_hot_slot: "hot_slot_open",
+      lisa_weather: "weather_request_open", lisa_no_slots: "no_length", alex_upcoming: "account_switched_off",
+      nora_lisa_upcoming: "coach_not_moved" }.each { |name, reason| assert_equal reason, where(name).skip_reason, name }
+    assert_nil where(:lisa_this_morning)
+    upcoming = report.tables["upcoming bookings"]
+    assert_equal 8, upcoming.written
+    assert_equal upcoming.in_v1, upcoming.written + upcoming.skipped.values.sum
+    assert_not CreditBatch.exists?(payer: users(:priya))
+  end
+
+  test "each moved lesson has its first history line, for the admin panel" do
+    import
+
+    event = LessonEvent.find_by!(lesson: lesson(:lisa_single))
+    assert_equal [ "made", moved(:lisa).id ], [ event.kind, event.user_id ]
+    assert_equal({ "status" => "confirmed", "created_via" => "student_booking" }, event.data)
+  end
+
+  test "the run stops, and writes nothing, when a moved student's credit left is one minute off v1's" do
+    off_by_one = Object.new
+    def off_by_one.call(_report) = CreditBatch.where(source: "moved").limit(1).update_all("minutes = minutes + 1")
+    steps = [ Import::V1::People.new(test_accounts: Import::V1::People::TEST_ACCOUNTS), Import::V1::Coaches.new, Import::V1::Students.new,
+              Import::V1::Credit.new, Import::V1::WeeklyLessons.new, off_by_one, Import::V1::UpcomingLessons.new ]
+
+    error = assert_raises(Import::V1::Run::Stopped) { import(steps:) }
+    assert_match "CreditCheckFailed", error.message
+    assert_not V1Import.exists?
+    assert_not CreditBatch.where(source: "moved").exists?
+  end
+end
