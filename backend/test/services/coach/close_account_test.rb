@@ -450,6 +450,47 @@ module Coach
       assert_equal 1, ben.withdrawals.count
     end
 
+    def for_staff = CloseAccount.for_staff(now: Time.current).transform_values { |rows| rows.map { [ _1.coach, _1.cents, _1.line ] } }
+
+    # An empty wallet needs no bank account to close. Money that arrives after has nowhere to go:
+    # Ben can't sign in to add one.
+    test "money that reaches a closed coach with no bank account is not passed over: the hourly run reports it and staff read it on their list" do
+      with_payments do
+        close
+        travel_to now + 1.hour
+        assert_no_error_reported { PackageCreditsJob.perform_now }
+        assert_equal({ credit: [], unpaid: [] }, for_staff)
+
+        earn(5000, ended: "2026-12-01 19:00", source: "chargeback_returned")
+        reports = capture_error_reports(::Requests::Refused) { PackageCreditsJob.perform_now }
+
+        assert_equal [ [ "bank_account_needed", { closed_coach: "CoachProfile #{ben.id}" } ] ],
+                     reports.map { [ _1.error.code, _1.context.slice(:closed_coach) ] }
+        assert_empty ben.withdrawals
+        assert_equal [ [ ben, 5000, "This is in the wallet with no bank account to pay it to, and the coach can't sign in to add one." ] ],
+                     for_staff[:unpaid]
+      end
+    end
+
+    test "a closed coach's payout that is held back, or that the bank turned away, is on the staff's list until it is paid" do
+      with_payments do
+        bank
+        earn(7612, ended: "2026-12-01 19:00")
+        close
+        withdrawal = ben.withdrawals.sole
+        assert_equal({ credit: [], unpaid: [] }, for_staff)
+
+        withdrawal.update!(held_at: now, held_reason: "Checking the bank account")
+        assert_equal [ [ ben, 7612, "A payout is on hold. It is paid once it is released." ] ], for_staff[:unpaid]
+
+        withdrawal.update!(held_at: nil, held_reason: nil, status: "failed")
+        assert_equal [ [ ben, 7612, "The bank turned the payout away, and the coach can't sign in to correct the bank account." ] ], for_staff[:unpaid]
+
+        withdrawal.update!(status: "paid")
+        assert_equal({ credit: [], unpaid: [] }, for_staff)
+      end
+    end
+
     test "a closed coach whose withdrawal breaks is reported, and the next closed coach is still paid" do
       amy = make_coach("Amy Goh")
       close
@@ -495,6 +536,9 @@ module Coach
         assert_equal [ { closed_coach: "CoachProfile #{ben.id}" } ], reports.map { _1.context.slice(:closed_coach) }
         assert_operator Wallet.available_cents(ben, Time.current), :>, 0
         assert_empty ben.withdrawals
+        # Staff read it where they look every week, with what would go back.
+        assert_equal({ credit: [ [ ben, purchase.coach_cents, "Sarah Koh has unused credit. Removing the coach pays back #{Copy.money(purchase.coach_cents)}." ] ], unpaid: [] },
+                     for_staff)
 
         # Staff remove the coach: the account stays closed, and Sarah gets back what her credit is worth.
         assert_not Admin::CoachRemovals.nobody_to_remove?(ben.reload, now: Time.current)
@@ -509,7 +553,15 @@ module Coach
         travel_to now + 2.hours
         assert_no_error_reported { PackageCreditsJob.perform_now }
         assert_empty ben.withdrawals
+        assert_equal({ credit: [], unpaid: [] }, for_staff)
       end
+    end
+
+    test "credit with no payment behind it that a closed coach's student holds is on the staff's list, to settle by hand" do
+      close
+      give_credit(sarah, 120, coach_profile: ben, source: "decision")
+      assert_equal [ [ ben, 0, "Sarah Koh has unused credit. It has no payment behind it, so nothing goes back for it: settle it by hand." ] ],
+                   for_staff[:credit]
     end
 
     # Sarah's bank had taken her package's payment back, and with it her unused credit

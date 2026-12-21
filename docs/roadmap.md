@@ -609,12 +609,25 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   14. Credit that reaches a student after the coach closed (a package paid for as the coach closed, credit
       given back after a disagreement, or a package dispute HiCoach wins after closing, which gives the
       student's credit back) is not paid back by itself. The coach's wallet is not paid out while
-      package credit is unused, HiCoach is told every hour, and staff pay the student back by removing the
-      coach in the admin panel. Reply "yes" to keep it, or "pay back at once" to have it go back without staff.
+      package credit is unused, the admin panel's Payouts page lists the coach at its top under "Closed
+      accounts that need you", and staff pay the student back by removing the coach from the coach's page.
+      Reply "yes" to keep it, or "pay back at once" to have it go back without staff.
   15. If Google can't be reached when a coach closes, HiCoach forgets its calendar tokens at once all the
       same, as the retention policy asks, and its access stays listed in the coach's Google account until they
       remove it there. Nobody holds a key to it. Reply "yes" to keep it, or "keep trying" to hold the token
       until Google has confirmed.
+  16. Credit a student bought as the coach closed, if nobody removes the coach. Example: a S$955 "Paid per
+      lesson" package is paid as the coach closes. The student can't book with it. If staff never remove the
+      coach, the credit reaches its last day a year later like any other credit, and what expires is the
+      coach's: the next hourly run asks for S$915.12 to be paid to the closed coach, and the student gets
+      nothing back. Nothing about expiry is changed here. Recommended: staff remove the coach within the week,
+      prompted by the Payouts page. The other choice: such credit is refunded to the card by itself when the
+      coach closes.
+  17. Money that reaches a closed coach who has no bank account. An empty wallet needs no bank account to
+      close. If money arrives later (a student pays an unpaid lesson, a dispute is won), it can't be asked
+      for: it stays in the wallet, and the Payouts page lists the coach with the amount and the reason.
+      Nothing more is built. How is that coach paid? (Question 11 is the same for a payout the bank turns
+      away.)
 - A student or parent closing their account is not built. It needs these first:
   1. Unused package credit: stop them closing until it is used or expired, pay it back as removing a coach
      does (each hour's value, without the fee), or let them give it up with a typed confirmation? Recommended:
@@ -806,16 +819,18 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 - Money decisions to check before launch (22 Dec 2026), from a coach closing their own account. Your words
   decide who can close and what closing does; these fill what they left open, each on the side that moves no
-  money, and each is in `docs/requirements.md`, "A coach who leaves", points 1 to 15, with its question above:
+  money, and each is in `docs/requirements.md`, "A coach who leaves", points 1 to 16, with its question above:
   1. HiCoach asks for the payout of a closed coach's wallet itself, at closing and every hour after (point 7).
   2. More than you named stops a coach closing: money still pending and any lesson or class that ended less
      than 48 hours ago, requests and links nobody has answered, a lesson still being charged or decided, a
      payout on hold or turned away, money with no bank account, credit of every kind, and a login that is also
      a student's (points 2 to 4).
-  3. Credit that reaches a student after the coach closed is not paid back by itself: the wallet is held, staff
-     are told every hour, and staff remove the coach to pay it back (point 15).
-  4. Nothing collects a closed coach's wallet that goes below zero later, and a payout the bank turns away
-     after closing waits for staff (questions 11 and 12 above).
+  3. Credit that reaches a student after the coach closed is not paid back by itself: the wallet is held, the
+     Payouts page lists the coach, and staff remove the coach to pay it back (points 15 and 16). If nobody
+     does, the credit expires after its year and is paid to the closed coach (question 16 above).
+  4. Nothing collects a closed coach's wallet that goes below zero later. A payout the bank turns away after
+     closing, and money that reaches a closed coach with no bank account, wait for staff, who read them on
+     the Payouts page (questions 11, 12 and 17 above).
   5. Deleted at closing: only the retention policy's "at once" list. A file storage can't delete is tried
      again every hour and shown to nobody; calendar tokens are forgotten at once whatever Google answers
      (point 8).
@@ -1435,9 +1450,13 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   outstanding, a wrong word refused, closing, the sign-in screen's notice, signing in again refused, the
   load error and "Try again", a lesson that ended two hours ago stopping the coach with the time they can
   close after, on hicoach.app a student reading a closed coach's chat with no box to write in, and in the
-  student app the same chat with a menu that has no "Block". Not tried: the test site; a phone; text at 200%
-  outside tests; the "something became outstanding meanwhile" refusal; the admin panel's pages for a closed
-  coach, with and without credit (staff sign in with Google, which the build machine can't do); a real bucket
+  student app the same chat with a menu that has no "Block". The admin panel's Payouts page was clicked
+  through at 1280 and 390 wide with a stand-in for staff's Google sign-in and a made-up Airwallex: no notice
+  while no closed coach needs anything, then "Closed accounts that need you" with a coach whose student holds
+  credit and three whose money can't be paid out, the link to the coach's page by keyboard, and removing the
+  coach, after which the line was gone. Not tried: the test site; a phone; text at 200%
+  outside tests; the "something became outstanding meanwhile" refusal; the admin panel with a real Google
+  sign-in; a real refund to a student's card after removing a closed coach; a real bucket
   refusing a delete; Google's real answer
   when access is given up; a real payout to a closed coach through Airwallex. Tests cover each of these.
 - A student disputing a package payment with their bank (22 Dec 2026, branch `claude/package-chargebacks`) has

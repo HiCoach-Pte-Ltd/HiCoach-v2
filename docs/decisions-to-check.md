@@ -90,7 +90,7 @@ The full questions, with the S$955 example, are in `docs/roadmap.md` under "Ques
 
 ### A coach closing their own account
 
-The full questions are in `docs/roadmap.md` under "Questions for Joshua", numbered 1 to 15.
+The full questions are in `docs/roadmap.md` under "Questions for Joshua", numbered 1 to 17.
 
 - **M36. The wallet at closing.** Built: closing asks for a withdrawal of everything available, staff approve
   it with Sunday's list as usual, and money that arrives later is asked for every hour. The coach asks for
@@ -106,17 +106,25 @@ The full questions are in `docs/roadmap.md` under "Questions for Joshua", number
   nothing pays it back. Staff settle it by hand.
 - **M39. An open card dispute or a student's unpaid late charge** doesn't stop closing.
 - **M40. A closed account can't be opened again**, and the same email can't sign up again.
-- **M43. A payout the bank turns away after the coach closed.** Built: nothing. Staff see it on the Payouts
-  page, and the coach can't sign in to correct the bank account. Who contacts the coach, and how it is paid,
+- **M43. A closed coach's money that can't be paid out**: a payout the bank turns away after the coach
+  closed, or money that reaches a closed coach who has no bank account (an empty wallet needs none to
+  close). Built: nothing moves. The Payouts page lists the coach at its top with the amount and the reason,
+  and the coach can't sign in to add or correct a bank account. Who contacts the coach, and how it is paid,
   is not decided.
 - **M44. A closed coach's wallet that goes below zero later** (a chargeback, or a disagreement decided for
   the student). Built: nothing collects it, so HiCoach carries the amount. The other choice is to hold
   something back when a coach closes.
 - **M45. Credit that reaches a student after the coach closed** (a package paid for as the coach closed,
   credit given back after a disagreement, or a package dispute won after closing). Built: the student keeps
-  the credit they paid for, the coach's wallet is not paid out while package credit is unused, HiCoach is told
-  every hour, and staff pay the student back by removing the coach in the admin panel. The other choice is to
-  pay it back without staff.
+  the credit they paid for, the coach's wallet is not paid out while package credit is unused, and staff see
+  the coach at the top of the admin panel's Payouts page, under "Closed accounts that need you", with what
+  would go back. Staff pay the student back by removing the coach from the coach's page. The other choice is
+  to pay it back without staff.
+- **M46. That credit, if nobody removes the coach.** Built: nothing new. The credit reaches its last day a
+  year later like any other, what expires is the coach's, and the next hourly run asks for it to be paid to
+  the closed coach. On a S$955 "Paid per lesson" package that is S$915.12 to the coach and nothing back to
+  the student. Recommended: staff remove the coach within the week, prompted by the Payouts page. The other
+  choice is to refund such credit to the card by itself when the coach closes.
 
 ## Money decisions in work that is not merged yet
 

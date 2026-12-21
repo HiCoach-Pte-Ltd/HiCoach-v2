@@ -43,19 +43,34 @@ module Coach
     # Reported every hour until staff remove the coach, which pays the student back.
     class CreditLeft < StandardError; end
 
+    # Something only staff can settle for a coach who closed their account: the coach, the money it
+    # is about, and why, in staff's words.
+    ForStaff = Data.define(:coach, :cents, :line)
+
+    def self.closed = CoachProfile.where(user_id: User.where.not(closed_at: nil).select(:id)).includes(:user)
+
     # Every hour (PackageCreditsJob), for each coach who closed their account: what closing couldn't
     # delete at Google or in the bucket is tried again, and money that has reached the wallet since
     # is asked to be paid. One coach's failure is reported and the next is still done.
     # shortcut: a few queries an hour for each closed coach, for good; when they are hundreds, pick
     # the coaches with a file, a calendar or an earning since their last withdrawal in one query.
     def self.sweep(now:)
-      CoachProfile.where(user_id: User.where.not(closed_at: nil).select(:id)).includes(:user).find_each do |coach|
+      closed.find_each do |coach|
         closing = new(coach, now: now)
         closing.delete_outside
         closing.pay_later
       rescue StandardError => e
         Rails.error.report(e, handled: true, context: { closed_coach: "CoachProfile #{coach.id}" })
       end
+    end
+
+    # What sweep can't settle, for the admin Payouts page, which staff open every week: the closed
+    # coaches whose students hold unused credit (credit), and those with money that can't be paid
+    # out (unpaid). Each a list of ForStaff, by the coach's name. The same queries as sweep, and its
+    # shortcut, for each time the page is opened.
+    def self.for_staff(now:)
+      closings = closed.sort_by { _1.user.name.downcase }.map { new(_1, now: now) }
+      { credit: closings.filter_map(&:credit_left), unpaid: closings.flat_map(&:unpaid) }
     end
 
     def initialize(coach_profile, now: Time.current)
@@ -86,23 +101,63 @@ module Coach
 
     # Money that reaches a closed coach's wallet later is paid as the rest was: a lesson a student
     # paid for late, a disputed payment the bank gave back, package credit that expired the day they
-    # closed. A coach with nothing available, or no bank account, is passed over.
+    # closed. A coach with nothing available is passed over. Money that can't be asked for (the
+    # coach closed with an empty wallet and no bank account) raises Withdraw's refusal, so sweep
+    # reports it, and staff read it on the Payouts page (unpaid).
     #
     # Not while a student holds package credit with them that arrived after closing (a package paid
     # for as the coach closed, whose answer from Airwallex came late; credit given back when HiCoach
     # decided a disagreement): the student can't use it, so staff remove the coach
     # (Admin::CoachRemovals), which pays the student back, some of it from this wallet. Until then
-    # nothing is asked to be paid out, and staff are told every hour. A removed coach's students are
-    # paid back within minutes (Packages::PayBack.sweep), and the wallet is paid after that.
+    # nothing is asked to be paid out, and staff are told every hour and on the Payouts page
+    # (credit_left). A removed coach's students are paid back within minutes
+    # (Packages::PayBack.sweep), and the wallet is paid after that.
     def pay_later
-      if ::Packages::PayBack.preview(@coach, now: @now).any?
+      if owed_back.any?
         raise CreditLeft, "A student holds package credit with a coach who closed their account. Remove the coach to pay it back." unless @coach.removed_at
 
         return
       end
+      return unless available.positive?
+
       Withdraw.new(@coach, now: @now).call
-    rescue ::Requests::Refused
-      nil
+    rescue ::Requests::Refused => e
+      # Something took the money between the two lines above: nothing to pay.
+      raise unless e.code == "nothing_to_withdraw"
+    end
+
+    # For staff: the unused credit students hold with this closed coach, which reached them after
+    # closing. Removing the coach pays back what a package payment is behind (PayBack.preview); the
+    # rest has no price and is settled by hand (PayBack.left_out). Nil when there is none, or the
+    # coach is removed already and PayBack.sweep is paying it back.
+    def credit_left
+      return if @coach.removed_at
+
+      back = owed_back
+      by_hand = ::Packages::PayBack.left_out(@coach, now: @now)
+      names = (back.map(&:payer) + by_hand.map { _1.first.payer }).map(&:name).uniq.sort
+      return if names.empty?
+
+      cents = back.sum(&:cents)
+      line = "#{names.to_sentence} #{names.one? ? 'has' : 'have'} unused credit. " +
+             [ ("Removing the coach pays back #{Copy.money(cents)}." if back.any?),
+               ("#{back.any? ? 'Some of it' : 'It'} has no payment behind it, so nothing goes back for it: settle it by hand." if by_hand.any?) ].compact.join(" ")
+      ForStaff.new(coach: @coach, cents: cents, line: line)
+    end
+
+    # For staff: this closed coach's money that can't be paid out, and why. A payout on hold, a
+    # payout the bank turned away, and money in the wallet with no bank account to ask for it to
+    # (not while students' credit holds the wallet: some of it is theirs).
+    def unpaid
+      waiting = @coach.withdrawals.unpaid.to_a
+      held = waiting.select(&:held?).map { ForStaff.new(coach: @coach, cents: _1.amount_cents, line: "A payout is on hold. It is paid once it is released.") }
+      failed = waiting.select { _1.status == "failed" && !_1.held? }.map do
+        ForStaff.new(coach: @coach, cents: _1.amount_cents, line: "The bank turned the payout away, and the coach can't sign in to correct the bank account.")
+      end
+      no_bank = if owed_back.empty? && available.positive? && Wallet.bank_account_needed?(@coach)
+        ForStaff.new(coach: @coach, cents: available, line: "This is in the wallet with no bank account to pay it to, and the coach can't sign in to add one.")
+      end
+      [ *held, *failed, no_bank ].compact
     end
 
     # The screen: what closing does, what is kept, and either what is outstanding or the word to type.
@@ -157,6 +212,9 @@ module Coach
     end
 
     def available = @available ||= Wallet.available_cents(@coach, @now)
+
+    # What removing the coach would pay back to students for their unused package credit.
+    def owed_back = @owed_back ||= ::Packages::PayBack.preview(@coach, now: @now)
 
     # The Sunday a withdrawal made now is paid (Coach::Wallet.withdraw_on).
     def wallet_line
