@@ -45,6 +45,8 @@ void main() {
     ('coach', 'Settings', Routes.settings),
     ('coach', 'Notifications', Routes.notices),
     ('coach', 'Packages', Routes.settingsPackages),
+    ('coach', 'Promo codes', Routes.settingsPromoCodes),
+    ('coach', 'New promo code', Routes.settingsPromoCodeNew),
     ('coach', 'a lesson', Routes.lesson('lsn_1')),
   ]) {
     testAt('$side $name, slow server', const Size(390, 844), 1, (t) async {

@@ -241,6 +241,7 @@ module Copy
     "package_paused" => "This package is paused. Put it back on offer before you send it.",
     "package_link_bought" => "A student has already bought through this link.",
     "package_link_closed" => "This package can't be bought through this link any more.",
+    "package_not_offered" => "That package isn't on offer any more.",
     "package_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card before you buy a package.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
@@ -425,8 +426,12 @@ module Copy
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
   # A lesson card's money line: only what the coach earns, "You earn S$76.12" (Joshua, 9 Dec 2026).
   # What the student's card pays is on the lesson's own page.
-  # code: the word of the promo code that came off the lesson, when one did: "You earn S$37.56 with SUMMER10".
-  def self.card_money_line(receives_cents, code: nil)
+  # code: the word of the coach's own promo code that came off the lesson, when one did: "You earn S$37.56
+  # with SUMMER10". hicoach_cents: HiCoach's part for one of its own codes (rule 16): "You earn S$76.12
+  # (HiCoach paid S$38.56)" reads "pays" here, as the lesson is still to come.
+  def self.card_money_line(receives_cents, code: nil, hicoach_cents: 0)
+    return "You earn #{money(receives_cents)} (HiCoach pays #{money(hicoach_cents)})" if hicoach_cents.positive?
+
     "You earn #{money(receives_cents)}#{" with #{code}" if code}"
   end
 

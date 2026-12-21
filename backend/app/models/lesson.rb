@@ -73,6 +73,7 @@ class Lesson < ApplicationRecord
   after_save :settle_credit, if: -> { saved_change_to_status? || saved_change_to_starts_at? || saved_change_to_ends_at? }
   # Declined, or cancelled free: the use of its promo code is given back (PromoCodes::Uses).
   after_save -> { PromoCodes::Uses.settle(self) }, if: :saved_change_to_status?
+  after_save -> { PromoCodes::HicoachPays.settle(self) }, if: :saved_change_to_status?
   # Its history, for the admin panel (LessonEvent). Cancellations record their own step.
   has_many :events, -> { in_order }, class_name: "LessonEvent", dependent: :delete_all
   after_create do

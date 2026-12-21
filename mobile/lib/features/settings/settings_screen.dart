@@ -141,6 +141,13 @@ class SettingsScreen extends ConsumerWidget {
                         onTap: () => context.push(Routes.settingsPackages),
                       ),
                       HcListRow(
+                        key: const ValueKey('settings-promo-codes'),
+                        icon: Symbols.sell_rounded,
+                        title: 'Promo codes',
+                        sub: 'A discount for students who type your code',
+                        onTap: () => context.push(Routes.settingsPromoCodes),
+                      ),
+                      HcListRow(
                         icon: Symbols.schedule_rounded,
                         title: 'Weekly hours',
                         sub: 'When students can book you',

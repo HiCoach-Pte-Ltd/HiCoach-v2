@@ -21,10 +21,12 @@ module Coach
 
       payment = Lessons::Payment.new(lesson, now: now)
       card_cents = payment.card_cents
-      return nil unless card_cents.positive?
+      hicoach_cents = payment.hicoach_pays_cents
+      return nil unless card_cents.positive? || hicoach_cents.positive?
 
-      receives_cents = Fees.coach_receives_cents(card_cents)
-      { line: Copy.card_money_line(receives_cents, code: (payment.promo_code.code if payment.promo_off_cents.positive?)),
+      receives_cents = Fees.coach_receives_cents(card_cents) + hicoach_cents
+      code = payment.promo_code.code if payment.promo_off_cents.positive? && hicoach_cents.zero?
+      { line: Copy.card_money_line(receives_cents, code: code, hicoach_cents: hicoach_cents),
         card_cents: card_cents, coach_receives_cents: receives_cents }
     end
   end

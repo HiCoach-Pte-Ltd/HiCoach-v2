@@ -69,12 +69,18 @@ class RecurringSeries < ApplicationRecord
   # time picked for a skipped week counts as that lesson unless the coach declined it or it was cancelled. A
   # set number of weeks is counted on the calendar from the first lesson's usual day; no number is every lesson.
   def promo_code_for(usual_starts_at)
-    weeks = promo_code&.weekly_weeks
+    # One of HiCoach's codes can be for some lesson days and times only: each week is asked on its own.
+    return unless promo_code && PromoCodes::Find.lesson_time?(promo_code, usual_starts_at)
+
+    weeks = promo_code.weekly_weeks
     return promo_code if weeks.nil?
 
     covered = weeks == 1 ? first_code_free? : usual_starts_at < first_starts_at + weeks.weeks
     promo_code if covered
   end
+
+  # The same, as the coach's earning sees it: one of HiCoach's codes takes nothing off what the coach gets.
+  def coach_promo_code_for(usual_starts_at) = promo_code_for(usual_starts_at)&.then { _1 unless _1.hicoach? }
 
   # No lesson has taken a "first lesson only" code yet.
   def first_code_free?

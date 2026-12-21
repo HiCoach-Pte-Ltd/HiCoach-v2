@@ -28,6 +28,7 @@ class BookingScreen {
       stateLine = jsonOptString(j, 'state_line'),
       webLabel = jsonOptString(j, 'web_label'),
       webUrl = jsonOptString(j, 'web_url'),
+      packages = _packages(j),
       lengthLabel = jsonString(j, 'length_label'),
       lengths = jsonList(
         j,
@@ -71,6 +72,9 @@ class BookingScreen {
       noteUnset = jsonString(jsonMap(j, 'note'), 'unset'),
       noteLabel = jsonString(jsonMap(j, 'note'), 'label'),
       noteMax = jsonInt(jsonMap(j, 'note'), 'max'),
+      promo = j['promo'] == null
+          ? null
+          : PromoRow.fromJson(jsonMap(j, 'promo')),
       moneyLine = jsonString(j, 'money_line'),
       button = jsonString(j, 'button');
 
@@ -132,6 +136,16 @@ class BookingScreen {
 
   bool get open => state == 'open';
 
+  /// "Buy a package", while the coach has a package on offer that this login
+  /// could buy; null otherwise, and from a server older than 22 Dec 2026.
+  final String? packages;
+
+  static String? _packages(Map<String, dynamic> j) {
+    if (!j.containsKey('packages')) return null;
+    final packages = jsonOptMap(j, 'packages');
+    return packages == null ? null : jsonString(packages, 'label');
+  }
+
   final String lengthLabel;
   final List<({int minutes, String label, bool current})> lengths;
 
@@ -183,6 +197,10 @@ class BookingScreen {
   final String noteUnset;
   final String noteLabel;
   final int noteMax;
+
+  /// The "Promo code" row; null unless the coach has a code running, and
+  /// from a server older than slice 11's piece 14: then there is no row.
+  final PromoRow? promo;
 
   /// The general one, before a start is picked.
   final String moneyLine;
@@ -337,6 +355,25 @@ class PlaceRow {
   final int detailMax;
 }
 
+/// The "Promo code" row's words and limit.
+class PromoRow {
+  PromoRow.fromJson(Map<String, dynamic> j)
+    : row = jsonString(j, 'row'),
+      unset = jsonString(j, 'unset'),
+      label = jsonString(j, 'label'),
+      hint = jsonString(j, 'hint'),
+      max = jsonInt(j, 'max');
+
+  /// "Promo code" and "Add".
+  final String row;
+  final String unset;
+  final String label;
+
+  /// "What it takes off shows above the button once you pick a time."
+  final String hint;
+  final int max;
+}
+
 /// One of the custom time's days, starts or ends: the value to send, the
 /// words for it, and whether it is the one asked about.
 typedef CustomChoice = ({String value, String label, bool current});
@@ -417,6 +454,7 @@ extension CustomTimeQuery on CustomTime {
 class BookingDetails {
   BookingDetails.fromJson(Map<String, dynamic> j)
     : moneyLine = jsonString(j, 'money_line'),
+      promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
       title = jsonOptString(j, 'title'),
       line = jsonOptString(j, 'line'),
       weekly = switch (jsonOptMap(j, 'weekly')) {
@@ -432,6 +470,10 @@ class BookingDetails {
   /// "S$80 is held on your card, not taken. Free to cancel until 24 hours
   /// before."
   final String moneyLine;
+
+  /// What the code typed takes off ("This lesson is S$40 (S$40 off with
+  /// SUMMER10)."), or why it can't be used; null with no code typed.
+  final String? promoLine;
 
   /// "Wed 16 Dec, 7:00 am" and "1 h of tennis with Daniel, S$80"; null while
   /// the request would be refused.

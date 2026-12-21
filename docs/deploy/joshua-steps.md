@@ -159,6 +159,35 @@ your Airwallex contact (Neil) and forward the answers to Claude:
 3. Turning on a name per payment ("dynamic descriptor") so card statements read HICOACH.
 4. Registering hicoach.app for Apple Pay and Google Pay.
 
+### K. Making old versions of the app update (2 minutes, only when an old version must stop working)
+
+Nothing to do now. Use this after launch, when a version of the app must no longer be used. Everyone on
+an older version then sees "Update HiCoach" with one button to the App Store or Google Play, and can't use
+the app until they update. iPhones and Android phones each have their own oldest version. Since 22 Dec 2026
+it is set in the admin panel, not in Google Cloud; any staff member can do it. Tried on the build machine
+in a browser; not tried on a real phone yet.
+
+Before you start: the newer version must already be out in that store for everyone. If it is still in
+review or in a staged rollout, people are told to update to a version they can't get.
+
+1. Open the admin panel (`https://admin.hicoach.app/admin` once the live site is up; on the test site, the
+   test site's address followed by `/admin`) and sign in with your HiCoach Google account.
+2. Press **App versions** in the bar at the top.
+3. You see two boxes, **iPhones** and **Android phones**. Each lists the versions people are signed in
+   with now, and how many phones have each.
+4. In the box you want, type the oldest version still allowed into **Oldest version allowed**, as the store
+   shows it: numbers and dots only, for example `2.1.0`. It is not the build number. Version 2.1.0 itself
+   keeps working; 2.0.9 and older must update.
+5. Press **Save**, then **OK** on the question that pops up.
+6. What you should see: a green line, "iPhones need HiCoach 2.1.0 or newer.", and "Must update" beside each
+   older version in the list. It takes effect at once: a phone is told the next time the app is opened.
+
+If the page refuses with "No phone has HiCoach 2.1.0 or newer yet", nobody is signed in with that version
+or a newer one, so everyone would be locked out. Check the version number, or wait until the new version is
+in the store and at least one phone has it.
+
+To undo it: clear the box and press **Save**. The page then says "Every version is allowed."
+
 ## The older list (16 Dec 2026)
 
 Each step says what it unblocks. Do them in any order; the first three are the ones most things wait on.

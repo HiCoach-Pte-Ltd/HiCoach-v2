@@ -18,6 +18,7 @@ import '../features/student_side/student_holidays_screen.dart';
 import '../features/student_side/student_home_screen.dart';
 import '../features/student_side/student_lesson_screen.dart';
 import '../features/student_side/student_class_screen.dart';
+import '../features/student_side/student_coach_packages_screen.dart';
 import '../features/student_side/student_link_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_disagreement_screen.dart';
@@ -73,6 +74,8 @@ import '../features/settings/close_account_screen.dart';
 import '../features/notices/notices_screen.dart';
 import '../features/settings/notification_settings_screen.dart';
 import '../features/settings/price_change_screen.dart';
+import '../features/settings/promo_code_form_screen.dart';
+import '../features/settings/promo_codes_screen.dart';
 import '../features/settings/rates_screen.dart';
 import '../features/settings/reviews_screen.dart';
 import '../features/calendar/calendar_screen.dart';
@@ -155,6 +158,11 @@ abstract final class Routes {
   /// Booking a coach, by their address, from their card on Home and on Find
   /// a coach.
   static String studentBook(String slug) => '/my/coaches/$slug/book';
+
+  /// A coach's packages on offer, from "Buy a package" on their booking
+  /// screen. Opened with `push`.
+  static String studentCoachPackages(String slug) =>
+      '/my/coaches/$slug/packages';
 
   /// Find a coach, from Home and Account (opened with `push`), and from a
   /// hicoach.app/explore link with its filters in the query
@@ -256,6 +264,11 @@ abstract final class Routes {
   /// The coach's "Reviews", from Settings (`push`) and from a new review's
   /// notice, whose address it is.
   static const settingsReviews = '/settings/reviews';
+
+  /// The coach's promo codes and the form for a new one, from Settings.
+  /// Open them with `push`.
+  static const settingsPromoCodes = '/settings/promo-codes';
+  static const settingsPromoCodeNew = '/settings/promo-codes/new';
   static String priceChange(String sportId) => '/settings/rates/$sportId';
 
   /// The usual rates by group class size, for one of the coach's sports.
@@ -702,6 +715,11 @@ GoRouter buildRouter({
             StudentBookingScreen(slug: state.pathParameters['slug']!),
       ),
       GoRoute(
+        path: '/my/coaches/:slug/packages',
+        builder: (_, state) =>
+            StudentCoachPackagesScreen(slug: state.pathParameters['slug']!),
+      ),
+      GoRoute(
         path: '/my/coaches/:slug/review',
         builder: (_, state) =>
             StudentReviewScreen(slug: state.pathParameters['slug']!),
@@ -827,6 +845,14 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.settingsReviews,
         builder: (_, _) => const ReviewsScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsPromoCodes,
+        builder: (_, _) => const PromoCodesScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsPromoCodeNew,
+        builder: (_, _) => const PromoCodeFormScreen(),
       ),
       GoRoute(
         path: Routes.settingsCalendar,

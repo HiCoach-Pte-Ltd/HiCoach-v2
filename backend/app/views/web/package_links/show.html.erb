@@ -15,18 +15,8 @@
   <% if flash[:buy_error] && !(current_user && state == :open && (@page.stopped? || @page.owes?)) %>
     <p class="web-error" role="alert"><%= flash[:buy_error] %></p>
   <% end %>
-  <%# A package priced as a discount off the coach's rate: the rate's price crossed out beside the price, and the
-      saving (Joshua, 20 Dec 2026). The "10% off" label is the discount itself, a real fact (R-09). %>
   <% if (deal = @page.deal) %>
-    <section class="web-deal" aria-label="Price">
-      <p class="web-deal-badge"><%= deal[:badge] %></p>
-      <p class="web-deal-price">
-        <s class="web-deal-was"><span class="web-sr">Usually </span><%= deal[:was] %></s>
-        <span class="web-deal-now"><span class="web-sr">now </span><%= deal[:now] %></span>
-        <span class="web-deal-hour"><%= deal[:an_hour] %></span>
-      </p>
-      <p class="web-deal-line"><%= deal[:line] %></p>
-    </section>
+    <%= render "deal", deal: deal %>
   <% end %>
   <% if @page.rows? %>
     <%= render "web/home/facts", rows: @page.rows, notes: [], maps_url: nil %>

@@ -215,7 +215,7 @@
               </summary>
               <div class="web-field web-pick-body">
                 <label class="web-label" for="book-promo"><%= @page.promo_label %></label>
-                <input type="text" id="book-promo" name="promo_code" maxlength="40" autocomplete="off" autocapitalize="characters"
+                <input type="text" id="book-promo" name="promo_code" maxlength="<%= @page.promo_max %>" autocomplete="off" autocapitalize="characters"
                        spellcheck="false" value="<%= kept["promo_code"] %>" aria-describedby="book-promo-hint">
                 <span class="web-hint" id="book-promo-hint"><%= @page.promo_hint %></span>
               </div>

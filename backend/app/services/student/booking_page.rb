@@ -77,6 +77,12 @@ module Student
       :open
     end
 
+    # "Buy a package" under Message (PackageLinks::Offered; Joshua, 21 Dec 2026): nil when the coach has none on
+    # offer that this visitor could buy. Booking a lesson and paying for it stay as they are.
+    def packages = @packages ||= PackageLinks::Offered.new(@coach, @user, now: @now)
+    def packages_label = (PackageLinks::Offered::BUTTON if packages.button?)
+    def packages_path = packages.path
+
     # The coach's classes anyone can join, the first few open on the page and the rest behind a line.
     CLASSES_SHOWN = 3
 
@@ -301,12 +307,19 @@ module Student
     def court_unset = court_choices.first.last
     def note_unset = "Add"
 
-    # The promo code row, only while the coach has a code of their own running (spec, "Promo codes").
-    def promo_row? = @coach.promo_codes.where(stopped_at: nil).where("ends_on IS NULL OR ends_on >= ?", @now.in_time_zone("Asia/Singapore").to_date).exists?
+    # The promo code row, only while the coach has a code running, or HiCoach has one that this coach's
+    # students can use (spec, "Promo codes").
+    def promo_row?
+      PromoCode.where(coach_profile_id: [ @coach.id, nil ], stopped_at: nil)
+               .where("ends_on IS NULL OR ends_on >= ?", @now.in_time_zone("Asia/Singapore").to_date)
+               .any? { _1.only_coach_ids.empty? || _1.only_coach_ids.include?(@coach.id) }
+    end
     def promo_row = "Promo code"
     def promo_unset = "Add"
     def promo_label = "Promo code"
     def promo_hint = "What it takes off shows above the button once you pick a time."
+    # The most characters the field takes, here and in the app.
+    def promo_max = 40
 
     def place_label = "Where?"
     def place_hint = "Leave it empty to agree the place with #{coach_first_name}."
