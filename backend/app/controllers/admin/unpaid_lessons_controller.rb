@@ -19,7 +19,7 @@ module Admin
     def cover
       act do
         Payments::Unpaid.cover(charge, by: current_staff, now: Time.current)
-        "HiCoach has paid #{coach_name} #{Copy.money(Fees.coach_receives_cents(charge.amount_cents))} for the #{charge.noun}. "           "#{charge.payer.name} still owes #{Copy.money(charge.amount_cents)}."
+        "HiCoach has paid #{coach_name} #{Copy.money(charge.fee.coach_receives_cents(charge.amount_cents))} for the #{charge.noun}. "           "#{charge.payer.name} still owes #{Copy.money(charge.amount_cents)}."
       end
     end
 

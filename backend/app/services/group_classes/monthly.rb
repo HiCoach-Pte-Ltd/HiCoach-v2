@@ -33,7 +33,7 @@ module GroupClasses
       return 0 unless series.monthly_price_cents
 
       weeks = weeks_in(series, group_class.starts_at.in_time_zone.to_date.beginning_of_month)
-      Fees.monthly_coach_receives_cents(series.monthly_price_cents, weeks * series.duration_minutes) / weeks
+      group_class.fee.monthly_coach_receives_cents(series.monthly_price_cents, weeks * series.duration_minutes) / weeks
     end
 
     def self.weeks_to_come(series, now)

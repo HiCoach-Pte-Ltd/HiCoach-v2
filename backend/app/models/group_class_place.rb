@@ -26,6 +26,7 @@ class GroupClassPlace < ApplicationRecord
   CANCEL_REASONS = %w[card].freeze
 
   belongs_to :group_class
+  delegate :fee, to: :group_class
   belongs_to :learner
   belongs_to :payer, class_name: "User"
   has_many :card_payments, dependent: :destroy

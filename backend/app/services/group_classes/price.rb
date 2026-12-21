@@ -4,6 +4,9 @@ module GroupClasses
   #
   # A class a student started can have the coach's distance charge for its place (surcharge_cents). It is
   # split among the students (Joshua, 11 Dec 2026), so it is part of the price for each class size.
+  #
+  # The lowest card payment is that of the class's own fee, or the request's (HasFee): every place in a
+  # class costs the same, whenever it was taken.
   module Price
     # With this many students, for the whole class. Fewer than the class needs pay the price for the
     # fewest it runs with, so nobody pays more than was held. trip: false leaves the distance out, for a
@@ -11,7 +14,7 @@ module GroupClasses
     def self.cents(group_class, students, trip: true)
       students = size(group_class, students)
       class_cents = Lesson.price_cents_for(group_class.rate_card.for(students), group_class.duration_minutes)
-      Fees.charge_cents(class_cents + (trip ? share(group_class.surcharge_cents, students) : 0))
+      group_class.fee.charge_cents(class_cents + (trip ? share(group_class.surcharge_cents, students) : 0))
     end
 
     # One student's part of the distance charge, rounded up to the cent.
@@ -57,7 +60,7 @@ module GroupClasses
       length = group_class.duration_minutes
       return cents if played.nil? || played == length
 
-      Fees.charge_cents((cents * played * 2 + length) / (length * 2))
+      group_class.fee.charge_cents((cents * played * 2 + length) / (length * 2))
     end
   end
 end

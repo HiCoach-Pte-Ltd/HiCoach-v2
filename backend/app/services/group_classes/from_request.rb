@@ -18,7 +18,8 @@ module GroupClasses
     AskedTime = Struct.new(:coach, :starts_at, :duration_minutes, :repeats)
 
     def self.one_off(lesson, now:)
-      made = GroupClass.create!(starts_at: lesson.starts_at, ends_at: lesson.ends_at, **shared(lesson))
+      # The class is the booking that asked for it, so it keeps that booking's fee.
+      made = GroupClass.create!(starts_at: lesson.starts_at, ends_at: lesson.ends_at, fee: lesson.fee, **shared(lesson))
       lesson.update!(status: "class_made", group_class: made)
       declined = Requests::DeclineCompeting.call(lesson.coach_profile, starts_at: made.starts_at, ends_at: made.ends_at, except: [], now: now)
       TakePlaces.call([ lesson.learner ], payer: lesson.payer, classes: [ made ], now: now)

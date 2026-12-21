@@ -149,7 +149,9 @@ module Import
           rate_cents: rate(row, coach), **coach.booked_settings, cancellation_window_hours: @window, cancellation_night_before_minute: nil,
           location_name: row["place"], court_booker: "student", recurring_series_id: nil, series_usual_starts_at: nil,
           original_starts_at: nil, times_rescheduled: 0, reserved_credit_minutes: credit?(row) ? row["minutes"].to_i : 0,
-          created_at: row["created_at"], updated_at: @now }
+          # HiCoach's fee by when it was booked in the old app: the first fee starts before all of v1 (HasFee).
+          # shortcut: one small query a lesson; read the fees once if the import is slow.
+          fee_id: Fees.at(utc(row["created_at"])).id, created_at: row["created_at"], updated_at: @now }
       end
 
       # Ties each week to its series and its usual start (findings, section 4, steps 5 and 6).

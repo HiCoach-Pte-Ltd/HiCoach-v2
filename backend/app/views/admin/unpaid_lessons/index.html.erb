@@ -15,7 +15,7 @@
       <% @owing.each do |charge| %>
         <% coach = charge.occasion.coach_profile.user.name %>
         <% owed = Copy.money(charge.amount_cents) %>
-        <% earning = Copy.money(Fees.coach_receives_cents(charge.amount_cents)) %>
+        <% earning = Copy.money(charge.fee.coach_receives_cents(charge.amount_cents)) %>
         <tr>
           <td><%= sg_time(charge.occasion.starts_at) %><%= " (class)" if charge.noun == "class" %></td>
           <td><%= charge.payer.name %><br><%= charge.payer.email %></td>

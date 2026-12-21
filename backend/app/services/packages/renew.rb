@@ -32,7 +32,7 @@ module Packages
     # credit still bookable.
     def self.switchable?(purchase, now:)
       batch = purchase.credit_batch
-      purchase.paid? && purchase.renewed_at.nil? && purchase.package.active? && batch.present? &&
+      purchase.paid? && purchase.renewed_at.nil? && purchase.package.on_sale? && batch.present? &&
         batch.expires_on >= Credits.today(now)
     end
 
@@ -95,7 +95,7 @@ module Packages
     end
 
     def tell_soon
-      return unless @purchase.renew_notice_at.nil? && package.active?
+      return unless @purchase.renew_notice_at.nil? && package.on_sale?
 
       @purchase.update!(renew_notice_at: @now)
       tell("package_renews_soon", price_cents: package.price_cents)
@@ -116,6 +116,8 @@ module Packages
 
     def why_not
       return "package_#{package.status}" unless package.active?
+      # HiCoach's fee changed and now passes the package's price: nobody can buy it until the coach sets one.
+      return "package_under_fee" if package.under_its_fee?
       return "price_changed" if package.hours != @purchase.hours || package.price_cents > @purchase.price_cents
       return "account_stopped" if BookingStop.stopped?(payer)
       return unless Payments.on?
@@ -124,7 +126,7 @@ module Packages
     end
 
     def stop(reason)
-      link = fresh_link if package.active?
+      link = fresh_link if package.on_sale?
       tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url)
     end
 

@@ -210,10 +210,19 @@ module Coach
 
     # What reaches the coach's wallet: the price minus the package fee, taken once. Paid per lesson,
     # each hour's value is rounded down to the cent and the cents left over go on the last hour.
+    #
+    # For a purchase made now, so at the fee in force now. A package from before a fee change whose price
+    # the fee now passes can't be bought (Package#on_sale?), and this line says so in place of the sum.
     def receive_line(package)
-      fee = Fees.package_fee_cents(package.price_cents, package.hours)
+      now = Fees.now
+      fee = now.package_fee_cents(package.price_cents, package.hours)
+      if package.under_its_fee?
+        return "HiCoach's fee on this package is now #{Copy.money(fee)} (#{now.package_rule}), more than its price, so students " \
+               "can't buy it. Set a price of #{Copy.money(Package.min_price_cents(package.hours))} or more."
+      end
+
       receives = package.price_cents - fee
-      start = "You receive #{Copy.money(receives)} after the #{Copy.money(fee)} fee (#{Fees::PACKAGE_RULE})"
+      start = "You receive #{Copy.money(receives)} after the #{Copy.money(fee)} fee (#{now.package_rule})"
       return "#{start}, when a student buys it." if package.upfront?
 
       an_hour, left_over = receives.divmod(package.hours)

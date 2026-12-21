@@ -94,7 +94,9 @@ void main() {
     final app = _api();
     await _pump(t, app);
     await _answered(t);
-    await t.enterText(find.byType(TextField), '0.50');
+    // The lowest rate follows HiCoach's fee, so only the API knows it: any
+    // amount above zero is asked about, and S$0 is no rate.
+    await t.enterText(find.byType(TextField), '0');
     await _answered(t);
     await t.enterText(find.byType(TextField), 'eighty');
     await _answered(t);

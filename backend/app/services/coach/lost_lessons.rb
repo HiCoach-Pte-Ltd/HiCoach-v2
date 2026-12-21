@@ -103,7 +103,8 @@ module Coach
     def weeks_left_out
       unmade_weeks.map do |week|
         series = week.recurring_series
-        cents = after_fee(::PromoCodes::Price.week_cents(series, week.usual_starts_at, series.duration_minutes, coach: true) + series.surcharge_cents)
+        price = ::PromoCodes::Price.week_cents(series, week.usual_starts_at, series.duration_minutes, coach: true) + series.surcharge_cents
+        cents = Series::Extend.fee_for(week.usual_starts_at).coach_receives_cents(price)
         Lost.new(lesson_id: nil, starts_at: week.usual_starts_at.in_time_zone, learner: series.learner,
                  reason: WEEK_REASONS.fetch(week.reason), cents: cents)
       end
@@ -125,8 +126,6 @@ module Coach
     def lost(lesson, reason, cents)
       Lost.new(lesson_id: lesson.id, starts_at: lesson.starts_at.in_time_zone, learner: lesson.learner, reason: reason, cents: cents)
     end
-
-    def after_fee(cents) = Fees.coach_receives_cents(cents)
 
     def cancelled_lessons
       @cancelled_lessons ||= lessons.where(status: "cancelled").joins(:cancellation).includes(:learner, :cancellation).to_a

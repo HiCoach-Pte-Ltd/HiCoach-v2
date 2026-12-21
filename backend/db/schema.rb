@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_180000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -540,6 +540,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
     t.index ["user_id", "coach_profile_id"], name: "index_favourites_on_user_id_and_coach_profile_id", unique: true
   end
 
+  create_table "fees", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "percent_hundredths", null: false
+    t.integer "flat_cents", null: false
+    t.integer "package_flat_cents", null: false
+    t.integer "package_hour_cents", null: false
+    t.datetime "starts_at", null: false
+    t.uuid "entered_by_id"
+    t.datetime "cancelled_at"
+    t.uuid "cancelled_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["starts_at"], name: "index_fees_on_starts_at_kept", unique: true, where: "(cancelled_at IS NULL)"
+    t.check_constraint "percent_hundredths >= 0 AND flat_cents >= 0 AND package_flat_cents >= 0 AND package_hour_cents >= 0", name: "fees_not_negative"
+  end
+
   create_table "group_class_hidings", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "group_class_id"
     t.uuid "group_class_series_id"
@@ -678,6 +693,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
     t.integer "surcharge_cents", default: 0, null: false
     t.integer "surcharge_km"
     t.boolean "surcharge_when_no_trip", default: false, null: false
+    t.uuid "fee_id", null: false
     t.index ["coach_profile_id", "starts_at"], name: "index_group_classes_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_group_classes_on_coach_profile_id"
     t.index ["code"], name: "index_group_classes_on_code", unique: true
@@ -815,6 +831,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
     t.datetime "free_cancel_until"
     t.boolean "paid_in_old_app"
     t.uuid "promo_code_id"
+    t.uuid "fee_id", null: false
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -954,6 +971,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
     t.datetime "renewed_at"
     t.uuid "renewed_from_id"
     t.integer "paid_back_cents", default: 0, null: false
+    t.uuid "fee_id", null: false
     t.index ["coach_profile_id"], name: "index_package_purchases_on_coach_profile_id"
     t.index ["intent_id"], name: "index_package_purchases_on_intent_id", unique: true
     t.index ["package_id"], name: "index_package_purchases_on_package_id"
@@ -1607,6 +1625,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
   add_foreign_key "disagreements", "users", column: "replied_by_id"
   add_foreign_key "favourites", "coach_profiles"
   add_foreign_key "favourites", "users"
+  add_foreign_key "fees", "users", column: "cancelled_by_id"
+  add_foreign_key "fees", "users", column: "entered_by_id"
   add_foreign_key "group_class_hidings", "group_class_series"
   add_foreign_key "group_class_hidings", "group_classes"
   add_foreign_key "group_class_hidings", "learners"
@@ -1624,6 +1644,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
   add_foreign_key "group_class_waits", "learners"
   add_foreign_key "group_class_waits", "users", column: "payer_id"
   add_foreign_key "group_classes", "coach_profiles"
+  add_foreign_key "group_classes", "fees"
   add_foreign_key "group_classes", "group_class_series"
   add_foreign_key "group_classes", "places"
   add_foreign_key "group_classes", "sports"
@@ -1643,6 +1664,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
   add_foreign_key "lesson_links", "recurring_series"
   add_foreign_key "lesson_links", "users", column: "claimed_by_id"
   add_foreign_key "lessons", "coach_profiles"
+  add_foreign_key "lessons", "fees"
   add_foreign_key "lessons", "learners"
   add_foreign_key "lessons", "places"
   add_foreign_key "lessons", "promo_codes"
@@ -1674,6 +1696,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
   add_foreign_key "package_links", "users", column: "claimed_by_id"
   add_foreign_key "package_links", "users", column: "payer_id"
   add_foreign_key "package_purchases", "coach_profiles"
+  add_foreign_key "package_purchases", "fees"
   add_foreign_key "package_purchases", "package_links"
   add_foreign_key "package_purchases", "packages"
   add_foreign_key "package_purchases", "package_purchases", column: "renewed_from_id"

@@ -16,7 +16,7 @@ module PackageLinks
     ADD_CARD_BUTTON = "Add a card to buy".freeze
 
     # The link can still be bought through.
-    def self.open?(link) = !link.cancelled? && link.package.active? && !link.bought?
+    def self.open?(link) = !link.cancelled? && link.package.on_sale? && !link.bought?
 
     # Whether this account may buy through the link: whoever the coach sent it to, else (a new
     # student) anyone signed in but the coach.
