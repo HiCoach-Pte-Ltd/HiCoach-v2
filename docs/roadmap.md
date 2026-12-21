@@ -554,14 +554,17 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
-- Promo codes (slice 11, pieces 11 to 14) can't be built until you answer the 18 money questions in
-  `docs/superpowers/plans/2026-12-14-slice-11-find-a-coach.md`, "Money questions only Joshua can answer": a
-  percentage or an amount off, whether it covers the distance charge, credit, weekly lessons, classes, links and
-  packages, HiCoach codes at 100% and the minimum charge, late cancellation, credit given back, chargebacks, use
-  limits and when a use counts, changes after booking, where it shows, how HiCoach pays its part, and discounted
-  packages. The same plan's "Waiting on Joshua" has six more (the badge's words, reviews in the terms and the
-  privacy policy, search engines, the admin settings page, the tag clashes and v1's review photos, and a coach
-  leaving Find a coach). Pieces 1 to 10 are built (listed 21 Dec 2026).
+- Promo codes and a price under the minimum charge (your answer 9 of 21 Dec 2026): I read "the student pays the
+  minimum" as a price a code brings under S$1.04 but not to S$0, and a 100% code still charges nothing (5 Dec).
+  Recommended: yes, that reading. Nothing to do if it is right.
+- Which staff may change the fee in the admin panel (your decision of 21 Dec 2026): a new permission, or the
+  staff who already approve payouts? Recommended: the staff who approve payouts, as it is the same trust.
+- "Trial Class" (21 Dec 2026): you said "yes" to dropping the tag until promo codes exist, then bringing it back
+  as a coach's code for a cheaper first lesson. Recommended: confirm, and it is built with the coach codes.
+- PayNow at the package checkout (slice 5) needs Airwallex's test keys: `docs/deploy/joshua-steps.md`, step C.
+- The retention policy (`docs/data-retention.md`, approved text) needs three rows changed after your 21 Dec
+  answers: chat blocks and reports kept until the account closes, how long a reset code for an unknown address
+  is kept, and calendar busy times. Claude opens that as its own pull request for you to read and merge.
 - v1 credit with no expiry date (the v1 import, piece 5): v2 needs a last day for every batch of credit, and a v1
   wallet with none is left out and counted, so that student would lose the credit at the move. How many there
   are is known at the first dry run on the rehearsal copy. Recommended: give such credit 52 weeks from the day of
@@ -569,52 +572,13 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   no expiry or has expired: it is left out (`credit_lesson_with_no_usable_wallet`). Recommended: move it
   with a batch for its own minutes, expiring 52 weeks from the move. Nothing to do for now: answer when the
   count is in.
-- Chat blocks under the data retention policy: the policy deletes a chat's reports and blocks 2 years after
-  its last message, but the chat itself stays, so deleting a block would let the blocked person write again.
-  Recommended: keep blocks until the account closes. Built that way for now (20 Dec 2026, the clean-up job).
-- A student disputing a package payment with their bank, the rest of it. Joshua decided on 21 Dec 2026 that
-  the coach pays back the value of the credit not yet used (spec, "Chargebacks"). Three things are left:
-  (1) Is that unused credit taken from the student? Recommended: yes, since the bank gave them the money back.
-  (2) What is one credit worth here: the coach's share (the package price less HiCoach's fee, divided by the
-  credits, as when a coach leaves) or the full price divided by the credits? Recommended: the coach's share,
-  as everywhere else. (3) The bank takes the whole price back, so the part for credit already used is lost.
-  Who carries it: HiCoach, or the coach too? Recommended: HiCoach, as Joshua's answer has the coach pay only for
-  what is left.
-- Slice 5's three pieces aren't in the spec well enough to build (found 20 Dec 2026, the build loop):
-  PayNow at the package checkout needs Airwallex's test keys (`docs/deploy/joshua-steps.md`, C); buying a
-  package from the coach's booking page is marked "Not covered yet" (where does the choice sit, and does it
-  replace the lesson's payment?); a coach closing their own account: Joshua said on 21 Dec 2026 that a coach
-  with anything outstanding can't close it (spec, "A coach who leaves"). Still open: once a coach with nothing
-  outstanding closes it, what happens to the profile and booking page (hidden at once, recommended), the chat
-  (kept read-only, recommended) and a wallet above zero (paid on the next Sunday as usual, recommended).
 - The move from v1: four of the findings' section 9 questions are left for him, 9.16 to 9.19 (students charged and not refunded, and credit never paid for; coaches owed money who never connected Stripe; weekly lessons to check by hand; hot slots and weather requests still open at cutover). They are asked as one message once the rehearsal copy gives the counts. The other 16 are decided or chosen (see "Decisions made for Joshua").
-- Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
-  decision 34).
 - Airwallex's card screen took money that HiCoach only meant to hold for a lesson still ahead. Should HiCoach
   send it back at once, as it already does for money taken after a class payment was given up
   (`GroupClasses::PayMonth.after_failing`)? Recommended: yes, send it back and hold the card again. Until then,
   staff are told by an error line (16 Dec, the card API).
-- Should there be a "Student didn't show up" button? Without one, no-shows can't be counted (spec, Coach
-  Insights).
 - Which of the student pages' other 17 design findings should be fixed?
-- May a holiday's last day be capped? The spec says a holiday has no maximum, but a last day in a far year
-  (9999) makes setting, previewing or changing it walk every week and day and can stall the server, on
-  hicoach.app and in the app's API. Recommended: the last day within 1 year of the first (see "To fix").
-- On a computer, which menu item is lit while New lesson (or Invite) is open? Today it is the tab the coach
-  came from, so Home stays lit when New lesson is opened from Home; a tester read that as a mistake (issue
-  #263). Recommended: light none, since New lesson and Invite belong to no tab.
 - The points still marked Recommended in open decisions 32, 33 and 34 stand until he changes one.
-- Forgotten password and `docs/data-retention.md` (approved, so not edited). Its row "Password reset codes: until used or 15 minutes, deleted daily" is what is built. Two things it doesn't say: the row is also kept for a typed address that has no account (15 minutes, then the daily clear), and the security log of sign-ins and password changes it expects for 1 year doesn't exist in v2 yet, so a reset leaves no record but the email. Should the policy say the first, and when is the log built?
-- Which address should HiCoach's emails give for help? The "Your HiCoach password was changed" email names none, because no HiCoach email has one yet (the website uses hello@hicoach.app).
-- Requests that wait for weeks are reminded every 4 hours, from 8 am to 10 pm (slice 8). Should that slow down after the first few days?
-- Over the lock screen, the daily briefing and the request alarm show names (a student's, a class's). Is that fine, or should the lock screen show less?
-- If putting the urgent email in the queue fails after the email was claimed, the email is lost rather than sent twice (slice 8). Should it be the other way round, so a person may get it twice but never miss it?
-- The coach's header on a 390px phone now wraps "Good morning, Mei" to two lines, because the bell sits there (slice 8, piece 12). Keep it, or change the layout?
-- Is a new chat message emailed? The spec says two things, both Decided. Under Chat (8 Dec 2026): "Push and email come with notifications (slice 8)". Under Notifications, "Channels" (9 Dec 2026): email is only for password changes, the urgent reminders and price rises, and "no other reminder or notice is emailed". Slice 8's plan builds push only for chat messages, as the later decision says. If chat messages should be emailed too, that is a piece of its own.
-- Are the review page's words right (slice 11, piece 4)? "Rate Daniel", "Your rating", "A few words, if you like", "You can rate Daniel once a lesson with Daniel has been taught.", and the coach's "Lisa rated you 5 stars." They are in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
-- At 200% text, a word or figure wider than the whole screen (a money figure, "Schedule", a weekday in the month
-  grid) is drawn smaller to fit rather than split (20 Dec 2026). `docs/brand.md` says not to clamp text. Keep it,
-  or let such a word break? (The same kind of question as the tab bars' labels.)
 - Which of the coach screens' 25 design findings should be fixed? (docs/reviews/2026-12-16-coach-screens-design-audit.md)
   The build loop fixed 3 (a lesson's buttons split words), 4 (an off switch) and 5 (text boxes' edge) on 20 Dec,
   as they break `docs/brand.md` and the antislop rules; 3's fix also ends 1's "Messa / ge" on a lesson. The rest
@@ -627,7 +591,6 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   says "session", "Review & confirm" and "1.5h", where the app says "lesson" and "1 h 30 min"; the app can be
   photographed in the browser build with the sample data, and `website/tools/screens.py add` swaps a screen
   without touching the page. Recommended: swap them once the coach app's screens stop changing. Nothing waits on it.
-- When Tom adds Chloe back for one week of a weekly class Lisa booked, should only that week be his (Lisa keeps paying the rest, as "the parent who booked a lesson still pays for it" says), or should the whole class move to Tom as it does today? Recommended: only that week. Nothing waits on it.
 - A disagreement file's upload link can still be used for 15 minutes after the file is sent, so the file could be
   swapped. Cloud Storage can refuse an upload when the file is already there (the header
   `x-goog-if-generation-match: 0` in the signed link), which closes it. Browsers then send that header, so the
@@ -635,24 +598,17 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   `responseHeader`), or uploads from hicoach.app and the app in a browser stop working. Joshua agreed on 21 Dec 2026;
   this session has no Google Cloud sign-in, so it is one Cloud Shell paste (`docs/deploy/joshua-steps.md`, B). The
   code change follows once the bucket allows it.
-- Should "Tell me when there's a place" need a saved card? The spec asks a card of "Join automatically" only;
-  as built, both ways need one (Claude's choice, 16 Dec 2026), so someone with no card can't ask only to be told.
-- A student who had paid a month of a group class keeps the place when the month ends and is moved to paying
-  for each class without being asked or sent a notice (the class page says it, and the card is held 6 days
-  before each class). Keep that, or should their place end with the paid month instead? (16 Dec, monthly
-  payments taken out; built as the first.)
-- Removing a coach (16 Dec, Slice 5): four things the spec doesn't settle. Credit with no package payment behind it
-  (weather, waived, given back by the coach or by HiCoach) has no price, so it isn't paid back and staff settle it by
-  hand: should HiCoach pay it back, and at what value? What happens to a removed coach's wallet when it is above zero
-  (paid out as usual, held, or kept against what may come back)? A coach may close their own account only with
-  nothing outstanding (Joshua, 21 Dec 2026); what does that screen say? Should the students (and the coach) also get an email when a coach is removed? As built,
-  only the payer gets an in-app notice and a push, and staff tell the coach.
-- Busy times from Google or Apple Calendar: exact times are kept until one day after they end. After that only daily totals per coach are kept (no times or titles), for as long as the account exists. Add this row? (`docs/data-retention.md` has no row for busy times; built this way 17 Dec 2026.)
 
 ### Decisions made for Joshua
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
+- Joshua's answers of 21 Dec 2026 (second reply), all in `docs/requirements.md`: the 18 promo code rules ("Promo
+  codes"), so slice 11's pieces 11 to 14 can start; the badge, anonymous reviews, search engines, the fee in the
+  admin panel, the two tags, review photos and the Find a coach switch ("Decisions of 21 Dec 2026 (Joshua)"); a
+  package button beside "Book"; what closing a coach's account does; and the rest of the package chargeback rule
+  (the unused credit is taken from the student, a credit is worth the coach's share, and the student pays for
+  credit already used). He left 19 small choices to Claude; each is listed there as Claude's choice.
 - The v1 import's piece 3, coaches (21 Dec 2026): weekly hours read as v1's app writes them (UTC moments of the
   coach's local time), "verified" dated from the coach row's last change, a login with two coach rows or a coach
   with two schedules left out and counted, v1's gap between lessons as travel time, special hours on a date left
