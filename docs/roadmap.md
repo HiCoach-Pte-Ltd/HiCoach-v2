@@ -556,7 +556,7 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 - The retention policy (`docs/data-retention.md`, approved text) needs three rows changed after your 21 Dec
   answers: chat blocks and reports kept until the account closes, how long a reset code for an unknown address
-  is kept, and calendar busy times. Claude opens that as its own pull request for you to read and merge.
+  is kept, and calendar busy times. It is open as a pull request for you to read and merge ("Data retention: chat blocks and reports, emailed codes, calendar busy times"): open github.com/HiCoach-Pte-Ltd/HiCoach-v2, click **Pull requests**, open it, read **Files changed**, then **Merge pull request**.
 - v1 credit with no expiry date (the v1 import, piece 5): v2 needs a last day for every batch of credit, and a v1
   wallet with none is left out and counted, so that student would lose the credit at the move. How many there
   are is known at the first dry run on the rehearsal copy. Recommended: give such credit 52 weeks from the day of

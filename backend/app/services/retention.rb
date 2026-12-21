@@ -5,23 +5,21 @@
 #
 # - Notices (the in-app list, push and email records) after 90 days, and every push record, a chat
 #   message's too.
-# - Chat text after 2 years from each message, and a chat's reports once its last message is 2 years old.
-#
-# shortcut: a block stays on a chat after its messages go, although the policy deletes it with them:
-# taking a block away would let the blocked person write again. Joshua to say (docs/roadmap.md).
+# - Chat text after 2 years from each message. A chat's blocks and reports stay until an account in the
+#   chat closes (Joshua left it to Claude, 21 Dec 2026): taking a block away would let the blocked
+#   person write again, and a report is what staff judge a later one against.
 module Retention
   NOTICES_FOR = 90.days
   CHAT_FOR = 2.years
   BATCH = 1000
 
-  Cleared = Data.define(:notices, :pushes, :messages, :chat_reports)
+  Cleared = Data.define(:notices, :pushes, :messages)
 
   def self.clear_old!(now: Time.current)
     pushes = in_batches(PushMessage.where(created_at: ...now - NOTICES_FOR))
     notices = in_batches(Notification.where(created_at: ...now - NOTICES_FOR))
     messages = in_batches(Message.where(created_at: ...now - CHAT_FOR))
-    reports = in_batches(ChatReport.where(conversation_id: Conversation.where(last_message_at: ...now - CHAT_FOR).select(:id)))
-    Cleared.new(notices:, pushes:, messages:, chat_reports: reports).tap do |cleared|
+    Cleared.new(notices:, pushes:, messages:).tap do |cleared|
       # The policy asks for a line for each run: what kind, how many (DPTM's proof that disposal happens).
       Rails.logger.info("Retention: deleted #{cleared.to_h.map { |kind, count| "#{count} #{kind}" }.join(', ')}")
     end

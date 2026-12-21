@@ -1,4 +1,4 @@
-# Every day: notices, chat text and chat reports whose time in the data retention policy has passed are
+# Every day: notices and chat text whose time in the data retention policy has passed are
 # deleted (Retention; docs/data-retention.md).
 class ClearOldRecordsJob < ApplicationJob
   queue_as :default

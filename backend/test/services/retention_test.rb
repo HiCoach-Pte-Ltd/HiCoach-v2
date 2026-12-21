@@ -35,7 +35,7 @@ class RetentionTest < ActiveSupport::TestCase
     assert_equal [ 1, 1 ], [ cleared.notices, cleared.pushes ]
   end
 
-  test "chat text goes 2 years after each message; a chat's reports once its last message is 2 years old; the chat and its block stay" do
+  test "chat text goes 2 years after each message; the chat, its block and its reports stay" do
     quiet = chat(now - 2.years - 1.day)
     quiet.update!(blocked_by_coach_at: now - 3.years)
     gone = chat_message(quiet, now - 2.years - 1.day)
@@ -50,10 +50,10 @@ class RetentionTest < ActiveSupport::TestCase
     cleared = Retention.clear_old!(now:)
 
     assert_equal [ recent.id ], Message.where(id: [ gone, older, recent ]).pluck(:id)
-    assert_equal [ live_report.id ], ChatReport.where(id: [ report, live_report ]).pluck(:id)
+    assert_equal [ report.id, live_report.id ].sort, ChatReport.where(id: [ report, live_report ]).pluck(:id).sort
     assert quiet.reload.blocked_by_coach_at, "taking the block away would let the blocked person write again"
     assert PushMessage.exists?(pushed.id)
-    assert_equal [ 2, 1 ], [ cleared.messages, cleared.chat_reports ]
+    assert_equal 2, cleared.messages
   end
 
   test "the job runs it, and each run is logged with what went" do
@@ -62,7 +62,7 @@ class RetentionTest < ActiveSupport::TestCase
     logger = Rails.logger
     Rails.logger = ActiveSupport::Logger.new(StringIO.new).tap { |l| l.formatter = ->(_, _, _, msg) { lines << msg } }
     ClearOldRecordsJob.perform_now
-    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages, 0 chat_reports" ], lines.grep(/Retention/)
+    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages" ], lines.grep(/Retention/)
   ensure
     Rails.logger = logger
   end
