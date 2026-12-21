@@ -613,6 +613,16 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   bucket's CORS settings must allow it first (`docs/deploy/staging.md`, step 5: add `x-goog-if-generation-match` to
   `responseHeader`), or uploads from hicoach.app and the app in a browser stop working. May Claude change the test
   bucket's CORS settings with gcloud, or will you? The code change follows once the bucket allows it (found 21 Dec 2026).
+- Cards that don't move from v1, "For 2 weeks after cutover" (spec, "Cards that don't transfer"; the findings, 9.11).
+  Two things the spec doesn't settle, both about whether a lesson goes ahead unpaid (found 21 Dec 2026):
+  1. A moved weekly lesson that starts within 24 hours of the import arrives already past the hold deadline. With
+     no card it would be cancelled on the first run. Should it be cancelled, go ahead with the payer asked to pay
+     afterwards, or be left to the coach (as "A hold lost close to the lesson" does)?
+  2. A moved student with no Airwallex customer at all is never cancelled today: the holds job treats them as booked
+     before payments were turned on. Should they follow the same rule as a moved student with no card (cancelled
+     24 hours before, after the add-card reminders)? Recommended: yes.
+  The add-card reminders and the coach's "card missing" flag are decided and wait only on these. As a technical
+  choice, the 2 weeks would start when the real import finishes.
 - Should "Tell me when there's a place" need a saved card? The spec asks a card of "Join automatically" only;
   as built, both ways need one (Claude's choice, 16 Dec 2026), so someone with no card can't ask only to be told.
 - A student who had paid a month of a group class keeps the place when the month ends and is moved to paying
@@ -1245,7 +1255,7 @@ list so it stays as it is.
 - Before the first rehearsal on a real copy: the 2 weeks of grace for cards that did not move, with
   imported lessons inside 24 hours in it (9.11).
 - With the rest of the import's piece 2: asking a moved person with no name for one at first sign-in
-  (9.14).
+  (9.14). Built (#469): `users.name_needed`, asked on hicoach.app and in the app before anything else.
 - For the rehearsal copy, after Joshua's set-up run: the GitHub button "Run the rehearsal import"; new
   code on the rehearsal site from GitHub, with a way to sign in to it. Replacing every email address and
   phone number is built into the import (12 Dec 2026). Before the first import on the real copy:
