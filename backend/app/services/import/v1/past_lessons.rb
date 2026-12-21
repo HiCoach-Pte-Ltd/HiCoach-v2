@@ -6,8 +6,15 @@ module Import
     #
     # A past lesson is history only. It comes in completed or cancelled, which v2 never holds, charges or
     # pays out, and it gets no credit rows (credit rule, step 6). Its rate is worked out from v1's price, as
-    # for an upcoming lesson. v2 has no place to say whether v1 was paid for it (plan, piece 8): that is
-    # Joshua's to settle, and until then a moved lesson's history shows no payment line.
+    # for an upcoming lesson.
+    #
+    # Whether v1 was paid for it (Joshua, 21 Dec 2026: "yes"; lessons.paid_in_old_app, said by
+    # Copy.old_app_paid and never used to charge or pay anyone). The reading is Claude's choice, 21 Dec 2026:
+    #   - paid: v1 holds a charge that went through for it (payment_transactions, "captured" and
+    #     "succeeded"), or it was booked with package credit (payment_type other than "card")
+    #   - not paid: a finished lesson with neither
+    #   - nothing said: a cancelled lesson that was not charged, and any lesson v1 refunded or still owed
+    #     a refund on (is_refund, wait_refund): the v1 copy is the record for those
     #
     # A week of a moved weekly lesson joins its series, with the usual start v2 works out, so a cancelled
     # week still to come is never booked again. A week whose place piece 7 or an earlier booking took comes
@@ -37,7 +44,10 @@ module Import
         SELECT b.id, b.coach_id, b.student_id, b.status, b.sub_total::text AS sub_total, b.created_at, b.updated_at, b.start_at,
                b.cancelled_at, b.cancelled_user_id, b.cancellation_reason_id, b.wait_refund, c.user_id AS coach_user, s.user_id AS student_user,
                coalesce(b.due_to_weather, false) OR coalesce(cr.due_to_weather, false) OR cr.reason_type = 'due_to_weather' AS weather,
-               coalesce(cr.reason_type = 'failed_card', false) AS card_failed, coalesce(i.minutes, 0) AS minutes, loc.name AS place
+               coalesce(cr.reason_type = 'failed_card', false) AS card_failed, coalesce(i.minutes, 0) AS minutes, loc.name AS place,
+               coalesce(b.is_refund, false) AS refunded, b.payment_type <> 'card' AS by_credit,
+               EXISTS (SELECT 1 FROM payment_transactions p WHERE p.payable_type = 'Booking' AND p.payable_id = b.id
+                       AND p.transaction_type = 'captured' AND p.status = 'succeeded') AS charged
         FROM bookings b
         LEFT JOIN coaches c ON c.id = b.coach_id
         LEFT JOIN students s ON s.id = b.student_id
@@ -113,7 +123,14 @@ module Import
           rate_cents: cents.positive? ? cents : @rates[coach.id].to_i, **coach.booked_settings, cancellation_window_hours: @window,
           cancellation_night_before_minute: nil, location_name: row["place"], court_booker: "student", recurring_series_id: nil,
           series_usual_starts_at: nil, original_starts_at: nil, times_rescheduled: 0, reserved_credit_minutes: 0,
-          created_at: row["created_at"], updated_at: @now }
+          paid_in_old_app: paid(row), created_at: row["created_at"], updated_at: @now }
+      end
+
+      def paid(row)
+        if truthy?(row["refunded"]) || truthy?(row["wait_refund"]) then nil
+        elsif truthy?(row["charged"]) || truthy?(row["by_credit"]) then true
+        elsif row["status"] == "completed" then false
+        end
       end
 
       # Ties a week to its moved series, as piece 7 does, leaving alone the weeks that step already placed.

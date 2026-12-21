@@ -554,12 +554,6 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
-- Past lessons moved from v1: should each say whether it was paid? (the v1 import, piece 8). v2's lesson
-  history builds its payment line from v2's own payment records, and a lesson moved from v1 has none, so
-  today it shows the lesson and its price with no payment line. v1 does know which lessons were paid.
-  Recommended: add one line, "Paid in the old app" or "Not paid in the old app", read from v1's payment
-  record at the move and never used to charge anyone. Reply "yes" for that line, or "no" to leave old
-  lessons without one.
 - Past lessons of a person who closed their v1 account (the v1 import, piece 8) are left out and counted.
   Recommended, as the import plan says: bring the person in as a closed login (can't sign in, on nobody's
   list), with the name and email v1 still holds, only where a lesson of the last 7 years needs them. Reply

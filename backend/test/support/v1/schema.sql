@@ -151,6 +151,24 @@ CREATE TABLE students (
 );
 CREATE INDEX index_students_on_user_id ON students (user_id);
 
+CREATE TABLE payment_transactions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  amount integer NOT NULL,
+  currency varchar NOT NULL,
+  payment_intent_id varchar,
+  status varchar,
+  transaction_type varchar,
+  payment_type varchar,
+  user_id uuid NOT NULL,
+  coach_id uuid NOT NULL,
+  payable_type varchar NOT NULL,
+  payable_id uuid NOT NULL,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  parent_transaction_id uuid,
+  charge_id varchar
+);
+
 CREATE TABLE bookings (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id uuid NOT NULL,

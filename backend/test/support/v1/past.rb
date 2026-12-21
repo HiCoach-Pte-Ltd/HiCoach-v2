@@ -23,11 +23,28 @@ module V1Database
   ]
   cancelled = ->(by, at, reason = "standard") { { cancelled_user_id: (id(by) if by), cancelled_at: at, cancellation_reason_id: (id("reason-#{reason}") if reason) } }
 
+  # v1's record of a charge: one that went through, unless told otherwise.
+  charges = []
+  charge = lambda do |name, type: "captured", status: "succeeded"|
+    charges << { id: id("charge-#{name}-#{type}"), amount: 8000, currency: "sgd", status: status, transaction_type: type, user_id: id(:lisa),
+                 coach_id: id("coach-daniel"), payable_type: "Booking", payable_id: id("booking-#{name}"), created_at: Time.utc(2027, 2, 10),
+                 updated_at: Time.utc(2027, 2, 10) }
+  end
+  # Paid for: the finished lesson and the late cancellation. The early cancellation was only ever held.
+  charge.call(:lisa_finished)
+  charge.call(:lisa_cancelled_late)
+  charge.call(:coach_cancelled_early, type: "authorised", status: "requires_capture")
+  charge.call(:lisa_refund_waiting)
+  charge.call(:finished_charge_failed, status: "failed")
+
   # A finished lesson, at a court of its own. v1 still owed a refund on the next one.
   booking.call(:lisa_finished, :daniel, :lisa, Time.utc(2027, 2, 10, 3), "completed")
   add "locations", [ { id: id("location-lisa_finished"), address: "Kallang Tennis Hub, court 5", locationable_type: "Booking",
                        locationable_id: id("booking-lisa_finished"), created_at: Time.utc(2027, 2, 7), updated_at: Time.utc(2027, 2, 7) } ]
   booking.call(:lisa_refund_waiting, :daniel, :lisa, Time.utc(2027, 2, 11, 3), "completed", wait_refund: true)
+  # Two more finished lessons: one booked with package credit, one whose charge failed.
+  booking.call(:finished_by_credit, :daniel, :lisa, Time.utc(2027, 2, 8, 3), "completed", payment_type: "credit")
+  booking.call(:finished_charge_failed, :daniel, :lisa, Time.utc(2027, 2, 9, 3), "completed")
   # Lisa cancelled 3 hours before (late, v1's window being 12 hours); Daniel cancelled 5 days before.
   booking.call(:lisa_cancelled_late, :daniel, :lisa, Time.utc(2027, 2, 12, 3), "cancelled", **cancelled.(:lisa, Time.utc(2027, 2, 12, 0)))
   booking.call(:coach_cancelled_early, :daniel, :lisa, Time.utc(2027, 2, 15, 3), "cancelled", **cancelled.(:daniel, Time.utc(2027, 2, 10, 3)))
@@ -66,5 +83,6 @@ module V1Database
   ]
 
   add "bookings", bookings
+  add "payment_transactions", charges
   add "booking_items", items
 end

@@ -425,6 +425,12 @@ module Copy
   # "S$80", and "-S$80" when a chargeback took an amount below zero.
   def self.signed_money(cents) = cents.negative? ? "-#{money(-cents)}" : money(cents)
 
+  # A lesson moved from v1 says whether v1 was paid for it, in place of a payment line v2 has no
+  # records for (Joshua, 21 Dec 2026). nil for a lesson v2 made, and where the import had nothing to say.
+  def self.old_app_paid(lesson)
+    { true => "Paid in the old app", false => "Not paid in the old app" }[lesson.paid_in_old_app]
+  end
+
   # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):
   # 60 -> "1 h of credit", 45 -> "45 min of credit", 90 -> "1 h 30 min of credit".
   def self.credits(minutes)
