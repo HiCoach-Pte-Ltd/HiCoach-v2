@@ -101,6 +101,21 @@ module Push
 
     result = current.deliver(device, message)
     record(result, device, user_id: notification.user_id, notification: notification, message: message)
+  rescue Busy
+    raise
+  rescue StandardError => e
+    # Any other fault (the notice's words can't be written, the sender broke) leaves a "failed" row
+    # too, with what went wrong, and the job still fails.
+    record_fault(e, device, notification)
+    raise
+  end
+
+  def self.record_fault(error, device, notification)
+    PushMessage.create!(user_id: notification.user_id, push_device_id: device.id, notification: notification,
+                        kind: notification.kind, title: "", body: "", address: "", alarm: false,
+                        outcome: "failed", answer: "#{error.class}: #{error.message}".truncate(ANSWER_LIMIT))
+  rescue StandardError => e
+    Rails.logger.error("Push for notification #{notification.id}: the fault wasn't recorded: #{e.class}: #{e.message}")
   end
 
   # A new chat message (slice 8, piece 5b; spec, "Slice 8's choices"), queued after it is saved for
@@ -203,5 +218,5 @@ module Push
     device.delete if result.gone
     raise Busy, "Firebase answered #{result.answer&.truncate(100)}" if result.again
   end
-  private_class_method :chat_readers, :read_since?, :coach_off?, :record
+  private_class_method :chat_readers, :read_since?, :coach_off?, :record, :record_fault
 end
