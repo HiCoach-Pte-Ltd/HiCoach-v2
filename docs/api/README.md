@@ -162,6 +162,16 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 
 The user object everywhere is `{"id": "<uuid>", "name": "...", "roles": ["coach"], "sides": ["coach"], "whatsapp_number": "+6591234567"}`. `roles` is a list of `student`, `coach`, `parent`, `admin`; it is empty for a brand-new Google or Apple login until the person picks a role. `sides` says which screens the login gets, `coach` first when it has both: `coach` with a coach profile, `student` when it is a student or parent (it has a lesson, a request, a child, credit, a class place, a link or a chat with a coach, or it answered "I'm a student or parent"). `[]` means a new person: the app asks once and sends `POST /api/v1/coach/profile` or `POST /api/v1/student/profile`. Go by `sides`, not `roles`: someone who has only asked for a lesson on a booking page has no role. `whatsapp_number` is `null` until the person gives one; the coach app asks for it before showing anything else (spec, Chat, 8 Dec 2026). `name_needed` is `true` for a login moved from the old app without a name (it was given the start of its email); the app asks for a name before anything else, before the WhatsApp number, and sends `PATCH /api/v1/me {"name": ...}`.
 
+### GET /api/v1/app_version
+
+The app's "Update required" screen (spec, "The app", "Update required"). Needs no token. The app asks when it starts and each time it comes back to the front, with its platform and version name: `GET /api/v1/app_version?platform=ios&version=2.0.0`. `platform` is `ios` or `android`. `version` is the app's version name; the form the app sends to `POST /api/v1/devices`, `2.0.0 (41)`, is read too, and the build number in brackets isn't compared.
+
+- `200` `{"update_required": false}`: the app carries on.
+- `200`, example `docs/api/examples/app_version.json`, when the version is older than the oldest one HiCoach still supports on that platform: `{"update_required": true, "title": "Update HiCoach", "line": "This version of HiCoach is no longer supported. Update to keep using it.", "button_label": "Update on the App Store", "store_url": "https://apps.apple.com/..."}`. The app shows `title`, `line` and one button with `button_label` that opens `store_url`, in place of every other screen. On Android the label is "Update on Google Play" and the link is the Google Play listing.
+- The server decides; the app compares nothing. The oldest version supported is the server's `MIN_APP_VERSION_IOS` and `MIN_APP_VERSION_ANDROID` settings (`2.1.0`). A version equal to it or newer needs no update. Versions are compared number by number, so `2.10.0` is newer than `2.9.0`.
+- The answer is `{"update_required": false}` whenever something can't be read: a setting that is empty or isn't numbers and dots, a `version` that is missing or isn't numbers and dots (`unknown`, `1.4.0-beta`), or a `platform` that is missing or is neither of the two (the browser build). Nobody is locked out by a mistake.
+- If the request fails, the app carries on as before. It never waits for this answer.
+
 ### POST /api/v1/sessions
 
 Email and password sign-in (existing users).
