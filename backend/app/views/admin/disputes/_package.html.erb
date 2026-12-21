@@ -1,0 +1,48 @@
+<%# A disputed package payment: the purchase, what became of its credit, and the lessons that hold or used it. %>
+<section class="admin-card">
+  <h2 class="admin-subtitle">The package</h2>
+  <dl class="admin-facts">
+    <dt>Package</dt><dd><%= Copy.package_title(purchase.hours, purchase.sport.name).upcase_first %></dd>
+    <dt>Bought</dt><dd><%= sg_time(purchase.paid_at) %></dd>
+    <dt>Paid by</dt><dd><%= evidence.payer.name %>, <%= evidence.payer.email %></dd>
+    <dt>Coach</dt><dd><%= evidence.coach.name %>, <%= evidence.coach.email %></dd>
+    <dt>Charged to the card</dt><dd><%= Copy.money(purchase.charged_cents) %></dd>
+    <% purchase.card_refunds.sort_by(&:created_at).each do |refund| %>
+      <dt>Given back to the card</dt><dd><%= Copy.money(refund.amount_cents) %>, <%= refund.standing %> (decided <%= sg_time(refund.created_at) %>)</dd>
+    <% end %>
+  </dl>
+</section>
+
+<section class="admin-card">
+  <h2 class="admin-subtitle">The package's credit</h2>
+  <dl class="admin-facts">
+    <% evidence.credit.each do |line| %>
+      <dt><%= line.label %></dt><dd><%= line.value %></dd>
+    <% end %>
+  </dl>
+</section>
+
+<section class="admin-card">
+  <h2 class="admin-subtitle">Lessons paid with the package's credit</h2>
+  <% uses = evidence.lessons %>
+  <% if uses.empty? %>
+    <p class="admin-muted">No lesson holds or has used this package's credit.</p>
+  <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lessons paid with the package's credit">
+    <table class="admin-table admin-evidence-lessons">
+      <thead><tr><th>When</th><th>Student</th><th>Length</th><th>Paid with this credit</th><th>What happened</th></tr></thead>
+      <tbody>
+        <% uses.each do |use| %>
+          <tr>
+            <td><%= link_to sg_time(use.lesson.starts_at), admin_lesson_path(use.lesson) %> to <%= use.lesson.ends_at.in_time_zone("Asia/Singapore").strftime("%-l:%M %P") %></td>
+            <td><%= use.lesson.learner.name %></td>
+            <td><%= Copy.duration(use.lesson.duration_minutes) %></td>
+            <td><%= Copy.duration(use.minutes) %></td>
+            <td class="admin-text"><%= use.outcome %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+  <% end %>
+</section>

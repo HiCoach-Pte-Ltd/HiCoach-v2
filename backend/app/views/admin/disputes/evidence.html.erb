@@ -1,12 +1,15 @@
 <% lesson = @evidence.lesson %>
 <% group_class = @evidence.group_class %>
 <% occasion = lesson || group_class %>
+<% purchase = @evidence.purchase %>
 <% dispute = @evidence.dispute %>
-<% content_for :title, "Evidence: #{@evidence.learner.name} with #{@evidence.coach.name}" %>
+<% content_for :title, "Evidence: #{(purchase ? @evidence.payer : @evidence.learner).name} with #{@evidence.coach.name}" %>
 <p class="admin-back admin-no-print"><%= link_to "← Disputes", admin_disputes_path %></p>
 <h1 class="admin-title">Evidence for a disputed <%= @evidence.what %></h1>
-<p class="admin-hint">What HiCoach recorded for this <%= @evidence.what %>: the booking, its answers, the calendars it was written
-  into, the reports and the chat. Print it, or save it as a PDF, and send it with the answer in Airwallex.
+<% recorded = purchase ? "the purchase, what became of its credit, the lessons paid with that credit and the chat" :
+                        "the booking, its answers, the calendars it was written into, the reports and the chat" %>
+<p class="admin-hint">What HiCoach recorded for this <%= @evidence.what %>: <%= recorded %>. Print it, or save it as a PDF, and
+  send it with the answer in Airwallex.
   <% if @evidence.chat %>Your opening of the chat is logged.<% end %></p>
 <p class="admin-no-print"><button type="button" class="admin-button" onclick="window.print()">Print or save as PDF</button></p>
 
@@ -21,6 +24,9 @@
   </dl>
 </section>
 
+<% if purchase %>
+<%= render "package", evidence: @evidence, purchase: purchase %>
+<% else %>
 <section class="admin-card">
   <h2 class="admin-subtitle">The <%= @evidence.what %></h2>
   <dl class="admin-facts">
@@ -82,14 +88,16 @@
   <% end %>
 </section>
 <% end %>
+<% end %>
 
 <section class="admin-card">
   <h2 class="admin-subtitle">Chat between <%= @evidence.payer&.name || "the payer" %> and <%= @evidence.coach.name %></h2>
   <% messages = @evidence.messages %>
+  <% made = purchase ? "purchase" : "booking" %>
   <% if messages.empty? %>
-    <p class="admin-muted">No messages from 30 days before the booking until now.</p>
+    <p class="admin-muted">No messages from 30 days before the <%= made %> until now.</p>
   <% else %>
-    <p class="admin-hint">From 30 days before the booking until now<%= ", the latest #{Admin::DisputeEvidence::CHAT_SHOWN}" if messages.size == Admin::DisputeEvidence::CHAT_SHOWN %>.</p>
+    <p class="admin-hint">From 30 days before the <%= made %> until now<%= ", the latest #{Admin::DisputeEvidence::CHAT_SHOWN}" if messages.size == Admin::DisputeEvidence::CHAT_SHOWN %>.</p>
     <div class="admin-chat">
       <% messages.each do |message| %>
         <article class="admin-message admin-message-<%= message.sent_by %>">
