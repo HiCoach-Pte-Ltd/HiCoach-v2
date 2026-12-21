@@ -11,7 +11,8 @@ module Coach
       uses = credit_uses.fetch(lesson.id, [])
       credit = uses.sum { hour_cents(_1.credit_batch, lesson) * _1.minutes / 60 }
       card_minutes = [ lesson.duration_minutes - uses.sum(&:minutes), 0 ].max
-      credit + after_fee(Lesson.price_cents_for(lesson.rate_cents, card_minutes) + lesson.surcharge_cents)
+      card = ::PromoCodes::Price.after_cents(lesson.promo_code, Lesson.price_cents_for(lesson.rate_cents, card_minutes))
+      credit + after_fee(card + lesson.surcharge_cents)
     end
 
     private

@@ -97,7 +97,8 @@ module Series
         free_cancel_until: @series.free_cancel_until&.then { _1 if _1 > @now },
         # Each week is its own trip, at the distance charge the series was booked with.
         surcharge_cents: @series.surcharge_cents, surcharge_km: @series.surcharge_km,
-        surcharge_tiers: @series.surcharge_tiers, surcharge_when_no_trip: @series.surcharge_when_no_trip
+        surcharge_tiers: @series.surcharge_tiers, surcharge_when_no_trip: @series.surcharge_when_no_trip,
+        promo_code: @series.promo_code_for(occurrence.usual_starts_at)
       )
       if occurrence.status == "moved"
         SeriesWeek.find_by!(recurring_series: @series, usual_starts_at: occurrence.usual_starts_at).update!(lesson: lesson)

@@ -50,6 +50,28 @@ module SkippedWeeks
       assert_equal [ half_past, half_past + 1.hour ], ask([ half_past ]).then { [ _1.starts_at, _1.ends_at ] }
     end
 
+    # Spec, "Promo codes", rule 15: a code stays on a lesson that changes.
+    test "another time keeps the weekly lesson's promo code, and the page says the price after it" do
+      code = PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50)
+      series.update!(promo_code: code)
+      assert_includes Student::SkippedWeekPage.new(boxing_day, lisa, now: now).intro_lines.last, "The lesson costs S$40, as the weekly lesson does."
+      lesson = ask(free_times(1))
+      assert_equal [ code, 4000 ], [ lesson.promo_code, PromoCodes::Price.after_cents(lesson.promo_code, lesson.price_cents) ]
+    end
+
+    test "a first-lesson-only code goes on another time only while no lesson has taken it" do
+      code = PromoCode.create!(code: "FIRST50", coach_profile: coach, percent_off: 50, weekly_weeks: 1)
+      series.update!(promo_code: code)
+      lesson = ask(free_times(1))
+      assert_equal code, lesson.promo_code
+      assert_nil series.promo_code_for(t("2027-01-02 11:00")), "the other time took the first lesson's discount"
+      lesson.update!(status: "declined")
+      assert_equal code, series.promo_code_for(t("2027-01-02 11:00")), "a declined request leaves it for the next lesson"
+
+      series.lessons.first.update!(promo_code: code)
+      assert_nil ask(free_times(1), at: now + 1.minute).promo_code
+    end
+
     test "asking makes one booking that offers the times, and Daniel is told" do
       times = free_times(2)
       lesson = ask(times, note: "Any morning works")

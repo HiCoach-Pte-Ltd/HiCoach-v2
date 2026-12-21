@@ -3,6 +3,9 @@
 class PromoCodeUse < ApplicationRecord
   belongs_to :promo_code
   belongs_to :user
+  # What it was booked for: a lesson, or a weekly lesson. Neither yet for a package (piece 14).
+  belongs_to :lesson, optional: true
+  belongs_to :recurring_series, optional: true
 
   scope :counted, -> { where(given_back_at: nil) }
 end

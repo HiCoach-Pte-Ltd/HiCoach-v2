@@ -301,6 +301,13 @@ module Student
     def court_unset = court_choices.first.last
     def note_unset = "Add"
 
+    # The promo code row, only while the coach has a code of their own running (spec, "Promo codes").
+    def promo_row? = @coach.promo_codes.where(stopped_at: nil).where("ends_on IS NULL OR ends_on >= ?", @now.in_time_zone("Asia/Singapore").to_date).exists?
+    def promo_row = "Promo code"
+    def promo_unset = "Add"
+    def promo_label = "Promo code"
+    def promo_hint = "What it takes off shows above the button once you pick a time."
+
     def place_label = "Where?"
     def place_hint = "Leave it empty to agree the place with #{coach_first_name}."
     def place_max = Requests::Book::PLACE_MAX

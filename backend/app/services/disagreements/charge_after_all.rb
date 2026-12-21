@@ -15,7 +15,7 @@ module Disagreements
 
     # "Charge it after all: S$80, from Lisa's credit first, then the card"
     def label
-      "Charge it after all: #{Copy.money(@lesson.price_cents + @lesson.surcharge_cents)}, " \
+      "Charge it after all: #{Copy.money(PromoCodes::Price.after_cents(@lesson.promo_code, @lesson.price_cents) + @lesson.surcharge_cents)}, " \
         "from #{Copy.first_name(@lesson.payer.name)}'s credit first, then the card"
     end
 

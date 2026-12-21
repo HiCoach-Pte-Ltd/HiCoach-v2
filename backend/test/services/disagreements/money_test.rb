@@ -117,6 +117,20 @@ module Disagreements
       end
     end
 
+    # Spec, "Promo codes": Daniel's 50% code took S$40 off, so S$40 was charged.
+    test "a lesson a promo code came off: what goes back is the price after the code, never more than was charged" do
+      with_payments do
+        code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50)
+        teach(promo_code: code, surcharge_cents: 1000, surcharge_km: 5)
+        assert_equal 5000, lesson.card_payments.find_by!(status: "charged").charged_cents
+        disagree
+        assert_equal [ "Give back 30 min: S$20 to Sarah's card", "Give back 1 h (all of it): S$50 to Sarah's card" ],
+                     choices.values_at("refunded-30", "refunded-60")
+        decide("refunded-30")
+        assert_equal 2000, refund.amount_cents
+      end
+    end
+
     test "the distance charge goes back only with the whole lesson" do
       with_payments do
         teach(surcharge_cents: 1000, surcharge_km: 5)
@@ -266,6 +280,14 @@ module Disagreements
       CardHoldsJob.perform_now
       assert_equal "released", lesson.card_payments.sole.status
       disagree(side: "coach", at: "2026-12-16 08:00")
+    end
+
+    test "the charge-after-all choice names the price after the lesson's promo code" do
+      with_payments do
+        miss
+        lesson.update!(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: lesson.coach_profile, percent_off: 50))
+        assert_equal "Charge it after all: S$40, from Sarah's credit first, then the card", choices["charged"]
+      end
     end
 
     test "for Daniel: a lesson cancelled as a no-show is charged after all" do
