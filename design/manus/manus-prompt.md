@@ -41,13 +41,13 @@ Each screen is its own page at 390 by 844 pixels. Link them so the whole path ca
 
 State A:
 
-1. Home for someone with no coach. A browse page. From the top: a greeting, the search bar, a "Your area" picker set to Tampines, and sport chips with "Any sport" first. Then rows of coach cards that scroll sideways: "Near Tampines", "Verified coaches", "Good with kids", "Group classes". One promotion banner sits between two rows. A line near the foot reads "Have a coach already? Open their link."
+1. Home for someone with no coach. A browse page. From the top: a greeting, the search bar, a "Your area" picker set to Tampines, and sport chips with "Any sport" first. Then rows of coach cards that scroll sideways: "Near Tampines", "Verified coaches", "Good with kids", "Group classes". One banner sits between two rows as a plain labelled box that reads "Promotion banner". HiCoach supplies its picture and words later, so write no offer in it. A group class card shows the class name, the coach, the places left and what each student pays. A line near the foot reads "Have a coach already? Open their link."
 2. Find a coach, list view. The search bar, filter chips, a count of coaches, a list and map switch, then full-width coach cards. "Show more coaches" after 20 cards.
 3. Find a coach, map view. A map of Singapore with one bubble for each town, showing how many coaches are near it. Tapping a bubble opens a sheet with those coaches' cards. Never put a pin on a coach's own address.
 4. Filters sheet. Sport, then area as a list of Singapore towns with "Anywhere in Singapore" first, then tags. The tags are Balls Provided, Kid-Friendly, Group Lessons, Court Provided and Court Booking Required. Tags show only after a sport is picked.
 5. Coach page for Daniel Reyes. A large photo at the top with a heart button. Then his name, the "Verified Coach" badge, "4.8 (12 reviews)", "Tennis, S$80 an hour", "About 4 km from Tampines" and his tags. A "Watch Daniel's video" button. A lesson length picker: 30 min, 1 h, 1 h 30 min, 2 h, with 1 h picked. The day strip, which starts today and runs 4 weeks. Under it the picked day's start times grouped as Morning, Afternoon and Evening. Each time shows its price. Times that are taken are crossed out. A "Custom time" link. Then the 5 newest reviews and "Show all reviews". A bar fixed to the foot holds "Buy a package" as the secondary button and "Next" as the primary button.
 6. Coach page with a time picked. Wed 16 Dec is picked in the day strip and 7:30 pm is picked in the times. The foot bar reads "Wed 16 Dec, 7:30 pm, 1 h, S$80" with "Next".
-7. Booking details. "Wed 16 Dec, 7:30 pm" and "1 h of tennis with Daniel, S$80". "Who is it for?" with Me, Chloe and "A new child". A "Repeat every week" switch. Rows for Place ("Agree with Daniel"), Court booking ("Not sure yet") and Note ("Add"). The card row reads "Visa ending 4242". The money line reads "S$80 is held on your card, not taken. Free to cancel until 24 hours before." The primary button reads "Ask Daniel".
+7. Booking details. "Wed 16 Dec, 7:30 pm" and "1 h of tennis with Daniel, S$80". "Who is it for?" with Me, Chloe and "A new child". A "Repeat every week" switch. Rows for Place ("Agree with Daniel"), Court booking ("Not sure yet") and Note ("Add"). The card row reads "Visa ending 4242". Do not design a form for typing card numbers, because the payment company supplies that screen. The money line reads "S$80 is held on your card, not taken. Free to cancel until 24 hours before." The primary button reads "Ask Daniel".
 8. Request sent. "Your lesson is booked once Daniel accepts." The lesson's details, a "Message Daniel" button and "Take back request".
 
 State B:
@@ -60,7 +60,7 @@ The four tabs at the foot of every main screen are Home, Lessons, Messages and A
 
 ## Sample coaches
 
-Use Daniel Reyes as given. Add five more sample tennis coaches with ordinary Singapore names, hourly rates between S$60 and S$120, and different towns. Give two of them the "Verified Coach" badge, two of them "ID checked" and one no badge. Give one of them "No reviews yet".
+Use Daniel Reyes as given. Add five more sample tennis coaches with ordinary Singapore names, hourly rates between S$60 and S$120, and different towns. Give two of them the "Verified Coach" badge, two of them "ID checked" and one no badge. Give one of them "No reviews yet". "Verified Coach" has the green seal from the brand sheet. "ID checked" is a plain Grey label with a small tick and no green seal.
 
 Daniel's free hours: Mon 7 to 10 am and 5 to 9 pm. Tue 5 to 9 pm. Wed 7 to 10 am and 5 to 9 pm. Thu 5 to 9 pm. Fri off. Sat 7 am to 12 pm and 4 to 7 pm. Sun 7 to 11 am. On Wed 16 Dec, 8 to 9 am and 6 to 7 pm are taken. Start times are on the hour and the half hour.
 
