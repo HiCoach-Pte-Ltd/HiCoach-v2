@@ -81,7 +81,9 @@ void main() {
       const c = HiCoachColors.brand;
       for (final (kind, border, fill) in [
         (StatusChipKind.confirmed, c.emerald200, c.emerald100),
-        (StatusChipKind.completed, c.line, c.paper2),
+        // Done: outlined in green, as Cancelled is in red.
+        (StatusChipKind.completed, c.emerald700, c.paper),
+        (StatusChipKind.stoppedByWeather, c.line, c.paper2),
         (StatusChipKind.requested, c.ink, c.ink),
         (StatusChipKind.cancelled, c.danger, c.paper),
         // Amber: the coach has to answer it.

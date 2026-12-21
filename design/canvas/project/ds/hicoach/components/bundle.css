@@ -90,7 +90,8 @@ body {
 .hc-chip--reschedule-requested { background: var(--emerald50); border-color: var(--emerald700); border-style: dashed; color: var(--emerald800); }
 .hc-chip--cancelled { background: var(--paper); border-color: var(--danger); color: var(--danger); }
 .hc-chip--cancelled-late { background: var(--paper); border-color: var(--danger); color: var(--danger); }
-.hc-chip--completed { background: var(--paper2); border-color: var(--line); color: var(--grey); }
+.hc-chip--completed { background: var(--paper); border-color: var(--emerald700); color: var(--emerald700); }
+.hc-chip--stopped-by-weather { background: var(--paper2); border-color: var(--line); color: var(--grey); }
 
 /* ---- SeriesMark: repeat icon plus "Every Sat" ---- */
 .hc-series {

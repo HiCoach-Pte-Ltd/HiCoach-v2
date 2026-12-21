@@ -29,8 +29,8 @@ enum StatusChipKind {
   completed('Completed', Symbols.done_all_rounded),
 
   /// Weather stopped play: shown from the stop on, also once the lesson is
-  /// charged and completed, so its history says what happened. Looks like
-  /// Completed, because play is over; the cloud matches the "Weather stop"
+  /// charged and completed, so its history says what happened. Grey: play is
+  /// over, and it was no one's doing; the cloud matches the "Weather stop"
   /// button.
   stoppedByWeather('Stopped by weather', Symbols.cloud_rounded),
 
@@ -113,7 +113,17 @@ class HcStatusChip extends StatelessWidget {
       StatusChipKind.cancelled ||
       StatusChipKind.cancelledLate ||
       StatusChipKind.declined => (c.paper, c.danger, c.danger, false, c.danger),
-      StatusChipKind.completed || StatusChipKind.stoppedByWeather => (
+      // How a lesson ended is outlined, in the colour of the ending: green for
+      // done, red for cancelled (Joshua, 21 Dec 2026: Completed read as one
+      // more grey label). Filled chips are for lessons still to come.
+      StatusChipKind.completed => (
+        c.paper,
+        c.emerald700,
+        c.emerald700,
+        false,
+        c.emerald700,
+      ),
+      StatusChipKind.stoppedByWeather => (
         c.paper2,
         c.grey,
         c.line,

@@ -108,6 +108,16 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   the one larger motion in the coach app, above MOTION 1: the front card slides and turns off
   the side and fades in about 0.3 seconds while the next one grows into place. With reduced
   motion on, the card just changes. See "Booking a lesson" in `docs/requirements.md`.
+- **Schedule rows are weighted by what the coach must do** (Joshua, 21 Dec 2026: "everything is so
+  monotone", "the lesson cards need to have some accenting so that my eyes know where to focus
+  based on priority"). In the week list a row has one of four weights, and most rows have none:
+  Amber soft fill with Amber deep small words for a lesson that waits for the coach's answer
+  (Requested, Reschedule requested); Emerald 50 fill for a booked lesson that is today; no fill
+  for a lesson booked for another day; no fill and Grey words for one that is over (completed,
+  cancelled, declined, stopped by weather). The Completed chip is green (Paper fill, Emerald 700
+  border and text) because it says something is done; Stopped by weather keeps the grey chip.
+  The weight is a fill across the whole row, never a stripe down one side. Which rows get which
+  weight is Recommended: Claude's choice, 21 Dec 2026.
 
 The skill's three dials, which say how bold a screen should be (Recommended, read from "The app's
 look" below; Joshua has not been asked): ENERGY 2 (balanced: one Ink band and large numbers, not
