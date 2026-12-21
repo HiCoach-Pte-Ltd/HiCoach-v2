@@ -184,7 +184,7 @@ module Coach
     # waiting_line instead while one waits for HiCoach's decision.
     def earnings
       limit = @now - CONTEST_HOURS.hours
-      @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation], package_purchase: :payer,
+      @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: :payer,
                                      group_class_place: [ :learner, { group_class: :sport } ])
             .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
         waits = disagreed?(earning)

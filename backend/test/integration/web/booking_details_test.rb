@@ -83,6 +83,10 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     end
     assert_select "input#book-promo", count: 0
 
+    PromoCode.create!(code: "MEIONLY", percent_off: 50, only_coach_ids: [ coach_profiles(:mei).id ])
+    at_sample_time { get PAGE }
+    assert_select "input#book-promo", count: 0, text: nil
+
     PromoCode.create!(code: "HICOACH50", percent_off: 50)
     at_sample_time { get PAGE }
     assert_select "input#book-promo"

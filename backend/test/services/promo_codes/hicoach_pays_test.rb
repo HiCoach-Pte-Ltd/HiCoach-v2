@@ -30,6 +30,18 @@ module PromoCodes
       assert_equal 0, payment(lesson).hicoach_pays_cents
     end
 
+    test "credit, the minimum charge and an amount larger than the price: the coach never gets more than the full price brings" do
+      part = lesson(promo_code: half, reserved_credit_minutes: 30)
+      # Credit pays 30 minutes. The card pays half of the other S$40: S$20 brings S$18.28, and S$40 would bring S$37.56.
+      assert_equal [ 30, 2000, 3756 - 1828 ], [ part.reload.reserved_credit_minutes, payment(part).card_cents, payment(part).hicoach_pays_cents ]
+
+      # 99% leaves S$0.80, raised to the S$1.04 minimum (rule 9), which is all fee: HiCoach pays the whole S$76.12.
+      nearly = lesson(promo_code: PromoCode.create!(code: "NEARLY", percent_off: 99))
+      assert_equal [ 104, 0, 7612 ], [ payment(nearly).card_cents, Fees.coach_receives_cents(80), payment(nearly).hicoach_pays_cents ]
+      big = lesson(promo_code: PromoCode.create!(code: "THOUSAND", amount_off_cents: 100_000))
+      assert_equal [ 0, 7612 ], [ payment(big).card_cents, payment(big).hicoach_pays_cents ]
+    end
+
     test "the distance charge is never part of it: the card still pays it in full" do
       with_trip = lesson(promo_code: all, surcharge_cents: 500)
       # The card pays S$5 (Daniel receives S$3.82 of it); the full S$85 would bring S$80.94.
@@ -40,8 +52,21 @@ module PromoCodes
       assert_equal "You earn S$76.12 (HiCoach pays S$38.56)", Coach::LessonMoney.for(lesson(promo_code: half), now: booked_at)[:line]
       free = Coach::LessonMoney.for(lesson(promo_code: all), now: booked_at)
       assert_equal [ "You earn S$76.12 (HiCoach pays S$76.12)", 0, 7612 ], free.values_at(:line, :card_cents, :coach_receives_cents)
-      assert_equal "Sarah used HiCoach's code HALF50: S$40 off. HiCoach pays you S$38.56 for it, so you earn what the full price brings.",
-                   Coach::LessonDetailLines.promo_note(payment(lesson(promo_code: half)))
+    end
+
+    test "the lesson's page says what HiCoach pays while the lesson is to come, what it paid after, and neither for a lesson that brought nothing" do
+      used = "Sarah used HiCoach's code HALF50: S$40 off."
+      coming = lesson(promo_code: half)
+      assert_equal used, Coach::LessonDetailLines.promo_note(payment(coming)), "payments are off: nothing is promised"
+      with_payments do
+        assert_equal "#{used} HiCoach pays you S$38.56 for it, so you earn what the full price brings.", Coach::LessonDetailLines.promo_note(payment(coming))
+        coming.update!(status: "completed")
+        assert_equal "#{used} HiCoach paid you S$38.56 for it.", Coach::LessonDetailLines.promo_note(payment(coming))
+
+        declined = lesson(promo_code: half, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"))
+        declined.update!(status: "declined")
+        assert_equal used, Coach::LessonDetailLines.promo_note(payment(declined))
+      end
     end
 
     test "when the lesson ends the student's part and HiCoach's part reach the wallet, once" do
@@ -74,6 +99,12 @@ module PromoCodes
         late.update!(status: "cancelled")
         assert late.cancellation.charged?
         assert_equal [ [ "promo_code", 7612 ] ], earnings(late)
+
+        # Weather is charged as a late cancellation is, and the student gets the hour back as credit (rule 11).
+        rained = lesson(promo_code: all, starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00"))
+        Cancellation.create!(lesson: rained, reason: "weather", inside_window: true, cancelled_by: daniel.user, cancelled_at: booked_at)
+        rained.update!(status: "cancelled")
+        assert_equal [ [ "promo_code", 7612 ] ], earnings(rained)
 
         free = lesson(promo_code: all, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"))
         Cancellation.create!(lesson: free, reason: "student", inside_window: false, cancelled_by: sarah, cancelled_at: booked_at)

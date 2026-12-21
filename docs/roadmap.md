@@ -587,6 +587,26 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   disagreement about. The student paid nothing, so nothing is given back, and the coach keeps S$76.12 from
   HiCoach. Recommended: take HiCoach's part back from the coach in the same share as the lesson given back.
   Reply "yes" to build that, or "keep" to leave it.
+- Promo codes, a limit on what HiCoach pays for one use: there is none (built that way, 22 Dec). HiCoach's
+  part grows with the coach's price, and a coach can set a price up to S$1,000 an hour. Example: a coach sets
+  S$1,000 an hour, a friend with a new login books 2 hours with a 100% HiCoach code, the lesson ends on its own,
+  and HiCoach pays the coach S$1,927 with no student money at all. What limits it today: once for each login,
+  the code's total uses, its coaches, sports and lesson days, and the days before Sunday's payout. Recommended:
+  a most-HiCoach-pays amount on each code (say S$80), and "Paid to coaches" in the admin panel shown for each
+  coach. Until you answer, make percentage codes with a small "most uses", or use an amount off (S$20 off)
+  in place of a percentage. Reply with the cap you want, or "no cap".
+- Promo codes, a lesson cancelled for weather with a HiCoach code: it is charged as a late cancellation is, so
+  the coach gets HiCoach's part and the student gets the hour back as credit (built that way, 22 Dec, from
+  rules 10 and 11). The lesson later booked on that credit brings the coach nothing more. Reply "yes" to keep
+  it, or "no" if HiCoach should pay nothing for a weather cancellation.
+- Promo codes, the coach's yearly income statement: HiCoach's part is counted under "Students paid" and "You
+  received" (built that way, 22 Dec). On an S$80 lesson with 50% off, the row adds S$78.56 to "Students paid",
+  though the student paid S$40. Recommended: its own column, "HiCoach paid". Reply "yes" for the column, or
+  "keep".
+- Promo codes, a HiCoach code on a weekly lesson after the code is stopped: the weekly lesson keeps its
+  discount for as long as the code said ("every lesson" means until the weekly lesson ends), and HiCoach keeps
+  paying its part (rule 15: a code still applies if it ends after the booking). Reply "yes" to keep it, or
+  "stop" if stopping a code should also end it on weekly lessons already booked.
 - Promo codes, HiCoach's part and an unpaid card: HiCoach's part goes into the coach's wallet when the lesson
   ends, also when the student's card for the rest was declined and is still owed (built that way, 22 Dec).
   Reply "yes" to keep it, or "wait" to pay HiCoach's part only once the student has paid.

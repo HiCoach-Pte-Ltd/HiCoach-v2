@@ -88,6 +88,23 @@ module Requests
       assert_equal [ 0, 4000 ], [ payment(first).card_cents, payment(second).card_cents ]
     end
 
+    test "a code for some lesson days is asked about the lesson it comes off, not the first lesson asked for" do
+      PromoCode.create!(code: "SUNONLY", percent_off: 100, lessons_to: Date.new(2026, 12, 13))
+      give_credit(marcus, 60)
+      wednesday = t("2026-12-16 08:00")
+      # Credit pays for Sunday, so the code would come off Wednesday, which is past its last lesson day.
+      assert_equal "SUNONLY is for lessons until Sun 13 Dec.", request(sunday, wednesday, promo_code: "sunonly").promo_line
+      with_payments { assert_equal 8000, request(sunday, wednesday, promo_code: "sunonly").held_cents, "the page holds Wednesday in full" }
+      error = refusal(sunday, wednesday, promo_code: "sunonly")
+      assert_equal [ "promo_code", "SUNONLY is for lessons until Sun 13 Dec." ], [ error.code, error.message ]
+      assert_equal [ 0, 0 ], [ Lesson.where(payer: marcus, status: "waiting_for_coach").count, PromoCodeUse.count ]
+
+      # A lesson past the code's days that credit pays for doesn't stand in the way of one inside them.
+      PromoCode.create!(code: "WEDONLY", percent_off: 100, lessons_from: Date.new(2026, 12, 16))
+      first, second = book(sunday, wednesday, promo_code: "wedonly").lessons
+      assert_equal [ nil, "WEDONLY", 0, 7612 ], [ first.promo_code, second.promo_code.code, payment(second).card_cents, payment(second).hicoach_pays_cents ]
+    end
+
     test "credit that pays for everything asked for refuses the code, and books nothing" do
       give_credit(marcus, 60)
       error = refusal(sunday)

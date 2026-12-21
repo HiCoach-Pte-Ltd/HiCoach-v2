@@ -785,15 +785,18 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   1. A student can type one of HiCoach's codes on any coach's booking page. The student reads the same sentences as for a coach's code.
   2. HiCoach's part is what the code took off the coach's earning. It is what the card's part before the code would bring the coach after the fee, less what the card's part after the code brings. On an S$80 lesson with 50% off the card pays S$40. The coach receives S$37.56 from the card and S$38.56 from HiCoach, S$76.12 in all. With 100% off the coach receives S$76.12, all of it from HiCoach (rule 8).
   3. The distance charge is never part of it. The card pays the distance charge in full.
-  4. HiCoach's part goes into the coach's wallet when the lesson ends, or when a late cancellation is charged (rule 10). A free cancellation, a declined request and a lapsed request bring nothing. It is one wallet row for each lesson, "HiCoach paid for SUMMER, Lisa Tan", dated the lesson's day. It is paid out on Sunday with the rest (rule 17).
+  4. HiCoach's part goes into the coach's wallet when the lesson ends, or when a late cancellation is charged (rule 10). A lesson cancelled for weather is charged as a late cancellation is, so it brings HiCoach's part too, and the student gets the hour back as credit (rule 11). For Joshua to confirm (roadmap, "Questions for Joshua"). A free cancellation, a declined request and a lapsed request bring nothing. It is one wallet row for each lesson, "HiCoach paid for SUMMER, Lisa Tan", dated the lesson's day. It is paid out on Sunday with the rest (rule 17).
   5. HiCoach's part does not wait for the student's card. A lesson that ended with the card still unpaid has already brought the coach HiCoach's part. For Joshua to confirm (roadmap, "Questions for Joshua").
   6. HiCoach's part is recorded only while payments are on.
-  7. The coach's lesson card reads "You earn S$76.12 (HiCoach pays S$38.56)". The lesson's page reads "Lisa used HiCoach's code SUMMER: S$40 off. HiCoach pays you S$38.56 for it, so you earn what the full price brings."
+  7. The coach's lesson card reads "You earn S$76.12 (HiCoach pays S$38.56)". The lesson's page reads "Lisa used HiCoach's code SUMMER: S$40 off. HiCoach pays you S$38.56 for it, so you earn what the full price brings." while the lesson is to come and payments are on. Once the wallet has its row the page reads "HiCoach paid you S$38.56 for it." A lesson that brought nothing from HiCoach (declined, lapsed or cancelled free) says only that the code was used.
   8. What the coach is shown for weeks ahead, for lessons lost and for what a lesson is worth is the full price when the code is HiCoach's.
   9. On a weekly lesson each week is asked against the code's lesson days and times by its usual start. A week outside them has no code and is charged in full. For Joshua to confirm (roadmap, "Questions for Joshua").
   10. After a disagreement, the coach gives back only what the student was charged, as for a chargeback (rule 12). HiCoach's part stays with the coach. For Joshua to confirm (roadmap, "Questions for Joshua").
   11. In the admin panel the promo codes list has a "Paid to coaches" column: what HiCoach has paid coaches for each code so far. A lesson's money page names the row "Paid to the coach by HiCoach for its promo code".
-  12. The coach's yearly income statement counts HiCoach's part in its "Students paid" and "You received" columns, with no fee of its own.
+  12. The coach's yearly income statement counts HiCoach's part in its "Students paid" and "You received" columns, with no fee of its own. For Joshua to confirm (roadmap, "Questions for Joshua").
+  13. A code with lesson days or times is asked about the lesson it comes off, the earliest a card pays for, not the first lesson asked for. Credit that pays for an earlier lesson never moves the code to a lesson outside its days: the request is refused with "SUMMER is for lessons until Sun 13 Dec."
+  14. The booking page's "Promo code" row shows for a HiCoach code only when students of that coach can use it (a code for certain coaches shows on their pages only).
+  15. Nothing caps what HiCoach pays for one use. It grows with the coach's price. For Joshua to decide (roadmap, "Questions for Joshua").
 
 ### Decisions of 21 Dec 2026 (Joshua)
 
