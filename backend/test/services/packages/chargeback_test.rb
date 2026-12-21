@@ -362,6 +362,101 @@ module Packages
       assert_equal "part of the payment: nothing is taken, settle it by hand", Chargeback.note(recorded)
     end
 
+    test "two disputes of one purchase: its credit and what she owes follow whichever has the money, in any order" do
+      purchase = buy(payout: "upfront")
+      %w[2026-12-02 2026-12-03 2026-12-04 2026-12-05].each { play("#{_1} 13:00") }
+      state = -> { [ owed(purchase), left(purchase), off_wallet(purchase).sum(&:last) ] }
+      notices = -> { [ told(sarah, "package_payment_taken_back"), told(daniel.user, "package_charge_disputed"),
+                       told(sarah, "package_payment_given_back"), told(daniel.user, "package_dispute_returned") ].map(&:count) }
+      dispute(purchase, "RFI", "REQUIRES_RESPONSE", id: "dst_old")
+      dispute(purchase, "RFI", "WON", id: "dst_old", at: now + 1.hour)
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", id: "dst_new", at: now + 2.hours)
+      assert_equal [ [ 36_604, 0, -54_908 ], [ 1, 1, 0, 0 ] ], [ state.call, notices.call ]
+
+      # The older dispute's message arrives once more: the newer one still has the money, so she still owes,
+      # and nobody is told anything.
+      dispute(purchase, "RFI", "WON", id: "dst_old", at: now + 3.hours)
+      assert_equal [ [ 36_604, 0, -54_908 ], [ 1, 1, 0, 0 ] ], [ state.call, notices.call ]
+
+      # The older one becomes a chargeback too, then the newer one is won: the older still has the money, so
+      # the credit stays taken (it is the older one's now) and nothing reaches anybody.
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", id: "dst_old", at: now + 4.hours)
+      dispute(purchase, "CHARGEBACK", "WON", id: "dst_new", at: now + 5.hours)
+      assert_equal [ [ 36_604, 0, -54_908 ], [ 1, 1, 0, 0 ] ], [ state.call, notices.call ]
+      assert_equal({ "dst_old" => 360, "dst_new" => 0 }, CardDispute.pluck(:airwallex_id, :credit_minutes).to_h)
+
+      # A lesson's credit being settled changes nothing either, whichever dispute is read first.
+      Chargeback.follow([ purchase.id ], now: Time.current)
+      assert_equal [ [ 36_604, 0, -54_908 ], [ 1, 1, 0, 0 ] ], [ state.call, notices.call ]
+
+      # Both over: it all goes back, once.
+      dispute(purchase, "CHARGEBACK", "REVERSED", id: "dst_old", at: now + 6.hours)
+      assert_equal [ [ nil, 360, 0 ], [ 1, 1, 1, 1 ] ], [ state.call, notices.call ]
+    end
+
+    test "credit used after she paid what she owed is owed as one more charge, and she is told once of each amount" do
+      nina = users(:nina)
+      StaffMember.create!(email: "nina@hicoach.app", user: nina, approves_payouts: true)
+      purchase = buy(payout: "upfront")
+      play("2026-12-02 13:00")
+      travel_to now
+      first, second = book("2026-12-14 13:00"), book("2026-12-15 13:00")
+      all = -> { UnpaidCharge.where(package_purchase: purchase).order(:created_at).map { [ _1.amount_cents, _1.paid? ] } }
+      owed_told = -> { told(sarah, "package_payment_taken_back").order(:created_at).map { _1.data.values_at("minutes", "owed_cents") } }
+
+      dispute(purchase, "CHARGEBACK", "LOST")
+      assert_equal [ [ 9_151, false ] ], all.call
+      Payments::Unpaid.mark_paid(UnpaidCharge.owing.find_by!(package_purchase: purchase), to: "hicoach", by: nina, now: now)
+      assert_not UnpaidCharge.owing_by?(sarah)
+
+      # A booked lesson is taught: 2 hours used, 1 paid for. The other is owed, and what she paid is left as it is.
+      travel_to first.ends_at
+      first.update!(status: "completed")
+      assert_equal [ [ 9_151, true ], [ 9_151, false ] ], all.call
+      assert UnpaidCharge.owing_by?(sarah)
+
+      # The next one, with nothing paid in between: what is owing goes up, and she is told the new amount.
+      travel_to second.ends_at
+      second.update!(status: "completed")
+      assert_equal [ [ 9_151, true ], [ 18_302, false ] ], all.call
+      assert_equal [ [ 420, 9_151 ], [ 0, 9_151 ], [ 0, 18_302 ] ], owed_told.call
+      assert_equal "Your bank took back the S$955 you paid for 10 hours of tennis with Daniel. You owe S$183.02 for the credit you " \
+                   "used, and can't book until it is paid. Message HiCoach on WhatsApp to pay it.",
+                   said(told(sarah, "package_payment_taken_back").order(:created_at).last).second
+
+      # The bank's message again: nothing is owed twice, and she is told nothing more.
+      recorded = dispute(purchase, "CHARGEBACK", "LOST", at: Time.current + 1.hour)
+      assert_equal [ [ [ 9_151, true ], [ 18_302, false ] ], 3 ], [ all.call, owed_told.call.size ]
+      assert_equal "7 h of unused credit taken from the student, S$640.59 off the coach's wallet; the student owes S$183.02 for the " \
+                   "credit used; the student paid S$91.51 for the credit used", Chargeback.note(recorded)
+
+      # Won: what is still owing is dropped, what she paid stays. Taken further: only the rest is owed again.
+      dispute(purchase, "CHARGEBACK", "WON", at: Time.current + 1.hour)
+      assert_equal [ [ 9_151, true ] ], all.call
+      assert_equal [ 420, 18_302 ], told(sarah, "package_payment_given_back").sole.data.values_at("minutes", "owed_cents")
+      dispute(purchase, "PRE_ARBITRATION", "REQUIRES_RESPONSE", at: Time.current + 1.hour)
+      assert_equal [ [ 9_151, true ], [ 18_302, false ] ], all.call
+    end
+
+    test "money that went back to the card when the coach was removed is left to staff, who are told beside the dispute" do
+      purchase = buy(payout: "upfront")
+      %w[2026-12-02 2026-12-03 2026-12-04 2026-12-05].each { play("#{_1} 13:00") }
+      travel_to now
+      daniel.update!(removed_at: now)
+      PayBack.call(daniel, now: now)
+      assert_equal [ 54_908, 0 ], [ purchase.card_refunds.sum(:amount_cents), left(purchase) ]
+
+      # She disputes all S$955 all the same. What happens by itself is as ever: nothing is left to take, and she
+      # owes for the 4 hours she used. The S$549.08 she now has twice is for staff.
+      recorded = dispute(purchase, "CHARGEBACK", "LOST", at: now + 1.hour)
+      assert_equal [ 0, [], 36_604 ], [ recorded.credit_minutes, off_wallet(purchase), owed(purchase) ]
+      assert_equal "the student owes S$366.04 for the credit used; S$549.08 of this payment was already refunded to the card: " \
+                   "it is not in what the student owes, settle it by hand", Chargeback.note(recorded)
+
+      # While the bank only asks, or once the money is back, there is nothing to settle.
+      assert_nil Chargeback.note(dispute(purchase, "CHARGEBACK", "WON", at: now + 2.hours))
+    end
+
     test "a wallet that can't cover it: a withdrawal not yet paid is made smaller first, then the coach owes" do
       purchase = buy(payout: "upfront")
       travel_to now

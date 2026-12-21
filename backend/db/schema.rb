@@ -1440,7 +1440,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
     t.index ["group_class_place_id"], name: "index_unpaid_charges_on_group_class_place_id", unique: true
     t.index ["lesson_id"], name: "index_unpaid_charges_on_lesson_id", unique: true
     t.index ["marked_paid_by_id"], name: "index_unpaid_charges_on_marked_paid_by_id"
-    t.index ["package_purchase_id"], name: "index_unpaid_charges_on_package_purchase_id", unique: true
+    t.index ["package_purchase_id"], name: "index_unpaid_charges_on_package_purchase_id", unique: true, where: "(paid_at IS NULL)"
     t.index ["payer_id"], name: "index_unpaid_charges_on_payer_id"
   end
 

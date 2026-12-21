@@ -30,7 +30,7 @@ class PackagePurchase < ApplicationRecord
   # The student disputing its payment with their bank, and what they then owe for the credit they
   # had used (Packages::Chargeback).
   has_many :card_disputes, dependent: :restrict_with_exception
-  has_one :unpaid_charge, dependent: :restrict_with_exception
+  has_many :unpaid_charges, dependent: :restrict_with_exception
   # Auto-renew (Packages::Renew): the purchase this one renewed, and the latest try at renewing it.
   belongs_to :renewed_from, class_name: "PackagePurchase", optional: true
   has_one :renewal, -> { order(created_at: :desc) }, class_name: "PackagePurchase", foreign_key: :renewed_from_id,

@@ -9,7 +9,7 @@ module Admin
     def index
       disputes = CardDispute.includes(card_payment: [ :payer, { lesson: [ :learner, { coach_profile: :user } ],
                                                           group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ],
-                                      package_purchase: [ :payer, :sport, :unpaid_charge, { coach_profile: :user } ])
+                                      package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { coach_profile: :user } ])
       @open = disputes.where.not(status: CardDispute::OVER_STATUSES).order(Arel.sql("respond_by IS NULL, respond_by, opened_at"))
       @over = disputes.where(status: CardDispute::OVER_STATUSES).order(updated_at: :desc).limit(OVER_SHOWN)
     end

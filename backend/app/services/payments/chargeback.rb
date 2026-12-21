@@ -53,9 +53,16 @@ module Payments
 
       coach = purchase ? purchase.coach_profile : payment.occasion.coach_profile
       CoachLock.with(coach) do
-        dispute = record(found, payment || purchase)
-        purchase ? ::Packages::Chargeback.settle(dispute, now: @now) : settle(dispute, payment, coach)
-        dispute
+        # Asked again under the lock: the first answer only said whose lock to take. Of two messages
+        # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
+        dispute = record(Payments.gateway.dispute(@airwallex_id), payment || purchase)
+        if purchase
+          ::Packages::Chargeback.settle(purchase, now: @now)
+          dispute.reload
+        else
+          settle(dispute, payment, coach)
+          dispute
+        end
       end
     end
 

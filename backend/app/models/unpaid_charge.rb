@@ -22,7 +22,8 @@
 # "Chargebacks", Joshua, 21 Dec 2026: "if the student already used the credit then they should pay for
 # it"; Packages::Chargeback). It is the purchase's, with the reason "package_disputed"; amount_cents is
 # what the coach keeps for that credit, so what the student pays is HiCoach's. No card is tried for it:
-# staff mark it paid to HiCoach.
+# staff mark it paid to HiCoach. A purchase has one owing at a time; credit used after one was paid is
+# owed as one more.
 class UnpaidCharge < ApplicationRecord
   include ForLessonOrClass
 
