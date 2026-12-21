@@ -43,6 +43,7 @@ if [ ! -x "$FLUTTER_DIR/bin/flutter" ]; then
   [ "$(dirname "$FLUTTER_DIR")/flutter" = "$FLUTTER_DIR" ] || mv "$(dirname "$FLUTTER_DIR")/flutter" "$FLUTTER_DIR"
   rm -f "$tar_file"
   git config --global --add safe.directory "$FLUTTER_DIR"
+  "$FLUTTER_DIR/bin/flutter" --disable-analytics >/dev/null
 fi
 
 if command -v service >/dev/null && [ -d /usr/lib/postgresql ]; then
