@@ -225,3 +225,17 @@ CREATE TABLE recurring_lessons (
 CREATE INDEX index_recurring_lessons_on_cancelled_user_id ON recurring_lessons (cancelled_user_id);
 CREATE INDEX index_recurring_lessons_on_coach_id ON recurring_lessons (coach_id);
 CREATE INDEX index_recurring_lessons_on_student_id ON recurring_lessons (student_id);
+
+CREATE TABLE lesson_packages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name varchar,
+  credits integer,
+  description text,
+  discount_rate decimal,
+  coach_id uuid NOT NULL,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  status varchar DEFAULT 'active',
+  deleted_at timestamp(6)
+);
+CREATE INDEX index_lesson_packages_on_coach_id ON lesson_packages (coach_id);
