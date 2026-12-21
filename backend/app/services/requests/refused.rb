@@ -12,6 +12,7 @@ module Requests
                              book_sport book_court book_who book_times book_length book_overlap book_custom_time book_class_size book_class_place
                              package_sport package_hours package_price package_expiry package_payout package_status
                              package_fixed package_discount
+                             promo_word promo_taken promo_discount promo_weekly promo_uses promo_day promo_flag
                              child_name child_birth_year child_twice
                              bank_unknown bank_account_number bank_account_name bank_account_refused
                              calendar_pick disagree_text file_type file_size file_count

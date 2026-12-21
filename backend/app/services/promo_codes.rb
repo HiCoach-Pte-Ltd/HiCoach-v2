@@ -110,6 +110,7 @@ module PromoCodes
 
   def self.day(value, name)
     return if value.blank?
+    raise Date::Error unless value.to_s.match?(/\A\d{4}-\d{2}-\d{2}\z/)
 
     Date.iso8601(value.to_s)
   rescue Date::Error
