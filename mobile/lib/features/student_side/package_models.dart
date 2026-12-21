@@ -233,10 +233,16 @@ class PackageBuy {
       paymentLine = jsonOptString(j, 'payment_line'),
       payingWith = jsonOptString(j, 'paying_with'),
       cardUrl = jsonOptString(j, 'card_url'),
+      shownCents = jsonInt(j, 'shown_cents'),
       button = jsonString(j, 'button');
 
   /// POSTed to buy; null while [blocked].
   final String? apiPath;
+
+  /// The price [button] and the lines here were written with, in cents. It
+  /// is never shown or worked with: it goes back to the API with Pay as it
+  /// came, and the API refuses a press whose price has changed since.
+  final int shownCents;
 
   /// "Add a card before you buy." with "Add a card to buy" and hicoach.app's
   /// card page; a login HiCoach stopped from booking has no button.

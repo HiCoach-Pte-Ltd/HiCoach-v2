@@ -34,12 +34,14 @@ module Student
 
       def open? = @page.state == :open
 
-      # api_path: POST it with {auto_renew, promo_code}; nil while blocked says what comes first. paying_with and
-      # card_url (its "Change") only while the saved card pays something.
+      # api_path: POST it with {auto_renew, promo_code, shown_cents}; nil while blocked says what comes first.
+      # shown_cents is the price the button and the lines here were written with, in cents: the app sends it back
+      # as it got it, and a press whose figure is no longer the price is refused. paying_with and card_url (its
+      # "Change") only while the saved card pays something.
       def buy
         blocked = self.blocked
         card = @page.charges? && !blocked
-        { api_path: ("#{PATH}/#{@link.display_code}/buy" unless blocked), blocked: blocked,
+        { api_path: ("#{PATH}/#{@link.display_code}/buy" unless blocked), blocked: blocked, shown_cents: @page.shown_cents,
           auto_renew: { label: PackageLinks::Page::AUTO_RENEW_LABEL, hint: @page.auto_renew_hint, checked: true },
           promo: (promo unless blocked),
           payment_line: @page.payment_line, paying_with: (@page.paying_with if card), card_url: (card_url if card),

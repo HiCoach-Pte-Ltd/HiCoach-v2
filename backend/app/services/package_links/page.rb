@@ -201,6 +201,11 @@ module PackageLinks
 
     def buy_button = charges? ? "Pay #{Copy.money(quote.due_cents)}" : "Get this package"
 
+    # What the page says the package costs this login now, in cents: the figure in the button and in the
+    # sentences beside it. The page and the app send it back with the press, and a press whose figure is no
+    # longer the price is refused, not charged at a price nobody was shown (Packages::Buy).
+    def shown_cents = quote.due_cents
+
     # Under the button.
     def payment_line
       return "Payment comes in a later update: on this test site you get the credit without paying." unless pays?

@@ -123,7 +123,7 @@ class _StudentPackageLinkScreenState
     if (mounted) ref.invalidate(_provider);
   }
 
-  Future<void> _buy(String apiPath, bool autoRenew) async {
+  Future<void> _buy(String apiPath, bool autoRenew, int shownCents) async {
     if (_sending) return;
     setState(() {
       _sending = true;
@@ -133,7 +133,7 @@ class _StudentPackageLinkScreenState
     try {
       final notice = await ref
           .read(_provider.notifier)
-          .buy(apiPath, autoRenew: autoRenew);
+          .buy(apiPath, autoRenew: autoRenew, shownCents: shownCents);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(notice)));
@@ -143,8 +143,8 @@ class _StudentPackageLinkScreenState
       if (!mounted || (e is ApiError && e.status == 401)) return;
       final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
       final promo = e is ApiError && e.code == 'promo_code';
-      // Closed meanwhile, no longer this login's, or the code can't be used
-      // any more: the page says how it stands now.
+      // Closed meanwhile, no longer this login's, the price changed, or the
+      // code can't be used any more: the page says how it stands now.
       if (e is ApiError &&
           (e.status == 404 || (e.status == 409 && webUrl == null) || promo)) {
         ref.invalidate(_provider);
@@ -363,7 +363,7 @@ class _StudentPackageLinkScreenState
                               _priceFailed ||
                               apiPath == null
                           ? null
-                          : () => _buy(apiPath, autoRenew),
+                          : () => _buy(apiPath, autoRenew, buy.shownCents),
                       child: _sending
                           ? StudentSending(label: buy.button)
                           : Text(buy.button, textAlign: TextAlign.center),

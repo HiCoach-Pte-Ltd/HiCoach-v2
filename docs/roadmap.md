@@ -59,6 +59,37 @@ Found in testing on 9 and 10 Dec 2026, and still open on GitHub. Issue
 
 Smaller, found while building:
 
+- Fixed 22 Dec: three ways a package payment could take the wrong money, each proved by the reviewers of the
+  promo code work by running code (spec, "A package payment is taken once"; `docs/decisions-to-check.md`, M56
+  to M59).
+  1. Two tabs could charge twice. With the bank's form approved in one tab and Pay pressed in another, the
+     first payment was taken and then marked as given up, and S$915 was charged again. Now a try is given up
+     only after Airwallex has been asked about it and has cancelled its payment, under the coach's lock; a
+     payment that turns out held or taken is the purchase, and the other tab shows the package as bought.
+  2. A payment whose answer was lost was taken again on the next press: two payments, one credit. Now the
+     next press first asks Airwallex what became of the earlier one and records it as the purchase. When
+     Airwallex can't be asked, the press is refused with "Your card couldn't be checked right now. Try again
+     in a minute." and nothing is charged.
+  3. A page left open charged the package's new price, not the price on its button. Now the page and the app
+     send the amount the button showed, and a press whose price has changed is refused with "The price
+     changed. Check the new price and try again." and shows the new price. An older app build sends no
+     amount and is charged the price as it is at the press, as before.
+- Found 22 Dec while fixing the three above, and not changed:
+  1. Confirming a lesson link holds the card's part as it is at the press, and the page doesn't send the
+     amount it showed. The link's own price can't change once sent, but the card's part can: credit used by
+     another booking between the page being opened and the press makes the hold bigger than the page said.
+     It is a hold, the lesson's page then shows it, and the same check as for a package would close it.
+  2. A month of a weekly class marks a failed payment as failed before it lets the hold go, and carries on
+     when Airwallex doesn't answer (`GroupClasses::PayMonth`). Money that turns up later is sent back, so
+     nothing is kept, but the card can be taken and refunded where a package now waits. No new month is
+     started any more; this code only finishes the monthly payments that were under way when they ended.
+  3. The stand-in for Airwallex that the tests use cancels a payment whose money was already taken. Airwallex
+     refuses that. One lesson test passes only because of it (`test/services/payments/unpaid_test.rb`, "money
+     Airwallex's screen took on a card from abroad"). There, money the screen took on a card from abroad is
+     logged and the payment is left waiting. On the real system, opening the bank's form again for that
+     lesson would be refused with "try again in a minute" each time, because the waiting payment can't be
+     cancelled. Nothing is charged twice, but how the student then pays was not traced, and the stand-in
+     should refuse what Airwallex refuses so tests show it.
 - The student pages' design audit (`docs/reviews/2026-12-09-student-pages-design-audit.md`): Joshua picked
   6 of its 23 findings and they are fixed. The other 17 wait for him to pick; some may have been fixed
   since by other work.
@@ -889,6 +920,15 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Decisions made for Joshua
 
+- Money decisions to check before launch: a package payment taken once (22 Dec 2026). The choices are in
+  `docs/requirements.md`, "Lesson packages", "A package payment is taken once", and four are in
+  `docs/decisions-to-check.md` as M56 to M59:
+  1. A press whose price changed since the page was drawn charges nothing and shows the new price, whether
+     the price went up or down.
+  2. An earlier try that turns out paid is the purchase, at the amount it was pressed for, even if the
+     price has changed since.
+  3. When Airwallex can't say what became of an earlier try, the new press is refused and nothing is charged.
+  4. Money taken for a try that is not a purchase goes back to the card in full and gives no credit.
 - Money decisions to check before launch: a coach's code on a package (22 Dec 2026; slice 11, piece 15). 28
   choices are in `docs/requirements.md`, "Promo codes", "A coach's code on a package". Five are the money
   points under "Questions for Joshua" (a price under the lowest, a free package, renewals, when a use counts,
@@ -1551,6 +1591,16 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 ### Not tried for real yet
 
+- A package payment taken once (22 Dec 2026) has run in tests against a stand-in for Airwallex: each order of
+  events is forced there (Airwallex's message landing between a press reading a try and giving it up, a lost
+  answer, a payment Airwallex won't cancel, money reported for a try already given up), two of them with two
+  database connections where one press really waits for the other. hicoach.app's package page was clicked
+  through in a browser on the build machine at 390 wide with payments off: the price raised between the page
+  being drawn and the press (nothing bought, the sentence, the new price, and a second press buys at the new
+  price), the same with a code applied, and the price lowered. Not tried: Airwallex's test system (whether it
+  refuses to cancel a taken payment the way the code expects, a lost answer, its message arriving as Pay is
+  pressed); two real servers racing; the bank's approval step in a browser, with or without a changed
+  price; the app's screen on a phone or in a browser (widget tests only); the test site.
 - A coach's promo code on a package (22 Dec 2026; slice 11, piece 15) has run in tests and, for hicoach.app's
   package page, in a browser on the build machine with payments off, at 390 and 1280 wide: a code that works,
   a code for lessons only, one of HiCoach's codes, a code that would leave S$2, a code nobody made, a 100%

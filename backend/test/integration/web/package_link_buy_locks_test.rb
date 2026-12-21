@@ -93,7 +93,7 @@ class WebPackageLinkBuyLocksTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the bank's form opened in another tab while Pay is going through waits, then is told the link has closed" do
+  test "the bank's form opened in another tab while Pay is going through waits, then is told the package is bought" do
     tabs = [ tab, tab ]
     with_payments do |fake|
       go = gate
@@ -105,8 +105,45 @@ class WebPackageLinkBuyLocksTest < ActionDispatch::IntegrationTest
       go << true
 
       assert [ click, form ].all? { _1.join(15) }, "something is still waiting for a lock"
-      assert_equal [ 422, Copy.refusal("package_link_closed") ], [ tabs.last.response.status, tabs.last.response.parsed_body["error"] ]
+      # Nothing for the bank to approve: the page opens again as bought.
+      assert_equal [ 200, { "done" => true } ], [ tabs.last.response.status, tabs.last.response.parsed_body ]
       assert_bought_once(fake)
+    end
+  end
+
+  # The fault this guards against: the second tab marked the first try "replaced" from a copy it had read before
+  # Airwallex's message took the money, and then charged the card again.
+  test "Airwallex's message is taking the approved payment as Pay is pressed in another tab: the press waits, and the price is taken once" do
+    tabs = [ tab, tab ]
+    with_payments do |fake|
+      tabs.first.post "#{path}/setup", params: { auto_renew: "1" }, as: :json
+      intent_id = tabs.first.response.parsed_body.fetch("intent_id")
+      fake.approve(intent_id)
+      # Airwallex keeps whoever asks it to take the money waiting until `go`, under the coach's lock.
+      go = gate
+      taking = Queue.new
+      take = fake.method(:capture)
+      fake.define_singleton_method(:capture) do |*args|
+        taking << true
+        go.pop
+        take.call(*args)
+      end
+      message = on_its_own_connection { Packages::Buy.settle(PackagePurchase.find_by!(intent_id: intent_id), now: Time.current) }
+      assert taking.pop(timeout: 5), "the message never got as far as taking the money"
+      click = on_its_own_connection do
+        tabs.last.post "#{path}/buy", params: { auto_renew: "1" }
+        tabs.last.follow_redirect!
+      end
+      wait_until("the press waits for the coach") { waiting_for_a_coach == 1 }
+      2.times { go << true }
+
+      assert [ message, click ].all? { _1.join(15) }, "something is still waiting for a lock"
+      assert_equal [ :done, :done ], [ message.value, click.value ]
+      assert_bought_once(fake)
+      assert_equal [ [ "paid", intent_id ] ], PackagePurchase.where(package_link_id: @link.id).pluck(:status, :intent_id)
+      assert_empty fake.released
+      assert_includes tabs.last.response.body, "Your package is bought"
+      assert_not_includes tabs.last.response.body, "web-error"
     end
   end
 end
