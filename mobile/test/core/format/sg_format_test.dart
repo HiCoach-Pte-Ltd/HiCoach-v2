@@ -43,10 +43,10 @@ void main() {
   });
 
   test('length of a lesson', () {
-    expect(SgFormat.length(const Duration(minutes: 60)), '1 hr');
-    expect(SgFormat.length(const Duration(minutes: 120)), '2 hr');
+    expect(SgFormat.length(const Duration(minutes: 60)), '1 h');
+    expect(SgFormat.length(const Duration(minutes: 120)), '2 h');
     expect(SgFormat.length(const Duration(minutes: 45)), '45 min');
-    expect(SgFormat.length(const Duration(minutes: 90)), '1 hr 30 min');
+    expect(SgFormat.length(const Duration(minutes: 90)), '1 h 30 min');
   });
 
   test('series label', () {

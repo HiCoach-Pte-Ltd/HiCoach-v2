@@ -69,6 +69,7 @@ Smaller, found while building:
   Fixed 16 Dec: the server refuses it with "Add the place first, then the court or meeting point." and the page and the app keep what was typed.
 - In the coach's request pop-up a lesson's length reads "1 hr 15 min" and its credit "1 h 15 min" on the
   next line (found on the test site, 12 Dec). One of the two should change; for the coach screens' audit.
+  Fixed 21 Dec: the coach app writes a lesson's length as the credit is written, "1 h 15 min" (Claude's choice).
 - A student whose browser note has run out, and who comes back from Google's page in a browser where they
   aren't signed in to hicoach.app, still lands on the coach app's calendar screen. Rare: Google's page left
   open over 15 minutes, then finished in another browser. Found 12 Dec.

@@ -35,13 +35,14 @@ abstract final class SgFormat {
   static String day(DateTime sg) =>
       '${_weekdays[sg.weekday - 1]} ${sg.day} ${_months[sg.month - 1]}';
 
-  /// "1 hr", "45 min", "1 hr 30 min".
+  /// "1 h", "45 min", "1 h 30 min": the way the server writes credit
+  /// ("1 h 30 min of credit"), so a lesson's length and its credit match.
   static String length(Duration d) {
     final hours = d.inMinutes ~/ 60;
     final minutes = d.inMinutes % 60;
     if (hours == 0) return '$minutes min';
-    if (minutes == 0) return '$hours hr';
-    return '$hours hr $minutes min';
+    if (minutes == 0) return '$hours h';
+    return '$hours h $minutes min';
   }
 
   /// "Every Mon" .. "Every Sun" for a series weekday (Monday = 1).
