@@ -46,6 +46,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     key = "coaches/#{daniel.id}/video/rally.mp4"
     daniel.update!(verified_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)
     Review.create!(coach_profile: daniel, author: users(:priya), stars: 5, words: "Patient with Chloe.")
+    PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
     screen = ask
     assert_response :ok
     assert_matches_example "student_booking.json", screen
@@ -352,6 +353,15 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       assert_equal [ code, 1 ], [ lesson.promo_code, code.uses.counted.count ]
       assert_equal 4000, Lessons::Payment.new(lesson, now: Time.current).card_cents
     end
+  end
+
+  test "the promo code row: the booking page's words while Daniel has a code running, null without one" do
+    assert_nil ask.fetch("promo"), "no code of Daniel's"
+    code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
+    assert_equal({ "row" => "Promo code", "unset" => "Add", "label" => "Promo code",
+                   "hint" => "What it takes off shows above the button once you pick a time.", "max" => 40 }, ask["promo"])
+    code.update!(stopped_at: Time.current)
+    assert_nil ask.fetch("promo"), "a stopped code"
   end
 
   test "the place: a suggestion's ticket gives Daniel's distance charge before asking, and the request keeps it" do

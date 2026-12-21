@@ -42,7 +42,7 @@ module Requests
   # the page. A login uses a code once, so it comes off one lesson: the earliest lesson asked for that a card
   # pays anything for (rule 3), or the first weekly lesson asked for, whose lessons then take it for as long
   # as the code says (rule 4). The use is counted here, as the request is sent (rule 14). Never on a group
-  # class (rule 5). HiCoach's own codes aren't taken yet: they come with HiCoach's part of the price.
+  # class (rule 5). One of HiCoach's own codes is taken as a coach's is: HiCoach pays its part (HicoachPays).
   #
   # Refused (Requests::Refused): promo_code (the code can't be used: the message says why), promo_class,
   # promo_no_card (credit pays for every lesson asked for), book_class_size (a size the coach has no rate for in the sport),
@@ -216,8 +216,11 @@ module Requests
       price = self.class.price_cents(coach_sport, ((runs.first.last - runs.first.first) / 60).round)
       return Copy.promo_weekly(code, price) if @repeat
 
-      on = planned.find(&:promo_code) || (return Copy.refusal("promo_no_card"))
+      on = takes_code(planned) || (return Copy.refusal("promo_no_card"))
+      PromoCodes::Find.check_time!(code, on.starts_at)
       Copy.promo_lesson(Lessons::Payment.new(on, now: @now), first_of_several: runs.size > 1)
+    rescue PromoCodes::Refused => e
+      e.message
     rescue Refused => e
       e.message if e.code.start_with?("promo_")
     end
@@ -253,17 +256,20 @@ module Requests
       rescue Refused
         nil
       end
-      takes_code(lessons)&.promo_code = code if code
+      on = takes_code(lessons) if code
+      on.promo_code = code if on && (@repeat || PromoCodes::Find.lesson_time?(code, on.starts_at))
       lessons
     end
 
-    # The typed code, if this login can use it with the coach for a lesson at the first time asked for; nil
-    # with none typed. Only the coach's own codes for now.
+    # The typed code, if this login can use it with the coach; nil with none typed. A weekly lesson is asked
+    # about the first time asked for. One of HiCoach's codes can be for some lesson days and times only, and a
+    # code comes off the earliest lesson a card pays for, so a request for lessons is asked about that lesson's
+    # start once it is known (use_code!, planned, promo_line).
     def promo_code!(coach_sport, runs)
       return unless @promo
 
       PromoCodes::Find.call(typed: @promo, coach: @coach, sport: coach_sport.sport, payer: @user, starts_at: runs.first.first,
-                            own_only: true, now: @now)
+                            time: @repeat, now: @now)
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
     end
@@ -271,6 +277,7 @@ module Requests
     # Counts the use and puts the code on the record that takes it.
     def use_code!(code, records)
       on = @repeat ? records.first : takes_code(records) || refuse("promo_no_card")
+      PromoCodes::Find.check_time!(code, on.starts_at) unless @repeat
       PromoCodes::Uses.count!(code, payer: @user, on: on)
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)

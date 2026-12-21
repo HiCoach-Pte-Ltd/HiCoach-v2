@@ -58,6 +58,16 @@ module Lessons
     # What the card pays for the lesson itself, after the code.
     def card_lesson_cents = lesson_part_cents - promo_off_cents
 
+    # What HiCoach pays the coach for a lesson with one of HiCoach's own codes (rules 8, 10 and 17): what
+    # the card's part before the code would bring the coach after the fee, less what it brings after the
+    # code. 0 with no code, or with one of the coach's own. no_trip: for a cancellation that is charged.
+    def hicoach_pays_cents(no_trip: false)
+      return 0 unless promo_code&.hicoach?
+
+      trip = no_trip ? no_trip_surcharge_cents : surcharge_cents
+      Fees.coach_receives_cents(lesson_part_cents + trip) - Fees.coach_receives_cents(card_lesson_cents + trip)
+    end
+
     # The card is held 6 days before a confirmed lesson (or at booking when closer than that); a lesson
     # link waiting for the student has no hold yet. Only meaningful for a lesson still to come.
     def hold_placed?

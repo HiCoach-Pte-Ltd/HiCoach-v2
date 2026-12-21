@@ -317,6 +317,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
     t.index ["coach_profile_id"], name: "index_coach_earnings_on_coach_profile_id"
     t.index ["group_class_place_id"], name: "index_coach_earnings_on_group_class_place_id"
     t.index ["lesson_id"], name: "index_coach_earnings_on_lesson_id"
+    t.index ["lesson_id"], name: "index_coach_earnings_one_promo_code_per_lesson", unique: true, where: "((source)::text = 'promo_code'::text)"
     t.index ["package_purchase_id"], name: "index_coach_earnings_on_package_purchase_id"
     t.index ["withdrawal_id"], name: "index_coach_earnings_on_withdrawal_id"
   end
@@ -899,6 +900,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
     t.index ["recurring_series_id"], name: "index_notifications_on_recurring_series_id"
     t.index ["user_id", "created_at"], name: "index_notifications_on_user_id_and_created_at"
     t.index ["user_id"], name: "index_notifications_on_user_id"
+  end
+
+  create_table "oldest_app_versions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "platform", null: false
+    t.string "version", null: false
+    t.uuid "changed_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["changed_by_id"], name: "index_oldest_app_versions_on_changed_by_id"
+    t.index ["platform"], name: "index_oldest_app_versions_on_platform", unique: true
+    t.check_constraint "platform::text = ANY (ARRAY['ios'::character varying, 'android'::character varying]::text[])", name: "oldest_app_versions_platform"
   end
 
   create_table "package_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1659,6 +1671,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
   add_foreign_key "notifications", "lessons"
   add_foreign_key "notifications", "recurring_series"
   add_foreign_key "notifications", "users"
+  add_foreign_key "oldest_app_versions", "users", column: "changed_by_id"
   add_foreign_key "package_links", "coach_profiles"
   add_foreign_key "parent_invites", "learners", on_delete: :cascade
   add_foreign_key "parent_invites", "users", column: "invited_by_id", on_delete: :cascade

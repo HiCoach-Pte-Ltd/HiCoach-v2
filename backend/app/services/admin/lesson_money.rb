@@ -10,7 +10,8 @@ module Admin
     EARNING_LABELS = {
       "lesson_charge" => "Coach's earning", "cancellation_charge" => "Coach's earning for the late cancellation",
       "package_credit_used" => "Coach's earning from the package", "refund" => "Off the coach for what went back to the card",
-      "chargeback" => "Taken from the coach for a disputed payment", "chargeback_returned" => "Returned to the coach after a dispute"
+      "chargeback" => "Taken from the coach for a disputed payment", "chargeback_returned" => "Returned to the coach after a dispute",
+      "promo_code" => "Paid to the coach by HiCoach for its promo code"
     }.freeze
 
     # How an unpaid charge stopped being owed (UnpaidCharge#paid_to); a charge paid by card has no

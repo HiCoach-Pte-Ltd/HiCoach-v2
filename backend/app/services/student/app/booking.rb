@@ -36,7 +36,7 @@ module Student
           court: { unset: page.court_unset, question: page.court_question,
                    choices: page.court_choices.map { |value, label| { value: value, label: label } } },
           note: { unset: page.note_unset, label: page.note_label, max: page.note_max },
-          money_line: page.money_line, button: page.button }
+          promo: promo(page), money_line: page.money_line, button: page.button }
       end
 
       # The custom time: the three lists and what the time picked is.
@@ -132,6 +132,14 @@ module Student
           web_url: (card_url(page.coach) if CARD_BUTTONS.key?(state)) }
       end
 
+      # The "Promo code" row of the details step, in the booking page's words; nil unless a code can be used
+      # with this coach, their own or HiCoach's, as on hicoach.app (slice 11, piece 14).
+      def self.promo(page)
+        return unless page.promo_row?
+
+        { row: page.promo_row, unset: page.promo_unset, label: page.promo_label, hint: page.promo_hint, max: page.promo_max }
+      end
+
       def self.day(day)
         { date: day.id.delete_prefix("day-"), name: day.name, number: day.number, label: day.label, free: day.free,
           parts: day.parts.map do |part|
@@ -151,7 +159,7 @@ module Student
                    "Each lesson is free to cancel until #{page.window_line}." ],
           yes_label: REPEAT_LABEL, no_label: one ? "Just this lesson" : "Just these lessons" }
       end
-      private_class_method :coach, :state, :day, :weekly
+      private_class_method :coach, :state, :promo, :day, :weekly
     end
   end
 end
