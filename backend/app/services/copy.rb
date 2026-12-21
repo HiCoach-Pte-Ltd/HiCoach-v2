@@ -467,6 +467,9 @@ module Copy
     "#{which} #{promo_price(price_cents - off, off, code.code)}#{'. After that, ' + money(price_cents) + ' a lesson' if code.weekly_weeks}."
   end
 
+  # What the coach reads of a package bought with their own code: "Lisa used your code SUMMER10: S$40 off."
+  def self.promo_used(payer_name, word, off_cents) = "#{first_name(payer_name)} used your code #{word}: #{money(off_cents)} off."
+
   def self.money(cents)
     dollars, rest = cents.divmod(100)
     text = "S$#{dollars.to_fs(:delimited)}"

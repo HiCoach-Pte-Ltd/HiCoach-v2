@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_170000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -954,14 +954,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
     t.datetime "renewed_at"
     t.uuid "renewed_from_id"
     t.integer "paid_back_cents", default: 0, null: false
+    t.uuid "promo_code_id"
+    t.integer "promo_off_cents", default: 0, null: false
     t.index ["coach_profile_id"], name: "index_package_purchases_on_coach_profile_id"
     t.index ["intent_id"], name: "index_package_purchases_on_intent_id", unique: true
     t.index ["package_id"], name: "index_package_purchases_on_package_id"
     t.index ["package_link_id"], name: "index_package_purchases_on_link_paid_once", unique: true, where: "((status)::text = 'paid'::text)"
     t.index ["package_link_id"], name: "index_package_purchases_on_package_link_id"
     t.index ["payer_id"], name: "index_package_purchases_on_payer_id"
+    t.index ["promo_code_id"], name: "index_package_purchases_on_promo_code_id", where: "(promo_code_id IS NOT NULL)"
     t.index ["renewed_from_id"], name: "index_package_purchases_on_renewed_from_paid_once", unique: true, where: "((status)::text = 'paid'::text)"
     t.index ["sport_id"], name: "index_package_purchases_on_sport_id"
+    t.check_constraint "promo_off_cents >= 0 AND promo_off_cents <= price_cents AND (promo_off_cents = 0 OR promo_code_id IS NOT NULL)", name: "package_purchases_promo_off"
   end
 
   create_table "packages", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1088,7 +1092,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
     t.datetime "updated_at", null: false
     t.uuid "lesson_id"
     t.uuid "recurring_series_id"
+    t.uuid "package_purchase_id"
     t.index ["lesson_id"], name: "index_promo_code_uses_on_lesson_id", unique: true, where: "(lesson_id IS NOT NULL)"
+    t.index ["package_purchase_id"], name: "index_promo_code_uses_on_package_purchase_id", unique: true, where: "(package_purchase_id IS NOT NULL)"
     t.index ["promo_code_id", "user_id"], name: "index_promo_code_uses_once_a_login", unique: true, where: "(given_back_at IS NULL)"
     t.index ["promo_code_id"], name: "index_promo_code_uses_on_promo_code_id"
     t.index ["recurring_series_id"], name: "index_promo_code_uses_on_recurring_series_id", unique: true, where: "(recurring_series_id IS NOT NULL)"
@@ -1677,6 +1683,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
   add_foreign_key "package_purchases", "package_links"
   add_foreign_key "package_purchases", "packages"
   add_foreign_key "package_purchases", "package_purchases", column: "renewed_from_id"
+  add_foreign_key "package_purchases", "promo_codes"
   add_foreign_key "package_purchases", "sports"
   add_foreign_key "package_purchases", "users", column: "payer_id"
   add_foreign_key "packages", "coach_profiles"
@@ -1692,6 +1699,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_140000) do
   add_foreign_key "price_changes", "coach_profiles"
   add_foreign_key "price_changes", "sports"
   add_foreign_key "promo_code_uses", "lessons"
+  add_foreign_key "promo_code_uses", "package_purchases"
   add_foreign_key "promo_code_uses", "promo_codes"
   add_foreign_key "promo_code_uses", "recurring_series"
   add_foreign_key "promo_code_uses", "users"

@@ -12,7 +12,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
-import '../links/links_test.dart' show FakeSharing;
+import '../links/links_test.dart' show FakeSharing, field, typeIn;
+import '../places/place_field_test.dart' show pause;
 
 // A package the coach sent (piece A7), on the API's example answer
 // (docs/api/examples/student_package_link.json): Daniel sent Lisa 10 hours of
@@ -482,6 +483,310 @@ void main() {
       expect(find.text(line), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
     });
+  });
+
+  group('The promo code', () {
+    const off = r'This package is S$915 (S$40 off with SUMMER).';
+    const taken = r'S$915 is taken from your card now.';
+    const renewal =
+        "When your last hour is booked, we buy this package again at Daniel's "
+        'price then. SUMMER comes off this purchase only, so a renewal costs '
+        r'the full price, S$955 today. We tell you when you have 1 hour left. '
+        'You can turn this off on your home page.';
+    const lessonsOnly = 'SUMMER10 is for lessons, not packages.';
+    const used = 'SUMMER has been used as many times as it allows.';
+    final rowKey = find.byKey(const ValueKey('package-promo-row'));
+
+    /// The link with [changes] to buying it and to its promo row.
+    Map<String, dynamic> withCode({
+      Map<String, dynamic> buy = const {},
+      Map<String, dynamic> promo = const {},
+    }) => _link({
+      'buy': {
+        ..._buy,
+        ...buy,
+        'promo': {..._buy['promo'] as Map<String, dynamic>, ...promo},
+      },
+    });
+
+    /// The link as the API answers a code: SUMMER takes S$40 off, FREE the
+    /// whole price, and any other is for lessons only.
+    ResponseBody? priced(RequestOptions o) {
+      if (o.method != 'GET' || o.path != _path) return null;
+      return switch (o.queryParameters['promo_code']) {
+        null => null,
+        'SUMMER' => jsonReply(
+          200,
+          withCode(
+            buy: {
+              'auto_renew': {
+                ..._buy['auto_renew'] as Map<String, dynamic>,
+                'hint': renewal,
+              },
+              'payment_line': taken,
+              'button': r'Pay S$915',
+            },
+            promo: {'code': 'SUMMER', 'line': off},
+          ),
+        ),
+        'FREE' => jsonReply(
+          200,
+          withCode(
+            buy: {
+              'payment_line': 'Nothing is taken from your card.',
+              'paying_with': null,
+              'card_url': null,
+              'button': 'Get this package',
+            },
+            promo: {
+              'code': 'FREE',
+              'line': r'This package is S$0 (S$955 off with FREE).',
+            },
+          ),
+        ),
+        _ => jsonReply(200, withCode(promo: {'refusal': lessonsOnly})),
+      };
+    }
+
+    Future<void> typeCode(WidgetTester t, String code) async {
+      await _tap(t, rowKey);
+      await typeIn(t, 'Promo code', code);
+    }
+
+    bool canPay(WidgetTester t, String label) =>
+        t
+            .widget<FilledButton>(find.widgetWithText(FilledButton, label))
+            .onPressed !=
+        null;
+
+    testPhone('no row while the coach has no code for packages running', (
+      t,
+    ) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: _page(
+            _link({
+              'buy': {..._buy, 'promo': null},
+            }),
+          ),
+        ),
+      );
+      expect(find.text('Promo code'), findsNothing);
+      await _tap(t, _pay);
+      expect(_sent(app), {'auto_renew': true});
+    });
+
+    testPhone('a code typed is asked about once the typing stops; the price '
+        'with it shows before Pay, which sends it', (t) async {
+      final app = await _open(t, _app(reply: priced));
+      // Shut until tapped, saying "Add".
+      expect(find.text('Add'), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      await typeCode(t, 'summer');
+      expect(
+        find.text(
+          'Type a code Daniel gave you. What it takes off shows before you '
+          'pay.',
+        ),
+        findsOneWidget,
+      );
+      // In capitals as typed: in the box and on the row.
+      expect(find.text('SUMMER'), findsNWidgets(2));
+      // Not asked yet, and Pay waits for the answer.
+      expect(app.requestsTo('GET', _path), hasLength(1));
+      expect(canPay(t, r'Pay S$955'), isFalse);
+      await pause(t);
+      final asked = app.requestsTo('GET', _path);
+      expect(asked, hasLength(2));
+      expect(asked.last.queryParameters['promo_code'], 'SUMMER');
+      expect(find.text('$off $taken'), findsOneWidget);
+      expect(find.text(renewal), findsOneWidget);
+      expect(_pay, findsNothing);
+      expect(canPay(t, r'Pay S$915'), isTrue);
+
+      await _tap(t, find.widgetWithText(FilledButton, r'Pay S$915'));
+      expect(_sent(app), {'auto_renew': true, 'promo_code': 'SUMMER'});
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testPhone('a code taken out again is asked about without it, and the '
+        'price goes back', (t) async {
+      final app = await _open(t, _app(reply: priced));
+      await typeCode(t, 'summer');
+      await pause(t);
+      await typeIn(t, 'Promo code', ' ');
+      await pause(t);
+      expect(
+        app.requestsTo('GET', _path).last.queryParameters,
+        isNot(contains('promo_code')),
+      );
+      expect(find.text(r'S$955 is taken from your card now.'), findsOneWidget);
+      await _tap(t, _pay);
+      expect(_sent(app), {'auto_renew': true});
+    });
+
+    testPhone("a code that can't be used: the API's sentence is under the "
+        'box and the price stays', (t) async {
+      await _open(t, _app(reply: priced));
+      await typeCode(t, 'summer10');
+      await pause(t);
+      expect(find.text(lessonsOnly), findsOneWidget);
+      expect(find.text(r'S$955 is taken from your card now.'), findsOneWidget);
+      expect(canPay(t, r'Pay S$955'), isTrue);
+    });
+
+    testPhone('a code that takes the whole price: no card line, and the '
+        'button gets the package', (t) async {
+      final app = await _open(t, _app(reply: priced));
+      await typeCode(t, 'free');
+      await pause(t);
+      expect(
+        find.text(
+          r'This package is S$0 (S$955 off with FREE). Nothing is taken from '
+          'your card.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Paying with Visa ending 4242'), findsNothing);
+      expect(find.text('Change'), findsNothing);
+      await _tap(t, find.widgetWithText(FilledButton, 'Get this package'));
+      expect(_sent(app), {'auto_renew': true, 'promo_code': 'FREE'});
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testPhone('Pay refused over the code: the sentence is under the box, '
+        'once, and the link is read again with the code', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) =>
+              _paying(() => _refusal(422, 'promo_code', used))(o) ?? priced(o),
+        ),
+      );
+      await typeCode(t, 'summer');
+      await pause(t);
+      // Shut again, so the refusal has to open it.
+      await _tap(t, rowKey);
+      expect(find.byType(TextField), findsNothing);
+      await _tap(t, find.widgetWithText(FilledButton, r'Pay S$915'));
+      expect(find.text(used), findsOneWidget);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Your package is bought'), findsNothing);
+      final asked = app.requestsTo('GET', _path);
+      expect(asked, hasLength(3));
+      expect(asked.last.queryParameters['promo_code'], 'SUMMER');
+      // Typed over, the sentence goes.
+      await typeIn(t, 'Promo code', 'SUMME');
+      expect(find.text(used), findsNothing);
+      await pause(t);
+    });
+
+    testPhone('back from "Your card" the link is read again with the code', (
+      t,
+    ) async {
+      final app = await _open(t, _app(reply: priced));
+      await typeCode(t, 'summer');
+      await pause(t);
+      await _tap(t, find.widgetWithText(TextButton, 'Change'));
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      final asked = app.requestsTo('GET', _path);
+      expect(asked, hasLength(3));
+      expect(asked.last.queryParameters['promo_code'], 'SUMMER');
+      expect(find.widgetWithText(FilledButton, r'Pay S$915'), findsOneWidget);
+    });
+
+    testPhone("when the price can't be read, it says so, Pay waits and "
+        '"Try again" asks again', (t) async {
+      var fail = true;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) =>
+              o.path == _path && o.queryParameters['promo_code'] != null && fail
+              ? errorReply(500, 'server_error')
+              : priced(o),
+        ),
+      );
+      await typeCode(t, 'summer');
+      await pause(t);
+      expect(find.text("Couldn't load the price."), findsOneWidget);
+      expect(find.text(r'S$955 is taken from your card now.'), findsNothing);
+      expect(canPay(t, r'Pay S$955'), isFalse);
+      fail = false;
+      await _tap(t, find.widgetWithText(TextButton, 'Try again'));
+      expect(find.text("Couldn't load the price."), findsNothing);
+      expect(find.text('$off $taken'), findsOneWidget);
+      expect(canPay(t, r'Pay S$915'), isTrue);
+      expect(app.requestsTo('POST', _buyPath), isEmpty);
+    });
+
+    testPhone('the row is a named 48px button that says whether it is open, '
+        'and the box is named', (t) async {
+      final handle = t.ensureSemantics();
+      await _open(t, _app(reply: priced));
+      expect(
+        t.getSemantics(rowKey),
+        matchesSemantics(
+          label: 'Promo code, Add',
+          isButton: true,
+          hasExpandedState: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(t.getSize(rowKey).height, greaterThanOrEqualTo(48));
+      await typeCode(t, 'summer10');
+      await pause(t);
+      expect(
+        t.getSemantics(rowKey),
+        matchesSemantics(
+          label: 'Promo code, SUMMER10',
+          isButton: true,
+          hasExpandedState: true,
+          isExpanded: true,
+          hasTapAction: true,
+        ),
+      );
+      // The box is named, and why the code can't be used is read with it.
+      expect(
+        t.getSemantics(find.byType(EditableText)),
+        isSemantics(isTextField: true, label: 'Promo code', value: 'SUMMER10'),
+      );
+      expect(t.getSize(field('Promo code')).height, greaterThanOrEqualTo(48));
+      await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(t, meetsGuideline(textContrastGuideline));
+      handle.dispose();
+    });
+
+    testPhone('fits a 320px phone at 2x text, shut, open and refused', (
+      t,
+    ) async {
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(t, _app(reply: priced));
+      await t.ensureVisible(rowKey);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(t.getRect(rowKey).right, lessThanOrEqualTo(320));
+      await typeCode(t, 'summer10');
+      await pause(t);
+      expect(find.text(lessonsOnly), findsOneWidget);
+      expect(t.takeException(), isNull);
+      expect(t.getRect(field('Promo code')).right, lessThanOrEqualTo(320));
+      await typeIn(t, 'Promo code', 'summer');
+      await pause(t);
+      await t.ensureVisible(find.text('$off $taken'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(t.getRect(find.text('$off $taken')).right, lessThanOrEqualTo(320));
+      final pay = find.widgetWithText(FilledButton, r'Pay S$915');
+      await t.ensureVisible(pay);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(t.getRect(pay).right, lessThanOrEqualTo(320));
+    }, size: const Size(320, 640));
   });
 
   testPhone('a closed link says how it stands, with nothing to buy', (t) async {

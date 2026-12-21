@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import 'booking_models.dart' show PromoRow;
 import 'student_models.dart' show LessonFact;
 
 /// "Your packages" (`GET /api/v1/student/packages`): the login's credit and
@@ -221,6 +222,14 @@ class PackageBuy {
       autoRenewLabel = jsonString(jsonMap(j, 'auto_renew'), 'label'),
       autoRenewHint = jsonString(jsonMap(j, 'auto_renew'), 'hint'),
       autoRenewChecked = jsonBool(jsonMap(j, 'auto_renew'), 'checked'),
+      promo = switch (jsonOptMap(j, 'promo')) {
+        final p? => (
+          row: PromoRow.fromJson(p),
+          line: jsonOptString(p, 'line'),
+          refusal: jsonOptString(p, 'refusal'),
+        ),
+        null => null,
+      },
       paymentLine = jsonOptString(j, 'payment_line'),
       payingWith = jsonOptString(j, 'paying_with'),
       cardUrl = jsonOptString(j, 'card_url'),
@@ -236,13 +245,21 @@ class PackageBuy {
   final String autoRenewHint;
   final bool autoRenewChecked;
 
-  /// "S$955 is taken from your card now."
+  /// The "Promo code" row, while the coach has a code for packages running
+  /// or one was typed; null otherwise and while [blocked]. With a code
+  /// typed, `line` says what it takes off ("This package is S$915 (S$40 off
+  /// with SUMMER).") or `refusal` why it can't be used here.
+  final ({PromoRow row, String? line, String? refusal})? promo;
+
+  /// "S$955 is taken from your card now.", or "Nothing is taken from your
+  /// card." when a code takes the whole price.
   final String? paymentLine;
 
-  /// "Paying with Visa ending 4242", with [cardUrl] for "Change".
+  /// "Paying with Visa ending 4242", with [cardUrl] for "Change"; null when
+  /// nothing is taken.
   final String? payingWith;
   final String? cardUrl;
 
-  /// "Pay S$955".
+  /// "Pay S$955", or "Get this package" when nothing is taken.
   final String button;
 }

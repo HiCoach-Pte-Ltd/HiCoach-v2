@@ -66,8 +66,11 @@ module Push
                                      "#{Copy.day_time(at('starts_at'))}#{later}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
       end
 
+      # With the coach's own promo code: "Lisa bought 10 hours of tennis for S$915. Lisa used your code SUMMER10: S$40 off."
       def package_bought
-        [ "Package bought", "#{Copy.first_name(@data.fetch('payer_name'))} bought #{package_title} for #{Copy.money(@data.fetch('price_cents'))}.",
+        used = Copy.promo_used(@data.fetch("payer_name"), @data["promo_code"], @data["promo_off_cents"].to_i) if @data["promo_code"]
+        [ "Package bought",
+          [ "#{Copy.first_name(@data.fetch('payer_name'))} bought #{package_title} for #{Copy.money(@data.fetch('price_cents'))}.", used ].compact.join(" "),
           "/wallet" ]
       end
 

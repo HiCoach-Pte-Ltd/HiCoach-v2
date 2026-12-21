@@ -3,10 +3,15 @@
 #
 # - starting: Airwallex's form is open in the student's browser, or was left.
 # - paid: the money was taken and the credit given (its CreditBatch). On a site where payments are
-#   off nothing is taken (charged_cents 0) and the coach receives nothing for it.
+#   off, or when a promo code took the whole price, nothing is taken (charged_cents 0) and the coach
+#   receives nothing for it.
 # - failed: the payment didn't go through, or a newer try replaced it.
 #
-# The coach's money: the price less HiCoach's package fee (Fees.package_fee_cents), taken once.
+# A coach's promo code (spec, "Promo codes", "A coach's code on a package"): price_cents stays the package's
+# own price, which a renewal is compared with, and promo_off_cents is what the code took off it. The coach
+# bears it: the fee and the coach's money below are worked out on what was charged.
+#
+# The coach's money: what was charged less HiCoach's package fee (Fees.package_fee_cents), taken once.
 # "Paid upfront" puts all of it in the wallet when the student pays. "Paid per lesson" puts it in as
 # the credit is used (Packages::Earn):
 # paid_out_cents is what has reached the wallet, for earned_minutes of the credit, expired_minutes
@@ -31,15 +36,26 @@ class PackagePurchase < ApplicationRecord
   has_one :renewal, -> { order(created_at: :desc) }, class_name: "PackagePurchase", foreign_key: :renewed_from_id,
                                                     inverse_of: :renewed_from, dependent: :nullify
 
+  # The coach's promo code the student typed, and the login's use of it (PromoCodes::Uses).
+  belongs_to :promo_code, optional: true
+  has_one :promo_code_use, dependent: :destroy
+
   validates :status, inclusion: { in: STATUSES }
   validates :payout, inclusion: { in: Package::PAYOUTS }
   validates :hours, :price_cents, :expiry_weeks, numericality: { only_integer: true, greater_than: 0 }
 
   scope :paid, -> { where(status: "paid") }
 
+  # A payment that failed or was given up gives the use of its promo code back.
+  after_save -> { PromoCodes::Uses.settle_purchase(self) }, if: :saved_change_to_status?
+
   def paid? = status == "paid"
   def upfront? = payout == "upfront"
   def minutes = hours * 60
+
+  # What the student pays for it: the package's price as it was, less what the promo code took off. The
+  # one amount asked of the card; charged_cents is this once it is taken.
+  def due_cents = price_cents - promo_off_cents
 
   # What the coach receives for it in all.
   def coach_cents = Fees.package_coach_receives_cents(charged_cents, hours)

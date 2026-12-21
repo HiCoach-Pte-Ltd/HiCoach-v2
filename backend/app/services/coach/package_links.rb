@@ -13,7 +13,7 @@ module Coach
     end
 
     def call
-      links = @coach.package_links.where(cancelled_at: nil).includes(:learner, :payer, :coach_profile, package: :sport, package_purchases: :payer)
+      links = @coach.package_links.where(cancelled_at: nil).includes(:learner, :payer, :coach_profile, package: :sport, package_purchases: %i[payer promo_code])
                     .order(created_at: :desc, id: :desc).to_a
       waiting, bought = links.partition { !_1.bought? }
       waiting.reject! { _1.package.status == "deleted" || _1.from_booking_page }
@@ -52,7 +52,11 @@ module Coach
 
     def line(link, purchase, status)
       case status
-      when "bought" then "Bought #{Copy.day(purchase.paid_at)} for #{Copy.money(purchase.price_cents)}"
+      when "bought"
+        # With the coach's promo code: "Bought Sat 12 Dec for S$915. Lisa used your code SUMMER10: S$40 off."
+        code = purchase.promo_code
+        used = ". #{Copy.promo_used(purchase.payer.name, code.code, purchase.promo_off_cents)}" if code
+        "Bought #{Copy.day(purchase.paid_at)} for #{Copy.money(purchase.due_cents)}#{used}"
       when "paused" then "Sent #{Copy.day(link.created_at)} · closed while the package is paused"
       else "Sent #{Copy.day(link.created_at)} · not bought yet"
       end

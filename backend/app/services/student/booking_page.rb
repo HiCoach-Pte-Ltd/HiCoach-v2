@@ -310,8 +310,7 @@ module Student
     # The promo code row, only while the coach has a code running, or HiCoach has one that this coach's
     # students can use (spec, "Promo codes").
     def promo_row?
-      PromoCode.where(coach_profile_id: [ @coach.id, nil ], stopped_at: nil)
-               .where("ends_on IS NULL OR ends_on >= ?", @now.in_time_zone("Asia/Singapore").to_date)
+      PromoCode.where(coach_profile_id: [ @coach.id, nil ]).running(@now.in_time_zone("Asia/Singapore").to_date)
                .any? { _1.only_coach_ids.empty? || _1.only_coach_ids.include?(@coach.id) }
     end
     def promo_row = "Promo code"
