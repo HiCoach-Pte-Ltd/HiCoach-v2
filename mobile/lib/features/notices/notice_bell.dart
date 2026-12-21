@@ -38,6 +38,8 @@ class _NoticeBellState extends ConsumerState<NoticeBell> {
     final unread = ref.watch(unreadNoticesProvider);
     void open() => context.push(widget.route);
     return Semantics(
+      // Its own node: beside the date it would otherwise merge with it.
+      container: true,
       button: true,
       label: unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
       excludeSemantics: true,
