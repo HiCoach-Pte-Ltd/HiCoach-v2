@@ -70,7 +70,9 @@ class RecurringSeries < ApplicationRecord
   def promo_code_for(usual_starts_at)
     weeks = promo_code&.weekly_weeks
     return promo_code if weeks.nil?
-    return promo_code if weeks == 1 ? lessons.where.not(promo_code_id: nil).none? : usual_starts_at < first_starts_at + weeks.weeks
+
+    covered = weeks == 1 ? lessons.where.not(promo_code_id: nil).none? : usual_starts_at < first_starts_at + weeks.weeks
+    promo_code if covered
   end
 
   # A planned rise that has started becomes the series' rate.

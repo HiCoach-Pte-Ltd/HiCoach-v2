@@ -778,6 +778,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   9. What the coach reads. On the lesson's card "You earn S$37.56 with SUMMER10", and on the lesson's page "Lisa used your code SUMMER10: S$40 off."
   10. The booking page has its "Promo code" row only while the coach has a code running. The custom time page has no row yet.
   11. After a disagreement, part of a lesson given back is that part of the price after the code, never more than was charged.
+  12. The app's booking API takes the code and says the same sentences (`promo_code`, `promo_line`). The app's booking screen has no field for it yet.
 
 ### Decisions of 21 Dec 2026 (Joshua)
 
