@@ -11,7 +11,8 @@ module Packages
   # - A login whose bank wants to approve the payment keeps its use of the code through the same link until
   #   the payment is finished or given up (PromoCodes::Uses.waiting). That code is theirs already, so it is
   #   not looked up again: stopped, ended or used up by others since, it still comes off (once counted, the
-  #   price stands).
+  #   price stands). Two limits: the package's price must still be the one they pressed, and the use is
+  #   kept for 2 days from when it was first counted.
   Quote = Data.define(:code, :price_cents, :off_cents) do
     # typed: nil or blank takes nothing off. link: the link the login buys through, when there is one. Raises
     # PromoCodes::Refused with what the person reads. It only reads: Buy counts the use.
@@ -19,8 +20,7 @@ module Packages
       price = package.price_cents
       return new(code: nil, price_cents: price, off_cents: 0) if typed.blank?
 
-      kept = PromoCodes::Uses.waiting(link, payer)&.promo_code if link
-      code = kept if kept&.code == PromoCodes.word(typed)
+      code = kept(PromoCodes::Uses.waiting(link, payer, now: now), typed, price) if link
       code ||= PromoCodes::Find.call(typed: typed, coach: package.coach_profile, sport: package.sport, payer: payer, package: true, now: now)
       off = PromoCodes::Price.off_cents(code, price)
       least = Package.min_price_cents(package.hours)
@@ -31,6 +31,18 @@ module Packages
 
       new(code: code, price_cents: price, off_cents: off)
     end
+
+    # The code of the use this login still holds, when it is the one typed. It stands for the price the
+    # student pressed and no other: once the package's price has changed, a percentage would come off a sum
+    # they never saw, so the code is refused. Going on without it gives the use back.
+    def self.kept(use, typed, price)
+      code = use&.promo_code
+      return unless code && code.code == PromoCodes.word(typed)
+      return code if use.package_purchase.price_cents == price
+
+      raise PromoCodes::Refused, "The package's price changed, so #{code.code} can't be used now."
+    end
+    private_class_method :kept
 
     # What the student pays.
     def due_cents = price_cents - off_cents

@@ -135,7 +135,8 @@ module Packages
       PackagePurchase.where(status: "starting", intent_id: nil, created_at: ..(now - GIVE_UP_AFTER))
                      .find_each { _1.update!(status: "failed", failure_code: "abandoned") }
       # A try the bank wanted to approve keeps its code's use for the bank's form. Nobody opened the form, or
-      # the next try was refused before it could take the use over.
+      # the next try was refused before it could take the use over. The wait runs from when the use was first
+      # counted, so trying again never makes it longer.
       PromoCodes::Uses.give_back_waiting(before: now - GIVE_UP_AFTER, now: now)
       PackagePurchase.where(status: "starting").where.not(intent_id: nil).where(created_at: ..(now - 10.minutes)).find_each do |purchase|
         settle(purchase, now: now)
@@ -248,7 +249,8 @@ module Packages
         check!
         quote = Quote.call(@link.package, payer: @user, typed: @promo, now: @now, link: @link)
         purchase = PackagePurchase.create!(snapshot(quote))
-        PromoCodes::Uses.count_on_purchase!(quote.code, payer: @user, purchase: purchase, waiting: PromoCodes::Uses.waiting(@link, @user), now: @now)
+        PromoCodes::Uses.count_on_purchase!(quote.code, payer: @user, purchase: purchase, waiting: PromoCodes::Uses.waiting(@link, @user, now: @now),
+                                            now: @now)
         self.class.grant(purchase, charged_cents: 0, now: @now) unless Payments.on? && purchase.due_cents.positive?
         purchase
       end

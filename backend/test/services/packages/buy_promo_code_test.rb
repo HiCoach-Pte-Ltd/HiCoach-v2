@@ -285,6 +285,122 @@ module Packages
       end
     end
 
+    test "a kept code never comes off a price the student didn't press: the package's price changed while the bank was waited for" do
+      ten = code("TENPC", percent_off: 10)
+      with_payments do |fake|
+        fake.needs_action = true
+        assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("TENPC").call }.code
+        assert_equal [ 9550, 1 ], [ PackagePurchase.where(payer: sarah).sole.promo_off_cents, uses(ten) ]
+        # Daniel stops the code and raises the price to S$2,000. 10% of that is S$200, which she never saw.
+        ten.update!(stopped_at: Time.current)
+        @package.update!(price_cents: 200_000)
+        said = "The package's price changed, so TENPC can't be used now."
+        page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "TENPC")
+        assert_equal [ nil, said ], [ page.promo_code, page.promo_refusal ]
+        assert_includes page.approve_line, "S$2,000 is taken from your card once it has."
+        error = assert_raises(Requests::Refused) { buy("TENPC").start }
+        assert_equal [ "promo_code", said, 1 ], [ error.code, error.message, uses(ten) ]
+
+        # She goes on without it: the new price, and the use comes back.
+        setup = buy(nil).start
+        assert_equal [ 200_000, 0 ], [ fake.intent(setup[:intent_id]).amount_cents, uses(ten) ]
+      end
+    end
+
+    # What happens between a new try reading the kept use and moving it to itself.
+    def while_taking_over(meanwhile)
+      original = PromoCodes::Uses.method(:count_on_purchase!)
+      PromoCodes::Uses.define_singleton_method(:count_on_purchase!) do |code, **more|
+        meanwhile.call
+        original.call(code, **more)
+      end
+      yield
+    ensure
+      PromoCodes::Uses.define_singleton_method(:count_on_purchase!, original)
+    end
+
+    test "a use the clean-up gives back while a new try is taking it over is counted afresh, never lost" do
+      @code.update!(max_uses: 1)
+      with_payments do |fake|
+        fake.needs_action = true
+        assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("SUMMER").call }.code
+        kept = @code.uses.counted.sole
+        clean_up = -> { PromoCodeUse.counted.update_all(given_back_at: Time.current) }
+
+        # Someone else took the last use in between: no discount without a use.
+        taken = -> { clean_up.call && PromoCodeUse.create!(promo_code: @code, user: lisa) }
+        error = while_taking_over(taken) { assert_raises(Requests::Refused) { buy("SUMMER").start } }
+        assert_equal [ "promo_code", "SUMMER has been used as many times as it allows." ], [ error.code, error.message ]
+        assert_empty PackagePurchase.where(payer: sarah, status: "starting")
+
+        # Nobody did: the new try counts its own use, at the price she pressed.
+        kept.update!(given_back_at: nil)
+        setup = while_taking_over(clean_up) { buy("SUMMER").start }
+        fresh = @code.uses.counted.sole
+        assert_equal 91_500, fake.intent(setup[:intent_id]).amount_cents
+        assert_equal [ PackagePurchase.find_by!(intent_id: setup[:intent_id]), true ], [ fresh.package_purchase, kept.reload.given_back_at.present? ]
+      end
+    end
+
+    test "a code kept for the bank's approval says so when the student tries it somewhere else" do
+      with_payments do |fake|
+        fake.needs_action = true
+        assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("SUMMER").call }.code
+        held = "SUMMER is held for a package payment that's waiting for your bank. To use it here, go on with that package without the code."
+        # Another link of Daniel's, and a lesson with him.
+        assert_equal held, refusal("SUMMER", fake, link: link_for)
+        lesson = assert_raises(PromoCodes::Refused) do
+          PromoCodes::Find.call(typed: "SUMMER", coach: daniel, sport: sports(:tennis), payer: sarah, starts_at: t("2026-12-14 10:00"))
+        end
+        assert_equal held, lesson.message
+
+        # Once she has paid with it, it is used.
+        fake.needs_action = false
+        assert_equal "paid", buy("SUMMER").call.status
+        assert_equal "You've already used SUMMER.", assert_raises(Requests::Refused) { buy("SUMMER", link: link_for).call }.message
+      end
+    end
+
+    test "a kept use is the student's for 2 days from when it was first counted, however often they press the button" do
+      with_payments do |fake|
+        fake.needs_action = true
+        assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("SUMMER").call }.code
+        @code.update!(stopped_at: Time.current)
+        # A day and 23 hours on she presses again and the bank asks again: still hers, on the new try.
+        travel_to now + 1.day + 23.hours
+        assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("SUMMER").call }.code
+        assert_equal 1, uses
+
+        # The 2 days run from the first press, not from the newest.
+        travel_to now + 2.days + 1.hour
+        Buy.sweep(now: Time.current)
+        assert_equal 0, uses
+        assert_equal "SUMMER has ended.", refusal("SUMMER", fake)
+      end
+    end
+
+    test "after those 2 days a new try doesn't take the use over, with the bank's form open or not" do
+      with_payments do |fake|
+        fake.needs_action = true
+        assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("SUMMER").call }.code
+        @code.update!(stopped_at: Time.current)
+        travel_to now + 1.day + 23.hours
+        open = buy("SUMMER").start
+        assert_equal [ 91_500, 1 ], [ fake.intent(open[:intent_id]).amount_cents, uses ]
+
+        # She opens the form again after the 2 days: the stopped code is refused, as for anyone.
+        travel_to now + 2.days + 1.hour
+        error = assert_raises(Requests::Refused) { buy("SUMMER").start }
+        assert_equal [ "promo_code", "SUMMER has ended." ], [ error.code, error.message ]
+        page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "SUMMER")
+        assert_equal [ nil, "SUMMER has ended." ], [ page.promo_code, page.promo_refusal ]
+        Buy.sweep(now: Time.current)
+        assert_equal 0, uses
+        setup = buy(nil).start
+        assert_equal 95_500, fake.intent(setup[:intent_id]).amount_cents
+      end
+    end
+
     test "a payment left unfinished gives the use back when it is given up after 2 days, and one the bank cancels at once" do
       with_payments do |fake|
         left = buy("SUMMER").start

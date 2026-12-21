@@ -5,9 +5,15 @@ module PromoCodes
   # fails or is given up; while the bank's approval is waited for it stays the login's, for up to 2 days
   # (spec, "A coach's code on a package").
   module Uses
-    # Refuses a login that has used the code, and a code used as often as it allows.
+    # Refuses a login that has used the code, and a code used as often as it allows. A use that sits on a
+    # package payment not finished yet is said as that: it may still come back.
     def self.refuse_if_spent!(code, payer)
-      raise Refused, "You've already used #{code.code}." if code.uses.counted.exists?(user_id: payer.id)
+      mine = code.uses.counted.find_by(user_id: payer.id)
+      if mine && mine.package_purchase && !mine.package_purchase.paid?
+        raise Refused, "#{code.code} is held for a package payment that's waiting for your bank. To use it here, go on with that " \
+                       "package without the code."
+      end
+      raise Refused, "You've already used #{code.code}." if mine
       raise Refused, "#{code.code} has been used as many times as it allows." if code.max_uses && code.uses.counted.count >= code.max_uses
     end
 
@@ -60,27 +66,32 @@ module PromoCodes
     end
 
     # The use a login still holds through this link on a try that isn't finished (the bank wants to approve
-    # it, or its form is open), or nil.
-    def self.waiting(link, payer)
+    # it, or its form is open) and that a new try may take over, or nil. It may for 2 days from when the use
+    # was first counted, however many tries it has moved through since: pressing the button again never
+    # makes a stopped code last longer.
+    def self.waiting(link, payer, now:)
       return unless payer
 
-      PromoCodeUse.counted.joins(:package_purchase)
+      PromoCodeUse.counted.joins(:package_purchase).where("promo_code_uses.created_at > ?", now - Packages::Buy::GIVE_UP_AFTER)
                   .find_by(user_id: payer.id, package_purchases: { package_link_id: link.id, status: %w[starting failed] })
     end
 
     # Counts the payer's use of the code on a new try at a package link (code is nil when none was typed). A
     # use the login still holds through that link (waiting) moves to the new try when it is the same code,
     # so nobody can take it in between; otherwise it is given back first. Run it inside the coach's lock.
+    # The use's row is locked and read again first: the clean-up (give_back_waiting) takes no coach's lock, and
+    # a use it gave back a moment ago is counted afresh, limits and all, not moved.
     def self.count_on_purchase!(code, payer:, purchase:, waiting:, now: Time.current)
+      waiting = nil if waiting&.lock!&.given_back_at
       return waiting.update!(package_purchase: purchase) if waiting && waiting.promo_code_id == code&.id
 
       waiting&.update!(given_back_at: now)
       count!(code, payer: payer, on: purchase) if code
     end
 
-    # Uses still held on ended tries that nobody came back for, on tries made before that time.
+    # Uses still held on ended tries that nobody came back for: those first counted before that time.
     def self.give_back_waiting(before:, now: Time.current)
-      PromoCodeUse.counted.where(package_purchase_id: PackagePurchase.where(status: "failed", created_at: ..before).select(:id))
+      PromoCodeUse.counted.where(created_at: ..before, package_purchase_id: PackagePurchase.where(status: "failed").select(:id))
                   .update_all(given_back_at: now, updated_at: now)
     end
 
