@@ -72,6 +72,13 @@ module Coach
     # The sentence under the payment line while payments are on, when there is more to say than the
     # line does (LessonCardMoney's note). at: the day the hold is placed, or the time it must be
     # placed by. cents: the amount a dispute is about.
+    # "Lisa used your code SUMMER10: S$40 off." so the coach sees why the card's part is less than the price.
+    def self.promo_note(payment)
+      return unless payment.promo_off_cents.positive?
+
+      "#{payment.payer_first_name} used your code #{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off."
+    end
+
     def self.payment_note(kind, payer:, at: nil, cents: nil)
       case kind
       when nil then nil

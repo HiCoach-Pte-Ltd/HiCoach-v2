@@ -331,6 +331,29 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a promo code: the details step says what it takes off, the request keeps it, and a wrong one is refused in words" do
+    with_payments do
+      give_card(lisa)
+      code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
+
+      details = ask("/details", params: { times: [ WEDNESDAY ], promo_code: "summer 10" })
+      assert_equal [ "This lesson is S$40 (S$40 off with SUMMER10).", "S$40 is held on your card, not taken. #{FREE}" ], details.values_at("promo_line", "money_line")
+      wrong = ask("/details", params: { times: [ WEDNESDAY ], promo_code: "nosuch" })
+      assert_equal [ "NOSUCH isn't a code we know. Check the spelling.", "S$80 is held on your card, not taken. #{FREE}" ], wrong.values_at("promo_line", "money_line")
+
+      send_it(times: [ WEDNESDAY ], learner_id: learners(:chloe).id, promo_code: "nosuch")
+      assert_response :unprocessable_entity
+      assert_equal [ "promo_code", "NOSUCH isn't a code we know. Check the spelling." ], response.parsed_body["error"].values_at("code", "message")
+      assert_equal 0, Lesson.where(coach_profile: daniel, starts_at: Time.zone.iso8601(WEDNESDAY)).count
+
+      sent = send_it(times: [ WEDNESDAY ], learner_id: learners(:chloe).id, promo_code: "summer 10")
+      assert_response :ok
+      lesson = Lesson.find(sent["lesson_ids"].sole)
+      assert_equal [ code, 1 ], [ lesson.promo_code, code.uses.counted.count ]
+      assert_equal 4000, Lessons::Payment.new(lesson, now: Time.current).card_cents
+    end
+  end
+
   test "the place: a suggestion's ticket gives Daniel's distance charge before asking, and the request keeps it" do
     home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
     daniel.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd", trips_start_place: home)

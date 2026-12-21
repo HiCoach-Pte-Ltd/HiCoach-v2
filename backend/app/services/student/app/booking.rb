@@ -50,17 +50,18 @@ module Student
 
       # The details step for the request as it stands: the money line, the heading, and the weekly
       # question asked before sending when "Repeat every week" is off (null with it on, for a custom
-      # time, or while the request would be refused).
+      # time, or while the request would be refused). promo_line is what a promo code typed would take off, or
+      # why it can't be used (null with no code, or no time picked).
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
-        return { money_line: page.money_line(book.held_cents), title: nil, line: nil, weekly: nil } unless asked
+        return { money_line: page.money_line(book.held_cents), promo_line: book.promo_line, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
         minutes = ((runs.first.last - runs.first.first) / 60).round
         size = Requests::Book.class_sizes(asked.coach_sport).find { _1.to_s == class_size.to_s }
         price = Copy.money(Requests::Book.price_cents(asked.coach_sport, minutes)) unless size
         what = "#{Copy.duration(minutes)} of #{asked.coach_sport.sport.name.downcase} with #{page.coach_first_name}"
-        { money_line: page.money_line(book.held_cents),
+        { money_line: page.money_line(book.held_cents), promo_line: book.promo_line,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
           weekly: (weekly(page, runs, price) unless repeat || custom) }

@@ -29,7 +29,7 @@ module Lessons
     def card_cents
       return GroupClasses::Price.most_cents(lesson) if lesson.for_class?
 
-      Fees.charge_cents(lesson_part_cents + surcharge_cents)
+      Fees.charge_cents(card_lesson_cents + surcharge_cents)
     end
 
     # The distance charge the card pays, whatever credit covers (spec, "Distance surcharges": always
@@ -42,11 +42,21 @@ module Lessons
     # What a cancellation that is charged takes from the card (weather, or the student cancelling
     # late), for a lesson that isn't cancelled yet: no trip happens.
     def no_trip_card_cents
-      Fees.charge_cents(lesson_part_cents + no_trip_surcharge_cents)
+      Fees.charge_cents(card_lesson_cents + no_trip_surcharge_cents)
     end
 
-    # The price of the minutes credits don't cover.
+    # The price of the minutes credits don't cover, before any promo code.
     def lesson_part_cents = Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes)
+
+    # The lesson's promo code. A booking that asks for a group class never has one (rule 5).
+    def promo_code = lesson.for_class? ? nil : lesson.promo_code
+
+    # What the code takes off (spec, "Promo codes", rules 2 and 3): off the lesson's price only, never the
+    # distance charge, and only off the part a card pays, so nothing when credit covers the lesson.
+    def promo_off_cents = PromoCodes::Price.off_cents(promo_code, lesson_part_cents)
+
+    # What the card pays for the lesson itself, after the code.
+    def card_lesson_cents = lesson_part_cents - promo_off_cents
 
     # The card is held 6 days before a confirmed lesson (or at booking when closer than that); a lesson
     # link waiting for the student has no hold yet. Only meaningful for a lesson still to come.

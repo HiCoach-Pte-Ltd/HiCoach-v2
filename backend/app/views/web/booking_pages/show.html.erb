@@ -206,6 +206,21 @@
               <textarea id="book-note" name="note" rows="3" maxlength="<%= @page.note_max %>"><%= kept["note"] %></textarea>
             </div>
           </details>
+          <% if @page.promo_row? %>
+            <details class="web-pick"<%= " open" if kept["promo_code"].present? %>>
+              <summary>
+                <span class="web-pick-name"><%= @page.promo_row %></span>
+                <span class="web-pick-value" data-book-row="promo" data-empty="<%= @page.promo_unset %>"><%= @page.promo_unset %></span>
+                <%= render "pick_chevron" %>
+              </summary>
+              <div class="web-field web-pick-body">
+                <label class="web-label" for="book-promo"><%= @page.promo_label %></label>
+                <input type="text" id="book-promo" name="promo_code" maxlength="40" autocomplete="off" autocapitalize="characters"
+                       spellcheck="false" value="<%= kept["promo_code"] %>" aria-describedby="book-promo-hint">
+                <span class="web-hint" id="book-promo-hint"><%= @page.promo_hint %></span>
+              </div>
+            </details>
+          <% end %>
         </div>
         <% unless @custom %>
           <%# The starts picked, just above what asking costs, as the drawing's foot shows the time picked. %>

@@ -21,6 +21,9 @@ class RecurringSeries < ApplicationRecord
   # The weekly group class the request became.
   belongs_to :group_class_series, optional: true
   has_many :lessons, dependent: :nullify
+  # The promo code the weekly lesson was asked for with, and the payer's use of it.
+  belongs_to :promo_code, optional: true
+  has_one :promo_code_use, dependent: :destroy
   has_one :lesson_link, dependent: :destroy
   has_many :series_periods, dependent: :destroy
   has_many :series_weeks, dependent: :destroy
@@ -42,6 +45,9 @@ class RecurringSeries < ApplicationRecord
   # weekly group classes starts (spec, "Weekly classes", 8 Dec 2026); nil runs until it is cancelled.
   validate :ends_on_or_after_first_week
 
+  # A request declined, lapsed or taken back gives its promo code's use back (PromoCodes::Uses).
+  after_save -> { PromoCodes::Uses.settle_series(self) }, if: :saved_change_to_status?
+
   # The first lesson's usual date: starts_on, or the first of the series' weekday after it (a Singapore date).
   def first_usual_date
     starts_on + ((weekday - starts_on.cwday) % 7)
@@ -56,6 +62,24 @@ class RecurringSeries < ApplicationRecord
   # it starts, otherwise the series' rate.
   def rate_for(starts_at)
     next_rate_from && starts_at >= next_rate_from ? next_rate_cents : rate_cents
+  end
+
+  # The promo code for the week whose usual start this is, or nil (rule 4). "The first lesson only" is the
+  # first lesson the weekly lesson makes, so a first week lost to a holiday doesn't lose the discount; another
+  # time picked for a skipped week counts as that lesson unless the coach declined it or it was cancelled. A
+  # set number of weeks is counted on the calendar from the first lesson's usual day; no number is every lesson.
+  def promo_code_for(usual_starts_at)
+    weeks = promo_code&.weekly_weeks
+    return promo_code if weeks.nil?
+
+    covered = weeks == 1 ? first_code_free? : usual_starts_at < first_starts_at + weeks.weeks
+    promo_code if covered
+  end
+
+  # No lesson has taken a "first lesson only" code yet.
+  def first_code_free?
+    made_up = Lesson.where(make_up_series_id: id).where.not(status: %w[declined cancelled])
+    lessons.or(made_up).where.not(promo_code_id: nil).none?
   end
 
   # A planned rise that has started becomes the series' rate.

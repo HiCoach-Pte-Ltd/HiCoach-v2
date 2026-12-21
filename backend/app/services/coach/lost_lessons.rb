@@ -103,7 +103,7 @@ module Coach
     def weeks_left_out
       unmade_weeks.map do |week|
         series = week.recurring_series
-        cents = after_fee(Lesson.price_cents_for(series.rate_for(week.usual_starts_at), series.duration_minutes) + series.surcharge_cents)
+        cents = after_fee(::PromoCodes::Price.week_cents(series, week.usual_starts_at, series.duration_minutes) + series.surcharge_cents)
         Lost.new(lesson_id: nil, starts_at: week.usual_starts_at.in_time_zone, learner: series.learner,
                  reason: WEEK_REASONS.fetch(week.reason), cents: cents)
       end
