@@ -197,6 +197,11 @@ Smaller, found while building:
 - Fixed 16 Dec: the student app's tab bar cut its labels with very large text ("Messag", "Accoun" at 200%);
   the labels of both tab bars now stop growing at 120% and stay whole (a Recommended in `docs/requirements.md`, "Student screens in the phone app", waiting for
   Joshua as `docs/brand.md` says not to clamp text).
+- Fixed 21 Dec: with a screen reader, a lesson card, a request, a chat, a notice and a list row were two things:
+  a button holding the words, and above it a tap with no words. Each is now one button that reads its words and
+  opens its page, in both apps (student Home and Lessons, coach Home, Schedule, Messages and Students). A
+  student's card on the coach's Students tab is 44 high where a screen reader taps it. `test/app/guidelines_test.dart`
+  runs Flutter's own checks (a label on everything tappable, 44 by 44) on those screens.
 - Fixed 20 Dec: "Decline" split at 200% where a coach answers a request, on the lesson and in Schedule's
   Requests (audit finding 1). With large text the two answers go one under another, the one that moves the lesson
   on top (Recommended: Claude's choice, 20 Dec 2026). The 200% word test covers Requests and such a lesson.

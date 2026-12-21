@@ -112,6 +112,7 @@ class _Item extends StatelessWidget {
     final color = action.danger ? c.danger : c.ink;
     return HcPressable(
       onTap: action.onTap,
+      tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         button: true,
         container: true,

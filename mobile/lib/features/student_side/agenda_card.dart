@@ -44,24 +44,27 @@ class AgendaCardView extends StatelessWidget {
     };
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
     final large = HcLayout.largeTextOf(context);
+    final VoidCallback? open = card.opensPage
+        ? () => context.push(
+            card.isWeeklyRequest
+                ? Routes.studentWeeklyRequest(card.id)
+                : card.isLink
+                ? Routes.studentLink(card.id)
+                : card.isGroupClass
+                ? Routes.studentClass(card.id)
+                : card.isSkippedWeek
+                ? Routes.studentSkippedWeek(card.id)
+                : Routes.studentLesson(card.id),
+          )
+        : null;
     return HcPressable(
-      onTap: card.opensPage
-          ? () => context.push(
-              card.isWeeklyRequest
-                  ? Routes.studentWeeklyRequest(card.id)
-                  : card.isLink
-                  ? Routes.studentLink(card.id)
-                  : card.isGroupClass
-                  ? Routes.studentClass(card.id)
-                  : card.isSkippedWeek
-                  ? Routes.studentSkippedWeek(card.id)
-                  : Routes.studentLesson(card.id),
-            )
-          : null,
+      onTap: open,
+      tapInBuilder: true,
       radius: radius,
       builder: (context, pressed) => Semantics(
         container: true,
         button: card.opensPage,
+        onTap: open,
         child: Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(

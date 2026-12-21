@@ -801,9 +801,11 @@ class ChatRow extends StatelessWidget {
     );
     return HcPressable(
       onTap: onTap,
+      tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
         button: true,
+        onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 64),
           padding: const EdgeInsets.symmetric(

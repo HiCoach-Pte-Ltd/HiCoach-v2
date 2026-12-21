@@ -39,9 +39,11 @@ class HcListRow extends StatelessWidget {
     final c = context.colors;
     return HcPressable(
       onTap: onTap,
+      tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
         button: onTap != null,
+        onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.symmetric(

@@ -218,11 +218,16 @@ class _Past extends StatelessWidget {
     final c = context.colors;
     final id = lesson.id;
     final label = HiCoachText.label.copyWith(color: c.ink);
+    final VoidCallback? open = id == null
+        ? null
+        : () => context.push(Routes.studentLesson(id));
     return HcPressable(
-      onTap: id == null ? null : () => context.push(Routes.studentLesson(id)),
+      onTap: open,
+      tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
         button: id != null,
+        onTap: open,
         child: Container(
           padding: const EdgeInsets.symmetric(
             horizontal: HiCoachShape.space16,

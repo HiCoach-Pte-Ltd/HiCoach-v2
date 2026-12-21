@@ -282,14 +282,17 @@ class _RequestCard extends StatelessWidget {
     final sameTime = inStack ? request.sameTime : null;
     // A series request has no lesson yet (its card carries the series id), so
     // only a booking or a reschedule request opens a lesson.
+    final VoidCallback? open = !opens || request.kind == CoachRequestKind.series
+        ? null
+        : () => context.push(Routes.lesson(lesson.id));
     return HcPressable(
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
-      onTap: !opens || request.kind == CoachRequestKind.series
-          ? null
-          : () => context.push(Routes.lesson(lesson.id)),
+      onTap: open,
+      tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
         button: request.kind != CoachRequestKind.series,
+        onTap: open,
         label: report?.kind == StudentReportKind.lostHold
             ? '$_ariaKind, ${lesson.learnerName}'
             : '$_ariaKind from ${lesson.learnerName}',
@@ -539,12 +542,17 @@ class _ClassCancelCard extends StatelessWidget {
     final cancel = gone.cancel;
     final start = SgFormat.toSingapore(gone.startsAt);
     final length = SgFormat.length(gone.endsAt.difference(gone.startsAt));
+    final VoidCallback? open = opens
+        ? () => context.push(Routes.groupClass(gone.classId))
+        : null;
     return HcPressable(
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
-      onTap: opens ? () => context.push(Routes.groupClass(gone.classId)) : null,
+      onTap: open,
+      tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
         button: opens,
+        onTap: open,
         label: 'Cancelled late, ${cancel.learnerName}',
         child: Container(
           width: double.infinity,

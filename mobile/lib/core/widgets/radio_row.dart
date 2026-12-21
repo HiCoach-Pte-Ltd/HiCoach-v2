@@ -38,6 +38,7 @@ class HcRadioRow extends StatelessWidget {
     final disabled = onTap == null;
     return HcPressable(
       onTap: onTap,
+      tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
         button: true,
