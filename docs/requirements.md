@@ -778,9 +778,19 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   9. What the coach reads. On the lesson's card "You earn S$37.56 with SUMMER10", and on the lesson's page "Lisa used your code SUMMER10: S$40 off."
   10. The booking page has its "Promo code" row only while the coach has a code running. The custom time page has no row yet.
   11. After a disagreement, part of a lesson given back is that part of the price after the code, never more than was charged.
-  12. The app's booking API takes the code and says the same sentences (`promo_code`, `promo_line`). The app's booking screen has no field for it yet.
+  12. The app's booking API takes the code and says the same sentences (`promo_code`, `promo_line`). The app's booking screen got its field in piece 14 (below).
   13. Credit that arrives after booking and pays for the whole lesson leaves the code with nothing to take off (rule 3), and the use stays counted. For Joshua to confirm (roadmap, "Questions for Joshua").
   14. In the admin panel, "Charge it after all" for a no-show lesson names the price after the code.
+
+- The code field in the student app's booking screen, built 22 Dec 2026 (slice 11, piece 14, the app). The server decides whether the row shows and writes every word; the app checks no code and works out no money. Each line is Recommended: Claude's choice, 22 Dec 2026, and stands until Joshua changes it.
+  1. The "Promo code" row is the last row of the details step, after "Note", as on hicoach.app, and only while the coach has a code running. It is there for a custom time too. It reads "Add" until a code is typed, then the code.
+  2. The code shows in capitals as it is typed. Spaces before and after it aren't sent. The server still reads a code typed any way.
+  3. The app asks the server about the code 0.4 seconds after the typing stops. Until the answer comes, the "Ask Daniel" button waits.
+  4. What the code takes off, or why it can't be used, shows in front of the money line, in the same paragraph and the same grey, as on hicoach.app.
+  5. A code that can't be used doesn't switch the button off: the server refuses the request. Its sentence shows above the button, the row opens with the code still in it, and the sentence goes once the code is typed over.
+  6. The field takes 40 characters, as hicoach.app's does. The server gives that number to both.
+  7. The row's hint is hicoach.app's ("What it takes off shows above the button once you pick a time."), though the app's details step always has a time picked.
+  8. When the coach's codes have ended between typing a code and coming back to the details step, the row is gone, and the typed code is dropped and not sent.
 
 ### Decisions of 21 Dec 2026 (Joshua)
 
