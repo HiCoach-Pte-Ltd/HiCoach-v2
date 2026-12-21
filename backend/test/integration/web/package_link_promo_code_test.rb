@@ -315,6 +315,15 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the page keeps no more of what was typed than the box takes, the same 40 characters as the booking page's box" do
+    code
+    sign_in
+    post "#{path}/promo", params: { promo_typed: "A" * 60, auto_renew: "1" }
+    assert_redirected_to "#{path}?promo_code=#{'A' * 40}#buy"
+    assert_equal [ 40, 40 ], [ PackageLinks::Page.new(@link, lisa, now: Time.current).promo_max,
+                               Student::BookingPage.new(coach, lisa, now: Time.current).promo_max ]
+  end
+
   test "a code typed and never applied is not used: the button takes the price it shows" do
     promo = code
     with_payments do |fake|
