@@ -33,8 +33,8 @@
   <% end %>
 
   <%# "Accept this lesson?": what to know, then Accept and the quieter Decline side by side (its own page asks
-      once first, as cancelling a lesson does). Signed out, Accept is "Sign in to accept", which goes to the
-      sign-in under the box; signing in comes back here. %>
+      once first, as cancelling a lesson does). Signed out, Accept is "Sign in to accept", which opens the
+      sign-in pop-up; signing in comes back here. %>
   <% if state == :waiting %>
     <% decline = capture do %><a class="web-button web-button-secondary" href="<%= @page.decline_path %>"><%= LessonLinks::Page::DECLINE_BUTTON %></a><% end %>
     <section class="web-ask" aria-labelledby="link-ask">
@@ -108,9 +108,7 @@
     </section>
 
     <% if current_user.nil? %>
-      <div class="web-sign-in-box" id="sign-in">
-        <%= render "web/shared/sign_in", heading: @page.sign_in_heading, return_to: request.path %>
-      </div>
+      <%= render "web/shared/sign_in_pop", heading: @page.sign_in_heading, return_to: request.path %>
     <% end %>
   <% end %>
 

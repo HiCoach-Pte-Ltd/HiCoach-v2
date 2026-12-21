@@ -483,7 +483,8 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-facts", text: /Condo court, East Coast/
     assert_select ".web-ask h2", text: "Accept this lesson?"
     assert_select ".web-ask a.web-button[href='#sign-in']", text: "Sign in to accept"
-    assert_select "#sign-in h2", text: "Sign in to accept"
+    # The button opens the sign-in as a pop-up over the page.
+    assert_select "#sign-in[popover] h2", text: "Sign in to accept"
     assert_select ".web-actions a.web-action[href=?]", "/chat/daniel-reyes", text: "Message Daniel"
 
     at_sample_time do

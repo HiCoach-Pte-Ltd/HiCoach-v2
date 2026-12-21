@@ -220,6 +220,10 @@ p.web-label { margin: 0; }
   box-shadow: var(--shadow-card);
 }
 .web-popover::backdrop { background: rgb(0 0 0 / 0.4); }
+/* The sign-in pop-up ("Sign in to accept", "Sign in to book"): the sign-in box is the pop-up's own box. */
+.web-sign-in-pop { max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
+.web-sign-in-pop .web-sign-in { padding: 0; border: 0; }
+.web-sign-in-pop .web-email, .web-sign-in-pop .web-apple { max-width: none; }
 .web-popover-title { margin: 0 0 var(--space-3); font: 700 20px/26px var(--font-display); letter-spacing: -0.01em; }
 .web-popover .web-form { margin-top: var(--space-4); }
 .web-popover .web-popover-close { display: block; width: 100%; margin-top: var(--space-2); padding-left: var(--space-2); color: var(--emerald-700); text-align: center; }

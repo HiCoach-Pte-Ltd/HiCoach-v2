@@ -1,0 +1,21 @@
+<%# The sign-in for a page whose button says "Sign in to ...": a pop-up over the page, opened by any
+    link to #sign-in (Joshua, 21 Dec 2026: the button used to jump down the page to the box). It opens
+    by itself when a sign-in that failed comes back, so the reason is seen. A browser without the HTML
+    popover shows the box in the page, and the link jumps to it as before. %>
+<div id="sign-in" popover class="web-popover web-sign-in-pop" aria-label="<%= heading %>">
+  <%= render "web/shared/sign_in", heading: heading, return_to: return_to %>
+  <button type="button" class="web-link-button web-popover-close" popovertarget="sign-in" popovertargetaction="hide">Close</button>
+</div>
+<script>
+  (function () {
+    var pop = document.getElementById("sign-in");
+    if (!pop || !pop.showPopover) return;
+    document.addEventListener("click", function (event) {
+      var link = event.target.closest && event.target.closest('a[href="#sign-in"]');
+      if (!link) return;
+      event.preventDefault();
+      pop.showPopover();
+    });
+    if (<%= flash[:sign_in_error] ? "true" : "false" %>) pop.showPopover();
+  })();
+</script>
