@@ -22,15 +22,19 @@ module Lessons
     end
 
     # What the card would be charged: the price of the minutes credits don't cover and the distance
-    # charge, raised to the minimum charge (Fees.charge_cents); 0 when credits cover the whole
+    # charge, raised to the lowest card payment of the lesson's own fee; 0 when credits cover the whole
     # lesson and it has no distance charge.
     # For a booking that asks for a group class, the most a place in it can cost, as for a place in any
     # class (GroupClasses::Price); credit doesn't pay for classes.
     def card_cents
       return GroupClasses::Price.most_cents(lesson) if lesson.for_class?
 
-      Fees.charge_cents(card_lesson_cents + surcharge_cents)
+      fee.charge_cents(card_lesson_cents + surcharge_cents)
     end
+
+    # HiCoach's fee on the lesson's money: the one in force when the lesson was made (HasFee), whenever
+    # the card is held or charged.
+    def fee = lesson.fee
 
     # The distance charge the card pays, whatever credit covers (spec, "Distance surcharges": always
     # paid by card). A cancelled lesson had no trip, so it pays the charge only when the coach chose,
@@ -42,7 +46,7 @@ module Lessons
     # What a cancellation that is charged takes from the card (weather, or the student cancelling
     # late), for a lesson that isn't cancelled yet: no trip happens.
     def no_trip_card_cents
-      Fees.charge_cents(card_lesson_cents + no_trip_surcharge_cents)
+      fee.charge_cents(card_lesson_cents + no_trip_surcharge_cents)
     end
 
     # The price of the minutes credits don't cover, before any promo code.
@@ -65,7 +69,7 @@ module Lessons
       return 0 unless promo_code&.hicoach?
 
       trip = no_trip ? no_trip_surcharge_cents : surcharge_cents
-      Fees.coach_receives_cents(lesson_part_cents + trip) - Fees.coach_receives_cents(card_lesson_cents + trip)
+      fee.coach_receives_cents(lesson_part_cents + trip) - fee.coach_receives_cents(card_lesson_cents + trip)
     end
 
     # The card is held 6 days before a confirmed lesson (or at booking when closer than that); a lesson

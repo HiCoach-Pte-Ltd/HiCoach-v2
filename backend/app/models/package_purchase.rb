@@ -6,7 +6,8 @@
 #   off nothing is taken (charged_cents 0) and the coach receives nothing for it.
 # - failed: the payment didn't go through, or a newer try replaced it.
 #
-# The coach's money: the price less HiCoach's package fee (Fees.package_fee_cents), taken once.
+# The coach's money: the price less HiCoach's package fee, taken once, at the fee in force when the
+# purchase was made (HasFee). A renewal is a purchase of its own, with the fee of its own day.
 # "Paid upfront" puts all of it in the wallet when the student pays. "Paid per lesson" puts it in as
 # the credit is used (Packages::Earn):
 # paid_out_cents is what has reached the wallet, for earned_minutes of the credit, expired_minutes
@@ -18,6 +19,8 @@
 # both in the same way, and its dispute keeps how much, so it can go back (Packages::Chargeback).
 class PackagePurchase < ApplicationRecord
   STATUSES = %w[starting paid failed].freeze
+
+  include HasFee
 
   belongs_to :package
   belongs_to :package_link, optional: true
@@ -47,7 +50,7 @@ class PackagePurchase < ApplicationRecord
   def minutes = hours * 60
 
   # What the coach receives for it in all.
-  def coach_cents = Fees.package_coach_receives_cents(charged_cents, hours)
+  def coach_cents = fee.package_coach_receives_cents(charged_cents, hours)
 
   # One hour of its credit, to the coach: rounded down to the cent (spec, "Rounding a credit's value").
   def hour_cents = coach_cents / hours

@@ -14,7 +14,7 @@ module Coach
       # One of HiCoach's codes takes nothing off what the coach gets (rule 8).
       code = lesson.promo_code unless lesson.promo_code&.hicoach?
       card = ::PromoCodes::Price.after_cents(code, Lesson.price_cents_for(lesson.rate_cents, card_minutes))
-      credit + after_fee(card + lesson.surcharge_cents)
+      credit + lesson.fee.coach_receives_cents(card + lesson.surcharge_cents)
     end
 
     private
@@ -25,10 +25,8 @@ module Coach
       return batch.package_purchase.hour_cents if batch.package_purchase
 
       from = batch.lesson || lesson
-      after_fee(from.price_cents) * 60 / from.duration_minutes
+      from.fee.coach_receives_cents(from.price_cents) * 60 / from.duration_minutes
     end
-
-    def after_fee(cents) = Fees.coach_receives_cents(cents)
 
     def credit_uses
       @credit_uses ||= CreditUse.where(lesson_id: @ids).includes(credit_batch: [ :package_purchase, :lesson ]).group_by(&:lesson_id)

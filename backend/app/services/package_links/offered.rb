@@ -92,7 +92,8 @@ module PackageLinks
     def packages
       @packages ||= if Identity::Access.bookable?(@coach) && Requests::Book.open?(@coach)
         sports = Requests::Book.coach_sports(@coach).map(&:sport_id)
-        @coach.packages.where(status: "active", sport_id: sports).includes(:sport).sort_by { [ _1.sport.name, _1.hours, _1.price_cents ] }
+        @coach.packages.where(status: "active", sport_id: sports).includes(:sport).select(&:on_sale?)
+              .sort_by { [ _1.sport.name, _1.hours, _1.price_cents ] }
       else
         []
       end

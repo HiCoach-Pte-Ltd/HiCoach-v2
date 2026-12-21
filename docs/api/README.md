@@ -119,7 +119,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `parent_limit` | "Add another parent": the child already has 4 parents |
 | 409 | `parent_remove` | "Your children": removing a parent the login didn't add |
 | 422 | `invalid_number` | Setting the WhatsApp number: not 8 digits, and not a `+` with a country code and 8 to 15 digits in all |
-| 422 | `invalid_rate` | Setting a rate: not whole cents from 104 (S$1.04, the minimum charge) to 100000 (S$1,000) |
+| 422 | `invalid_rate` | Setting a rate: not whole cents from the lowest card payment to 100000 (S$1,000). The lowest card payment follows HiCoach's fee, which staff can change (spec, "Changing the fee"): it is 104 (S$1.04) with the fee HiCoach started with, and every figure in this file that comes from the fee (S$1.04, 571, "3.6% + S$1") is an example at that fee. The app checks only that a rate is over 0 and at most S$1,000, and shows the server's sentence for the rest |
 | 422 | `package_sport` | A package: `sport_id` isn't one of the coach's sports (needed only when the coach teaches more than one) |
 | 422 | `package_hours` | A package: `hours` isn't a whole number from 2 to 100 |
 | 422 | `package_price` | A package: `price_cents` isn't whole cents from the package's own fee (571, S$5.71, for 10 hours: the lowest price the fee of 3.6% + S$0.50 + S$0.50 an hour doesn't pass) to 100000 (S$1,000) for each of its hours. The message says the range |

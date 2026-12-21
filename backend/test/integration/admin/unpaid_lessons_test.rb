@@ -91,6 +91,34 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_equal 1, CoachEarning.where(lesson: owed.lesson).count
   end
 
+  test "after HiCoach's fee changes, a lesson booked before it shows the coach's pay at its own fee, beside a package's used credit" do
+    travel_to t("2026-12-12 08:45")
+    lesson_owed = owed_lesson
+    sarah = users(:sarah_koh)
+    package = Package.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    purchase = PackagePurchase.create!(package: package, coach_profile: coach_profiles(:daniel), sport: sports(:tennis), payer: sarah,
+                                       hours: 10, price_cents: 95_500, expiry_weeks: 52, payout: "upfront", status: "paid",
+                                       charged_cents: 95_500, paid_at: Time.current)
+    # The credit Sarah had used when her bank took the package's payment back (Packages::Chargeback).
+    credit_owed = UnpaidCharge.create!(package_purchase: purchase, payer: sarah, amount_cents: 36_604, reason: UnpaidCharge::PACKAGE_DISPUTED)
+    Fee.create!(percent_hundredths: 500, flat_cents: 200, package_flat_cents: 100, package_hour_cents: 75, starts_at: t("2027-01-05 00:00"))
+    travel_to t("2027-01-06 09:00")
+    assert_equal [ Fees.first, Fees.first, 7400 ], [ lesson_owed.fee, credit_owed.fee, Fees.now.coach_receives_cents(8000) ]
+
+    sign_in_approver
+    body = page
+    [ "Unpaid (2)", "Credit used from 10 hours of tennis", "S$366.04", "package disputed",
+      "confirm('Mark Sarah Koh\\'s S\\$366.04 as paid to HiCoach? Daniel Reyes was paid already.')",
+      "confirm('Mark #{lisa.name}\\'s S\\$80 as paid to HiCoach? Daniel Reyes is paid S\\$76.12 as usual.')",
+      "Pay Daniel Reyes S\\$76.12 from HiCoach for this lesson?" ].each { assert_includes body, _1 }
+    assert_not_includes body, "S\\$74", "what S$80 brings at the fee in force now"
+
+    post cover_admin_unpaid_lesson_path(lesson_owed)
+    assert_includes back_on_the_page, "HiCoach has paid Daniel Reyes S$76.12 for the lesson."
+    post cover_admin_unpaid_lesson_path(credit_owed)
+    assert_includes back_on_the_page, Payments::Unpaid::COACH_KEPT
+  end
+
   test "an approver marks a lesson as paid to the coach in person" do
     owed = owed_lesson
     sign_in_approver

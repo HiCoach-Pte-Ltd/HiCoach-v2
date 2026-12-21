@@ -25,6 +25,8 @@ on:
       # Coach::BookingPage::RESERVED is checked against these (test/services/coach/booking_page_reserved_test.rb).
       - "website/public/*.html"
       - "mobile/lib/app/web_links.dart"
+      # No fee figure may be typed into the app (test/services/fees/typed_figures_test.rb).
+      - "mobile/lib/**"
   push:
     branches: [main]
     paths:
@@ -34,6 +36,8 @@ on:
       # Coach::BookingPage::RESERVED is checked against these (test/services/coach/booking_page_reserved_test.rb).
       - "website/public/*.html"
       - "mobile/lib/app/web_links.dart"
+      # No fee figure may be typed into the app (test/services/fees/typed_figures_test.rb).
+      - "mobile/lib/**"
 
 # Least privilege: the jobs only need to read the code.
 permissions:

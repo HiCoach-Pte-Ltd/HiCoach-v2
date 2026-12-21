@@ -443,11 +443,11 @@ module SampleWorld
     def create_money
       CoachEarning.create!(coach_profile: @coach, amount_cents: 160_000, source: "package_upfront", earned_at: at("2026-11-28 10:00"))
       @charged.each do |lesson|
-        CoachEarning.create!(coach_profile: @coach, lesson: lesson, amount_cents: Fees.coach_receives_cents(lesson.price_cents),
+        CoachEarning.create!(coach_profile: @coach, lesson: lesson, amount_cents: lesson.fee.coach_receives_cents(lesson.price_cents),
                              source: "lesson_charge", earned_at: lesson.ends_at)
       end
       cancellation = @james_wong_cancelled.cancellation
-      CoachEarning.create!(coach_profile: @coach, lesson: @james_wong_cancelled, amount_cents: Fees.coach_receives_cents(@james_wong_cancelled.price_cents),
+      CoachEarning.create!(coach_profile: @coach, lesson: @james_wong_cancelled, amount_cents: @james_wong_cancelled.fee.coach_receives_cents(@james_wong_cancelled.price_cents),
                            source: "cancellation_charge", earned_at: cancellation.cancelled_at)
       Withdrawal.create!(coach_profile: @coach, amount_cents: 503_456, requested_at: at("2026-12-05 21:00"),
                          paid_on: on("2026-12-06"), status: "paid")

@@ -11,6 +11,11 @@ class RecurringSeries < ApplicationRecord
   belongs_to :coach_profile
   belongs_to :sport
   belongs_to :learner
+
+  # A weekly lesson has no fee of its own: each lesson or class it makes takes the fee in force when it is
+  # made (HasFee). What it would cost before the coach answers is said at the fee in force now.
+  def fee = Fees.now
+
   # A series sent as a link for a "New student" has no payer until someone claims it, and stays without
   # one if it closes unclaimed.
   belongs_to :payer, class_name: "User", optional: true

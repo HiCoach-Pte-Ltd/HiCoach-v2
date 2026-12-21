@@ -2,6 +2,7 @@ class Lesson < ApplicationRecord
   include CancellationWindow
   include WritesToCalendar
   include AsksForClass
+  include HasFee
 
   # class_made: the booking asked for a group class, and the coach accepted it (AsksForClass).
   STATUSES = %w[waiting_for_coach waiting_for_student confirmed completed cancelled declined class_made].freeze

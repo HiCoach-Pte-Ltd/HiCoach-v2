@@ -140,7 +140,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         give_phone(lisa)
         daniel_headers = auth(:daniel)
         lesson = book_and_charge(fake, daniel_headers)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         money = Copy.money(receives_cents)
         push.sent.clear
         ActionMailer::Base.deliveries.clear
@@ -256,7 +256,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       daniel_headers = auth(:daniel)
       lesson = book_and_charge(fake, daniel_headers)
-      receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+      receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
       refused = "There is nothing to withdraw yet."
 
       # Everything a refused withdrawal must leave alone: Daniel's withdrawals, his wallet, and the list staff see.
@@ -336,7 +336,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         give_phone(daniel.user)
         daniel_headers = auth(:daniel)
         lesson = book_and_charge(fake, daniel_headers)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         money = Copy.money(receives_cents)
         id = travel_to(t("2026-12-18 10:30")) do
           withdraw(daniel_headers)
@@ -437,7 +437,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
       with_payments do |fake|
         daniel_headers = auth(:daniel)
         lesson = book_and_charge(fake, daniel_headers)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         money = Copy.money(receives_cents)
 
         travel_to(t(at)) do
@@ -466,7 +466,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       daniel_headers = auth(:daniel)
       lesson = book_and_charge(fake, daniel_headers)
-      money = Copy.money(Fees.coach_receives_cents(lesson.price_cents))
+      money = Copy.money(lesson.fee.coach_receives_cents(lesson.price_cents))
       id = travel_to(t("2026-12-18 10:30")) do
         withdraw(daniel_headers)
         assert_response :created

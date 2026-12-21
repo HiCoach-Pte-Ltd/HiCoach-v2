@@ -79,7 +79,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
   Future<void> _check(CoachSport sport) async {
     final cents = parseRateCents(_rate.text);
     if (cents == null) {
-      setState(() => _rateError = 'Type a rate from S\$1.04 to S\$1,000.');
+      setState(() => _rateError = 'Type a rate up to S\$1,000.');
       return;
     }
     if (cents == sport.hourlyRateCents) {

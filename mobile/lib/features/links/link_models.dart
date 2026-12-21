@@ -140,9 +140,9 @@ class ConfirmOffer {
   }
 }
 
-/// The lowest and highest hourly rate, in cents: S$1.04 (the minimum
-/// charge) to S$1,000, as the API allows.
-const minRateCents = 104;
+/// The highest hourly rate, in cents: S$1,000. The lowest follows HiCoach's
+/// fee, which can change, so only the API knows it: a rate under it is sent
+/// and the API's own sentence says what the lowest is.
 const maxRateCents = 100000;
 
 /// A rate as the rate box shows it: 8000 is "80", 9250 is "92.50".
@@ -151,12 +151,10 @@ String rateBoxText(int cents) => cents % 100 == 0
     : '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
 
 /// What the coach typed in the rate box, in cents ("80", "92.5", "S$1,000"),
-/// or null when it isn't a rate from S$1.04 to S$1,000.
+/// or null when it isn't an amount above zero, up to S$1,000.
 int? parseRateCents(String text) {
   final cents = parsePriceCents(text);
-  return cents != null && cents >= minRateCents && cents <= maxRateCents
-      ? cents
-      : null;
+  return cents != null && cents > 0 && cents <= maxRateCents ? cents : null;
 }
 
 /// An amount the coach typed, in cents, or null when it isn't one. What it

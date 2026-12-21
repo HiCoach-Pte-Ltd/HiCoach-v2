@@ -267,7 +267,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     setState(
       () => _rateError = valid
           ? null
-          : r'Type a rate from S$1.04 to S$1,000 an hour, such as 80.',
+          : r'Type a rate up to S$1,000 an hour, such as 80.',
     );
     if (valid) {
       _rateTimer = Timer(const Duration(milliseconds: 400), _runCheck);

@@ -33,7 +33,7 @@ const classId = '0d6f8a44-1c2b-4e7a-9a53-6b1f2c3d4e5f';
 
 const classesPath = '/api/v1/coach/group_classes';
 
-const rateHint = r'Type a rate from S$1.04 to S$1,000 an hour, such as 60.';
+const rateHint = r'Type a rate up to S$1,000 an hour, such as 60.';
 
 Map<String, dynamic> classExample({String? status}) {
   final j = deepCopy(readExample('coach_group_class')) as Map<String, dynamic>;

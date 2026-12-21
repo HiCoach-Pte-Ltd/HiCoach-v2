@@ -1,6 +1,7 @@
 # Email from HiCoach (spec, "Notifications", 9 Dec 2026). Email is used for password changes, for the
-# few reminders a student loses a lesson without (Emails::Urgent) and for a coach's price rises
-# (Emails::PriceChange); nothing else is emailed.
+# few reminders a student loses a lesson without (Emails::Urgent), for a coach's price rises
+# (Emails::PriceChange) and for a change to HiCoach's fee, to every coach (Fees::Told; spec, "Changing the
+# fee"); nothing else is emailed.
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.

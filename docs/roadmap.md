@@ -35,7 +35,7 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 10: chat | Built for coaches and on hicoach.app. The student's chat for the app (A8): the server built and tried on the test site 12 Dec through the API as Lisa and Daniel (the list, the unread number, sending, Daniel's answer, Seen, report and block refusals, block and unblock); the screens built 12 Dec and tried on the test site 12 Dec in the published app as Lisa, with Daniel answering through the coach API: the unread number on the Messages tab and on Daniel's row; opening the chat; sending; Daniel's answer arriving without a reload, with "Seen"; "Report or block" opening; blocking and unblocking; the number gone after reading; and "Message" on Home's coach card opening the chat. Not tried there: sending a report, a lesson card's buttons, "Earlier messages", the state with no WhatsApp number, the 20-second fallback, tapping the WhatsApp line, and moving through the screen with a keyboard | Nothing |
 | Slice 11: find a coach | Pieces 1 to 13 of 14 built. Piece 12 (22 Dec): a coach's own codes through the coach API, `/api/v1/coach/promo_codes`, and the coach app's Promo codes screen. Piece 13 (22 Dec): a coach's own code and HiCoach's own code on a lesson booked at hicoach.app, with HiCoach's part of the price paid into the coach's wallet. Piece 11 (22 Dec): promo codes' records, the rule that says whether a typed code can be used, and HiCoach's own codes in the admin panel; Piece 14, the app's part (22 Dec): the code field on the student app's booking screen, tried on the build machine in a browser at 390 wide. What is left of piece 14: codes on packages (Joshua's 18 answers of 21 Dec are in the spec; it waits on the lowest-price question) | The plan is `docs/superpowers/plans/2026-12-14-slice-11-find-a-coach.md` (#397). Pieces 1 to 8 are merged (#398 to #419) and each was tried on the test site: piece 1, who is listed and in what order (#398); piece 2, the Find a coach page at hicoach.app/explore (#399); piece 3a, the coach's video, badge and tags on the booking page and in the booking API (#401); piece 3b, the same on the app's booking screen (#402); piece 4, writing a review on hicoach.app and the coach's notice (#403); piece 5a, the rating and reviews on hicoach.app's cards, booking page and reviews page, the coach's report and the server's hiding (#404); piece 5b, the admin panel's reported reviews and every review on the coach's admin page (#405; the admin panel itself not driven, as its sign-in is Google only); piece 6a, rating a coach and reading their reviews in the app (#406); piece 6b, the coach's Reviews screen with Report and the new-review switch (#407); piece 7, favourites on the server and hicoach.app (#408); piece 8, the app's Find a coach screen with its favourites, Home's "Find a coach" for someone with no coach and the booking screen's heart (#419; tried as Lisa in the browser build, the Home card for someone with no coach only by tests). piece 9, group classes in Find a coach on hicoach.app and in the app, merged 20 Dec (#465; tests only, not tried on the test site); piece 10's second half, what the coach is told while hidden for points and under "Where your trips start", merged 20 Dec (#466, tests only); banners, its first half, merged 20 Dec (#467, tests only). Piece 11, promo codes' records and HiCoach's codes in the admin panel (`PromoCode`, `PromoCodeUse`, `PromoCodes`, `PromoCodes::Find`, `/admin/promo_codes`), built 22 Dec: tests, and the page clicked through on the build machine at 1280 and 390 wide with Google's sign-in stood in for (a code refused, saved and stopped); not tried on the test site, whose admin panel signs in with Google only. Piece 12's server part, a coach's own codes through the coach API, built 22 Dec: tests only. Piece 13's first part, a coach's own code typed on the booking page of hicoach.app, built 22 Dec (`PromoCodes::Uses`, `Requests::Book`, `Lessons::Payment`): tests, and the booking page clicked through on the build machine; not tried on the test site or in Airwallex's test system, which need a deploy. Piece 12's screen in the coach app, built 22 Dec (#536): tests, and run in Chrome on the build machine at 390 wide against a local backend; not on a real phone. Piece 13's second part, HiCoach's own code on a lesson, built 22 Dec (`PromoCodes::HicoachPays`, `Lessons::Payment#hicoach_pays_cents`, a `promo_code` row in the coach's wallet, "Paid to coaches" in `/admin/promo_codes`): tests, and the admin page read on the build machine; not tried on the test site or in Airwallex's test system, which need a deploy, and that try must happen before go-live. Not built: piece 14 (packages and the app's code field) |
 | Slice 12: coach insights | Built | One question for Joshua (student no-shows) |
-| Slice 13: admin panel | Mostly built | Changing the fee (Joshua, 21 Dec; it waits on five answers, "Questions for Joshua"). HiCoach's promo codes with each code's uses and what HiCoach has paid coaches for it (22 Dec), banners (20 Dec), removing a coach (16 Dec) and the oldest app version allowed ("App versions", 22 Dec) are built |
+| Slice 13: admin panel | Mostly built | Changing the fee is built (22 Dec; the five answers it waited on were built as recommended and can still be changed, "Questions for Joshua"). HiCoach's promo codes with each code's uses and what HiCoach has paid coaches for it (22 Dec), banners (20 Dec), removing a coach (16 Dec) and the oldest app version allowed ("App versions", 22 Dec) are built |
 | Slice 14: group classes | Built | Monthly subscriptions were taken out on 16 Dec; their tables stay until Joshua says |
 | Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. No holds or charges for a switched-off account is built too (12 Dec): switching off cancels what the account has booked, free, and its card is never held or charged while it is off. Staff who approve payouts can have HiCoach pay the coach meanwhile for what was taught and not charged (12 Dec). Tried on a made-up v1 and made-up people only. The rehearsal copy of v1 is agreed (Joshua, 12 Dec): `docs/migration/rehearsal-copy-plan.md`. Its Google Cloud set-up was run by Joshua on 12 Dec and finished; the AWS steps and loading a copy have not been run (`docs/migration/rehearsal-aws-steps.md`, `docs/deploy/rehearsal.md`). Replacing every email address and phone number on the rehearsal site is built (12 Dec): the import does it in the same step that writes the rows, and refuses anywhere else. Tried on made-up people only, not run on Google Cloud. Piece 3 is built (21 Dec): coaches become coach profiles with Tennis at their rate, their weekly hours in Singapore time, their gap between lessons as travel time and their blocked dates as holidays; tried on a made-up v1 only. Piece 4 is built (21 Dec): students become learners with their WhatsApp number, and each coach's Students list has everyone they met in v1. Piece 5 is built (21 Dec): credit balances to the minute and packages on sale. Piece 6 is built (21 Dec): weekly lessons, with the ones a person must check set aside. Piece 7 is built (21 Dec): upcoming lessons, with the credit check. Piece 8 is built (21 Dec): past lessons, cancellations and penalty points. Piece 9 is built (21 Dec): chat text between one coach and one student. Piece 12 is built (21 Dec): the command that books the moved weekly lessons 4 weeks ahead, telling nobody | The live counts (the findings' section 8; they come from the rehearsal copy), Joshua's answers to 9.16 to 9.19 of its section 9 once the counts are in, closed accounts (with closing an account) and pieces 10 and 11 of the import (files, which need v1's storage; cards, which need Airwallex's returned list), the rehearsal on a real copy and the cutover night (piece 13's command `bin/rails v1:check` and the night's written order, `docs/deploy/cutover.md`, are built, 21 Dec; neither has run on a real copy). For the rehearsal copy: the limited AWS login is made and its two values are stored, and a second copy of v1 was loaded on 17 Dec with the key made inactive again (`docs/deploy/joshua-steps.md`, step 0), the import is run with `bash rehearsal.sh import` (built 21 Dec, not run for real; `docs/deploy/rehearsal.md`, "Running the import"), and one piece is not built (new code on the rehearsal site from GitHub) |
 
@@ -766,9 +766,10 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - Promo codes, an amount off: a coach can type from S$1 to S$1,000 (built that way, 22 Dec). Reply "yes" to keep
   it, or give the smallest and largest amount.
 - Changing the fee in the admin panel (your decision of 21 Dec: the staff who approve payouts can change it, a
-  new fee applies only to lessons and packages booked after the change, every change is logged). It is not
-  built yet, because five things about the money are not said. Each has a recommendation; reply "yes to all",
-  or the number and what you want.
+  new fee applies only to lessons and packages booked after the change, every change is logged). It was built
+  on 22 Dec 2026 with the five recommendations below, each as written. Each can still be changed; reply "yes
+  to all", or the number and what you want. The rest of what was built is in `docs/requirements.md`,
+  "Changing the fee, built 22 Dec 2026".
   1. Which numbers can change? Today there are four: 3.6%, S$1 for each payment, and for a package S$0.50 plus
      S$0.50 an hour. Recommended: all four, each in its own box.
   2. A weekly lesson booked before the change makes a new lesson every week. Do those later lessons keep the
@@ -782,6 +783,46 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   5. Are coaches told before a fee change, and how long before? The coach terms may promise notice.
      Recommended: the change is entered with a start day at least 14 days ahead, and every coach gets a notice
      in the app and an email on the day it is entered.
+- Changing the fee, what the five answers left open (built 22 Dec 2026 in the cautious way; each is a money
+  question, so reply with the number and what you want, or "yes to all"):
+  1. Weekly lessons are put on the calendar 4 weeks ahead, so the weeks already there when a change starts
+     keep the old fee. A weekly lesson's first lesson at the new fee is about 4 weeks after the start day.
+     The other choice: every lesson that takes place from the start day on takes the new fee, also one
+     already on the calendar. Built: the fee of the day the lesson was put on the calendar.
+  2. A lesson a student asked for before the change and the coach accepted after it keeps the old fee, and
+     so does a package a student started to pay for just before midnight. The other choice: the fee of the
+     moment the coach accepts, or the moment the money arrives.
+  3. A group class has one fee for every place: the fee of the day the class was made. A student who joins
+     after the change pays at the old fee. The other choice: each place takes the fee of the day it was taken.
+  4. A package priced under the new fee's lowest price can't be bought, sent as a link or renewed until its
+     coach sets a new price, and the coach reads why. HiCoach doesn't change the price and doesn't tell the
+     coach in a notice of its own. The other choices: raise the price for the coach, or send that coach a
+     notice on the start day.
+  5. The lines under a price a coach types ("you receive ...") use the fee in force today, also in the 14
+     days before a change. The other choice: show both fees while a change is coming.
+  6. The limits: a percentage from 0% to 20%, each amount from S$0 to S$10. All zero is allowed. Give other
+     limits if you want them.
+  7. A change can be cancelled until one hour before it starts, by the staff who approve payouts, and every
+     coach is told. After it starts, the way back is a new change 14 days ahead. The other choice: let staff
+     put the old fee back at once.
+  8. Who is told: every coach account that isn't switched off, listed or not. The email also goes to a coach
+     who stopped reminder emails and has no stop link. A coach who joins after a change was entered is not
+     told of it. The other choices: no email to coaches who stopped emails; tell a new coach when they join.
+  9. The coach terms and the website. The terms (`website/public/terms.html`) say "less HiCoach's fee" and
+     give no figure and no notice period. The website's menu on every page says "3.6% + $1 per payment", and
+     its questions section states the fee. Neither was changed: legal text and the website's words are yours.
+     Before the first change, decide whether the terms should promise the 14 days, and change the website's
+     figures by hand on the start day.
+  10. A weekly lesson a student asked for before the change and the coach accepted after it: every lesson it
+     makes takes the new fee, the first weeks too, because a weekly request has no lessons until the coach
+     accepts. One lesson asked for before the change keeps the old fee (question 2), so the two differ. The
+     other choice: the fee of the day the weekly lesson was asked for.
+  11. Credit with no purchase and no earlier lesson behind it (for example credit moved over from v1) has no
+     fee of its own. On the coach's earnings dashboard an hour of it is valued at the fee of the lesson it is
+     used on. No money moves by this: only package credit pays the coach when it is used. The other choice:
+     value it at the fee HiCoach started with.
+  These eleven, and the smaller money choices beside them, are in `docs/decisions-to-check.md` under
+  "Changing the fee" (M70 to M83).
 - Promo codes on packages: a coach's code can take a package under the lowest price a package is allowed to
   have. Example: 90% off a S$50 10-hour package leaves S$5, and the package fee (3.6% + S$0.50 + S$0.50 an hour)
   is S$5.68, so the coach would owe S$0.68. Recommended: a code can't take a package under its lowest allowed
@@ -819,6 +860,17 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Decisions made for Joshua
 
+- Money decisions to check before launch: changing the fee (22 Dec 2026). The admin panel's "Fee" page was
+  built with the five recommendations as written and 19 more choices, each in `docs/requirements.md`,
+  "Changing the fee, built 22 Dec 2026". Eleven of them move money or decide who is told, and are asked one by one
+  under "Questions for Joshua" above: weekly lessons already on the calendar keep the old fee; a request
+  accepted after the change keeps the old fee; a group class has one fee for every place; a package under
+  its new lowest price can't be sold until the coach sets a price; the lines under a price use today's fee;
+  the limits of 0% to 20% and S$0 to S$10; cancelling until an hour before the start; who is told and that
+  the email has no stop link; the terms and the website; a weekly lesson asked for before and accepted after
+  takes the new fee; credit with nothing behind it is valued at the fee of the lesson it is used on. Nothing
+  that existed before this was built moved by a cent: every lesson, class and purchase has the fee HiCoach
+  started with. The same decisions are in `docs/decisions-to-check.md`, M41 and M70 to M83.
 - Money decisions to check before launch (22 Dec 2026), from a coach closing their own account. Your words
   decide who can close and what closing does; these fill what they left open, each on the side that moves no
   money, and each is in `docs/requirements.md`, "A coach who leaves", points 1 to 16, with its question above:
@@ -1447,6 +1499,12 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 
 ### Not tried for real yet
 
+- Changing the fee (22 Dec 2026) has run in tests, and its admin page was clicked through on Claude's machine
+  at computer and phone width. Not tried: the page on the test site; the email reaching an inbox (Claude's
+  machine sends no email); the notice on an iPhone and an Android phone; a change that really starts at
+  midnight with bookings made on both sides of it; a payment under a new fee in Airwallex's test system; and
+  the database update on the test site (it ran on a copy of Claude's sample database, where all 77 lessons
+  got the fee HiCoach started with).
 - A coach closing their own account (22 Dec 2026) was clicked through in the browser build on the build
   machine, 390 wide, against a local server with sample data: the Settings row, the screen with things
   outstanding, a wrong word refused, closing, the sign-in screen's notice, signing in again refused, the

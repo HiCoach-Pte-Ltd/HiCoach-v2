@@ -1,0 +1,84 @@
+<% content_for :title, "Fee" %>
+<h1 class="admin-title">Fee</h1>
+<p class="admin-hint">What HiCoach takes from a coach's payout. A change reaches only lessons, classes and packages
+  booked from its start day on. What was booked before keeps the fee it was booked at, however late it is paid,
+  moved, cancelled or refunded.</p>
+
+<section class="admin-card" aria-labelledby="fee-now">
+  <h2 class="admin-subtitle" id="fee-now">In force now</h2>
+  <dl class="admin-facts">
+    <dt>From each payment</dt><dd><%= @now.rule %></dd>
+    <dt>From a package</dt><dd><%= @now.package_rule %></dd>
+    <dt>Lowest card payment</dt><dd><%= Copy.money(@now.minimum_charge_cents) %> (also the lowest rate a coach can set)</dd>
+    <dt>Since</dt><dd><%= @now.first? ? "HiCoach's start" : sg_day(@now.starts_at) %></dd>
+  </dl>
+</section>
+
+<% if @coming %>
+  <section class="admin-card" aria-labelledby="fee-coming">
+    <h2 class="admin-subtitle" id="fee-coming">Coming on <%= sg_day(@coming.starts_at) %></h2>
+    <dl class="admin-facts">
+      <dt>From each payment</dt><dd><%= @coming.rule %></dd>
+      <dt>From a package</dt><dd><%= @coming.package_rule %></dd>
+      <dt>Lowest card payment</dt><dd><%= Copy.money(@coming.minimum_charge_cents) %></dd>
+      <dt>Entered</dt><dd><%= entered(@coming) %></dd>
+      <dt>Coaches told in the app</dt><dd><%= @told %></dd>
+    </dl>
+    <% if @approver %>
+      <%= button_to "Cancel this change", admin_fee_path(@coming), method: :delete, class: "admin-button admin-button-secondary",
+                    form: { onsubmit: "return confirm('Cancel the change for #{j sg_day(@coming.starts_at)}? Every coach is told it is off.')" } %>
+    <% else %>
+      <p class="admin-hint">Only the staff who approve payouts can cancel it.</p>
+    <% end %>
+  </section>
+<% elsif @approver %>
+  <section class="admin-card" aria-labelledby="fee-change">
+    <h2 class="admin-subtitle" id="fee-change">Change the fee</h2>
+    <p class="admin-hint">The boxes hold the fee in force. Change the ones that change. Nothing is saved until you
+      have read the next page and confirmed it.</p>
+    <%= form_with url: new_admin_fee_path, method: :get, class: "admin-inline-form" do %>
+      <label class="admin-field">
+        <span class="admin-label">Percentage of each payment (0 to <%= Fees::Change::MOST_PERCENT_HUNDREDTHS / 100 %>)</span>
+        <input type="text" name="percent" required inputmode="decimal" autocomplete="off" value="<%= @boxes[:percent] %>">
+      </label>
+      <label class="admin-field">
+        <span class="admin-label">Amount for each payment, in S$ (0 to <%= Fees::Change::MOST_AMOUNT_CENTS / 100 %>)</span>
+        <input type="text" name="flat" required inputmode="decimal" autocomplete="off" value="<%= @boxes[:flat] %>">
+      </label>
+      <label class="admin-field">
+        <span class="admin-label">Amount for a package, in S$ (0 to <%= Fees::Change::MOST_AMOUNT_CENTS / 100 %>)</span>
+        <input type="text" name="package_flat" required inputmode="decimal" autocomplete="off" value="<%= @boxes[:package_flat] %>">
+      </label>
+      <label class="admin-field">
+        <span class="admin-label">Amount for each hour of a package, in S$ (0 to <%= Fees::Change::MOST_AMOUNT_CENTS / 100 %>)</span>
+        <input type="text" name="package_hour" required inputmode="decimal" autocomplete="off" value="<%= @boxes[:package_hour] %>">
+      </label>
+      <label class="admin-field">
+        <span class="admin-label">Start day (<%= @earliest.strftime("%a %-d %b %Y") %> or later)</span>
+        <input type="date" name="starts_on" required min="<%= @earliest.iso8601 %>" value="<%= @boxes[:starts_on] %>">
+      </label>
+      <button type="submit" class="admin-button">Check the change</button>
+    <% end %>
+  </section>
+<% else %>
+  <p class="admin-hint">Only the staff who approve payouts can change the fee.</p>
+<% end %>
+
+<h2 class="admin-subtitle">Every change</h2>
+<div class="admin-table-scroll" role="region" tabindex="0" aria-label="Every change to the fee">
+<table class="admin-table">
+  <thead><tr><th>Start day</th><th>From each payment</th><th>From a package</th><th>The fee before it</th><th>Entered</th><th>State</th></tr></thead>
+  <tbody>
+    <% @fees.each do |fee| %>
+      <tr>
+        <td><%= fee.first? ? "HiCoach's start" : sg_day(fee.starts_at) %></td>
+        <td><%= fee.rule %></td>
+        <td><%= fee.package_rule %></td>
+        <td><% if (was = before(fee)) %><div><%= was.rule %></div><div><%= was.package_rule %></div><% else %>None<% end %></td>
+        <td><%= entered(fee) %></td>
+        <td><%= state(fee) %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>

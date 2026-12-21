@@ -102,7 +102,7 @@ module Disagreements
       credit = [ back - from_card, @payment.credit_minutes ].min
       return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if back.zero? || (owing && already_used.positive?)
       if owing
-        covered = owing.covered? ? Fees.coach_receives_cents(owing.amount_cents) : 0
+        covered = owing.covered? ? owing.fee.coach_receives_cents(owing.amount_cents) : 0
         return Amounts.new(card_cents: 0, owed_cents: owing.amount_cents, credit_minutes: credit, coach_cents: covered)
       end
 

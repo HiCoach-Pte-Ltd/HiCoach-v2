@@ -133,8 +133,8 @@ class DisagreementStoryTest < ActionDispatch::IntegrationTest
         daniel_headers = auth(:daniel)
         lisa_headers = auth(:lisa)
         lesson = book_and_charge(fake, daniel_headers)
-        charge_cents = Fees.charge_cents(lesson.price_cents)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        charge_cents = lesson.fee.charge_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         half_cents = Lesson.price_cents_for(lesson.rate_cents, 30)
         hold = fake.captured.sole.first
         push.sent.clear
@@ -270,8 +270,8 @@ class DisagreementStoryTest < ActionDispatch::IntegrationTest
         daniel_headers = auth(:daniel)
         lisa_headers = auth(:lisa)
         lesson = book_and_charge(fake, daniel_headers)
-        charge_cents = Fees.charge_cents(lesson.price_cents)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        charge_cents = lesson.fee.charge_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         push.sent.clear
         ActionMailer::Base.deliveries.clear
 
@@ -338,8 +338,8 @@ class DisagreementStoryTest < ActionDispatch::IntegrationTest
         daniel_headers = auth(:daniel)
         lisa_headers = auth(:lisa)
         lesson = book_and_accept(daniel_headers)
-        charge_cents = Fees.charge_cents(lesson.price_cents)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        charge_cents = lesson.fee.charge_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         ActionMailer::Base.deliveries.clear
 
         # 1. Wed 16 Dec, 9:15: Lisa says Daniel didn't show up. Daniel has until midnight and says nothing.
