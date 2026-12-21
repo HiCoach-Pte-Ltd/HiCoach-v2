@@ -309,9 +309,7 @@
       <%= render "policy", page: @page %>
     <% end %>
     <% if state == :signed_out %>
-      <div id="sign-in" class="web-book-sign-in">
-        <%= render "web/shared/sign_in", heading: @page.sign_in_label, return_to: @page.path %>
-      </div>
+      <%= render "web/shared/sign_in_pop", heading: @page.sign_in_label, return_to: @page.path %>
     <% end %>
     <% if !@custom && @page.any_free? %>
       <%= render "starts_script" %>
