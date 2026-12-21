@@ -297,3 +297,26 @@ CREATE TABLE cancellation_requests (
   created_at timestamp(6) NOT NULL,
   updated_at timestamp(6) NOT NULL
 );
+
+CREATE TABLE cancellation_reasons (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name varchar NOT NULL,
+  description text,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  due_to_weather boolean DEFAULT false,
+  reason_type varchar DEFAULT ''
+);
+
+CREATE TABLE demerits (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  reason varchar NOT NULL,
+  points integer NOT NULL DEFAULT 0,
+  owner_type varchar NOT NULL,
+  owner_id uuid NOT NULL,
+  resourceable_type varchar NOT NULL,
+  resourceable_id uuid NOT NULL,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);

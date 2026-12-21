@@ -51,6 +51,15 @@ module Import
       # A week starting this close to its usual start, on the same day, is the usual week (findings, section 4, step 2e).
       SAME_TIME = 30.minutes
 
+      # The first usual start after the time v1 booked the week (v1 books each week 32 to 56 hours ahead). PastLessons uses it too.
+      def self.usual_after(series, booked_at)
+        day = booked_at.in_time_zone.to_date
+        usual = (day + ((series.weekday - day.cwday) % 7)).in_time_zone + series.start_minute.minutes
+        usual > booked_at ? usual : usual + 7.days
+      end
+
+      def self.same_week_time?(starts_at, usual) = starts_at.in_time_zone.to_date == usual.to_date && (starts_at - usual).abs <= SAME_TIME
+
       def call(report)
         @now = Time.current
         @tennis = Sport.where("lower(name) = 'tennis'").pick(:id)
@@ -176,14 +185,9 @@ module Import
         end
       end
 
-      # The first usual start after the time v1 booked the week (v1 books each week 32 to 56 hours ahead).
-      def usual_after(series, booked_at)
-        day = booked_at.in_time_zone.to_date
-        usual = (day + ((series.weekday - day.cwday) % 7)).in_time_zone + series.start_minute.minutes
-        usual > booked_at ? usual : usual + 7.days
-      end
+      def usual_after(series, booked_at) = self.class.usual_after(series, booked_at)
 
-      def same_week_time?(starts_at, usual) = starts_at.in_time_zone.to_date == usual.to_date && (starts_at - usual).abs <= SAME_TIME
+      def same_week_time?(starts_at, usual) = self.class.same_week_time?(starts_at, usual)
 
       # The series of the same coach and student whose weekday and time the booking keeps.
       def matching_series(row)

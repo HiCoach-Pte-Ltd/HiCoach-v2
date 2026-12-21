@@ -108,7 +108,8 @@ class Import::V1::UpcomingLessonsTest < ActiveSupport::TestCase
     { priya_credit: "credit_lesson_with_no_usable_wallet", lisa_pending_cancel: "cancellation_pending_in_v1", lisa_hot_slot: "hot_slot_open",
       lisa_weather: "weather_request_open", lisa_no_slots: "no_length", alex_upcoming: "account_switched_off",
       nora_lisa_upcoming: "coach_not_moved" }.each { |name, reason| assert_equal reason, where(name).skip_reason, name }
-    assert_nil where(:lisa_this_morning)
+    # Ended this morning: not this step's. The past lessons step sets it aside.
+    assert_equal "still_open_after_its_end", where(:lisa_this_morning).skip_reason
     upcoming = report.tables["upcoming bookings"]
     assert_equal 8, upcoming.written
     assert_equal upcoming.in_v1, upcoming.written + upcoming.skipped.values.sum
