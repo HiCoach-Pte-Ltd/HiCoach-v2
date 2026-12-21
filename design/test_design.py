@@ -48,7 +48,9 @@ class DesignSystemTests(unittest.TestCase):
 
     def test_colours_match_brand(self):
         brand = first_colour_table()
-        self.assertEqual(len(brand), 21)
+        # 21 brand colours and the 8 crown metals (Joshua, 9 Dec 2026). The count shows the whole
+        # table was read; a colour added to docs/brand.md is added to tokens.json and counted here.
+        self.assertEqual(len(brand), 29)
         tokens = {t["name"]: t for t in self.tokens()["color"]["tokens"]}
         for name, hexv in brand.items():
             self.assertIn(name, tokens)
