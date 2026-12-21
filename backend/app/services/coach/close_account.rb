@@ -133,6 +133,8 @@ module Coach
       CoachLock.with(@coach) do
         @user.lock!("FOR NO KEY UPDATE")
         Identity::Access.check!(@user)
+        # As it is now: a photo changed while this request was on its way is the one to delete.
+        @coach.reload
         @available = nil
         refuse("close_outstanding", "Something is still outstanding, so your account can't be closed yet.") if outstanding.any?
 

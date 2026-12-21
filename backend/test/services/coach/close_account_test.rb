@@ -368,6 +368,18 @@ module Coach
       end
     end
 
+    test "a photo the coach changed while closing was on its way is the one deleted, not left in the bucket with nothing pointing at it" do
+      ben.update!(photo_key: "coaches/#{ben.id}/photo/old.jpg")
+      closing = CloseAccount.new(ben, now: Time.current)
+      @store.put("coaches/#{ben.id}/photo/new.jpg", byte_size: 10, content_type: "image/jpeg")
+      CoachProfile.find(ben.id).update!(photo_key: "coaches/#{ben.id}/photo/new.jpg")
+
+      closing.close!("CLOSE")
+
+      assert_nil @store.info("coaches/#{ben.id}/photo/new.jpg")
+      assert_nil ben.reload.photo_key
+    end
+
     # The server stopped after the account was closed and before anything outside was deleted.
     test "what a closing that was cut short left behind is deleted by the hourly sweep" do
       ben.update!(photo_key: "coaches/#{ben.id}/photo/a.jpg")
