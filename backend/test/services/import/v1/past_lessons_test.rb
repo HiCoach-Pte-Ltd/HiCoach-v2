@@ -90,11 +90,10 @@ class Import::V1::PastLessonsTest < ActiveSupport::TestCase
   end
 
   test "moving past lessons charges nobody, pays no coach and changes nobody's credit" do
-    import
+    assert_no_difference [ "CardPayment.count", "UnpaidCharge.count", "CoachEarning.count" ] do
+      import
+    end
 
-    assert_not CardPayment.exists?
-    assert_not UnpaidCharge.exists?
-    assert_not CoachEarning.exists?
     assert_empty Payments::Charge.cancellations_owed
     lisa = CreditBatch.find_by!(payer: moved(:lisa), coach_profile: moved(:daniel).coach_profile)
     assert_equal 350, lisa.minutes - CreditUse.where(credit_batch: lisa, status: "reserved").sum(:minutes)
