@@ -27,11 +27,19 @@ module Chat
     def coach_first_name = Copy.first_name(coach_name)
     def coach_photo_url = @coach.photo_link
 
-    # "by_you" (the person blocked the coach, and can unblock), "by_them", or nil.
-    def blocked = @conversation&.blocked_for("student")
+    # The coach closed their own account: the chat stays to be read and nobody can write in it
+    # (Joshua, 21 Dec 2026).
+    def closed? = Identity::Access.closed?(@coach.user)
 
-    # What shows in place of the box to write in while the chat is blocked; nil when it isn't.
+    # "by_you" (the person blocked the coach, and can unblock), "by_them", or nil. A closed coach's
+    # chat reads as "by_them" on every screen: a line in place of the box to write in, and nothing
+    # to unblock.
+    def blocked = closed? ? "by_them" : @conversation&.blocked_for("student")
+
+    # What shows in place of the box to write in while nobody can write; nil when the person can.
     def blocked_line
+      return "#{coach_first_name} is no longer on HiCoach. You can still read this chat, but no new messages can be sent." if closed?
+
       case blocked
       when "by_you" then "You blocked #{coach_first_name}. Neither of you can send messages here."
       when "by_them" then "You can't send messages in this chat."

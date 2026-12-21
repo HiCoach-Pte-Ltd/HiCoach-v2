@@ -69,7 +69,8 @@
           </label>
           <button type="submit" class="web-button web-button-secondary">Send to HiCoach</button>
         <% end %>
-        <% if @chat.blocked != "by_you" %>
+        <%# Nothing to block in the chat of a coach who has closed their account: nobody can write in it. %>
+        <% if @chat.blocked != "by_you" && !@chat.closed? %>
           <%= form_with url: "#{page_path}/block", method: :post, class: "web-form" do %>
             <p class="web-hint">Blocking stops both of you from sending messages in this chat until you unblock. Lessons already booked stay as they are.</p>
             <button type="submit" class="web-button web-button-danger">Block <%= first %></button>

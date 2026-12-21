@@ -20,31 +20,22 @@ module Admin
       # points at this row (a foreign key's share lock) and isn't made to wait. No coach's lock is
       # held here, so this can't deadlock with a booking.
       user.with_lock("FOR NO KEY UPDATE") do
+        raise Refused, closed(user) if Identity::Access.closed?(user)
         raise Refused, "#{user.name}'s account is already switched off." if Identity::Access.refused?(user)
 
-        # Not `update!`: an account moved from v1 that breaks some newer rule can still be switched off.
-        user.update_columns(switched_off_at: now, sign_ins_ended_at: now, updated_at: now)
-        # Every sign-in the account has ends for good: the app's tokens are deleted here, and a
-        # browser's sign-in is older than sign_ins_ended_at (Identity::Access.stamp). Switching on
-        # again revives none of them.
-        user.allowlisted_jwts.delete_all
+        # Every sign-in the account has ends for good. Switching on again revives none of them.
+        Identity::Access.shut!(user, :switched_off_at, now: now)
         AccountSwitch.create!(user: user, staff: by, action: "switched_off", note: reason, created_at: now)
       end
-      # An app that has a chat open is cut off now; everything else is refused at its next request.
-      # If that can't be done it is reported, and the closing below still runs.
-      begin
-        Chat::Live.cut(user)
-      rescue StandardError => e
-        Rails.error.report(e, handled: true)
-      end
-      # What it has booked is closed now, each record on its own. What can't be closed, or is booked
-      # in this very moment, is closed by the sweep that runs every minute (SwitchedOff.sweep).
-      SwitchedOff.close(user, now: now)
+      SwitchedOff.follow(user, now: now)
       user
     end
 
+    # A closed account is never switched on here: its coach closed it themself, and what closing
+    # deleted (the password, the photo) doesn't come back (Recommended: Claude's choice, 22 Dec 2026).
     def self.on(user, by:, now:)
       user.with_lock do
+        raise Refused, closed(user) if Identity::Access.closed?(user)
         raise Refused, "#{user.name}'s account isn't switched off." unless Identity::Access.refused?(user)
 
         user.update_columns(switched_off_at: nil, updated_at: now)
@@ -54,5 +45,8 @@ module Admin
       end
       user
     end
+
+    def self.closed(user) = "#{user.name} closed this account, so it can't be switched off or on."
+    private_class_method :closed
   end
 end

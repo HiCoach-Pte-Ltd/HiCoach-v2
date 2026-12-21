@@ -33,6 +33,8 @@ module Admin
       raise Refused, "Only staff named to approve payouts can remove a coach." unless StaffMember.approves_payouts?(by)
       raise Refused, "You can't remove your own account." if user.id == by.id
       raise Refused, "#{user.name} is already removed." if coach.removed_at
+      # A coach can only close with no credit outstanding, so there is nothing to pay back.
+      raise Refused, "#{user.name} closed this account, so there is nobody to remove." if Identity::Access.closed?(user)
       raise Refused, "Write why #{user.name} is removed." if reason.empty?
       raise Refused, "Keep the reason under #{AccountSwitch::NOTE_MAX} characters." if reason.length > AccountSwitch::NOTE_MAX
 

@@ -147,6 +147,20 @@ module SwitchedOff
     end
   end
 
+  # What follows shutting an account, once the shutting itself is saved (Admin::AccountSwitches.off,
+  # Coach::CloseAccount). An app that has a chat open is cut off now; everything else is refused at
+  # its next request. If that can't be done it is reported, and the closing still runs: what the
+  # account has booked is closed, each record on its own. What can't be closed, or is booked in
+  # this very moment, is closed by the sweep that runs every minute.
+  def self.follow(user, now:)
+    begin
+      Chat::Live.cut(user)
+    rescue StandardError => e
+      Rails.error.report(e, handled: true)
+    end
+    close(user, now: now)
+  end
+
   # Closes what these accounts have (Close). True when all of it is closed. It never raises: what
   # couldn't be closed is reported, the accounts stay off, and the next sweep tries again.
   def self.close(users, now:)

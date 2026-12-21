@@ -32,6 +32,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 401 | `invalid_token` | The Google or Apple token failed verification |
 | 401 | `account_switched_off` | The token belongs to an account HiCoach has switched off. Every endpoint that needs a sign-in answers this, from the next request on. Sign the person out and show `error.message` on the sign-in screen. Switching off deletes every token the account had: once the account is switched on again an old token gets the plain `401 unauthorized`, and the person signs in afresh |
 | 403 | `account_switched_off` | A sign-in to an account HiCoach has switched off, said only after proof: the right password, a checked Google or Apple sign-in, or the right forgotten-password code. Nobody is signed in. Show `error.message`. A wrong password still gets `401 invalid_login`, as for any account |
+| 401, 403 | `account_switched_off` | Also the answer for an account its own coach closed (`POST /api/v1/coach/account_closure`), at the same doors and with the same code, so the app does the same thing. Only `error.message` differs: "This account has been closed. Write to HiCoach if you have a question about it." A closed account has no password, so a password sign-in gets `401 invalid_login` |
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
 | 422 | `invalid_code`, `invalid_password` | Forgotten password: the emailed code or the new password was refused (see `POST /api/v1/password_resets/finish`). `invalid_code` also for the code that finishes a Google or Apple sign-in (see `POST /api/v1/sign_in_codes/finish`) |
 | 422 | `sign_in_again` | The code for a Google or Apple sign-in: the sign-in has ended. The `confirmation` is missing, is not one HiCoach gave, is more than 30 minutes old, or was finished already; or what it waited on has changed. Sign in with Google or Apple again |
@@ -1600,6 +1601,27 @@ The Wallet tab (`Coach::Wallet`; spec, "Payouts and earnings"). Example (Sat 12 
 ### POST /api/v1/coach/withdrawals
 
 Withdraws everything available (`Coach::Withdraw`): no body, no minimum and no fee. The withdrawal is `requested`, to be paid on the Sunday after the coming Saturday midnight, and the earnings it covers are marked with it. Answers `201` with the wallet as it now is (the shape above). `409 nothing_to_withdraw` when `available_cents` is 0 or less. `409 bank_account_needed` where payments are on and the coach has no bank account yet.
+
+### GET /api/v1/coach/account_closure, POST /api/v1/coach/account_closure
+
+A coach closing their own account (`Coach::CloseAccount`; spec, "A coach who leaves", built 22 Dec 2026). Every sentence on the screen comes from here; the app decides nothing.
+
+`GET` answers `200` with the screen. Examples: `examples/coach_account_closure.json` (something is outstanding) and `examples/coach_account_closure_ready.json` (nothing is, so the coach can close).
+
+| Field | Meaning |
+| --- | --- |
+| `title` | "Close your account" |
+| `does` | `title` ("What closing does") and `lines`: what happens at once, with the wallet's own line ("The S$240 in your wallet is paid to your DBS / POSB account ending 4321 on Sun 13 Dec, as usual." or "Your wallet is empty, so nothing is paid out.") |
+| `kept` | `title` ("What HiCoach keeps") and `lines`: what the retention policy keeps and for how long |
+| `outstanding` | `null`, or what the coach must finish first: `title`, `line` and `items`, each with a `code`, the `line` saying what is outstanding and `where` to deal with it. Codes: `credit`, `lessons`, `weekly`, `classes`, `settling`, `requests`, `sent`, `deciding`, `owed`, `pending`, `payout`, `bank`, `student_side`. Show `line` and `where`; the code is only a name |
+| `confirm` | `null` while anything is outstanding. Otherwise `word` (what the coach types, "CLOSE"), `label` for the field, `button` and `line` ("Closing can't be undone.") |
+
+`POST` `{"confirm": "CLOSE"}` closes the account. The word is compared without regard to capitals or spaces around it. `200` `{"notice": "Your HiCoach account is closed."}` (`examples/coach_account_closure_closed.json`): the token that asked, and every other sign-in, has ended, so the app drops its token and shows `notice` on the sign-in screen. Any later request with the old token gets `401 account_switched_off` with the closed account's sentence.
+
+- `422 close_word`: the word is missing or wrong. Show `error.message` by the field.
+- `409 close_outstanding`: something became outstanding since the screen was read (a booking arrived). Show `error.message` and read the screen again.
+
+Closing asks for the withdrawal of whatever is available in the wallet (as `POST /api/v1/coach/withdrawals` does), deletes the photo, showcase video, password, sign-in tokens, device tokens and calendar connections, and leaves lessons, money records and chats as they are.
 
 ### GET /api/v1/coach/bank_account, PUT /api/v1/coach/bank_account
 

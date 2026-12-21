@@ -4,6 +4,7 @@
 <p class="admin-back"><%= link_to "← Coaches", admin_coaches_path %></p>
 <h1 class="admin-title"><%= user.name %>
   <% if @coach.removed_at %><span class="admin-pill admin-pill-danger">Removed</span>
+  <% elsif Identity::Access.closed?(user) %><span class="admin-pill admin-pill-danger">Closed</span>
   <% elsif user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
   <% if @coach.verified? %><span class="admin-pill">Verified</span><% end %>
   <% if points >= PenaltyPoint::HIDDEN_AT %><span class="admin-pill admin-pill-danger">Hidden from search</span><% end %>
@@ -16,7 +17,8 @@
   The account number is with Airwallex only.</p>
 
 <%= render "admin/shared/account_switch", user: user %>
-<%= render "removal", coach: @coach, now: @now %>
+<%# A coach who closed their own account had no credit outstanding: there is nobody to remove. %>
+<%= render "removal", coach: @coach, now: @now unless Identity::Access.closed?(user) %>
 
 <section class="admin-card" id="earnings">
   <h2 class="admin-subtitle">Earnings</h2>
