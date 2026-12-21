@@ -350,8 +350,8 @@ Smaller, found while building:
 - **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
   Apple). A student disputing a package payment with their bank was built 22 Dec 2026 (branch
   `claude/package-chargebacks`; its money questions are in "Questions for Joshua"); the "Evidence" page for a
-  disputed package is not built. A disputed lesson's evidence on one page
-  for staff was built 20 Dec 2026, for a lesson and for a group class place.
+  disputed package was built 22 Dec 2026 (branch `claude/package-dispute-evidence`). A disputed lesson's
+  evidence on one page for staff was built 20 Dec 2026, for a lesson and for a group class place.
 - **Slice 5:** PayNow at the package checkout. A coach closing their own account: built 22 Dec 2026
   (`docs/requirements.md`, "A coach who leaves"; HiCoach removing a coach, with students' unused package credit
   paid back, is built, 16 Dec). Still open there: a student or parent closing their account (it waits on the
@@ -1459,11 +1459,17 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   sign-in; a real refund to a student's card after removing a closed coach; a real bucket
   refusing a delete; Google's real answer
   when access is given up; a real payout to a closed coach through Airwallex. Tests cover each of these.
+- The "Evidence" page for a disputed package (22 Dec 2026, branch `claude/package-dispute-evidence`) has run in
+  tests, and on a local server with made-up data in headless Chrome, 1280 and 390 wide: the Disputes page's
+  link, the page for a package with lessons and for one with none, a lesson's link, the print button and a
+  PDF of the page. Staff sign-in was a local stand-in for Google's check. Nothing has run on the test site, no
+  real dispute of a package payment has been answered with it, and nobody has sent its PDF to Airwallex, so
+  whether Airwallex and a bank accept the page as it prints is not known. No screen reader has read it.
 - A student disputing a package payment with their bank (22 Dec 2026, branch `claude/package-chargebacks`) has
   run in tests, and on a local server with made-up data: the admin Disputes and Unpaid lessons pages and the
   student's "Your card" page, 1280 and 390 wide, in headless Chrome. Nothing has run on the test site or in
   Airwallex's test system, so a real dispute message for a package payment is assumed to look like a lesson's.
-  Not built: the "Evidence" page for a disputed package (the link is not shown for one). Small gaps, none of
+  The "Evidence" page for a disputed package is built (the item above). Small gaps, none of
   which moves money: (1) the coach's lesson card, for a booked lesson that still holds credit of a disputed
   package, shows the package's bar as if no credit was taken, and its "to your wallet" line can be a few cents
   low; (2) the student's Packages screen still lists the package with its auto-renew switch and no word about

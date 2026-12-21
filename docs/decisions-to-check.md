@@ -173,10 +173,16 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   can lock every phone out by a typing mistake. Your steps are in `docs/deploy/joshua-steps.md`, section K.
 - **S3. Buying a package from a coach's page** (19 choices; `docs/roadmap.md`, "Decisions made for Joshua").
 - **S4. A coach's promo codes in the coach app** (11 choices; "A coach's own codes in the app").
-- **S5. A coach closing their account, the screen** (14 choices; "A coach who leaves"). Three matters of taste:
+- **S5. A coach closing their account, the screen** (15 choices; "A coach who leaves"). Three matters of taste:
   the sign-in screen shows "Your HiCoach account is closed." in the red notice style, the Settings row sits
   above Sign out, and the "finish these first" rows can't be tapped. A student's chat with a closed coach has
-  no "Block" in its menu, only "Report this chat".
+  no "Block" in its menu, only "Report this chat". The admin panel's Payouts page shows "Closed accounts that
+  need you" at its top, only while a closed coach has something staff must settle.
+- **S6. The "Evidence" page for a disputed package** (6 choices; "Chargebacks in the app"). It works as a
+  lesson's does: staff print it or save it as a PDF and send it in Airwallex's web app, and HiCoach's server
+  sends nothing to Airwallex. It lists the purchase, what became of the credit, the lessons paid with it and
+  the chat. It leaves off what the dispute took from the coach's wallet and what the student owes, which stay
+  on the Disputes page.
 
 ## Design findings waiting for your pick
 
