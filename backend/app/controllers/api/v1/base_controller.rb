@@ -22,8 +22,9 @@ module Api
         # A token from before the account was switched off opens nothing (authenticate_user! says why).
         # Switching off deletes the account's tokens, so whose it was is read from its signature.
         holder = user || holder_of_ended_token
-        @switched_off = holder.present? && ::Identity::Access.refused?(holder)
-        @current_user = @switched_off ? nil : user
+        # The sentence of a shut account: switched off by staff, or closed by its own person.
+        @shut = ::Identity::Access.sentence(holder) if holder.present? && ::Identity::Access.refused?(holder)
+        @current_user = @shut ? nil : user
         @current_user&.seen!
         @current_user
       end
@@ -50,7 +51,7 @@ module Api
       # and shows these words on its sign-in screen.
       def authenticate_user!
         return if current_user
-        return render_error(:unauthorized, ::Identity::Access::CODE, ::Identity::Access::SWITCHED_OFF) if @switched_off
+        return render_error(:unauthorized, ::Identity::Access::CODE, @shut) if @shut
 
         render_error :unauthorized, "unauthorized", "Sign in to continue."
       end

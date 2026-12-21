@@ -16,6 +16,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
 import '../calendar/calendar_controller.dart';
 import '../payments/bank_account_controller.dart';
+import 'close_account_screen.dart';
 import 'settings_controller.dart';
 import 'settings_models.dart';
 import 'settings_sheets.dart';
@@ -218,6 +219,15 @@ class SettingsScreen extends ConsumerWidget {
                               .read(sessionControllerProvider.notifier)
                               .useSide(Side.student),
                         ),
+                      // The last row: the screen behind it says what closing
+                      // does before anything is closed.
+                      HcListRow(
+                        key: const ValueKey('settings-close-account'),
+                        icon: Symbols.no_accounts_rounded,
+                        title: CloseAccountScreen.title,
+                        sub: 'What it does, and what to finish first',
+                        onTap: () => context.push(Routes.settingsCloseAccount),
+                      ),
                     ],
                   ),
                   const SizedBox(height: HiCoachShape.space12),

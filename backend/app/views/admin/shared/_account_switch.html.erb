@@ -3,7 +3,19 @@
 <% switches = user.account_switches.includes(:staff).order(created_at: :desc) %>
 <section class="admin-card" id="account">
   <h2 class="admin-subtitle">Account</h2>
-  <% if user.switched_off_at %>
+  <% if Identity::Access.closed?(user) %>
+    <%# Closed by its own coach (Coach::CloseAccount): no button here switches it on or off. %>
+    <p id="account-closed">Closed by the coach on <%= Copy.day_year(user.closed_at.in_time_zone("Asia/Singapore").to_date) %>.
+      <%= user.name %> can't sign in, is signed out everywhere, and can't be found or booked.</p>
+    <p class="admin-hint">The coach had nothing outstanding: no unused credit with students, no lessons to come and no money
+      owed. Students can still read their chats and nobody can write in them. Money in the wallet is paid with the Sunday
+      payouts as usual. The photo, showcase video, password and calendar connection were deleted.</p>
+    <% left = SwitchedOff::Booked.new(user, now: Time.current).left_line %>
+    <% if left %>
+      <p class="admin-note" id="not-cancelled-yet"><%= left %></p>
+    <% end %>
+    <p class="admin-hint">A closed account can't be switched on again here.</p>
+  <% elsif user.switched_off_at %>
     <p>Switched off since <%= Copy.day_year(user.switched_off_at.in_time_zone("Asia/Singapore").to_date) %>.
       <%= user.name %> can't sign in, is signed out everywhere, and can't book or be booked.</p>
     <p class="admin-hint">The account's upcoming lessons are cancelled, its weekly lessons have ended and its packages don't renew by

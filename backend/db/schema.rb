@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1463,6 +1463,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_150000) do
     t.datetime "switched_off_at"
     t.datetime "sign_ins_ended_at"
     t.boolean "name_needed", default: false, null: false
+    t.datetime "closed_at"
     t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true
     t.index ["apple_uid"], name: "index_users_on_apple_uid", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true

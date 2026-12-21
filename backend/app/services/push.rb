@@ -203,11 +203,15 @@ module Push
     read_at.present? && read_at >= chat_message.created_at
   end
 
-  # The student chat's rule (Identity::Access.bookable?, a shut account), read from the database now:
-  # the job may hold a coach loaded before the switch (Identity::Access.refused_now?).
+  # The student chat's rule (Identity::Access.chats_hidden: the coach's account is switched off),
+  # read from the database now and past the query cache: the job may hold a coach loaded before the
+  # switch. A coach who closed their own account leaves the chat to be read, so a message HiCoach's
+  # staff write in it still reaches the student's phone.
   # A switched-off person needs no such check: switching off ends their sign-ins, and with them their
   # phones, and the coach can still open the chat.
-  def self.coach_off?(conversation) = Identity::Access.refused_now?(conversation.coach_profile.user)
+  def self.coach_off?(conversation)
+    User.uncached { Identity::Access.chats_hidden.exists?(id: conversation.coach_profile.user_id) }
+  end
 
   # The try's row in the push log. A chat message's row keeps no words of the message.
   def self.record(result, device, user_id:, message:, notification: nil, chat_message: nil)

@@ -46,8 +46,9 @@ module Web
       @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
       # Signed in before the account was switched off: signed out now, and told why by the sign-in buttons.
       if @current_user && ::Identity::Access.refused?(@current_user)
+        sentence = ::Identity::Access.sentence(@current_user)
         sign_out
-        flash.now[:sign_in_error] = ::Identity::Access::SWITCHED_OFF
+        flash.now[:sign_in_error] = sentence
       end
       # Signed in before the account was switched off, and it is on again: that sign-in stays ended.
       @current_user = nil if @current_user && session[:access_stamp] != ::Identity::Access.stamp(@current_user)

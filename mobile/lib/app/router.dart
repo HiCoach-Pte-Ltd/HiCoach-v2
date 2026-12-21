@@ -70,6 +70,7 @@ import '../features/packages/package_form_screen.dart';
 import '../features/packages/packages_screen.dart';
 import '../features/packages/send_package_form.dart';
 import '../features/settings/class_rates_screen.dart';
+import '../features/settings/close_account_screen.dart';
 import '../features/notices/notices_screen.dart';
 import '../features/settings/notification_settings_screen.dart';
 import '../features/settings/price_change_screen.dart';
@@ -256,6 +257,9 @@ abstract final class Routes {
 
   /// "Notifications", from Settings. Open it with `push`.
   static const settingsNotifications = '/settings/notifications';
+
+  /// "Close your account", from the bottom of Settings. Open it with `push`.
+  static const settingsCloseAccount = '/settings/close-account';
 
   /// The coach's "Reviews", from Settings (`push`) and from a new review's
   /// notice, whose address it is.
@@ -833,6 +837,10 @@ GoRouter buildRouter({
           side: Side.coach,
           back: Routes.settings,
         ),
+      ),
+      GoRoute(
+        path: Routes.settingsCloseAccount,
+        builder: (_, _) => const CloseAccountScreen(),
       ),
       GoRoute(
         path: Routes.settingsReviews,
