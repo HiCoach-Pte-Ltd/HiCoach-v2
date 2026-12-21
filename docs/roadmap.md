@@ -111,6 +111,10 @@ Smaller, found while building:
 - Fixed 16 Dec: on a phone (390px) the tables of the Coaches, Students, Response times, Sports and Staff pages, and the Lessons page's search results (483px), scroll
   sideways inside their own box (a focusable region with a label), so every page in the admin bar is 390px wide.
   The computer view is unchanged.
+- Fixed 21 Dec (audit 005, `docs/reviews/2026-12-21-admin-panel-design-audit.md`): on a 1280 screen the admin
+  panel's top bar took three lines (216px), with "Staff" alone on the second and the email on the third. Who is
+  signed in now sits beside the logo and the links have one line under it (121px). On a phone the Banners page's
+  file picker ran 34px past the edge; it now stays inside.
 - Fixed 16 Dec: the app's sheet for joining a group class marks who has a place already. `join.who` says it for the login (`myself.in`) and each child (`children[].in`), by the rule joining uses; the sheet shows them ticked, not changeable, with "Has a place", and doesn't send them again. Found 16 Dec (the review of the app's join sheet).
 - When Lisa has booked Chloe into a weekly class, gives up one week, and Tom adds Chloe back for that week, Tom
   becomes the payer of the weekly membership and of every later week Lisa booked (`GroupClasses::TakePlaces`, on
