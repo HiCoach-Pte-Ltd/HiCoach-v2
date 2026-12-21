@@ -434,6 +434,11 @@ and adds no new place to the coach's settings, and the daily job keeps its posit
 
 ## Money questions only Joshua can answer
 
+**Answered, Joshua, 21 Dec 2026.** All 18 are decided, in the order asked: `docs/requirements.md`, "Promo codes".
+Pieces 11 to 14 can start. One reading to confirm with him: answer 9 (the student pays the minimum) is taken to
+mean a price a code brings under S$1.04 but not to S$0, since a 100% code still charges nothing (5 Dec). The
+questions stay below as they were asked.
+
 HiCoach's fee and its prices are Joshua's. The spec settles who bears a discount, the fee on a coach code (on the
 price after the discount), the fee and the coach's share on a HiCoach code (on the full price), 100% codes, one code
 per lesson, and what a coach's code can cover. It doesn't settle these. Pieces 11 to 14 wait for his answers. The
@@ -510,6 +515,15 @@ For Joshua; nothing here is changed by this plan.
   the review is deleted; banners until staff remove them.
 
 ## Waiting on Joshua
+
+**Answered, Joshua, 21 Dec 2026** (`docs/requirements.md`, "Decisions of 21 Dec 2026 (Joshua)"). 2: "Verified"
+needs an ID and a coaching certificate checked, otherwise "ID checked". 3: any student can review anonymously,
+hidden from everyone but staff, and the terms and the privacy policy must say so. 4: /explore and the booking
+pages are opened to search engines. 5: the settings page holds the fee, changed by some staff only, for bookings
+after the change, each change logged; which staff is still open. 6: "Group Lessons" also finds coaches with an
+open class; "Trial Class" is dropped until promo codes exist, then returns as a coach's code for a cheaper first
+lesson (to confirm); reviews have no photos and v1's don't move. 7: a "Show me in Find a coach" switch in
+Settings, on by default. None of these is built yet. The list stays below as it was asked.
 
 None of the first ten pieces waits on him. They are built with the choices above, and he can change any of them.
 
