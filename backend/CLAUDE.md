@@ -51,7 +51,7 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   closing couldn't delete in the bucket or at Google, and asks for the payout of money that reached
   the wallet later. What the sweep can't settle (a student left holding credit, money with no bank
   account to pay it to) is listed for staff at the top of the admin Payouts page
-  (`Coach::CloseAccount.for_staff`), since error reports reach nobody until crash reporting is set up; a new file or outside access a coach's account holds must be deleted in
+  (`Coach::CloseAccount.for_staff`), since an error report only goes to the server's log until crash reporting is set up; a new file or outside access a coach's account holds must be deleted in
   `Coach::CloseAccount#delete_outside`. Shutting an account either way ends every sign-in for good (`Identity::Access.shut!`
   deletes the tokens and sets `users.sign_ins_ended_at`): a new kind of session must keep
   `Identity::Access.stamp` when it starts and compare it at each request, as the web and admin
