@@ -42,7 +42,7 @@ This repo is v2, a full rebuild of the live app (v1 lives in the old `hicoach-ap
 - `.claude/skills/` – the anti-slop design rules every screen and page is checked against (see "Design work"), and the development skills for building, reviewing and shipping changes (see "Development skills"). Sources are in `.claude/skills/README.md`.
 - `SETUP.md` – how the projects were generated and what a machine needs to run them.
 - `codemagic.yaml` – iOS and Android release builds on Codemagic, run from `mobile/` (setup steps are in its header).
-- `.github/workflows/` – automatic checks on every pull request (`backend.yml`, `mobile.yml`, `website.yml`); the Cloud Run deploy is still to be added. `.github/dependabot.yml` opens weekly library-update pull requests.
+- `.github/workflows/` – automatic checks on every pull request (`backend.yml`, `mobile.yml`, `website.yml`, `design.yml`); the Cloud Run deploy is still to be added. `.github/dependabot.yml` opens weekly library-update pull requests.
 
 ## Rules that apply everywhere
 

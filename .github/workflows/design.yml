@@ -1,0 +1,57 @@
+# =============================================================================
+# Design checks (the drawn screens and the design system in design/)
+# =============================================================================
+# Runs on every pull request that changes design/ or docs/brand.md, and on every
+# push to main that does.
+#
+# Steps:
+#   test – design/test_design.py: the design system's colours, type and spacing
+#          match docs/brand.md. design/test_canvas.py and design/test_student.py:
+#          the drawn coach and student screens keep their layout, links, copy
+#          rules and sample world, and use colours only from the design system.
+#
+# Why docs/brand.md is watched: a colour added there has to be added to
+# design/system/project/tokens.json too. Before this check existed, two design
+# tests failed on main from 8 and 9 Dec 2026 until 21 Dec without anyone seeing.
+# =============================================================================
+
+name: Design checks
+
+on:
+  pull_request:
+    paths:
+      - "design/**"
+      - "docs/brand.md"
+      - ".github/workflows/design.yml"
+  push:
+    branches: [main]
+    paths:
+      - "design/**"
+      - "docs/brand.md"
+      - ".github/workflows/design.yml"
+
+# Least privilege: the job only needs to read the code.
+permissions:
+  contents: read
+
+# A new push to the same pull request cancels the older, now outdated run.
+concurrency:
+  group: design-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    name: Design tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Python (the tests use only the standard library)
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Run the design tests
+        run: python3 -m unittest design/test_design.py design/test_canvas.py design/test_student.py -v
