@@ -12,7 +12,7 @@ module MediaStore
 
     def upload(key, content_type:, max_bytes:, expires_in:)
       { url: "#{BASE}/upload/#{key}?expires_in=#{expires_in.to_i}",
-        headers: { "Content-Type" => content_type, "x-goog-content-length-range" => "0,#{max_bytes}" } }
+        headers: MediaStore.upload_headers(content_type, max_bytes) }
     end
 
     # A file that starts as its type says, unless `start` says otherwise.
