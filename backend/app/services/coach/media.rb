@@ -57,7 +57,8 @@ module Coach
       key = key.to_s
       refuse("media_missing") unless key.start_with?("coaches/#{@coach.id}/#{kind}/")
       info = store!.info(key) || refuse("media_missing")
-      unless spec[:types].key?(info[:content_type]) && info[:byte_size] <= spec[:max_bytes]
+      unless spec[:types].key?(info[:content_type]) && info[:byte_size] <= spec[:max_bytes] &&
+             MediaStore.signed?(info[:content_type], @store.start(key, MediaStore::SIGNATURE_BYTES))
         @store.delete(key)
         refuse("media_type", Copy.media_type(kind))
       end

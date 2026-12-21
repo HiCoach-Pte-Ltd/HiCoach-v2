@@ -121,8 +121,7 @@ module Disagreements
       info = store!.info(file.key) || refuse("media_missing")
       refuse("file_type") unless info[:content_type] == file.content_type && info[:byte_size].between?(1, DisagreementFile::MAX_BYTES)
 
-      signature = MediaStore::SIGNATURES.fetch(file.content_type)
-      refuse("file_type") unless store!.start(file.key, signature.bytesize) == signature
+      refuse("file_type") unless MediaStore.signed?(file.content_type, store!.start(file.key, MediaStore::SIGNATURE_BYTES))
     end
 
     # The file's own name, without any folder, or "File".
