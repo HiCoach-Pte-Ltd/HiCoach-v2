@@ -96,4 +96,16 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     ENV["WRITE"] = "1"
     assert_match "written to v2", capture_io { Rake::Task["v1:fill_forward"].invoke }.first
   end
+
+  test "check prints the numbers, writes nothing and ends with an error while one fails" do
+    run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1")
+    Rake::Task["v1:check"].reenable
+    lessons = Lesson.count
+
+    output = capture_io { assert_raises(SystemExit) { Rake::Task["v1:check"].invoke } }.first
+
+    assert_match "v1 import check", output
+    assert_match "NO-GO", output
+    assert_equal lessons, Lesson.count
+  end
 end

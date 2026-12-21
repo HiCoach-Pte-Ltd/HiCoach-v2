@@ -34,4 +34,19 @@ namespace :v1 do
   rescue Import::V1::FillForward::NothingImported, Import::V1::Quiet::Reached => error
     abort error.message
   end
+
+  # After the import and the fill forward, with v2's job workers still off: the numbers of the go or
+  # no-go check (Import::V1::Checks). Reads the copy of v1 and v2 and writes nothing. It ends with an
+  # error when a number fails.
+  #   V1_DATABASE_URL=postgres://... bin/rails v1:check
+  desc "Print the go or no-go numbers: v2 against the copy of v1 at V1_DATABASE_URL"
+  task check: :environment do
+    url = ENV["V1_DATABASE_URL"].presence || abort("Give the restored copy of v1's database: V1_DATABASE_URL=postgres://...")
+    Import::V1::Source.connect!(url: url)
+    result = Import::V1::Checks.call
+    puts result
+    exit 1 unless result.go?
+  rescue Import::V1::Source::NotReadOnly, Import::V1::Checks::NothingImported => error
+    abort error.message
+  end
 end
