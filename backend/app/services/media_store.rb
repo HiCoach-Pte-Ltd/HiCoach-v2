@@ -29,6 +29,12 @@ module MediaStore
   # Enough of a file's start to tell its type.
   SIGNATURE_BYTES = 12
 
+  # What an upload must send with its file: the type, the size range, and "only if nothing is there
+  # yet" (generation 0), which makes an upload link good for one file.
+  def self.upload_headers(content_type, max_bytes)
+    { "Content-Type" => content_type, "x-goog-content-length-range" => "0,#{max_bytes}", "x-goog-if-generation-match" => "0" }
+  end
+
   # Whether a file that begins with `start` is of `content_type`. False for a type not in SIGNATURES.
   def self.signed?(content_type, start)
     start = start.to_s.b

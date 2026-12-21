@@ -162,6 +162,13 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
       assert_select "a.web-row-link[href='/account/calendar']", 0
       assert_select "form.web-account-signout button", "Sign out"
 
+      # "Your card" opens the card page, where a card is added or replaced, while payments are on.
+      assert_select "a.web-row-link[href='/account/card']", 0
+      with_payments do
+        get "/account"
+        assert_select "a.web-row-link[href='/account/card'] .web-row-name", "Your card"
+      end
+
       with_google_calendar do
         get "/account"
         assert_select "a.web-row-link[href='/account/calendar'] .web-row-name", "Google Calendar"

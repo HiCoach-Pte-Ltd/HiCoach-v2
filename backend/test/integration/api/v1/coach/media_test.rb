@@ -39,7 +39,7 @@ class CoachMediaApiTest < ActionDispatch::IntegrationTest
     assert_matches_example "coach_media_upload.json", body
     key = body["key"]
     assert_match %r{\Acoaches/#{coach.id}/photo/\h{8}-\h{4}-\h{4}-\h{4}-\h{12}\.jpg\z}, key
-    assert_equal({ "Content-Type" => "image/jpeg", "x-goog-content-length-range" => "0,10485760" }, body["headers"])
+    assert_equal({ "Content-Type" => "image/jpeg", "x-goog-content-length-range" => "0,10485760", "x-goog-if-generation-match" => "0" }, body["headers"])
 
     attach("photo", key)
     assert_equal [ 409, "media_missing", "The upload didn't arrive. Try again." ], [ response.status, error_code, body.dig("error", "message") ]

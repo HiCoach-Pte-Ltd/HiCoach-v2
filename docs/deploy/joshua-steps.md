@@ -38,6 +38,9 @@ ask Claude to start it.
 
 ### B. Let the test bucket accept "don't replace a file" (2 minutes)
 
+Done, 21 Dec 2026: you ran the paste and the bucket lists the header. The code change is made: an upload
+link now works for one file only. Nothing more to do here; the steps stay for the record.
+
 You agreed on 21 Dec 2026 that this can change. Claude has no Google Cloud sign-in, so it is one paste. It
 closes a gap: today a file sent on a disagreement can be swapped for another for 15 minutes.
 
@@ -58,8 +61,7 @@ closes a gap: today a file sent on a disagreement can be swapped for another for
    gcloud storage buckets describe gs://$BUCKET --format="value(cors_config)"
    ```
 
-3. What you should see: the last line lists `x-goog-if-generation-match` among the headers. Tell Claude;
-   it then makes the code change. Until the code change, nothing behaves differently.
+3. What you should see: the last line lists `x-goog-if-generation-match` among the headers.
 
 ### C. Airwallex test keys (15 minutes)
 
@@ -251,7 +253,7 @@ cat > /tmp/cors.json <<'JSON'
 [{"origin": ["https://coach.hicoach.app", "https://hicoach-coach.web.app",
               "https://hicoach-backend-staging-139369729295.asia-southeast1.run.app"],
   "method": ["PUT", "GET"],
-  "responseHeader": ["Content-Type", "x-goog-content-length-range"],
+  "responseHeader": ["Content-Type", "x-goog-content-length-range", "x-goog-if-generation-match"],
   "maxAgeSeconds": 3600}]
 JSON
 gcloud storage buckets update gs://$BUCKET --cors-file=/tmp/cors.json

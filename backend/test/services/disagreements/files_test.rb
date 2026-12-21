@@ -36,7 +36,7 @@ class DisagreementFilesTest < ActiveSupport::TestCase
     file = DisagreementFile.find(ticket[:id])
     assert_equal [ "booking.pdf", "student", users(:lisa), nil ], [ file.name, file.side, file.uploaded_by, file.disagreement ]
     assert_match %r{\Adisagreements/#{lesson.id}/\h{8}-.*\.pdf\z}, file.key
-    assert_equal({ "Content-Type" => "application/pdf", "x-goog-content-length-range" => "0,10485760" }, ticket[:headers])
+    assert_equal({ "Content-Type" => "application/pdf", "x-goog-content-length-range" => "0,10485760", "x-goog-if-generation-match" => "0" }, ticket[:headers])
     write("student")
     assert_equal [ [] ], labels("coach")
   end

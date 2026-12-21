@@ -212,7 +212,7 @@ class StudentDisagreementApiTest < ActionDispatch::IntegrationTest
     start("IMG_2041.HEIC.jpg", "image/jpeg")
     assert_response :created
     assert_matches_example "student_disagreement_upload.json", body
-    assert_equal({ "Content-Type" => "image/jpeg", "x-goog-content-length-range" => "0,#{10.megabytes}" }, body["headers"])
+    assert_equal({ "Content-Type" => "image/jpeg", "x-goog-content-length-range" => "0,#{10.megabytes}", "x-goog-if-generation-match" => "0" }, body["headers"])
     photo = body["id"]
     @store.put(DisagreementFile.find(photo).key, byte_size: 2_000, content_type: "image/jpeg")
     travel 1.minute
