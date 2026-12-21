@@ -73,10 +73,21 @@ module Coach
     # line does (LessonCardMoney's note). at: the day the hold is placed, or the time it must be
     # placed by. cents: the amount a dispute is about.
     # "Lisa used your code SUMMER10: S$40 off." so the coach sees why the card's part is less than the price.
+    # With one of HiCoach's codes it also says what HiCoach paid for it (the wallet's own row, rule 16), or
+    # what HiCoach pays while the lesson is still to come. A lesson that brought nothing says neither.
     def self.promo_note(payment)
       return unless payment.promo_off_cents.positive?
 
-      "#{payment.payer_first_name} used your code #{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off."
+      code = payment.promo_code
+      used = "#{payment.payer_first_name} used #{code.hicoach? ? "HiCoach's" : 'your'} code #{code.code}: #{Copy.money(payment.promo_off_cents)} off."
+      return used unless code.hicoach?
+
+      paid = CoachEarning.find_by(lesson_id: payment.lesson.id, source: "promo_code")&.amount_cents
+      if paid then "#{used} HiCoach paid you #{Copy.money(paid)} for it."
+      elsif Payments.on? && LessonMoney::STATUSES.include?(payment.lesson.status)
+        "#{used} HiCoach pays you #{Copy.money(payment.hicoach_pays_cents)} for it, so you earn what the full price brings."
+      else used
+      end
     end
 
     def self.payment_note(kind, payer:, at: nil, cents: nil)

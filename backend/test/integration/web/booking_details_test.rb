@@ -76,7 +76,23 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Spec, "Promo codes" (slice 11, piece 13): the row shows only while the coach has a code running.
+  test "the promo code row shows for one of HiCoach's own codes too, and not while no code runs" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+    end
+    assert_select "input#book-promo", count: 0
+
+    PromoCode.create!(code: "MEIONLY", percent_off: 50, only_coach_ids: [ coach_profiles(:mei).id ])
+    at_sample_time { get PAGE }
+    assert_select "input#book-promo", count: 0, text: nil
+
+    PromoCode.create!(code: "HICOACH50", percent_off: 50)
+    at_sample_time { get PAGE }
+    assert_select "input#book-promo"
+  end
+
+  # Spec, "Promo codes" (slice 11, piece 13): the row shows only while the coach or HiCoach has a code running.
   test "a promo code: its row, what it takes off above the button, and the lesson booked with it" do
     code = PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50, weekly_weeks: 1)
     with_payments do

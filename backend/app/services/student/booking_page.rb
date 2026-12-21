@@ -301,8 +301,13 @@ module Student
     def court_unset = court_choices.first.last
     def note_unset = "Add"
 
-    # The promo code row, only while the coach has a code of their own running (spec, "Promo codes").
-    def promo_row? = @coach.promo_codes.where(stopped_at: nil).where("ends_on IS NULL OR ends_on >= ?", @now.in_time_zone("Asia/Singapore").to_date).exists?
+    # The promo code row, only while the coach has a code running, or HiCoach has one that this coach's
+    # students can use (spec, "Promo codes").
+    def promo_row?
+      PromoCode.where(coach_profile_id: [ @coach.id, nil ], stopped_at: nil)
+               .where("ends_on IS NULL OR ends_on >= ?", @now.in_time_zone("Asia/Singapore").to_date)
+               .any? { _1.only_coach_ids.empty? || _1.only_coach_ids.include?(@coach.id) }
+    end
     def promo_row = "Promo code"
     def promo_unset = "Add"
     def promo_label = "Promo code"
