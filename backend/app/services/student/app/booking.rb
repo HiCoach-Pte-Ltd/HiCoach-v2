@@ -132,8 +132,8 @@ module Student
           web_url: (card_url(page.coach) if CARD_BUTTONS.key?(state)) }
       end
 
-      # The "Promo code" row of the details step, in the booking page's words; nil unless the coach has a
-      # code of their own running, as on hicoach.app (slice 11, piece 14).
+      # The "Promo code" row of the details step, in the booking page's words; nil unless a code can be used
+      # with this coach, their own or HiCoach's, as on hicoach.app (slice 11, piece 14).
       def self.promo(page)
         return unless page.promo_row?
 
