@@ -37,7 +37,7 @@ module Web
 
     private
 
-    def return_path = safe_return_path(params[:return_to]) || "/"
+    def return_path = return_path_or_home
 
     # With no sign-in waiting, or one that has ended: back to where they came from, to sign in again.
     def find_sign_in

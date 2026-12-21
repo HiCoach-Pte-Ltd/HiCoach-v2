@@ -23,7 +23,7 @@ module Web
     # back to the page they came from, which says so beside its sign-in buttons.
     rescue_from ::Identity::Access::Refused do |e|
       flash[:sign_in_error] = e.message
-      redirect_to safe_return_path(params[:return_to]) || "/", status: :see_other
+      redirect_to return_path_or_home, status: :see_other
     end
 
     private
@@ -107,6 +107,10 @@ module Web
     def approval_path(subject, **query)
       subject.is_a?(GroupClassPlace) ? class_payment_page_path(subject.id, **query) : payment_page_path(subject.id, **query)
     end
+
+    # Where a page goes back to: the return address it was given, or else the student's Home. Not "/",
+    # which is the website on hicoach.app and isn't there at all on the test site (found 12 Dec 2026).
+    def return_path_or_home = safe_return_path(params[:return_to]) || student_home_page_path
 
     # Only an address on this site: "/l/K7QM4-XP2RD", never "//elsewhere" or "https://...". It may keep an
     # encoded query, as Find a coach's filters are ("/explore?sport=tennis&tags=kid_friendly"; slice 11,

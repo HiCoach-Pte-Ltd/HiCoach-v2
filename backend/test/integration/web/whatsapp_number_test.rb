@@ -78,7 +78,7 @@ class WebWhatsappNumberTest < ActionDispatch::IntegrationTest
 
   test "the number can't be set signed out, and only this site's pages are returned to" do
     post "/account/whatsapp_number", params: { whatsapp_number: "91234567", return_to: "https://elsewhere.example/" }
-    assert_redirected_to "/"
+    assert_redirected_to "/home"
     assert_nil users(:lisa).reload.whatsapp_number
   end
 end

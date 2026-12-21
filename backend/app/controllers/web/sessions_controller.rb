@@ -46,7 +46,7 @@ module Web
 
     private
 
-    def return_path = safe_return_path(params[:return_to]) || "/"
+    def return_path = return_path_or_home
 
     # Signs in whoever the block finds and tells the page to reload, or says why not. A moved account
     # under another email is not signed in: the sign-in waits in the session cookie and the page goes

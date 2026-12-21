@@ -78,6 +78,9 @@ Smaller, found while building:
 - On the test site the front address `/` says the page doesn't exist, because the website that sits there in
   real life isn't part of the test site. The sign-in code page and the forgotten password pages fall back to
   it when opened with nowhere to return to. Found 12 Dec.
+  Fixed 21 Dec: with nowhere to return to, the sign-in pages, the sign-in code and forgotten password pages, the
+  WhatsApp number step and a package's renewal page go to the student's Home (`/home`), on the test site and on
+  hicoach.app alike (Recommended: Claude's choice, 21 Dec 2026, in `docs/requirements.md`).
 - Fixed 16 Dec: on the app's booking times, a screen reader said the last day twice ('Sat 9 Jan Sat 9 Jan')
   when the last row held one day; a one-day strip now has no week label of its own.
 - Fixed 16 Dec: a lesson cancelled late whose credit the coach later gave back now reads "It was a late cancellation, so the

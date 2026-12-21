@@ -24,7 +24,7 @@ module Web
     private
 
     def find_purchase
-      return redirect_to("/") unless current_user
+      return redirect_to(student_home_page_path) unless current_user
 
       @purchase = ::Packages::AutoRenew.find(current_user, params[:id])
       not_found unless @purchase

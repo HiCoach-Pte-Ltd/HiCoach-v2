@@ -34,7 +34,7 @@ module Web
 
     private
 
-    def return_path = safe_return_path(params[:return_to]) || "/"
+    def return_path = return_path_or_home
 
     def too_many_tries(message) = refuse(message)
 
