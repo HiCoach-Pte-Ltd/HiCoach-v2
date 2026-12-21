@@ -122,7 +122,7 @@ Google and Apple for accounts moved from v1 (built 12 Dec 2026; the import plan'
 - No email says "Google was linked to your account". The person has just typed a code from that inbox. The other choice is a second email like "Your HiCoach password was changed".
 - The kept ids stay on the account after linking. The other choice was to clear them, which loses what support can read about where an account came from.
 - The test site's sample people are sent no code, as with every other email.
-- Not built yet (the rest of piece 2): asking a person whose name was taken from their email for their real name. Switched-off accounts are built (next section). Closed accounts come with closing an account.
+- Asking a person whose name was taken from their email for their real name is built (20 Dec 2026; see "Passwords carry over"). Switched-off accounts are built (next section). Closed accounts come with closing an account.
 
 Accounts that are switched off (built 12 Dec 2026; the import plan's piece 2, part 2). HiCoach staff can switch a whole account off and on again. The import brings an account that v1 had switched off into v2 switched off (findings 9.15). Each point is Recommended: Claude's choice, 12 Dec 2026, for Joshua to change:
 
@@ -788,7 +788,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   7. What the student reads. On the booking page, above the button, once a time is picked: "This lesson is S$40 (S$40 off with SUMMER10)."; for a weekly lesson "The first lesson is ...", "Every lesson is ..." or "Lessons in the first 4 weeks are ...", then "After that, S$80 a lesson." On the lesson's page the price reads "S$40 (S$40 off with SUMMER10)"; once the lesson is over, or was cancelled and charged, the price is the full one and a row "Promo code" says "SUMMER10: S$40 off".
   8. A price the code brings under S$1.04 (rule 9) reads "S$0.80 (S$79.20 off with SUMMER10). HiCoach doesn't allow a payment below S$1.04, so your card pays S$1.04".
   9. What the coach reads. On the lesson's card "You earn S$37.56 with SUMMER10", and on the lesson's page "Lisa used your code SUMMER10: S$40 off."
-  10. The booking page has its "Promo code" row only while the coach or HiCoach has a code running. The custom time page has no row yet.
+  10. The booking page has its "Promo code" row only while the coach or HiCoach has a code running. A custom time is sent from the same details, so its code is typed in the same row (found already working, with its own test, 22 Dec 2026).
   11. After a disagreement, part of a lesson given back is that part of the price after the code, never more than was charged.
   12. The app's booking API takes the code and says the same sentences (`promo_code`, `promo_line`). The app's booking screen has no field for it yet.
   13. Credit that arrives after booking and pays for the whole lesson leaves the code with nothing to take off (rule 3), and the use stays counted. For Joshua to confirm (roadmap, "Questions for Joshua").

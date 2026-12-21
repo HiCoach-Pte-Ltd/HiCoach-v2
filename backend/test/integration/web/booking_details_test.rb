@@ -175,4 +175,26 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     at_sample_time { get MONEY, params: { times: [ SUNDAY ] } }
     assert_response :not_found
   end
+
+  # Spec, "Promo codes": a custom time is sent from the same details, so its code is typed in the same row.
+  test "a promo code with a custom time: the row is on the details, the line says what it takes off, and the lesson is booked with it" do
+    code = PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50, weekly_weeks: 1)
+    time = { day: "2026-12-18", starts: "06:00", minutes: "60" }
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        get PAGE, params: time
+      end
+      assert_response :ok
+      assert_select "input#book-promo[name=promo_code]"
+      assert_equal "This lesson is S$40 (S$40 off with SUMMER10). #{held(4000)}", line(time.merge(promo_code: "summer10"))
+
+      at_sample_time { post "#{PAGE}/book", params: time.merge(promo_code: "nope") }
+      assert_equal "NOPE isn't a code we know. Check the spelling.", flash[:book_error]
+      at_sample_time { post "#{PAGE}/book", params: time.merge(promo_code: "summer10") }
+      lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+      assert_equal [ code, t("2026-12-18 06:00"), 4000 ], [ lesson.promo_code, lesson.starts_at, CardPayment.find_by!(lesson: lesson).amount_cents ]
+    end
+  end
 end
