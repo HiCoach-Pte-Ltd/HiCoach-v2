@@ -105,6 +105,15 @@ class CoachMediaApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 422, "media_type", "Pick an MP4 or MOV video." ], [ response.status, error_code, body.dig("error", "message") ]
     assert_includes @store.deleted, key
     assert_nil coach.reload.video_key
+
+    # So is one sent as a video whose bytes are a page.
+    start("video", "video/mp4", 1_000)
+    key = body["key"]
+    @store.put(key, byte_size: 1_000, content_type: "video/mp4", start: "<html><body>".b)
+    attach("video", key)
+    assert_equal [ 422, "media_type" ], [ response.status, error_code ]
+    assert_includes @store.deleted, key
+    assert_nil coach.reload.video_key
   end
 
   test "with no store, uploads say they aren't working" do

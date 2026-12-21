@@ -16,8 +16,30 @@ module MediaStore
   class Unavailable < StandardError; end
 
   # How each type of file HiCoach takes begins, so a file is known by what it holds, not by the type
-  # it was sent with.
-  SIGNATURES = { "image/jpeg" => "\xFF\xD8\xFF".b, "image/png" => "\x89PNG\r\n\x1A\n".b, "application/pdf" => "%PDF-".b }.freeze
+  # it was sent with: [where, bytes] pairs, any one of which will do. HEIC, MP4 and MOV are ISO media
+  # files: a box size, then "ftyp" and the brand (an older MOV may open with another box).
+  SIGNATURES = {
+    "image/jpeg" => [ [ 0, "\xFF\xD8\xFF" ] ],
+    "image/png" => [ [ 0, "\x89PNG\r\n\x1A\n" ] ],
+    "application/pdf" => [ [ 0, "%PDF-" ] ],
+    "image/heic" => %w[heic heix hevc hevx mif1 msf1].map { [ 4, "ftyp#{_1}" ] },
+    "video/mp4" => [ [ 4, "ftyp" ] ],
+    "video/quicktime" => %w[ftyp moov wide mdat free skip].map { [ 4, _1 ] }
+  }.transform_values { |pairs| pairs.map { |at, bytes| [ at, bytes.b ].freeze }.freeze }.freeze
+  # Enough of a file's start to tell its type.
+  SIGNATURE_BYTES = 12
+
+  # Whether a file that begins with `start` is of `content_type`. False for a type not in SIGNATURES.
+  def self.signed?(content_type, start)
+    start = start.to_s.b
+    SIGNATURES.fetch(content_type, []).any? { |at, bytes| start.byteslice(at, bytes.bytesize) == bytes }
+  end
+
+  # The start of a file of `content_type`, for tests and the fake store.
+  def self.sample_start(content_type)
+    at, bytes = SIGNATURES.fetch(content_type, [ [ 0, "".b ] ]).first
+    ("\0".b * at) + bytes
+  end
 
   def self.current
     return @current if defined?(@current)

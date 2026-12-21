@@ -17,7 +17,7 @@ module MediaStore
 
     # A file that starts as its type says, unless `start` says otherwise.
     def put(key, byte_size:, content_type:, start: nil)
-      @objects[key] = { byte_size: byte_size, content_type: content_type, start: start || SIGNATURES.fetch(content_type, "".b) }
+      @objects[key] = { byte_size: byte_size, content_type: content_type, start: start || MediaStore.sample_start(content_type) }
     end
 
     def write(key, data, content_type:)
