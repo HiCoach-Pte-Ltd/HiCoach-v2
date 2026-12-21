@@ -554,10 +554,6 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
-- Past lessons of a person who closed their v1 account (the v1 import, piece 8) are left out and counted.
-  Recommended, as the import plan says: bring the person in as a closed login (can't sign in, on nobody's
-  list), with the name and email v1 still holds, only where a lesson of the last 7 years needs them. Reply
-  "yes" or "no".
 - PayNow at the package checkout (slice 5) needs Airwallex's test keys: `docs/deploy/joshua-steps.md`, step C.
 - The retention policy (`docs/data-retention.md`, approved text) needs three rows changed after your 21 Dec
   answers: chat blocks and reports kept until the account closes, how long a reset code for an unknown address
