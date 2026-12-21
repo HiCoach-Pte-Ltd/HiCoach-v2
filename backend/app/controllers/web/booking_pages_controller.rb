@@ -55,19 +55,20 @@ module Web
       render partial: "custom_panel", locals: { custom: @custom }
     end
 
-    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=
+    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=&promo_code=
     # (or day, starts and minutes for a custom time): the line above "Ask Daniel" about the money and
-    # cancelling, from what Requests::Book would hold for that request. The page puts it in place as
-    # the form changes. Nothing is saved.
+    # cancelling, from what Requests::Book would hold for that request, after what a promo code typed would
+    # take off or why it can't be used. The page puts it in place as the form changes. Nothing is saved.
     def money
       now = Time.current
       page = ::Student::BookingPage.new(@coach, current_user, now: now)
       return head(:not_found) unless page.state == :open
 
-      held = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: now, custom: custom_param,
+      book = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: now, custom: custom_param,
                                                         sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
-                                                        place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents]).held_cents
-      render partial: "money", locals: { line: page.money_line(held) }
+                                                        place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
+                                                        promo_code: text_param(:promo_code))
+      render partial: "money", locals: { line: page.money_line(book.held_cents), promo: book.promo_line }
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers
@@ -87,7 +88,7 @@ module Web
 
     # POST /:slug/book {length (minutes), times: [ISO 8601 start], sport_id, repeat,
     # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
-    # court_booker, note}; for a custom time {day, starts, minutes} in place of length and times.
+    # court_booker, note, promo_code}; for a custom time {day, starts, minutes} in place of length and times.
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
@@ -101,7 +102,7 @@ module Web
                                                           place_charge_cents: params[:place_charge_cents],
                                                           place_session: params[:place_session],
                                                           location_detail: text_param(:location_detail),
-                                                          class_size: params[:class_size]).call
+                                                          class_size: params[:class_size], promo_code: text_param(:promo_code)).call
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.
       if result.approve
         return redirect_to(payment_page_path(result.approve.id, return_to: "/home/lessons/#{result.approve.id}"))
@@ -125,7 +126,7 @@ module Web
     # What the form sent that the page puts back after a refusal: the starts ticked, who it is for, the
     # switch, the place, the court and the note.
     KEPT = %w[sport_id repeat learner_id child_name child_birth_year class_size court_booker location_name location_detail
-              place_ticket place_charge_cents place_session note].freeze
+              place_ticket place_charge_cents place_session note promo_code].freeze
     # The typed words, left out when keeping them would make the session cookie too big.
     KEPT_TYPED = %w[child_name location_name location_detail place_ticket place_charge_cents place_session note].freeze
     KEPT_BYTES = 1500

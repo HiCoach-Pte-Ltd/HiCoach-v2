@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_090000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -813,6 +813,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_090000) do
     t.uuid "group_class_id"
     t.datetime "free_cancel_until"
     t.boolean "paid_in_old_app"
+    t.uuid "promo_code_id"
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -823,6 +824,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_090000) do
     t.index ["sport_id"], name: "index_lessons_on_sport_id"
     t.index ["status"], name: "index_lessons_on_status"
     t.index ["place_id"], name: "index_lessons_on_place_id"
+    t.index ["promo_code_id"], name: "index_lessons_on_promo_code_id", where: "(promo_code_id IS NOT NULL)"
     t.index ["group_class_id"], name: "index_lessons_on_group_class_id"
     t.index ["starts_at"], name: "index_lessons_on_starts_at_confirmed", where: "((status)::text = 'confirmed'::text)"
   end
@@ -1071,8 +1073,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_090000) do
     t.datetime "given_back_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.uuid "lesson_id"
+    t.uuid "recurring_series_id"
+    t.index ["lesson_id"], name: "index_promo_code_uses_on_lesson_id", unique: true, where: "(lesson_id IS NOT NULL)"
     t.index ["promo_code_id", "user_id"], name: "index_promo_code_uses_once_a_login", unique: true, where: "(given_back_at IS NULL)"
     t.index ["promo_code_id"], name: "index_promo_code_uses_on_promo_code_id"
+    t.index ["recurring_series_id"], name: "index_promo_code_uses_on_recurring_series_id", unique: true, where: "(recurring_series_id IS NOT NULL)"
     t.index ["user_id"], name: "index_promo_code_uses_on_user_id"
   end
 
@@ -1178,10 +1184,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_090000) do
     t.jsonb "class_rates", default: {}, null: false
     t.uuid "group_class_series_id"
     t.datetime "coach_confirmed_at"
+    t.uuid "promo_code_id"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"
     t.index ["price_change_id"], name: "index_recurring_series_on_price_change_id"
+    t.index ["promo_code_id"], name: "index_recurring_series_on_promo_code_id", where: "(promo_code_id IS NOT NULL)"
     t.index ["sport_id"], name: "index_recurring_series_on_sport_id"
     t.index ["starts_on"], name: "index_recurring_series_waiting_on_starts_on", where: "((status)::text = 'waiting_for_coach'::text)"
     t.index ["place_id"], name: "index_recurring_series_on_place_id"
@@ -1624,6 +1632,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_090000) do
   add_foreign_key "lessons", "coach_profiles"
   add_foreign_key "lessons", "learners"
   add_foreign_key "lessons", "places"
+  add_foreign_key "lessons", "promo_codes"
   add_foreign_key "lessons", "recurring_series"
   add_foreign_key "lessons", "recurring_series", column: "make_up_series_id"
   add_foreign_key "lessons", "sports"
@@ -1668,7 +1677,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_090000) do
   add_foreign_key "penalty_points", "users", column: "removed_by_id"
   add_foreign_key "price_changes", "coach_profiles"
   add_foreign_key "price_changes", "sports"
+  add_foreign_key "promo_code_uses", "lessons"
   add_foreign_key "promo_code_uses", "promo_codes"
+  add_foreign_key "promo_code_uses", "recurring_series"
   add_foreign_key "promo_code_uses", "users"
   add_foreign_key "promo_codes", "coach_profiles"
   add_foreign_key "promo_codes", "users", column: "created_by_id"
@@ -1682,6 +1693,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_090000) do
   add_foreign_key "recurring_series", "learners"
   add_foreign_key "recurring_series", "places"
   add_foreign_key "recurring_series", "price_changes"
+  add_foreign_key "recurring_series", "promo_codes"
   add_foreign_key "recurring_series", "sports"
   add_foreign_key "recurring_series", "users", column: "payer_id"
   add_foreign_key "recurring_series", "group_class_series"

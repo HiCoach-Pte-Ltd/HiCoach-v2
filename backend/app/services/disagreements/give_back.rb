@@ -113,7 +113,9 @@ module Disagreements
     # The price of those minutes, never more than was charged. With the whole lesson, also what was
     # charged on top of its price: the distance charge.
     def card_cents(minutes, whole:, by_card:)
-      price = ->(part) { Lesson.price_cents_for(@lesson.rate_cents, part) }
+      # A promo code came off the card's part: each minute carries its share of what the code took off.
+      off = @payment.promo_off_cents
+      price = ->(part) { Lesson.price_cents_for(@lesson.rate_cents, part) - (by_card.positive? ? off * part / by_card : 0) }
       cents = price[minutes]
       cents += charged.charged_cents - price[by_card] if whole
       cents.clamp(0, charged.charged_cents)

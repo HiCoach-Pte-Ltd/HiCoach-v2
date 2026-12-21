@@ -319,7 +319,8 @@ module Student
       return GroupClasses::AskedFor.student_rows(@lesson, coach_first_name) if @lesson.for_class?
 
       [ [ "Price", price_line || Copy.money(@lesson.price_cents) ],
-        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?) ]
+        ([ "Promo code", promo_row ] if price_line.nil? && promo_row),
+        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?) ].compact
     end
 
     # How a lesson still to be paid is paid: "1 h of credit", "S$80", or "30 min of credit, S$40". It
@@ -331,9 +332,19 @@ module Student
 
       payment = Lessons::Payment.new(@lesson, now: @now, confirming: @user)
       credit = payment.credit_minutes
-      return Copy.money(@lesson.price_cents) if credit.zero?
+      card = Copy.promo_price_of(payment) || Copy.money(payment.lesson_part_cents)
+      return card if credit.zero?
 
-      [ Copy.credits(credit), (Copy.money(payment.lesson_part_cents) if payment.lesson_part_cents.positive?) ].compact.join(", ")
+      [ Copy.credits(credit), (card if payment.lesson_part_cents.positive?) ].compact.join(", ")
+    end
+
+    # A lesson that is over, or was cancelled and charged, says what its code took off beside the price:
+    # "SUMMER10: S$40 off". Nil with no code, when the code took nothing off, or for a lesson nobody pays for.
+    def promo_row
+      return if @lesson.status == "declined" || (@lesson.status == "cancelled" && !@lesson.cancellation&.charged?)
+
+      payment = Lessons::Payment.new(@lesson, now: @now)
+      "#{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off" if payment.promo_off_cents.positive?
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence

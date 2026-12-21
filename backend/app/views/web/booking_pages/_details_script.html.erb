@@ -10,6 +10,7 @@
 
     var place = form.querySelector("#book-place");
     var note = form.querySelector("#book-note");
+    var promo = form.querySelector("#book-promo");
     var child = form.querySelector("[data-book-child]");
     var money = form.querySelector("[data-book-money-line]");
 
@@ -24,13 +25,14 @@
       var court = form.querySelector('input[name="court_booker"]:checked');
       say("court", court && court.value ? court.nextElementSibling.textContent : "");
       say("note", note.value.trim());
+      if (promo) say("promo", promo.value.trim().toUpperCase());
       var who = form.querySelector('input[name="learner_id"]:checked');
       child.hidden = !(who && who.value === "new");
     }
 
     var asked = 0;
     var wait;
-    var sent = ["length", "times[]", "sport_id", "repeat", "class_size", "place_ticket", "place_charge_cents", "day", "starts", "minutes"];
+    var sent = ["length", "times[]", "sport_id", "repeat", "class_size", "place_ticket", "place_charge_cents", "day", "starts", "minutes", "promo_code"];
 
     function ask() {
       var mine = ++asked;

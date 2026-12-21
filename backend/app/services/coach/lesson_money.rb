@@ -24,7 +24,7 @@ module Coach
       return nil unless card_cents.positive?
 
       receives_cents = Fees.coach_receives_cents(card_cents)
-      { line: Copy.card_money_line(receives_cents),
+      { line: Copy.card_money_line(receives_cents, code: (payment.promo_code.code if payment.promo_off_cents.positive?)),
         card_cents: card_cents, coach_receives_cents: receives_cents }
     end
   end

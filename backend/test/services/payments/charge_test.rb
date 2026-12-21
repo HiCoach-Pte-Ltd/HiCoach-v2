@@ -31,6 +31,20 @@ class PaymentsChargeTest < ActiveSupport::TestCase
     end
   end
 
+  # Spec, "Promo codes": the coach bears their own code, and the fee is worked out on the price after it.
+  test "a lesson with the coach's promo code is held and charged at the price after the code" do
+    give_card(sarah)
+    ended = lesson(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50))
+    with_payments do |fake|
+      held = hold(ended)
+      assert_equal 4000, held.amount_cents
+      charge(ended)
+      assert_equal [ [ held.intent_id, 4000 ] ], fake.captured
+      # S$40 less 3.6% (S$1.44) and S$1.
+      assert_equal 3756, daniel.coach_earnings.find_by!(lesson: ended).amount_cents
+    end
+  end
+
   test "charging twice takes the money once" do
     give_card(sarah)
     ended = lesson

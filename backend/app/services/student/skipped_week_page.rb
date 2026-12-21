@@ -110,7 +110,7 @@ module Student
     def dates = @now.in_time_zone.to_date..SkippedWeeks::Ask.last_date(@now)
     def diary = @diary ||= Coach::FreeSlots::Diary.new(@coach, from: dates.first, to: dates.last)
 
-    def price_cents = Lesson.price_cents_for(@series.rate_for(@week.starts_at), @series.duration_minutes)
+    def price_cents = PromoCodes::Price.week_cents(@series, @week.usual_starts_at, @series.duration_minutes, rate_at: @week.starts_at)
 
     def pick_line
       if one_time? then "Pick a time that suits you. #{coach_first_name} accepts it, or declines."

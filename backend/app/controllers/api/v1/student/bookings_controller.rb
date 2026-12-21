@@ -57,7 +57,8 @@ module Api
         def book(**more)
           ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: Time.current, custom: custom_param,
                                                      sport_id: params[:sport_id], repeat: book_repeat?, class_size: params[:class_size],
-                                                     place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents], **more)
+                                                     place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
+                                                     promo_code: text_param(:promo_code), **more)
         end
 
         def book_repeat? = ActiveModel::Type::Boolean.new.cast(params[:repeat]) || false
