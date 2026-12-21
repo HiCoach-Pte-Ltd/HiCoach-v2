@@ -34,6 +34,21 @@ module LessonLinks
 
     def tom = @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
 
+    # Seen on the test site, 21 Dec 2026: a coach on his own Students list sent himself a lesson. It sat
+    # under his "Waiting for you", and opened as his own link with nothing to press.
+    test "a coach is never their own student: no link to themselves, and none waits for them" do
+      own = Learner.create!(name: "Daniel Reyes", user: users(:daniel))
+      CoachStudent.create!(coach_profile: coach, payer: users(:daniel), learner: own, joined_on: Date.new(2026, 9, 1))
+      assert_equal "link_student", refusal_code { make_link(student: { learner_id: own.id, payer_id: users(:daniel).id }) }
+
+      # One made before the rule.
+      link = make_link
+      link.lesson.update_columns(payer_id: users(:daniel).id, learner_id: own.id)
+      assert_not Page.for_user?(link, link.lesson, users(:daniel))
+      assert_equal :yours, page(link, users(:daniel)).state
+      assert_empty Student::Agenda.new(users(:daniel), now: now).open_links
+    end
+
     test "Lisa confirms Chloe's lesson: it is booked, a request for the time is declined and Daniel is told" do
       link = make_link
       request = create_request(learner: :marcus, starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))

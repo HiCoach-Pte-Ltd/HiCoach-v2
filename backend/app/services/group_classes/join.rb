@@ -149,6 +149,7 @@ module GroupClasses
 
     def check
       refuse("class_closed") unless Page.open?(@class, @now)
+      refuse("class_own") if @class.coach_profile.user_id == @user.id
       refuse("class_gone") if Hiding.hidden_from?(@class, @user, now: @now)
       refuse("coach_off") unless Identity::Access.bookable?(@class.coach_profile)
       refuse("account_stopped") if BookingStop.stopped?(@user)

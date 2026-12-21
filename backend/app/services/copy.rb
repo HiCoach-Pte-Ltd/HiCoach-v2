@@ -96,6 +96,7 @@ module Copy
     # Joining a group class on its link page
     "class_closed" => "This class can't be joined any more.",
     "class_gone" => "This class is no longer available.",
+    "class_own" => "This is your own class. Students join here.",
     "class_hide_student" => "Pick from your own students.",
     "class_hide_place" => "Someone you picked has a place in this class, or their family does, so it can't be hidden from them.",
     "class_started" => "This class has started or been cancelled, so it can't be changed now.",

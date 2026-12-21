@@ -25,8 +25,11 @@ module LessonLinks
 
     # Whether this account may confirm the link, or see it once booked: whoever claimed it, else the
     # payer the coach picked, else (a new student, unclaimed) anyone signed in.
+    # Never the coach who sent it, even when they are on their own Students list: a coach can't be
+    # their own student, so the link isn't "waiting for" them anywhere.
     def self.for_user?(link, lesson, user)
       return false unless user
+      return false if user.id == link.coach_profile.user_id
       return link.claimed_by_id == user.id if link.claimed_by_id
       return lesson.payer_id == user.id if lesson.payer_id
 
