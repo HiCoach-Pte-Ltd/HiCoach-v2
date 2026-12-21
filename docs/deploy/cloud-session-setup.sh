@@ -19,6 +19,11 @@ set -euo pipefail
 RUBY_PREFIX="${RUBY_PREFIX:-/opt/rbenv/versions/3.4.13}"
 FLUTTER_DIR="${FLUTTER_DIR:-/opt/flutter}"
 FLUTTER_SHA=4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678
+# Building Ruby downloads gems from rubygems.org; point the older Ruby that
+# runs that download at the session's certificate bundle so it trusts the proxy.
+for f in "${SSL_CERT_FILE:-}" "${CURL_CA_BUNDLE:-}" "${GIT_SSL_CAINFO:-}" /root/.ccr/ca-bundle.crt; do
+  if [ -n "$f" ] && [ -f "$f" ]; then export SSL_CERT_FILE="$f"; break; fi
+done
 REPO="$(pwd)/HiCoach-v2"
 [ -d "$REPO" ] || REPO="$(pwd)"
 

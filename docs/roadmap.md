@@ -1237,6 +1237,9 @@ Small things to do along the way:
   everything and ended cleanly, a second run skipped every step in 2 seconds. For Joshua: paste the file into the
   "HiCoach Testing" environment's setup script (a session can only edit the environment it runs in), and allow
   `github.com` and `storage.googleapis.com` in its network if a first session reports them blocked.
+  Pasted and tried 21 Dec in a fresh session on the environment: the Ruby build stopped because the older Ruby
+  that downloads its bundled gems didn't trust the network's certificate. The script now points that Ruby at the
+  session's certificate bundle; the fixed script ran cleanly there and is saved in the environment.
 
 ## How the work is run (Decided 7 Dec 2026)
 
