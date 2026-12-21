@@ -25,4 +25,23 @@ void main() {
       }
     }
   });
+
+  // Coach screens audit, finding 23: "computer’s" sat beside "Alex's card".
+  // The app writes the straight apostrophe everywhere.
+  test('the app uses one kind of apostrophe', () {
+    final files = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'));
+    for (final f in files) {
+      final lines = f.readAsLinesSync();
+      for (var i = 0; i < lines.length; i++) {
+        expect(
+          lines[i].contains('\u2019'),
+          isFalse,
+          reason: 'curly apostrophe at ${f.path}:${i + 1}',
+        );
+      }
+    }
+  });
 }

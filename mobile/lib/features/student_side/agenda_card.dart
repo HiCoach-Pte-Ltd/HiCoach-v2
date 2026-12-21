@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
@@ -42,6 +43,7 @@ class AgendaCardView extends StatelessWidget {
       _ => (c.paper2, c.ink, c.grey),
     };
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
+    final large = HcLayout.largeTextOf(context);
     return HcPressable(
       onTap: card.opensPage
           ? () => context.push(
@@ -77,24 +79,32 @@ class AgendaCardView extends StatelessWidget {
             ),
             borderRadius: radius,
           ),
+          // With large text the day and time go above the lesson, on one
+          // line: beside it, on a phone, "11:00 am" broke after "11:00".
           child: IntrinsicHeight(
-            child: Row(
+            child: Flex(
+              direction: large ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Container(
                   key: const ValueKey('agenda-time-block'),
                   // Wider with larger text, so the day and time keep to one line.
-                  width: MediaQuery.textScalerOf(context)
-                      .scale(108)
-                      .clamp(108, 145),
+                  width: large
+                      ? null
+                      : MediaQuery.textScalerOf(context)
+                            .scale(108)
+                            .clamp(108, 145),
                   padding: const EdgeInsets.symmetric(
                     horizontal: HiCoachShape.space12,
                     vertical: HiCoachShape.space16,
                   ),
                   color: fill,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
+                  child: Wrap(
+                    direction: large ? Axis.horizontal : Axis.vertical,
+                    spacing: large ? HiCoachShape.space8 : 2,
+                    crossAxisAlignment: large
+                        ? WrapCrossAlignment.center
+                        : WrapCrossAlignment.start,
                     children: [
                       Text(
                         card.day,
@@ -111,7 +121,9 @@ class AgendaCardView extends StatelessWidget {
                     ],
                   ),
                 ),
+                // Flex 0 when stacked: under the time it takes its own height.
                 Expanded(
+                  flex: large ? 0 : 1,
                   child: Padding(
                     // 12 at the sides: "Move to Mon 14 Dec, 5:00 pm?" fits.
                     padding: const EdgeInsets.symmetric(
