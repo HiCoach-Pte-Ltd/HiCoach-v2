@@ -1,9 +1,159 @@
-# What only Joshua can do, in the shortest order (16 Dec 2026)
+# What only Joshua can do, in the shortest order (16 Dec 2026, brought up to date 21 Dec 2026)
 
 Claude can't sign in to Google Cloud, Firebase, Apple's developer account, App Store Connect or Airwallex, so
 these steps are Joshua's. Everything else on the roadmap's "Things only Joshua can do" list is either done or
 handed to Claude. Since 16 Dec 2026, Claude can use Codemagic itself (a Codemagic API token is saved in the
 Default cloud environment): it fills the `hicoach_app_config` group, starts test builds and reads their logs.
+Only a session that runs in the Default environment has that token.
+
+## Left to do, 21 Dec 2026, in this order
+
+Every item below has all its steps written out, here or in the section it points to. Steps 1 to 5 of the
+older list further down are done; step 1b's status isn't known, so A below checks it.
+
+### A. A test build on your phones (10 minutes, then about 40 minutes of waiting)
+
+Why Claude can't do the try itself: it runs in a cloud machine with no phone, and notifications with the app
+closed, Apple Calendar and links that open the app only happen on a real phone in a hand. Claude can start
+the build when its session runs in the Default environment (the Codemagic token is there); this session
+doesn't, so either start it yourself (steps 1 to 4) or open a new session in the Default environment and
+ask Claude to start it.
+
+1. Open `https://codemagic.io/apps` and sign in.
+2. Open the HiCoach-v2 app, press **Start new build**, choose the branch `main` and the workflow
+   **Release candidate → TestFlight + Play internal testing**, and press **Start new build**.
+3. Wait for it to finish (about 40 minutes). If it stops at "Build iOS app (IPA)" with a message that the
+   profile "doesn't include" something, do step 1b below (renew the signing profile), then start it again.
+   Any other red step: send Claude the step's name and its last few lines.
+4. Install it:
+   - iPhone: open the **TestFlight** app (from the App Store if you don't have it). HiCoach shows there
+     within about 30 minutes of the build ending; press **Install**.
+   - Android: Play Console → HiCoach → **Testing → Internal testing**. The build waits there as a draft (see
+     section 7 below for why): open it, press **Save**, then **Start rollout to Internal testing**, then on
+     the phone open the testers' link shown on that page under **Testers → Copy link**, and install.
+5. The tries themselves are in the roadmap's "Things only Joshua can do": allow notifications, then have
+   Daniel get a booking request with the app closed (sound on, then on silent); Apple Calendar as Daniel and
+   as Lisa; tap a booking page link and a lesson link; the six card tries. Write down what you see for each
+   and send it to Claude.
+
+### B. Let the test bucket accept "don't replace a file" (2 minutes)
+
+You agreed on 21 Dec 2026 that this can change. Claude has no Google Cloud sign-in, so it is one paste. It
+closes a gap: today a file sent on a disagreement can be swapped for another for 15 minutes.
+
+1. Open `https://console.cloud.google.com`, pick the project `hicoach-app` at the top, and press the **>_**
+   button at the top right (Cloud Shell). Wait for the line ending in `$`.
+2. Paste this and press Enter:
+
+   ```sh
+   BUCKET=hicoach-staging-media
+   cat > /tmp/cors.json <<'JSON'
+   [{"origin": ["https://coach.hicoach.app", "https://hicoach-coach.web.app",
+                 "https://hicoach-backend-staging-139369729295.asia-southeast1.run.app"],
+     "method": ["PUT", "GET"],
+     "responseHeader": ["Content-Type", "x-goog-content-length-range", "x-goog-if-generation-match"],
+     "maxAgeSeconds": 3600}]
+   JSON
+   gcloud storage buckets update gs://$BUCKET --cors-file=/tmp/cors.json
+   gcloud storage buckets describe gs://$BUCKET --format="value(cors_config)"
+   ```
+
+3. What you should see: the last line lists `x-goog-if-generation-match` among the headers. Tell Claude;
+   it then makes the code change. Until the code change, nothing behaves differently.
+
+### C. Airwallex test keys (15 minutes)
+
+Unblocks: adding a card on the test site, and PayNow at the package checkout (one of slice 5's three
+pieces). These are test keys: they only work with Airwallex's test cards and move no real money.
+
+Steps: `docs/deploy/staging.md`, step 7. In short: sign up or sign in at
+`https://www.sandbox.airwallex.com`, then **Account → Developer → API keys**, create a key, keep the page
+open; paste the Cloud Shell block from step 7 (it asks for the Client ID, then the API key; neither shows on
+screen); then in GitHub, HiCoach-v2 → **Settings → Secrets and variables → Actions → Variables → New
+repository variable**, name `STAGING_AIRWALLEX`, value `1`; then **Actions → Staging → Run workflow**.
+
+For PayNow, also: in the sandbox, **Payments → Payment methods** (Airwallex may call it **Settings →
+Payment methods**), check that **PayNow** is on, and turn it on if it isn't. Tell Claude when it is.
+
+### D. Airwallex's messages (10 minutes, after C)
+
+Unblocks: trying refunds, disputes and payouts on the test site. Steps: `docs/deploy/staging.md`, step 9
+(five clicks in the sandbox, one Cloud Shell paste, then the GitHub variable `STAGING_AIRWALLEX_WEBHOOK` =
+`1`).
+
+### E. Google Calendar (20 minutes, then Google's review)
+
+1. `docs/deploy/staging.md`, step 11: items 2 to 4 in the Google Cloud console, its Cloud Shell paste, then
+   the GitHub variable `STAGING_GOOGLE_CALENDAR` = `1`, then **Actions → Staging → Run workflow**.
+2. Connect your own Google account once, in two places, after the Staging run is green:
+   - In the coach app on the test site, signed in as daniel@example.sg: **Settings → Google Calendar →
+     Connect Google Calendar**, choose your Google account, **Advanced → Go to HiCoach**, tick the boxes,
+     **Continue**. You should land back on the app with "Connected".
+   - On the test site's student pages, signed in as a student: open `/account/calendar`, then the same.
+   Send Claude what each page said at the end.
+3. Asking Google to approve HiCoach (once 2 works): Google Cloud console → **Google Auth Platform →
+   Verification centre → Prepare for verification**. Ask Claude for the text and the video script first; it
+   writes the reason for each of the three permissions and a 1-minute script. You record the video on your
+   phone or computer (a coach connecting a calendar on the test site), upload it to YouTube as
+   **Unlisted**, paste its link and the text into the form, and press **Submit for verification**. Google
+   answers by email, usually within 10 days.
+
+### F. App Store Connect: the App Privacy answer (5 minutes, before the first App Store release of v2)
+
+1. Open `https://appstoreconnect.apple.com` → **Apps** → **HiCoach**.
+2. In the left column, under **General** (Apple sometimes lists it under **Trust & Safety**), press **App
+   Privacy**.
+3. Under **Data Types**, press **Edit**. Tick **Other Data Types** (in the "Other Data" group; Apple has no
+   "calendar" type, so this is the closest. Recommended: Claude's choice, 21 Dec 2026). Press **Save**.
+4. Apple asks about the new type. Answer: used for **App Functionality** only; **linked to the user's
+   identity**: Yes; **used for tracking**: No. Press **Save**.
+5. Press **Publish** at the top right. It is the busy times the iPhone app sends HiCoach from Apple
+   Calendar (slice 9).
+
+### G. Google Play: the full-screen notice form (5 minutes, only if Play asks)
+
+Play didn't ask for it on 18 Dec 2026. If a later build is refused with "You must let us know whether your
+app uses any full-screen intent permissions":
+
+1. Play Console → HiCoach → **Policy → App content** (or **App content → Needs attention**).
+2. Open **Full-screen intent** → **Start** (or **Manage**).
+3. Answer that the app uses it, for the coach's new lesson request alarm, and that HiCoach is **not** a
+   calling or alarm-clock app. **Save**, then **Submit**.
+
+### H. A new copy of v1 for the rehearsal (10 minutes, when Claude asks)
+
+Claude asks before the import's checks need fresh counts. Then:
+
+1. AWS console → **IAM → Users → `hicoach-rehearsal-claude` → Security credentials → Access keys**. If the key
+   shows **Inactive**: **Actions → Activate**. (Section 0 below has what to do if there is no key.)
+2. Tell Claude. It copies v1's database on AWS without changing anything there and gives you a block of
+   download addresses.
+3. In Google Cloud's Cloud Shell (as in B, step 1), paste `bash rehearsal.sh load`, then paste the block when
+   it asks, and press Enter. Wait for "Loaded" (10 to 60 minutes) and send Claude the counts it prints
+   (`docs/deploy/rehearsal.md`, "Loading a copy of v1", says what you should see).
+4. AWS console, the same page as step 1: **Actions → Deactivate**.
+
+### I. After the move to v2 is checked (15 minutes, once)
+
+1. Cloud Shell (as in B, step 1): `bash rehearsal.sh destroy`. Type `hicoach-rehearsal` when asked. It
+   deletes the rehearsal copy and its site.
+2. AWS console → **IAM → Users → `hicoach-rehearsal-claude`** → **Delete**, and type the name to confirm.
+3. Optional tidy-up, Cloud Shell: `gcloud secrets delete staging-openweather-api-key --project hicoach-app`
+   (unused since 12 Dec 2026).
+4. The two link files (`/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`) are
+   checked by Claude before the switch, not after; nothing to do here.
+
+### J. Airwallex: four emails (Claude drafts them)
+
+Before real payments, not before testing. Ask Claude for the drafts; you send them from your HiCoach email to
+your Airwallex contact (Neil) and forward the answers to Claude:
+
+1. What the card check, a payout, a chargeback and a refund cost on HiCoach's account.
+2. The written copy of what Neil said on 11 Dec 2026.
+3. Turning on a name per payment ("dynamic descriptor") so card statements read HICOACH.
+4. Registering hicoach.app for Apple Pay and Google Pay.
+
+## The older list (16 Dec 2026)
 
 Each step says what it unblocks. Do them in any order; the first three are the ones most things wait on.
 

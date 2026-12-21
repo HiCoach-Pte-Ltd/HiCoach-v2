@@ -194,7 +194,7 @@ cat > /tmp/cors.json <<'JSON'
 [{"origin": ["https://coach.hicoach.app", "https://hicoach-coach.web.app",
               "https://hicoach-backend-staging-139369729295.asia-southeast1.run.app"],
   "method": ["PUT", "GET"],
-  "responseHeader": ["Content-Type", "x-goog-content-length-range"],
+  "responseHeader": ["Content-Type", "x-goog-content-length-range", "x-goog-if-generation-match"],
   "maxAgeSeconds": 3600}]
 JSON
 gcloud storage buckets update gs://$BUCKET --cors-file=/tmp/cors.json
@@ -210,7 +210,9 @@ If it says the bucket name is taken, change `BUCKET=` to another name (for examp
 `hicoach-staging-media-2`) and paste it again. Then in GitHub add the variable `STAGING_MEDIA_BUCKET`
 with the bucket's name, as in step 3, and run **Actions → Staging → Run workflow**.
 
-**If the bucket was made before 11 Dec 2026**, students' pages can't send files to it yet (photos and PDFs on
+**If the bucket was made before 21 Dec 2026**, paste the block below once: it adds
+`x-goog-if-generation-match`, which an upload link that refuses to replace a file sends
+(`docs/deploy/joshua-steps.md`, B). Made before 11 Dec 2026, students' pages can't send files to it at all yet (photos and PDFs on
 a disagreement). Open Cloud Shell and paste this once; change `BUCKET=` if yours has another name:
 
 ```sh
@@ -219,7 +221,7 @@ cat > /tmp/cors.json <<'JSON'
 [{"origin": ["https://coach.hicoach.app", "https://hicoach-coach.web.app",
               "https://hicoach-backend-staging-139369729295.asia-southeast1.run.app"],
   "method": ["PUT", "GET"],
-  "responseHeader": ["Content-Type", "x-goog-content-length-range"],
+  "responseHeader": ["Content-Type", "x-goog-content-length-range", "x-goog-if-generation-match"],
   "maxAgeSeconds": 3600}]
 JSON
 gcloud storage buckets update gs://$BUCKET --cors-file=/tmp/cors.json
