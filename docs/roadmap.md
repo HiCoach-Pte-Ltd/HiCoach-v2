@@ -1372,10 +1372,12 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - A coach closing their own account (22 Dec 2026) was clicked through in the browser build on the build
   machine, 390 wide, against a local server with sample data: the Settings row, the screen with things
   outstanding, a wrong word refused, closing, the sign-in screen's notice, signing in again refused, the
-  load error and "Try again", and on hicoach.app a student reading a closed coach's chat with no box to
-  write in. Not tried: the test site; a phone; text at 200% outside tests; the "something became outstanding
-  meanwhile" refusal; the admin panel's pages for a closed coach, with and without credit; the student app's
-  chat for a closed coach and its menu without "Block"; a real bucket refusing a delete; Google's real answer
+  load error and "Try again", a lesson that ended two hours ago stopping the coach with the time they can
+  close after, on hicoach.app a student reading a closed coach's chat with no box to write in, and in the
+  student app the same chat with a menu that has no "Block". Not tried: the test site; a phone; text at 200%
+  outside tests; the "something became outstanding meanwhile" refusal; the admin panel's pages for a closed
+  coach, with and without credit (staff sign in with Google, which the build machine can't do); a real bucket
+  refusing a delete; Google's real answer
   when access is given up; a real payout to a closed coach through Airwallex. Tests cover each of these.
 - The app's "Update required" screen (22 Dec 2026) has only run in tests. Not tried: the screen on an iPhone
   and an Android phone, its button opening the App Store and Google Play, the check when the app comes back to
