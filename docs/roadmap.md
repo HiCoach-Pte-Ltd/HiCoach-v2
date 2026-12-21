@@ -286,7 +286,8 @@ Smaller, found while building:
   - Fixed 21 Dec: a disagreement file's type was taken from what the bucket was told, not from the file's bytes.
     Before a file is attached its first bytes are read from the bucket and must be a JPEG's, PNG's or PDF's
     (`MediaStore::SIGNATURES`). The coach's own photo and video (`Coach::Media`) are still taken at their word.
-  - Upload links that are asked for and never sent have no limit per lesson (they are deleted after a day).
+  - Fixed 21 Dec: upload links that are asked for and never sent had no limit per lesson (they are deleted after a
+    day). One person may now have 10 waiting on one lesson, twice the 5 files a side can send (Claude's choice).
 - Fixed 16 Dec (from the review of #362, found 13 Dec): in the app, a report sent again after one whose answer was
   lost (a disagreement, a weather report or a no-show) now shows the lesson, as the API's README says, with the
   API's sentence in a note; adding files again after a lost answer shows the lesson when the files are already on
