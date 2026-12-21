@@ -565,20 +565,24 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - Chat blocks under the data retention policy: the policy deletes a chat's reports and blocks 2 years after
   its last message, but the chat itself stays, so deleting a block would let the blocked person write again.
   Recommended: keep blocks until the account closes. Built that way for now (20 Dec 2026, the clean-up job).
-- The rest of the v1 import (pieces 3 to 13: coaches, students, credit, lessons, chat, files) needs v1's
-  exact tables. The made-up v1 its tests read must copy v1's own `db/schema.rb` column for column, and the
-  build loop may not open v1's repos. Can Claude read v1's `db/schema.rb` (reading only, nothing copied
-  but the table shapes), or will you run `\d coaches` and the others on the rehearsal copy and paste the
-  output? Piece 3 also needs query 8.40's hour spread from `v1-counts-2026-12-18-0217.txt` (found 20 Dec 2026).
-- A student disputing a package payment with their bank: the coach was paid for the package and the
-  student may have used some of its credit. When the bank takes the money back, what happens to credit not
-  yet used (taken away, kept), and does the coach pay the whole price or only the hours used? The spec
-  says nothing (found 20 Dec 2026).
+- The v1 import, piece 3 (coaches' weekly hours): query 8.40's hour spread, from `v1-counts-2026-12-18-0217.txt`
+  (counts only). That file isn't in this repo. Will you paste its 8.40 lines? The rest of piece 3, and pieces 4
+  to 13, no longer wait: Joshua said on 21 Dec 2026 that Claude may read v1's `db/schema.rb` (reading only).
+- A student disputing a package payment with their bank, the rest of it. Joshua decided on 21 Dec 2026 that
+  the coach pays back the value of the credit not yet used (spec, "Chargebacks"). Three things are left:
+  (1) Is that unused credit taken from the student? Recommended: yes, since the bank gave them the money back.
+  (2) What is one credit worth here: the coach's share (the package price less HiCoach's fee, divided by the
+  credits, as when a coach leaves) or the full price divided by the credits? Recommended: the coach's share,
+  as everywhere else. (3) The bank takes the whole price back, so the part for credit already used is lost.
+  Who carries it: HiCoach, or the coach too? Recommended: HiCoach, as Joshua's answer has the coach pay only for
+  what is left.
 - Slice 5's three pieces aren't in the spec well enough to build (found 20 Dec 2026, the build loop):
-  PayNow at the package checkout needs Airwallex's test keys; buying a package from the coach's booking page
-  is marked "Not covered yet" (where does the choice sit, and does it replace the lesson's payment?); a coach
-  closing their own account is "not built", and what "Closed" means (lessons, packages, payouts, the profile)
-  isn't decided.
+  PayNow at the package checkout needs Airwallex's test keys (`docs/deploy/joshua-steps.md`, C); buying a
+  package from the coach's booking page is marked "Not covered yet" (where does the choice sit, and does it
+  replace the lesson's payment?); a coach closing their own account: Joshua said on 21 Dec 2026 that a coach
+  with anything outstanding can't close it (spec, "A coach who leaves"). Still open: once a coach with nothing
+  outstanding closes it, what happens to the profile and booking page (hidden at once, recommended), the chat
+  (kept read-only, recommended) and a wallet above zero (paid on the next Sunday as usual, recommended).
 - The move from v1: four of the findings' section 9 questions are left for him, 9.16 to 9.19 (students charged and not refunded, and credit never paid for; coaches owed money who never connected Stripe; weekly lessons to check by hand; hot slots and weather requests still open at cutover). They are asked as one message once the rehearsal copy gives the counts. The other 16 are decided or chosen (see "Decisions made for Joshua").
 - Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
   decision 34).
@@ -624,8 +628,9 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   swapped. Cloud Storage can refuse an upload when the file is already there (the header
   `x-goog-if-generation-match: 0` in the signed link), which closes it. Browsers then send that header, so the
   bucket's CORS settings must allow it first (`docs/deploy/staging.md`, step 5: add `x-goog-if-generation-match` to
-  `responseHeader`), or uploads from hicoach.app and the app in a browser stop working. May Claude change the test
-  bucket's CORS settings with gcloud, or will you? The code change follows once the bucket allows it (found 21 Dec 2026).
+  `responseHeader`), or uploads from hicoach.app and the app in a browser stop working. Joshua agreed on 21 Dec 2026;
+  this session has no Google Cloud sign-in, so it is one Cloud Shell paste (`docs/deploy/joshua-steps.md`, B). The
+  code change follows once the bucket allows it.
 - Should "Tell me when there's a place" need a saved card? The spec asks a card of "Join automatically" only;
   as built, both ways need one (Claude's choice, 16 Dec 2026), so someone with no card can't ask only to be told.
 - A student who had paid a month of a group class keeps the place when the month ends and is moved to paying
@@ -635,14 +640,21 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - Removing a coach (16 Dec, Slice 5): four things the spec doesn't settle. Credit with no package payment behind it
   (weather, waived, given back by the coach or by HiCoach) has no price, so it isn't paid back and staff settle it by
   hand: should HiCoach pay it back, and at what value? What happens to a removed coach's wallet when it is above zero
-  (paid out as usual, held, or kept against what may come back)? May a coach close their own account in the app, and
-  what does that screen say? Should the students (and the coach) also get an email when a coach is removed? As built,
+  (paid out as usual, held, or kept against what may come back)? A coach may close their own account only with
+  nothing outstanding (Joshua, 21 Dec 2026); what does that screen say? Should the students (and the coach) also get an email when a coach is removed? As built,
   only the payer gets an in-app notice and a push, and staff tell the coach.
 - Busy times from Google or Apple Calendar: exact times are kept until one day after they end. After that only daily totals per coach are kept (no times or titles), for as long as the account exists. Add this row? (`docs/data-retention.md` has no row for busy times; built this way 17 Dec 2026.)
 
 ### Decisions made for Joshua
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
+
+- Joshua's answers of 21 Dec 2026: (1) Claude may read v1's `db/schema.rb`, reading only ("read it"); the import's
+  made-up v1 copies its tables column for column. (2) A disputed package payment the bank rules against HiCoach:
+  the coach pays back the value of the credit not yet used (spec, "Chargebacks"; three parts still in "Questions
+  for Joshua"). (3) A coach with anything outstanding can't close their account (spec, "A coach who leaves").
+  (4) Claude may change the test bucket's CORS settings; with no Google Cloud sign-in here, it is
+  `docs/deploy/joshua-steps.md`, B.
 
 - Cards that don't move from v1, 21 Dec 2026 (Joshua's answers to two questions; spec, "Cards that don't transfer"):
   1. A moved weekly lesson that starts within 24 hours of the import, already past its hold deadline: "get the student
