@@ -61,7 +61,8 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_match "keep list: 1 given, 1 found among the logins", output
     assert_no_match(/oldapp|example\.sg/i, output)
     assert_equal [ "lisa.moh@oldapp.example" ], User.where.not("email LIKE '%@rehearsal.invalid'").pluck(:email)
-    assert_empty User.where.not(whatsapp_number: nil)
+    # Only the kept login keeps a number: the one Lisa brought from v1.
+    assert_equal [ "lisa.moh@oldapp.example" ], User.where.not(whatsapp_number: nil).pluck(:email)
   end
 
   test "a rehearsal setting that names another database stops the run before anything is written" do

@@ -137,3 +137,91 @@ CREATE TABLE specific_date_availability_slots (
   updated_at timestamp(6) NOT NULL
 );
 CREATE INDEX idx_on_specific_date_availability_id_5f7f02e540 ON specific_date_availability_slots (specific_date_availability_id);
+
+CREATE TABLE students (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  dob date,
+  gender varchar,
+  phone_code varchar,
+  phone_number varchar,
+  user_id uuid NOT NULL,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  deleted_at timestamp(6)
+);
+CREATE INDEX index_students_on_user_id ON students (user_id);
+
+CREATE TABLE bookings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id uuid NOT NULL,
+  cancelled_user_id uuid,
+  coach_id uuid NOT NULL,
+  status varchar NOT NULL DEFAULT 'booked',
+  sub_total decimal(10,2) NOT NULL,
+  cancelled_at timestamp(6),
+  lesson_package_id uuid,
+  payment_transaction_id uuid,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  payment_intent_id varchar,
+  payment_type varchar NOT NULL DEFAULT 'card',
+  weekly_repeat boolean NOT NULL DEFAULT false,
+  promotion_code varchar DEFAULT '',
+  promotion_rate decimal(10,2) DEFAULT 0.0,
+  due_to_weather boolean,
+  tax decimal(10,2) NOT NULL DEFAULT 0.0,
+  start_at timestamp(6),
+  cancellation_reason_id uuid,
+  refund_amount varchar,
+  is_full_capture boolean NOT NULL DEFAULT false,
+  travel_time integer DEFAULT 0,
+  payment_authorized boolean NOT NULL DEFAULT false,
+  short_id varchar,
+  tax_percentage decimal(5,2) NOT NULL DEFAULT 0.0,
+  deleted_at timestamp(6),
+  wait_refund boolean NOT NULL DEFAULT false,
+  is_refund boolean DEFAULT false,
+  credit_balance_at_booking decimal(10,2)
+);
+CREATE INDEX index_bookings_on_cancellation_reason_id ON bookings (cancellation_reason_id);
+CREATE INDEX index_bookings_on_cancelled_user_id ON bookings (cancelled_user_id);
+CREATE INDEX index_bookings_on_coach_id ON bookings (coach_id);
+CREATE INDEX index_bookings_on_lesson_package_id ON bookings (lesson_package_id);
+CREATE UNIQUE INDEX index_bookings_on_payment_intent_id ON bookings (payment_intent_id);
+CREATE INDEX index_bookings_on_payment_transaction_id ON bookings (payment_transaction_id);
+CREATE UNIQUE INDEX index_bookings_on_short_id ON bookings (short_id);
+CREATE INDEX index_bookings_on_student_id ON bookings (student_id);
+
+CREATE TABLE wallets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id uuid NOT NULL,
+  coach_id uuid NOT NULL,
+  available_credits double precision,
+  total_credits double precision NOT NULL DEFAULT 0.0,
+  expired_at timestamp(6),
+  unit_price decimal(10,2),
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+CREATE INDEX index_wallets_on_coach_id ON wallets (coach_id);
+CREATE INDEX index_wallets_on_student_id ON wallets (student_id);
+
+CREATE TABLE recurring_lessons (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  status varchar,
+  interval varchar,
+  start_time timestamp(6),
+  next_time timestamp(6),
+  cancelled_at timestamp(6),
+  demerit_points integer DEFAULT 0,
+  recurrence_times jsonb DEFAULT '[]',
+  coach_id uuid NOT NULL,
+  student_id uuid NOT NULL,
+  cancelled_user_id uuid,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  deleted_at timestamp(6)
+);
+CREATE INDEX index_recurring_lessons_on_cancelled_user_id ON recurring_lessons (cancelled_user_id);
+CREATE INDEX index_recurring_lessons_on_coach_id ON recurring_lessons (coach_id);
+CREATE INDEX index_recurring_lessons_on_student_id ON recurring_lessons (student_id);
