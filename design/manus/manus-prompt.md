@@ -37,7 +37,17 @@ Draw Lisa in two states:
 
 ## Screens to build
 
-Each screen is its own page at 390 by 844 pixels. Link them so the whole path can be tapped through. Add an index page that lists every screen.
+Each screen is its own page at 390 by 844 pixels. Link them so the whole path can be tapped through. Add an index page that lists every screen. Phone size only. Do not make a tablet or computer layout.
+
+Every full screen has one dark band at the top, filled with Ink (#0B1311), and no other dark area. The band holds the most important thing on that screen, not only a title:
+
+- Home, screens 1 and 9: the greeting, and on screen 1 the search bar and the "Your area" picker.
+- Find a coach, screens 2 and 3: the title, the search bar and the filter chips.
+- Coach page, screens 5, 6 and 10: the large photo comes first, and the band sits directly under it with Daniel's name, the heart, the badge, the rating and the hourly rate.
+- Booking details and request sent, screens 7 and 8: the day and time, and the line about the lesson.
+- Lessons, screen 11: the title and the "Coming up" and "History" switch.
+
+On the band, main text is Paper, secondary text is Grey on dark (#A9B6AF) and accents are Emerald 400. Below the band the page is Paper 2 with Paper cards. Sheets that slide up, such as the filters, have no band.
 
 State A:
 
@@ -45,7 +55,7 @@ State A:
 2. Find a coach, list view. The search bar, filter chips, a count of coaches, a list and map switch, then full-width coach cards. "Show more coaches" after 20 cards.
 3. Find a coach, map view. A map of Singapore with one bubble for each town, showing how many coaches are near it. Tapping a bubble opens a sheet with those coaches' cards. Never put a pin on a coach's own address.
 4. Filters sheet. Sport, then area as a list of Singapore towns with "Anywhere in Singapore" first, then tags. The tags are Balls Provided, Kid-Friendly, Group Lessons, Court Provided and Court Booking Required. Tags show only after a sport is picked.
-5. Coach page for Daniel Reyes. A large photo at the top with a heart button. Then his name, the "Verified Coach" badge, "4.8 (12 reviews)", "Tennis, S$80 an hour", "About 4 km from Tampines" and his tags. A "Watch Daniel's video" button. A lesson length picker: 30 min, 1 h, 1 h 30 min, 2 h, with 1 h picked. The day strip, which starts today and runs 4 weeks. Under it the picked day's start times grouped as Morning, Afternoon and Evening. Each time shows its price. Times that are taken are crossed out. A "Custom time" link. Then the 5 newest reviews and "Show all reviews". A bar fixed to the foot holds "Buy a package" as the secondary button and "Next" as the primary button.
+5. Coach page for Daniel Reyes. A large photo at the top. In the dark band under it: his name with a heart button at its right, the "Verified Coach" badge, "4.8 (12 reviews)" and "Tennis, S$80 an hour". Below the band: "About 4 km from Tampines" and his tags. A "Watch Daniel's video" button. A lesson length picker: 30 min, 1 h, 1 h 30 min, 2 h, with 1 h picked. The day strip, which starts today and runs 4 weeks. Under it the picked day's start times grouped as Morning, Afternoon and Evening. Each time shows its price. Times that are taken are crossed out. A "Custom time" link. Then the 5 newest reviews and "Show all reviews". A bar fixed to the foot holds "Buy a package" as the secondary button and "Next" as the primary button.
 6. Coach page with a time picked. Wed 16 Dec is picked in the day strip and 7:30 pm is picked in the times. The foot bar reads "Wed 16 Dec, 7:30 pm, 1 h, S$80" with "Next".
 7. Booking details. "Wed 16 Dec, 7:30 pm" and "1 h of tennis with Daniel, S$80". "Who is it for?" with Me, Chloe and "A new child". A "Repeat every week" switch. Rows for Place ("Agree with Daniel"), Court booking ("Not sure yet") and Note ("Add"). The card row reads "Visa ending 4242". Do not design a form for typing card numbers, because the payment company supplies that screen. The money line reads "S$80 is held on your card, not taken. Free to cancel until 24 hours before." The primary button reads "Ask Daniel".
 8. Request sent. "Your lesson is booked once Daniel accepts." The lesson's details, a "Message Daniel" button and "Take back request".
@@ -73,6 +83,8 @@ Brand:
 - Use only the colours, fonts, corner sizes and icons in the brand sheet. Define them once as CSS variables.
 - Primary buttons are dark Ink text on Emerald 500. Never white text on green.
 - Green marks the one thing that is next or picked. Do not use it as decoration.
+- One dark Ink band at the top of each full screen, as described under "Screens to build". No second dark area.
+- The badge for a fully checked coach reads "Verified Coach", with a capital C. Never "Verified" alone.
 - No gradients, glows, neon or capital-letter labels with wide spacing.
 - Buttons, titles and labels are sentence case. No exclamation marks. No emoji.
 

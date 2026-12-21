@@ -747,7 +747,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 
 Decided, Joshua, 21 Dec 2026. Where one changes an older line, that line says so.
 
-- The badge: a coach is "Verified" only if staff have checked an ID and a coaching certificate. A coach whose ID alone was checked reads "ID checked". This replaces staff giving the badge on their own judgement (the admin panel's coaches piece, 9 Dec 2026).
+- The badge: a coach is "Verified" only if staff have checked an ID and a coaching certificate. A coach whose ID alone was checked reads "ID checked". The full badge's words stay "Verified Coach", as `docs/brand.md` has them (Joshua, 21 Dec 2026, asked which of "Verified" and "Verified Coach": "use Verified Coach"). This replaces staff giving the badge on their own judgement (the admin panel's coaches piece, 9 Dec 2026).
 - Reviews: any student can post one anonymously. An anonymous review hides the writer from everyone, the coach included. Staff can still see who wrote it. The terms and the privacy policy must say this.
 - Reviews have no photos. v1's review photos don't move.
 - hicoach.app/explore and the coaches' booking pages are open to search engines. Lesson and package links stay out, as "Link addresses" says.

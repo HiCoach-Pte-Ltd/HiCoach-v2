@@ -99,6 +99,13 @@ Sora for titles, numbers and prices. Plus Jakarta Sans for everything else. Both
 - Spacing steps: 4, 8, 12, 16, 20, 24, 32, 40. Screen margins are 20px.
 - Every button and tappable row is at least 44px tall.
 
+## The dark band
+
+Each full screen has one dark area: an Ink band at the top that holds the screen's most important
+thing, not only a title. The page under it is Paper 2 and the cards on it are Paper. On the band,
+main text is Paper, secondary text is Grey on dark and accents are Emerald 400. A sheet that slides
+up has no band. Joshua kept the band for the new student screens on 21 Dec 2026.
+
 ## Icons
 
 Material Symbols Rounded, outlined, never filled. Weight about 360, 24px. Use an icon only where it
