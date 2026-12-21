@@ -20,6 +20,7 @@ module Student
     # The line, or nil when there is nothing to say: payments are off and nothing was recorded.
     def call
       return monthly if monthly?
+      return old_app if old_app
 
       parts = [ credit_used, *card, *owed, to_charge ].compact
       parts << credit_back if credit_back
@@ -29,12 +30,13 @@ module Student
     # What it cost, for the app's History: "1 h of credit", "30 min of credit, S$40", "S$80, S$40 back",
     # "Cancelled", "Cancelled, S$80". The lesson's page has the whole line (call).
     def short
-      [ ("cancelled" if cancelled?), *(monthly? ? "paid monthly" : short_parts) ].compact.join(", ").upcase_first.presence
+      [ ("cancelled" if cancelled?), *(monthly? ? "paid monthly" : old_app&.downcase_first || short_parts) ].compact.join(", ").upcase_first.presence
     end
 
     private
 
     def monthly? = !lesson? && @subject.monthly
+    def old_app = (Copy.old_app_paid(@subject) if lesson?)
 
     def short_parts
       parts = [ (Copy.credits(credit_minutes) if credit_minutes), *short_card, to_charge, ("#{Copy.credits(minutes_back)} back" if minutes_back) ].compact

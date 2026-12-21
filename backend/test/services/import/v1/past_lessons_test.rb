@@ -30,6 +30,25 @@ class Import::V1::PastLessonsTest < ActiveSupport::TestCase
     assert_equal "made", LessonEvent.find_by!(lesson: finished).kind
   end
 
+  test "a moved lesson says whether the old app was paid for it" do
+    import
+
+    paid = ->(name) { lesson(name).paid_in_old_app }
+    assert_equal true, paid.(:lisa_finished), "v1 holds a charge that went through"
+    assert_equal true, paid.(:finished_by_credit), "booked with package credit"
+    assert_equal false, paid.(:finished_charge_failed), "its only charge failed"
+    assert_equal true, paid.(:lisa_cancelled_late), "a late cancellation v1 charged"
+    assert_nil paid.(:coach_cancelled_early), "cancelled and only ever held: nothing to say"
+    assert_nil paid.(:lisa_refund_waiting), "v1 still owed a refund: the v1 copy is the record"
+
+    lisa = moved(:lisa)
+    assert_equal "Paid in the old app", Student::PaymentLine.new(lesson(:lisa_finished), lisa).call
+    assert_equal "Not paid in the old app", Student::PaymentLine.new(lesson(:finished_charge_failed), lisa).call
+    assert_equal "Cancelled, paid in the old app", Student::PaymentLine.new(lesson(:lisa_cancelled_late), lisa).short
+    coach_line = Coach::LessonDetails.new(lesson(:finished_charge_failed).coach_profile, lesson(:finished_charge_failed), now: NOW).call.dig(:payment, :line)
+    assert_equal "Not paid in the old app", coach_line
+  end
+
   test "a finished week of a weekly lesson joins its series" do
     import
 

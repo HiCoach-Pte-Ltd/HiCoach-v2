@@ -2252,7 +2252,7 @@ Lesson history (piece 6e; Joshua's answers of 11 Dec 2026):
 
 - Where (Decided): a page of its own, "Lesson history", at `hicoach.app/home/history`, linked from the student's home.
 - Which lessons (Decided): lessons and group classes that went ahead, and booked ones that were cancelled, marked "Cancelled". Requests that were never booked are left out.
-- Payment (Decided): each one says how it was paid, in the list and on the lesson's own page: "S$80 charged to your card", "1 h of credit used", "Nothing charged", "S$80 charged to your card, S$40 went back". If Tom paid, Lisa sees "S$80 charged to Tom's card".
+- Payment (Decided): each one says how it was paid, in the list and on the lesson's own page: "S$80 charged to your card", "1 h of credit used", "Nothing charged", "S$80 charged to your card, S$40 went back". If Tom paid, Lisa sees "S$80 charged to Tom's card". A lesson moved from the old app says "Paid in the old app" or "Not paid in the old app" instead, to the student and to the coach (Decided by Joshua, 21 Dec 2026; how v1's records are read is Recommended: Claude's choice, 21 Dec 2026, in the v1 import plan, piece 8). The line is history only: nobody is charged or paid from it.
 
 Details of the lesson history (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
