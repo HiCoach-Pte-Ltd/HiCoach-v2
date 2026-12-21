@@ -4,17 +4,25 @@ module Identity
   # cookie handed out earlier, the live connection, and whether another person can book or be booked
   # with the account. Nothing else reads the columns below.
   #
-  # What switching off does to the lessons the account has booked is SwitchedOff's; credit and money
-  # it already has stay.
+  # An account is shut by HiCoach's staff (switched_off_at, Admin::AccountSwitches) or by the person
+  # who closed it themself (closed_at, Coach::CloseAccount). Both are refused at every door. They
+  # differ in two things only: what the person is told (sentence), and that a coach who closed their
+  # own account leaves their chats to be read (chats_hidden).
+  #
+  # What shutting does to the lessons the account has booked is SwitchedOff's; credit and money it
+  # already has stay.
   module Access
-    # The columns that shut an account while they hold a time. A "closed" account (built with account
-    # closing) is one more name here.
-    SHUT_BY = %i[switched_off_at].freeze
+    # The columns that shut an account while they hold a time.
+    SHUT_BY = %i[switched_off_at closed_at].freeze
 
+    # The apps know this one code: they sign the person out and show the sentence that comes with it.
+    # A closed account answers with it too, and with its own sentence.
     CODE = "account_switched_off".freeze
     # Said only to someone who has shown the account is theirs: the right password, a sign-in Google
     # or Apple has checked, or a token or cookie given at an earlier sign-in.
     SWITCHED_OFF = "This account has been switched off. Write to HiCoach if you think this is a mistake.".freeze
+    # The same, for an account its own person closed (Recommended: Claude's choice, 22 Dec 2026).
+    CLOSED = "This account has been closed. Write to HiCoach if you have a question about it.".freeze
     # Said to a coach about one of their students.
     PERSON_SWITCHED_OFF = "This person's account is switched off.".freeze
 
@@ -26,8 +34,23 @@ module Identity
 
     def self.refused?(user) = SHUT_BY.any? { user[_1].present? }
 
+    # Closed by the person themself, not switched off by staff.
+    def self.closed?(user) = user.closed_at.present?
+
+    # What a shut account's own person is told.
+    def self.sentence(user) = closed?(user) ? CLOSED : SWITCHED_OFF
+
     # Every account that is shut now.
     def self.shut = SHUT_BY.map { User.where.not(_1 => nil) }.reduce(:or)
+
+    # Shuts the account by one of SHUT_BY and ends every sign-in it has, for good: the app's tokens
+    # are deleted (and each one's phone with it), and a browser's sign-in is older than
+    # sign_ins_ended_at (stamp). Call it holding a lock on the user's row. Not `update!`: an account
+    # moved from v1 that breaks some newer rule can still be shut.
+    def self.shut!(user, by, now:)
+      user.update_columns(by => now, sign_ins_ended_at: now, updated_at: now)
+      user.allowlisted_jwts.delete_all
+    end
 
     # The same, read from the database now: one small query, for where money is about to move or a
     # job is about to act for the account. The user in hand may have been loaded before the account
@@ -38,10 +61,18 @@ module Identity
 
     # The user, or Refused. Call it only once the person has shown the account is theirs.
     def self.check!(user)
-      raise Refused if refused?(user)
+      raise Refused, sentence(user) if refused?(user)
 
       user
     end
+
+    # The accounts whose chats their students can no longer open: the ones staff switched off. A coach
+    # who closed their own account leaves the chats to be read (Joshua, 21 Dec 2026: "the chats stay
+    # to read only"), and nobody can write in them (check_chat!).
+    def self.chats_hidden = User.where.not(switched_off_at: nil)
+
+    # Whether a student can still open their chat with this coach, to read it at least.
+    def self.chat_kept?(coach_profile) = coach_profile.user.switched_off_at.nil?
 
     # Whether other people can book this coach, reach their booking page or write to them: not while
     # the coach's own account is shut. To them the coach is then as one who doesn't exist.

@@ -6,10 +6,17 @@ module Chat
   module StudentChat
     # The coach at a booking page address, or at one they used before. nil for an address that is
     # nobody's, and for a coach whose account is switched off, as on their booking page.
-    def self.coach(slug)
+    #
+    # A coach who closed their own account is found only by reader, someone who has a chat with them:
+    # it stays to be read (Joshua, 21 Dec 2026), and nobody can write in it (StudentView#blocked,
+    # Identity::Access.check_chat!). To everyone else that coach doesn't exist either.
+    def self.coach(slug, reader: nil)
       slug = slug.to_s
       coach = CoachProfile.find_by(slug: slug) || CoachProfileOldSlug.find_by(slug: slug)&.coach_profile
-      coach if coach && Identity::Access.bookable?(coach)
+      return unless coach
+      return coach if Identity::Access.bookable?(coach)
+
+      coach if reader && Identity::Access.chat_kept?(coach) && coach.conversations.where(person: reader).where.not(last_message_at: nil).exists?
     end
 
     # Signed in, and not the coach themself (a coach answers in the coach app).

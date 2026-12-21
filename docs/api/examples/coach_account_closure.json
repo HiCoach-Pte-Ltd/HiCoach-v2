@@ -1,0 +1,37 @@
+{
+  "title": "Close your account",
+  "does": {
+    "title": "What closing does",
+    "lines": [
+      "Your profile and booking page are hidden at once. Nobody can find you or book you.",
+      "Your students can still read their chats with you. Nobody can send new messages.",
+      "The S$240 in your wallet is paid to your DBS / POSB account ending 4321 on Sun 13 Dec, as usual.",
+      "Your photo, showcase video, password and calendar connection are deleted at once.",
+      "You are signed out on every phone and browser, and can't sign in again."
+    ]
+  },
+  "kept": {
+    "title": "What HiCoach keeps",
+    "lines": [
+      "Your name and email stay on your lessons and money records for 7 years, because the law requires it. They are used for nothing else.",
+      "Chat messages are deleted 2 years after they were sent."
+    ]
+  },
+  "outstanding": {
+    "title": "Finish these first",
+    "line": "You can close your account once nothing is outstanding.",
+    "items": [
+      {
+        "code": "credit",
+        "line": "2 students still have unused credit with you: Lisa Moh and James Wu.",
+        "where": "Students. To leave before the credit is used, write to HiCoach."
+      },
+      {
+        "code": "lessons",
+        "line": "You have 3 lessons still to come.",
+        "where": "Schedule. Teach or cancel each one first."
+      }
+    ]
+  },
+  "confirm": null
+}

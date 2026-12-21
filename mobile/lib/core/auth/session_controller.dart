@@ -428,6 +428,19 @@ class SessionController extends Notifier<SessionState> {
     notice: error.code == 'account_switched_off' ? error.message : null,
   );
 
+  /// The coach closed their account (`POST /api/v1/coach/account_closure`):
+  /// the API has ended every sign-in, so this phone forgets its token and the
+  /// sign-in screen says the API's [notice].
+  Future<void> closed(String notice) async {
+    String? token;
+    try {
+      token = await ref.read(tokenStoreProvider).read();
+    } on Object {
+      // Storage trouble: expire leaves the session all the same.
+    }
+    await expire(token, notice: notice);
+  }
+
   /// Forgets the saved token and goes to Sign in, with no error screen, but
   /// only if it is still the token that was refused: a late 401 for an old
   /// token must not sign out a newer sign-in.

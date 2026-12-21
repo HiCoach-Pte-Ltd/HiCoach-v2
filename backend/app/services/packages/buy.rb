@@ -310,7 +310,7 @@ module Packages
     def refuse_switched_off(purchase)
       return unless purchase.failure_code == Identity::Access::CODE
 
-      raise ::Requests::Refused.new(Identity::Access::CODE, Identity::Access::SWITCHED_OFF)
+      raise ::Requests::Refused.new(Identity::Access::CODE, Identity::Access.sentence(purchase.payer))
     end
   end
 end

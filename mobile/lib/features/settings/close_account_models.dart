@@ -1,0 +1,114 @@
+import '../../core/models/json_fields.dart';
+
+/// The "Close your account" screen (`GET /api/v1/coach/account_closure`;
+/// docs/requirements.md, "A coach who leaves"). Every sentence is the API's:
+/// what closing does, what HiCoach keeps, and either what the coach must
+/// finish first or the word to type.
+class AccountClosure {
+  const AccountClosure({
+    required this.title,
+    required this.does,
+    required this.kept,
+    required this.outstanding,
+    required this.confirm,
+  });
+
+  final String title;
+  final ClosureLines does;
+  final ClosureLines kept;
+
+  /// Null when nothing is outstanding.
+  final ClosureOutstanding? outstanding;
+
+  /// Null while anything is outstanding: the coach can't close yet.
+  final ClosureConfirm? confirm;
+
+  factory AccountClosure.fromJson(Map<String, dynamic> json) {
+    final outstanding = jsonOptMap(json, 'outstanding');
+    final confirm = jsonOptMap(json, 'confirm');
+    return AccountClosure(
+      title: jsonString(json, 'title'),
+      does: ClosureLines.fromJson(jsonMap(json, 'does')),
+      kept: ClosureLines.fromJson(jsonMap(json, 'kept')),
+      outstanding: outstanding == null
+          ? null
+          : ClosureOutstanding.fromJson(outstanding),
+      confirm: confirm == null ? null : ClosureConfirm.fromJson(confirm),
+    );
+  }
+}
+
+/// A heading and its sentences.
+class ClosureLines {
+  const ClosureLines({required this.title, required this.lines});
+
+  final String title;
+  final List<String> lines;
+
+  factory ClosureLines.fromJson(Map<String, dynamic> json) => ClosureLines(
+    title: jsonString(json, 'title'),
+    lines: jsonStrings(json, 'lines'),
+  );
+}
+
+class ClosureOutstanding {
+  const ClosureOutstanding({
+    required this.title,
+    required this.line,
+    required this.items,
+  });
+
+  final String title;
+  final String line;
+  final List<ClosureItem> items;
+
+  factory ClosureOutstanding.fromJson(Map<String, dynamic> json) =>
+      ClosureOutstanding(
+        title: jsonString(json, 'title'),
+        line: jsonString(json, 'line'),
+        items: jsonList(json, 'items', ClosureItem.fromJson),
+      );
+}
+
+/// One thing still outstanding, and where the coach deals with it.
+class ClosureItem {
+  const ClosureItem({
+    required this.code,
+    required this.line,
+    required this.where,
+  });
+
+  final String code;
+  final String line;
+  final String where;
+
+  factory ClosureItem.fromJson(Map<String, dynamic> json) => ClosureItem(
+    code: jsonString(json, 'code'),
+    line: jsonString(json, 'line'),
+    where: jsonString(json, 'where'),
+  );
+}
+
+/// The typed confirmation. The API checks the word; the app only sends it.
+class ClosureConfirm {
+  const ClosureConfirm({
+    required this.label,
+    required this.button,
+    required this.line,
+  });
+
+  /// "Type CLOSE to confirm".
+  final String label;
+
+  /// "Close my account".
+  final String button;
+
+  /// "Closing can't be undone."
+  final String line;
+
+  factory ClosureConfirm.fromJson(Map<String, dynamic> json) => ClosureConfirm(
+    label: jsonString(json, 'label'),
+    button: jsonString(json, 'button'),
+    line: jsonString(json, 'line'),
+  );
+}

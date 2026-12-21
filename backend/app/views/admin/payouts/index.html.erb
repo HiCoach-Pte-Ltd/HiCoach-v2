@@ -5,6 +5,31 @@
   list tells Airwallex to send each payout from HiCoach's balance to the coach's bank account. A payout that fails
   comes back onto this list to send again; its money doesn't go back into the coach's wallet.</p>
 
+<%# Coaches who closed their own account and left something the hourly run can't settle
+    (Coach::CloseAccount.for_staff). Shown only when there is one. %>
+<% if @closed.values.any?(&:any?) %>
+  <section class="admin-note" id="closed-coaches" aria-labelledby="closed-coaches-title">
+    <h2 class="admin-subtitle" id="closed-coaches-title">Closed accounts that need you</h2>
+    <% if @closed[:credit].any? %>
+      <p>A student holds unused credit with a coach who closed their account. The student can't book with it, and
+        nothing is paid out to the coach meanwhile. Open the coach's page and remove the coach: that pays the student back.</p>
+      <ul class="admin-list" id="closed-credit">
+        <% @closed[:credit].each do |row| %>
+          <li><%= link_to row.coach.user.name, admin_coach_path(row.coach, anchor: "removal") %>: <%= row.line %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if @closed[:unpaid].any? %>
+      <p>A coach who closed their account has money that can't be paid out.</p>
+      <ul class="admin-list" id="closed-unpaid">
+        <% @closed[:unpaid].each do |row| %>
+          <li><%= link_to row.coach.user.name, admin_coach_path(row.coach) %>: <%= Copy.money(row.cents) %>. <%= row.line %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+<% end %>
+
 <section class="admin-card" id="approve">
   <h2 class="admin-subtitle">To send now</h2>
   <% if !Payments.on? %>
