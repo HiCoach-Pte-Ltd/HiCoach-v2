@@ -474,6 +474,9 @@ class _TrendChart extends StatelessWidget {
                   onHover: (e) => pickAt(e.localPosition),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
+                    // Each month below is its own labelled button for screen
+                    // readers; the finger's tap-and-drag adds nothing to them.
+                    excludeFromSemantics: true,
                     onTapDown: (d) => pickAt(d.localPosition),
                     onHorizontalDragStart: (d) => pickAt(d.localPosition),
                     onHorizontalDragUpdate: (d) => pickAt(d.localPosition),
