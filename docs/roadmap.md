@@ -1231,9 +1231,12 @@ list so it stays as it is.
 
 Small things to do along the way:
 
-- A set-up script for cloud sessions (Ruby 3.4.13, Flutter 3.50.1, PostgreSQL), written and tested
-  inside a cloud session from the handover's "Workspace setup that worked", so a new session doesn't
-  spend about 10 minutes building Ruby. Joshua adds it to the cloud environment's settings once.
+- Written 21 Dec: the set-up script for cloud sessions, `docs/deploy/cloud-session-setup.sh` (Ruby 3.4.13 built
+  from source, Flutter 3.50.1 checked against its sha256, the local postgres password, the backend's gems and the
+  app's packages). Tried 21 Dec in a cloud session into scratch folders: the first run built and installed
+  everything and ended cleanly, a second run skipped every step in 2 seconds. For Joshua: paste the file into the
+  "HiCoach Testing" environment's setup script (a session can only edit the environment it runs in), and allow
+  `github.com` and `storage.googleapis.com` in its network if a first session reports them blocked.
 
 ## How the work is run (Decided 7 Dec 2026)
 
