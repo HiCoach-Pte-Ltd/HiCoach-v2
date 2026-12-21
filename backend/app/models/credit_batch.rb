@@ -3,7 +3,9 @@
 #
 # - source: where it came from. package (bought), weather (a weather cancellation, or the part of a
 #   lesson weather stopped), waiver (the coach gave it back), refund (a coach's refund of a lesson),
-#   decision (HiCoach decided a disagreement for the student).
+#   decision (HiCoach decided a disagreement for the student), moved (credit the student had in the old
+#   app, brought over by the v1 import: v1 can't tell bought credit from credit given back, so it has
+#   no purchase and no lesson; the findings, 9.4).
 # - lesson: the lesson it was given back for; nil for credit that was bought.
 # - expires_on: the last day, in Singapore, it can be booked with. A lesson booked by then keeps
 #   its credit even when the lesson is later.
@@ -12,7 +14,7 @@
 # reserves, returns and adds credit. paid_back_minutes of it were unused when its coach was removed
 # and went back to the payer as money (Packages::PayBack): they can't be booked with any more.
 class CreditBatch < ApplicationRecord
-  SOURCES = %w[package weather waiver refund decision].freeze
+  SOURCES = %w[package weather waiver refund decision moved].freeze
 
   belongs_to :payer, class_name: "User"
   belongs_to :coach_profile
