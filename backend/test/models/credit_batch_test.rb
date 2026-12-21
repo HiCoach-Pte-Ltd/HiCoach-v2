@@ -13,6 +13,12 @@ class CreditBatchTest < ActiveSupport::TestCase
     assert_not build(expires_on: nil).valid?
   end
 
+  test "credit moved from the old app has its own source, and the admin panel says so" do
+    batch = build(source: "moved")
+    assert batch.valid?
+    assert_equal "Moved from the old app", Admin::Students.origin(batch)
+  end
+
   test "what is left is what lessons haven't reserved or used; credit that went back counts again" do
     batch = build.tap(&:save!)
     lessons = %w[10:00 12:00 14:00].map do |time|

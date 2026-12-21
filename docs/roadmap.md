@@ -1240,7 +1240,8 @@ Pieces added on 12 Dec 2026, and where each goes in that order. They are kept ap
 list so it stays as it is.
 
 - Before the import's credit piece (the plan's piece 5): the "where it came from" value "moved from the
-  old app" for credit (the findings, 9.4). A small change to v2.
+  old app" for credit (the findings, 9.4). A small change to v2. Built 21 Dec: `CreditBatch` source `moved`,
+  shown on the admin panel as "Moved from the old app".
 - Before the first rehearsal on a real copy: the 2 weeks of grace for cards that did not move, with
   imported lessons inside 24 hours in it (9.11).
 - With the rest of the import's piece 2: asking a moved person with no name for one at first sign-in
