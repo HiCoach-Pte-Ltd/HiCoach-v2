@@ -28,7 +28,7 @@ module Import
       end
 
       # steps: what a test puts in place of the real ones.
-      def self.call(write: false, test_accounts: People::TEST_ACCOUNTS, steps: [ People.new(test_accounts:), Coaches.new ], scrub: nil)
+      def self.call(write: false, test_accounts: People::TEST_ACCOUNTS, steps: [ People.new(test_accounts:), Coaches.new, Students.new ], scrub: nil)
         raise AlreadyImported, "v2 already holds an import from v1. Empty v2's database before importing again." if V1Import.exists?
 
         scrub ? scrub.check_site! : ContactScrub.check_plain_import!

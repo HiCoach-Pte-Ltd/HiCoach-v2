@@ -98,7 +98,8 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
     assert_equal daniel, users(:daniel).reload.attributes
     assert_equal "hana@hicoach.app", @staff.reload.email
     assert_equal %w[daniel@example.sg hana@hicoach.app lisa.moh@oldapp.example], addresses.grep_v(MADE_UP).sort
-    assert_equal [ "+6591230001" ], User.where.not(whatsapp_number: nil).pluck(:whatsapp_number)
+    # Daniel's own number in v2, and the number Lisa brought from v1 (piece 4).
+    assert_equal [ "+6591230001", "+6591234567" ], User.where.not(whatsapp_number: nil).pluck(:whatsapp_number).sort
     assert_equal 2, counts.columns["users.email"][:kept]
     assert_equal 1, counts.columns["staff_members.email"][:kept]
     assert_equal [ 3, 2 ], [ counts.keep_given, counts.keep_found ]
@@ -351,7 +352,8 @@ class Import::V1::ContactScrubTest < ActiveSupport::TestCase
     assert_equal "lisa.moh@oldapp.example", moved(:lisa).email
     assert_empty real - addresses
     assert_empty addresses.grep(/invalid/)
-    assert_equal numbers.compact.sort, User.pluck(:whatsapp_number).compact.sort
+    assert_empty numbers.compact - User.pluck(:whatsapp_number).compact
+    assert_equal "+6591234567", moved(:lisa).whatsapp_number
   end
 
   test "an import with no scrub into a database named as a rehearsal is refused, dry run or not" do
