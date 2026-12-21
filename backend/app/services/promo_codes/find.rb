@@ -7,8 +7,9 @@ module PromoCodes
   module Find
     ZONE = "Asia/Singapore".freeze
 
-    # own_only: HiCoach's codes aren't looked for.
-    def self.call(typed:, coach:, sport:, payer:, starts_at: nil, package: false, own_only: false, now: Time.current)
+    # time: false leaves the lesson's day and time to the caller, who asks check_time! once it knows which
+    # lesson the code comes off.
+    def self.call(typed:, coach:, sport:, payer:, starts_at: nil, package: false, time: true, now: Time.current)
       # Without the start, the day and time limits would pass unread.
       raise ArgumentError, "a lesson's code needs starts_at" unless starts_at || package
 
@@ -17,18 +18,28 @@ module PromoCodes
 
       today = now.in_time_zone(ZONE).to_date
       # The coach's own sorts before HiCoach's (an empty coach sorts last).
-      both = PromoCode.where(code: code, coach_profile_id: own_only ? coach.id : [ coach.id, nil ]).order(:coach_profile_id).to_a
+      both = PromoCode.where(code: code, coach_profile_id: [ coach.id, nil ]).order(:coach_profile_id).to_a
       found = both.find { !ended?(_1, today) } || both.first
       refuse "#{code} isn't a code we know. Check the spelling." unless found
       refuse "#{code} has ended." if ended?(found, today)
       refuse "#{code} is for lessons, not packages." if package && !found.packages
       refuse "#{code} can't be used with this coach." if found.only_coach_ids.any? && found.only_coach_ids.exclude?(coach.id)
       refuse "#{code} can't be used for #{sport.name.downcase}." if found.only_sport_ids.any? && found.only_sport_ids.exclude?(sport.id)
-      check_lesson_time(found, starts_at.in_time_zone(ZONE)) if starts_at
+      check_time!(found, starts_at) if starts_at && time
       refuse "#{code} is for students new to this coach." if found.new_students_only && CoachStudent.exists?(coach_profile: coach, payer: payer)
       Uses.refuse_if_spent!(found, payer)
 
       found
+    end
+
+    # Refused unless a lesson starting then is inside the code's lesson days and times (HiCoach's codes have them).
+    def self.check_time!(code, starts_at) = check_lesson_time(code, starts_at.in_time_zone(ZONE))
+
+    def self.lesson_time?(code, starts_at)
+      check_time!(code, starts_at)
+      true
+    rescue Refused
+      false
     end
 
     def self.ended?(code, today) = code.stopped? || (code.ends_on.present? && today > code.ends_on)

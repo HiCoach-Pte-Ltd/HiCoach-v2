@@ -357,6 +357,8 @@ void main() {
       },
     );
     await openSettings(t, app);
+    // The tags are the last list on the page, below the fold.
+    await scrollTo(t, find.byKey(const ValueKey('tag-kid_friendly')));
     await t.tap(find.byKey(const ValueKey('tag-trial_class')));
     await t.pumpAndSettle();
     expect(patchSent(app), {

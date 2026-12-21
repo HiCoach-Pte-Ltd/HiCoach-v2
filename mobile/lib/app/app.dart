@@ -6,6 +6,7 @@ import '../core/widgets/app_frame.dart';
 import '../core/widgets/ink_band.dart';
 import 'router.dart';
 import 'theme/hicoach_theme.dart';
+import 'update_required.dart';
 
 class HiCoachApp extends ConsumerWidget {
   const HiCoachApp({super.key});
@@ -19,7 +20,7 @@ class HiCoachApp extends ConsumerWidget {
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: darkStatusBar,
-        child: AppFrame(child: child!),
+        child: UpdateRequiredGate(child: AppFrame(child: child!)),
       ),
     );
   }
