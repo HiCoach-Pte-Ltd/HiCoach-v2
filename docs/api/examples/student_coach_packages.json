@@ -1,0 +1,41 @@
+{
+  "state": "open",
+  "title": "Buy a package",
+  "line": "Choose a package to see it in full. Nothing is bought until you confirm on the next page.",
+  "coach": {
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "packages": [
+    {
+      "id": "00000000-0000-4000-8000-000000000502",
+      "title": "5 hours of tennis",
+      "rows": [
+        { "label": "Use it by", "value": "11 Dec 2027" }
+      ],
+      "deal": {
+        "was": "S$400",
+        "now": "S$340",
+        "badge": "15% off",
+        "an_hour": "S$68 an hour",
+        "line": "You save S$60 on Daniel's S$80 hourly rate."
+      },
+      "button": "Buy 5 hours of tennis",
+      "api_path": "/api/v1/student/coaches/daniel-reyes/packages/00000000-0000-4000-8000-000000000502/pick"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000501",
+      "title": "10 hours of tennis",
+      "rows": [
+        { "label": "Price", "value": "S$955 · S$95.50 an hour" },
+        { "label": "Use it by", "value": "11 Dec 2027" }
+      ],
+      "deal": null,
+      "button": "Buy 10 hours of tennis",
+      "api_path": "/api/v1/student/coaches/daniel-reyes/packages/00000000-0000-4000-8000-000000000501/pick"
+    }
+  ],
+  "book_button": null
+}

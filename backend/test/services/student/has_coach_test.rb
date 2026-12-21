@@ -21,6 +21,17 @@ class Student::HasCoachTest < ActiveSupport::TestCase
     assert Student::Home.find_coach?(tom)
   end
 
+  # Buying from a coach's booking page (PackageLinks::Offered): picking a package makes a link nobody sent.
+  test "a package link they made for themself on a coach's booking page is not having a coach until it is bought" do
+    link = PackageLink.create!(coach_profile: daniel, package: Package.create!(**tennis, hours: 10, price_cents: 95_500),
+                               payer: tom, from_booking_page: true)
+    assert_not Student::HasCoach.call(tom)
+    assert Student::Home.find_coach?(tom)
+
+    Packages::Buy.new(link, tom, now: Time.current).call
+    assert Student::HasCoach.call(tom)
+  end
+
   {
     "a lesson they pay for" => proc { lessons(:chloe_today).update!(payer: tom) },
     "a lesson that was cancelled" => proc { lessons(:james_wong_cancelled).update!(payer: tom) },

@@ -18,6 +18,7 @@ import '../features/student_side/student_holidays_screen.dart';
 import '../features/student_side/student_home_screen.dart';
 import '../features/student_side/student_lesson_screen.dart';
 import '../features/student_side/student_class_screen.dart';
+import '../features/student_side/student_coach_packages_screen.dart';
 import '../features/student_side/student_link_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_disagreement_screen.dart';
@@ -156,6 +157,11 @@ abstract final class Routes {
   /// Booking a coach, by their address, from their card on Home and on Find
   /// a coach.
   static String studentBook(String slug) => '/my/coaches/$slug/book';
+
+  /// A coach's packages on offer, from "Buy a package" on their booking
+  /// screen. Opened with `push`.
+  static String studentCoachPackages(String slug) =>
+      '/my/coaches/$slug/packages';
 
   /// Find a coach, from Home and Account (opened with `push`), and from a
   /// hicoach.app/explore link with its filters in the query
@@ -703,6 +709,11 @@ GoRouter buildRouter({
         path: '/my/coaches/:slug/book',
         builder: (_, state) =>
             StudentBookingScreen(slug: state.pathParameters['slug']!),
+      ),
+      GoRoute(
+        path: '/my/coaches/:slug/packages',
+        builder: (_, state) =>
+            StudentCoachPackagesScreen(slug: state.pathParameters['slug']!),
       ),
       GoRoute(
         path: '/my/coaches/:slug/review',

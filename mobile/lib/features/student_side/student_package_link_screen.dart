@@ -140,7 +140,10 @@ class _StudentPackageLinkScreenState
                     child: Text(fixButtonFor(url)),
                   ),
               ],
-              _Coach(name: page.coachName, photoUrl: page.coachPhotoUrl),
+              PackageCoachRow(
+                name: page.coachName,
+                photoUrl: page.coachPhotoUrl,
+              ),
               if (page.deal case final deal?) PackageDealBox(deal),
               if (page.rows.isNotEmpty)
                 HcList(
@@ -249,9 +252,13 @@ class _StudentPackageLinkScreenState
   }
 }
 
-/// The coach who sent it, with their photo.
-class _Coach extends StatelessWidget {
-  const _Coach({required this.name, required this.photoUrl});
+/// The coach whose package it is, with their photo.
+class PackageCoachRow extends StatelessWidget {
+  const PackageCoachRow({
+    super.key,
+    required this.name,
+    required this.photoUrl,
+  });
 
   final String name;
   final String? photoUrl;

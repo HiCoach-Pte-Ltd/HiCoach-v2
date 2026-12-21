@@ -24,7 +24,8 @@ module Student
         -> { CreditBatch.where(payer_id: user.id) },
         -> { Conversation.where(person_id: user.id) },
         -> { LessonLink.where(claimed_by_id: user.id) },
-        -> { PackageLink.where(payer_id: user.id).or(PackageLink.where(claimed_by_id: user.id)) },
+        # Not a link they made for themself on a coach's booking page (PackageLinks::Offered): nobody invited them.
+        -> { PackageLink.where(payer_id: user.id, from_booking_page: false).or(PackageLink.where(claimed_by_id: user.id)) },
         -> { mine.(GroupClassPlace) },
         -> { mine.(GroupClassWait) } ]
     end
