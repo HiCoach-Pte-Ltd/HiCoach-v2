@@ -84,7 +84,7 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
 
   test "the page for the code sends a person with no email in hand back to the start" do
     get "/auth/reset"
-    assert_redirected_to "/auth/forgot?return_to=%2F"
+    assert_redirected_to "/auth/forgot?return_to=%2Fhome"
     finish("12345678")
     assert_redirected_to "/auth/reset?return_to=%2Fhome"
   end

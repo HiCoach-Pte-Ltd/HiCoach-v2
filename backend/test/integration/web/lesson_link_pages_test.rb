@@ -369,7 +369,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
 
   test "a return address on another site is ignored" do
     at_sample_time { post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "//evil.example" } }
-    assert_redirected_to "/"
+    assert_redirected_to "/home"
   end
 
   test "Google sign-in with a token that can't be verified is refused" do

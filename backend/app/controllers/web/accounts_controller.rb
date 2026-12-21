@@ -6,7 +6,7 @@ module Web
 
     # POST /account/whatsapp_number {whatsapp_number, return_to}
     def whatsapp_number
-      back = safe_return_path(params[:return_to]) || "/"
+      back = return_path_or_home
       return redirect_to(back) unless current_user
 
       number = WhatsappNumber.normalize(params[:whatsapp_number])
@@ -21,7 +21,7 @@ module Web
 
     # POST /account/name {name, return_to}: asked of a login moved from v1 without a name.
     def name
-      back = safe_return_path(params[:return_to]) || "/"
+      back = return_path_or_home
       return redirect_to(back) unless current_user
 
       name = User.given_name(params[:name])

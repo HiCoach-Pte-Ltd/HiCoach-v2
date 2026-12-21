@@ -262,12 +262,12 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     with_counting do
       10.times { |i| post "/api/v1/password_resets", params: { email: "app#{i}@example.sg" }, as: :json }
       10.times { |i| post "/auth/forgot", params: { email: "page#{i}@example.sg" } }
-      assert_redirected_to "/auth/reset?return_to=%2F"
+      assert_redirected_to "/auth/reset?return_to=%2Fhome"
 
       post "/api/v1/password_resets", params: { email: "one-more@example.sg" }, as: :json
       assert_response :too_many_requests
       post "/auth/forgot", params: { email: "one-more@example.sg" }
-      assert_redirected_to "/auth/forgot?return_to=%2F"
+      assert_redirected_to "/auth/forgot?return_to=%2Fhome"
     end
   end
 
@@ -275,12 +275,12 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     with_counting do
       [ DANIEL, " DANIEL@EXAMPLE.SG " ].each { |email| 2.times { post "/api/v1/password_resets", params: { email: email }, as: :json } }
       post "/auth/forgot", params: { email: "Daniel@Example.sg" }
-      assert_redirected_to "/auth/reset?return_to=%2F"
+      assert_redirected_to "/auth/reset?return_to=%2Fhome"
 
       post "/api/v1/password_resets", params: { email: "daniel@Example.SG" }, as: :json
       assert_response :too_many_requests
       post "/auth/forgot", params: { email: "  daniel@example.sg" }
-      assert_redirected_to "/auth/forgot?return_to=%2F"
+      assert_redirected_to "/auth/forgot?return_to=%2Fhome"
     end
   end
 

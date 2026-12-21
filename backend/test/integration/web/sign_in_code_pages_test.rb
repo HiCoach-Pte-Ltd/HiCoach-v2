@@ -252,7 +252,7 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
   test "a return address on another site is ignored" do
     tom_asks
     post "/auth/confirm", params: { code: emailed_code, return_to: "//evil.example" }
-    assert_redirected_to "/"
+    assert_redirected_to "/home"
   end
 
   test "a sign-in that can't be matched to one account says so on the sign-in form, for Google and for Apple" do
