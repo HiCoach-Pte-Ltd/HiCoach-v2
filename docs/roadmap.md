@@ -283,6 +283,7 @@ Smaller, found while building:
   13 Dec):
   - A signed upload link for a disagreement file stays usable for its 15 minutes after the file is attached,
     so the file in the bucket could be replaced after it was sent (`backend/app/services/disagreements/files.rb`).
+    The fix is ready to make but waits on a bucket change (see "Questions for Joshua", 21 Dec).
   - Fixed 21 Dec: a disagreement file's type was taken from what the bucket was told, not from the file's bytes.
     Before a file is attached its first bytes are read from the bucket and must be a JPEG's, PNG's or PDF's
     (`MediaStore::SIGNATURES`). The coach's own photo and video (`Coach::Media`) are still taken at their word.
@@ -305,6 +306,8 @@ Smaller, found while building:
   seconds.
 - From the review of #368 (found 13 Dec): a fault other than a busy Firebase while sending one push (for
   example a notice missing a word's data) leaves no row in the push log; it shows only as a failed job.
+  Fixed 21 Dec: such a fault leaves a "failed" row naming it (shown on the admin panel's Phone notices), and the job
+  still fails. Chat and reminder pushes are unchanged.
 - Fixed 16 Dec (from the review of #376): the package pushes now open the app's package screens, not the urgent email's web link.
   A renewal declined, one that needs the bank's approval, and a renewal stopped for a new price or a missing card open the
   package link's screen (`/my/package-links/<code>`), where the server's line and its hicoach.app button for the card or the bank
@@ -603,6 +606,12 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   photographed in the browser build with the sample data, and `website/tools/screens.py add` swaps a screen
   without touching the page. Recommended: swap them once the coach app's screens stop changing. Nothing waits on it.
 - When Tom adds Chloe back for one week of a weekly class Lisa booked, should only that week be his (Lisa keeps paying the rest, as "the parent who booked a lesson still pays for it" says), or should the whole class move to Tom as it does today? Recommended: only that week. Nothing waits on it.
+- A disagreement file's upload link can still be used for 15 minutes after the file is sent, so the file could be
+  swapped. Cloud Storage can refuse an upload when the file is already there (the header
+  `x-goog-if-generation-match: 0` in the signed link), which closes it. Browsers then send that header, so the
+  bucket's CORS settings must allow it first (`docs/deploy/staging.md`, step 5: add `x-goog-if-generation-match` to
+  `responseHeader`), or uploads from hicoach.app and the app in a browser stop working. May Claude change the test
+  bucket's CORS settings with gcloud, or will you? The code change follows once the bucket allows it (found 21 Dec 2026).
 - Should "Tell me when there's a place" need a saved card? The spec asks a card of "Join automatically" only;
   as built, both ways need one (Claude's choice, 16 Dec 2026), so someone with no card can't ask only to be told.
 - A student who had paid a month of a group class keeps the place when the month ends and is moved to paying

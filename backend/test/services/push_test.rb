@@ -50,12 +50,11 @@ class PushTest < ActiveSupport::TestCase
     end
   end
 
-  test "a kind with no words yet is not pushed, and a switched-off account's cancelled lesson never is" do
+  test "a switched-off account's cancelled lesson is never pushed" do
     give_phone(users(:priya))
 
     with_push do |fake|
       perform_enqueued_jobs do
-        Notify.record(user: users(:priya), kind: "time_taken", lesson: request)
         Notify.record(user: users(:priya), kind: "lesson_cancelled_account_off", lesson: request)
       end
 
@@ -127,6 +126,19 @@ class PushTest < ActiveSupport::TestCase
     assert_not PushDevice.exists?(phone.id)
     row = PushMessage.find_by!(notification: notification)
     assert_equal [ "failed", "404 UNREGISTERED Requested entity was not found.", nil ], [ row.outcome, row.answer, row.push_device_id ]
+  end
+
+  test "any other fault while sending is recorded as failed, and the job still fails" do
+    phone = give_phone(daniel)
+    notification = booking_requested
+
+    Push::Words.stub(:for, ->(*) { raise KeyError, "key not found: :learner_name" }) do
+      assert_raises(KeyError) { PushJob.perform_now(notification.id, phone.id) }
+    end
+
+    row = PushMessage.find_by!(notification: notification)
+    assert_equal [ "failed", "KeyError: key not found: :learner_name", phone.id, "booking_requested" ],
+                 [ row.outcome, row.answer, row.push_device_id, row.kind ]
   end
 
   test "a busy Firebase is tried again later, and each try is recorded" do
