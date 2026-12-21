@@ -522,8 +522,9 @@ Smaller, found while building:
   clean-up of notices, chat text and chat reports is built, 20 Dec 2026); the terms and privacy policy, with the line that HiCoach keeps the
   interest; the cutover night.
   Added 12 Dec 2026 from the findings' section 9: the credit value "moved from the old app" (9.4); the 2
-  weeks of grace for cards that did not move, with imported lessons inside 24 hours (9.11); asking a
-  moved person with no name for one at first sign-in (9.14). For the rehearsal copy: the GitHub button
+  weeks of grace for cards that did not move, with imported lessons inside 24 hours (9.11; built 21 Dec
+  2026, `Payments::CardGrace`); asking a
+  moved person with no name for one at first sign-in (9.14; built, #469). For the rehearsal copy: the GitHub button
   "Run the rehearsal import", which must carry the site's `HICOACH_REHEARSAL_DATABASE` setting and take
   the keep list from a secret; new code on the rehearsal site from GitHub, with a way to sign in to it.
   Built 12 Dec 2026: the import replaces every email address and phone number on the rehearsal site
@@ -1374,7 +1375,7 @@ list so it stays as it is.
   old app" for credit (the findings, 9.4). A small change to v2. Built 21 Dec: `CreditBatch` source `moved`,
   shown on the admin panel as "Moved from the old app".
 - Before the first rehearsal on a real copy: the 2 weeks of grace for cards that did not move, with
-  imported lessons inside 24 hours in it (9.11).
+  imported lessons inside 24 hours in it (9.11). Built 21 Dec: `Payments::CardGrace`.
 - With the rest of the import's piece 2: asking a moved person with no name for one at first sign-in
   (9.14). Built (#469): `users.name_needed`, asked on hicoach.app and in the app before anything else.
 - For the rehearsal copy, after Joshua's set-up run: the GitHub button "Run the rehearsal import"; new
