@@ -1268,6 +1268,12 @@ Small things to do along the way:
   Pasted and tried 21 Dec in a fresh session on the environment: the Ruby build stopped because the older Ruby
   that downloads its bundled gems didn't trust the network's certificate. The script now points that Ruby at the
   session's certificate bundle; the fixed script ran cleanly there and is saved in the environment.
+  Corrected later on 21 Dec: pointing at the certificate bundle could not help, because the Ruby build downloads
+  its bundled gems with `tool/downloader.rb`, which trusts only the certificates shipped in the Ruby source. The
+  stored script now fetches those gems with curl before the build, and prints the certificate and proxy settings
+  when a step fails. A fresh session on the "HiCoach" environment then ran the stored script from start to end
+  in about 4 minutes (Ruby built, Flutter unpacked, the database password set, gems and packages installed), and
+  the file in the repo was made to match the stored script byte for byte.
 
 ## How the work is run (Decided 7 Dec 2026)
 
