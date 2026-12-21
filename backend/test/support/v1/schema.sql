@@ -239,3 +239,37 @@ CREATE TABLE lesson_packages (
   deleted_at timestamp(6)
 );
 CREATE INDEX index_lesson_packages_on_coach_id ON lesson_packages (coach_id);
+
+CREATE TABLE recurring_lesson_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  status varchar,
+  booking_id uuid,
+  recurring_lesson_id uuid NOT NULL,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+
+CREATE TABLE locations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  address varchar,
+  display_name varchar,
+  state varchar,
+  country_code varchar,
+  city varchar,
+  is_default boolean DEFAULT false,
+  latitude numeric(10,6),
+  longitude numeric(10,6),
+  locationable_type varchar,
+  locationable_id uuid,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+
+CREATE TABLE platform_settings (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  key varchar,
+  value varchar,
+  description text,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
