@@ -150,6 +150,23 @@ class PromoCodesTest < ActiveSupport::TestCase
     assert code.uses.create!(user: lisa), "a use given back frees the code for that login"
   end
 
+  test "a coach's code for new students refuses someone already on the coach's Students list" do
+    PromoCode.create!(code: "WELCOME", coach_profile: daniel, percent_off: 20, new_students_only: true)
+    assert find("welcome")
+    CoachStudent.join!(daniel, payer: lisa, learner: Learner.create!(name: "Chloe"), on: Date.new(2026, 12, 1))
+    assert_equal "WELCOME is for students new to this coach.", refusal("welcome")
+    assert find("welcome", payer: users(:marcus))
+  end
+
+  test "a percentage's part of a cent is dropped, and an amount takes off no more than the price" do
+    third = PromoCode.new(percent_off: 33)
+    assert_equal [ 2821, 5729 ], [ PromoCodes::Price.off_cents(third, 8550), PromoCodes::Price.after_cents(third, 8550) ]
+    assert_equal 0, PromoCodes::Price.after_cents(PromoCode.new(percent_off: 100), 8550)
+    ten = PromoCode.new(amount_off_cents: 1000)
+    assert_equal [ 7000, 0 ], [ PromoCodes::Price.after_cents(ten, 8000), PromoCodes::Price.after_cents(ten, 500) ]
+    assert_equal 500, PromoCodes::Price.off_cents(ten, 500)
+  end
+
   test "a HiCoach code is for lessons, not packages, and a coach's own code comes before HiCoach's" do
     hicoach = make
     assert_equal "SUMMER10 is for lessons, not packages.", refusal(package: true)

@@ -190,6 +190,10 @@ Rails.application.routes.draw do
         resources :packages, only: %i[index create update destroy], format: false do
           get :preview, on: :collection
         end
+        # The coach's own promo codes (Api::V1::Coach::PromoCodesController); destroy stops one.
+        resources :promo_codes, only: %i[index create destroy], format: false do
+          get :preview, on: :collection
+        end
         resource :price_advice, only: :show, controller: "price_advice", format: false
         resource :home, only: :show, format: false
         resource :wallet, only: :show, format: false

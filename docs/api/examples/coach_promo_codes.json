@@ -1,0 +1,80 @@
+{
+  "title": "Promo codes",
+  "intro_line": "A code takes a percentage or an amount off for a student who types it when they book from your page. The discount comes out of what you earn, and HiCoach's fee is worked out on the price after it. Each student can use a code once. A code doesn't work on lesson links or group classes.",
+  "empty_line": "No codes yet.",
+  "add_label": "New code",
+  "codes": [
+    {
+      "id": "0b9d6f0e-6d0a-4f0c-9d3e-2f6a1c5b7e10",
+      "code": "SUMMER10",
+      "discount_line": "50% off",
+      "covers_line": "Lessons and packages",
+      "lines": [
+        "On a weekly lesson: the first lesson only",
+        "New students only"
+      ],
+      "used_line": "Used 0 of 10 times",
+      "receive_line": "With this code a 1-hour lesson at S$80 costs your student S$40. You receive S$37.56 after HiCoach's S$2.44 fee (3.6% + S$1).",
+      "state": "running",
+      "state_line": "Can be typed until Sun 31 Jan",
+      "can_stop": true
+    }
+  ],
+  "form": {
+    "title": "New code",
+    "code_label": "Code",
+    "code_hint": "4 to 20 letters and digits. Students can type it in any case.",
+    "kind_label": "Discount",
+    "kinds": [
+      {
+        "value": "percent",
+        "label": "A percentage off",
+        "value_label": "Percentage"
+      },
+      {
+        "value": "amount",
+        "label": "An amount off",
+        "value_label": "Amount in S$"
+      }
+    ],
+    "covers_label": "Works on",
+    "covers": [
+      {
+        "packages": false,
+        "label": "Lessons only"
+      },
+      {
+        "packages": true,
+        "label": "Lessons and packages"
+      }
+    ],
+    "weekly_label": "On a weekly lesson",
+    "weekly": [
+      {
+        "value": "first",
+        "label": "The first lesson only"
+      },
+      {
+        "value": "every",
+        "label": "Every lesson"
+      },
+      {
+        "value": "weeks",
+        "label": "A set number of weeks"
+      }
+    ],
+    "weeks_label": "Number of weeks",
+    "most_weeks": 52,
+    "new_students_label": "New students only",
+    "new_students_hint": "For people who aren't on your Students list yet.",
+    "max_uses_label": "Most uses in total (optional)",
+    "ends_on_label": "Last day it can be typed (optional)",
+    "save_label": "Save code"
+  },
+  "stop": {
+    "label": "Stop code",
+    "yes": "Stop code",
+    "no": "Keep it",
+    "line": "Nobody can type it from then on. It stays on lessons and packages already booked with it."
+  }
+}

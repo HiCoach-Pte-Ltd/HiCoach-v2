@@ -757,6 +757,15 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   11. "A set number of weeks" (rule 4) is weeks on the calendar, counted from the first lesson; "the first lesson only" is one week. For Joshua to confirm (roadmap, "Questions for Joshua").
   12. A code's last day and its last lesson day can't already be past when it is made. A sport that has since been merged away is refused: "Pick the sports again." When staff merge a sport into another, a code limited to it follows.
 
+- A coach's own codes, the server's part, built 22 Dec 2026 (slice 11, piece 12). Nothing changes a price yet. Each line is Recommended: Claude's choice, 22 Dec 2026, and stands until Joshua changes it.
+  1. A percentage's part of a cent is dropped: 33% off S$85.50 takes S$28.21 off, not S$28.22. An amount takes off no more than the price.
+  2. An amount off is from S$1 to S$1,000.
+  3. "New students only" on a coach's code means people who aren't on that coach's Students list yet (a person joins it when the coach accepts their first booking, when they accept a lesson link or take a class place, or by the move from v1). They read "WELCOME is for students new to this coach."
+  4. A coach can have 20 codes running. Stopped codes and codes past their last day don't count.
+  5. A coach can't reuse a word they have had before, or take a word HiCoach has: "That word is already a code. Pick another." Two coaches can have the same word, each on their own page.
+  6. Under the discount the coach reads what a 1-hour lesson at their rate then costs the student and brings them, for their first sport: "With this code a 1-hour lesson at S$80 costs your student S$40. You receive S$37.56 after HiCoach's S$2.44 fee (3.6% + S$1)." A free lesson reads "... is free for your student, and you receive nothing for it.", and a price under S$1.04 "... costs your student S$1.04 (HiCoach doesn't allow a payment below S$1.04). ..." (rule 9).
+  7. The coach's screen says of each code: what it takes off, "Lessons only" or "Lessons and packages", what it does on a weekly lesson, "New students only", how often it was used, and "Running", "Can be typed until Sun 31 Jan", "Stopped on Tue 22 Dec" or "Ended on Mon 21 Dec".
+
 ### Decisions of 21 Dec 2026 (Joshua)
 
 Decided, Joshua, 21 Dec 2026. Where one changes an older line, that line says so.
