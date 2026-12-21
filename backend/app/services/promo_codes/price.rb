@@ -16,8 +16,10 @@ module PromoCodes
 
     # What a week of a weekly lesson costs before its lesson is made: the code comes off while its weeks last.
     # The code goes by the week's usual start; the rate by rate_at, the start the lesson would really have.
-    def self.week_cents(series, usual_starts_at, minutes, rate_at: usual_starts_at)
-      after_cents(series.promo_code_for(usual_starts_at), Lesson.price_cents_for(series.rate_for(rate_at), minutes))
+    # coach: what the coach's earning is worked out on, so one of HiCoach's codes takes nothing off (rule 8).
+    def self.week_cents(series, usual_starts_at, minutes, rate_at: usual_starts_at, coach: false)
+      code = coach ? series.coach_promo_code_for(usual_starts_at) : series.promo_code_for(usual_starts_at)
+      after_cents(code, Lesson.price_cents_for(series.rate_for(rate_at), minutes))
     end
   end
 end

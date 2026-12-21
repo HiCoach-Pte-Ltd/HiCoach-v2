@@ -262,8 +262,7 @@ module Requests
     def promo_code!(coach_sport, runs)
       return unless @promo
 
-      PromoCodes::Find.call(typed: @promo, coach: @coach, sport: coach_sport.sport, payer: @user, starts_at: runs.first.first,
-                            own_only: true, now: @now)
+      PromoCodes::Find.call(typed: @promo, coach: @coach, sport: coach_sport.sport, payer: @user, starts_at: runs.first.first, now: @now)
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
     end

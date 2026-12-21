@@ -203,7 +203,8 @@ module Coach
     # The day a row shows. Everything else (a cancellation charge, a chargeback, a refund, package
     # money) shows the day it happened, so the dates follow the list's order.
     def dated_on(earning)
-      at = AT_LESSON_END.include?(earning.source) && earning.occasion ? earning.occasion.starts_at : earning.earned_at
+      at_end = AT_LESSON_END.include?(earning.source) || (earning.source == "promo_code" && earning.lesson&.status == "completed")
+      at = at_end && earning.occasion ? earning.occasion.starts_at : earning.earned_at
       at.in_time_zone.to_date
     end
 
@@ -233,6 +234,7 @@ module Coach
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       when "refund" then name ? "Given back, #{name}" : "Given back"
+      when "promo_code" then [ "HiCoach paid for #{earning.lesson&.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
       when "package_credit_expired" then buyer(earning, "Package credit that expired unused")
       when "package_paid_back" then buyer(earning, "Unused package credit paid back")
       else buyer(earning, "Package paid upfront")

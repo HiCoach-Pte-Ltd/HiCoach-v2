@@ -766,7 +766,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   6. Under the discount the coach reads what a 1-hour lesson at their rate then costs the student and brings them, for their first sport: "With this code a 1-hour lesson at S$80 costs your student S$40. You receive S$37.56 after HiCoach's S$2.44 fee (3.6% + S$1)." A free lesson reads "... is free for your student, and you receive nothing for it.", and a price under S$1.04 "... costs your student S$1.04 (HiCoach doesn't allow a payment below S$1.04). ..." (rule 9).
   7. The coach's screen says of each code: what it takes off, "Lessons only" or "Lessons and packages", what it does on a weekly lesson, "New students only", how often it was used, and "Running", "Can be typed until Sun 31 Jan", "Stopped on Tue 22 Dec" or "Ended on Mon 21 Dec". A day more than half a year away reads with its year: "Can be typed until 5 Jan 2028".
 
-- A coach's own code on a lesson booked from their page, built 22 Dec 2026 (slice 11, piece 13, first part: hicoach.app and the server). HiCoach's own codes aren't taken on a booking yet: they come with HiCoach's part of the price, the second part. Each line is Recommended: Claude's choice, 22 Dec 2026, and stands until Joshua changes it.
+- A coach's own code on a lesson booked from their page, built 22 Dec 2026 (slice 11, piece 13, first part: hicoach.app and the server). HiCoach's own codes are taken since the second part (below). Each line is Recommended: Claude's choice, 22 Dec 2026, and stands until Joshua changes it.
   1. A login uses a code once (rule 13), so when one request asks for several lessons the code comes off one of them: the earliest that a card pays anything for. The page says "Your first lesson is S$40 (S$40 off with SUMMER10). A code comes off one lesson." For Joshua to confirm (roadmap, "Questions for Joshua").
   2. When credit pays in full for every lesson asked for, the code is refused and nothing is booked (rule 3): "A promo code comes off what your card pays, and your credit pays for this in full. Take the code out to book."
   3. On a weekly lesson, "the first lesson only" is the first lesson the weekly lesson makes, so a first week lost to a holiday doesn't lose the discount. "A set number of weeks" is counted on the calendar from the first lesson's usual day. Another time picked for a skipped week keeps the code that week would have had (rule 15); for "the first lesson only" it counts as the first lesson, unless the coach declines it or it is cancelled.
@@ -776,11 +776,24 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   7. What the student reads. On the booking page, above the button, once a time is picked: "This lesson is S$40 (S$40 off with SUMMER10)."; for a weekly lesson "The first lesson is ...", "Every lesson is ..." or "Lessons in the first 4 weeks are ...", then "After that, S$80 a lesson." On the lesson's page the price reads "S$40 (S$40 off with SUMMER10)"; once the lesson is over, or was cancelled and charged, the price is the full one and a row "Promo code" says "SUMMER10: S$40 off".
   8. A price the code brings under S$1.04 (rule 9) reads "S$0.80 (S$79.20 off with SUMMER10). HiCoach doesn't allow a payment below S$1.04, so your card pays S$1.04".
   9. What the coach reads. On the lesson's card "You earn S$37.56 with SUMMER10", and on the lesson's page "Lisa used your code SUMMER10: S$40 off."
-  10. The booking page has its "Promo code" row only while the coach has a code running. The custom time page has no row yet.
+  10. The booking page has its "Promo code" row only while the coach or HiCoach has a code running. The custom time page has no row yet.
   11. After a disagreement, part of a lesson given back is that part of the price after the code, never more than was charged.
   12. The app's booking API takes the code and says the same sentences (`promo_code`, `promo_line`). The app's booking screen has no field for it yet.
   13. Credit that arrives after booking and pays for the whole lesson leaves the code with nothing to take off (rule 3), and the use stays counted. For Joshua to confirm (roadmap, "Questions for Joshua").
   14. In the admin panel, "Charge it after all" for a no-show lesson names the price after the code.
+- HiCoach's own code on a lesson, and HiCoach's part of the price, built 22 Dec 2026 (slice 11, piece 13, second part). Each line is Recommended: Claude's choice, 22 Dec 2026, and stands until Joshua changes it.
+  1. A student can type one of HiCoach's codes on any coach's booking page. The student reads the same sentences as for a coach's code.
+  2. HiCoach's part is what the code took off the coach's earning. It is what the card's part before the code would bring the coach after the fee, less what the card's part after the code brings. On an S$80 lesson with 50% off the card pays S$40. The coach receives S$37.56 from the card and S$38.56 from HiCoach, S$76.12 in all. With 100% off the coach receives S$76.12, all of it from HiCoach (rule 8).
+  3. The distance charge is never part of it. The card pays the distance charge in full.
+  4. HiCoach's part goes into the coach's wallet when the lesson ends, or when a late cancellation is charged (rule 10). A free cancellation, a declined request and a lapsed request bring nothing. It is one wallet row for each lesson, "HiCoach paid for SUMMER, Lisa Tan", dated the lesson's day. It is paid out on Sunday with the rest (rule 17).
+  5. HiCoach's part does not wait for the student's card. A lesson that ended with the card still unpaid has already brought the coach HiCoach's part. For Joshua to confirm (roadmap, "Questions for Joshua").
+  6. HiCoach's part is recorded only while payments are on.
+  7. The coach's lesson card reads "You earn S$76.12 (HiCoach pays S$38.56)". The lesson's page reads "Lisa used HiCoach's code SUMMER: S$40 off. HiCoach pays you S$38.56 for it, so you earn what the full price brings."
+  8. What the coach is shown for weeks ahead, for lessons lost and for what a lesson is worth is the full price when the code is HiCoach's.
+  9. On a weekly lesson each week is asked against the code's lesson days and times by its usual start. A week outside them has no code and is charged in full. For Joshua to confirm (roadmap, "Questions for Joshua").
+  10. After a disagreement, the coach gives back only what the student was charged, as for a chargeback (rule 12). HiCoach's part stays with the coach. For Joshua to confirm (roadmap, "Questions for Joshua").
+  11. In the admin panel the promo codes list has a "Paid to coaches" column: what HiCoach has paid coaches for each code so far. A lesson's money page names the row "Paid to the coach by HiCoach for its promo code".
+  12. The coach's yearly income statement counts HiCoach's part in its "Students paid" and "You received" columns, with no fee of its own.
 
 ### Decisions of 21 Dec 2026 (Joshua)
 

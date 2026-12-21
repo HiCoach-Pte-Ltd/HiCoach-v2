@@ -75,6 +75,10 @@ module Coach
     # "Lisa used your code SUMMER10: S$40 off." so the coach sees why the card's part is less than the price.
     def self.promo_note(payment)
       return unless payment.promo_off_cents.positive?
+      if payment.promo_code.hicoach?
+        return "#{payment.payer_first_name} used HiCoach's code #{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off. " \
+               "HiCoach pays you #{Copy.money(payment.hicoach_pays_cents)} for it, so you earn what the full price brings."
+      end
 
       "#{payment.payer_first_name} used your code #{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off."
     end

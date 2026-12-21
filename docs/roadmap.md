@@ -566,7 +566,7 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   Built as weeks, counted from the first lesson, which is what the rule says. Reply "weeks" or "lessons".
 - Promo codes, a HiCoach code limited to lesson days (say "lessons until 31 Jan") that takes money off every
   lesson of a weekly lesson: do February's lessons get the discount? Recommended: no, each lesson is checked
-  against the code's days and times on its own day. Reply "no" or "yes".
+  against the code's days and times on its own day (built that way, 22 Dec). Reply "no" or "yes".
 - Promo codes, one request for several lessons: the code comes off one lesson, the earliest that a card pays
   for, as a login uses a code once (rule 13). Built that way, 22 Dec. Reply "yes" to keep it, or "every lesson
   in the request".
@@ -581,6 +581,19 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   in the meantime, so a "10 uses" code can reach 11. If the same login used the code on another lesson in the
   meantime, both lessons keep the discount. Built that way, 22 Dec. Reply "yes" to keep it, or "take the code
   off" the lesson that comes back.
+- Promo codes, HiCoach's part when a disagreement gives a lesson back: the coach gives back only what the
+  student was charged, and keeps what HiCoach paid for its code (built that way, 22 Dec, by rule 12's "HiCoach
+  carries its own part"). Example: an S$80 lesson with a 100% HiCoach code that the student wins a no-show
+  disagreement about. The student paid nothing, so nothing is given back, and the coach keeps S$76.12 from
+  HiCoach. Recommended: take HiCoach's part back from the coach in the same share as the lesson given back.
+  Reply "yes" to build that, or "keep" to leave it.
+- Promo codes, HiCoach's part and an unpaid card: HiCoach's part goes into the coach's wallet when the lesson
+  ends, also when the student's card for the rest was declined and is still owed (built that way, 22 Dec).
+  Reply "yes" to keep it, or "wait" to pay HiCoach's part only once the student has paid.
+- Promo codes, "what it cost HiCoach" in the admin panel: the list shows "Paid to coaches", the sum of what
+  HiCoach paid coaches for each code (built that way, 22 Dec). On an S$80 lesson with 50% off that is S$38.56,
+  not the S$40 the student saved, because HiCoach's fee is smaller on the smaller card payment. Reply "yes" to
+  keep it, or say which figure you want.
 - Promo codes, the same word as a coach's own code and a HiCoach code: on that coach's page the coach's own code
   is the one used while it runs, so the coach pays for the discount, not HiCoach. Once the coach's code is
   stopped or past its last day, HiCoach's is used. A coach can't take a word HiCoach already has, so this

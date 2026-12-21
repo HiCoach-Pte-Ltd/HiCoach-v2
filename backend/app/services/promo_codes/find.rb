@@ -7,8 +7,7 @@ module PromoCodes
   module Find
     ZONE = "Asia/Singapore".freeze
 
-    # own_only: HiCoach's codes aren't looked for.
-    def self.call(typed:, coach:, sport:, payer:, starts_at: nil, package: false, own_only: false, now: Time.current)
+    def self.call(typed:, coach:, sport:, payer:, starts_at: nil, package: false, now: Time.current)
       # Without the start, the day and time limits would pass unread.
       raise ArgumentError, "a lesson's code needs starts_at" unless starts_at || package
 
@@ -17,7 +16,7 @@ module PromoCodes
 
       today = now.in_time_zone(ZONE).to_date
       # The coach's own sorts before HiCoach's (an empty coach sorts last).
-      both = PromoCode.where(code: code, coach_profile_id: own_only ? coach.id : [ coach.id, nil ]).order(:coach_profile_id).to_a
+      both = PromoCode.where(code: code, coach_profile_id: [ coach.id, nil ]).order(:coach_profile_id).to_a
       found = both.find { !ended?(_1, today) } || both.first
       refuse "#{code} isn't a code we know. Check the spelling." unless found
       refuse "#{code} has ended." if ended?(found, today)
@@ -29,6 +28,14 @@ module PromoCodes
       Uses.refuse_if_spent!(found, payer)
 
       found
+    end
+
+    # Whether a lesson starting then is inside the code's lesson days and times (HiCoach's codes have them).
+    def self.lesson_time?(code, starts_at)
+      check_lesson_time(code, starts_at.in_time_zone(ZONE))
+      true
+    rescue Refused
+      false
     end
 
     def self.ended?(code, today) = code.stopped? || (code.ends_on.present? && today > code.ends_on)

@@ -59,9 +59,13 @@ module Requests
       assert_equal 0, PromoCodeUse.count
     end
 
-    test "HiCoach's own codes aren't taken yet" do
-      PromoCode.create!(code: "HICOACH5", percent_off: 5)
-      assert_equal "HICOACH5 isn't a code we know. Check the spelling.", refusal(sunday, promo_code: "hicoach5").message
+    test "one of HiCoach's own codes is taken too: the student pays less and the coach still earns the full price" do
+      hicoach = PromoCode.create!(code: "HICOACH50", percent_off: 50)
+      lesson = book(sunday, promo_code: "hicoach50").lessons.sole
+      assert_equal [ hicoach, 4000, 3856, 1 ],
+                   [ lesson.promo_code, payment(lesson).card_cents, payment(lesson).hicoach_pays_cents, hicoach.uses.counted.count ]
+      assert_equal "You earn S$76.12 (HiCoach pays S$38.56)", Coach::LessonMoney.for(lesson, now: now)[:line]
+      assert_equal "This lesson is S$40 (S$40 off with HICOACH50).", request(t("2026-12-16 07:00"), by: :priya, promo_code: "HICOACH50").promo_line
     end
 
     test "no code typed books as before" do
