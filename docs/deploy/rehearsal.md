@@ -280,6 +280,101 @@ added to one of the two lists in the code, and to the tables above.
 - After the replacing, a student has no WhatsApp number, so the student pages ask for one first. A
   coach's invite list shows its invited people with no number.
 
+## Running the import
+
+Added 21 Dec 2026. **Not run for real.** The command passes `bash -n` and shellcheck; the import, the
+fill forward and the check it starts are tested on a made-up v1 only.
+
+`bash rehearsal.sh import <step>` runs one step as a Cloud Run job, `hicoach-rehearsal-import`: the
+rehearsal site's own code, on its private network, against its database. The job runs as an account of
+its own, `hicoach-rehearsal-import`, the only one given `rehearsal-v1-database-url`. What it prints is
+counts and v2 ids, never a name or an address, and the command shows it. It is run from Cloud Shell and
+not from a GitHub button, so that no account outside Google Cloud can start something that reads the
+copy.
+
+Do them in this order. After each one, copy what is printed between the two blank lines, with the
+"Step:" line under it, and paste it to Claude. Wait for Claude's answer before the next step.
+
+1. Open [Cloud Shell](https://shell.cloud.google.com) and get the newest script and code:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/rehearsal/setup.sh -o rehearsal.sh
+   ```
+
+   If that says 404 (the repository is private), use the way you got `rehearsal.sh` the first time
+   ("Set-up", above).
+
+   ```bash
+   bash rehearsal.sh start
+   ```
+
+   ```bash
+   bash rehearsal.sh site
+   ```
+
+2. A dry run. It writes nothing.
+
+   ```bash
+   bash rehearsal.sh import dry
+   ```
+
+   What you should see: "v1 import: dry run. Nothing was written to v2." and a few lines of counts for
+   each table.
+
+   **Stop if** it says "The v1 import stopped". Paste that line to Claude: it holds no person's details.
+
+3. The real run, only after Claude has read the dry run. It asks you to type `yes`.
+
+   ```bash
+   bash rehearsal.sh import write
+   ```
+
+   What you should see: the same counts, then the contacts replaced.
+
+4. Book the moved weekly lessons 4 weeks ahead: a dry run, then the real one (type `yes`).
+
+   ```bash
+   bash rehearsal.sh import fill-dry
+   ```
+
+   ```bash
+   bash rehearsal.sh import fill
+   ```
+
+5. The go or no-go numbers. It writes nothing.
+
+   ```bash
+   bash rehearsal.sh import check
+   ```
+
+   What you should see: lines starting `ok` or `NO`, then "Every number passes." or "NO-GO". A `NO`
+   line is a finding, not a mistake of yours. What each line means: `docs/deploy/cutover.md`.
+
+6. When you are done for the day:
+
+   ```bash
+   bash rehearsal.sh stop
+   ```
+
+To try again from the start, empty the rehearsal v2 first. It asks you to type `v2_rehearsal`, and
+touches nothing else:
+
+```bash
+bash rehearsal.sh import empty
+```
+
+Each "Step:" line says how many seconds the step took. Those go into the table in
+`docs/deploy/cutover.md`.
+
+**Keeping a few addresses.** The import replaces every email address unless a secret named
+`rehearsal-keep-emails` exists, holding up to 5 addresses separated by commas. It is not needed for
+the steps above. Ask Claude for the Cloud Shell block if you want to sign in to the rehearsal site
+as yourself.
+
+To confirm on screen: that a Cloud Run job can use the private network the way the site does; that
+the job's lines show in the log within 15 seconds of its end; and that `db:schema:load` is allowed
+for the login `v2_rehearsal`.
+
 ## Opening the rehearsal site
 
 Today there is little to see. The rehearsal v2 is empty until an import has run, and the button that
@@ -314,6 +409,7 @@ bash rehearsal.sh stop      # the database machine off; only its storage is bill
 bash rehearsal.sh start     # on again, about 11 minutes (seen 17 Dec 2026)
 bash rehearsal.sh status    # what exists, and the numbers Claude asks for
 bash rehearsal.sh site      # put the test site's newest code on the rehearsal site
+bash rehearsal.sh import dry   # one step of the v1 import ("Running the import", above)
 bash rehearsal.sh counts    # the count queries of the v1 findings, on v1_copy (below)
 ```
 
@@ -418,7 +514,7 @@ could read a table there has not been tried on Cloud SQL.
 
 These come in the next pull requests. The script marks the place of each with the word `PLACEHOLDER`.
 
-1. The GitHub button "Run the rehearsal import". The account that runs it will be given the secret `rehearsal-v1-database-url`. It must also carry `HICOACH_REHEARSAL_DATABASE`, and take the keep list (`V1_KEEP_EMAILS`) from a secret of its own.
+1. Built 21 Dec 2026, as a command and not a GitHub button: `bash rehearsal.sh import` ("Running the import", above). Not run on Google Cloud.
 2. Built 12 Dec 2026: replacing every email address and phone number in the rehearsal v2. The import does it itself ("The import replaces every contact", above). Not run on Google Cloud.
 3. Putting new code on the rehearsal site from GitHub. Until then, `bash rehearsal.sh site` copies the test site's.
 4. Signing in to the rehearsal site, for Joshua and for staff.

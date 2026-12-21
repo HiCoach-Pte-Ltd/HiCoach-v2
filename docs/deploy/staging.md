@@ -357,9 +357,9 @@ something changes on Airwallex's side, for example a hold a bank dropped early.
 
 Tell Airwallex where to send its messages (Airwallex calls them webhooks):
 
-1. In the Airwallex sandbox, open **Developer → Webhooks** and choose **New subscription**.
+1. In the Airwallex sandbox, open **Developer → Webhooks** and choose **New subscription**. If it asks for a name, type `HiCoach test backend`: the name is only a label for you, and HiCoach never reads it.
 2. For the address, type the test backend's address (the Staging run's summary shows it) followed by
-   `/webhooks/airwallex`, for example `https://hicoach-staging-abc123.a.run.app/webhooks/airwallex`.
+   `/webhooks/airwallex`, which today is `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/webhooks/airwallex` (the address `.github/workflows/staging.yml` uses unless `STAGING_WEB_BASE_URL` is set).
 3. Pick the newest API version offered.
 4. Tick these events: under PaymentIntent, **requires_capture**, **requires_customer_action**,
    **succeeded** and **cancelled**; under PaymentConsent, **disabled**; under PaymentDispute (a
