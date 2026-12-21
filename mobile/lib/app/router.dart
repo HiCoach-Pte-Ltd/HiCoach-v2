@@ -72,6 +72,8 @@ import '../features/settings/class_rates_screen.dart';
 import '../features/notices/notices_screen.dart';
 import '../features/settings/notification_settings_screen.dart';
 import '../features/settings/price_change_screen.dart';
+import '../features/settings/promo_code_form_screen.dart';
+import '../features/settings/promo_codes_screen.dart';
 import '../features/settings/rates_screen.dart';
 import '../features/settings/reviews_screen.dart';
 import '../features/calendar/calendar_screen.dart';
@@ -252,6 +254,11 @@ abstract final class Routes {
   /// The coach's "Reviews", from Settings (`push`) and from a new review's
   /// notice, whose address it is.
   static const settingsReviews = '/settings/reviews';
+
+  /// The coach's promo codes and the form for a new one, from Settings.
+  /// Open them with `push`.
+  static const settingsPromoCodes = '/settings/promo-codes';
+  static const settingsPromoCodeNew = '/settings/promo-codes/new';
   static String priceChange(String sportId) => '/settings/rates/$sportId';
 
   /// The usual rates by group class size, for one of the coach's sports.
@@ -819,6 +826,14 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.settingsReviews,
         builder: (_, _) => const ReviewsScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsPromoCodes,
+        builder: (_, _) => const PromoCodesScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsPromoCodeNew,
+        builder: (_, _) => const PromoCodeFormScreen(),
       ),
       GoRoute(
         path: Routes.settingsCalendar,
