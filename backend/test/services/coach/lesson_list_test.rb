@@ -90,6 +90,7 @@ class Coach::LessonListTest < ActiveSupport::TestCase
     count = 0
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { list("upcoming") }
-    assert_operator count, :<=, 10
+    # 11 with the "card missing" flag (Payments::CardGrace): one query for the whole list.
+    assert_operator count, :<=, 11
   end
 end

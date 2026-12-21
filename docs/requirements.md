@@ -449,7 +449,7 @@ Notifications (Decided): only at critical times.
     - Signed out, a tapped notice waits for the sign-in and then opens, even a page that opens in the browser, so the login can be checked first. Each push says which login it is for; a notice for another login (left on the phone after that login signed out there) opens Home and nothing else, and so does a notice that names no login once it has waited for a sign-in. A sign-in that hasn't chosen its side yet drops the notice. The notice that started the app opens once.
     - Android's four channels: "Requests and alarms" (the coach's alarms, and whatever waits on this person's answer: a disagreement, the coach's request to move a lesson, a student's urgent kinds), "Reminders" (pieces 6 and 7), "Messages" (piece 5) and "Other" (everything else, such as the rain notice and a coach told that a payment failed). The server names the channel for each push. All four use the phone's notification sound; the first three also show over the screen in use, "Other" only in the list. A push naming no channel shows in "Other".
   - The app's Firebase settings come from Codemagic as build values, not as the two Firebase files, so nothing is written into the build's folders. The browser app has no Firebase.
-  - "Add your card to keep your lesson" for a card that didn't move from v1 is an urgent reminder: a push and an email at once, then both once a day at 10 am until the card is added or the lesson is cancelled. The email has the stop button, like the others. It is not left out for people with the app, since "Cards that don't transfer" asks for both. It is built in slice 15 with the grace rule (9.11).
+  - "Add your card to keep your lesson" for a card that didn't move from v1 is an urgent reminder: a push and an email at once, then both once a day at 10 am until the card is added or the lesson is cancelled. The email has the stop button, like the others. It is not left out for people with the app, since "Cards that don't transfer" asks for both. Built 21 Dec 2026 with the coach's flag (see "Cards that don't transfer").
 
 ### Smart scheduling with travel time (Stated policy)
 
@@ -2573,6 +2573,12 @@ Cards that don't transfer (Decided): a recurring student whose card didn't trans
 - After the 2 weeks, the normal rule applies: a failed hold cancels the lesson.
 - A moved student with no Airwallex customer at all (no card was ever saved for them in v2) follows the same rules as one whose card didn't move (Decided, Joshua, 21 Dec 2026).
 - A moved lesson that starts within 24 hours of the import, already past its hold deadline, isn't cancelled: the student is asked to pay for that lesson at once (Decided, Joshua, 21 Dec 2026: "get the student to pay for it at that point in time for that lesson").
+- How it is built (21 Dec 2026). Recommended: Claude's choice, 21 Dec 2026, for the details the rule leaves open:
+  - The 2 weeks count from the moment the import ran (its first record), so the rehearsal site has its own 2 weeks.
+  - The first reminder goes when the lesson's hold falls due (6 days before it) and can't be placed because there is no card; then one on each later day at 10 am, never two on one day. The reminder is per lesson: a student with two such lessons gets two.
+  - A lesson already reminded in the 2 weeks keeps its daily reminders after them, until a card comes or the lesson is cancelled. One whose hold first falls due after the 2 weeks gets none, as for any student with no card.
+  - The words, by push and by email: "Add your card to keep your lesson on Tue 15 Dec", then "Your card didn't move over from the old HiCoach app, so the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am can't be held yet. Add your card by Mon 14 Dec, 10:00 am, or the lesson is cancelled." The button is "Add your card" and opens the card page. A parent reads "Chloe's lesson".
+  - The coach's flag is on the lesson card in Home, Schedule, the lesson lists and the student's page, and on the lesson's own screen. How the app shows it is the coach app's piece that follows.
 
 ### Building the apps from Windows (Decided: Codemagic's individual plan)
 

@@ -65,7 +65,7 @@ class Push::WordsTest < ActiveSupport::TestCase
       starts_at: at.("2026-12-19 09:00"), ends_at: at.("2026-12-19 10:00"), lesson_starts_at: at.("2026-12-19 09:00"),
       new_starts_at: at.("2026-12-20 10:00"), was_starts_at: at.("2026-12-19 08:00"), was_ends_at: at.("2026-12-19 09:00"),
       location_name: "Kallang Tennis Centre", was_location_name: "Farrer Park Tennis Centre", stopped_at: at.("2026-12-19 09:20"),
-      answer_by: at.("2026-12-19 11:00"), approve_by: at.("2026-12-18 09:00"), pay_by: at.("2026-12-18 09:00"), free_until: at.("2026-12-15 08:00"),
+      answer_by: at.("2026-12-19 11:00"), approve_by: at.("2026-12-18 09:00"), add_by: at.("2026-12-18 09:00"), pay_by: at.("2026-12-18 09:00"), free_until: at.("2026-12-15 08:00"),
       link_url: "https://hicoach.app/p/daniel-reyes",
       learner_name: "Chloe", learner_names: [ "Chloe" ], payer_name: "Lisa Moh", parent_name: "Tom Moh", coach_name: "Daniel Reyes",
       student_name: "Chloe", by: "Lisa Moh", set_by_name: "Lisa Moh", changed_by_name: "Lisa Moh", change: "cancelled",

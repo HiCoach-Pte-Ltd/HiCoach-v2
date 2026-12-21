@@ -7,6 +7,8 @@ module Emails
   #   lesson_hold_failed     the payment couldn't be held, so the lesson is cancelled
   #   lesson_hold_lost       the hold was lost close to the lesson, so the coach can call it off
   #   lesson_unpaid          the lesson went ahead and isn't paid for
+  #   lesson_card_missing    a card that didn't move from the old app: add one, or the lesson is
+  #                          cancelled (Payments::CardGrace); emailed even when the push reached a phone
   #   class_needs_approval, class_place_lost, class_unpaid   the same for a place in a group class
   #                          (UrgentClass)
   #   class_place_given, class_place_missed   a class's waiting list gave them a place, which they pay
@@ -27,7 +29,10 @@ module Emails
   # app", and so do the sign-in code, password reset code and password changed emails (CodeMailer), which
   # are no notices.
   class Urgent
-    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid].freeze
+    KINDS = %w[lesson_needs_approval lesson_hold_failed lesson_hold_lost lesson_unpaid lesson_card_missing].freeze
+    # Emailed at once even to someone whose phone the push reaches: "Cards that don't transfer" asks
+    # for a push and an email both (spec, "Slice 8's choices").
+    BOTH = %w[lesson_card_missing].freeze
     PACKAGE_KINDS = %w[package_renewal_declined package_renewal_needs_approval].freeze
 
     # How long the email waits for the push. PushJob tries 4 times over about two minutes (a few seconds,
@@ -50,7 +55,7 @@ module Emails
 
     # Waits for the push when one goes to a phone (Push.send_for picks the same phones), else sends now.
     def self.queue(notification)
-      if Push::Words.pushed?(notification.kind) && Push.phones(notification.user).exists?
+      if !BOTH.include?(notification.kind) && Push::Words.pushed?(notification.kind) && Push.phones(notification.user).exists?
         UrgentEmailJob.set(wait: PUSH_WAIT).perform_later(notification.id)
       else
         deliver(notification)
@@ -132,6 +137,7 @@ module Emails
       when "lesson_hold_failed" then hold_failed
       when "lesson_hold_lost" then hold_lost
       when "lesson_unpaid" then unpaid
+      when "lesson_card_missing" then card_missing
       end
     end
 
@@ -175,6 +181,16 @@ module Emails
                   lines: [ "#{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
                            "You can't book another lesson until it's paid." ],
                   button: "Pay now", url: WebAddress.url("account/card"))
+    end
+
+    # Payments::CardGrace: a card that didn't move from the old app.
+    def card_missing
+      by = Time.zone.parse(@data.fetch("add_by"))
+      Message.new(subject: "Add your card to keep #{whose} lesson on #{day}",
+                  lines: [ "Your card didn't move over from the old HiCoach app, so the payment for #{whose} lesson " \
+                           "with #{coach} on #{day_time} can't be held yet.",
+                           "Add your card by #{Copy.day_time(by)}, or the lesson is cancelled." ],
+                  button: "Add your card", url: WebAddress.url("account/card"))
     end
   end
 end

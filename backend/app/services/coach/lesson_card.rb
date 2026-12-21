@@ -8,9 +8,11 @@ module Coach
     # the lesson lists and Requests. credit: what those cards say about the credit that pays for the
     # lesson (LessonCredit), when a list has already read it.
     # now: the year a child's age is counted in (Copy.learner_age).
-    def self.call(lesson, previous_note: nil, rain: nil, money: false, credit: nil, now: Time.current)
+    # card_missing: whether the card says "card missing" (Payments::CardGrace); the lists and the
+    # lesson details work it out, other screens leave it false.
+    def self.call(lesson, previous_note: nil, rain: nil, money: false, credit: nil, card_missing: false, now: Time.current)
       credit ||= LessonCredit.for([ lesson ], now: now)[lesson.id] if money
-      new(lesson, previous_note: previous_note, rain: rain, money: money, credit: credit, now: now).call
+      new(lesson, previous_note: previous_note, rain: rain, money: money, credit: credit, card_missing: card_missing, now: now).call
     end
 
     # The cards of a list of lessons, as Home and Schedule show them: each with the student's
@@ -21,7 +23,11 @@ module Coach
       previous = PreviousNotes.private_for(lessons, now: now)
       rain = Rain::Cards.for(lessons, now: now)
       credit = LessonCredit.for(lessons, now: now)
-      lessons.map { new(_1, previous_note: previous[_1.id], rain: rain[_1.id], money: true, credit: credit[_1.id], now: now).call }
+      missing = Payments::CardGrace.missing_ids(lessons, now: now)
+      lessons.map do
+        new(_1, previous_note: previous[_1.id], rain: rain[_1.id], money: true, credit: credit[_1.id],
+                card_missing: missing.include?(_1.id), now: now).call
+      end
     end
 
     # A series request has no lesson yet: this is the card for the lesson it would start with,
@@ -38,7 +44,7 @@ module Coach
     # The one place the shape is written down, so a lesson and a series occurrence cannot drift apart.
     def self.card(id:, starts_at:, ends_at:, learner:, payer:, location_name:, private_note:,
                   status:, late_cancellation:, series:, weather_stopped: false, reschedule:, private_note_from: nil, rain: nil, money: nil,
-                  credit: nil, now: Time.current)
+                  credit: nil, card_missing: false, now: Time.current)
       {
         id: id,
         starts_at: iso(starts_at),
@@ -67,6 +73,9 @@ module Coach
         # How far the lesson's package is, and what it puts in the wallet (LessonCredit), or nil: not
         # on this screen, no credit pays for it, or over.
         credit: credit,
+        # The payer's card didn't move from the old app and the lesson's hold is waiting for one
+        # (Payments::CardGrace), so the coach can remind them.
+        card_missing: card_missing,
         series: series,
         reschedule: reschedule
       }
@@ -76,12 +85,13 @@ module Coach
       time.in_time_zone.iso8601
     end
 
-    def initialize(lesson, previous_note: nil, rain: nil, money: false, credit: nil, now: Time.current)
+    def initialize(lesson, previous_note: nil, rain: nil, money: false, credit: nil, card_missing: false, now: Time.current)
       @lesson = lesson
       @previous_note = previous_note
       @rain = rain
       @money = money
       @credit = credit
+      @card_missing = card_missing
       @now = now
     end
 
@@ -94,7 +104,7 @@ module Coach
                       status: @lesson.status, late_cancellation: late_cancellation?,
                       weather_stopped: @lesson.weather_report.present?, series: series,
                       reschedule: reschedule, rain: @rain, money: (LessonMoney.for(@lesson) if @money), credit: @credit,
-                      now: @now)
+                      card_missing: @card_missing, now: @now)
     end
 
     private

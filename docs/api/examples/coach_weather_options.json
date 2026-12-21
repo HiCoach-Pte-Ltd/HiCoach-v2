@@ -15,6 +15,7 @@
     "rain": null,
     "money": null,
     "credit": null,
+    "card_missing": false,
     "series": null,
     "reschedule": null
   },

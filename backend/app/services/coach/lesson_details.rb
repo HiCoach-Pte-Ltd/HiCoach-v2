@@ -14,7 +14,8 @@ module Coach
     def call
       {
         lesson: LessonCard.call(@lesson, previous_note: previous_notes.private_note,
-                                         rain: Rain::Cards.for([ @lesson ], now: @now)[@lesson.id]),
+                                         rain: Rain::Cards.for([ @lesson ], now: @now)[@lesson.id],
+                                         card_missing: Payments::CardGrace.missing_ids([ @lesson ], now: @now).include?(@lesson.id)),
         title: LessonDetailLines.title(@lesson),
         sport_name: @lesson.sport.name,
         court_booker: @lesson.court_booker,
