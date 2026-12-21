@@ -15,8 +15,9 @@ module PromoCodes
     def self.after_cents(code, price_cents) = price_cents - off_cents(code, price_cents)
 
     # What a week of a weekly lesson costs before its lesson is made: the code comes off while its weeks last.
-    def self.week_cents(series, usual_starts_at, minutes)
-      after_cents(series.promo_code_for(usual_starts_at), Lesson.price_cents_for(series.rate_for(usual_starts_at), minutes))
+    # The code goes by the week's usual start; the rate by rate_at, the start the lesson would really have.
+    def self.week_cents(series, usual_starts_at, minutes, rate_at: usual_starts_at)
+      after_cents(series.promo_code_for(usual_starts_at), Lesson.price_cents_for(series.rate_for(rate_at), minutes))
     end
   end
 end

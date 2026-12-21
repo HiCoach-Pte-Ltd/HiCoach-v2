@@ -570,6 +570,17 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - Promo codes, one request for several lessons: the code comes off one lesson, the earliest that a card pays
   for, as a login uses a code once (rule 13). Built that way, 22 Dec. Reply "yes" to keep it, or "every lesson
   in the request".
+- Promo codes, credit that arrives after booking: Marcus books a S$80 lesson with a S$40-off code, then buys a
+  package before the lesson. His credit now pays for the lesson in full, so the code takes nothing off (rule 3),
+  but his one use of the code is spent and counts towards the code's total limit. At booking, the same case is
+  refused ("your credit pays for this in full"). Built that way, 22 Dec. Recommended: give the use back when
+  credit ends up paying for the whole lesson, so he can use the code another time. Reply "give it back" or "keep
+  it as built".
+- Promo codes, a lesson put back on after a free cancellation (staff decide a no-show lesson is charged after
+  all, or a student's holiday is taken away): its use counts again, also when the code's total limit was reached
+  in the meantime, so a "10 uses" code can reach 11. If the same login used the code on another lesson in the
+  meantime, both lessons keep the discount. Built that way, 22 Dec. Reply "yes" to keep it, or "take the code
+  off" the lesson that comes back.
 - Promo codes, the same word as a coach's own code and a HiCoach code: on that coach's page the coach's own code
   is the one used while it runs, so the coach pays for the discount, not HiCoach. Once the coach's code is
   stopped or past its last day, HiCoach's is used. A coach can't take a word HiCoach already has, so this

@@ -282,6 +282,14 @@ module Disagreements
       disagree(side: "coach", at: "2026-12-16 08:00")
     end
 
+    test "the charge-after-all choice names the price after the lesson's promo code" do
+      with_payments do
+        miss
+        lesson.update!(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: lesson.coach_profile, percent_off: 50))
+        assert_equal "Charge it after all: S$40, from Sarah's credit first, then the card", choices["charged"]
+      end
+    end
+
     test "for Daniel: a lesson cancelled as a no-show is charged after all" do
       with_payments do |fake|
         before = wallet_cents

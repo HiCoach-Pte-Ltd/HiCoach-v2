@@ -289,6 +289,7 @@ module SwitchedOff
       return unless forced
 
       one(lesson, coach) { Credits::Settle.new(lesson.reload, now: @now).call }
+      one(lesson, coach) { PromoCodes::Uses.settle(lesson.reload, now: @now) }
       one(lesson, coach) { LessonEvent.record!(lesson, "cancelled", at: @now, user: nil, data: { reason: REASON }) }
       one(lesson, coach) { tell([ lesson ], nil) }
     end

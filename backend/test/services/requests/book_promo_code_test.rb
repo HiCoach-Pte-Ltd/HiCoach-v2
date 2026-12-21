@@ -115,8 +115,11 @@ module Requests
     end
 
     test "never on a group class" do
+      coach.coach_sports.sole.update!(class_rates: { "2" => 6000, "3" => 5000 })
       error = refusal(sunday, class_size: "3", location_name: "Kallang")
-      assert_includes %w[promo_class book_class_size], error.code
+      assert_equal [ "promo_class", 422 ], [ error.code, error.http_status ]
+      assert_equal Copy.refusal("promo_class"), request(sunday, class_size: "3", location_name: "Kallang").promo_line
+      assert_equal [ 0, 0 ], [ Lesson.where(payer: marcus, starts_at: sunday).count, uses ]
     end
 
     test "the use is given back when the coach declines, the request lapses or it is taken back, and the code works again" do
@@ -140,6 +143,7 @@ module Requests
       lesson.update!(status: "cancelled")
       assert lesson.cancellation.charged?
       assert_equal [ 1, 4000 ], [ uses, payment(lesson).card_cents ]
+      assert_includes Student::LessonPage.new(lesson, marcus, now: now + 3.minutes).fact_rows, [ "Promo code", "SUMMER10: S$40 off" ]
 
       other = book(t("2026-12-16 07:00"), by: :priya).lessons.sole
       AcceptBooking.new(coach, other, now: now + 1.minute).call
@@ -147,6 +151,7 @@ module Requests
       other.update!(status: "cancelled")
       assert_not other.cancellation.charged?
       assert_equal [ marcus.id ], @code.uses.counted.pluck(:user_id)
+      assert_empty Student::LessonPage.new(other, users(:priya), now: now + 3.minutes).fact_rows.select { _1.first == "Promo code" }
     end
 
     test "the code stays on a lesson that moves" do

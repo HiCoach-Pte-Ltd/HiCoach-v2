@@ -65,14 +65,21 @@ class RecurringSeries < ApplicationRecord
   end
 
   # The promo code for the week whose usual start this is, or nil (rule 4). "The first lesson only" is the
-  # first lesson the weekly lesson makes, so a first week lost to a holiday doesn't lose the discount; a set
-  # number of weeks is counted on the calendar from the first lesson's usual day; no number is every lesson.
+  # first lesson the weekly lesson makes, so a first week lost to a holiday doesn't lose the discount; another
+  # time picked for a skipped week counts as that lesson unless the coach declined it or it was cancelled. A
+  # set number of weeks is counted on the calendar from the first lesson's usual day; no number is every lesson.
   def promo_code_for(usual_starts_at)
     weeks = promo_code&.weekly_weeks
     return promo_code if weeks.nil?
 
-    covered = weeks == 1 ? lessons.where.not(promo_code_id: nil).none? : usual_starts_at < first_starts_at + weeks.weeks
+    covered = weeks == 1 ? first_code_free? : usual_starts_at < first_starts_at + weeks.weeks
     promo_code if covered
+  end
+
+  # No lesson has taken a "first lesson only" code yet.
+  def first_code_free?
+    made_up = Lesson.where(make_up_series_id: id).where.not(status: %w[declined cancelled])
+    lessons.or(made_up).where.not(promo_code_id: nil).none?
   end
 
   # A planned rise that has started becomes the series' rate.

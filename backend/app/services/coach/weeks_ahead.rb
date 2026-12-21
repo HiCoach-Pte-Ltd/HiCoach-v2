@@ -54,7 +54,7 @@ module Coach
 
     def cents_of(series, week)
       minutes = ((week.ends_at - week.starts_at) / 60).round
-      Fees.coach_receives_cents(::PromoCodes::Price.week_cents(series, week.usual_starts_at, minutes) + series.surcharge_cents)
+      Fees.coach_receives_cents(::PromoCodes::Price.week_cents(series, week.usual_starts_at, minutes, rate_at: week.starts_at) + series.surcharge_cents)
     end
 
     def all_series

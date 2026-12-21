@@ -338,10 +338,10 @@ module Student
       [ Copy.credits(credit), (card if payment.lesson_part_cents.positive?) ].compact.join(", ")
     end
 
-    # A lesson that is over says what its code took off beside the price: "SUMMER10: S$40 off". Nil with no
-    # code, when the code took nothing off, or for a lesson that didn't happen.
+    # A lesson that is over, or was cancelled and charged, says what its code took off beside the price:
+    # "SUMMER10: S$40 off". Nil with no code, when the code took nothing off, or for a lesson nobody pays for.
     def promo_row
-      return if %w[cancelled declined].include?(@lesson.status)
+      return if @lesson.status == "declined" || (@lesson.status == "cancelled" && !@lesson.cancellation&.charged?)
 
       payment = Lessons::Payment.new(@lesson, now: @now)
       "#{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off" if payment.promo_off_cents.positive?
