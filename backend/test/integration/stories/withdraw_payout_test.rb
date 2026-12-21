@@ -76,7 +76,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
   # Sunday) or "lately" (the table of payouts that were paid or failed).
   def daniels(section)
     all = if section == "lately" # the table under the "Lately" heading, which has no id of its own
-      document_root_element.xpath("//h2[normalize-space()='Lately']/following-sibling::table[1]//tbody/tr").map { _1.text.squish }
+      document_root_element.xpath("//h2[normalize-space()='Lately']/following-sibling::*[1]//tbody/tr").map { _1.text.squish }
     else
       rows(section)
     end
