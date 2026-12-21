@@ -51,6 +51,37 @@ void main() {
     expect(find.byIcon(Symbols.lock_rounded), findsNothing);
   });
 
+  testWidgets(
+    'a card missing names who to remind: the payer, else the learner',
+    (t) async {
+      await t.pumpWidget(
+        wrap(HcLessonCard(lesson: lesson({'card_missing': true}))),
+      );
+      expect(
+        find.text('Card missing. Remind Marcus Tan to add one.'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Symbols.credit_card_off_rounded), findsOneWidget);
+
+      await t.pumpWidget(
+        wrap(
+          HcLessonCard(
+            lesson: lesson({'card_missing': true, 'payer_name': 'Lisa Moh'}),
+          ),
+        ),
+      );
+      expect(
+        find.text('Card missing. Remind Lisa Moh to add one.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('a backend without card_missing shows no card line', (t) async {
+    await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}))));
+    expect(find.byKey(const ValueKey('card-missing')), findsNothing);
+  });
+
   testWidgets('no note, no place and a one-off show no extras', (t) async {
     await t.pumpWidget(
       wrap(

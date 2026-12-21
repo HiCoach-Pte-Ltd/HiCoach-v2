@@ -638,7 +638,7 @@ Chosen while building, where the spec and the findings did not settle it. Each s
   2. A moved student with no Airwallex customer at all follows the rule for a moved student with no card ("yes"):
      reminders to add one, then cancelled 24 hours before the lesson. Built 21 Dec (`User#moved_from_v1?` in
      `CardHoldsJob`). The add-card reminders and the coach's "card missing" flag on the server were built the
-     same day (`Payments::CardGrace`); showing the flag in the coach app is the next piece.
+     same day (`Payments::CardGrace`); the coach app shows the flag on the lesson card and the lesson screen (also 21 Dec).
 - Past stats stay as they were, 17 Dec 2026 (Joshua's own decision, given in the session that built it; spec, "Earnings dashboard"):
   a coach's past stats show their diary as it was on the day, and changing their open hours later doesn't rewrite past
   days. Built the same day: each night every coach's day that ended is saved hour by hour (`Coach::DayHours`,

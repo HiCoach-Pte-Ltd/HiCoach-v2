@@ -993,6 +993,16 @@ class _Facts extends StatelessWidget {
             title: payment,
             sub: details.payment?.sub,
           ),
+        if (card.cardMissing)
+          HcListRow(
+            key: const ValueKey('card-missing'),
+            icon: Symbols.credit_card_off_rounded,
+            caption: 'Card missing',
+            title:
+                'Remind ${card.payerName ?? card.learnerName} to add a card. '
+                'Without one the lesson is cancelled.',
+            sub: 'Their card didn\'t move over from the old HiCoach app.',
+          ),
         if (details.surcharge case final surcharge?)
           HcListRow(
             icon: Symbols.directions_car_rounded,

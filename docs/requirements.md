@@ -2578,7 +2578,7 @@ Cards that don't transfer (Decided): a recurring student whose card didn't trans
   - The first reminder goes when the lesson's hold falls due (6 days before it) and can't be placed because there is no card; then one on each later day at 10 am, never two on one day. The reminder is per lesson: a student with two such lessons gets two.
   - A lesson already reminded in the 2 weeks keeps its daily reminders after them, until a card comes or the lesson is cancelled. One whose hold first falls due after the 2 weeks gets none, as for any student with no card.
   - The words, by push and by email: "Add your card to keep your lesson on Tue 15 Dec", then "Your card didn't move over from the old HiCoach app, so the payment for your lesson with Daniel on Tue 15 Dec, 10:00 am can't be held yet. Add your card by Mon 14 Dec, 10:00 am, or the lesson is cancelled." The button is "Add your card" and opens the card page. A parent reads "Chloe's lesson".
-  - The coach's flag is on the lesson card in Home, Schedule, the lesson lists and the student's page, and on the lesson's own screen. How the app shows it is the coach app's piece that follows.
+  - The coach's flag is on the lesson card in Home, Schedule, the lesson lists and the student's page, and on the lesson's own screen. In the coach app (built 21 Dec 2026) the card has a line with a crossed-out card: "Card missing. Remind Lisa Moh to add one." (the payer, or the student who pays for themselves). The lesson's screen has a "Card missing" row under the price: "Remind Lisa Moh to add a card. Without one the lesson is cancelled.", then "Their card didn't move over from the old HiCoach app."
 
 ### Building the apps from Windows (Decided: Codemagic's individual plan)
 

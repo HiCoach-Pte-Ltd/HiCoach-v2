@@ -217,6 +217,16 @@ class HcLessonCard extends StatelessWidget {
                             text: money.line,
                             textColor: c.ink,
                           ),
+                        if (lesson.cardMissing)
+                          HcIconLine(
+                            key: const ValueKey('card-missing'),
+                            icon: Symbols.credit_card_off_rounded,
+                            text:
+                                'Card missing. Remind '
+                                '${lesson.payerName ?? lesson.learnerName} '
+                                'to add one.',
+                            textColor: c.ink,
+                          ),
                         if (lesson.credit case final credit?)
                           HcPackageProgress(
                             credit: credit,

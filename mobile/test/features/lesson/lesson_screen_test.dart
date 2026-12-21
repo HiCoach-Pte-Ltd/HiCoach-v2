@@ -575,6 +575,27 @@ void main() {
     );
   });
 
+  testPhone('a card that did not move from the old app asks for a reminder', (
+    t,
+  ) async {
+    await pumpLesson(
+      t,
+      change: (j) => (j['lesson'] as Map)['card_missing'] = true,
+    );
+    expect(find.text('Card missing'), findsOneWidget);
+    expect(
+      find.text(
+        'Remind Lisa Moh to add a card. Without one the lesson is cancelled.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a lesson with its card shows no card missing row', (t) async {
+    await pumpLesson(t);
+    expect(find.text('Card missing'), findsNothing);
+  });
+
   testPhone('a lesson without a place, notes or payment leaves them out', (
     t,
   ) async {
