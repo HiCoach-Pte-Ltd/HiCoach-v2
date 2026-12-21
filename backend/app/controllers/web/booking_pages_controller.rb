@@ -3,7 +3,7 @@ module Web
   # 8 Dec 2026"): the coach's free times, and asking for one or more of them. Anyone sees the page;
   # asking needs a sign-in. An address the coach used before forwards to the current one.
   class BookingPagesController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create place]
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create place package]
     # The custom time asks the server each time the day, start or end changes: its own count, so
     # trying times never stops the booking itself.
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
@@ -16,7 +16,7 @@ module Web
                only: :reviews, name: "reviews"
 
     before_action :find_coach
-    before_action -> { ask_for_number("/#{@coach.slug}") }
+    before_action -> { ask_for_number(%w[packages package].include?(action_name) ? "/#{@coach.slug}/packages" : "/#{@coach.slug}") }
 
     # GET /:slug?length=90 (the length in minutes; 1 h when there is none). With a custom time
     # (?day=2026-12-16&starts=06:00&minutes=75) the form asks for it in place of the starts; a time
@@ -36,6 +36,24 @@ module Web
     def reviews
       @page = ::Student::ReviewsPage.new(@coach, page: params[:page], now: Time.current)
       redirect_to(@page.path) if @page.past_the_end?
+    end
+
+    # GET /:slug/packages (spec, "Buying a package from the coach's booking page"): the coach's packages on
+    # offer, which "Buy a package" on the booking page opens. Anyone sees them; picking one needs a sign-in.
+    def packages
+      @offered = ::PackageLinks::Offered.new(@coach, current_user, now: Time.current)
+    end
+
+    # POST /:slug/packages/:id: the package picked. It opens its package link page, hicoach.app/p/CODE, through
+    # a link of the login's own, where it is bought as one the coach sent (Web::PackageLinksController).
+    def package
+      offered = ::PackageLinks::Offered.new(@coach, current_user, now: Time.current)
+      return redirect_to(offered.path) unless current_user
+
+      redirect_to "/p/#{offered.link_for(params[:id]).display_code}"
+    rescue Requests::Refused => e
+      flash[:package_error] = e.message
+      redirect_to offered.path
     end
 
     # GET /:slug/custom?day=&starts=&minutes= (spec, "A custom time, 11 Dec 2026"): the day, the start

@@ -77,6 +77,12 @@ module Student
       :open
     end
 
+    # "Buy a package" under Message (PackageLinks::Offered; Joshua, 21 Dec 2026): nil when the coach has none on
+    # offer that this visitor could buy. Booking a lesson and paying for it stay as they are.
+    def packages = @packages ||= PackageLinks::Offered.new(@coach, @user, now: @now)
+    def packages_label = (PackageLinks::Offered::BUTTON if packages.button?)
+    def packages_path = packages.path
+
     # The coach's classes anyone can join, the first few open on the page and the rest behind a line.
     CLASSES_SHOWN = 3
 

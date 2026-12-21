@@ -162,6 +162,11 @@ Rails.application.routes.draw do
             get :details
             post :place
           end
+          # The coach's packages on offer, and picking one to buy, as on hicoach.app/daniel-reyes/packages
+          # (Api::V1::Student::CoachPackagesController).
+          resources :packages, only: :index, controller: "coach_packages", format: false do
+            post :pick, on: :member
+          end
           # Rating the coach, and every review of them that shows, as on hicoach.app/home/reviews/daniel-reyes and
           # hicoach.app/daniel-reyes/reviews (Api::V1::Student::ReviewsController).
           resource :review, only: %i[show update destroy], format: false
@@ -596,6 +601,9 @@ Rails.application.routes.draw do
   get ":slug/money", to: "web/booking_pages#money", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   # Every review of the coach that shows (spec, "Find a coach, 14 Dec 2026").
   get ":slug/reviews", to: "web/booking_pages#reviews", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  # The coach's packages on offer, and picking one, which opens its package link page (PackageLinks::Offered).
+  get ":slug/packages", to: "web/booking_pages#packages", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  post ":slug/packages/:id", to: "web/booking_pages#package", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   # The heart: keeping the coach in "Your favourites", and the sign-in it opens signed out (Web::FavouritesController).
   get ":slug/favourite", to: "web/favourites#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   post ":slug/favourite", to: "web/favourites#create", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }

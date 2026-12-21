@@ -14,6 +14,7 @@ module Student
       def self.screen(page)
         { coach: coach(page), **reviews(page), reviews_heading: BookingPage::REVIEWS_HEADING, all_reviews_label: BookingPage::ALL_REVIEWS_LABEL,
           price_lines: page.price_lines, **state(page),
+          packages: page.packages_label&.then { { label: _1, api_path: "/api/v1/student/coaches/#{page.coach.slug}/packages" } },
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
           length_price_lines: page.length_price_lines,
@@ -37,6 +38,21 @@ module Student
                    choices: page.court_choices.map { |value, label| { value: value, label: label } } },
           note: { unset: page.note_unset, label: page.note_label, max: page.note_max },
           money_line: page.money_line, button: page.button }
+      end
+
+      # The coach's packages on offer (PackageLinks::Offered), which the screen's "Buy a package" opens, as
+      # hicoach.app/daniel-reyes/packages lists them. state: open, or stopped or none with line saying why there
+      # is nothing to pick. Each package's api_path is POSTed to pick it; the answer's code opens the app's
+      # package screen (PackageLinkScreen), where it is bought.
+      def self.packages(offered)
+        open = offered.state == :open
+        { state: offered.state.to_s, title: offered.heading, line: offered.line,
+          coach: { slug: offered.coach.slug, name: offered.coach_name, first_name: offered.coach_first_name, photo_url: offered.coach_photo_url },
+          packages: (open ? offered.offers : []).map do |offer|
+            { id: offer.id, title: offer.title, rows: offer.rows.map { |label, value| { label: label, value: value } }, deal: offer.deal,
+              button: offer.button, api_path: "/api/v1/student/coaches/#{offered.coach.slug}/packages/#{offer.id}/pick" }
+          end,
+          book_button: (offered.book_button if offered.state == :none) }
       end
 
       # The custom time: the three lists and what the time picked is.

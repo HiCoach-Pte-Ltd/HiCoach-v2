@@ -241,6 +241,7 @@ module Copy
     "package_paused" => "This package is paused. Put it back on offer before you send it.",
     "package_link_bought" => "A student has already bought through this link.",
     "package_link_closed" => "This package can't be bought through this link any more.",
+    "package_not_offered" => "That package isn't on offer any more.",
     "package_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card before you buy a package.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
