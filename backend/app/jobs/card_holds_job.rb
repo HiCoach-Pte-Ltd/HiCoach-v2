@@ -11,7 +11,10 @@
 #   wants an approval the student hasn't given, Airwallex couldn't be reached, or there is no card.
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
 #   told once (lesson_needs_approval). The one lesson left alone is one whose payer was
-#   never set up to pay by card: it was booked before payments were turned on.
+#   never set up to pay by card: it was booked before payments were turned on. A payer moved from
+#   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
+#   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
+#   "Cards that don't transfer").
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
 #   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).
 # - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and
@@ -87,7 +90,7 @@ class CardHoldsJob < ApplicationJob
       # not as a failed hold.
       next if Identity::Access.refused_now?(lesson.payer)
       next Series::WeekAsLink.new(lesson, now: now).call if Series::WeekAsLink.for?(lesson)
-      next unless lesson.payer.airwallex_customer_id
+      next unless lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?
 
       lost = LostHold.payment_for(lesson)
       payment = try_hold(lesson, now, lost)

@@ -72,6 +72,19 @@ class CardHoldsJobTest < ActiveJob::TestCase
     assert_empty booked.card_payments
   end
 
+  test "a payer moved from the old app with no Airwallex customer has no card: kept until 24 hours before, then cancelled" do
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: sarah.id, created_at: now)
+    booked = lesson
+    with_payments do
+      run_job
+      assert_equal "confirmed", booked.reload.status
+      travel_to(day_before) { CardHoldsJob.perform_now }
+    end
+    assert_equal "cancelled", booked.reload.status
+    assert_equal "failed_hold", booked.cancellation.reason
+    assert_empty booked.card_payments
+  end
+
   test "a lesson still without its hold 24 hours before it starts is cancelled" do
     give_card(sarah)
     booked = lesson

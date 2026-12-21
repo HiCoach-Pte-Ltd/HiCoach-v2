@@ -2571,6 +2571,8 @@ Cards that don't transfer (Decided): a recurring student whose card didn't trans
 - If the card is added at least 24 hours before the lesson starts, the hold and charge run as normal. As soon as a card is added, the add-card reminders stop and the coach's "card missing" flag is cleared (Decided).
 - If the card is still missing 24 hours before the lesson starts, the lesson is cancelled.
 - After the 2 weeks, the normal rule applies: a failed hold cancels the lesson.
+- A moved student with no Airwallex customer at all (no card was ever saved for them in v2) follows the same rules as one whose card didn't move (Decided, Joshua, 21 Dec 2026).
+- A moved lesson that starts within 24 hours of the import, already past its hold deadline, isn't cancelled: the student is asked to pay for that lesson at once (Decided, Joshua, 21 Dec 2026: "get the student to pay for it at that point in time for that lesson").
 
 ### Building the apps from Windows (Decided: Codemagic's individual plan)
 
