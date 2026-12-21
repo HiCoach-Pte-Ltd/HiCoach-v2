@@ -87,6 +87,13 @@ class DisagreementFilesTest < ActiveSupport::TestCase
     write("coach", upload("coach"))
   end
 
+  test "at most ten upload links waiting at once, for each person" do
+    10.times { start("student") }
+    assert_equal("file_count", refusal { start("student") })
+    start("coach")
+    assert_equal 11, DisagreementFile.count
+  end
+
   test "only JPG, PNG and PDF, up to 10 MB" do
     assert_equal %w[file_type file_size file_size file_size],
                  [ { type: "image/heic" }, { size: 10.megabytes + 1 }, { size: 0 }, { size: "big" } ].map { |options| refusal { start("student", **options) } }
