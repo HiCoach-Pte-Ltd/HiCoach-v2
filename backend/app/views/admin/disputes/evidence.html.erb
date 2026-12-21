@@ -1,0 +1,107 @@
+<% lesson = @evidence.lesson %>
+<% group_class = @evidence.group_class %>
+<% occasion = lesson || group_class %>
+<% dispute = @evidence.dispute %>
+<% content_for :title, "Evidence: #{@evidence.learner.name} with #{@evidence.coach.name}" %>
+<p class="admin-back admin-no-print"><%= link_to "← Disputes", admin_disputes_path %></p>
+<h1 class="admin-title">Evidence for a disputed <%= @evidence.what %></h1>
+<p class="admin-hint">What HiCoach recorded for this <%= @evidence.what %>: the booking, its answers, the calendars it was written
+  into, the reports and the chat. Print it, or save it as a PDF, and send it with the answer in Airwallex.
+  <% if @evidence.chat %>Your opening of the chat is logged.<% end %></p>
+<p class="admin-no-print"><button type="button" class="admin-button" onclick="window.print()">Print or save as PDF</button></p>
+
+<section class="admin-card">
+  <h2 class="admin-subtitle">The dispute</h2>
+  <dl class="admin-facts">
+    <dt>Airwallex's id</dt><dd><%= dispute.airwallex_id %></dd>
+    <dt>Disputed</dt><dd><%= Copy.money(dispute.amount_cents) %></dd>
+    <dt>Bank's reason</dt><dd><%= dispute.reason.to_s.tr("_", " ").downcase.presence || "not given" %></dd>
+    <dt>Where it stands</dt><dd><%= dispute.standing %></dd>
+    <% if dispute.respond_by %><dt>Answer by</dt><dd><%= sg_time(dispute.respond_by) %></dd><% end %>
+  </dl>
+</section>
+
+<section class="admin-card">
+  <h2 class="admin-subtitle">The <%= @evidence.what %></h2>
+  <dl class="admin-facts">
+    <% if group_class %><dt>Class</dt><dd><%= link_to group_class.title.presence || "Group class", admin_group_class_path(group_class) %></dd><% end %>
+    <dt>When</dt><dd><%= sg_time(occasion.starts_at) %> to <%= occasion.ends_at.in_time_zone("Asia/Singapore").strftime("%-l:%M %P") %></dd>
+    <dt>Where</dt><dd><%= occasion.location_name %></dd>
+    <dt>Student</dt><dd><%= @evidence.learner.name %></dd>
+    <% if (payer = @evidence.payer) %><dt>Paid by</dt><dd><%= payer.name %>, <%= payer.email %></dd><% end %>
+    <dt>Coach</dt><dd><%= @evidence.coach.name %>, <%= @evidence.coach.email %></dd>
+    <dt>Status</dt><dd><%= @evidence.status %></dd>
+    <% if @evidence.place&.cancelled_at %><dt>Left</dt><dd><%= sg_time(@evidence.place.cancelled_at) %></dd><% end %>
+    <% @evidence.money.each do |line| %>
+      <dt><%= line.label %></dt><dd><%= line.value %></dd>
+    <% end %>
+  </dl>
+</section>
+
+<%= render "admin/lessons/timeline", rows: @evidence.history %>
+
+<section class="admin-card">
+  <h2 class="admin-subtitle">Calendars</h2>
+  <% events = @evidence.calendar_events.to_a %>
+  <% if events.empty? %>
+    <p class="admin-muted">HiCoach didn't write this <%= @evidence.what %> into anyone's calendar.</p>
+  <% else %>
+    <table class="admin-table">
+      <thead><tr><th>Whose calendar</th><th>Where</th><th>First written</th><th>Last written</th></tr></thead>
+      <tbody>
+        <% events.each do |event| %>
+          <% connection = event.calendar_connection %>
+          <tr>
+            <td><%= connection.user.name %></td>
+            <td><%= connection.provider == "iphone" ? "iPhone calendar" : "Google Calendar" %></td>
+            <td><%= sg_time(event.created_at) %></td>
+            <td><%= sg_time(event.updated_at) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>
+
+<%# A class has no reports of its own: its weather stop and who left are in the history above. %>
+<% if lesson %>
+<section class="admin-card">
+  <h2 class="admin-subtitle">Reports</h2>
+  <% reports = @evidence.reports %>
+  <% if reports.empty? %>
+    <p class="admin-muted">Nobody reported weather, a no-show or a disagreement, and HiCoach changed nothing.</p>
+  <% else %>
+    <table class="admin-table">
+      <thead><tr><th>When</th><th>What</th><th>Details</th></tr></thead>
+      <tbody>
+        <% reports.each do |report| %>
+          <tr><td><%= sg_time(report.at) %></td><td><%= report.what %></td><td class="admin-text"><%= report.text %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</section>
+<% end %>
+
+<section class="admin-card">
+  <h2 class="admin-subtitle">Chat between <%= @evidence.payer&.name || "the payer" %> and <%= @evidence.coach.name %></h2>
+  <% messages = @evidence.messages %>
+  <% if messages.empty? %>
+    <p class="admin-muted">No messages from 30 days before the booking until now.</p>
+  <% else %>
+    <p class="admin-hint">From 30 days before the booking until now<%= ", the latest #{Admin::DisputeEvidence::CHAT_SHOWN}" if messages.size == Admin::DisputeEvidence::CHAT_SHOWN %>.</p>
+    <div class="admin-chat">
+      <% messages.each do |message| %>
+        <article class="admin-message admin-message-<%= message.sent_by %>">
+          <header>
+            <strong><%= message.sent_by == "staff" ? Message::STAFF_NAME : message.sender.name %></strong>
+            <span class="admin-muted"><%= message.sent_by %></span>
+            <time datetime="<%= message.created_at.iso8601 %>"><%= sg_time(message.created_at) %></time>
+          </header>
+          <% if message.card %><p class="admin-card-tag"><%= message.card == "lesson" ? "Lesson card" : "Booking page card" %></p><% end %>
+          <p class="admin-text"><%= message.body %></p>
+        </article>
+      <% end %>
+    </div>
+  <% end %>
+</section>

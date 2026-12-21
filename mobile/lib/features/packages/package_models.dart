@@ -112,6 +112,8 @@ class CoachPackage {
     required this.sport,
     required this.hours,
     required this.priceCents,
+    required this.discountPercent,
+    required this.discountLine,
     required this.expiryWeeks,
     required this.payout,
     required this.status,
@@ -126,6 +128,14 @@ class CoachPackage {
   final String sport;
   final int hours;
   final int priceCents;
+
+  /// The percentage off the hourly rate times the hours that sets the
+  /// price; null for a typed price.
+  final int? discountPercent;
+
+  /// "10% off S$1,000 (10 hours at your S$100 rate). …"; null without a
+  /// discount.
+  final String? discountLine;
   final int expiryWeeks;
 
   /// `per_lesson` or `upfront`.
@@ -156,6 +166,8 @@ class CoachPackage {
     sport: jsonString(json, 'sport'),
     hours: jsonInt(json, 'hours'),
     priceCents: jsonInt(json, 'price_cents'),
+    discountPercent: jsonOptInt(json, 'discount_percent'),
+    discountLine: jsonOptString(json, 'discount_line'),
     expiryWeeks: jsonInt(json, 'expiry_weeks'),
     payout: jsonString(json, 'payout'),
     status: jsonString(json, 'status'),
@@ -192,6 +204,8 @@ class PackageSport {
 class PackagePreview {
   const PackagePreview({
     required this.title,
+    required this.priceCents,
+    required this.discountLine,
     required this.priceLine,
     required this.termsLine,
     required this.receiveLine,
@@ -199,6 +213,12 @@ class PackagePreview {
   });
 
   final String title;
+
+  /// The price: the one typed, or the one a discount works out.
+  final int priceCents;
+
+  /// What a discount is off; null for a typed price.
+  final String? discountLine;
   final String priceLine;
   final String termsLine;
   final String receiveLine;
@@ -209,6 +229,8 @@ class PackagePreview {
 
   factory PackagePreview.fromJson(Map<String, dynamic> json) => PackagePreview(
     title: jsonString(json, 'title'),
+    priceCents: jsonInt(json, 'price_cents'),
+    discountLine: jsonOptString(json, 'discount_line'),
     priceLine: jsonString(json, 'price_line'),
     termsLine: jsonString(json, 'terms_line'),
     receiveLine: jsonString(json, 'receive_line'),
@@ -233,6 +255,10 @@ int? _whole(String text, int min, int max) {
   final n = int.tryParse(text.trim());
   return n != null && n >= min && n <= max ? n : null;
 }
+
+/// The discount the coach typed, in whole percent: 1 to 99, or null.
+int? parsePackageDiscount(String text) =>
+    _whole(text.trim().replaceFirst(RegExp(r'%$'), ''), 1, 99);
 
 /// The hours the coach typed, or null when it isn't a whole number from 2 to
 /// 100.

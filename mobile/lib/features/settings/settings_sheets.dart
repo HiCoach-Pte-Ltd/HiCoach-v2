@@ -400,6 +400,14 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
               withDetail: false,
               withRecent: false,
             ),
+            // How Find a coach uses it (slice 11, piece 10), from the server.
+            if (ref.watch(settingsProvider).value?.tripsStartLine
+                case final line?)
+              Text(
+                line,
+                key: const ValueKey('surcharge-start-line'),
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
             SwitchListTile(
               key: const ValueKey('surcharge-no-trip'),
               contentPadding: EdgeInsets.zero,

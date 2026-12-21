@@ -39,6 +39,7 @@ import '../features/auth/sign_in_code_screen.dart';
 import '../features/auth/sign_in_screen.dart';
 import '../features/auth/welcome_screen.dart';
 import '../features/auth/whatsapp_number_screen.dart';
+import '../features/auth/your_name_screen.dart';
 import '../core/widgets/tab_bar.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/chat/messages_screen.dart';
@@ -214,6 +215,10 @@ abstract final class Routes {
   /// "Your WhatsApp number": asked right after sign-in from a login that has
   /// none, before anything else.
   static const yourNumber = '/your-number';
+
+  /// "Your name": asked right after sign-in from a login moved from the old
+  /// app without a name, before the WhatsApp number.
+  static const yourName = '/your-name';
 
   /// The set-up path (design Setup-path) and its steps. Open a step with
   /// `push`; it pops back to where the coach was once saved.
@@ -769,6 +774,7 @@ GoRouter buildRouter({
         builder: (_, state) =>
             StudentHolidayChangeScreen(id: state.pathParameters['id']!),
       ),
+      GoRoute(path: Routes.yourName, builder: (_, _) => const YourNameScreen()),
       GoRoute(
         path: Routes.yourNumber,
         builder: (_, _) => const WhatsappNumberScreen(),
@@ -1073,6 +1079,8 @@ String? _redirect(SessionState session, String path) {
               path == Routes.signInCode
           ? null
           : Routes.signIn,
+    // A login moved from the old app without a name gives one first.
+    SignedIn(:final user) when user.nameNeeded => to(Routes.yourName),
     // Signing up isn't finished without a WhatsApp number.
     SignedIn(:final user) when user.whatsappNumber == null => to(
       Routes.yourNumber,

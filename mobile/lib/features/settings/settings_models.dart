@@ -21,7 +21,18 @@ class CoachSettings {
     this.customTimes = true,
     this.ratingLine,
     this.confirmSameTimeAccept,
+    this.hiddenLine,
+    this.tripsStartLine,
   });
+
+  /// "You're hidden from Find a coach until …", while the coach has 5 or
+  /// more penalty points; null otherwise, and from a server older than slice
+  /// 11's piece 10.
+  final String? hiddenLine;
+
+  /// How Find a coach uses where the trips start, under that box; null from
+  /// an older server.
+  final String? tripsStartLine;
 
   /// The coach's rating, "4.8 (12 reviews)" or "No reviews yet", under
   /// Settings' Reviews row. Null from a server older than slice 11's 6b.
@@ -153,6 +164,14 @@ class CoachSettings {
       },
       ratingLine: switch (json['rating_line']) {
         final String line => line,
+        _ => null,
+      },
+      hiddenLine: switch (json['find_coach']) {
+        {'hidden_line': final String line} => line,
+        _ => null,
+      },
+      tripsStartLine: switch (json['find_coach']) {
+        {'trips_start_line': final String line} => line,
         _ => null,
       },
       confirmSameTimeAccept: s.containsKey('confirm_same_time_accept')

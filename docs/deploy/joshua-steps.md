@@ -53,6 +53,11 @@ Found 16 Dec 2026: the first Android upload reached Google Play, then Play refus
 and that HiCoach is not a calling or alarm-clock app. On Android 14 and later the coach is then asked to allow
 the alarm.
 
+18 Dec 2026: Joshua uploaded that same bundle (2.0.0, version code 25) by hand and released it to internal
+testers; Play took it without asking for this declaration, and App content had no full-screen form to fill.
+If a later Codemagic upload is refused with the same words again, the form should then be under App content
+→ Need attention.
+
 ## 2. Firebase: six values into Codemagic (10 minutes)
 
 Done 16 Dec 2026.
@@ -166,6 +171,16 @@ as Daniel and as Lisa, and the links that open the app. Each needs a real phone 
 - App Store Connect → the app → App Privacy: add "calendar busy times, linked to the user, for app
   functionality, not tracking".
 - Play Console → App content: the full-screen notice declaration (HiCoach isn't a calling or alarm app).
+- Once v2 has replaced v1 in production on Google Play: Play Console → App content → **Advertising ID**:
+  change the answer to **No**. The "Yes" saved on 26 Sep 2025 is v1's; v2 asks for no advertising ID
+  permission and has no analytics or ads library (checked in the 2.0.0 bundle, 18 Dec 2026). Until then,
+  Play's error that a v2 release lacks the advertising ID permission is skipped with **Release without
+  permission** (Play won't save "No" while v1's release is live; seen 19 Dec 2026). So Codemagic uploads
+  each Android build as a draft, and Joshua presses Save and publish on Internal testing. When this answer
+  becomes "No", set `submit_as_draft` in `codemagic.yaml` back to `false`.
+- At the same time: App content → **Location permissions**. The ACCESS_FINE_LOCATION declaration filled on
+  18 Dec 2026 is for v1's release; v2 asks for no location permission. Once no active release asks for it,
+  check that Play no longer lists it.
 
 ## Already done, nothing to do
 

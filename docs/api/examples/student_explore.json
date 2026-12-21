@@ -1,6 +1,11 @@
 {
   "title": "Find a coach",
   "line": "Pick a sport and your area. Open a coach to see their free times and book a lesson.",
+  "banner": {
+    "image_url": "https://storage.googleapis.com/hicoach-media/banners/2f1c9a52-7c1e-4d0b-9a57-1e0c3b8d6a41.png?X-Goog-Signature=...",
+    "alt_text": "20% off your first package this December",
+    "link_url": "https://hicoach.app/explore?sport=tennis"
+  },
   "sport_label": "Sport",
   "sport": "tennis",
   "sports": [
@@ -71,5 +76,20 @@
   "page": 1,
   "next_page": 2,
   "more_label": "Show more coaches",
-  "empty": null
+  "empty": null,
+  "classes_heading": "Group classes",
+  "classes": [
+    {
+      "title": "Beginners' clinic",
+      "when_line": "Wed 16 Dec, 8:00 am · 1 h",
+      "coach_line": "With Daniel Reyes",
+      "location_name": "Kallang Tennis Centre",
+      "distance_line": "About 6 km from Tampines",
+      "places_line": "2 of 4 places left",
+      "price_line": "Each student pays S$90 with 2 in the class, S$75 with 3 or S$82.50 with 4.",
+      "first_line": "What you need first: Can hit 10 rallies in a row",
+      "web_url": "https://hicoach.app/g/K7QM4XP2RD"
+    }
+  ],
+  "classes_empty": "No group classes to join yet."
 }

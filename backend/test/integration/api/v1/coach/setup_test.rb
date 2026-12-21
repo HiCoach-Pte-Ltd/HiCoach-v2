@@ -338,4 +338,23 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     at_sample_time { post path, params: { times: times.first(1), scope: "this_lesson" }, headers: auth(:daniel), as: :json }
     assert_response :created
   end
+
+  # Slice 11, piece 10.
+  test "the settings say how Find a coach uses the trip start, and that the coach is hidden from 5 points to 4" do
+    coach = coach_profiles(:daniel)
+    at_sample_time do
+      get "/api/v1/coach/settings", headers: auth(:daniel)
+      assert_equal [ nil, "Find a coach shows students how far this is from their area. They never see the place." ],
+                   body["find_coach"].values_at("hidden_line", "trips_start_line")
+
+      5.times { |n| coach.penalty_points.create!(reason: "added_by_staff", added_by: users(:daniel), note: "Test", given_at: Time.current - n.hours) }
+      get "/api/v1/coach/settings", headers: auth(:daniel)
+      assert_equal "You're hidden from Find a coach until you have fewer than 5 penalty points. Your students can still book you.",
+                   body.dig("find_coach", "hidden_line")
+
+      coach.penalty_points.standing.first.update!(removed_at: Time.current, removed_by: users(:daniel), removed_note: "Mistake")
+      get "/api/v1/coach/settings", headers: auth(:daniel)
+      assert_nil body.dig("find_coach", "hidden_line"), "back in Find a coach at 4"
+    end
+  end
 end

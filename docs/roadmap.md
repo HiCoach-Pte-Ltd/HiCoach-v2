@@ -33,11 +33,11 @@ same pull request. The rules themselves stay in `docs/requirements.md`.
 | Slice 8: notifications | Built (13 Dec 2026): all 12 pieces of `docs/superpowers/plans/2026-12-13-slice-8-notifications.md` are merged (#366 to #384). Hand-over: `docs/handover/2026-12-13-slice-8-handover.md` | Built: the phone a sign-in uses; Firebase in the app, asking once; sending, with a "recorded only" stand-in and "Phone notices" in the admin panel; opening a push; words for every notice; chat messages by push; the reminder schedule; the student's lesson reminder and the coach's 8 pm briefing; the alarm when the app is closed; the briefing screen; the Notifications settings screen; no urgent email when the push reached the phone; and the list of notices, with a bell on both Homes. Each piece was tried on the test site as far as it allows. Piece 12, tried 13 Dec 2026: through the API Lisa's request took Daniel's unread number from 62 to 63, his list showed the request on the coach side, his decline showed on Lisa's list on the student side, opening a row lowered the number once, and another side's row got 404; in the browser at 390px the bell shows on both Homes, each list opens with unread dots, and a tapped row opens the right screen. Not tried: a push on a real phone, the alarm, the briefing screen, a push arriving with the app open, VoiceOver and TalkBack. Left: Joshua's steps (the Codemagic test build and Firebase values, the APNs key, the Push and Time Sensitive capabilities on the App ID, the Google Play full-screen declaration, `docs/deploy/staging.md` step 12), then the first try on a phone. Four new questions are under "Questions for Joshua" |
 | Slice 9: calendars | Built (13 Dec 2026): pieces 1 to 7b are merged (#387 to #394) and piece 8, the privacy policy's Apple Calendar section, is #395. Joshua decided on 16 Dec 2026 that Claude's review stands in for the lawyer's. Hand-over: `docs/handover/2026-12-14-slice-9-handover.md`. Google built, for coaches and students, on hicoach.app and in the app; never connected to a real Google account (the test site has no Google keys). The plan is `docs/superpowers/plans/2026-12-13-slice-9-calendars.md` (13 Dec 2026), 8 pieces. Piece 1, the iPhone's calendar connection and its busy times (server), merged 13 Dec 2026 (#387) and tried on the test site. Piece 2, what the iPhone's HiCoach calendar holds (server), merged 13 Dec 2026 (#388) and tried on the test site. Piece 3, the words for an iPhone's calendar (server and hicoach.app), merged 13 Dec 2026 (#389) and tried on the test site through the API. Piece 4, the iPhone's calendars reached from the app (no new screen), merged 13 Dec 2026 (#390); its Swift is first compiled by the Codemagic iOS build. Piece 5, Apple Calendar on the coach's calendar screen (app, with Schedule's busy label from the server), merged 13 Dec 2026 (#391); in the browser as before; the iPhone parts not run (no iPhone). Piece 6, Apple Calendar on the student's calendar screen (app), merged 13 Dec 2026 (#392); in the browser as before; the iPhone parts not run (no iPhone). Piece 7a, the card after a first booking, the server's part, merged 13 Dec 2026 (#393). Piece 7b, the card after a first booking in the app, merged 13 Dec 2026 (#394); in the browser as before, with no card for a person who has booked before; a real first booking and the iPhone not run. Piece 8, the privacy policy's Apple Calendar section, reviewed by Claude against the code on 16 Dec 2026 (four gaps fixed: turning it off on hicoach.app, the HiCoach calendar's events sent back for a check and not kept, a student's own busy times shown only to them, and iCloud) | Joshua's merge of #395 (a merge publishes hicoach.app); a Codemagic iPhone test build and a real try of pieces 4 to 7b; a first real try of Google Calendar, after Joshua's step 11 |
 | Slice 10: chat | Built for coaches and on hicoach.app. The student's chat for the app (A8): the server built and tried on the test site 12 Dec through the API as Lisa and Daniel (the list, the unread number, sending, Daniel's answer, Seen, report and block refusals, block and unblock); the screens built 12 Dec and tried on the test site 12 Dec in the published app as Lisa, with Daniel answering through the coach API: the unread number on the Messages tab and on Daniel's row; opening the chat; sending; Daniel's answer arriving without a reload, with "Seen"; "Report or block" opening; blocking and unblocking; the number gone after reading; and "Message" on Home's coach card opening the chat. Not tried there: sending a report, a lesson card's buttons, "Earlier messages", the state with no WhatsApp number, the 20-second fallback, tapping the WhatsApp line, and moving through the screen with a keyboard | Nothing |
-| Slice 11: find a coach | In progress (pieces 1 to 8 of 14 merged) | The plan is `docs/superpowers/plans/2026-12-14-slice-11-find-a-coach.md` (#397). Pieces 1 to 8 are merged (#398 to #419) and each was tried on the test site: piece 1, who is listed and in what order (#398); piece 2, the Find a coach page at hicoach.app/explore (#399); piece 3a, the coach's video, badge and tags on the booking page and in the booking API (#401); piece 3b, the same on the app's booking screen (#402); piece 4, writing a review on hicoach.app and the coach's notice (#403); piece 5a, the rating and reviews on hicoach.app's cards, booking page and reviews page, the coach's report and the server's hiding (#404); piece 5b, the admin panel's reported reviews and every review on the coach's admin page (#405; the admin panel itself not driven, as its sign-in is Google only); piece 6a, rating a coach and reading their reviews in the app (#406); piece 6b, the coach's Reviews screen with Report and the new-review switch (#407); piece 7, favourites on the server and hicoach.app (#408); piece 8, the app's Find a coach screen with its favourites, Home's "Find a coach" for someone with no coach and the booking screen's heart (#419; tried as Lisa in the browser build, the Home card for someone with no coach only by tests). Piece 9, group classes in Find a coach, is next; banners and promo codes are not built |
+| Slice 11: find a coach | In progress (pieces 1 to 8 of 14 merged; piece 9 built 20 Dec) | The plan is `docs/superpowers/plans/2026-12-14-slice-11-find-a-coach.md` (#397). Pieces 1 to 8 are merged (#398 to #419) and each was tried on the test site: piece 1, who is listed and in what order (#398); piece 2, the Find a coach page at hicoach.app/explore (#399); piece 3a, the coach's video, badge and tags on the booking page and in the booking API (#401); piece 3b, the same on the app's booking screen (#402); piece 4, writing a review on hicoach.app and the coach's notice (#403); piece 5a, the rating and reviews on hicoach.app's cards, booking page and reviews page, the coach's report and the server's hiding (#404); piece 5b, the admin panel's reported reviews and every review on the coach's admin page (#405; the admin panel itself not driven, as its sign-in is Google only); piece 6a, rating a coach and reading their reviews in the app (#406); piece 6b, the coach's Reviews screen with Report and the new-review switch (#407); piece 7, favourites on the server and hicoach.app (#408); piece 8, the app's Find a coach screen with its favourites, Home's "Find a coach" for someone with no coach and the booking screen's heart (#419; tried as Lisa in the browser build, the Home card for someone with no coach only by tests). piece 9, group classes in Find a coach on hicoach.app and in the app, merged 20 Dec (#465; tests only, not tried on the test site); piece 10's second half, what the coach is told while hidden for points and under "Where your trips start", merged 20 Dec (#466, tests only); banners, its first half, merged 20 Dec (#467, tests only); promo codes are not built |
 | Slice 12: coach insights | Built | One question for Joshua (student no-shows) |
 | Slice 13: admin panel | Mostly built | Promo codes, banners and settings (with slice 11); removing a coach |
-| Slice 14: group classes | Built | Two changes decided on 11 Dec (see To build) |
-| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. No holds or charges for a switched-off account is built too (12 Dec): switching off cancels what the account has booked, free, and its card is never held or charged while it is off. Staff who approve payouts can have HiCoach pay the coach meanwhile for what was taught and not charged (12 Dec). Tried on a made-up v1 and made-up people only. The rehearsal copy of v1 is agreed (Joshua, 12 Dec): `docs/migration/rehearsal-copy-plan.md`. Its Google Cloud set-up was run by Joshua on 12 Dec and finished; the AWS steps and loading a copy have not been run (`docs/migration/rehearsal-aws-steps.md`, `docs/deploy/rehearsal.md`). Replacing every email address and phone number on the rehearsal site is built (12 Dec): the import does it in the same step that writes the rows, and refuses anywhere else. Tried on made-up people only, not run on Google Cloud | The live counts (the findings' section 8; they come from the rehearsal copy), Joshua's answers to 9.16 to 9.19 of its section 9 once the counts are in, the rest of piece 2 (asking for a real name), closed accounts (with closing an account) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night. For the rehearsal copy: the limited AWS login (confirmed by Joshua on 12 Dec; he still has to make it and store its two values), the first copy (his set-up run on Google Cloud is done, 12 Dec), and two pieces not built (the GitHub button "Run the rehearsal import", which must carry the site's `HICOACH_REHEARSAL_DATABASE` setting and the keep list; new code on the rehearsal site from GitHub) |
+| Slice 14: group classes | Built | Monthly subscriptions were taken out on 16 Dec; their tables stay until Joshua says |
+| Slice 15: the move from v1 | Findings written from v1's code (`docs/migration/v1-findings.md`, 12 Dec). The import is planned in 13 pieces (`docs/superpowers/plans/2026-12-12-v1-import.md`) and piece 1 is built (12 Dec): the command with its dry run and counts-only report, the read-only connection to a copy of v1, the lock that stops anything reaching a person or moving money, and logins (email and password). Piece 2's first part is built too (12 Dec): a moved person signs in with Google or Apple, and where the email differs they confirm once with a code sent to the account's email, in the app and on hicoach.app. Piece 2's second part is built too (12 Dec): an account can be switched off. It then can't sign in any way, is signed out everywhere, and can't book or be booked; staff switch it off and on again in the admin panel; the import brings v1's switched-off accounts in switched off. No holds or charges for a switched-off account is built too (12 Dec): switching off cancels what the account has booked, free, and its card is never held or charged while it is off. Staff who approve payouts can have HiCoach pay the coach meanwhile for what was taught and not charged (12 Dec). Tried on a made-up v1 and made-up people only. The rehearsal copy of v1 is agreed (Joshua, 12 Dec): `docs/migration/rehearsal-copy-plan.md`. Its Google Cloud set-up was run by Joshua on 12 Dec and finished; the AWS steps and loading a copy have not been run (`docs/migration/rehearsal-aws-steps.md`, `docs/deploy/rehearsal.md`). Replacing every email address and phone number on the rehearsal site is built (12 Dec): the import does it in the same step that writes the rows, and refuses anywhere else. Tried on made-up people only, not run on Google Cloud | The live counts (the findings' section 8; they come from the rehearsal copy), Joshua's answers to 9.16 to 9.19 of its section 9 once the counts are in, closed accounts (with closing an account) and pieces 3 to 13 of the import (coaches, students, credit, lessons, chat, files, cards, the checks), the rehearsal on a real copy and the cutover night. For the rehearsal copy: the limited AWS login (confirmed by Joshua on 12 Dec; he still has to make it and store its two values), the first copy (his set-up run on Google Cloud is done, 12 Dec), and two pieces not built (the GitHub button "Run the rehearsal import", which must carry the site's `HICOACH_REHEARSAL_DATABASE` setting and the keep list; new code on the rehearsal site from GitHub) |
 
 ### To fix
 
@@ -111,6 +111,10 @@ Smaller, found while building:
 - Fixed 16 Dec: on a phone (390px) the tables of the Coaches, Students, Response times, Sports and Staff pages, and the Lessons page's search results (483px), scroll
   sideways inside their own box (a focusable region with a label), so every page in the admin bar is 390px wide.
   The computer view is unchanged.
+- Fixed 21 Dec (audit 005, `docs/reviews/2026-12-21-admin-panel-design-audit.md`): on a 1280 screen the admin
+  panel's top bar took three lines (216px), with "Staff" alone on the second and the email on the third. Who is
+  signed in now sits beside the logo and the links have one line under it (121px). On a phone the Banners page's
+  file picker ran 34px past the edge; it now stays inside.
 - Fixed 16 Dec: the app's sheet for joining a group class marks who has a place already. `join.who` says it for the login (`myself.in`) and each child (`children[].in`), by the rule joining uses; the sheet shows them ticked, not changeable, with "Has a place", and doesn't send them again. Found 16 Dec (the review of the app's join sheet).
 - When Lisa has booked Chloe into a weekly class, gives up one week, and Tom adds Chloe back for that week, Tom
   becomes the payer of the weekly membership and of every later week Lisa booked (`GroupClasses::TakePlaces`, on
@@ -193,10 +197,64 @@ Smaller, found while building:
 - Fixed 16 Dec: the student app's tab bar cut its labels with very large text ("Messag", "Accoun" at 200%);
   the labels of both tab bars now stop growing at 120% and stay whole (a Recommended in `docs/requirements.md`, "Student screens in the phone app", waiting for
   Joshua as `docs/brand.md` says not to clamp text).
-- The coach app's Home with very large text: the earnings row (Month to date beside Wallet) overflows by
-  29px at 200%, the greeting breaks mid-word ("Evenin / g, Daniel") and the tab bar cuts its labels ("Sche",
-  "Stude"; the tab bar is fixed 16 Dec, the rest is not). Found 12 Dec. Seen again 13 Dec while building slice 8 piece 8: at 200% on a 390 by 844 phone the
-  page is also taller than the screen and overflows at the bottom, besides the money band's 29px sideways.
+- Fixed 21 Dec: with a screen reader, a lesson card, a request, a chat, a notice and a list row were two things:
+  a button holding the words, and above it a tap with no words. Each is now one button that reads its words and
+  opens its page, in both apps (student Home and Lessons, coach Home, Schedule, Messages and Students). A
+  student's card on the coach's Students tab is 44 high where a screen reader taps it. `test/app/guidelines_test.dart`
+  runs Flutter's own checks (a label on everything tappable, 44 by 44) on those screens.
+- Fixed 21 Dec: the same checks now run on 12 more screens (student Find a coach, Your packages, Your children,
+  Notifications and a lesson; coach Wallet, Earnings, Stats, Settings, Notifications, Packages and a lesson). Only
+  Earnings failed: its month-by-month chart was a wordless button above the months, which are buttons of their own.
+  The chart no longer offers itself to screen readers; each month still does.
+- Checked 21 Dec: with the server down, all 22 main screens of both apps (student Home, Lessons, Booking,
+  Holidays, Account, Messages, Find a coach, Your packages, Your children, Notifications and a lesson; coach Home,
+  Schedule, Students, Messages, Wallet, Earnings, Stats, Settings, Notifications, Packages and a lesson) say what
+  failed and offer "Try again", and while the server is slow each shows a spinner on top. None needed a fix;
+  `test/app/error_states_test.dart` and `test/app/slow_states_test.dart` keep it that way.
+- Fixed 20 Dec: "Decline" split at 200% where a coach answers a request, on the lesson and in Schedule's
+  Requests (audit finding 1). With large text the two answers go one under another, the one that moves the lesson
+  on top (Recommended: Claude's choice, 20 Dec 2026). The 200% word test covers Requests and such a lesson.
+- Fixed 20 Dec: words broken in the middle at 200% on the coach's Home, Schedule and Wallet (audit finding 1).
+  A lesson card, and a lesson in Schedule's week list, put the time above the lesson instead of beside it;
+  Schedule's Day and Week go under its title; a money figure, "Schedule", the weekday names and a day's number
+  are drawn smaller to fit rather than split. A test with the app's own fonts fails on any word split across
+  two lines on Home, Schedule, Wallet and Messages, on 390 and 320 wide phones.
+- Fixed 20 Dec: the same on Earnings, Stats and the Students tab. Rows of figures go one under another; a label
+  and its figure (the income statement, the average month, next month, how lessons went) put the figure under the
+  label when both don't fit; a student's three buttons go one under another, each icon beside its word. The test
+  above covers these three screens too. Still open from finding 1: "Decli / ne" on a lesson.
+- Fixed 20 Dec: the coach app's Home and Schedule with very large text. At 200% the Wallet goes under Month to
+  date, the Withdraw button under its line, the bell and Invite to a line of their own when the photo leaves them
+  no room, a Week legend wraps, and on a small phone (320 by 640) Schedule's header keeps to half the screen and
+  scrolls inside it. A test runs both screens at 200% on 390 by 844 and 320 by 640 phones and fails on any
+  overflow. (The greeting and the tab bar were fixed before.)
+- Fixed 20 Dec: the coach's Messages tab with very large text. At 200% "New message" ran 26px past the edge
+  (96px on a 320-wide phone) and a chat's time 29px; now "New message" goes under the title and the time under
+  the name. The test above covers Messages too.
+- Fixed 20 Dec: a lesson's row of buttons split words ("cancellatio / n" at normal size when a reschedule
+  request gave it four buttons; "Messa / ge" at 200%). The row now measures the longest word of its buttons at
+  the reader's text size and moves buttons to a second row before a word would break (coach screens audit,
+  findings 1 and 3).
+- Fixed 20 Dec: Google Calendar settings showed "Calendars that block lesson times" over nothing when the account
+  had no calendars of its own; one sentence now says so instead (audit finding 19).
+- Fixed 20 Dec: the coach app mixed curly and straight apostrophes ("computer’s" beside "Alex's card" on a
+  lesson). All are straight now, and a test keeps them that way (audit finding 23).
+- Fixed 20 Dec: the request pop-up at 200% text left less than one request between its title and Snooze. With
+  large text the title, the requests and Snooze scroll together, and the bell beside the title goes (audit
+  finding 7).
+- Fixed 20 Dec: on a computer, Tab on Home zigzagged between the two columns (the lesson card, then the
+  leaderboard and chart, then back up to the requests). Each column is now its own Tab group, so Tab finishes
+  the left column first (coach screens audit, finding 8). Whether every stop shows its ring is still to check
+  in a browser.
+- Fixed 20 Dec: the student cards drew Message and Package as filled icons, which the brand rules out, and
+  Package showed a send arrow. Both are outlined now, and Package shows the ticket that Settings uses for
+  packages (coach screens audit, finding 15).
+- Fixed 20 Dec: the student app with very large text (audit 004, `docs/reviews/2026-12-20-student-app-design-audit.md`,
+  finding 1). At 200% a lesson card's time read "11:00 / am", and the booking and holiday calendars "Mo / n" and
+  "2 / 0". The time goes above the lesson on one line, and a day's name and number, the month and a coach's tag
+  are drawn smaller rather than split. A test checks Home, Lessons, booking and Holidays at 390 and 320 wide.
+- Fixed 21 Dec: Find a coach at 200% text showed "Anywhere in", the rest of the area's name hidden under one line
+  (audit 004, finding 2). The area picked is drawn whole on one line, smaller if need be.
 - Fixed 16 Dec: the app's sign-in screen with very large text on a small phone (320 by 640 at 200%) ran off
   the bottom of the screen; the whole screen now scrolls.
 - A class that isn't there answers the app with "That lesson isn't in your schedule." The app shows its own
@@ -277,8 +335,8 @@ Smaller, found while building:
 - **Slice 2:** nothing left. The button after a coach removes or changes a holiday ("Send Marcus a lesson
   link" under each lesson that stays cancelled) was built 16 Dec 2026.
 - **Slice 4:** Apple Pay and Google Pay (they wait for hicoach.app to be registered with Airwallex and
-  Apple); a disputed lesson's evidence gathered into one file for staff; a student disputing a package
-  payment with their bank.
+  Apple); a student disputing a package payment with their bank. A disputed lesson's evidence on one page
+  for staff was built 20 Dec 2026, for a lesson and for a group class place.
 - **Slice 5:** PayNow at the package checkout; buying a package from the coach's booking page; a coach
   closing their own account (HiCoach removing a coach, with students' unused package credit paid back, is
   built, 16 Dec).
@@ -447,8 +505,8 @@ Smaller, found while building:
 - **Slice 15:** the import from v1, the rest of piece 2 and pieces 3 to 13 of
   `docs/superpowers/plans/2026-12-12-v1-import.md` (piece 1, the frame and logins, and piece 2's Google and
   Apple sign-in and switched-off accounts are built), and its rehearsals; moving saved cards from Stripe; cards that
-  don't move; closing an account; the clean-up jobs and the 2-year
-  archive in `docs/data-retention.md`; the terms and privacy policy, with the line that HiCoach keeps the
+  don't move; closing an account; the 2-year archive in `docs/data-retention.md` (the daily
+  clean-up of notices, chat text and chat reports is built, 20 Dec 2026); the terms and privacy policy, with the line that HiCoach keeps the
   interest; the cutover night.
   Added 12 Dec 2026 from the findings' section 9: the credit value "moved from the old app" (9.4); the 2
   weeks of grace for cards that did not move, with imported lessons inside 24 hours (9.11); asking a
@@ -458,8 +516,9 @@ Smaller, found while building:
   Built 12 Dec 2026: the import replaces every email address and phone number on the rehearsal site
   (`docs/deploy/rehearsal.md`, "The import replaces every contact"). Before the first import on the real
   copy, Joshua runs `bash rehearsal.sh site` once so the site has that setting.
-- **The app itself:** the last loaded Home and Schedule kept for when there is no signal; crash reports
-  (Sentry) and Firebase Analytics; the "Update required" screen.
+- **The app itself:** crash reports (Sentry) and Firebase Analytics; the "Update required" screen. The last
+  loaded Home and Schedule kept for when there is no signal is built for the coach, 20 Dec 2026 (tests only;
+  not run on a phone with the signal off).
 
 ### The eight stories
 
@@ -482,6 +541,23 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- Chat blocks under the data retention policy: the policy deletes a chat's reports and blocks 2 years after
+  its last message, but the chat itself stays, so deleting a block would let the blocked person write again.
+  Recommended: keep blocks until the account closes. Built that way for now (20 Dec 2026, the clean-up job).
+- The rest of the v1 import (pieces 3 to 13: coaches, students, credit, lessons, chat, files) needs v1's
+  exact tables. The made-up v1 its tests read must copy v1's own `db/schema.rb` column for column, and the
+  build loop may not open v1's repos. Can Claude read v1's `db/schema.rb` (reading only, nothing copied
+  but the table shapes), or will you run `\d coaches` and the others on the rehearsal copy and paste the
+  output? Piece 3 also needs query 8.40's hour spread from `v1-counts-2026-12-18-0217.txt` (found 20 Dec 2026).
+- A student disputing a package payment with their bank: the coach was paid for the package and the
+  student may have used some of its credit. When the bank takes the money back, what happens to credit not
+  yet used (taken away, kept), and does the coach pay the whole price or only the hours used? The spec
+  says nothing (found 20 Dec 2026).
+- Slice 5's three pieces aren't in the spec well enough to build (found 20 Dec 2026, the build loop):
+  PayNow at the package checkout needs Airwallex's test keys; buying a package from the coach's booking page
+  is marked "Not covered yet" (where does the choice sit, and does it replace the lesson's payment?); a coach
+  closing their own account is "not built", and what "Closed" means (lessons, packages, payouts, the profile)
+  isn't decided.
 - The move from v1: four of the findings' section 9 questions are left for him, 9.16 to 9.19 (students charged and not refunded, and credit never paid for; coaches owed money who never connected Stripe; weekly lessons to check by hand; hot slots and weather requests still open at cutover). They are asked as one message once the rehearsal copy gives the counts. The other 16 are decided or chosen (see "Decisions made for Joshua").
 - Does hicoach.app get the student app's shorter words too? Recommended: yes, as its own piece (open
   decision 34).
@@ -507,7 +583,21 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - The coach's header on a 390px phone now wraps "Good morning, Mei" to two lines, because the bell sits there (slice 8, piece 12). Keep it, or change the layout?
 - Is a new chat message emailed? The spec says two things, both Decided. Under Chat (8 Dec 2026): "Push and email come with notifications (slice 8)". Under Notifications, "Channels" (9 Dec 2026): email is only for password changes, the urgent reminders and price rises, and "no other reminder or notice is emailed". Slice 8's plan builds push only for chat messages, as the later decision says. If chat messages should be emailed too, that is a piece of its own.
 - Are the review page's words right (slice 11, piece 4)? "Rate Daniel", "Your rating", "A few words, if you like", "You can rate Daniel once a lesson with Daniel has been taught.", and the coach's "Lisa rated you 5 stars." They are in `docs/requirements.md`, "Find a coach, 14 Dec 2026".
+- At 200% text, a word or figure wider than the whole screen (a money figure, "Schedule", a weekday in the month
+  grid) is drawn smaller to fit rather than split (20 Dec 2026). `docs/brand.md` says not to clamp text. Keep it,
+  or let such a word break? (The same kind of question as the tab bars' labels.)
 - Which of the coach screens' 25 design findings should be fixed? (docs/reviews/2026-12-16-coach-screens-design-audit.md)
+  The build loop fixed 3 (a lesson's buttons split words), 4 (an off switch) and 5 (text boxes' edge) on 20 Dec,
+  as they break `docs/brand.md` and the antislop rules; 3's fix also ends 1's "Messa / ge" on a lesson. The rest
+  still wait on you.
+- Which of the student app's design findings 3 to 6 should be fixed? (docs/reviews/2026-12-20-student-app-design-audit.md:
+  an empty Your packages with no next step, Your card in the browser with no link, two kinds of back control,
+  the notifications list's own header.) The build loop fixed 1 and 2, which broke the large-text rule.
+- Should hicoach.app's home page swap its app screens, which are cut from the Screen Specs mockup, for photos of
+  the built app? (docs/reviews/2026-12-21-hicoach-app-pages-recheck.md, finding 2.) The mockup's booking screen
+  says "session", "Review & confirm" and "1.5h", where the app says "lesson" and "1 h 30 min"; the app can be
+  photographed in the browser build with the sample data, and `website/tools/screens.py add` swaps a screen
+  without touching the page. Recommended: swap them once the coach app's screens stop changing. Nothing waits on it.
 - When Tom adds Chloe back for one week of a weekly class Lisa booked, should only that week be his (Lisa keeps paying the rest, as "the parent who booked a lesson still pays for it" says), or should the whole class move to Tom as it does today? Recommended: only that week. Nothing waits on it.
 - Should "Tell me when there's a place" need a saved card? The spec asks a card of "Join automatically" only;
   as built, both ways need one (Claude's choice, 16 Dec 2026), so someone with no card can't ask only to be told.
@@ -1148,9 +1238,15 @@ list so it stays as it is.
 
 Small things to do along the way:
 
-- A set-up script for cloud sessions (Ruby 3.4.13, Flutter 3.50.1, PostgreSQL), written and tested
-  inside a cloud session from the handover's "Workspace setup that worked", so a new session doesn't
-  spend about 10 minutes building Ruby. Joshua adds it to the cloud environment's settings once.
+- Written 21 Dec: the set-up script for cloud sessions, `docs/deploy/cloud-session-setup.sh` (Ruby 3.4.13 built
+  from source, Flutter 3.50.1 checked against its sha256, the local postgres password, the backend's gems and the
+  app's packages). Tried 21 Dec in a cloud session into scratch folders: the first run built and installed
+  everything and ended cleanly, a second run skipped every step in 2 seconds. For Joshua: paste the file into the
+  "HiCoach Testing" environment's setup script (a session can only edit the environment it runs in), and allow
+  `github.com` and `storage.googleapis.com` in its network if a first session reports them blocked.
+  Pasted and tried 21 Dec in a fresh session on the environment: the Ruby build stopped because the older Ruby
+  that downloads its bundled gems didn't trust the network's certificate. The script now points that Ruby at the
+  session's certificate bundle; the fixed script ran cleanly there and is saved in the environment.
 
 ## How the work is run (Decided 7 Dec 2026)
 

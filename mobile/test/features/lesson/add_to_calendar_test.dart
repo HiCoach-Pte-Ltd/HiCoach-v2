@@ -15,7 +15,7 @@ void main() {
   const file = 'https://hicoach.app/calendar/lesson?t=signed';
   const row = ValueKey('add-to-calendar');
 
-  testPhone('the row opens the lesson’s calendar file', (t) async {
+  testPhone('the row opens the lesson\'s calendar file', (t) async {
     final sharing = FakeSharing();
     await pumpLesson(
       t,

@@ -228,7 +228,13 @@ workflows:
       google_play:
         credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
         track: internal               # Internal testing only, not production
-        submit_as_draft: false        # testers get it straight away
+        # A draft: Joshua presses Save and publish in Play Console. While v1 is
+        # still in production, the listing's advertising ID declaration says "Yes"
+        # (v1 uses it) and v2 has no AD_ID permission, so Play refuses an
+        # automatic release; in the Console the error can be skipped ("Release
+        # without permission"). Back to false once v1 is gone and the
+        # declaration says "No" (docs/deploy/joshua-steps.md, step 7).
+        submit_as_draft: true
 
       email:
         recipients:

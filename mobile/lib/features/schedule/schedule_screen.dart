@@ -10,6 +10,9 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/offline/last_loaded.dart';
+import '../../core/widgets/whole_text.dart';
+import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
@@ -79,25 +82,41 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     final schedule = ref.watch(scheduleProvider);
     return Scaffold(
       backgroundColor: c.paper2,
-      body: Column(
-        children: [
-          _Header(
-            calendarLabel: schedule.value?.calendarLabel,
-            dayView: _dayView,
-            show: _show.index,
-            requestsWaiting: waiting,
-            onView: (day) => setState(() => _dayView = day),
-            onShow: (i) => setState(() => _show = _Show.values[i]),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              color: c.emerald700,
-              backgroundColor: c.paper,
-              onRefresh: _reload,
-              child: _body(today),
+      body: LayoutBuilder(
+        builder: (context, box) => Column(
+          children: [
+            // With large text on a small phone the header alone could fill
+            // the screen: it keeps to half and scrolls inside that.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight / 2),
+              child: SingleChildScrollView(
+                primary: false,
+                child: _Header(
+                  calendarLabel: schedule.value?.calendarLabel,
+                  dayView: _dayView,
+                  show: _show.index,
+                  requestsWaiting: waiting,
+                  onView: (day) => setState(() => _dayView = day),
+                  onShow: (i) => setState(() => _show = _Show.values[i]),
+                ),
+              ),
             ),
-          ),
-        ],
+            if (_show == _Show.upcoming && schedule.value != null)
+              if (ref.watch(scheduleOfflineSinceProvider) case final since?)
+                LastUpdatedStrip(
+                  savedAt: since,
+                  now: ref.watch(clockProvider)(),
+                ),
+            Expanded(
+              child: RefreshIndicator(
+                color: c.emerald700,
+                backgroundColor: c.paper,
+                onRefresh: _reload,
+                child: _body(today),
+              ),
+            ),
+          ],
+        ),
       ),
       floatingActionButton: const NewLessonButton(
         tabIndex: HcTabBar.scheduleIndex,
@@ -271,48 +290,28 @@ class _Header extends StatelessWidget {
               Column(
                 spacing: HiCoachShape.space12,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 2,
-                          children: [
-                            Semantics(
-                              header: true,
-                              child: Text(
-                                'Schedule',
-                                style: HiCoachText.title1.copyWith(
-                                  color: c.paper,
-                                ),
-                              ),
-                            ),
-                            if (calendarLabel case final label?)
-                              Row(
-                                children: [
-                                  Icon(
-                                    Symbols.event_available_rounded,
-                                    size: 16,
-                                    color: c.emerald400,
-                                  ),
-                                  const SizedBox(width: HiCoachShape.space4),
-                                  Flexible(
-                                    child: Text(
-                                      label,
-                                      style: HiCoachText.caption.copyWith(
-                                        color: c.greyOnDark,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                          ],
-                        ),
+                  // With large text Day and Week go under the title, which
+                  // beside them had too little room for its words.
+                  if (HcLayout.largeTextOf(context))
+                    SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: HiCoachShape.space12,
+                        children: [
+                          _title(context),
+                          SizedBox(width: 144, child: _views()),
+                        ],
                       ),
-                      const SizedBox(width: HiCoachShape.space12),
-                      SizedBox(width: 144, child: _views()),
-                    ],
-                  ),
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(child: _title(context)),
+                        const SizedBox(width: HiCoachShape.space12),
+                        SizedBox(width: 144, child: _views()),
+                      ],
+                    ),
                   HcSegmentedControl(
                     segments: [
                       HcSegment(
@@ -354,7 +353,7 @@ class _Header extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Text(
+          child: HcWholeText(
             'Schedule',
             style: HiCoachText.title1.copyWith(color: c.paper),
           ),

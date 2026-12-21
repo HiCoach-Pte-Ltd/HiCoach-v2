@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/pressable.dart';
@@ -137,7 +138,11 @@ class StudentCardState extends ConsumerState<StudentCard> {
                 hint: 'Opens their page',
                 excludeSemantics: true,
                 onTap: open,
-                child: who,
+                // 44 high, so the part a screen reader taps is a full target.
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Align(alignment: Alignment.centerLeft, child: who),
+                ),
               ),
             const SizedBox(height: HiCoachShape.space12),
             if (s.lessonsTaught > 0) ...[
@@ -195,9 +200,13 @@ class StudentCardState extends ConsumerState<StudentCard> {
             for (final credit in s.credit) _Credit(credit: credit),
             const SizedBox(height: HiCoachShape.space16),
             // One height for all three, the tallest one's when large text
-            // wraps a word.
+            // wraps a word. With very large text they go one under another,
+            // each icon beside its word: three across split "Message".
             IntrinsicHeight(
-              child: Row(
+              child: Flex(
+                direction: HcLayout.largeTextOf(context)
+                    ? Axis.vertical
+                    : Axis.horizontal,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: HiCoachShape.space8,
                 children: [
@@ -214,7 +223,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
                     onTap: _newLesson,
                   ),
                   _Action(
-                    icon: Symbols.send_rounded,
+                    icon: Symbols.confirmation_number_rounded,
                     label: 'Package',
                     semanticsLabel: 'Send ${s.payerFirstName} a package',
                     onTap: _package,
@@ -291,7 +300,6 @@ class _Credit extends StatelessWidget {
                 child: Icon(
                   Symbols.confirmation_number_rounded,
                   size: 18,
-                  fill: 1,
                   color: c.emerald700,
                 ),
               ),
@@ -328,7 +336,9 @@ class _Action extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final large = HcLayout.largeTextOf(context);
     return Expanded(
+      flex: large ? 0 : 1,
       child: Semantics(
         button: true,
         label: semanticsLabel,
@@ -346,11 +356,12 @@ class _Action extends StatelessWidget {
               color: pressed ? c.emerald50 : c.paper2,
               borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
             ),
-            child: Column(
+            child: Flex(
+              direction: large ? Axis.horizontal : Axis.vertical,
               mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 2,
+              spacing: large ? HiCoachShape.space8 : 2,
               children: [
-                Icon(icon, size: 18, fill: 1, color: c.ink),
+                Icon(icon, size: 18, color: c.ink),
                 Text(
                   label,
                   maxLines: 2,

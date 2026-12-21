@@ -17,13 +17,15 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   font: 600 12px/16px var(--font-body);
   color: var(--ink); background: var(--gold-soft); border-radius: var(--radius-pill); padding: 2px var(--space-2);
 }
-.admin-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); flex: 1 1 auto; }
+/* The logo and who is signed in share the first line; the links take a line of their own under them,
+   one line on a 1280 screen, wrapping only on a narrower one. */
+.admin-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); flex: 1 1 100%; order: 3; margin: 0 calc(-1 * var(--space-2)); }
 .admin-nav a {
-  color: var(--grey-on-dark); text-decoration: none; font-weight: 600; padding: var(--space-2) var(--space-3);
+  color: var(--grey-on-dark); text-decoration: none; font-weight: 600; padding: var(--space-2);
   border-radius: var(--radius-sm);
 }
 .admin-nav a:hover, .admin-nav a.is-current { color: var(--white); background: var(--ink-2); }
-.admin-signout { display: flex; align-items: center; gap: var(--space-2); color: var(--grey-on-dark); font-size: 13px; }
+.admin-signout { display: flex; align-items: center; gap: var(--space-2); color: var(--grey-on-dark); font-size: 13px; margin-left: auto; }
 .admin-signout .admin-link-button { color: var(--emerald-300); }
 /* The bar is dark, so the page's emerald-700 focus ring would vanish on it. */
 .admin-bar :focus-visible { outline-color: var(--emerald-300); }
@@ -115,6 +117,9 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   font: 400 15px var(--font-body); color: var(--ink); background: var(--white);
   border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); min-height: 44px; min-width: 320px;
 }
+/* A file picker is wider than 320px; on a phone it stays inside the page. */
+.admin-field { max-width: 100%; }
+.admin-field input[type="file"] { min-width: 0; max-width: 100%; }
 .admin-field textarea { width: 100%; resize: vertical; }
 .admin-field input:focus, .admin-field textarea:focus { outline: 2px solid var(--emerald-500); outline-offset: 1px; }
 
@@ -158,6 +163,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-card .admin-table { margin-top: var(--space-3); }
 .admin-media { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-6); }
 .admin-photo { width: 200px; height: 200px; object-fit: cover; border-radius: var(--radius-md); display: block; margin-bottom: var(--space-2); }
+.admin-banner-image { width: 240px; height: auto; border-radius: var(--radius-sm); display: block; }
 .admin-video { width: 100%; max-width: 420px; border-radius: var(--radius-md); display: block; margin-bottom: var(--space-2); background: var(--ink); }
 
 /* Two listings side by side */
@@ -208,3 +214,10 @@ fieldset.admin-field label { display: flex; align-items: center; min-height: 32p
 .admin-review-hide { display: flex; flex-direction: column; gap: 2px; }
 .admin-row-form input[name="reason"] { min-width: 220px; }
 .admin-row-form input[aria-invalid="true"] { border-color: var(--danger); }
+
+/* Printing a page (the dispute evidence, saved as a PDF): the page alone, without the bar or its buttons. */
+@media print {
+  .admin-bar, .admin-no-print, .admin-flash { display: none; }
+  .admin-card { break-inside: avoid; }
+  .admin-message { break-inside: avoid; }
+}

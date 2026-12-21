@@ -11,6 +11,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
@@ -223,8 +224,11 @@ class _Grid extends StatelessWidget {
               children: [
                 for (final n in _names)
                   Expanded(
-                    child: Text(
+                    // Seven columns: at 200% text "Wed" is drawn smaller
+                    // rather than split.
+                    child: HcWholeText(
                       n,
+                      alignment: Alignment.center,
                       textAlign: TextAlign.center,
                       style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
@@ -283,9 +287,12 @@ class _Legend extends StatelessWidget {
     children: [
       mark,
       const SizedBox(width: 6),
-      Text(
-        label,
-        style: HiCoachText.caption.copyWith(color: context.colors.grey),
+      // Wraps with large text rather than running past the screen's edge.
+      Flexible(
+        child: Text(
+          label,
+          style: HiCoachText.caption.copyWith(color: context.colors.grey),
+        ),
       ),
     ],
   );
@@ -445,7 +452,10 @@ class _Cell extends StatelessWidget {
                 decoration: isToday
                     ? BoxDecoration(color: c.emerald500, shape: BoxShape.circle)
                     : null,
-                child: Text(
+                // Drawn smaller rather than split when a seventh of the
+                // width is too narrow (200% text).
+                child: HcWholeText(
+                  alignment: Alignment.center,
                   // The first of a month also says the month, as the design
                   // draws it ("1 Jan", in the caption size).
                   day.day == 1
@@ -639,6 +649,7 @@ class _LessonRow extends StatelessWidget {
         : SgFormat.day(day);
     final kind = StatusChipKind.forLesson(lesson);
     final place = lesson.locationName;
+    final large = HcLayout.largeTextOf(context);
     return HcPressable(
       onTap: () => context.push(Routes.lesson(lesson.id)),
       builder: (context, pressed) => Semantics(
@@ -650,12 +661,19 @@ class _LessonRow extends StatelessWidget {
             horizontal: HiCoachShape.space16,
             vertical: HiCoachShape.space12,
           ),
-          child: Row(
+          // With large text the time goes above the lesson: beside it, the
+          // rest had too little room for "Reschedule requested".
+          child: Flex(
+            direction: large ? Axis.vertical : Axis.horizontal,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _DateAndTime(date: date, time: SgFormat.time(start)),
-              const SizedBox(width: HiCoachShape.space12),
+              const SizedBox(
+                width: HiCoachShape.space12,
+                height: HiCoachShape.space4,
+              ),
               Expanded(
+                flex: large ? 0 : 1,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

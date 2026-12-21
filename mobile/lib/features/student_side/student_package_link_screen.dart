@@ -141,6 +141,7 @@ class _StudentPackageLinkScreenState
                   ),
               ],
               _Coach(name: page.coachName, photoUrl: page.coachPhotoUrl),
+              if (page.deal case final deal?) PackageDealBox(deal),
               if (page.rows.isNotEmpty)
                 HcList(
                   children: [for (final row in page.rows) StudentFact(row)],
@@ -268,4 +269,82 @@ class _Coach extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// A package priced as a discount off the coach's rate (Joshua, 20 Dec 2026:
+/// "make them feel like they are getting a deal by doing strike offs"): the
+/// discount as a label (a real fact, R-09), the rate's price crossed out
+/// beside the price, and the saving. Read out as one sentence, since a screen
+/// reader doesn't say that text is crossed out.
+class PackageDealBox extends StatelessWidget {
+  const PackageDealBox(this.deal, {super.key});
+
+  final PackageDeal deal;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      container: true,
+      label:
+          '${deal.badge}. Usually ${deal.was}, now ${deal.now}, '
+          '${deal.anHour}. ${deal.line}',
+      excludeSemantics: true,
+      child: Container(
+        key: const ValueKey('package-deal'),
+        padding: const EdgeInsets.all(HiCoachShape.space16),
+        decoration: BoxDecoration(
+          color: c.emerald50,
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: HiCoachShape.space8,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: HiCoachShape.space8,
+                vertical: 2,
+              ),
+              decoration: BoxDecoration(
+                color: c.emerald100,
+                borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
+              ),
+              child: Text(
+                deal.badge,
+                style: HiCoachText.labelStrong.copyWith(color: c.emerald800),
+              ),
+            ),
+            Wrap(
+              spacing: HiCoachShape.space8,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              children: [
+                Text(
+                  deal.was,
+                  style: HiCoachText.bodyText.copyWith(
+                    color: c.grey,
+                    decoration: TextDecoration.lineThrough,
+                    decorationColor: c.grey,
+                    decorationThickness: 2,
+                  ),
+                ),
+                Text(
+                  deal.now,
+                  style: HiCoachText.title2.copyWith(color: c.ink),
+                ),
+                Text(
+                  deal.anHour,
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+              ],
+            ),
+            Text(
+              deal.line,
+              style: HiCoachText.labelStrong.copyWith(color: c.emerald800),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

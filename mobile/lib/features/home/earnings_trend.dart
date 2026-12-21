@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/segmented_control.dart';
 
 /// The answer of `GET /api/v1/coach/earnings_trend` (docs/api/README.md),
@@ -172,22 +173,28 @@ class _EarningsTrendCardState extends ConsumerState<EarningsTrendCard> {
 
     final Widget body;
     if (trend == null && state.hasError) {
-      body = Row(
-        children: [
-          Expanded(
-            child: Text(
-              "Couldn't load your earnings.",
-              style: HiCoachText.label.copyWith(color: c.grey),
-            ),
-          ),
-          TextButton(
-            onPressed: () => ref.invalidate(earningsTrendProvider(period)),
-            // Not "Try again": Home's own failure says that, and a sheet
-            // over Home may say it too.
-            child: const Text('Reload'),
-          ),
-        ],
+      final failed = Text(
+        "Couldn't load your earnings.",
+        style: HiCoachText.label.copyWith(color: c.grey),
       );
+      final reload = TextButton(
+        onPressed: () => ref.invalidate(earningsTrendProvider(period)),
+        // Not "Try again": Home's own failure says that, and a sheet
+        // over Home may say it too.
+        child: const Text('Reload'),
+      );
+      // With large text, Reload goes under the words, which keep the width.
+      body = HcLayout.largeTextOf(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [failed, reload],
+            )
+          : Row(
+              children: [
+                Expanded(child: failed),
+                reload,
+              ],
+            );
     } else if (trend == null) {
       body = SizedBox(
         height: 200,
@@ -467,6 +474,9 @@ class _TrendChart extends StatelessWidget {
                   onHover: (e) => pickAt(e.localPosition),
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
+                    // Each month below is its own labelled button for screen
+                    // readers; the finger's tap-and-drag adds nothing to them.
+                    excludeFromSemantics: true,
                     onTapDown: (d) => pickAt(d.localPosition),
                     onHorizontalDragStart: (d) => pickAt(d.localPosition),
                     onHorizontalDragUpdate: (d) => pickAt(d.localPosition),

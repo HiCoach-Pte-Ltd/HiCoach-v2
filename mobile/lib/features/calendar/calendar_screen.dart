@@ -110,7 +110,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final url = await ref.read(calendarProvider.notifier).connectUrl();
     final opened = await ref.read(openGoogleProvider)(url);
     if (!opened && mounted) {
-      setState(() => _problem = 'Google’s page couldn’t be opened.');
+      setState(() => _problem = 'Google\'s page couldn\'t be opened.');
     }
   });
 
@@ -128,7 +128,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Disconnect Google Calendar?'),
         content: const Text(
-          'Times you’re busy in it stop blocking lesson times. You can '
+          'Times you\'re busy in it stop blocking lesson times. You can '
           'connect again any time.',
         ),
         actions: [
@@ -236,7 +236,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             spacing: HiCoachShape.space8,
             children: [
               Text(
-                'Couldn’t load your calendar.',
+                'Couldn\'t load your calendar.',
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
               OutlinedButton(
@@ -279,15 +279,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   }
 
   static const _googleLine =
-      'Times you’re busy in Google Calendar can’t be booked. HiCoach '
-      'only sees that you’re busy, never what your events are.';
+      'Times you\'re busy in Google Calendar can\'t be booked. HiCoach '
+      'only sees that you\'re busy, never what your events are.';
 
   List<Widget> _notConnected(CalendarPage page) {
     final c = context.colors;
     if (!page.available) {
       return [
         Text(
-          'Google Calendar can’t be connected here yet.',
+          'Google Calendar can\'t be connected here yet.',
           style: HiCoachText.bodyText.copyWith(color: c.ink),
         ),
       ];
@@ -319,7 +319,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         const _Notice(
           key: ValueKey('calendar-access-lost'),
           text:
-              'Google stopped HiCoach’s access, so busy times no longer '
+              'Google stopped HiCoach\'s access, so busy times no longer '
               'block lesson times. Connect again to fix it.',
           good: false,
         ),
@@ -332,25 +332,36 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
         const SizedBox(height: HiCoachShape.space24),
       ] else ...[
-        const HcSectionLabel('Calendars that block lesson times'),
-        const SizedBox(height: HiCoachShape.space8),
-        HcList(
-          children: [
-            for (final calendar in page.calendars)
-              _TickRow(
-                key: ValueKey('calendar-${calendar.id}'),
-                title: calendar.name,
-                sub: calendar.main ? 'Your main calendar' : null,
-                ticked: calendar.blocks,
-                onTap: _busy ? null : () => _toggle(page, calendar),
-              ),
-          ],
-        ),
-        const SizedBox(height: HiCoachShape.space8),
-        Text(
-          'Busy times are checked every 15 minutes.',
-          style: HiCoachText.caption.copyWith(color: c.grey),
-        ),
+        // No heading over an empty list (coach screens audit, finding 19):
+        // an account with only HiCoach's own calendar says so instead.
+        if (page.calendars.isEmpty)
+          Text(
+            'This Google account has no calendars of its own, so no busy '
+            'times block lesson times.',
+            key: const ValueKey('calendar-none'),
+            style: HiCoachText.bodyText.copyWith(color: c.grey),
+          )
+        else ...[
+          const HcSectionLabel('Calendars that block lesson times'),
+          const SizedBox(height: HiCoachShape.space8),
+          HcList(
+            children: [
+              for (final calendar in page.calendars)
+                _TickRow(
+                  key: ValueKey('calendar-${calendar.id}'),
+                  title: calendar.name,
+                  sub: calendar.main ? 'Your main calendar' : null,
+                  ticked: calendar.blocks,
+                  onTap: _busy ? null : () => _toggle(page, calendar),
+                ),
+            ],
+          ),
+          const SizedBox(height: HiCoachShape.space8),
+          Text(
+            'Busy times are checked every 15 minutes.',
+            style: HiCoachText.caption.copyWith(color: c.grey),
+          ),
+        ],
         if (page.lessonsWritten) ...[
           const SizedBox(height: HiCoachShape.space24),
           const HcSectionLabel('Your lessons'),
@@ -363,8 +374,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           ),
           const SizedBox(height: HiCoachShape.space8),
           Text(
-            'Using Apple’s Calendar app on an iPhone? Switch the HiCoach '
-            'calendar on once, on Google’s page.',
+            'Using Apple\'s Calendar app on an iPhone? Switch the HiCoach '
+            'calendar on once, on Google\'s page.',
             style: HiCoachText.bodyText.copyWith(color: c.grey),
           ),
           Align(
@@ -372,7 +383,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             child: TextButton(
               key: const ValueKey('calendar-apple'),
               onPressed: () => ref.read(sharingProvider).open(appleSync),
-              child: const Text('Open Google’s page'),
+              child: const Text('Open Google\'s page'),
             ),
           ),
         ],

@@ -179,6 +179,59 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  // Joshua, 20 Dec 2026: a package priced as a discount shows the rate's
+  // price crossed out, the price and the saving.
+  testPhone('a package priced as a discount shows the deal, crossed out', (
+    t,
+  ) async {
+    await _open(
+      t,
+      _app(
+        reply: (o) => o.path == _path
+            ? jsonReply(
+                200,
+                _link({
+                  'rows': [
+                    {'label': 'Package', 'value': '10 hours of tennis'},
+                    {'label': 'Use it by', 'value': '11 Dec 2027'},
+                  ],
+                  'deal': {
+                    'was': r'S$800',
+                    'now': r'S$720',
+                    'badge': '10% off',
+                    'an_hour': r'S$72 an hour',
+                    'line': r"You save S$80 on Daniel's S$80 hourly rate.",
+                  },
+                }),
+              )
+            : null,
+      ),
+    );
+    final was = t.widget<Text>(find.text(r'S$800'));
+    expect(was.style?.decoration, TextDecoration.lineThrough);
+    for (final text in [
+      '10% off',
+      r'S$720',
+      r'S$72 an hour',
+      r"You save S$80 on Daniel's S$80 hourly rate.",
+    ]) {
+      expect(find.text(text), findsOneWidget, reason: text);
+    }
+    expect(find.text('Price'), findsNothing);
+    expect(
+      find.bySemanticsLabel(
+        r"10% off. Usually S$800, now S$720, S$72 an hour. You save S$80 on "
+        r"Daniel's S$80 hourly rate.",
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a package with a typed price has no deal', (t) async {
+    await _open(t, _app());
+    expect(find.byKey(const ValueKey('package-deal')), findsNothing);
+  });
+
   testPhone('"Change" opens "Your card" in the app, and the link is read '
       'again on the way back', (t) async {
     final sharing = FakeSharing();

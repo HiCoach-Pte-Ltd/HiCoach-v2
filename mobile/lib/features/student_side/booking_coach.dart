@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/whole_text.dart';
 import 'booking_models.dart';
 import 'student_page.dart' show refusalMessage;
 import 'student_providers.dart';
@@ -222,7 +223,8 @@ class CoachTagChips extends StatelessWidget {
                 border: Border.all(color: c.line),
                 borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
               ),
-              child: Text(
+              // A tag is a name: whole, smaller at large text if need be.
+              child: HcWholeText(
                 tag,
                 style: HiCoachText.caption.copyWith(color: c.ink),
               ),

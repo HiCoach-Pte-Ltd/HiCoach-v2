@@ -105,10 +105,12 @@ module Import
       # google_uid and apple_uid stay empty: v2 fills them only after checking a sign-in itself. What
       # v1 held is kept beside them, unread by sign-in (findings 9.12).
       # switched_off_at is the day v1 switched it off, or the time of this run where v1 kept no day.
+      # A login with no name gets the part of its email before the "@" and is asked for a real name at
+      # its first sign-in (name_needed; findings 9.14).
       def user(person, now)
         { id: SecureRandom.uuid, email: person["email"],
           switched_off_at: (person["deactivate_at"] || now if switched_off?(person)),
-          name: name(person).presence || person["email"].split("@").first,
+          name: name(person).presence || person["email"].split("@").first, name_needed: name(person).blank?,
           encrypted_password: person["encrypted_password"].to_s[BCRYPT],
           v1_google_uid: person["google_uid"].presence, v1_apple_uid: person["apple_uid"].presence,
           roles: [], created_at: person["created_at"], updated_at: person["updated_at"] }

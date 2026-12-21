@@ -22,6 +22,12 @@ module MediaStore
         headers: { "Content-Type" => content_type, "x-goog-content-length-range" => "0,#{max_bytes}" } }
     end
 
+    # A file the backend holds, in one request (the JSON API's simple upload).
+    def write(key, data, content_type:)
+      uri = URI("https://#{HOST}/upload/storage/v1/b/#{escape(@bucket)}/o?uploadType=media&name=#{escape(key)}")
+      check!(api(Net::HTTP::Post, uri, data, content_type: content_type))
+    end
+
     def read_url(key, expires_in:)
       signed_url("GET", key, {}, expires_in)
     end
@@ -72,11 +78,11 @@ module MediaStore
       URI("https://#{HOST}/storage/v1/b/#{escape(@bucket)}/o/#{escape(key)}")
     end
 
-    def api(request_class, uri, body = nil)
+    def api(request_class, uri, body = nil, content_type: "application/json")
       request = request_class.new(uri)
       request["Authorization"] = credentials.apply({})[:authorization]
       if body
-        request["Content-Type"] = "application/json"
+        request["Content-Type"] = content_type
         request.body = body
       end
       Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 15) { _1.request(request) }

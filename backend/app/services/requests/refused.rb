@@ -11,7 +11,7 @@ module Requests
                              class_ends_on class_scope class_hide_student invalid_message invalid_report place_pick detail_needs_place
                              book_sport book_court book_who book_times book_length book_overlap book_custom_time book_class_size book_class_place
                              package_sport package_hours package_price package_expiry package_payout package_status
-                             package_fixed
+                             package_fixed package_discount
                              child_name child_birth_year child_twice
                              bank_unknown bank_account_number bank_account_name bank_account_refused
                              calendar_pick disagree_text file_type file_size file_count

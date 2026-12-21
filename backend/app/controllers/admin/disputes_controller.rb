@@ -12,5 +12,15 @@ module Admin
       @open = disputes.where.not(status: CardDispute::OVER_STATUSES).order(Arel.sql("respond_by IS NULL, respond_by, opened_at"))
       @over = disputes.where(status: CardDispute::OVER_STATUSES).order(updated_at: :desc).limit(OVER_SHOWN)
     end
+
+    # GET /admin/disputes/:id/evidence: a lesson's or class place's booking, answers, calendar events, chat and
+    # reports in one page to print or save as a PDF. It shows the chat, so the opening is logged as for Chats.
+    def evidence
+      dispute = CardDispute.includes(card_payment: [ { lesson: [ :learner, :payer, { coach_profile: :user } ] },
+                                                     { group_class_place: [ :learner, :payer, { group_class: { coach_profile: :user } } ] } ])
+                           .find(params[:id])
+      @evidence = DisputeEvidence.new(dispute)
+      ChatOpening.create!(staff: current_staff, conversation: @evidence.chat, opened_at: Time.current) if @evidence.chat
+    end
   end
 end

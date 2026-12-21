@@ -343,7 +343,7 @@ void main() {
       expect(_text(useLabel), findsOneWidget);
       expect(_text('Connect Google Calendar'), findsNothing);
       expect(
-        _text('Google Calendar can’t be connected here yet.'),
+        _text('Google Calendar can\'t be connected here yet.'),
         findsNothing,
       );
       expect(find.byKey(const ValueKey('apple-turn-off')), findsNothing);
@@ -603,7 +603,7 @@ void main() {
       final server = _Server()..fails = true;
       final app = _app(server, phone: _Phone());
       await _open(t, app);
-      expect(_text('Couldn’t load your calendar.'), findsOneWidget);
+      expect(_text('Couldn\'t load your calendar.'), findsOneWidget);
       server.fails = false;
       await _tap(t, 'calendar-retry');
       expect(_text(useLabel), findsOneWidget);
@@ -676,13 +676,13 @@ void main() {
       final reads = app.requestsTo('GET', '/api/v1/coach/calendar').length;
       await _tap(t, 'apple-calendar-work');
 
-      expect(_text('Couldn’t load your calendar.'), findsOneWidget);
+      expect(_text('Couldn\'t load your calendar.'), findsOneWidget);
       expect(
         app.requestsTo('GET', '/api/v1/coach/calendar').length,
         greaterThan(reads),
       );
       await _tap(t, 'calendar-retry');
-      expect(_text('Couldn’t load your calendar.'), findsNothing);
+      expect(_text('Couldn\'t load your calendar.'), findsNothing);
       expect(find.byKey(const ValueKey('apple-turn-off')), findsOneWidget);
     });
 

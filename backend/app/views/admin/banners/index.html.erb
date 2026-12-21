@@ -1,0 +1,62 @@
+<% content_for :title, "Banners" %>
+<h1 class="admin-title">Banners</h1>
+<p class="admin-hint">A banner shows at the top of Find a coach, on hicoach.app/explore and in the app, from its first
+  day to its last. One shows at a time: if two cover the same day, the one with the later first day shows.</p>
+
+<%= form_with url: admin_banners_path, method: :post, multipart: true, class: "admin-inline-form" do %>
+  <label class="admin-field">
+    <span class="admin-label">Image (JPEG or PNG, up to 5 MB)</span>
+    <input type="file" name="image" accept="image/jpeg,image/png" required>
+  </label>
+  <label class="admin-field">
+    <span class="admin-label">What the image shows</span>
+    <input type="text" name="alt_text" required maxlength="<%= Banners::ALT_MAX %>" placeholder="20% off your first package this December">
+  </label>
+  <label class="admin-field">
+    <span class="admin-label">Link (optional, a page on hicoach.app)</span>
+    <input type="text" name="link" placeholder="https://hicoach.app/explore?sport=tennis" autocomplete="off">
+  </label>
+  <label class="admin-field">
+    <span class="admin-label">First day</span>
+    <input type="date" name="starts_on" required value="<%= @today.iso8601 %>">
+  </label>
+  <label class="admin-field">
+    <span class="admin-label">Last day</span>
+    <input type="date" name="ends_on" required>
+  </label>
+  <button type="submit" class="admin-button">Put up</button>
+<% end %>
+
+<% [ [ "Showing or to come", @current, "None. Find a coach shows no banner." ], [ "Past", @past, "None yet." ] ].each do |heading, banners, none| %>
+  <h2 class="admin-subtitle"><%= heading %></h2>
+  <% if banners.empty? %>
+    <p class="admin-hint"><%= none %></p>
+  <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="<%= heading %>">
+    <table class="admin-table">
+      <thead><tr><th>Image</th><th>What it shows</th><th>Link</th><th>Days</th><th>On Find a coach</th><th></th></tr></thead>
+      <tbody>
+        <% banners.each do |banner| %>
+          <tr>
+            <td>
+              <% if (url = Coach::Media.link(banner.image_key)) %>
+                <img class="admin-banner-image" src="<%= url %>" alt="">
+              <% else %>
+                Can't show the image right now
+              <% end %>
+            </td>
+            <td><%= banner.alt_text %></td>
+            <td><%= banner.link_path ? WebAddress.shown(WebAddress.url(banner.link_path.delete_prefix("/"))) : "None" %></td>
+            <td><%= banner.starts_on.strftime("%a %-d %b %Y") %> to <%= banner.ends_on.strftime("%a %-d %b %Y") %></td>
+            <td><%= banner.ends_on < @today ? "Ended" : shows(banner) %></td>
+            <td class="admin-actions">
+              <%= button_to "Take down", admin_banner_path(banner), method: :delete, class: "admin-link-button admin-danger",
+                            form: { onsubmit: "return confirm('Take this banner down and delete its image?')" } %>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+    </div>
+  <% end %>
+<% end %>

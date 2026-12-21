@@ -8,7 +8,7 @@
   <p class="admin-hint">No open disputes.</p>
 <% else %>
   <table class="admin-table">
-    <thead><tr><th>Lesson</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Answer by</th><th>Airwallex's id</th></tr></thead>
+    <thead><tr><th>Lesson</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Answer by</th><th>Airwallex's id</th><th></th></tr></thead>
     <tbody>
       <% @open.each do |dispute| %>
         <% payment = dispute.card_payment %>
@@ -22,6 +22,7 @@
           <td><%= dispute.standing %></td>
           <td><%= dispute.respond_by ? sg_time(dispute.respond_by) : "" %></td>
           <td><%= dispute.airwallex_id %></td>
+          <td><%= link_to "Evidence", evidence_admin_dispute_path(dispute) if payment.lesson %></td>
         </tr>
       <% end %>
     </tbody>
@@ -31,7 +32,7 @@
 <% if @over.any? %>
   <h2 class="admin-subtitle">Over</h2>
   <table class="admin-table admin-table-quiet">
-    <thead><tr><th>Lesson</th><th>Paid by</th><th>Coach</th><th>Disputed</th><th>How it ended</th><th>Airwallex's id</th></tr></thead>
+    <thead><tr><th>Lesson</th><th>Paid by</th><th>Coach</th><th>Disputed</th><th>How it ended</th><th>Airwallex's id</th><th></th></tr></thead>
     <tbody>
       <% @over.each do |dispute| %>
         <% payment = dispute.card_payment %>
@@ -42,6 +43,7 @@
           <td><%= Copy.money(dispute.amount_cents) %><%= " (off the coach's wallet)" if dispute.money_taken? %></td>
           <td><%= dispute.standing %></td>
           <td><%= dispute.airwallex_id %></td>
+          <td><%= link_to "Evidence", evidence_admin_dispute_path(dispute) if payment.lesson %></td>
         </tr>
       <% end %>
     </tbody>

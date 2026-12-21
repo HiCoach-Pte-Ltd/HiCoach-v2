@@ -41,6 +41,13 @@ module Prices
       count == 1 ? "1 recurring class isn't changed. Its student has been told." : "#{count} recurring classes aren't changed. Their students have been told."
     end
 
+    # The packages priced as a discount off the rate, which follow it: [] or one line.
+    def self.packages(count)
+      return [] if count.zero?
+
+      [ count == 1 ? "Your package priced as a discount off your rate follows it." : "Your #{count} packages priced as a discount off your rate follow it." ]
+    end
+
     # What a change did, for the coach. counts: how many recurring classes each kind reached.
     def self.done(sport_name, rate_cents, counts:, rises_from:, one_offs:, kept:, told:)
       [ "#{sport_name} is now #{rate(rate_cents)} for new bookings.",

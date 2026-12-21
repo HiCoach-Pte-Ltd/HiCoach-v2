@@ -17,7 +17,7 @@ module Student
       end
 
       def call
-        { title: Explore::Words::TITLE, line: Explore::Words::LINE,
+        { title: Explore::Words::TITLE, line: Explore::Words::LINE, banner: Explore::Banner.call(now: @now)&.to_h,
           sport_label: Explore::Words::SPORT, sport: @sport&.key,
           sports: [ { key: nil, name: Explore::Words::ANY_SPORT } ] + @sports.map { { key: _1.key, name: _1.name } },
           tags_label: Explore::Words::TAGS, tags_hint: Explore::Words::TAGS_HINT, tags: tags,
@@ -26,11 +26,25 @@ module Student
           favourites_heading: Favourites::SECTION, favourites: favourites,
           coaches_heading: Explore::Words::COACHES, coaches: cards(@result.cards),
           page: @result.page, next_page: (@result.page + 1 if @result.more), more_label: Explore::Words::MORE,
-          empty: empty }
-        # Piece 9 adds the "Anyone" group classes here (Explore::Classes), beside the coaches.
+          empty: empty,
+          classes_heading: Explore::Words::CLASSES, classes: classes, classes_empty: Explore::Words::NO_CLASSES }
       end
 
       private
+
+      # The "Anyone" classes for the sport picked, on the first page only (Explore::Classes; slice 11, piece 9).
+      # web_url is the class's hicoach.app page (/g/<code>), which the app opens in the browser, as it opens a class
+      # link: the app's class screen is for a class the family is in.
+      def classes
+        return [] unless @result.page == 1
+
+        Explore::Classes.call(@user, sport: @sport&.key, area: @area&.key, now: @now).map do |row|
+          item = row.item
+          { title: item.title, when_line: item.when_line, coach_line: row.coach_line, location_name: item.location_name,
+            distance_line: row.distance_line, places_line: item.places_line, price_line: item.price_line,
+            first_line: item.first_line, web_url: WebAddress.url(item.path.delete_prefix("/")) }
+        end
+      end
 
       # The six tags once a sport is picked, each with whether it is ticked; [] before.
       def tags

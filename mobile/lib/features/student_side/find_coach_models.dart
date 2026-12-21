@@ -2,7 +2,7 @@ import '../../core/models/json_fields.dart';
 import 'review_models.dart';
 
 // What GET /api/v1/student/explore answers (docs/api/README.md, "Find a
-// coach"; slice 11, piece 8). Who is listed, the order, the distances and
+// coach"; slice 11, pieces 8 and 9). Who is listed, the order, the distances and
 // every word are the backend's and are shown as they are.
 
 /// What Find a coach is asked for: the sport, the tags ticked and the area.
@@ -88,11 +88,23 @@ FindCoachChoice _choice(Map<String, dynamic> j) =>
 /// A tag once a sport is picked, and whether it is ticked.
 typedef FindCoachTag = ({String key, String label, bool picked});
 
+/// The banner at the top of Find a coach: its image, the words a screen
+/// reader says for it, and the hicoach.app page it opens.
+typedef FindCoachBanner = ({String imageUrl, String altText, String? linkUrl});
+
 /// One page of Find a coach, with the words of the whole screen.
 class FindCoachPage {
   FindCoachPage.fromJson(Map<String, dynamic> j)
     : title = jsonString(j, 'title'),
       line = jsonString(j, 'line'),
+      banner = switch (j['banner']) {
+        final Map<String, dynamic> b => (
+          imageUrl: jsonString(b, 'image_url'),
+          altText: jsonString(b, 'alt_text'),
+          linkUrl: jsonOptString(b, 'link_url'),
+        ),
+        _ => null,
+      },
       sportLabel = jsonString(j, 'sport_label'),
       sport = jsonOptString(j, 'sport'),
       sports = jsonList(j, 'sports', _choice),
@@ -123,11 +135,22 @@ class FindCoachPage {
           clearTagsLabel: jsonOptString(e, 'clear_tags_label'),
         ),
         null => null,
-      };
+      },
+      // A server from before piece 9 sends none of these: no switch shows.
+      classesHeading = j.containsKey('classes_heading')
+          ? jsonString(j, 'classes_heading')
+          : null,
+      classes = j.containsKey('classes')
+          ? jsonList(j, 'classes', ClassRow.fromJson)
+          : const [],
+      classesEmpty = j.containsKey('classes_empty')
+          ? jsonString(j, 'classes_empty')
+          : null;
 
   FindCoachPage._more(FindCoachPage first, FindCoachPage next)
     : title = first.title,
       line = first.line,
+      banner = first.banner,
       sportLabel = first.sportLabel,
       sport = first.sport,
       sports = first.sports,
@@ -144,7 +167,10 @@ class FindCoachPage {
       coaches = [...first.coaches, ...next.coaches],
       nextPage = next.nextPage,
       moreLabel = first.moreLabel,
-      empty = first.empty;
+      empty = first.empty,
+      classesHeading = first.classesHeading,
+      classes = first.classes,
+      classesEmpty = first.classesEmpty;
 
   /// The cards of [next] under these, and its next page.
   FindCoachPage followedBy(FindCoachPage next) =>
@@ -152,6 +178,11 @@ class FindCoachPage {
 
   final String title;
   final String line;
+
+  /// The banner HiCoach staff put up, at the top of the screen; null while
+  /// none is live, and from a server older than slice 11's piece 10. Opens
+  /// [FindCoachBanner.linkUrl] on hicoach.app, or nothing without one.
+  final FindCoachBanner? banner;
   final String sportLabel;
 
   /// The sport in use; null for any.
@@ -186,6 +217,52 @@ class FindCoachPage {
   /// What shows in place of the cards when there are none: the line, and
   /// "Clear the tags" while tags are ticked.
   final ({String line, String? clearTagsLabel})? empty;
+
+  /// "Group classes", the switch's second half; null from a server without
+  /// them.
+  final String? classesHeading;
+
+  /// The classes anyone can join for the sport picked, from the first page.
+  final List<ClassRow> classes;
+
+  /// What shows when [classes] is empty.
+  final String? classesEmpty;
+}
+
+/// A group class in Find a coach, as on the coach's booking page, with its
+/// coach and the distance from the area. It opens the class's hicoach.app
+/// page ([webUrl]) in the browser, as a class link does.
+class ClassRow {
+  ClassRow.fromJson(Map<String, dynamic> j)
+    : title = jsonString(j, 'title'),
+      whenLine = jsonString(j, 'when_line'),
+      coachLine = jsonString(j, 'coach_line'),
+      locationName = jsonString(j, 'location_name'),
+      distanceLine = jsonOptString(j, 'distance_line'),
+      placesLine = jsonString(j, 'places_line'),
+      priceLine = jsonString(j, 'price_line'),
+      firstLine = jsonOptString(j, 'first_line'),
+      webUrl = jsonString(j, 'web_url');
+
+  final String title;
+
+  /// "Wed 16 Dec, 8:00 am · 1 h".
+  final String whenLine;
+
+  /// "With Daniel Reyes".
+  final String coachLine;
+  final String locationName;
+
+  /// "About 4 km from Tampines"; null without an area or a position.
+  final String? distanceLine;
+
+  /// "2 of 4 places left", "Full", "Your place is booked".
+  final String placesLine;
+  final String priceLine;
+
+  /// "What you need first: …", or null.
+  final String? firstLine;
+  final String webUrl;
 }
 
 /// A coach on Find a coach, as hicoach.app's card has them.

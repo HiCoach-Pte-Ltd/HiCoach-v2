@@ -75,6 +75,37 @@ void main() {
     expect(alarm, findsOneWidget);
   });
 
+  // Coach screens audit, finding 7: at 200% the title and Snooze left the
+  // requests less than one card's height.
+  testWidgets('at 200% text the title scrolls away with the requests', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await alarmApp(requests: () => waiting(4)).pump(t);
+    final title = inAlarm(find.text('4 requests are waiting for your answer'));
+    final top = t.getTopLeft(alarm).dy;
+    expect(t.getTopLeft(title).dy, greaterThanOrEqualTo(top));
+    await t.drag(title, const Offset(0, -400));
+    await t.pumpAndSettle();
+    expect(t.getBottomLeft(title).dy, lessThan(top));
+    expect(t.takeException(), isNull);
+  });
+
+  testPhone('at normal size the title stays while the requests scroll', (
+    t,
+  ) async {
+    await alarmApp(requests: () => waiting(4)).pump(t);
+    final title = inAlarm(find.text('4 requests are waiting for your answer'));
+    final before = t.getTopLeft(title).dy;
+    await t.drag(inAlarm(find.text('James Wu')), const Offset(0, -200));
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(title).dy, before);
+  });
+
   // Spec, "A custom time, 11 Dec 2026".
   testPhone('a custom time outside the weekly hours says so in the pop-up', (
     t,

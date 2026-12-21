@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -22,6 +23,8 @@ import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/offline/last_loaded.dart';
+import '../../core/widgets/last_updated_strip.dart';
 import '../notices/notice_bell.dart';
 import '../rain/rain.dart';
 import '../schedule/requests_view.dart';
@@ -83,6 +86,10 @@ class HomeScreen extends ConsumerWidget {
     final now = ref.watch(clockProvider)();
     final state = ref.watch(homeControllerProvider);
     final summary = state.value;
+    final offlineSince = ref.watch(homeOfflineSinceProvider);
+    final lastUpdated = offlineSince != null && summary != null
+        ? LastUpdatedStrip(savedAt: offlineSince, now: now)
+        : null;
 
     Future<void> reload() async {
       try {
@@ -101,17 +108,26 @@ class HomeScreen extends ConsumerWidget {
     if (HcLayout.wideOf(context)) {
       return Scaffold(
         backgroundColor: c.paper2,
-        body: RefreshIndicator(
-          color: c.emerald700,
-          backgroundColor: c.paper,
-          onRefresh: reload,
-          child: _WideHome(
-            summary: summary,
-            now: now,
-            failed:
-                summary == null && state.hasError && !_isSignOut(state.error),
-            onRetry: () => ref.invalidate(homeControllerProvider),
-          ),
+        body: Column(
+          children: [
+            ?lastUpdated,
+            Expanded(
+              child: RefreshIndicator(
+                color: c.emerald700,
+                backgroundColor: c.paper,
+                onRefresh: reload,
+                child: _WideHome(
+                  summary: summary,
+                  now: now,
+                  failed:
+                      summary == null &&
+                      state.hasError &&
+                      !_isSignOut(state.error),
+                  onRetry: () => ref.invalidate(homeControllerProvider),
+                ),
+              ),
+            ),
+          ],
         ),
         bottomNavigationBar: const SizedBox.shrink(),
       );
@@ -136,6 +152,7 @@ class HomeScreen extends ConsumerWidget {
             now: now,
             joined: summary != null && _MoneyBand.shows(summary),
           ),
+          ?lastUpdated,
           Expanded(
             child: RefreshIndicator(
               color: c.emerald700,
@@ -223,7 +240,7 @@ class _Header extends StatelessWidget {
     ];
     // With large text the greeting would be squeezed to a word a line
     // between the photo and the buttons, so it goes under them.
-    final large = MediaQuery.textScalerOf(context).scale(100) > 130;
+    final large = HcLayout.largeTextOf(context);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -242,10 +259,23 @@ class _Header extends StatelessWidget {
       ),
       child: large
           ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              // Stretched, so the row's buttons keep to the right edge.
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: HiCoachShape.space8,
               children: [
-                Row(children: [profile, const Spacer(), ...actions]),
+                // On a narrow phone the bell and Invite go to their own
+                // line rather than past the edge.
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    profile,
+                    const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: actions,
+                    ),
+                  ],
+                ),
                 words,
               ],
             )
@@ -466,57 +496,63 @@ class _WideHome extends StatelessWidget {
         ],
       );
     } else if (s != null) {
+      // Each column is its own Tab group, so Tab finishes the day on the left
+      // before the money on the right instead of zigzagging between them.
       content = Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             flex: 13,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!s.setup.complete) _SetupCard(progress: s.setup),
-                const _Requests(),
-                _Today(
-                  lessons: s.lessons,
-                  groupClasses: s.groupClasses,
-                  nextLesson: s.nextLesson,
-                  nextClass: s.nextClass,
-                  now: now,
-                  hoursSet: _hoursSet(s),
-                ),
-                if (s.earnedCents == null) ...[
-                  const SizedBox(height: HiCoachShape.space24),
-                  _Section(
-                    title: 'Money coming in',
-                    child: HcEmptyStateCard(
-                      row: true,
-                      title: 'Invite a student',
-                      text: 'Money from lessons shows here.',
-                      actionLabel: 'Invite',
-                      onAction: () => context.go(Routes.inviteFrom(0)),
-                    ),
+            child: FocusTraversalGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!s.setup.complete) _SetupCard(progress: s.setup),
+                  const _Requests(),
+                  _Today(
+                    lessons: s.lessons,
+                    groupClasses: s.groupClasses,
+                    nextLesson: s.nextLesson,
+                    nextClass: s.nextClass,
+                    now: now,
+                    hoursSet: _hoursSet(s),
                   ),
+                  if (s.earnedCents == null) ...[
+                    const SizedBox(height: HiCoachShape.space24),
+                    _Section(
+                      title: 'Money coming in',
+                      child: HcEmptyStateCard(
+                        row: true,
+                        title: 'Invite a student',
+                        text: 'Money from lessons shows here.',
+                        actionLabel: 'Invite',
+                        onAction: () => context.go(Routes.inviteFrom(0)),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           const SizedBox(width: HiCoachShape.space24),
           Expanded(
             flex: 10,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_MoneyBand.shows(s))
-                  _MoneyBand(summary: s, now: now, card: true),
-                if (_MoneyBand.shows(s) && s.students != null)
-                  const SizedBox(height: HiCoachShape.space24),
-                if (s.students != null) _StudentsCard(students: s.students!),
-                if (s.earnedCents != null) ...[
-                  if (_MoneyBand.shows(s) || s.students != null)
+            child: FocusTraversalGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_MoneyBand.shows(s))
+                    _MoneyBand(summary: s, now: now, card: true),
+                  if (_MoneyBand.shows(s) && s.students != null)
                     const SizedBox(height: HiCoachShape.space24),
-                  const _TrendSection(),
+                  if (s.students != null) _StudentsCard(students: s.students!),
+                  if (s.earnedCents != null) ...[
+                    if (_MoneyBand.shows(s) || s.students != null)
+                      const SizedBox(height: HiCoachShape.space24),
+                    const _TrendSection(),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ],
@@ -1289,6 +1325,7 @@ class _MoneyBand extends StatelessWidget {
     final best = summary.bestMonthCents;
     final showMonth = earned != null && best != null && best > 0;
     final wallet = SgFormat.money(summary.walletCents);
+    final large = HcLayout.largeTextOf(context);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -1329,27 +1366,25 @@ class _MoneyBand extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      // With large text the wallet goes under the month,
+                      // which no longer leaves it room beside.
+                      _besideOrUnder(
+                        under: large,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _Figure(
-                              label: 'Month to date',
-                              amount: SgFormat.money(earned),
-                              big: true,
-                              caption: summary.bookedCents > 0
-                                  ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
-                                  : null,
-                            ),
-                          ),
-                          const SizedBox(width: HiCoachShape.space16),
-                          _Figure(
-                            label: 'Wallet',
-                            amount: wallet,
-                            caption: _pendingLine,
-                            alignEnd: true,
-                          ),
-                        ],
+                        first: _Figure(
+                          label: 'Month to date',
+                          amount: SgFormat.money(earned),
+                          big: true,
+                          caption: summary.bookedCents > 0
+                              ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
+                              : null,
+                        ),
+                        second: _Figure(
+                          label: 'Wallet',
+                          amount: wallet,
+                          caption: _pendingLine,
+                          alignEnd: !large,
+                        ),
                       ),
                       if (showMonth) ...[
                         const SizedBox(height: HiCoachShape.space16),
@@ -1385,30 +1420,34 @@ class _MoneyBand extends StatelessWidget {
                 border: Border.all(color: c.lineDark),
                 borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _withdrawLine,
-                      style: HiCoachText.caption.copyWith(color: c.greyOnDark),
-                    ),
+              // With large text the button goes under the line.
+              child: _besideOrUnder(
+                under: large,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                gap: HiCoachShape.space8,
+                first: Padding(
+                  padding: EdgeInsets.only(
+                    top: large ? HiCoachShape.space12 : 0,
                   ),
-                  const SizedBox(width: HiCoachShape.space8),
-                  // To the Wallet tab, where the withdrawal is made.
-                  TextButton(
-                    onPressed: () => context.go(Routes.wallet),
-                    style: TextButton.styleFrom(
-                      foregroundColor: c.emerald400,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: HiCoachShape.space12,
-                        vertical: 10,
-                      ),
-                      minimumSize: const Size(44, 44),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text('Withdraw'),
+                  child: Text(
+                    _withdrawLine,
+                    style: HiCoachText.caption.copyWith(color: c.greyOnDark),
                   ),
-                ],
+                ),
+                // To the Wallet tab, where the withdrawal is made.
+                second: TextButton(
+                  onPressed: () => context.go(Routes.wallet),
+                  style: TextButton.styleFrom(
+                    foregroundColor: c.emerald400,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: HiCoachShape.space12,
+                      vertical: 10,
+                    ),
+                    minimumSize: const Size(44, 44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text('Withdraw'),
+                ),
               ),
             ),
           ],
@@ -1417,6 +1456,29 @@ class _MoneyBand extends StatelessWidget {
     );
   }
 }
+
+/// [first] filling the row with [second] beside it, or, [under], [second]
+/// below [first].
+Widget _besideOrUnder({
+  required bool under,
+  required CrossAxisAlignment crossAxisAlignment,
+  required Widget first,
+  required Widget second,
+  double gap = HiCoachShape.space16,
+}) => under
+    ? Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [first, second],
+      )
+    : Row(
+        crossAxisAlignment: crossAxisAlignment,
+        children: [
+          Expanded(child: first),
+          SizedBox(width: gap),
+          second,
+        ],
+      );
 
 /// A label and an amount on Ink. [big] is the screen's lead number: Sora 34
 /// in Emerald 400.
@@ -1445,8 +1507,11 @@ class _Figure extends StatelessWidget {
       children: [
         Text(label, style: HiCoachText.label.copyWith(color: c.greyOnDark)),
         const SizedBox(height: 2),
-        Text(
+        HcWholeText(
           amount,
+          alignment: alignEnd
+              ? AlignmentDirectional.centerEnd
+              : AlignmentDirectional.centerStart,
           style: big
               ? HiCoachText.displayLarge.copyWith(color: c.emerald400)
               : HiCoachText.price.copyWith(color: c.paper),

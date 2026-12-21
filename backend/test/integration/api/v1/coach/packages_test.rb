@@ -277,4 +277,72 @@ class CoachPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal "deleted", bens.reload.status
     assert_equal 60, credit.reload.minutes
   end
+
+  # Joshua, 20 Dec 2026: a package can be a percentage off the rate times the hours, rounded up to the
+  # whole dollar, and it follows the rate.
+  test "a package priced as a discount off the rate: the price is worked out and rounded up to the dollar" do
+    @tennis.update!(hourly_rate_cents: 8500)
+    add(hours: 10, discount_percent: 15)
+    assert_response :created
+    shown = body["packages"].sole
+    assert_equal [ 72_300, 15 ], shown.values_at("price_cents", "discount_percent")
+    assert_equal "S$723 · S$72.30 an hour, 15% off your rate", shown["price_line"]
+    assert_equal "15% off S$850 (10 hours at your S$85 rate). It follows your rate if you change it.", shown["discount_line"]
+    assert_equal "You receive S$691.47 after the S$31.53 fee (3.6% + S$0.50 + S$0.50 an hour): about S$69.14 for each hour a student uses.",
+                 shown["receive_line"]
+  end
+
+  test "the preview of a discount gives the price it makes, and no suggested price" do
+    get "/api/v1/coach/packages/preview", params: { hours: 10, discount_percent: 10 }, headers: auth(:daniel)
+    assert_response :ok
+    assert_equal [ 72_000, 10, nil, nil ], body.values_at("price_cents", "discount_percent", "advice_line", "suggested_cents")
+    assert_equal "You receive S$688.58 after the S$31.42 fee (3.6% + S$0.50 + S$0.50 an hour): about S$68.85 for each hour a student uses.",
+                 body["receive_line"]
+
+    get "/api/v1/coach/packages/preview", params: { hours: 10, price_cents: 72_000 }, headers: auth(:daniel)
+    assert_equal [ 72_000, nil, nil ], body.values_at("price_cents", "discount_percent", "discount_line")
+  end
+
+  test "a typed price ends the discount, and a discount replaces a typed price" do
+    id = package(discount_percent: 10, price_cents: 72_000).id
+    change(id, price_cents: 70_000)
+    assert_response :ok
+    assert_equal [ 70_000, nil ], body["packages"].sole.values_at("price_cents", "discount_percent")
+
+    change(id, discount_percent: 25)
+    assert_equal [ 60_000, 25 ], body["packages"].sole.values_at("price_cents", "discount_percent")
+
+    change(id, expiry_weeks: 26)
+    assert_equal [ 60_000, 25, 26 ], body["packages"].sole.values_at("price_cents", "discount_percent", "expiry_weeks")
+  end
+
+  test "what can't be a discount" do
+    [ 0, 100, "ten", 12.5 ].each do |percent|
+      add(hours: 10, discount_percent: percent)
+      assert_equal [ 422, "package_discount" ], refusal, percent.inspect
+    end
+    @tennis.update!(hourly_rate_cents: 104)
+    add(hours: 10, discount_percent: 70)
+    assert_equal [ 422, "package_price", "That discount leaves less than the package's S$5.71 fee. Choose a smaller discount." ],
+                 [ *refusal, error_message ]
+    @tennis.update!(hourly_rate_cents: nil)
+    add(hours: 10, discount_percent: 10)
+    assert_equal [ 409, "package_discount_rate", "Set your hourly rate for this sport first." ], [ *refusal, error_message ]
+    assert_empty Package.where(coach_profile: @daniel)
+  end
+
+  test "a new rate reprices the packages priced as a discount, and leaves typed prices alone" do
+    discounted = package(discount_percent: 10, price_cents: 72_000)
+    typed = package(price_cents: 70_000)
+    padel = Sport.create!(name: "Padel")
+    CoachSport.create!(coach_profile: @daniel, sport: padel, hourly_rate_cents: 6000)
+    other_sport = Package.create!(coach_profile: @daniel, sport: padel, hours: 10, price_cents: 54_000, discount_percent: 10)
+
+    travel_to(t("2026-12-12 08:45")) do
+      patch "/api/v1/coach/sports/#{@tennis.id}", params: { hourly_rate_cents: 11_000, applies_to: "new_bookings" }, headers: auth(:daniel), as: :json
+    end
+    assert_response :ok
+    assert_equal [ 99_000, 70_000, 54_000 ], [ discounted, typed, other_sport ].map { _1.reload.price_cents }
+    assert_includes body["lines"], "Your package priced as a discount off your rate follows it."
+  end
 end

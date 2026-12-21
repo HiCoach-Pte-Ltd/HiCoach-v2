@@ -62,6 +62,23 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Joshua, 20 Dec 2026: a package priced as a discount shows the rate's price crossed out and the saving.
+  test "a package priced as a discount off Daniel's rate shows the deal in place of the price row" do
+    @package.update!(discount_percent: 10, price_cents: 72_000)
+    get path, headers: auth(:lisa)
+    assert_response :ok
+    assert_equal({ "was" => "S$800", "now" => "S$720", "badge" => "10% off", "an_hour" => "S$72 an hour",
+                   "line" => "You save S$80 on Daniel's S$80 hourly rate." }, body["deal"])
+    assert_equal [ "Package", "Use it by" ], body["rows"].map { _1["label"] }
+
+    with_payments do
+      give_card(lisa)
+      send_buy
+      get path, headers: auth(:lisa)
+      assert_equal [ "bought", nil ], body.values_at("state", "deal")
+    end
+  end
+
   test "Lisa buys with her saved card: taken once, the credit at once; sent again it answers the same and takes nothing more" do
     give_card(lisa)
     with_payments do |fake|

@@ -222,6 +222,8 @@ module Copy
     "package_status" => "A package is on offer or paused.",
     "package_fixed" => "A package keeps its sport and its hours. Add another package instead.",
     "package_upfront" => "Paid upfront opens once HiCoach has verified you, or once a student has used every hour of a package.",
+    "package_discount" => "Type a discount from 1% to 99%, in whole numbers.",
+    "package_discount_rate" => "Set your hourly rate for this sport first.",
     "package_limit" => "You have 20 packages. Delete one before adding another.",
     "package_paused" => "This package is paused. Put it back on offer before you send it.",
     "package_link_bought" => "A student has already bought through this link.",
@@ -241,6 +243,11 @@ module Copy
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
   def self.package_price(min_cents, max_cents)
     "Set a price from #{money(min_cents)} to #{money(max_cents)}."
+  end
+
+  # A discount that leaves less than the package's own fee (package_price).
+  def self.package_discount_too_big(min_cents)
+    "That discount leaves less than the package's #{money(min_cents)} fee. Choose a smaller discount."
   end
 
   # "10 hours of tennis".

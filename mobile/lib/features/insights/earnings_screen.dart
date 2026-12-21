@@ -6,6 +6,9 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/whole_text.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../home/earnings_trend.dart';
 import '../payments/wallet_frame.dart';
@@ -253,7 +256,7 @@ class _Band extends StatelessWidget {
         children: [
           Text(h.label, style: HiCoachText.label.copyWith(color: c.greyOnDark)),
           const SizedBox(height: 2),
-          Text(
+          HcWholeText(
             h.line,
             style: HiCoachText.displayLarge.copyWith(color: c.emerald400),
           ),
@@ -269,12 +272,18 @@ class _Band extends StatelessWidget {
             color: c.lineDark,
             margin: const EdgeInsets.symmetric(vertical: HiCoachShape.space16),
           ),
-          Row(
+          // With large text the figures go one under another: three across
+          // left too little room for "64%".
+          Flex(
+            direction: HcLayout.largeTextOf(context)
+                ? Axis.vertical
+                : Axis.horizontal,
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: HiCoachShape.space12,
             children: [
               for (final f in page.figures)
                 Expanded(
+                  flex: HcLayout.largeTextOf(context) ? 0 : 1,
                   child: MergeSemantics(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,34 +341,68 @@ class _MonthsCard extends StatelessWidget {
         if (a != null) ...[
           const SizedBox(height: HiCoachShape.space8),
           Divider(color: c.line),
-          Table(
-            key: const ValueKey('average-month'),
-            columnWidths: const {0: FlexColumnWidth()},
-            defaultColumnWidth: const IntrinsicColumnWidth(),
-            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-            children: [
-              TableRow(
-                children: [
-                  cell(Text('Average month', style: grey), first: true),
-                  for (final column in a.columns)
-                    cell(Text(column, style: grey, textAlign: TextAlign.right)),
-                ],
-              ),
-              for (final row in a.rows)
+          // With large text a table's figures leave the labels a column too
+          // narrow for a word: each row puts its figures under its label
+          // when both don't fit.
+          if (HcLayout.largeTextOf(context))
+            Column(
+              key: const ValueKey('average-month'),
+              children: [
+                for (final (label, style, values) in [
+                  (
+                    'Average month',
+                    grey,
+                    [for (final column in a.columns) Text(column, style: grey)],
+                  ),
+                  for (final row in a.rows)
+                    (
+                      row.label,
+                      HiCoachText.label.copyWith(color: c.ink),
+                      [for (final value in row.values) EarningsNumber(value)],
+                    ),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(top: HiCoachShape.space8),
+                    child: HcLabelAndValue(
+                      label: Text(label, style: style),
+                      // Several figures wrap rather than run off the edge.
+                      value: Wrap(spacing: gap, children: values),
+                    ),
+                  ),
+              ],
+            )
+          else
+            Table(
+              key: const ValueKey('average-month'),
+              columnWidths: const {0: FlexColumnWidth()},
+              defaultColumnWidth: const IntrinsicColumnWidth(),
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+              children: [
                 TableRow(
                   children: [
-                    cell(
-                      Text(
-                        row.label,
-                        style: HiCoachText.label.copyWith(color: c.ink),
+                    cell(Text('Average month', style: grey), first: true),
+                    for (final column in a.columns)
+                      cell(
+                        Text(column, style: grey, textAlign: TextAlign.right),
                       ),
-                      first: true,
-                    ),
-                    for (final value in row.values) cell(EarningsNumber(value)),
                   ],
                 ),
-            ],
-          ),
+                for (final row in a.rows)
+                  TableRow(
+                    children: [
+                      cell(
+                        Text(
+                          row.label,
+                          style: HiCoachText.label.copyWith(color: c.ink),
+                        ),
+                        first: true,
+                      ),
+                      for (final value in row.values)
+                        cell(EarningsNumber(value)),
+                    ],
+                  ),
+              ],
+            ),
         ],
       ],
     );
@@ -402,17 +445,12 @@ class _NextMonthCard extends StatelessWidget {
         for (final row in next.rows)
           Padding(
             padding: const EdgeInsets.only(top: HiCoachShape.space8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    row.label,
-                    style: HiCoachText.label.copyWith(color: c.ink),
-                  ),
-                ),
-                const SizedBox(width: HiCoachShape.space12),
-                EarningsNumber(row.line),
-              ],
+            child: HcLabelAndValue(
+              label: Text(
+                row.label,
+                style: HiCoachText.label.copyWith(color: c.ink),
+              ),
+              value: EarningsNumber(row.line),
             ),
           ),
         if (next.note != null) ...[

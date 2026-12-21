@@ -8,11 +8,15 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../app/web_links.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/whole_text.dart';
 import 'booking_coach.dart';
 import 'find_coach_models.dart';
 import 'review_widgets.dart';
@@ -26,7 +30,9 @@ import 'student_providers.dart';
 /// any; the coaches, 20 at a time, each opening their booking screen, with
 /// the heart. Every word and every line of a card is the server's. A change
 /// to a filter asks again at once. The area picked is kept on the phone and
-/// sent the next time the screen opens.
+/// sent the next time the screen opens. Under the filters, "Coaches" and
+/// "Group classes" switch between the coaches and the classes anyone can
+/// join (piece 9); a class opens its hicoach.app page in the browser.
 class FindCoachScreen extends ConsumerStatefulWidget {
   const FindCoachScreen({super.key, this.query = const FindCoachQuery()});
 
@@ -47,6 +53,9 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
 
   /// "Show more coaches" is on its way.
   bool _loadingMore = false;
+
+  /// "Group classes" is picked on the switch; the filters stay as they are.
+  bool _showClasses = false;
 
   @override
   void initState() {
@@ -139,12 +148,23 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
       },
       band: _Band(title: filters?.title, line: filters?.line),
       children: [
+        if (filters?.banner case final banner?) _Banner(banner),
         if (filters != null)
           _Filters(
             page: filters,
             shown: shown,
             onAsk: _ask,
             onArea: (area) => _pickArea(shown, area),
+          ),
+        if (filters case FindCoachPage(
+          :final coachesHeading,
+          classesHeading: final classesHeading?,
+        ))
+          HcSegmentedControl(
+            key: const ValueKey('find-coach-switch'),
+            segments: [HcSegment(coachesHeading), HcSegment(classesHeading)],
+            selectedIndex: _showClasses ? 1 : 0,
+            onChanged: (i) => setState(() => _showClasses = i == 1),
           ),
         if (page == null)
           StudentNotLoaded(
@@ -154,6 +174,8 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
               if (query != null) ref.invalidate(findCoachProvider(query));
             },
           )
+        else if (_showClasses && page.classesHeading != null)
+          _Classes(page)
         else ...[
           if (page.favourites.isNotEmpty)
             _Cards(heading: page.favouritesHeading, cards: page.favourites),
@@ -176,6 +198,75 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
             ),
         ],
       ],
+    );
+  }
+}
+
+/// The banner HiCoach staff put up (slice 11, piece 10), read out by its
+/// words. Its hicoach.app page opens in the app when the app has that screen,
+/// else in the browser; any other address opens nothing. An image that
+/// doesn't load shows its words in its place, as a web page does.
+class _Banner extends ConsumerWidget {
+  const _Banner(this.banner);
+
+  final FindCoachBanner banner;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final radius = BorderRadius.circular(HiCoachShape.radiusLg);
+    final link = switch (banner.linkUrl) {
+      final url? => Uri.tryParse(url),
+      null => null,
+    };
+    final open =
+        link != null &&
+            isOwnPage(link, serverHost: ref.read(serverHostProvider))
+        ? () {
+            final screen = link.host == webHost ? appScreenFor(link) : null;
+            if (screen != null) {
+              context.push(screen);
+            } else {
+              ref.read(openInBrowserProvider)(link);
+            }
+          }
+        : null;
+    return Semantics(
+      key: const ValueKey('find-coach-banner'),
+      container: true,
+      image: true,
+      link: open != null,
+      label: banner.altText,
+      onTap: open,
+      excludeSemantics: true,
+      child: HcPressable(
+        onTap: open,
+        radius: radius,
+        builder: (context, _) => ClipRRect(
+          borderRadius: radius,
+          child: Image.network(
+            banner.imageUrl,
+            width: double.infinity,
+            fit: BoxFit.fitWidth,
+            webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+            errorBuilder: (context, _, _) {
+              final c = context.colors;
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(HiCoachShape.space16),
+                decoration: BoxDecoration(
+                  color: c.paper2,
+                  border: Border.all(color: c.line),
+                  borderRadius: radius,
+                ),
+                child: Text(
+                  banner.altText,
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }
@@ -311,6 +402,17 @@ class _Filters extends StatelessWidget {
                       key: ValueKey('find-coach-area-$area'),
                       initialValue: area,
                       isExpanded: true,
+                      // Rows in the list grow with large text; the area
+                      // picked stays on one line, smaller if need be, as the
+                      // box shows one line ("Anywhere in" was all of it).
+                      itemHeight: null,
+                      selectedItemBuilder: (context) => [
+                        for (final a in page.areas)
+                          HcWholeText(
+                            a.name,
+                            style: HiCoachText.bodyText.copyWith(color: c.ink),
+                          ),
+                      ],
                       items: [
                         for (final a in page.areas)
                           DropdownMenuItem(value: a.key, child: Text(a.name)),
@@ -464,6 +566,107 @@ class _Cards extends StatelessWidget {
       for (final card in cards) _CoachCardView(card),
     ],
   );
+}
+
+/// "Group classes": the rows, or the server's line for none.
+class _Classes extends StatelessWidget {
+  const _Classes(this.page);
+
+  final FindCoachPage page;
+
+  @override
+  Widget build(BuildContext context) {
+    final heading = page.classesHeading!;
+    if (page.classes.isEmpty) {
+      return HcEmptyStateCard(title: heading, text: page.classesEmpty ?? '');
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space8,
+      children: [
+        HcSectionLabel(heading),
+        for (final row in page.classes) _ClassRowView(row),
+      ],
+    );
+  }
+}
+
+/// A class, as on the coach's booking page: when, what, with whom, where and
+/// how far, the places left and the price. A tap opens its hicoach.app page
+/// in the browser (the app's class screen is for a class the family is in),
+/// which the icon at the right says; a screen reader hears the row as one
+/// button.
+class _ClassRowView extends ConsumerWidget {
+  const _ClassRowView(this.row);
+
+  final ClassRow row;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    final radius = BorderRadius.circular(HiCoachShape.radiusLg);
+    void open() {
+      final uri = Uri.tryParse(row.webUrl);
+      if (uri != null) ref.read(sharingProvider).open(uri);
+    }
+
+    Text line(String text, {Color? color}) =>
+        Text(text, style: HiCoachText.label.copyWith(color: color ?? c.ink));
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        onTap: open,
+        child: HcPressable(
+          onTap: open,
+          radius: radius,
+          builder: (context, pressed) => Container(
+            padding: const EdgeInsets.all(HiCoachShape.space16),
+            decoration: BoxDecoration(
+              color: pressed ? c.emerald50 : c.paper,
+              border: Border.all(color: pressed ? c.emerald600 : c.line),
+              borderRadius: radius,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space8,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      line(row.whenLine, color: c.grey),
+                      Text(
+                        row.title,
+                        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                      ),
+                      line(row.coachLine),
+                      line(row.locationName),
+                      if (row.distanceLine case final distance?)
+                        line(distance, color: c.grey),
+                      Text(
+                        row.placesLine,
+                        style: HiCoachText.labelStrong.copyWith(color: c.ink),
+                      ),
+                      line(row.priceLine),
+                      if (row.firstLine case final first?) line(first),
+                    ],
+                  ),
+                ),
+                ExcludeSemantics(
+                  child: Icon(
+                    Symbols.open_in_new_rounded,
+                    size: 20,
+                    color: c.grey,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// A coach, as hicoach.app's card: the photo, the name, the badge, the

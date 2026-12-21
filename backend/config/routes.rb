@@ -390,6 +390,8 @@ Rails.application.routes.draw do
           post :keep
         end
       end
+      # Find a coach's banners (Admin::BannersController).
+      resources :banners, only: %i[index create destroy]
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end
@@ -414,7 +416,10 @@ Rails.application.routes.draw do
           post :paid
         end
       end
-      resources :disputes, only: :index
+      resources :disputes, only: :index do
+        # A disputed lesson's evidence in one page (Admin::DisputeEvidence).
+        get :evidence, on: :member
+      end
       # The dispute log: lessons a student or coach disagrees about.
       resources :disagreements, only: :index do
         member do
@@ -474,6 +479,7 @@ Rails.application.routes.draw do
     post "auth/confirm", to: "sign_in_codes#finish"
     delete "auth/confirm", to: "sign_in_codes#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
+    post "account/name", to: "accounts#name"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
     post "emails/stop/:token", to: "emails#stop"

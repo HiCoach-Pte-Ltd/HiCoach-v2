@@ -35,10 +35,17 @@ module Coach
       @coach = coach_profile
     end
 
+    # While a coach has 5 or more penalty points, and under "Where your trips start" (slice 11, piece 10; spec,
+    # "Find a coach, 14 Dec 2026").
+    HIDDEN_LINE = "You're hidden from Find a coach until you have fewer than 5 penalty points. Your students can still book you.".freeze
+    TRIPS_START_LINE = "Find a coach shows students how far this is from their area. They never see the place.".freeze
+
     # rating_line: the coach's rating ("4.8 (12 reviews)", "No reviews yet"), under Settings' Reviews row.
+    # find_coach: hidden_line (HIDDEN_LINE, or nil while the coach is in Find a coach) and trips_start_line.
     def call
       { settings: settings, choices: choices, lines: lines, response_time: Chat::ResponseTime.new(@coach).line,
-        rating_line: Reviews::Rating.for(@coach).line }
+        rating_line: Reviews::Rating.for(@coach).line,
+        find_coach: { hidden_line: (HIDDEN_LINE if @coach.hidden_from_search?(Time.current)), trips_start_line: TRIPS_START_LINE } }
     end
 
     # Changes the settings sent (any of FIELDS; the rest stay). Returns call.

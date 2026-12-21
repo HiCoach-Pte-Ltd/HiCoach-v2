@@ -89,7 +89,8 @@ the plan review, 7 Dec 2026" (Money).
   disputed amount is an earning below zero while the bank has the money and goes back when the
   dispute is won or dropped; a withdrawal not yet paid is reduced first; the coach is told and sees
   it in the wallet and on the lesson's screen; staff see a "Disputes" page in the admin panel.
-  Still to come: gathering a lesson's evidence into one file for staff.
+  A disputed lesson's evidence on one page for staff, to print or save as a PDF, was built 20 Dec 2026
+  (`Admin::DisputeEvidence`), for a lesson and, the same day, for a group class place.
 - **E, Apple Pay and Google Pay** on the card page, once HiCoach's web address is registered with
   Airwallex and Apple.
 - **With the admin panel (slice 13):** Joshua approves the Sunday list and the transfers are sent

@@ -71,12 +71,14 @@ ResponseBody offline(RequestOptions o) =>
 Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],
   String? whatsappNumber = '+6591234567',
+  bool nameNeeded = false,
 }) => {
   'id': 'u1',
   'name': 'Mei Tan',
   'roles': sides,
   'sides': sides,
   'whatsapp_number': whatsappNumber,
+  'name_needed': nameNeeded,
 };
 
 Map<String, dynamic> sessionJson({List<String> sides = const ['coach']}) => {
@@ -178,6 +180,10 @@ class TestApp {
 
   /// The area picked last on Find a coach, as the app keeps it.
   final TokenStore lastArea;
+
+  /// The coach's Home and Schedule as last loaded, kept for no signal.
+  final TokenStore lastHome = InMemoryTokenStore();
+  final TokenStore lastSchedule = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -206,6 +212,8 @@ class TestApp {
       tokenStoreProvider.overrideWithValue(tokens),
       lastSideStoreProvider.overrideWithValue(lastSide),
       lastAreaStoreProvider.overrideWithValue(lastArea),
+      lastHomeStoreProvider.overrideWithValue(lastHome),
+      lastScheduleStoreProvider.overrideWithValue(lastSchedule),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       if (now != null) clockProvider.overrideWithValue(() => now!),

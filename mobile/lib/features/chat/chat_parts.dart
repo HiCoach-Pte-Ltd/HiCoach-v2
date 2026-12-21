@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
@@ -786,11 +787,25 @@ class ChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final hasUnread = unread > 0;
+    final nameText = Text(
+      name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+    );
+    final whenText = Text(
+      when,
+      style: HiCoachText.caption.copyWith(
+        color: hasUnread ? c.emerald800 : c.grey,
+      ),
+    );
     return HcPressable(
       onTap: onTap,
+      tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
         button: true,
+        onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 64),
           padding: const EdgeInsets.symmetric(
@@ -806,27 +821,19 @@ class ChatRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: HiCoachText.bodyStrong.copyWith(
-                              color: c.ink,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: HiCoachShape.space8),
-                        Text(
-                          when,
-                          style: HiCoachText.caption.copyWith(
-                            color: hasUnread ? c.emerald800 : c.grey,
-                          ),
-                        ),
-                      ],
-                    ),
+                    // With large text, when goes under the name, which
+                    // no longer leaves it room beside.
+                    if (HcLayout.largeTextOf(context)) ...[
+                      nameText,
+                      whenText,
+                    ] else
+                      Row(
+                        children: [
+                          Expanded(child: nameText),
+                          const SizedBox(width: HiCoachShape.space8),
+                          whenText,
+                        ],
+                      ),
                     if (line case final line?)
                       Text(
                         line,

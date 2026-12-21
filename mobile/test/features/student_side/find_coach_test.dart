@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/booking_coach.dart';
 import 'package:hi_coach/features/student_side/find_coach_models.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
@@ -13,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
+import '../students/students_screen_test.dart' show loadAppFonts;
 
 // Find a coach in the app (slice 11, piece 8), on the API's example answer
 // (docs/api/examples/student_explore.json): the filters send what was picked,
@@ -66,13 +69,33 @@ Map<String, dynamic> _answer(RequestOptions o) {
   return base;
 }
 
+/// Records what the app asked to open in the browser.
+class _FakeSharing implements Sharing {
+  @override
+  dynamic noSuchMethod(Invocation _) => throw UnimplementedError();
+
+  final opened = <Uri>[];
+
+  @override
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    return true;
+  }
+}
+
 /// Lisa's phone. [reply] answers first; the examples the rest.
 TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
   TokenStore? lastArea,
+  Sharing? sharing,
+  List<Uri>? browser,
 }) => TestApp(
   token: 'tok',
   lastArea: lastArea,
+  overrides: [
+    if (sharing != null) sharingProvider.overrideWithValue(sharing),
+    if (browser != null) openInBrowserProvider.overrideWithValue(browser.add),
+  ],
   reply: (o) =>
       reply?.call(o) ??
       switch ((o.method, o.path)) {
@@ -133,6 +156,42 @@ bool _filled(WidgetTester t, Finder heart) =>
     1;
 
 void main() {
+  // Student app audit (004), finding 2: at 200% the box read "Anywhere in",
+  // the rest of the name cut off under it.
+  testWidgets('at 200% text the area picked shows whole in its box', (t) async {
+    t.view.physicalSize = const Size(390, 2400);
+    t.view.devicePixelRatio = 1;
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.view.reset);
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await t.runAsync(loadAppFonts);
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app);
+
+    final box = find.byType(DropdownButtonFormField<String?>);
+    final name = find.descendant(
+      of: box,
+      matching: find.text('Anywhere in Singapore'),
+    );
+    // On a phone the box stays one line tall, so a second line is hidden.
+    final paragraph = t.renderObject<RenderParagraph>(name.first);
+    final lines = paragraph
+        .getBoxesForSelection(
+          const TextSelection(baseOffset: 0, extentOffset: 21),
+        )
+        .map((b) => b.top)
+        .toSet();
+    expect(lines, hasLength(1), reason: 'the name wraps onto a second line');
+    final field = t.getRect(box);
+    final text = t.getRect(name.first);
+    expect(
+      field.contains(text.topLeft) && field.contains(text.bottomRight),
+      isTrue,
+      reason: 'name at $text, box at $field',
+    );
+  });
+
   test('the example parses, and the own card has no heart', () {
     final page = FindCoachPage.fromJson(_example('explore'));
     expect(page.favourites.single.heart, (
@@ -144,6 +203,85 @@ void main() {
     expect(page.nextPage, 2);
     expect(CoachCard.fromJson(_ownCard).heart, isNull);
     expect(StudentHome.fromJson(_example('home')).findCoach, isNull);
+  });
+
+  // Slice 11, piece 9.
+  testPhone('Group classes on the switch: the rows, each opening its page '
+      'in the browser, and the filters kept', (t) async {
+    final sharing = _FakeSharing();
+    final app = _app(sharing: sharing);
+    await app.pump(t);
+    await _open(t, app);
+    final classes = find.descendant(
+      of: find.byKey(const ValueKey('find-coach-switch')),
+      matching: find.text('Group classes'),
+    );
+    expect(find.text("Beginners' clinic"), findsNothing);
+
+    await _tap(t, classes);
+    expect(
+      find.text('Ada Low'),
+      findsNothing,
+      reason: 'the coaches are switched off',
+    );
+    for (final line in [
+      "Beginners' clinic",
+      'Wed 16 Dec, 8:00 am · 1 h',
+      'With Daniel Reyes',
+      'Kallang Tennis Centre',
+      'About 6 km from Tampines',
+      '2 of 4 places left',
+      'What you need first: Can hit 10 rallies in a row',
+    ]) {
+      expect(find.text(line), findsOneWidget, reason: line);
+    }
+    await _tap(t, find.text("Beginners' clinic"));
+    expect(sharing.opened, [Uri.parse('https://hicoach.app/g/K7QM4XP2RD')]);
+    expect(
+      _path(app),
+      Routes.studentFind,
+      reason: 'the app stays where it was',
+    );
+
+    await _tap(t, _sport('tennis'));
+    expect(_asked(app)['sport'], 'tennis');
+    expect(
+      find.text("Beginners' clinic"),
+      findsOneWidget,
+      reason: 'still on classes',
+    );
+
+    await _tap(
+      t,
+      find.descendant(
+        of: find.byKey(const ValueKey('find-coach-switch')),
+        matching: find.text('Coaches'),
+      ),
+    );
+    expect(find.text('Ada Low'), findsOneWidget);
+  });
+
+  testPhone('with no class, the line for none; from a server without '
+      'classes, no switch', (t) async {
+    var old = false;
+    final app = _app(
+      reply: (o) => o.path != _explore
+          ? null
+          : jsonReply(200, {
+              for (final MapEntry(:key, :value) in _answer(o).entries)
+                if (!old || !key.startsWith('classes')) key: value,
+              if (!old) 'classes': <Object?>[],
+            }),
+    );
+    await app.pump(t);
+    await _open(t, app);
+    await _tap(t, find.text('Group classes'));
+    expect(find.text('No group classes to join yet.'), findsOneWidget);
+
+    old = true;
+    await _tap(t, _sport('tennis'));
+    expect(find.byKey(const ValueKey('find-coach-switch')), findsNothing);
+    expect(find.text('Ada Low'), findsOneWidget);
   });
 
   testPhone('waits, says when it failed, and tries again', (t) async {
@@ -193,7 +331,8 @@ void main() {
     expect(find.text('Tags'), findsNothing);
     expect(
       t.getTopLeft(find.text('Your favourites')).dy,
-      lessThan(t.getTopLeft(find.text('Coaches')).dy),
+      // The list's heading, under the switch's "Coaches".
+      lessThan(t.getTopLeft(find.text('Coaches').last).dy),
     );
     expect(t.takeException(), isNull);
   });
@@ -472,6 +611,10 @@ void main() {
     await t.ensureVisible(find.text('Mei Tan'));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
+    await _tap(t, find.text('Group classes'));
+    await t.ensureVisible(find.text("Beginners' clinic"));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
   });
 
   group('Home', () {
@@ -573,5 +716,99 @@ void main() {
     await _open(t, app, Routes.studentBook('daniel-reyes'));
     expect(find.text('Book Daniel Reyes'), findsOneWidget);
     expect(find.byType(FavouriteHeart), findsNothing);
+  });
+
+  group('the banner (slice 11, piece 10)', () {
+    const bannerWords = '20% off your first package this December';
+
+    Map<String, dynamic> withLink(String? link) => {
+      ..._example('explore'),
+      'banner': {
+        ...(_example('explore')['banner'] as Map<String, dynamic>),
+        'link_url': link,
+      },
+    };
+
+    ResponseBody? Function(RequestOptions) answering(
+      Map<String, dynamic> body,
+    ) =>
+        (o) => o.path == _explore ? jsonReply(200, body) : null;
+
+    Finder banner() => find.byKey(const ValueKey('find-coach-banner'));
+
+    testPhone('shows at the top, read out by its words, and opens its page '
+        'in the app when the app has that screen', (t) async {
+      final app = _app(
+        reply: answering(withLink('https://hicoach.app/daniel-reyes')),
+      );
+      await app.pump(t);
+      await _open(t, app);
+
+      expect(banner(), findsOneWidget);
+      expect(
+        t.getSemantics(banner()),
+        matchesSemantics(
+          label: '20% off your first package this December',
+          isImage: true,
+          isLink: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        t.getTopLeft(banner()).dy,
+        lessThan(t.getTopLeft(find.byKey(const ValueKey('sport-null'))).dy),
+        reason: 'above the filters',
+      );
+      expect(
+        find.descendant(of: banner(), matching: find.text(bannerWords)),
+        findsOneWidget,
+        reason: "an image that doesn't load shows its words",
+      );
+      await _tap(t, banner());
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
+    });
+
+    testPhone('a page the app has no screen for opens in the browser; another '
+        'site, or no link, opens nothing', (t) async {
+      final opened = <Uri>[];
+      for (final link in [
+        'https://hicoach.app/terms',
+        'https://evil.example/explore',
+        null,
+      ]) {
+        final app = _app(reply: answering(withLink(link)), browser: opened);
+        await app.pump(t);
+        await _open(t, app);
+        if (link != 'https://hicoach.app/terms') {
+          expect(
+            t.getSemantics(banner()),
+            matchesSemantics(
+              label: '20% off your first package this December',
+              isImage: true,
+            ),
+            reason: '$link',
+          );
+        }
+        await _tap(t, banner());
+        expect(opened, [Uri.parse('https://hicoach.app/terms')]);
+        expect(_path(app), Routes.studentFind);
+      }
+    });
+
+    testPhone('no banner while none is live, or from an older server', (
+      t,
+    ) async {
+      final app = _app(
+        reply: answering({..._example('explore'), 'banner': null}),
+      );
+      await app.pump(t);
+      await _open(t, app);
+      expect(banner(), findsNothing);
+      expect(
+        FindCoachPage.fromJson({..._example('explore')}..remove('banner'))
+            .banner,
+        isNull,
+      );
+    });
   });
 }
