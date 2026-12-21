@@ -534,7 +534,9 @@ Smaller, found while building:
   Built 12 Dec 2026: the import replaces every email address and phone number on the rehearsal site
   (`docs/deploy/rehearsal.md`, "The import replaces every contact"). Before the first import on the real
   copy, Joshua runs `bash rehearsal.sh site` once so the site has that setting.
-- **The app itself:** crash reports (Sentry) and Firebase Analytics. The "Update required" screen is built,
+- **The app itself:** crash reports (Sentry) and Firebase Analytics. Until crash reports are set up, a problem
+  the server catches and carries on from is written to its log as a line that starts "Error report:" (built
+  22 Dec 2026; before that these reports reached nobody; `docs/deploy/joshua-steps.md`, section L). The "Update required" screen is built,
   22 Dec 2026 (tests only; not run on a phone). Staff set the oldest version allowed on the admin panel's
   "App versions" page (22 Dec 2026; tried on the build machine in a browser at 1280 and 390 wide), so no
   deploy setting holds it any more. What remains for it: a try on an iPhone and an Android phone from a test
