@@ -202,6 +202,10 @@ Smaller, found while building:
   opens its page, in both apps (student Home and Lessons, coach Home, Schedule, Messages and Students). A
   student's card on the coach's Students tab is 44 high where a screen reader taps it. `test/app/guidelines_test.dart`
   runs Flutter's own checks (a label on everything tappable, 44 by 44) on those screens.
+- Fixed 21 Dec: the same checks now run on 12 more screens (student Find a coach, Your packages, Your children,
+  Notifications and a lesson; coach Wallet, Earnings, Stats, Settings, Notifications, Packages and a lesson). Only
+  Earnings failed: its month-by-month chart was a wordless button above the months, which are buttons of their own.
+  The chart no longer offers itself to screen readers; each month still does.
 - Fixed 20 Dec: "Decline" split at 200% where a coach answers a request, on the lesson and in Schedule's
   Requests (audit finding 1). With large text the two answers go one under another, the one that moves the lesson
   on top (Recommended: Claude's choice, 20 Dec 2026). The 200% word test covers Requests and such a lesson.

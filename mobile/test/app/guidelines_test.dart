@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Size;
 import 'package:hi_coach/app/router.dart';
@@ -29,6 +31,35 @@ TestApp _student() => TestApp(
       readExample('student_holidays'),
     ),
     _ => errorReply(404, 'not_found'),
+  },
+);
+
+/// An app on [side] that answers `/api/v1/<side>/<name>` with the example
+/// `<side>_<name>.json` where there is one, and the notices list with its own.
+TestApp answering(String side) => TestApp(
+  token: 'tok',
+  now: DateTime.utc(2026, 12, 12, 0, 45),
+  reply: (o) {
+    if (o.path == '/api/v1/me') {
+      return jsonReply(200, {
+        'user': userJson(sides: [side]),
+      });
+    }
+    if (o.path == '/api/v1/notifications') {
+      return jsonReply(200, readExample('notifications'));
+    }
+    final prefix = '/api/v1/$side/';
+    if (o.path.startsWith(prefix)) {
+      final rest = o.path.substring(prefix.length);
+      // One lesson: /lessons/<id> answers with `<side>_lesson`.
+      final name = rest.startsWith('lessons/')
+          ? '${side}_lesson'
+          : '${side}_$rest';
+      if (File('../docs/api/examples/$name.json').existsSync()) {
+        return jsonReply(200, readExample(name));
+      }
+    }
+    return errorReply(404, 'not_found');
   },
 );
 
@@ -107,4 +138,30 @@ void main() {
     await openStudents(t);
     await _check(t);
   });
+
+  for (final (side, name, route) in [
+    ('student', 'Find a coach', Routes.studentFind),
+    ('student', 'Your packages', Routes.studentPackages),
+    ('student', 'Your children', Routes.studentChildren),
+    ('student', 'Notifications', Routes.studentNotices),
+    ('student', 'a lesson', Routes.studentLesson('lsn_1')),
+    ('coach', 'Wallet', Routes.wallet),
+    ('coach', 'Earnings', Routes.earnings),
+    ('coach', 'Stats', Routes.stats),
+    ('coach', 'Settings', Routes.settings),
+    ('coach', 'Notifications', Routes.notices),
+    ('coach', 'Packages', Routes.settingsPackages),
+    ('coach', 'a lesson', Routes.lesson('lsn_1')),
+  ]) {
+    testAt('$side $name', const Size(390, 844), 1, (t) async {
+      await t.runAsync(loadAppFonts);
+      final app = answering(side);
+      await app.pump(t);
+      app.container.read(routerProvider).go(route);
+      await t.pumpAndSettle();
+      // The screen loaded from its example, not its error line.
+      expect(find.textContaining("Couldn't"), findsNothing);
+      await _check(t);
+    });
+  }
 }
