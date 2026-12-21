@@ -48,22 +48,88 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
     CGI.unescapeHTML(response.body)
   end
 
-  test "Disputes lists the package, what the dispute took and what is owed, with no evidence page" do
+  test "Disputes lists the package, what the dispute took and what is owed, with a link to its evidence" do
     sign_in_staff
     body = page(admin_disputes_path)
     [ "Disputes (1)", "Package: 10 hours of tennis, bought Tue 1 Dec 2026, 10:00 am", sarah.name, sarah.email, "Daniel Reyes", NOTE,
       "Needs HiCoach's answer", "dst_9" ].each { assert_includes body, _1 }
-    assert_not_includes body, "Evidence</a>"
+    assert_select "a[href=?]", evidence_admin_dispute_path(@dispute), "Evidence"
     # On a phone the wide table scrolls inside its own box, not the page.
     assert_select "div.admin-table-scroll[role=region][tabindex='0'] table.admin-table", count: 1
-    get evidence_admin_dispute_path(@dispute)
-    assert_response :not_found
 
-    # Won: it moves down, and nothing is taken or owed any more.
+    # Won: it moves down, keeps its link, and nothing is taken or owed any more.
     bank_says("CHARGEBACK", "WON", at: now + 1.day)
     body = page(admin_disputes_path)
     [ "No open disputes.", "Won: the money is back", "Package: 10 hours of tennis" ].each { assert_includes body, _1 }
     assert_not_includes body, "S$955 ("
+    assert_select "a[href=?]", evidence_admin_dispute_path(@dispute), "Evidence"
+  end
+
+  test "the package's evidence: the dispute, the purchase, its credit, the lessons paid with it and the chat, with the chat's opening logged" do
+    chat = Conversation.create!(coach_profile: daniel, person: sarah)
+    Message.create!(conversation: chat, sent_by: "student", sender: sarah, body: "Long ago", created_at: t("2026-10-01 09:00"))
+    Message.create!(conversation: chat, sent_by: "student", sender: sarah, body: "Can I buy the 10 hours?", created_at: t("2026-11-28 09:00"))
+    Message.create!(conversation: chat, sent_by: "coach", sender: daniel.user, body: "See you on Wednesday", created_at: t("2026-12-01 18:00"))
+    @purchase.card_refunds.create!(amount_cents: 12_000, status: "done", created_at: t("2026-12-10 09:00"))
+    first = Lesson.find_by!(starts_at: t("2026-12-02 13:00"))
+    staff = sign_in_staff
+
+    body = page(evidence_admin_dispute_path(@dispute))
+    assert_select "h1", "Evidence for a disputed package"
+    assert_select "title", /Evidence: Sarah Koh with Daniel Reyes/
+    [ "dst_9", "fraudulent", "Needs HiCoach's answer", "10 hours of tennis", "Tue 1 Dec 2026, 10:00 am", "Sarah Koh, #{sarah.email}",
+      "Daniel Reyes, #{daniel.user.email}", "S$120, sent to the card (decided Thu 10 Dec 2026, 9:00 am)",
+      "send it with the answer in Airwallex.", "Your opening of the chat is logged.",
+      "From 30 days before the purchase until now.", "Can I buy the 10 hours?", "See you on Wednesday" ].each { assert_includes body, _1 }
+    { "Charged to the card" => "S$955", "Credit bought" => "10 h", "Last day to book with it" => "30 Nov 2027", "Used by lessons" => "4 h",
+      "Held by booked lessons" => "0 min", "Unused, free to book" => "0 min",
+      "Unused, taken while the bank has the payment" => "6 h" }.each { |label, value| assert_select "dt:contains(?) + dd", label, value }
+    assert_select "tbody tr", count: 4
+    assert_select "tbody tr:first-child" do
+      assert_select "td a[href=?]", admin_lesson_path(first), "Wed 2 Dec 2026, 1:00 pm"
+      assert_select "td", text: "Wed 2 Dec 2026, 1:00 pm to 2:00 pm"
+      assert_select "td", text: "Sarah Koh"
+      assert_select "td", text: "1 h", count: 2
+      assert_select "td", text: "Taught"
+    end
+    assert_not_includes body, "Long ago", "the chat from 30 days before the purchase only"
+    assert_operator body.index("Can I buy the 10 hours?"), :<, body.index("See you on Wednesday"), "oldest first"
+    # A package has no history, calendars or reports of its own: each lesson's are on the lesson's page.
+    %w[History Calendars Reports].each { assert_select "h2", { text: _1, count: 0 } }
+    assert_select "button[onclick='window.print()']", "Print or save as PDF"
+    assert_equal [ [ staff.id, chat.id ] ], ChatOpening.pluck(:staff_id, :conversation_id)
+  end
+
+  test "a package's evidence with no lesson and no chat says so; signed out or off the staff list, the page asks to sign in" do
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 5, price_cents: 40_000, payout: "per_lesson")
+    run = Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), users(:lisa), now: Time.current)
+    intent_id = run.start[:intent_id]
+    @fake.approve(intent_id)
+    run.finish(intent_id)
+    @fake.dispute_becomes("dst_10", intent_id: intent_id, stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 40_000)
+    asked = Payments::Chargeback.new("dst_10", now: Time.current).call
+    sam = sign_in_staff
+
+    body = page(evidence_admin_dispute_path(asked))
+    [ "The bank is asking for information", "5 hours of tennis", "No lesson holds or has used this package's credit.",
+      "No messages from 30 days before the purchase until now." ].each { assert_includes body, _1 }
+    assert_select "dt:contains(?) + dd", "Unused, free to book", "5 h"
+    assert_not_includes body, "Your opening of the chat is logged."
+    assert_equal 0, ChatOpening.count
+
+    Conversation.create!(coach_profile: daniel, person: users(:lisa))
+    Admin::StaffList.new(by: User.create!(email: "lee@hicoach.app", name: "Lee Staff", roles: %w[admin])).remove!(StaffMember.active.find_by!(user: sam))
+    get evidence_admin_dispute_path(asked)
+    assert_redirected_to admin_sign_in_path
+    get evidence_admin_dispute_path(@dispute)
+    assert_redirected_to admin_sign_in_path
+    assert_equal 0, ChatOpening.count, "nobody who may not read the page opened the chat"
+  end
+
+  test "an id that is no dispute's is not found" do
+    sign_in_staff
+    get evidence_admin_dispute_path(SecureRandom.uuid)
+    assert_response :not_found
   end
 
   test "Disputes says when part of the payment had gone back to the card already" do
