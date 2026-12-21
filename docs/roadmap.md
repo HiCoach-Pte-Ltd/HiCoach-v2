@@ -606,8 +606,9 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
       asked for none of them (question 1 is the same fact, seen from the money side). The Close your account
       screen tells the coach "The S$240 in your wallet is paid to your DBS / POSB account ending 4321 on Sun 13
       Dec, as usual." Is that line enough as the coach's agreement, or should the terms say it?
-  14. Credit that reaches a student after the coach closed (a package paid for as the coach closed, or credit
-      given back after a disagreement) is not paid back by itself. The coach's wallet is not paid out while
+  14. Credit that reaches a student after the coach closed (a package paid for as the coach closed, credit
+      given back after a disagreement, or a package dispute HiCoach wins after closing, which gives the
+      student's credit back) is not paid back by itself. The coach's wallet is not paid out while
       package credit is unused, HiCoach is told every hour, and staff pay the student back by removing the
       coach in the admin panel. Reply "yes" to keep it, or "pay back at once" to have it go back without staff.
   15. If Google can't be reached when a coach closes, HiCoach forgets its calendar tokens at once all the

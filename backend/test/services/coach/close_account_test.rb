@@ -512,6 +512,36 @@ module Coach
       end
     end
 
+    # Sarah's bank had taken her package's payment back, and with it her unused credit
+    # (Packages::Chargeback), so nothing stopped Ben closing. HiCoach then wins the dispute.
+    test "a package dispute won after closing gives the student her credit back: nothing is paid out and staff are told" do
+      with_payments do |fake|
+        bank
+        package = Package.create!(coach_profile: ben, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "upfront")
+        link = PackageLink.create!(coach_profile: ben, package: package)
+        run = ::Packages::Buy.new(link, sarah, now: Time.current)
+        intent_id = run.start[:intent_id]
+        fake.approve(intent_id)
+        purchase = run.finish(intent_id)
+        link.update!(cancelled_at: now)
+        fake.dispute_becomes("dst_1", intent_id: intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 95_500)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        assert_equal [ 0, 0 ], [ purchase.credit_batch.reload.left_minutes, Wallet.available_cents(ben, Time.current) ]
+        close
+
+        travel_to now + 1.day
+        fake.dispute_becomes("dst_1", intent_id: intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 95_500)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        assert_equal 600, purchase.credit_batch.reload.left_minutes
+
+        reports = capture_error_reports(CloseAccount::CreditLeft) { PackageCreditsJob.perform_now }
+        assert_equal [ { closed_coach: "CoachProfile #{ben.id}" } ], reports.map { _1.context.slice(:closed_coach) }
+        assert_equal purchase.coach_cents, Wallet.available_cents(ben, Time.current)
+        assert_empty ben.withdrawals
+        assert_not Admin::CoachRemovals.nobody_to_remove?(ben.reload, now: Time.current)
+      end
+    end
+
     # --- What closing leaves for the others -------------------------------------------------------
 
     test "decided: the chats stay to read only: the student still finds the chat, and nobody can write in it" do

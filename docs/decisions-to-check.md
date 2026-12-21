@@ -88,10 +88,39 @@ The full questions, with the S$955 example, are in `docs/roadmap.md` under "Ques
   is refused. Built: left as it is.
 - **M31. Airwallex's dispute fee.** Nothing says who bears it and nothing is built for it, so HiCoach bears it.
 
+### A coach closing their own account
+
+The full questions are in `docs/roadmap.md` under "Questions for Joshua", numbered 1 to 15.
+
+- **M36. The wallet at closing.** Built: closing asks for a withdrawal of everything available, staff approve
+  it with Sunday's list as usual, and money that arrives later is asked for every hour. The coach asks for
+  none of these withdrawals themselves: the Close your account screen says the wallet "is paid to your DBS /
+  POSB account ending 4321 on Sun 13 Dec, as usual", and nothing in the terms says it yet.
+- **M37. What stops a coach closing.** Built: credit students still hold, lessons, weekly lessons and classes
+  to come, money owed, requests waiting, links the coach sent that nobody has answered, a lesson still being
+  charged or decided, a disagreement not decided, earnings inside their 48 hours, any lesson or class that
+  ended less than 48 hours ago (a student can still disagree with it, even when it earned nothing), a held or
+  failed payout, money in the wallet with no bank account, and a login that is also a student's or a
+  parent's. The other choice for each is to close it for the coach.
+- **M38. Credit that was not bought** (weather, given by the coach or by HiCoach) stops closing too, and
+  nothing pays it back. Staff settle it by hand.
+- **M39. An open card dispute or a student's unpaid late charge** doesn't stop closing.
+- **M40. A closed account can't be opened again**, and the same email can't sign up again.
+- **M43. A payout the bank turns away after the coach closed.** Built: nothing. Staff see it on the Payouts
+  page, and the coach can't sign in to correct the bank account. Who contacts the coach, and how it is paid,
+  is not decided.
+- **M44. A closed coach's wallet that goes below zero later** (a chargeback, or a disagreement decided for
+  the student). Built: nothing collects it, so HiCoach carries the amount. The other choice is to hold
+  something back when a coach closes.
+- **M45. Credit that reaches a student after the coach closed** (a package paid for as the coach closed,
+  credit given back after a disagreement, or a package dispute won after closing). Built: the student keeps
+  the credit they paid for, the coach's wallet is not paid out while package credit is unused, HiCoach is told
+  every hour, and staff pay the student back by removing the coach in the admin panel. The other choice is to
+  pay it back without staff.
+
 ## Money decisions in work that is not merged yet
 
-A coach closing their account is built and tested, and is being corrected after a second reviewer read it. The
-promo code on a package is being built now, to the rules below. Each group moves to the section above when it
+The promo code on a package is being built now, to the rules below. It moves to the section above when it
 merges, and this list is corrected then if the build ended differently.
 
 ### A coach's promo code on a package
@@ -103,18 +132,6 @@ merges, and this list is corrected then if the build ended differently.
 - **M34. A package that renews by itself.** Built: the code comes off the first purchase only. A renewal is at
   the package's own price, and the page says so before paying.
 - **M35. When a use counts.** Built: when the package is bought. It is given back if the payment fails.
-
-### A coach closing their own account
-
-- **M36. The wallet at closing.** Built: closing asks for a withdrawal of everything available, staff approve
-  it with Sunday's list as usual, and money that arrives later is asked for every hour.
-- **M37. What stops a coach closing.** Built: credit students still hold, lessons to come, money owed,
-  requests waiting, links sent, a disagreement not decided, earnings inside their 48 hours, a held or failed
-  payout, and money in the wallet with no bank account. The other choice for each is to close it for the coach.
-- **M38. Credit that was not bought** (weather, given by the coach or by HiCoach) stops closing too, and
-  nothing pays it back. Staff settle it by hand.
-- **M39. An open card dispute or a student's unpaid late charge** doesn't stop closing.
-- **M40. A closed account can't be opened again**, and the same email can't sign up again.
 
 ## Money questions with nothing built
 
@@ -150,7 +167,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S4. A coach's promo codes in the coach app** (11 choices; "A coach's own codes in the app").
 - **S5. A coach closing their account, the screen** (14 choices; "A coach who leaves"). Three matters of taste:
   the sign-in screen shows "Your HiCoach account is closed." in the red notice style, the Settings row sits
-  above Sign out, and the "finish these first" rows can't be tapped.
+  above Sign out, and the "finish these first" rows can't be tapped. A student's chat with a closed coach has
+  no "Block" in its menu, only "Report this chat".
 
 ## Design findings waiting for your pick
 
