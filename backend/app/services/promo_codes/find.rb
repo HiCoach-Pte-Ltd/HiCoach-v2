@@ -22,7 +22,8 @@ module PromoCodes
       found = both.find { !ended?(_1, today) } || both.first
       refuse "#{code} isn't a code we know. Check the spelling." unless found
       refuse "#{code} has ended." if ended?(found, today)
-      refuse "#{code} is for lessons, not packages." if package && !found.packages
+      # HiCoach's own codes are for lessons only (rules 6 and 7), whatever their row says.
+      refuse "#{code} is for lessons, not packages." if package && (found.hicoach? || !found.packages)
       refuse "#{code} can't be used with this coach." if found.only_coach_ids.any? && found.only_coach_ids.exclude?(coach.id)
       refuse "#{code} can't be used for #{sport.name.downcase}." if found.only_sport_ids.any? && found.only_sport_ids.exclude?(sport.id)
       check_time!(found, starts_at) if starts_at && time

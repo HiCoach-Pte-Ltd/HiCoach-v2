@@ -20,6 +20,16 @@ module Packages
   #
   # On a site where payments are off (no Airwallex keys) the credit is given without paying, as
   # lessons there are confirmed without paying, and the coach receives nothing for it.
+  #
+  # A coach's promo code the student typed (spec, "Promo codes", "A coach's code on a package") comes off
+  # this purchase: the card is asked for the price less what the code takes off (Quote,
+  # PackagePurchase#due_cents), and HiCoach's fee and the coach's money follow what was charged. The login's
+  # use of the code is counted when the purchase is made, under the coach's lock, and given back when that
+  # payment fails or is given up (PromoCodes::Uses). A try the bank wants to approve with the student keeps
+  # the use: the login's next try through the same link takes it over, so the bank's form asks for the price
+  # they pressed even when the code has stopped since, and sweep gives it back when nobody comes back within
+  # GIVE_UP_AFTER. A code that takes the whole price gives the credit with
+  # nothing paid, as a site with payments off does: no payment at Airwallex, no fee, nothing for the coach.
   class Buy
     NOT_SINGAPORE = "card_not_singapore".freeze
     LINK_CLOSED = "package_link_closed".freeze
@@ -27,30 +37,36 @@ module Packages
     # within seconds); after that it is given up.
     GIVE_UP_AFTER = 2.days
 
-    # auto_renew: the student left "Renew automatically" checked (Renew).
-    def initialize(link, user, now:, auto_renew: true)
+    # auto_renew: the student left "Renew automatically" checked (Renew). promo_code: what they typed.
+    def initialize(link, user, now:, auto_renew: true, promo_code: nil)
       @link = link
       @user = user
       @now = now
       @auto_renew = auto_renew
+      @promo = promo_code.to_s.strip.presence
     end
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
     # package_owed, package_card_needed, package_card_declined, package_needs_approval,
-    # card_hold_unavailable).
+    # card_hold_unavailable, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
         bought = @link.purchase
         next bought if bought && bought.payer_id == @user&.id
-        next free unless Payments.on?
+        next open_purchase unless Payments.on?
 
         check!
         card = @user.usable_card(Credits.today(@now))
         refuse("package_card_needed") unless card && @user.airwallex_customer_id
         purchase = open_purchase
-        purchase.update!(intent_id: gateway.create_payment(customer_id: @user.airwallex_customer_id, amount_cents: purchase.price_cents,
-                                                           order_id: "package-#{purchase.id}"))
+        # The code took the whole price: the credit is given, and nothing goes through Airwallex.
+        next purchase if purchase.paid?
+
+        intent_id = opening(purchase) do
+          gateway.create_payment(customer_id: @user.airwallex_customer_id, amount_cents: purchase.due_cents, order_id: "package-#{purchase.id}")
+        end
+        purchase.update!(intent_id: intent_id)
         hold = gateway.confirm_hold(purchase.intent_id, customer_id: @user.airwallex_customer_id, consent_id: card.consent_id)
         finish_hold(purchase, hold)
       end
@@ -59,14 +75,19 @@ module Packages
       refuse("card_hold_unavailable")
     end
 
-    # What Airwallex's form in the browser needs. Raises Requests::Refused (as call, less the card)
-    # or Payments::Unavailable.
+    # What Airwallex's form in the browser needs; { done: true } when a promo code took the whole price, so
+    # the credit is given and the bank has nothing to approve. Raises Requests::Refused (as call, less the
+    # card) or Payments::Unavailable.
     def start
       refuse("card_unavailable") unless Payments.on?
       one_at_a_time do
         check!
         purchase = open_purchase
-        setup = gateway.start_payment(customer_id: customer_id, amount_cents: purchase.price_cents, order_id: "package-#{purchase.id}")
+        next { done: true } if purchase.paid?
+
+        setup = opening(purchase) do
+          gateway.start_payment(customer_id: customer_id, amount_cents: purchase.due_cents, order_id: "package-#{purchase.id}")
+        end
         purchase.update!(intent_id: setup.intent_id)
         { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: Payments::CURRENCY,
           env: gateway.env, customer_id: @user.airwallex_customer_id }
@@ -100,7 +121,7 @@ module Packages
         case intent.status
         when "REQUIRES_CAPTURE" then take(purchase, intent, now)
         # The money was taken on an earlier try whose answer never arrived.
-        when "SUCCEEDED" then grant(purchase, charged_cents: purchase.price_cents, now: now)
+        when "SUCCEEDED" then grant(purchase, charged_cents: purchase.due_cents, now: now)
         when "CANCELLED" then purchase.update!(status: "failed", failure_code: "cancelled")
         end
         purchase
@@ -109,6 +130,14 @@ module Packages
 
     # Every hour: payments left unfinished are asked about again, and given up after 2 days.
     def self.sweep(now:)
+      # A try that stopped before its payment was opened (the server fell over): nothing was asked of the
+      # card, and it is given up after the same wait, so the use of its promo code comes back.
+      PackagePurchase.where(status: "starting", intent_id: nil, created_at: ..(now - GIVE_UP_AFTER))
+                     .find_each { _1.update!(status: "failed", failure_code: "abandoned") }
+      # A try the bank wanted to approve keeps its code's use for the bank's form. Nobody opened the form, or
+      # the next try was refused before it could take the use over. The wait runs from when the use was first
+      # counted, so trying again never makes it longer.
+      PromoCodes::Uses.give_back_waiting(before: now - GIVE_UP_AFTER, now: now)
       PackagePurchase.where(status: "starting").where.not(intent_id: nil).where(created_at: ..(now - 10.minutes)).find_each do |purchase|
         settle(purchase, now: now)
         next unless purchase.reload.status == "starting" && purchase.created_at < now - GIVE_UP_AFTER
@@ -123,10 +152,10 @@ module Packages
     # The price is held on the card: taken if the purchase can go ahead, let go if not.
     def self.take(purchase, intent, now)
       link = purchase.package_link
-      # The price is tested against the purchase's own fee, the one in force when the student started
-      # paying, not today's: a fee that starts while their bank is asking them closes nothing under way.
-      still_open = link.nil? || (PackageLinks::Page.live?(link) && purchase.price_cents >= purchase.fee.package_minimum_cents(purchase.hours) &&
-                                 PackageLinks::Page.for_user?(link, purchase.payer))
+      # What the card pays (the price less a promo code) is tested against the purchase's own fee, the one in
+      # force when the student started paying, not today's: a fee that starts while their bank is asking them
+      # closes nothing under way.
+      still_open = link.nil? || (PackageLinks::Page.live?(link) && purchase.covers_its_fee? && PackageLinks::Page.for_user?(link, purchase.payer))
       refusal = LINK_CLOSED unless still_open
       # The coach was switched off or removed since they approved it: credit nobody could book with.
       refusal ||= LINK_CLOSED if Identity::Access.refused_now?(purchase.coach_profile.user)
@@ -138,8 +167,8 @@ module Packages
         purchase.update!(status: "failed", failure_code: refusal)
         Payments.gateway.release(purchase.intent_id)
       else
-        Payments.gateway.capture(purchase.intent_id, purchase.price_cents)
-        grant(purchase, charged_cents: purchase.price_cents, now: now)
+        Payments.gateway.capture(purchase.intent_id, purchase.due_cents)
+        grant(purchase, charged_cents: purchase.due_cents, now: now)
       end
     end
 
@@ -164,7 +193,8 @@ module Packages
       Earn.bought(purchase, now: now)
       Notify.record(user: purchase.coach_profile.user, kind: "package_bought",
                     data: { payer_name: payer.name, hours: purchase.hours, sport_name: purchase.sport.name,
-                            price_cents: purchase.price_cents, payout: purchase.payout })
+                            price_cents: purchase.due_cents, payout: purchase.payout,
+                            promo_code: purchase.promo_code&.code, promo_off_cents: purchase.promo_off_cents.nonzero? }.compact)
       # What is still owed for lessons that ended comes first, then the lessons already booked. The
       # card is charged by now, so a failure in handing the credit on never undoes the purchase.
       paid = PayOwed.call(purchase, now: now) if purchase.renewed_from
@@ -201,15 +231,6 @@ module Packages
       end
     end
 
-    # The credit without paying, only where payments are off.
-    def free
-      CoachLock.with(@link.coach_profile) do
-        @link.reload
-        check!
-        self.class.grant(PackagePurchase.create!(snapshot), charged_cents: 0, now: @now)
-      end
-    end
-
     def check!
       refuse(LINK_CLOSED) unless PackageLinks::Page.open?(@link)
       refuse("link_other_account") unless PackageLinks::Page.for_user?(@link, @user)
@@ -218,18 +239,45 @@ module Packages
       refuse("package_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
     end
 
-    # A fresh purchase of the package as it is now; an earlier try by this login through this link
-    # is given up, and its hold let go if it got that far.
+    # A fresh purchase of the package as it is now, less what the promo code typed takes off; an earlier
+    # try by this login through this link is given up, and its hold let go if it got that far. The purchase
+    # is made under the coach's lock, where the link and the code are read again and the code's use is
+    # counted, so two people can never both take a code's last use. A use the earlier try held moves to this
+    # one when the same code is sent, and is given back when it isn't (PromoCodes::Uses.count_on_purchase!).
+    # With nothing to pay (payments are off, or the code took the whole price) the credit is given there.
     def open_purchase
       PackagePurchase.where(package_link: @link, payer: @user, status: "starting").find_each { give_up(_1, "replaced") }
-      PackagePurchase.create!(snapshot)
+      CoachLock.with(@link.coach_profile) do
+        @link.reload
+        check!
+        quote = Quote.call(@link.package, payer: @user, typed: @promo, now: @now, link: @link)
+        purchase = PackagePurchase.create!(snapshot(quote))
+        PromoCodes::Uses.count_on_purchase!(quote.code, payer: @user, purchase: purchase, waiting: PromoCodes::Uses.waiting(@link, @user, now: @now),
+                                            now: @now)
+        self.class.grant(purchase, charged_cents: 0, now: @now) unless Payments.on? && purchase.due_cents.positive?
+        purchase
+      end
+    rescue PromoCodes::Refused => e
+      raise ::Requests::Refused.new("promo_code", e.message)
     end
 
-    def snapshot
+    # The purchase is stamped with the fee the quote was worked out with, not one read a moment later, so
+    # the price a promo code was allowed to leave is tested against that same fee when the card is taken.
+    def snapshot(quote)
       package = @link.package
       { package: package, package_link: @link, coach_profile: @link.coach_profile, sport: package.sport, payer: @user,
-        hours: package.hours, price_cents: package.price_cents, expiry_weeks: package.expiry_weeks, payout: package.payout,
-        auto_renew: @auto_renew }
+        hours: package.hours, price_cents: quote.price_cents, expiry_weeks: package.expiry_weeks, payout: package.payout,
+        auto_renew: @auto_renew, promo_code: quote.code, promo_off_cents: quote.off_cents, fee_id: quote.fee.id }
+    end
+
+    # Opening the purchase's payment at Airwallex. When Airwallex can't be reached nothing was asked of the
+    # card, and sweep never looks at a try with no payment: the try ends here, so the use of its promo code
+    # comes back at once.
+    def opening(purchase)
+      yield
+    rescue Payments::Unavailable
+      purchase.update!(status: "failed", failure_code: "unavailable")
+      raise
     end
 
     def finish_hold(purchase, hold)

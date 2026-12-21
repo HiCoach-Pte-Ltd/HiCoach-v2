@@ -917,12 +917,34 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
 
   final String code;
 
-  @override
-  Future<PackageLinkPage> build() async => PackageLinkPage.fromJson(
+  /// The promo code the price was last asked for with. It goes with every
+  /// read after that and with Pay, so the price shown is the price paid.
+  String _promo = '';
+
+  Future<PackageLinkPage> _read() async => PackageLinkPage.fromJson(
     await ref
-        .watch(apiClientProvider)
-        .get('/api/v1/student/package_links/$code'),
+        .read(apiClientProvider)
+        .get(
+          '/api/v1/student/package_links/$code',
+          query: {if (_promo.isNotEmpty) 'promo_code': _promo},
+        ),
   );
+
+  @override
+  Future<PackageLinkPage> build() {
+    ref.watch(apiClientProvider);
+    return _read();
+  }
+
+  /// Reads the link again with [promo] typed: the API says what the code
+  /// takes off or why it can't be used. An answer about a code that has
+  /// since been typed over is dropped. Throws when the read fails; the link
+  /// stays as it was.
+  Future<void> price(String promo) async {
+    _promo = promo;
+    final page = await _read();
+    if (ref.mounted && promo == _promo) state = AsyncData(page);
+  }
 
   /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
   /// says, and gives the API's notice; the link then reads as bought. Sent
@@ -931,7 +953,13 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
   Future<String> buy(String apiPath, {required bool autoRenew}) async {
     final json = await ref
         .read(apiClientProvider)
-        .post(apiPath, body: {'auto_renew': autoRenew});
+        .post(
+          apiPath,
+          body: {
+            'auto_renew': autoRenew,
+            if (_promo.isNotEmpty) 'promo_code': _promo,
+          },
+        );
     final notice = jsonString(json, 'notice');
     final page = PackageLinkPage.fromJson(jsonMap(json, 'package_link'));
     if (!ref.mounted) return notice;

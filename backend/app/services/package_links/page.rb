@@ -31,14 +31,20 @@ module PackageLinks
       true
     end
 
+    PROMO_ROW = "Promo code".freeze
+    PROMO_UNSET = "Add".freeze
+    PROMO_BUTTON = "Apply".freeze
+
     attr_reader :link, :coach
 
-    def initialize(link, user, now:)
+    # promo_code: what the student typed in the "Promo code" row, if anything.
+    def initialize(link, user, now:, promo_code: nil)
       @link = link
       @user = user
       @now = now
       @coach = link.coach_profile
       @package = link.package
+      @promo = promo_code.to_s.strip.presence
     end
 
     def state
@@ -97,9 +103,16 @@ module PackageLinks
     def rows
       [
         [ "Package", package_title ],
-        ([ "Price", "#{Copy.money(shown_price)} · #{an_hour(shown_price)}" ] unless deal),
+        ([ "Price", price_words ] unless deal),
         [ "Use it by", Copy.day_year(use_by) ]
       ].compact
+    end
+
+    # "S$955 · S$95.50 an hour"; bought with a promo code, "S$915 (S$40 off with SUMMER10)" (rule 16).
+    private def price_words
+      return "#{Copy.money(shown_price)} · #{an_hour(shown_price)}" unless purchase&.promo_code
+
+      Copy.promo_price(purchase.due_cents, purchase.promo_off_cents, purchase.promo_code.code)
     end
 
     # A package priced as a discount off the coach's rate, while it can be bought (Joshua, 20 Dec 2026: "make
@@ -149,24 +162,56 @@ module PackageLinks
     # "Paying with Visa ending 4242", beside the card page's "Change".
     def paying_with = "Paying with #{card.label}"
 
-    # Under "Renew automatically" (Packages::Renew).
+    # Under "Renew automatically" (Packages::Renew). A promo code comes off this purchase only, so the hint
+    # says what a renewal costs before the student pays.
     def auto_renew_hint
-      "When your last hour is booked, we buy this package again at #{coach_first_name}'s price then. " \
-        "We tell you when you have 1 hour left. You can turn this off on your home page."
+      [ "When your last hour is booked, we buy this package again at #{coach_first_name}'s price then.",
+        ("#{quote.code.code} comes off this purchase only, so a renewal costs the full price, #{Copy.money(quote.price_cents)} today." if quote.code),
+        "We tell you when you have 1 hour left. You can turn this off on your home page." ].compact.join(" ")
     end
 
-    def buy_button = pays? ? "Pay #{Copy.money(@package.price_cents)}" : "Get this package"
+    # The "Promo code" row, only while this coach has a code running that works on packages (HiCoach's own
+    # codes are for lessons only), or a code was typed, so why it can't be used is never left unsaid.
+    def promo_row?
+      state == :open && (!@promo.nil? || @coach.promo_codes.running(Credits.today(@now)).exists?(packages: true))
+    end
+
+    # The code in the row's field: the one typed, in capitals, while it can be used. A code that can't be
+    # used is taken out, so the button says what pressing it then pays.
+    def promo_code = quote.code&.code
+
+    # What the code typed takes off, "This package is S$915 (S$40 off with SUMMER10).", or nil.
+    def promo_line
+      "This package is #{Copy.promo_price(quote.due_cents, quote.off_cents, quote.code.code)}." if quote.code
+    end
+
+    # Why the code typed can't be used, or nil.
+    def promo_refusal
+      quote
+      @promo_refusal
+    end
+
+    def promo_hint = "Type a code #{coach_first_name} gave you. What it takes off shows before you pay."
+
+    # The most characters the field takes, as the booking page's.
+    def promo_max = PromoCodes::MAX_TYPED
+
+    # Whether pressing the button takes money from the saved card.
+    def charges? = pays? && quote.due_cents.positive?
+
+    def buy_button = charges? ? "Pay #{Copy.money(quote.due_cents)}" : "Get this package"
 
     # Under the button.
     def payment_line
       return "Payment comes in a later update: on this test site you get the credit without paying." unless pays?
+      return "Nothing is taken from your card." unless charges?
 
-      "#{Copy.money(@package.price_cents)} is taken from your card now."
+      "#{Copy.money(quote.due_cents)} is taken from your card now."
     end
 
     # Above Airwallex's form, when the bank wants to approve the payment with the student.
     def approve_line
-      "Your bank wants to approve this payment with you. #{Copy.money(@package.price_cents)} is taken from your card once it has."
+      "Your bank wants to approve this payment with you. #{Copy.money(quote.due_cents)} is taken from your card once it has."
     end
 
     private
@@ -178,6 +223,18 @@ module PackageLinks
     end
 
     def purchase = @link.purchase
+
+    # The package's price for this login, through this link, with the code they typed (Packages::Quote). A
+    # code that can't be used takes nothing off, and promo_refusal says why. Only someone who can buy here has
+    # a code read.
+    def quote
+      @quote ||= begin
+        Packages::Quote.call(@package, payer: @user, typed: (@promo if @user && state == :open), now: @now, link: @link)
+      rescue PromoCodes::Refused => e
+        @promo_refusal = e.message
+        Packages::Quote.call(@package, payer: @user, typed: nil, now: @now)
+      end
+    end
 
     def shown_hours = purchase&.hours || @package.hours
     def shown_price = purchase&.price_cents || @package.price_cents

@@ -18,14 +18,15 @@ module Api
 
         before_action :find_link
 
-        # GET /api/v1/student/package_links/:code
+        # GET /api/v1/student/package_links/:code?promo_code=: with a promo code typed, buy says what it takes off, or
+        # why it can't be used, before anything is paid. Nothing is counted.
         def show = render(json: screen)
 
-        # POST /api/v1/student/package_links/:code/buy {auto_renew}: as hicoach.app's Pay button, "Renew automatically"
+        # POST /api/v1/student/package_links/:code/buy {auto_renew, promo_code}: as hicoach.app's Pay button, "Renew automatically"
         # checked unless auto_renew is false. Sent again by the login that bought it (a double tap, or an answer lost),
         # it answers as the first time did: nothing more is held or taken. Two at once wait for each other (the service).
         def buy
-          ::Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?).call
+          ::Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code)).call
           bought
         rescue ::Requests::Refused => e
           # Bought meanwhile through the bank's form on hicoach.app: hers, so not a refusal.
@@ -39,7 +40,7 @@ module Api
           not_found unless @link && ::Student::App::PackageLinkScreen.readable?(page, current_user)
         end
 
-        def page = @page ||= ::PackageLinks::Page.new(@link, current_user, now: Time.current)
+        def page = @page ||= ::PackageLinks::Page.new(@link, current_user, now: Time.current, promo_code: text_param(:promo_code))
         def screen = ::Student::App::PackageLinkScreen.new(page).call
 
         # The bought page's sentence: "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
@@ -61,7 +62,8 @@ module Api
           web_url = case code
           when "card_needed", "payment_owed" then WebAddress.url(page.card_page.delete_prefix("/"))
           when "card_needs_approval"
-            WebAddress.url("p/#{@link.display_code}?#{{ approve: 1, auto_renew: auto_renew? ? 1 : 0 }.to_query}")
+            kept = { approve: 1, auto_renew: auto_renew? ? 1 : 0, promo_code: text_param(:promo_code).presence }.compact
+            WebAddress.url("p/#{@link.display_code}?#{kept.to_query}")
           end
           render json: { error: { code: code, message: error.message, web_url: web_url }.compact }, status: error.http_status
         end

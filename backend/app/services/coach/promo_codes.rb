@@ -53,8 +53,7 @@ module Coach
     # new_students_only, max_uses, ends_on}. Returns call.
     def create!(params)
       CoachLock.with(@coach) do
-        running = @coach.promo_codes.where(stopped_at: nil).where("ends_on IS NULL OR ends_on >= ?", today)
-        refuse("promo_limit") if running.count >= LIMIT
+        refuse("promo_limit") if @coach.promo_codes.running(today).count >= LIMIT
 
         code = built(params)
         refuse("promo_taken") if PromoCode.where(code: code.code, coach_profile_id: [ @coach.id, nil ]).exists?
