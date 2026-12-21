@@ -38,6 +38,14 @@ class MediaStoreGcsTest < ActiveSupport::TestCase
     assert_equal [ "image/png", "Bearer t0k", "\x89PNG".b ], [ sent["Content-Type"], sent["Authorization"], sent.body ]
   end
 
+  test "an upload link is for one file: it is signed with, and asks for, 'only if nothing is there yet'" do
+    store = gcs
+    ticket = store.stub(:sign, "signature") { store.upload("disagreements/1/a.jpg", content_type: "image/jpeg", max_bytes: 10, expires_in: 15.minutes) }
+
+    assert_equal({ "Content-Type" => "image/jpeg", "x-goog-content-length-range" => "0,10", "x-goog-if-generation-match" => "0" }, ticket[:headers])
+    assert_includes ticket[:url], "X-Goog-SignedHeaders=content-type%3Bhost%3Bx-goog-content-length-range%3Bx-goog-if-generation-match&"
+  end
+
   def start_with(response)
     http = Http.new(response)
     store = gcs

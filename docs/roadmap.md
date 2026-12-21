@@ -594,13 +594,6 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   says "session", "Review & confirm" and "1.5h", where the app says "lesson" and "1 h 30 min"; the app can be
   photographed in the browser build with the sample data, and `website/tools/screens.py add` swaps a screen
   without touching the page. Recommended: swap them once the coach app's screens stop changing. Nothing waits on it.
-- A disagreement file's upload link can still be used for 15 minutes after the file is sent, so the file could be
-  swapped. Cloud Storage can refuse an upload when the file is already there (the header
-  `x-goog-if-generation-match: 0` in the signed link), which closes it. Browsers then send that header, so the
-  bucket's CORS settings must allow it first (`docs/deploy/staging.md`, step 5: add `x-goog-if-generation-match` to
-  `responseHeader`), or uploads from hicoach.app and the app in a browser stop working. Joshua agreed on 21 Dec 2026;
-  this session has no Google Cloud sign-in, so it is one Cloud Shell paste (`docs/deploy/joshua-steps.md`, B). The
-  code change follows once the bucket allows it.
 
 ### Decisions made for Joshua
 

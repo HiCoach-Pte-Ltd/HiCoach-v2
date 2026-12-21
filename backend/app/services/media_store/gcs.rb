@@ -14,12 +14,14 @@ module MediaStore
       @signer = signer
     end
 
-    # A link for one PUT of the file, which must send `headers`: the content type, and the size range
-    # (Cloud Storage refuses a bigger file).
+    # A link for one PUT of the file, which must send `headers`: the content type, the size range
+    # (Cloud Storage refuses a bigger file) and "only if nothing is there yet", so the link can't be
+    # used a second time to swap the file once it is sent. Every key is made new for its link. The
+    # bucket's CORS settings must list each header for a browser to send it (docs/deploy/staging.md,
+    # step 5).
     def upload(key, content_type:, max_bytes:, expires_in:)
-      headers = { "content-type" => content_type, "x-goog-content-length-range" => "0,#{max_bytes}" }
-      { url: signed_url("PUT", key, headers, expires_in),
-        headers: { "Content-Type" => content_type, "x-goog-content-length-range" => "0,#{max_bytes}" } }
+      headers = MediaStore.upload_headers(content_type, max_bytes)
+      { url: signed_url("PUT", key, headers, expires_in), headers: headers }
     end
 
     # A file the backend holds, in one request (the JSON API's simple upload).
