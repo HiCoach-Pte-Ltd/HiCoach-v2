@@ -44,8 +44,8 @@ class Api::V1::Coach::PromoCodesTest < ActionDispatch::IntegrationTest
     preview(percent_off: 50)
     assert_response :ok
     assert_equal "50% off", body["discount_line"]
-    assert_includes body["receive_line"], "costs your student #{Copy.money(4000)}. You receive #{Copy.money(Fees.coach_receives_cents(4000))} " \
-                                          "after HiCoach's #{Copy.money(Fees.fee_cents(4000))} fee"
+    assert_includes body["receive_line"], "costs your student #{Copy.money(4000)}. You receive #{Copy.money(Fees.now.coach_receives_cents(4000))} " \
+                                          "after HiCoach's #{Copy.money(Fees.now.fee_cents(4000))} fee"
 
     preview(amount_off_cents: 1050)
     assert_equal "S$10.50 off", body["discount_line"]

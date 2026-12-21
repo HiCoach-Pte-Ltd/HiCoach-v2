@@ -15,8 +15,12 @@ module PackageLinks
     CARD_LINE = "Packages are paid by card. Nothing is taken when you add it.".freeze
     ADD_CARD_BUTTON = "Add a card to buy".freeze
 
-    # The link can still be bought through.
-    def self.open?(link) = !link.cancelled? && link.package.active? && !link.bought?
+    # The link can still be bought through: live, and its package's price not under today's fee.
+    def self.open?(link) = live?(link) && link.package.on_sale?
+
+    # Every reason a link closes but the fee: cancelled, bought, or its package paused or deleted. A
+    # purchase already started is tested against its own fee (Packages::Buy.take).
+    def self.live?(link) = !link.cancelled? && link.package.active? && !link.bought?
 
     # Whether this account may buy through the link: whoever the coach sent it to, else (a new
     # student) anyone signed in but the coach.

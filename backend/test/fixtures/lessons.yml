@@ -12,6 +12,7 @@ alex_sun:
   created_via: student_booking
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
 
 # Waiting for the coach: James Wu's first lesson (Requests board).
 james_wu_request:
@@ -27,6 +28,7 @@ james_wu_request:
   created_via: student_booking
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
   created_at: <%= sgt.("2026-12-09 10:00") %>
 
 # Priya Lim also asked for Tue 15 Dec 6:00 pm, after James Wu did.
@@ -42,6 +44,7 @@ priya_request:
   created_via: student_booking
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
   created_at: <%= sgt.("2026-12-11 09:00") %>
 
 priya_done:
@@ -55,6 +58,7 @@ priya_done:
   created_via: chat_card
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
 
 james_wong_cancelled:
   coach_profile: daniel
@@ -67,6 +71,7 @@ james_wong_cancelled:
   created_via: student_booking
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
 
 # ---- The sample week, Mon 7 - Sun 13 Dec 2026 (design/README.md, "The sample world") ----
 # Four lessons are still to come this week; James Wong's late cancellation above is charged (S$80 less HiCoach's fee).
@@ -84,6 +89,7 @@ marcus_today:
   created_via: chat_card
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
 
 # Chloe's series lessons are paid with credits from Lisa's package (1 credit each).
 chloe_today:
@@ -106,6 +112,7 @@ chloe_today:
   created_via: series
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
   reserved_credit_minutes: 60
 
 priya_next_sunday:
@@ -120,6 +127,7 @@ priya_next_sunday:
   created_via: student_booking
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
 
 alex_next_sunday:
   coach_profile: daniel
@@ -133,6 +141,7 @@ alex_next_sunday:
   created_via: student_booking
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
 
 # ---- Earlier and later lessons: December earned S$1,598.52 so far with S$761.20 more booked; November, the best month, S$4,683.36 ----
 # December: 20 one-hour S$80 lessons already charged on Tue 1 - Sun 6 Dec (priya_done and alex_sun above are two of
@@ -154,6 +163,7 @@ past_dec_<%= day %>_<%= hour %>:
   created_via: chat_card
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
 <% end %>
 <% end %>
 
@@ -178,6 +188,7 @@ past_dec_<%= day %>_<%= hour %>:
   created_via: series
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
   reserved_credit_minutes: <%= credit_minutes %>
 <% end %>
 
@@ -195,6 +206,7 @@ chloe_dec_19:
   created_via: series
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
   reserved_credit_minutes: 60
 
 chloe_jan_2:
@@ -211,6 +223,7 @@ chloe_jan_2:
   created_via: series
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
   reserved_credit_minutes: 60
 
 # November, the best month: 39 one-hour lessons (Mon-Thu, 5-9 pm) at S$80 and one 90-minute lesson (S$120), plus the 28 Nov package.
@@ -227,6 +240,7 @@ nov_<%= day %>_<%= hour %>:
   created_via: chat_card
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
 <% end %>
 <% end %>
 nov_7_ninety_minutes:
@@ -240,6 +254,7 @@ nov_7_ninety_minutes:
   created_via: chat_card
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
 
 # October: a smaller month, so "best month" has to pick the highest.
 <% [ 17, 18, 19 ].each do |hour| %>
@@ -254,6 +269,7 @@ oct_5_<%= hour %>:
   created_via: chat_card
   rate_cents: 8000
   cancellation_window_hours: 24
+  fee: first
 <% end %>
 
 # ---- Another coach, Mei Tan, with lessons of her own: Daniel's screens must never show these ----
@@ -269,6 +285,7 @@ mei_nina_confirmed:
   created_via: student_booking
   rate_cents: 9000
   cancellation_window_hours: 24
+  fee: first
 
 mei_nina_completed:
   coach_profile: mei
@@ -281,6 +298,7 @@ mei_nina_completed:
   created_via: student_booking
   rate_cents: 9000
   cancellation_window_hours: 24
+  fee: first
 
 # Asks for the same hour as James Wu and Priya Lim, but from another coach: not "also requested".
 mei_nina_request:
@@ -295,3 +313,4 @@ mei_nina_request:
   created_via: student_booking
   rate_cents: 9000
   cancellation_window_hours: 24
+  fee: first

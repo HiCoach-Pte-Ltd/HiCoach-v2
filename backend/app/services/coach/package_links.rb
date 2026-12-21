@@ -42,7 +42,7 @@ module Coach
     def shown(link)
       purchase = link.purchase
       status = "bought" if purchase
-      status ||= link.package.active? ? "waiting" : "paused"
+      status ||= link.package.on_sale? ? "waiting" : "paused"
       { id: link.id, package_id: link.package_id,
         title: Copy.package_title(purchase&.hours || link.package.hours, link.package.sport.name),
         student: link.learner&.name || purchase&.payer&.name || "New student",

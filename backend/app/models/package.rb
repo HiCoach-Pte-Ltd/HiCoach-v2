@@ -23,13 +23,15 @@ class Package < ApplicationRecord
   validates :payout, inclusion: { in: PAYOUTS }
   validates :status, inclusion: { in: STATUSES }
   validates :discount_percent, numericality: { only_integer: true, in: DISCOUNTS }, allow_nil: true
-  validate :price_between_its_fee_and_the_most_an_hour
+  # Checked when the price is set. A package from before a fee change keeps its price, and can still be
+  # paused or deleted, when the fee has since passed it (on_sale?).
+  validate :price_between_its_fee_and_the_most_an_hour, if: -> { new_record? || price_cents_changed? || hours_changed? }
 
   scope :kept, -> { where.not(status: "deleted") }
 
   # The least a package can cost: its own fee, so the coach never loses money on a sale (Decided by
-  # Joshua, 11 Dec 2026).
-  def self.min_price_cents(hours) = Fees.package_minimum_cents(hours)
+  # Joshua, 11 Dec 2026). A package is bought now, so it is the fee in force now.
+  def self.min_price_cents(hours) = Fees.now.package_minimum_cents(hours)
 
   # The most a package can cost: the most an hourly rate can be, for each of its hours.
   def self.max_price_cents(hours) = hours * CoachSport::MAX_RATE_CENTS
@@ -61,6 +63,13 @@ class Package < ApplicationRecord
 
   def active? = status == "active"
   def paused? = status == "paused"
+
+  # HiCoach's fee has changed since the price was set, and is now more than the price: a sale would cost
+  # the coach money.
+  def under_its_fee? = price_cents < self.class.min_price_cents(hours)
+
+  # Whether it can be bought or renewed now. One under its fee waits for the coach to set a price.
+  def on_sale? = active? && !under_its_fee?
   def upfront? = payout == "upfront"
 
   private

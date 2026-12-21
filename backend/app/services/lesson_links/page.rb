@@ -179,7 +179,7 @@ module LessonLinks
     # card whatever credit there is: the credit runs out and the lessons go on.
     def self.card_needed?(lesson, now, user = nil)
       return false unless Payments.on?
-      return Fees.charge_cents(lesson.price_cents + lesson.surcharge_cents).positive? if lesson.recurring_series_id
+      return lesson.fee.charge_cents(lesson.price_cents + lesson.surcharge_cents).positive? if lesson.recurring_series_id
 
       Lessons::Payment.new(lesson, now: now, confirming: user).card_cents.positive?
     end

@@ -123,7 +123,8 @@ module Import
           rate_cents: cents.positive? ? cents : @rates[coach.id].to_i, **coach.booked_settings, cancellation_window_hours: @window,
           cancellation_night_before_minute: nil, location_name: row["place"], court_booker: "student", recurring_series_id: nil,
           series_usual_starts_at: nil, original_starts_at: nil, times_rescheduled: 0, reserved_credit_minutes: 0,
-          paid_in_old_app: paid(row), created_at: row["created_at"], updated_at: @now }
+          # As UpcomingLessons: the fee by when it was booked in the old app.
+          paid_in_old_app: paid(row), fee_id: Fees.at(row["created_at"]).id, created_at: row["created_at"], updated_at: @now }
       end
 
       def paid(row)

@@ -59,6 +59,9 @@ class UnpaidCharge < ApplicationRecord
   # The coach it is about.
   def coach_profile = for_package? ? package_purchase.coach_profile : occasion.coach_profile
 
+  # HiCoach's fee on this money: the purchase's own for a package's used credit, else the lesson's or the class's.
+  def fee = for_package? ? package_purchase.fee : super
+
   # Why it isn't paid, for the payer: "your card was declined", say.
   def why
     case reason

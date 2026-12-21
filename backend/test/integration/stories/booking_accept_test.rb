@@ -76,8 +76,8 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
           assert_includes response.body, "Wed 16 Dec, 9:00 am"
           assert_includes response.body, "Daniel hasn&#39;t confirmed yet."
         end
-        charge_cents = Fees.charge_cents(lesson.price_cents)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        charge_cents = lesson.fee.charge_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         assert_equal 8000, lesson.price_cents, "an hour at Daniel's S$80 rate"
 
         travel_to(t("2026-12-12 08:46")) do

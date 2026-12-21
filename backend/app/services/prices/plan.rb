@@ -71,7 +71,7 @@ module Prices
 
     def read_rate(value)
       cents = value.is_a?(Integer) ? value : Integer(value.to_s, 10, exception: false)
-      refuse("invalid_rate") unless cents && (Fees::MINIMUM_CHARGE_CENTS..CoachSport::MAX_RATE_CENTS).cover?(cents)
+      refuse("invalid_rate") unless cents && CoachSport.rate_range.cover?(cents)
       cents
     end
 

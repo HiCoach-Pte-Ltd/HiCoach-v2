@@ -60,7 +60,7 @@ class _ClassRateBoxesState extends State<ClassRateBoxes> {
                   decimal: true,
                 ),
                 errorText: widget.badSizes.contains(n)
-                    ? r'Type a rate from S$1.04 to S$1,000 an hour, such as 60.'
+                    ? r'Type a rate up to S$1,000 an hour, such as 60.'
                     : null,
                 onChanged: (_) => widget.onTyped(n),
               ),

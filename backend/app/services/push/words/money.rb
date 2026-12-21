@@ -54,6 +54,10 @@ module Push
                                  "check your bank account, and HiCoach will send it again.", "/wallet" ]
       end
 
+      # HiCoach's fee changes, or a change is off: the email's words (Fees::Told), told to every coach.
+      def fee_change = [ Fees::Told.title(@kind, @data), Fees::Told.lines(@kind, @data).join(" "), "/wallet" ]
+      def fee_change_cancelled = fee_change
+
       # The coach moved a lesson to a new place, so its distance charge was worked out again.
       def distance_charge_changed
         return unless @lesson

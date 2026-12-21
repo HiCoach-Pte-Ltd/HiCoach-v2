@@ -65,7 +65,7 @@
                 <td><%= Copy.money(row[:cents]) %></td>
                 <% if approver %>
                   <% coach = (row[:lesson] || row[:subject].group_class).coach_profile.user.name %>
-                  <% pays = "Pay #{coach} #{Copy.money(Fees.coach_receives_cents(row[:cents]))} from HiCoach for this #{row[:lesson] ? 'lesson' : 'class'}? " \
+                  <% pays = "Pay #{coach} #{Copy.money(row[:subject].fee.coach_receives_cents(row[:cents]))} from HiCoach for this #{row[:lesson] ? 'lesson' : 'class'}? " \
                             "#{user.name} still owes the full #{Copy.money(row[:cents])}." %>
                   <td class="admin-actions">
                     <% if row[:lesson]&.no_show_report&.waiting? %>

@@ -123,7 +123,10 @@ module Packages
     # The price is held on the card: taken if the purchase can go ahead, let go if not.
     def self.take(purchase, intent, now)
       link = purchase.package_link
-      still_open = link.nil? || (PackageLinks::Page.open?(link) && PackageLinks::Page.for_user?(link, purchase.payer))
+      # The price is tested against the purchase's own fee, the one in force when the student started
+      # paying, not today's: a fee that starts while their bank is asking them closes nothing under way.
+      still_open = link.nil? || (PackageLinks::Page.live?(link) && purchase.price_cents >= purchase.fee.package_minimum_cents(purchase.hours) &&
+                                 PackageLinks::Page.for_user?(link, purchase.payer))
       refusal = LINK_CLOSED unless still_open
       # The coach was switched off or removed since they approved it: credit nobody could book with.
       refusal ||= LINK_CLOSED if Identity::Access.refused_now?(purchase.coach_profile.user)

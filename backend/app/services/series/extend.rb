@@ -12,6 +12,11 @@ module Series
   class Extend
     AHEAD_DAYS = 28
 
+    # HiCoach's fee on a week whose lesson isn't made yet, or never was: the one in force on the day its
+    # lesson is made, the first day the week starts before 00:00 on that day + AHEAD_DAYS. A lesson that
+    # exists has its own (HasFee).
+    def self.fee_for(starts_at) = Fees.at((starts_at.in_time_zone.to_date - (AHEAD_DAYS - 1)).in_time_zone)
+
     # links_take_time: false while the coach accepts the series: a lesson link waiting for the
     # student then closes instead of skipping the week (Requests::AcceptSeries). The daily job keeps
     # the default.
