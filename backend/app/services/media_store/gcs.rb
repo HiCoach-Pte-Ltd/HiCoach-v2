@@ -41,6 +41,14 @@ module MediaStore
       { byte_size: json.fetch("size").to_i, content_type: json["contentType"] }
     end
 
+    def start(key, length)
+      response = api(Net::HTTP::Get, URI("#{object_uri(key)}?alt=media"), headers: { "Range" => "bytes=0-#{length - 1}" })
+      return if response.is_a?(Net::HTTPNotFound)
+
+      check!(response)
+      response.body.to_s.b.byteslice(0, length)
+    end
+
     def delete(key)
       response = api(Net::HTTP::Delete, object_uri(key))
       check!(response) unless response.is_a?(Net::HTTPNotFound)
@@ -78,9 +86,10 @@ module MediaStore
       URI("https://#{HOST}/storage/v1/b/#{escape(@bucket)}/o/#{escape(key)}")
     end
 
-    def api(request_class, uri, body = nil, content_type: "application/json")
+    def api(request_class, uri, body = nil, content_type: "application/json", headers: {})
       request = request_class.new(uri)
       request["Authorization"] = credentials.apply({})[:authorization]
+      headers.each { |name, value| request[name] = value }
       if body
         request["Content-Type"] = content_type
         request.body = body

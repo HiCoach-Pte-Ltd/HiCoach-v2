@@ -99,6 +99,9 @@ class DisagreementFilesTest < ActiveSupport::TestCase
     swapped = start("student")[:id]
     @store.put(DisagreementFile.find(swapped).key, byte_size: 2_000, content_type: "text/html")
     assert_equal("file_type", refusal { write("student", swapped) })
+    page = start("student")[:id]
+    @store.put(DisagreementFile.find(page).key, byte_size: 2_000, content_type: "image/jpeg", start: "<html>".b)
+    assert_equal("file_type", refusal { write("student", page) })
     assert_equal("media_missing", refusal { write("student", upload("coach")) })
     assert_equal("media_missing", refusal { write("student", "nonsense") })
     assert_equal 0, Disagreement.count

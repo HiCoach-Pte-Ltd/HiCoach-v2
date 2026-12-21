@@ -282,7 +282,9 @@ Smaller, found while building:
   13 Dec):
   - A signed upload link for a disagreement file stays usable for its 15 minutes after the file is attached,
     so the file in the bucket could be replaced after it was sent (`backend/app/services/disagreements/files.rb`).
-  - A disagreement file's type is taken from what the bucket was told, not from the file's bytes.
+  - Fixed 21 Dec: a disagreement file's type was taken from what the bucket was told, not from the file's bytes.
+    Before a file is attached its first bytes are read from the bucket and must be a JPEG's, PNG's or PDF's
+    (`MediaStore::SIGNATURES`). The coach's own photo and video (`Coach::Media`) are still taken at their word.
   - Upload links that are asked for and never sent have no limit per lesson (they are deleted after a day).
 - Fixed 16 Dec (from the review of #362, found 13 Dec): in the app, a report sent again after one whose answer was
   lost (a disagreement, a weather report or a no-show) now shows the lesson, as the API's README says, with the

@@ -9,10 +9,15 @@
 #   read_url(key, expires_in:) -> a link that shows the file
 #   write(key, data, content_type:) saves a file the backend holds (a banner staff upload)
 #   info(key) -> { byte_size:, content_type: }, or nil when there is no such file
+#   start(key, length) -> the file's first `length` bytes, or nil when there is no such file
 #   delete(key)
 module MediaStore
   # The bucket couldn't be reached, or refused.
   class Unavailable < StandardError; end
+
+  # How each type of file HiCoach takes begins, so a file is known by what it holds, not by the type
+  # it was sent with.
+  SIGNATURES = { "image/jpeg" => "\xFF\xD8\xFF".b, "image/png" => "\x89PNG\r\n\x1A\n".b, "application/pdf" => "%PDF-".b }.freeze
 
   def self.current
     return @current if defined?(@current)

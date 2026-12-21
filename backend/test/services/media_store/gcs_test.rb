@@ -38,6 +38,32 @@ class MediaStoreGcsTest < ActiveSupport::TestCase
     assert_equal [ "image/png", "Bearer t0k", "\x89PNG".b ], [ sent["Content-Type"], sent["Authorization"], sent.body ]
   end
 
+  def start_with(response)
+    http = Http.new(response)
+    store = gcs
+    result = store.stub(:credentials, Credentials.new("t0k")) do
+      Net::HTTP.stub(:start, ->(*, **, &block) { block.call(http) }) { store.start("disagreements/1/a.jpg", 3) }
+    end
+    [ result, http.sent ]
+  end
+
+  def answer(response, body)
+    response.instance_variable_set(:@read, true)
+    response.instance_variable_set(:@body, body)
+    response
+  end
+
+  test "start asks the bucket for only the file's first bytes" do
+    result, sent = start_with(answer(Net::HTTPPartialContent.new("1.1", "206", "Partial Content"), "\xFF\xD8\xFF".b))
+    assert_equal "https://storage.googleapis.com/storage/v1/b/hicoach-media/o/disagreements%2F1%2Fa.jpg?alt=media", sent.uri.to_s
+    assert_equal [ "GET", "bytes=0-2", "Bearer t0k" ], [ sent.method, sent["Range"], sent["Authorization"] ]
+    assert_equal "\xFF\xD8\xFF".b, result
+  end
+
+  test "start is nil for a file the bucket doesn't have" do
+    assert_nil start_with(answer(Net::HTTPNotFound.new("1.1", "404", "Not Found"), "")).first
+  end
+
   test "a refusal from the bucket is Unavailable" do
     response = Net::HTTPForbidden.new("1.1", "403", "Forbidden")
     response.instance_variable_set(:@read, true)
