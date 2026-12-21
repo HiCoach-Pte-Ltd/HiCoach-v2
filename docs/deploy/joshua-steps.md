@@ -159,42 +159,34 @@ your Airwallex contact (Neil) and forward the answers to Claude:
 3. Turning on a name per payment ("dynamic descriptor") so card statements read HICOACH.
 4. Registering hicoach.app for Apple Pay and Google Pay.
 
-### K. Making old versions of the app update (5 minutes, only when an old version must stop working)
+### K. Making old versions of the app update (2 minutes, only when an old version must stop working)
 
 Nothing to do now. Use this after launch, when a version of the app must no longer be used. Everyone on
 an older version then sees "Update HiCoach" with one button to the App Store or Google Play, and can't use
-the app until they update. iPhone and Android each have their own setting. Built 22 Dec 2026; not tried on
-a real phone or in the console yet.
+the app until they update. iPhones and Android phones each have their own oldest version. Since 22 Dec 2026
+it is set in the admin panel, not in Google Cloud; any staff member can do it. Tried on the build machine
+in a browser; not tried on a real phone yet.
 
 Before you start: the newer version must already be out in that store for everyone. If it is still in
 review or in a staged rollout, people are told to update to a version they can't get.
 
-1. Open `https://console.cloud.google.com` and pick the project `hicoach-app` at the top.
-2. In the search box at the top, type **Cloud Run** and open it. In the list of services, press the name of
-   the live backend. The live service doesn't exist yet (`docs/deploy/cutover.md`, "Not written yet"), so
-   its name isn't known: it is written here when the live site is set up. The test site's service is
-   `hicoach-backend-staging`.
-3. Press **Edit & deploy new revision** at the top of the service's page.
-4. Under **Container(s)**, open the **Variables & secrets** tab. Google changes these names now and then.
-   You are in the right place when you see a list headed **Environment variables**.
-5. Find `MIN_APP_VERSION_IOS` for iPhones or `MIN_APP_VERSION_ANDROID` for Android phones. If it is in the
-   list, change its value. If it isn't, press **Add variable**, type the name exactly as written here, and
-   type the value.
-6. The value is the oldest version still allowed, as the store shows it: numbers and dots only, for example
-   `2.1.0`. It is not the build number. Version 2.1.0 itself keeps working; 2.0.9 and older must update.
-7. Press **Deploy** at the bottom. Wait for the green tick beside the new revision (about a minute).
-8. Check it. The service's page shows its address at the top (**URL**). In your browser, open that address
-   followed by `/api/v1/app_version?platform=ios&version=0.0.1` (use `platform=android` for Android). What
-   you should see: `"update_required":true` and the words of the screen. Then change `0.0.1` to the version
-   you typed in step 6. What you should see: `{"update_required":false}`.
+1. Open the admin panel (`https://admin.hicoach.app/admin` once the live site is up; on the test site, the
+   test site's address followed by `/admin`) and sign in with your HiCoach Google account.
+2. Press **App versions** in the bar at the top.
+3. You see two boxes, **iPhones** and **Android phones**. Each lists the versions people are signed in
+   with now, and how many phones have each.
+4. In the box you want, type the oldest version still allowed into **Oldest version allowed**, as the store
+   shows it: numbers and dots only, for example `2.1.0`. It is not the build number. Version 2.1.0 itself
+   keeps working; 2.0.9 and older must update.
+5. Press **Save**, then **OK** on the question that pops up.
+6. What you should see: a green line, "iPhones need HiCoach 2.1.0 or newer.", and "Must update" beside each
+   older version in the list. It takes effect at once: a phone is told the next time the app is opened.
 
-To undo it: steps 1 to 5 again, then delete the variable with the bin icon beside it and press **Deploy**.
-With no value, nobody on that platform is asked to update. A value that isn't numbers and dots is ignored
-in the same way, so a typing mistake asks nobody to update: step 8 shows it.
+If the page refuses with "No phone has HiCoach 2.1.0 or newer yet", nobody is signed in with that version
+or a newer one, so everyone would be locked out. Check the version number, or wait until the new version is
+in the store and at least one phone has it.
 
-One thing to know: on the test site a value typed in the console lasts only until the next **Staging** run
-in GitHub, which sets every variable again from its own list. The live site's deploy isn't written yet;
-Claude makes it keep these two settings when it is (roadmap, "The app itself").
+To undo it: clear the box and press **Save**. The page then says "Every version is allowed."
 
 ## The older list (16 Dec 2026)
 

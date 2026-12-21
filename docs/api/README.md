@@ -168,8 +168,8 @@ The app's "Update required" screen (spec, "The app", "Update required"). Needs n
 
 - `200` `{"update_required": false}`: the app carries on.
 - `200`, example `docs/api/examples/app_version.json`, when the version is older than the oldest one HiCoach still supports on that platform: `{"update_required": true, "title": "Update HiCoach", "line": "This version of HiCoach is no longer supported. Update to keep using it.", "button_label": "Update on the App Store", "store_url": "https://apps.apple.com/..."}`. The app shows `title`, `line` and one button with `button_label` that opens `store_url`, in place of every other screen. On Android the label is "Update on Google Play" and the link is the Google Play listing.
-- The server decides; the app compares nothing. The oldest version supported is the server's `MIN_APP_VERSION_IOS` and `MIN_APP_VERSION_ANDROID` settings (`2.1.0`). A version equal to it or newer needs no update. Versions are compared number by number, so `2.10.0` is newer than `2.9.0`.
-- The answer is `{"update_required": false}` whenever something can't be read: a setting that is empty or isn't numbers and dots, a `version` that is missing or isn't numbers and dots (`unknown`, `1.4.0-beta`), or a `platform` that is missing or is neither of the two (the browser build). Nobody is locked out by a mistake.
+- The server decides; the app compares nothing. The oldest version supported on each platform (`2.1.0`) is set by staff in the admin panel, on "App versions". A version equal to it or newer needs no update. Versions are compared number by number, so `2.10.0` is newer than `2.9.0`.
+- The answer is `{"update_required": false}` whenever something can't be read: no oldest version set for that platform, a `version` that is missing or isn't numbers and dots (`unknown`, `1.4.0-beta`), or a `platform` that is missing or is neither of the two (the browser build). Nobody is locked out by a mistake.
 - If the request fails, the app carries on as before. It never waits for this answer.
 
 ### POST /api/v1/sessions
