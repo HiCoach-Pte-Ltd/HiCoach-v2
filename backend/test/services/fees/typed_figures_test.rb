@@ -25,6 +25,7 @@ class Fees::TypedFiguresTest < ActiveSupport::TestCase
     "backend/app/services/coach/packages.rb" => "what a package sold now would bring the coach",
     "backend/app/services/coach/price_advice.rb" => "what a price typed now would bring the coach",
     "backend/app/services/coach/promo_codes.rb" => "what a code made now would leave the coach",
+    "backend/app/services/packages/quote.rb" => "the lowest price a promo code may leave a package bought now; the purchase is stamped with this fee",
     "backend/app/services/series/extend.rb" => "a week whose lesson isn't made yet",
     "backend/app/services/import/v1/past_lessons.rb" => "a v1 lesson has the fee of the day it was booked",
     "backend/app/services/import/v1/upcoming_lessons.rb" => "a v1 lesson has the fee of the day it was booked"

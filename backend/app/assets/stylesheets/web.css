@@ -1148,6 +1148,12 @@ button.web-keep:hover { text-decoration: underline; }
 .web-ask .web-field input, .web-ask .web-field select { color: var(--ink); }
 /* "Renew automatically" is a row of the buy box, not a box of its own inside it. */
 .web-box .web-toggle { min-height: 48px; padding: 0; border: 0; }
+/* So is "Promo code", the booking page's row that opens: the code and its "Apply" side by side. */
+.web-box .web-pick summary { min-height: 48px; padding: 0; }
+.web-box .web-pick-body { padding: var(--space-2) 0 0; }
+.web-promo { display: flex; gap: var(--space-2); }
+.web-promo input { flex: 1; min-width: 0; }
+.web-promo .web-button { flex: none; width: auto; }
 
 /* =============================================================================
    A group class's page, the payment page and Your card (design/student, Card, Card-none, Card-owed; the app's

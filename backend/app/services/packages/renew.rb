@@ -140,7 +140,7 @@ module Packages
       return Buy.grant(purchase, charged_cents: 0, now: @now) unless Payments.on?
 
       begin
-        purchase.update!(intent_id: gateway.create_payment(customer_id: payer.airwallex_customer_id, amount_cents: purchase.price_cents,
+        purchase.update!(intent_id: gateway.create_payment(customer_id: payer.airwallex_customer_id, amount_cents: purchase.due_cents,
                                                            order_id: "package-#{purchase.id}"))
       rescue Payments::Unavailable
         # Nothing was asked of the card: try again later.

@@ -60,6 +60,7 @@
   <% if @list.due.empty? %>
     <p class="admin-empty">Nothing to send.</p>
   <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts to send now">
     <table class="admin-table">
       <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Asked</th><th>Where it stands</th><th></th></tr></thead>
       <tbody>
@@ -106,6 +107,7 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   <% end %>
 
   <% if ready.any? && !@approver %>
@@ -124,6 +126,7 @@
 <% if with_airwallex.any? %>
   <section class="admin-card" id="sending">
     <h2 class="admin-subtitle">With Airwallex</h2>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts with Airwallex">
     <table class="admin-table">
       <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Approved</th><th>Where it stands</th><th>Airwallex's id</th></tr></thead>
       <tbody>
@@ -139,6 +142,7 @@
         <% end %>
       </tbody>
     </table>
+    </div>
     <%= form_with url: check_admin_payouts_path, method: :post, class: "admin-inline-form" do %>
       <button type="submit" class="admin-button admin-button-secondary">Check with Airwallex now</button>
     <% end %>
@@ -149,6 +153,7 @@
 <% if @list.coming.any? %>
   <section class="admin-card" id="coming">
     <h2 class="admin-subtitle">For a later Sunday</h2>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts for a later Sunday">
     <table class="admin-table admin-table-quiet">
       <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>To be paid on</th><th></th></tr></thead>
       <tbody>
@@ -175,12 +180,14 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   </section>
 <% end %>
 
 <% finished = @list.finished.to_a %>
 <% if finished.any? %>
   <h2 class="admin-subtitle">Lately</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts lately">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Approved</th><th>What came of it</th><th>Airwallex's id</th></tr></thead>
     <tbody>
@@ -202,4 +209,5 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>

@@ -6,6 +6,8 @@ class PromoCode < ApplicationRecord
   has_many :uses, class_name: "PromoCodeUse", dependent: :restrict_with_exception
 
   scope :hicoach, -> { where(coach_profile_id: nil) }
+  # Can still be typed on that Singapore day: not stopped, and not past its last day.
+  scope :running, ->(today) { where(stopped_at: nil).where("ends_on IS NULL OR ends_on >= ?", today) }
 
   def hicoach? = coach_profile_id.nil?
   def stopped? = stopped_at.present?

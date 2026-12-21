@@ -34,15 +34,26 @@ module Student
 
       def open? = @page.state == :open
 
-      # api_path: POST it with {auto_renew}; nil while blocked says what comes first. paying_with and card_url (its
-      # "Change") only while the saved card pays.
+      # api_path: POST it with {auto_renew, promo_code}; nil while blocked says what comes first. paying_with and
+      # card_url (its "Change") only while the saved card pays something.
       def buy
         blocked = self.blocked
-        card = @page.pays? && !blocked
+        card = @page.charges? && !blocked
         { api_path: ("#{PATH}/#{@link.display_code}/buy" unless blocked), blocked: blocked,
           auto_renew: { label: PackageLinks::Page::AUTO_RENEW_LABEL, hint: @page.auto_renew_hint, checked: true },
+          promo: (promo unless blocked),
           payment_line: @page.payment_line, paying_with: (@page.paying_with if card), card_url: (card_url if card),
           button: @page.buy_button }
+      end
+
+      # The "Promo code" row, in hicoach.app's words; nil unless a code can be typed here. The screen is read
+      # again with ?promo_code= as the code is typed: code is then the code read, in capitals, and line what
+      # it takes off; a code that can't be used has refusal instead, and the rest of buy is as without a code.
+      def promo
+        return unless @page.promo_row?
+
+        { row: PackageLinks::Page::PROMO_ROW, unset: PackageLinks::Page::PROMO_UNSET, label: PackageLinks::Page::PROMO_ROW,
+          hint: @page.promo_hint, max: @page.promo_max, code: @page.promo_code, line: @page.promo_line, refusal: @page.promo_refusal }
       end
 
       # What stops this login buying for now, with the hicoach.app page that fixes it; nil when nothing does.

@@ -227,20 +227,75 @@ under "Changing the fee, what the five answers left open".
   starts at midnight at the start of the day chosen. One change can be coming at a time. Four numbers that
   are the fee already are refused.
 
-## Money decisions in work that is not merged yet
-
-The promo code on a package is being built now, to the rules below. It moves to the section above when it
-merges, and this list is corrected then if the build ended differently.
-
 ### A coach's promo code on a package
 
+The full questions, with the S$955 example, are in `docs/roadmap.md` under "Questions for Joshua", and every
+choice is in `docs/requirements.md` under "A coach's code on a package". The numbers jump from M35 to M47
+because M36 to M46 were taken by other work while this was built, and M70 to M83 are the fee's.
+
 - **M32. A code that would leave a package under the lowest price a package may have.** Built: the code is
-  refused for that package and the student reads why.
+  refused for that package, nothing is bought, and the student reads why: "SUMMER would bring this package
+  under S$5.71, the lowest price a 10-hour package can have, so it can't be used here." The other choices are
+  to charge the lowest price, or to give the package free.
 - **M33. A 100% code on a package.** Built: the package is free, nothing goes through Airwallex, no fee is
-  taken and the coach earns nothing for it, as your 5 Dec rule says for any code.
+  taken and the coach earns nothing for it, when it is bought and when its lessons end, as your 5 Dec rule
+  says for any code. A coach can give away 10 hours with one code. The other choice is to refuse a 100% code
+  on a package.
 - **M34. A package that renews by itself.** Built: the code comes off the first purchase only. A renewal is at
-  the package's own price, and the page says so before paying.
-- **M35. When a use counts.** Built: when the package is bought. It is given back if the payment fails.
+  the package's own price, and the page says so before paying: "SUMMER comes off this purchase only, so a
+  renewal costs the full price, S$955 today."
+- **M35. When a use counts.** Built: when the student presses the button, not when the card has paid. A
+  declined card gives the use back at once. A bank form that is never finished can hold the use for up to 2
+  days, so someone who never pays can hold the last use of a limited code that long. Nothing is built for
+  PayNow, because a package can't be paid by PayNow in v2 yet: its use must be decided when PayNow is built.
+- **M47. Money given back follows what was charged, not the full price.** Built: a coach who is removed pays
+  back unused credit at what the student paid for it, and a bank that takes a package payment back takes from
+  the coach only what was charged. For S$955 with S$40 off, the card paid S$915 and the coach received
+  S$876.56, so S$876.56 is what a full chargeback takes from the wallet. A free package pays nothing back.
+- **M48. A free package still needs a saved card on the one-click button.** Built: with payments on, a student
+  with no card is asked for one before the button works, even when the code takes the whole price, as for
+  every package before. A card is also what a renewal would charge. The other choice is to ask for no card
+  when nothing is paid.
+- **M49. "Renew automatically" starts ticked on a free or discounted package too.** Built: the box starts
+  ticked as on any package (M21), and the renewal later charges the full price. The page says so before
+  paying. The more careful choice is to start it unticked whenever a code is applied.
+- **M50. A code may bring a package to exactly the lowest price.** Built: it is allowed. The fee then takes
+  all of it and the coach earns S$0. For 10 hours that price is S$5.71 and the fee is S$5.71. The other
+  choice is to refuse a code unless the coach earns something.
+- **M51. A code that stops while the bank is approving the payment.** Built: when the bank wants to approve a
+  payment, the student keeps their use of the code from the press of the button. When they open the bank's
+  form through the same link, it asks for the price they pressed, even if the coach stopped the code or it
+  reached its limit in between. The use is given back if they go on without the code, and after 2 days if
+  they never come back. Until then that student can't use the code anywhere else, and reads that it is held
+  for a package payment that's waiting for their bank. The other choice is to charge the full price once the
+  code has stopped, with a sentence that says why.
+- **M52. The web button pays for the code that was applied.** Built: the button takes the amount it shows. A
+  code typed in the box and never applied takes nothing off, and emptying or changing the box after "Apply"
+  doesn't change what is paid. The other choice is to apply a typed code first and show the new price before
+  anything is paid.
+- **M53. A kept code and a package whose price changed meanwhile.** Built: the kept code (M51) stands for the
+  price the student pressed and no other. If the coach changes the package's price while the bank is waited
+  for, the code is refused on the next try with "The package's price changed, so SUMMER can't be used now.",
+  the page names the new price, and going on without the code gives the use back. Without this a 10% code
+  pressed at S$955 (S$95.50 off) would have taken S$200 off a price raised to S$2,000. The other choice is to
+  take the same dollars off the new price.
+- **M54. How long a code is kept for the bank's approval.** Built: 2 days from when the use was first counted,
+  however often the student presses the button or opens the bank's form again. After that a new try doesn't
+  take the use over, so a stopped code is refused as for anyone. A bank form opened inside the 2 days can
+  still be finished at the price pressed until that payment is itself given up, 2 days after it was opened.
+  The other choice is to give such an open payment up at the 2-day mark too.
+- **M55. A promo code and a change of the fee.** Built: a purchase with a code keeps the fee of the day it was
+  made, as every purchase does (M70 on). When the card is taken, what the card pays is tested against that
+  fee, so a payment started before a change and approved after is taken at the price pressed and the old fee,
+  and nothing is taken that would pay less than its own fee. A new try after the bank asked to approve is a
+  purchase of its own and takes the fee of its own day, as a try without a code does: the student pays the
+  price they pressed, and S$915 then brings the coach S$860.75 at 5% + S$1 + S$0.75 an hour, where the first
+  fee gave S$876.56. If the new fee's lowest price is above what the code would leave, the code is refused
+  and the student can go on without it. The other choice is for the new try to keep the first try's fee.
+
+## Money decisions in work that is not merged yet
+
+Nothing is waiting here now.
 
 ## Money questions with nothing built
 
@@ -296,7 +351,20 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   every change with who entered and who cancelled it, and the sentences of the notice and the email. Staff
   who don't approve payouts can read the page and change nothing. Your steps are in
   `docs/deploy/joshua-steps.md`, section M.
-- **S8. A student or parent closing their account, the screens** (17 choices; "A student or parent who
+- **S8. A coach's promo code on a package, the screens** (28 choices; "A coach's code on a package"). On
+  hicoach.app the buy box has a "Promo code" row only while the coach has a code for packages running, with
+  an "Apply" button that shows the new price before anything is paid. The app's package screen has the same
+  row and asks the server as the student types. Eight matters of taste:
+  1. On the web a refused code is taken out of its box. In the app it stays in the box.
+  2. The row sits flush in the buy box, with no line above or below it.
+  3. The code's sentence and the payment sentence run on as one paragraph above the button.
+  4. An open row shows "Promo code" twice, as the row's name and as the box's label. The booking page does
+     the same.
+  5. With a code applied, the "Renew automatically" hint is four sentences long.
+  6. A refusal is a red box on the web and small red text under the field in the app.
+  7. "Apply" is the site's pale-edged second button, whose edge is faint against the box.
+  8. The address keeps the code as it was typed ("promo_code=summer") while the page shows it in capitals.
+- **S9. A student or parent closing their account, the screens** (18 choices; "A student or parent who
   leaves"). The app's screen is the coach's screen with the student's sentences, opened from the last row of
   Account. On hicoach.app, "Close your account" is a quiet link under "Sign out" on the Account page, and its
   page has an outlined red "Close my account" button and a "Keep my account" link. After closing, hicoach.app's
@@ -327,9 +395,13 @@ Everything above has run in tests, and most screens were clicked through in a br
 it has run on the test site, in Airwallex's test system, or on a real phone, and no screen reader has read it.
 The list is in `docs/roadmap.md` under "Not tried for real yet".
 
-- A student or parent closing their account (22 Dec 2026): the page on hicoach.app and the admin panel were
-  clicked through on this machine at 390 and 1280 wide. The screen in the student app has run in widget tests
-  only, and whether Apple accepts closing as its "delete account" is not tried.
+- **A student or parent closing their account.** The page on hicoach.app and the admin panel were clicked
+  through on this machine at 390 and 1280 wide. The screen in the student app has run in widget tests only,
+  and whether Apple accepts closing as its "delete account" is not tried.
+- **A coach's promo code on a package.** The web page was clicked through with payments off only, so no card
+  was asked and no money moved. Not tried: payments on (a card paying the price after the code, a declined
+  card, the bank's approval with a code, a 100% code), the app's package screen on a phone, a screen reader,
+  and the test site.
 - Changing the fee has run in tests, and its admin page was clicked through in a browser on this machine at
   computer and phone width. Not tried: the page on the test site, the email reaching an inbox, the notice on a
   phone, a change that really starts at midnight with bookings on both sides of it, a payment under a new fee

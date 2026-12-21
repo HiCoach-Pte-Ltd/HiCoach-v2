@@ -98,7 +98,13 @@ module Packages
     # link's lock is the database connection's, so every way out of a try must give it back.
     test "however a try ends, the link is let go for the next one" do
       give_card(sarah)
-      held = -> { ActiveRecord::Base.connection.select_value("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()") }
+      # The link's own lock. The coach's lock, which a purchase is made under, lasts until its transaction ends:
+      # in a test that is the test's own, so it is not counted here.
+      held = lambda do
+        ActiveRecord::Base.connection.select_value(ActiveRecord::Base.sanitize_sql([
+          "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() " \
+          "AND (classid::bigint << 32 | objid::bigint) = hashtextextended(?, 0)", "package_link:#{@link.id}" ]))
+      end
       with_payments do |fake|
         fake.decline_with = "card_declined"
         assert_equal "package_card_declined", assert_raises(::Requests::Refused) { buy.call }.code

@@ -43,6 +43,8 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
 
   test "Lisa reads the package as hicoach.app's page writes it, with the box, what paying does and the button" do
     give_card(lisa)
+    # Daniel has a promo code running that works on packages, so the screen has its "Promo code" row.
+    PromoCode.create!(code: "SUMMER", coach_profile: coach, amount_off_cents: 4000, packages: true, weekly_weeks: 1)
     with_payments do
       get path, headers: auth(:lisa)
       assert_response :ok

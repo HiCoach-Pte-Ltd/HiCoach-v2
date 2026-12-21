@@ -427,25 +427,60 @@ class BookingDetailsStep extends StatelessWidget {
   ];
 
   List<Widget> _promoBody(BuildContext context, PromoRow row) => [
-    HcTextField(
-      label: row.label,
+    PromoCodeField(
+      row: row,
       controller: form.promo,
       enabled: enabled,
-      maxLength: row.max,
-      textCapitalization: TextCapitalization.characters,
-      // Capitals as typed: the code is kept that way.
-      inputFormatters: [
-        TextInputFormatter.withFunction(
-          (_, typed) => typed.copyWith(text: typed.text.toUpperCase()),
-        ),
-      ],
-      onChanged: (_) => onPromoTyped(),
-    ),
-    Text(
-      row.hint,
-      style: HiCoachText.label.copyWith(color: context.colors.grey),
+      onTyped: onPromoTyped,
     ),
   ];
+}
+
+/// The promo code's box, in capitals as typed, with the row's hint under it;
+/// a lesson's and a package's. [refusal] is why the code typed can't be used,
+/// said under the box.
+class PromoCodeField extends StatelessWidget {
+  const PromoCodeField({
+    super.key,
+    required this.row,
+    required this.controller,
+    required this.enabled,
+    required this.onTyped,
+    this.refusal,
+  });
+
+  final PromoRow row;
+  final TextEditingController controller;
+  final bool enabled;
+  final VoidCallback onTyped;
+  final String? refusal;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: HiCoachShape.space8,
+    children: [
+      HcTextField(
+        label: row.label,
+        controller: controller,
+        enabled: enabled,
+        errorText: refusal,
+        maxLength: row.max,
+        textCapitalization: TextCapitalization.characters,
+        // Capitals as typed: the code is kept that way.
+        inputFormatters: [
+          TextInputFormatter.withFunction(
+            (_, typed) => typed.copyWith(text: typed.text.toUpperCase()),
+          ),
+        ],
+        onChanged: (_) => onTyped(),
+      ),
+      Text(
+        row.hint,
+        style: HiCoachText.label.copyWith(color: context.colors.grey),
+      ),
+    ],
+  );
 }
 
 /// One answer from a few: segments for two to four, a list for more.

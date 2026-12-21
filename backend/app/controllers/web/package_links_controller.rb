@@ -8,26 +8,35 @@ module Web
     # Each try opens a payment with Airwallex, so they are limited more tightly than pages.
     TRIES_A_MINUTE = 10
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: :show
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[show promo]
     rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "package", with: -> { slow_down }, only: :buy
     rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "package_form",
                with: -> { render json: { error: Copy.refusal("card_unavailable") }, status: :too_many_requests },
                only: %i[setup pay]
 
     before_action :find_link
-    before_action -> { ask_for_number(page_path) }, only: %i[show buy]
+    before_action -> { ask_for_number(page_path) }, only: %i[show buy promo]
     before_action -> { head :forbidden unless current_user }, only: %i[setup pay]
 
-    # GET /p/:code
+    # GET /p/:code?promo_code=&auto_renew=0: with the promo code typed (promo, below), what it takes off or
+    # why it can't be used, before anything is paid.
     def show
-      @page = PackageLinks::Page.new(@link, current_user, now: Time.current)
-      # The app opens ?approve=1&auto_renew=0 when the bank wants to approve the payment (web_url of
-      # Api::V1::Student::PackageLinksController#buy): it can't set this page's flash.
+      # The app opens ?approve=1&auto_renew=0&promo_code= when the bank wants to approve the payment (web_url
+      # of Api::V1::Student::PackageLinksController#buy): it can't set this page's flash.
+      @page = PackageLinks::Page.new(@link, current_user, now: Time.current, promo_code: flash[:package_promo_code] || text_param(:promo_code))
       @approve = flash[:package_approve].present? || params[:approve] == "1"
       @auto_renew = (flash[:package_auto_renew] || params[:auto_renew]) != "0"
     end
 
-    # POST /p/:code/buy: the one click. The saved card pays, or on a site with payments off nothing does.
+    # POST /p/:code/promo {promo_typed, auto_renew}: "Apply" beside the promo code. Nothing is bought or
+    # counted: the page opens again at its buy box with the code read and the box as it was.
+    def promo
+      redirect_to "#{page_with(text_param(:promo_typed))}#buy"
+    end
+
+    # POST /p/:code/buy {promo_code, auto_renew}: the one click. The saved card pays, or on a site with payments
+    # off nothing does. promo_code is the code that was applied, so the price paid is the price the button
+    # showed: what is typed in the code's box (promo_typed) and not applied is not read here.
     def buy
       return redirect_to(page_path) unless current_user
 
@@ -38,10 +47,12 @@ module Web
       if e.code == "package_needs_approval"
         flash[:package_approve] = "1"
         flash[:package_auto_renew] = auto_renew? ? "1" : "0"
-      else
-        flash[:buy_error] = e.message
+        flash[:package_promo_code] = text_param(:promo_code)
+        return redirect_to(page_path)
       end
-      redirect_to page_path
+      flash[:buy_error] = e.message
+      # A code that can't be used is taken out, so the button says what the next press pays.
+      redirect_to page_with(e.code == "promo_code" ? nil : text_param(:promo_code))
     end
 
     # POST /p/:code/setup: what Airwallex's form needs to start.
@@ -72,12 +83,20 @@ module Web
       %w[setup pay].include?(action_name) ? head(:not_found) : not_found
     end
 
-    def purchase = Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?)
+    def purchase
+      Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code))
+    end
 
     # "Renew automatically" is checked unless the student unchecked it.
     def auto_renew? = params[:auto_renew].to_s != "0"
 
     def page_path = "/p/#{@link.display_code}"
+
+    # The page with this promo code read (none when nil) and an unticked "Renew automatically" kept.
+    def page_with(promo)
+      kept = { promo_code: promo.to_s.strip.first(PromoCodes::MAX_TYPED).presence, auto_renew: ("0" unless auto_renew?) }.compact
+      kept.empty? ? page_path : "#{page_path}?#{kept.to_query}"
+    end
 
     def unavailable(error)
       Rails.logger.warn("Package page: #{error.message}")

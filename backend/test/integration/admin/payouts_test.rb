@@ -258,6 +258,22 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "every table on the page scrolls inside its own box on a narrow screen, and the keyboard reaches it" do
+    with_payments do
+      asked
+      sign_in_approver
+      travel_to(t(SUNDAY)) { approve(count: 1, total_cents: 139_956) }
+      perform_enqueued_jobs
+      mei_asks
+      mei_earns
+      asked(mei, at: "2026-12-13 12:00")
+      body = travel_to(t(SUNDAY)) { page }
+      tables = body.scan("<table").size
+      assert_operator tables, :>=, 3
+      assert_equal tables, body.scan(/<div class="admin-table-scroll" role="region" tabindex="0" aria-label="[^"]+">\s*<table/).size
+    end
+  end
+
   test "staff who aren't named to approve payouts see the list and can hold back, but can't send" do
     with_payments do |fake|
       withdrawal = asked
