@@ -23,6 +23,12 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   package, taken from the coach payout), card checks, holds, charges, 3-D Secure handling, refunds as credits,
   weather reports, contests, payouts. Controllers and jobs call services; they do not
   hold business logic themselves.
+- `app/services/fees.rb` and `app/models/fee.rb` – the fee can change (spec, "Changing the fee"); the figures
+  above are the first fee. Each lesson, group class and package purchase keeps the fee of the day it was made
+  (`fee_id`, read-only, `HasFee`). Code with one of them in hand asks `record.fee` for every sum; only talk
+  about a booking still to be made asks `Fees.now`. `Fees` itself answers no sum, and a fee figure is never
+  typed (`test/services/fees/typed_figures_test.rb` fails on one, also in `mobile/lib`). A row written with
+  `insert_all` must say its `fee_id`.
 - `app/jobs/` – timed work run by Solid Queue: holds 6 days before a lesson, charges at
   lesson end time, the end-of-day 3-D Secure cutoff, reminders, weekly Sunday payouts.
 - `app/services/import/v1/` – the one-time import from v1 (`bin/rails v1:import`; plan in

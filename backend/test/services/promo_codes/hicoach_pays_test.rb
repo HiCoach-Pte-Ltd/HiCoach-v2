@@ -37,7 +37,7 @@ module PromoCodes
 
       # 99% leaves S$0.80, raised to the S$1.04 minimum (rule 9), which is all fee: HiCoach pays the whole S$76.12.
       nearly = lesson(promo_code: PromoCode.create!(code: "NEARLY", percent_off: 99))
-      assert_equal [ 104, 0, 7612 ], [ payment(nearly).card_cents, Fees.coach_receives_cents(80), payment(nearly).hicoach_pays_cents ]
+      assert_equal [ 104, 0, 7612 ], [ payment(nearly).card_cents, nearly.fee.coach_receives_cents(80), payment(nearly).hicoach_pays_cents ]
       big = lesson(promo_code: PromoCode.create!(code: "THOUSAND", amount_off_cents: 100_000))
       assert_equal [ 0, 7612 ], [ payment(big).card_cents, payment(big).hicoach_pays_cents ]
     end

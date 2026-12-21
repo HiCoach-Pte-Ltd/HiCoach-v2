@@ -2,6 +2,8 @@
 # times, and the Google Calendar line. Outcome sentences are built from these by the *Lines classes.
 module Copy
   WEEKDAY_NAMES = %w[Monday Tuesday Wednesday Thursday Friday Saturday Sunday].freeze
+  # Stands in a refusal's sentence for the lowest hourly rate, which follows HiCoach's fee (refusal).
+  LOWEST_RATE = "{lowest rate}".freeze
 
   # The sentence shown with each refusal code (Requests::Refused), shared by the journey services.
   REFUSALS = {
@@ -73,7 +75,7 @@ module Copy
     "link_time" => "Pick a start time on the hour or half hour that hasn't passed.",
     "link_length" => "Pick a length from 30 minutes to 3 hours.",
     "link_sport" => "Pick one of the sports you teach.",
-    "link_rate" => "Set a rate from S$1.04 to S$1,000 an hour.",
+    "link_rate" => "Set a rate from #{LOWEST_RATE} to S$1,000 an hour.",
     "link_student" => "Pick one of your students, or New student.",
     "link_place" => "Type the place, or leave it to the student.",
     "link_court" => "Choose who books the court.",
@@ -86,9 +88,9 @@ module Copy
     # Creating a group class
     "class_capacity" => "Set how many students the class takes, from 2 to 30.",
     "class_minimum" => "Set the fewest students the class needs, from 1 to the number it takes.",
-    "class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from the fewest students " \
+    "class_rates" => "Set a rate per student from #{LOWEST_RATE} to S$1,000 an hour for every class size, from the fewest students " \
                      "the class needs to the most it takes.",
-    "usual_class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from 2 students " \
+    "usual_class_rates" => "Set a rate per student from #{LOWEST_RATE} to S$1,000 an hour for every class size, from 2 students " \
                            "to the most you take.",
     "class_place" => "Type where the class is.",
     "class_ends_on" => "Pick an end date on or after the first class, or leave it empty to run every week until you stop it.",
@@ -197,7 +199,7 @@ module Copy
     # Coach set-up (slice 6)
     "sport_unknown" => "That sport isn't on HiCoach's list.",
     "sport_name" => "Type the sport's name, 2 to 40 letters.",
-    "invalid_rate" => "Set a rate from S$1.04 to S$1,000 an hour.",
+    "invalid_rate" => "Set a rate from #{LOWEST_RATE} to S$1,000 an hour.",
     "media_kind" => "That isn't a photo or a video.",
     "media_missing" => "The upload didn't arrive. Try again.",
     "media_unavailable" => "Uploads aren't working right now. Try again soon.",
@@ -250,13 +252,19 @@ module Copy
     "package_needs_approval" => "Your bank wants to approve this payment with you."
   }.freeze
 
+  # The lowest rate a coach can set is the lowest card payment of the fee in force now (CoachSport.rate_range).
   def self.refusal(code)
-    REFUSALS.fetch(code)
+    REFUSALS.fetch(code).sub(LOWEST_RATE) { money(CoachSport.rate_range.min) }
   end
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
   def self.package_price(min_cents, max_cents)
     "Set a price from #{money(min_cents)} to #{money(max_cents)}."
+  end
+
+  # A package priced before HiCoach's fee changed, which the fee now passes (package_price; Package#on_sale?).
+  def self.package_under_fee(min_cents)
+    "HiCoach's fee is now more than this package's price, so it can't be bought. Set a price of #{money(min_cents)} or more first."
   end
 
   # A discount that leaves less than the package's own fee (package_price).
@@ -444,7 +452,7 @@ module Copy
   def self.promo_price_of(payment)
     return unless payment.promo_off_cents.positive?
 
-    least = money(Fees::MINIMUM_CHARGE_CENTS)
+    least = money(payment.fee.minimum_charge_cents)
     raised = payment.card_cents > payment.card_lesson_cents + payment.surcharge_cents
     promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) +
       (raised ? ". HiCoach doesn't allow a payment below #{least}, so your card pays #{least}" : "")

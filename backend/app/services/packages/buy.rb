@@ -152,7 +152,10 @@ module Packages
     # The price is held on the card: taken if the purchase can go ahead, let go if not.
     def self.take(purchase, intent, now)
       link = purchase.package_link
-      still_open = link.nil? || (PackageLinks::Page.open?(link) && PackageLinks::Page.for_user?(link, purchase.payer))
+      # What the card pays (the price less a promo code) is tested against the purchase's own fee, the one in
+      # force when the student started paying, not today's: a fee that starts while their bank is asking them
+      # closes nothing under way.
+      still_open = link.nil? || (PackageLinks::Page.live?(link) && purchase.covers_its_fee? && PackageLinks::Page.for_user?(link, purchase.payer))
       refusal = LINK_CLOSED unless still_open
       # The coach was switched off or removed since they approved it: credit nobody could book with.
       refusal ||= LINK_CLOSED if Identity::Access.refused_now?(purchase.coach_profile.user)
@@ -258,11 +261,13 @@ module Packages
       raise ::Requests::Refused.new("promo_code", e.message)
     end
 
+    # The purchase is stamped with the fee the quote was worked out with, not one read a moment later, so
+    # the price a promo code was allowed to leave is tested against that same fee when the card is taken.
     def snapshot(quote)
       package = @link.package
       { package: package, package_link: @link, coach_profile: @link.coach_profile, sport: package.sport, payer: @user,
         hours: package.hours, price_cents: quote.price_cents, expiry_weeks: package.expiry_weeks, payout: package.payout,
-        auto_renew: @auto_renew, promo_code: quote.code, promo_off_cents: quote.off_cents }
+        auto_renew: @auto_renew, promo_code: quote.code, promo_off_cents: quote.off_cents, fee_id: quote.fee.id }
     end
 
     # Opening the purchase's payment at Airwallex. When Airwallex can't be reached nothing was asked of the

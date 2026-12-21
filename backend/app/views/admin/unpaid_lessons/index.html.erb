@@ -18,9 +18,10 @@
       <% @owing.each do |charge| %>
         <% coach = charge.coach_profile.user.name %>
         <% owed = Copy.money(charge.amount_cents) %>
-        <% earning = Copy.money(Fees.coach_receives_cents(charge.amount_cents)) %>
         <%# The coach has their pay already: HiCoach covered them, or it is used credit of a disputed package. %>
         <% coach_paid = charge.covered? || charge.for_package? %>
+        <%# What the coach earns from a lesson or a class place, at its own fee. A package's used credit earns them nothing more. %>
+        <% earning = Copy.money(charge.fee.coach_receives_cents(charge.amount_cents)) unless charge.for_package? %>
         <tr>
           <td><%= render "what", charge: charge %></td>
           <td><%= charge.payer.name %><br><%= charge.payer.email %></td>

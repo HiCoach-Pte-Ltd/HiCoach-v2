@@ -51,7 +51,7 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
     for (final s in unrated) {
       final cents = parseRateCents(_box(s).text);
       if (cents == null) {
-        _errors[s.id] = 'Type a rate from S\$1.04 to S\$1,000.';
+        _errors[s.id] = 'Type a rate up to S\$1,000.';
       } else {
         rates[s] = cents;
       }

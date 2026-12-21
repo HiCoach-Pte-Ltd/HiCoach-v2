@@ -123,7 +123,7 @@ module GroupClasses
       monthly = @monthly ||= Monthly.coach_cents(@class)
       return monthly if played.zero?
 
-      monthly + paid_for.sum { Fees.coach_receives_cents(Price.due_cents(@class, _1.late? ? _1.late_charge_cents : full, played)) }
+      monthly + paid_for.sum { @class.fee.coach_receives_cents(Price.due_cents(@class, _1.late? ? _1.late_charge_cents : full, played)) }
     end
 
     def tell

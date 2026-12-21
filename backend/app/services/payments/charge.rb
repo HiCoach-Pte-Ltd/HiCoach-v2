@@ -17,7 +17,7 @@ module Payments
     def self.for(subject, now:) = (subject.is_a?(GroupClassPlace) ? ClassCharge : self).new(subject, now: now)
 
     # Records the coach's earning for cents paid for a lesson or a place in a class: the cents less
-    # HiCoach's fee.
+    # HiCoach's fee, the lesson's or the class's own (HasFee) however long after booking the money comes.
     def self.earn(subject, cents, now:)
       what = if subject.is_a?(GroupClassPlace)
         { coach_profile: subject.group_class.coach_profile, group_class_place: subject, source: "class_charge" }
@@ -25,7 +25,7 @@ module Payments
         { coach_profile: subject.coach_profile, lesson: subject,
           source: subject.status == "cancelled" ? "cancellation_charge" : "lesson_charge" }
       end
-      CoachEarning.create!(**what, earned_at: now, amount_cents: Fees.coach_receives_cents(cents))
+      CoachEarning.create!(**what, earned_at: now, amount_cents: subject.fee.coach_receives_cents(cents))
     end
 
     # The cancelled lessons whose cancellation is charged and may still have money to take

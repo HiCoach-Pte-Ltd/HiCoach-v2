@@ -20,6 +20,9 @@ module ForLessonOrClass
   # What happens at a time, with a coach: the Lesson or the GroupClass.
   def occasion = lesson || group_class_place&.group_class
 
+  # HiCoach's fee on this money: the lesson's or the class's own (HasFee).
+  def fee = occasion.fee
+
   def learner = subject&.learner
 
   # "lesson" or "class", for a sentence.

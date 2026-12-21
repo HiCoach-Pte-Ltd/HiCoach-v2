@@ -88,7 +88,7 @@ module Packages
       assert UnpaidCharge.owing_by?(sarah)
       # The parts add up: to what the coach received, and with HiCoach's fee to what she paid.
       assert_equal purchase.coach_cents, 54_908 + 36_604
-      assert_equal purchase.charged_cents, 54_908 + 36_604 + Fees.package_fee_cents(95_500, 10)
+      assert_equal purchase.charged_cents, 54_908 + 36_604 + purchase.fee.package_fee_cents(95_500, 10)
 
       assert_equal [ "Package payment disputed",
                      "Sarah disputed the payment for 10 hours of tennis and the bank took it back. S$549.08 is off your wallet for " \

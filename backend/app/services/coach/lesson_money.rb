@@ -9,8 +9,8 @@ module Coach
   # A lesson partly paid with credit names the card's part only; one that credit covers in full has
   # no line yet (the package's progress comes with packages and credits, slice 5).
   #
-  # The amounts are the ones the charge will use: Lessons::Payment for the card's part, Fees for
-  # what the coach receives.
+  # The amounts are the ones the charge will use: Lessons::Payment for the card's part, the lesson's own
+  # fee for what the coach receives.
   class LessonMoney
     STATUSES = %w[waiting_for_coach waiting_for_student confirmed].freeze
 
@@ -24,7 +24,7 @@ module Coach
       hicoach_cents = payment.hicoach_pays_cents
       return nil unless card_cents.positive? || hicoach_cents.positive?
 
-      receives_cents = Fees.coach_receives_cents(card_cents) + hicoach_cents
+      receives_cents = payment.fee.coach_receives_cents(card_cents) + hicoach_cents
       code = payment.promo_code.code if payment.promo_off_cents.positive? && hicoach_cents.zero?
       { line: Copy.card_money_line(receives_cents, code: code, hicoach_cents: hicoach_cents),
         card_cents: card_cents, coach_receives_cents: receives_cents }

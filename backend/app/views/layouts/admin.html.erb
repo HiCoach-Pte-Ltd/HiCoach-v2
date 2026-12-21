@@ -31,6 +31,7 @@
           <%= link_to "Sports", admin_sports_path, class: ("is-current" if controller_name == "sports") %>
           <%= link_to "Banners", admin_banners_path, class: ("is-current" if controller_name == "banners") %>
           <%= link_to "Promo codes", admin_promo_codes_path, class: ("is-current" if controller_name == "promo_codes") %>
+          <%= link_to "Fee", admin_fees_path, class: ("is-current" if controller_name == "fees") %>
           <%= link_to "App versions", admin_app_versions_path, class: ("is-current" if controller_name == "app_versions") %>
           <% to_pay = Payouts::List.due_count(Time.current) %>
           <%= link_to(to_pay.zero? ? "Payouts" : "Payouts (#{to_pay})", admin_payouts_path,

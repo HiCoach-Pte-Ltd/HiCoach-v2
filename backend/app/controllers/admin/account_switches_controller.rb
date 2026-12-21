@@ -25,7 +25,7 @@ module Admin
       subject = params[:place_id] ? GroupClassPlace.where(payer: user).find(params[:place_id]) : Lesson.where(payer: user).find(params[:lesson_id])
       act do
         charge = SwitchedOff.cover(subject, by: current_staff, now: Time.current)
-        { notice: "HiCoach has paid #{charge.occasion.coach_profile.user.name} #{Copy.money(Fees.coach_receives_cents(charge.amount_cents))} " \
+        { notice: "HiCoach has paid #{charge.occasion.coach_profile.user.name} #{Copy.money(charge.fee.coach_receives_cents(charge.amount_cents))} " \
                   "for the #{charge.noun}. #{user.name} still owes #{Copy.money(charge.amount_cents)}." }
       end
     end

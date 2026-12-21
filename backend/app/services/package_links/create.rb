@@ -13,6 +13,7 @@ module PackageLinks
       package = @coach.packages.kept.find_by(id: @params[:package_id].to_s) ||
                 raise(Requests::Refused.new("not_found", "That isn't one of your packages."))
       refuse("package_paused") unless package.active?
+      raise Requests::Refused.new("package_price", Copy.package_under_fee(Package.min_price_cents(package.hours))) if package.under_its_fee?
 
       pair = student
       PackageLink.create!(coach_profile: @coach, package: package, payer: pair&.payer, learner: pair&.learner)

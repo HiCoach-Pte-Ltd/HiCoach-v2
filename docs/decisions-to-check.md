@@ -126,11 +126,75 @@ The full questions are in `docs/roadmap.md` under "Questions for Joshua", number
   the student. Recommended: staff remove the coach within the week, prompted by the Payouts page. The other
   choice is to refund such credit to the card by itself when the coach closes.
 
+### Changing the fee
+
+The admin panel's "Fee" page is built (22 Dec 2026). The fee has not changed: every lesson, class and package
+has the fee HiCoach started with, 3.6% + S$1, and 3.6% + S$0.50 + S$0.50 an hour on a package. These decide
+what happens the first time you change it. The examples use a change to 5% + S$2. The full wording is in
+`docs/requirements.md` under "Changing the fee, built 22 Dec 2026", and the questions are in `docs/roadmap.md`
+under "Changing the fee, what the five answers left open".
+
+- **M41. The five questions you were asked.** Built as recommended, each as written: all four numbers can
+  change; a weekly lesson booked before the change takes the new fee on the lessons it makes after it; a
+  package that renews after the change is a new purchase at the new fee; the lowest card payment and a
+  package's lowest price are worked out again from the new fee; a change starts at least 14 days ahead and
+  every coach gets a notice and an email on the day it is entered.
+- **M70. Weekly lessons already on the calendar keep the old fee. This is the one to read.** A week's lesson
+  is put on the calendar 4 weeks before its day, and it takes the fee of the day it is put there. So when a
+  change starts, a weekly lesson still has about 4 weeks of lessons at the old fee, and its first lesson at
+  the new fee is about 4 weeks after the start day. Coaches get 14 days of notice, so the notice and the
+  weekly lessons don't line up: for about 4 weeks after the start day a coach is paid at the old fee for
+  weekly lessons and at the new fee for lessons booked one at a time. This follows your answer as it was
+  written. The other choice: every lesson that takes place from the start day takes the new fee, also one
+  already on the calendar.
+- **M71. "Booked" is the moment the lesson, class or purchase is made in HiCoach.** Built: a lesson a student
+  asked for before the change and the coach accepted after it keeps the old fee. So does a lesson link sent
+  before and confirmed after, and a package the student started paying for before midnight whose bank
+  approved it after. The other choice: the fee of the moment the coach accepts or the money arrives.
+- **M72. A weekly lesson asked for before the change and accepted after it.** Built: every lesson it makes
+  takes the new fee, the first weeks too, because a weekly request has no lessons until the coach accepts.
+  This differs from one lesson asked for before the change (M71), which keeps the old fee. The other choice:
+  the fee of the day the weekly lesson was asked for.
+- **M73. A group class has one fee for every place.** Built: the fee of the day the class was made. A student
+  who joins after the change pays at the class's fee. The other choice: each place takes the fee of the day
+  it was taken.
+- **M74. A package priced under the new fee's lowest price.** Built: it can't be bought, sent as a link or
+  renewed until its coach sets a new price, and the coach reads why on the package. HiCoach doesn't change the
+  price and sends that coach no notice of its own. A 2-hour package at S$2 is the example: its lowest price
+  goes from S$1.56 to S$2.64. The other choices: raise the price for the coach, or tell that coach on the
+  start day.
+- **M75. An hourly rate under the new lowest card payment.** Built: the rate stays as the coach set it, and
+  its lessons are raised to the lowest payment when they are paid, as today. A coach can't set a new rate
+  under it.
+- **M76. The "you receive" lines under a price a coach types.** Built: they use the fee in force today, also
+  in the 14 days before a change. The other choice: show both fees while a change is coming.
+- **M77. The limits on what staff can type.** Built: a percentage from 0% to 20%, each amount from S$0 to
+  S$10. All four at zero is allowed and means no fee. The lowest card payment is then 1 cent, and Airwallex
+  may refuse a payment that small. Not tried.
+- **M78. Cancelling a change.** Built: the staff who approve payouts can cancel until one hour before it
+  starts, and the coaches who were told are told it is off. After it starts, the way back is a new change 14
+  days ahead. The other choice: let staff put the old fee back at once.
+- **M79. Who is told.** Built: every login with a coach profile, listed or not. A switched-off account is told
+  nothing. The email also goes to a coach who stopped reminder emails, and it has no stop link. A coach who
+  joins after a change was entered is not told of it. The other choices: no email to coaches who stopped
+  emails, and tell a new coach when they join.
+- **M80. Promo codes.** Built: a code is worked out at the fee of the lesson or purchase it is used on, and so
+  is HiCoach's part of a HiCoach code. What a coach reads while making a code uses today's fee.
+- **M81. Lessons moved over from v1.** Built: each has the fee of the day it was booked in v1, which is the
+  fee HiCoach started with.
+- **M82. Credit with no purchase and no earlier lesson behind it** (for example credit moved over from v1).
+  Built: it has no fee of its own. On the coach's earnings dashboard an hour of it is valued at the fee of the
+  lesson it is used on. No money moves by this: only package credit pays the coach when it is used, at the
+  fee of its purchase. The other choice: value it at the fee HiCoach started with.
+- **M83. The 14 days and one change at a time.** Built: the 14 days are counted in Singapore time and the fee
+  starts at midnight at the start of the day chosen. One change can be coming at a time. Four numbers that
+  are the fee already are refused.
+
 ### A coach's promo code on a package
 
 The full questions, with the S$955 example, are in `docs/roadmap.md` under "Questions for Joshua", and every
 choice is in `docs/requirements.md` under "A coach's code on a package". The numbers jump from M35 to M47
-because M36 to M46 were taken by other work while this was built.
+because M36 to M46 were taken by other work while this was built, and M70 to M83 are the fee's.
 
 - **M32. A code that would leave a package under the lowest price a package may have.** Built: the code is
   refused for that package, nothing is bought, and the student reads why: "SUMMER would bring this package
@@ -165,12 +229,32 @@ because M36 to M46 were taken by other work while this was built.
   payment, the student keeps their use of the code from the press of the button. When they open the bank's
   form through the same link, it asks for the price they pressed, even if the coach stopped the code or it
   reached its limit in between. The use is given back if they go on without the code, and after 2 days if
-  they never come back. Until then that student can't use the code anywhere else. The other choice is to
-  charge the full price once the code has stopped, with a sentence that says why.
+  they never come back. Until then that student can't use the code anywhere else, and reads that it is held
+  for a package payment that's waiting for their bank. The other choice is to charge the full price once the
+  code has stopped, with a sentence that says why.
 - **M52. The web button pays for the code that was applied.** Built: the button takes the amount it shows. A
   code typed in the box and never applied takes nothing off, and emptying or changing the box after "Apply"
   doesn't change what is paid. The other choice is to apply a typed code first and show the new price before
   anything is paid.
+- **M53. A kept code and a package whose price changed meanwhile.** Built: the kept code (M51) stands for the
+  price the student pressed and no other. If the coach changes the package's price while the bank is waited
+  for, the code is refused on the next try with "The package's price changed, so SUMMER can't be used now.",
+  the page names the new price, and going on without the code gives the use back. Without this a 10% code
+  pressed at S$955 (S$95.50 off) would have taken S$200 off a price raised to S$2,000. The other choice is to
+  take the same dollars off the new price.
+- **M54. How long a code is kept for the bank's approval.** Built: 2 days from when the use was first counted,
+  however often the student presses the button or opens the bank's form again. After that a new try doesn't
+  take the use over, so a stopped code is refused as for anyone. A bank form opened inside the 2 days can
+  still be finished at the price pressed until that payment is itself given up, 2 days after it was opened.
+  The other choice is to give such an open payment up at the 2-day mark too.
+- **M55. A promo code and a change of the fee.** Built: a purchase with a code keeps the fee of the day it was
+  made, as every purchase does (M70 on). When the card is taken, what the card pays is tested against that
+  fee, so a payment started before a change and approved after is taken at the price pressed and the old fee,
+  and nothing is taken that would pay less than its own fee. A new try after the bank asked to approve is a
+  purchase of its own and takes the fee of its own day, as a try without a code does: the student pays the
+  price they pressed, and S$915 then brings the coach S$860.75 at 5% + S$1 + S$0.75 an hour, where the first
+  fee gave S$876.56. If the new fee's lowest price is above what the code would leave, the code is refused
+  and the student can go on without it. The other choice is for the new try to keep the first try's fee.
 
 ## Money decisions in work that is not merged yet
 
@@ -178,10 +262,6 @@ Nothing is waiting here now.
 
 ## Money questions with nothing built
 
-- **M41. Changing the fee in the admin panel.** Five questions, each with a recommendation, in
-  `docs/roadmap.md` under "Questions for Joshua": which of the four numbers can change, weekly lessons booked
-  before the change, packages that renew after it, the lowest card payment, and how coaches are told. It is
-  built next, with the recommendations, unless you say otherwise.
 - **M42. Money Airwallex's card screen took that HiCoach only meant to hold.** Recommended: send it back at
   once and hold the card again.
 
@@ -196,6 +276,11 @@ Nothing is waiting here now.
 - **P3. The retention policy** needs three rows changed after your 21 Dec answers.
 - **P4. Crash reports and Firebase Analytics** need your accounts and a line in the privacy policy.
 - **P5. The terms and the privacy policy.**
+- **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
+  HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
+  whether the terms should promise them is yours. The website states the fee by hand, "3.6% + $1 per
+  payment", in the menu of all 10 pages and in four places on the home page. Nothing changes those words when
+  the fee changes: they are changed by hand on the start day (`docs/deploy/joshua-steps.md`, section M).
 
 ## Choices on screens: no reply needed unless you want a change
 
@@ -218,7 +303,13 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   sends nothing to Airwallex. It lists the purchase, what became of the credit, the lessons paid with it and
   the chat. It leaves off what the dispute took from the coach's wallet and what the student owes, which stay
   on the Disputes page.
-- **S7. A coach's promo code on a package, the screens** (26 choices; "A coach's code on a package"). On
+- **S7. The admin panel's "Fee" page** (24 numbered points; "Changing the fee, built 22 Dec 2026"; the money
+  ones are M41 and M70 to M83 above). The rest are about the page and its words: five boxes filled with
+  today's numbers, a page that shows the old fee beside the new one before anything is saved, the list of
+  every change with who entered and who cancelled it, and the sentences of the notice and the email. Staff
+  who don't approve payouts can read the page and change nothing. Your steps are in
+  `docs/deploy/joshua-steps.md`, section M.
+- **S8. A coach's promo code on a package, the screens** (28 choices; "A coach's code on a package"). On
   hicoach.app the buy box has a "Promo code" row only while the coach has a code for packages running, with
   an "Apply" button that shows the new price before anything is paid. The app's package screen has the same
   row and asks the server as the student types. Eight matters of taste:
@@ -238,6 +329,14 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - The coach screens' 25 findings, less the 3 already fixed (`docs/reviews/2026-12-16-coach-screens-design-audit.md`).
 - The student app's findings 3 to 6 (`docs/reviews/2026-12-20-student-app-design-audit.md`).
 - Whether hicoach.app's home page swaps its mockup screens for photos of the built app.
+- The admin panel's "Fee" page, five matters of taste. The first four are how every admin page is built, not
+  this page alone, so nothing was changed:
+  1. The edge of a text box is faint against the card (1.21 to 1; the rule for the edge of a control asks for
+     3 to 1).
+  2. Buttons change when the pointer is over them, and have no pressed or switched-off look.
+  3. On a phone the list "Every change" scrolls sideways inside its own box.
+  4. "Cancel this change" asks its question in the browser's own pop-up.
+  5. The page is named "Fee", beside "Promo codes".
 
 ## Not tried for real
 
@@ -249,3 +348,7 @@ The list is in `docs/roadmap.md` under "Not tried for real yet".
   was asked and no money moved. Not tried: payments on (a card paying the price after the code, a declined
   card, the bank's approval with a code, a 100% code), the app's package screen on a phone, a screen reader,
   and the test site.
+- Changing the fee has run in tests, and its admin page was clicked through in a browser on this machine at
+  computer and phone width. Not tried: the page on the test site, the email reaching an inbox, the notice on a
+  phone, a change that really starts at midnight with bookings on both sides of it, a payment under a new fee
+  in Airwallex's test system, and an email to every coach at once through the email service.

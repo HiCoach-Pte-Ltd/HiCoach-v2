@@ -18,6 +18,8 @@ class GroupClass < ApplicationRecord
   include LinkCode
   include CancellationWindow
   include WritesToCalendar
+  # Every place in the class has the class's fee: each week of a weekly class is made with its own.
+  include HasFee
 
   # When a class too small to run is first checked: this time on the day before it, Singapore time
   # (GroupClasses::MinimumCheck).

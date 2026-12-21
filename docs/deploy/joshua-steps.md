@@ -207,6 +207,42 @@ Google keeps it for 30 days. Not tried on the test site yet.
    not names, emails or phone numbers. Read the sentence before it once before you paste: it is whatever
    the outside service (Google, Airwallex) answered.
 
+### M. Changing HiCoach's fee (5 minutes, only when the fee must change)
+
+Nothing to do now. Use this when the fee must change. Only the staff who approve payouts can do it; other
+staff can read the page. A change starts at least 14 days ahead, and every coach gets a notice in the app
+and an email as soon as you save. Tried on the build machine in a browser; not tried on the test site, and
+no email has reached a real inbox yet.
+
+Before you start: read "Changing the fee" under "Questions for Joshua" in `docs/roadmap.md`. It lists what a
+change does and doesn't reach, and the choices you can still change.
+
+1. Open the admin panel and sign in with your HiCoach Google account, as in K.
+2. Press **Fee** in the bar at the top, beside **Promo codes**.
+3. **In force now** shows today's fee. Under **Change the fee** there are five boxes, filled with today's
+   numbers:
+   - **Percentage of each payment**: 0 to 20, for example `3.6`.
+   - **Amount for each payment, in S$**: 0 to 10, for example `1` or `1.50`.
+   - **Amount for a package, in S$**: 0 to 10.
+   - **Amount for each hour of a package, in S$**: 0 to 10.
+   - **Start day**: at least 14 days from today. The new fee starts at midnight at the start of that day.
+4. Change the boxes that change and press **Check the change**. Nothing is saved yet.
+5. Read the next page. It shows today's fee beside the new one, the lowest card payment under each, what a
+   coach receives from an S$80 lesson and from a 10-hour package sold for S$700 under each, and who the
+   change reaches. If a number is wrong, press **Go back and edit**.
+6. Press **Save the change and tell every coach**.
+7. What you should see: a green line, "Saved. The fee changes on Tue 5 Jan 2027. Every coach is being told
+   now.", and a box **Coming on Tue 5 Jan 2027** with the new numbers. Reload the page after a minute:
+   **Coaches told in the app** should be the number of coaches. If it stays at 0, tell Claude.
+
+To call it off: press **Cancel this change** in the **Coming on** box, then **OK**. This works until one
+hour before the start day. Every coach is told that it is off. After the fee has started, the way back is a
+new change, again 14 days ahead.
+
+On the start day, by hand: the website still says "3.6% + $1 per payment" in its menu on every page and on
+the home page (the top lines, the example and "What does HiCoach cost?"). Ask Claude to change those words
+on that day. If the coach terms should promise the 14 days, that is a change to the terms, which is yours.
+
 ## The older list (16 Dec 2026)
 
 Each step says what it unblocks. Do them in any order; the first three are the ones most things wait on.

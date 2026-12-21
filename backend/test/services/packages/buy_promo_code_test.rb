@@ -104,7 +104,7 @@ module Packages
 
           assert_equal [ "paid", 95_500, 95_500, 0, nil ],
                        [ purchase.status, purchase.price_cents, purchase.promo_off_cents, purchase.charged_cents, purchase.intent_id ]
-          assert_equal [ 0, 0 ], [ Fees.package_fee_cents(purchase.charged_cents, purchase.hours), purchase.coach_cents ]
+          assert_equal [ 0, 0 ], [ purchase.fee.package_fee_cents(purchase.charged_cents, purchase.hours), purchase.coach_cents ]
           assert purchase.settled?
           assert_empty earnings(purchase)
           assert_equal [ 600, Date.new(2027, 12, 11) ], [ credit.sole.minutes, credit.sole.expires_on ]

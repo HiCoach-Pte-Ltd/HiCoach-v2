@@ -104,7 +104,7 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
   test "booked uses the rate for the number who have joined" do
     make_class("2026-12-16 08:00", joined: %i[chloe marcus priya])
     # Three students at S$50 an hour for 90 minutes: S$75 each.
-    assert_equal BOOKED_LESSONS + 3 * Fees.coach_receives_cents(7_500), home.dig(:month, :booked_cents)
+    assert_equal BOOKED_LESSONS + 3 * Fees.first.coach_receives_cents(7_500), home.dig(:month, :booked_cents)
   end
 
   test "booked leaves out an empty class, one too small to run, next month's and one that has ended" do
