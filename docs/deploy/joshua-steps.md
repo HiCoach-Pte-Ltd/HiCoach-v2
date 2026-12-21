@@ -65,6 +65,10 @@ closes a gap: today a file sent on a disagreement can be swapped for another for
 
 ### C. Airwallex test keys (15 minutes)
 
+Done (Joshua, 21 Dec 2026: "THIS IS DONE ALR 2 WEEKS AGO"; he added a new version of the API key on 21 Dec).
+Not checked by Claude: the `STAGING_AIRWALLEX` variable can't be read from a cloud session, and whether PayNow
+is on in the sandbox. "Your card" on the test site's Account page shows the variable is set.
+
 Unblocks: adding a card on the test site, and PayNow at the package checkout (one of slice 5's three
 pieces). These are test keys: they only work with Airwallex's test cards and move no real money.
 
