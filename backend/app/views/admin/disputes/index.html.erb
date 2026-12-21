@@ -26,7 +26,7 @@
           <td><%= dispute.standing %></td>
           <td><%= dispute.respond_by ? sg_time(dispute.respond_by) : "" %></td>
           <td><%= dispute.airwallex_id %></td>
-          <td><%= link_to "Evidence", evidence_admin_dispute_path(dispute) if payment&.lesson || dispute.package_purchase %></td>
+          <td><%= link_to "Evidence", evidence_admin_dispute_path(dispute) if payment&.lesson || payment&.group_class_place || dispute.package_purchase %></td>
         </tr>
       <% end %>
     </tbody>
@@ -48,7 +48,7 @@
           <td><%= render "disputed", dispute: dispute %></td>
           <td><%= dispute.standing %></td>
           <td><%= dispute.airwallex_id %></td>
-          <td><%= link_to "Evidence", evidence_admin_dispute_path(dispute) if dispute.card_payment&.lesson || dispute.package_purchase %></td>
+          <td><%= link_to "Evidence", evidence_admin_dispute_path(dispute) if dispute.card_payment&.lesson || dispute.card_payment&.group_class_place || dispute.package_purchase %></td>
         </tr>
       <% end %>
     </tbody>
