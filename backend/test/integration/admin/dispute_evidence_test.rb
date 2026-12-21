@@ -90,6 +90,13 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
     chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
     Message.create!(conversation: chat, sent_by: "student", sender: users(:lisa), body: "Chloe can't come on Thursday", created_at: t("2026-12-09 19:55"))
 
+    # The Disputes page links to it while the dispute is open, and once it is over.
+    get admin_disputes_path
+    assert_select "a[href=?]", evidence_admin_dispute_path(class_dispute), "Evidence"
+    class_dispute.update!(status: "WON")
+    get admin_disputes_path
+    assert_select "a[href=?]", evidence_admin_dispute_path(class_dispute), "Evidence"
+
     get evidence_admin_dispute_path(class_dispute)
     assert_response :ok
     assert_select "h1", "Evidence for a disputed group class"
