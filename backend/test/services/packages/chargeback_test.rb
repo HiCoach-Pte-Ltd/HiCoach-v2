@@ -453,6 +453,11 @@ module Packages
       assert_equal "the student owes S$366.04 for the credit used; S$549.08 of this payment was already refunded to the card: " \
                    "it is not in what the student owes, settle it by hand", Chargeback.note(recorded)
 
+      # A refund that failed never reached her card, so staff aren't told she has it.
+      purchase.card_refunds.update_all(status: "failed")
+      assert_equal "the student owes S$366.04 for the credit used", Chargeback.note(recorded.reload)
+      purchase.card_refunds.update_all(status: "done")
+
       # While the bank only asks, or once the money is back, there is nothing to settle.
       assert_nil Chargeback.note(dispute(purchase, "CHARGEBACK", "WON", at: now + 2.hours))
     end

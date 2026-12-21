@@ -124,7 +124,7 @@ module Packages
     # Money that went back to the card before the bank took the whole payment (PayBack, a removed
     # coach): the student has it twice, and it is in nothing this settles.
     def self.refunded_note(dispute, purchase)
-      refunded = purchase.card_refunds.sum(&:amount_cents)
+      refunded = purchase.card_refunds.reject(&:failed?).sum(&:amount_cents)
       return unless dispute.money_taken? && refunded.positive?
 
       "#{Copy.money(refunded)} of this payment was already refunded to the card: it is not in what the student owes, settle it by hand"
