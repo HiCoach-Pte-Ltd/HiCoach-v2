@@ -575,6 +575,11 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 - Which of the student app's design findings 3 to 6 should be fixed? (docs/reviews/2026-12-20-student-app-design-audit.md:
   an empty Your packages with no next step, Your card in the browser with no link, two kinds of back control,
   the notifications list's own header.) The build loop fixed 1 and 2, which broke the large-text rule.
+- Should hicoach.app's home page swap its app screens, which are cut from the Screen Specs mockup, for photos of
+  the built app? (docs/reviews/2026-12-21-hicoach-app-pages-recheck.md, finding 2.) The mockup's booking screen
+  says "session", "Review & confirm" and "1.5h", where the app says "lesson" and "1 h 30 min"; the app can be
+  photographed in the browser build with the sample data, and `website/tools/screens.py add` swaps a screen
+  without touching the page. Recommended: swap them once the coach app's screens stop changing. Nothing waits on it.
 - When Tom adds Chloe back for one week of a weekly class Lisa booked, should only that week be his (Lisa keeps paying the rest, as "the parent who booked a lesson still pays for it" says), or should the whole class move to Tom as it does today? Recommended: only that week. Nothing waits on it.
 - Should "Tell me when there's a place" need a saved card? The spec asks a card of "Join automatically" only;
   as built, both ways need one (Claude's choice, 16 Dec 2026), so someone with no card can't ask only to be told.
