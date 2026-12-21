@@ -613,16 +613,6 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   bucket's CORS settings must allow it first (`docs/deploy/staging.md`, step 5: add `x-goog-if-generation-match` to
   `responseHeader`), or uploads from hicoach.app and the app in a browser stop working. May Claude change the test
   bucket's CORS settings with gcloud, or will you? The code change follows once the bucket allows it (found 21 Dec 2026).
-- Cards that don't move from v1, "For 2 weeks after cutover" (spec, "Cards that don't transfer"; the findings, 9.11).
-  Two things the spec doesn't settle, both about whether a lesson goes ahead unpaid (found 21 Dec 2026):
-  1. A moved weekly lesson that starts within 24 hours of the import arrives already past the hold deadline. With
-     no card it would be cancelled on the first run. Should it be cancelled, go ahead with the payer asked to pay
-     afterwards, or be left to the coach (as "A hold lost close to the lesson" does)?
-  2. A moved student with no Airwallex customer at all is never cancelled today: the holds job treats them as booked
-     before payments were turned on. Should they follow the same rule as a moved student with no card (cancelled
-     24 hours before, after the add-card reminders)? Recommended: yes.
-  The add-card reminders and the coach's "card missing" flag are decided and wait only on these. As a technical
-  choice, the 2 weeks would start when the real import finishes.
 - Should "Tell me when there's a place" need a saved card? The spec asks a card of "Join automatically" only;
   as built, both ways need one (Claude's choice, 16 Dec 2026), so someone with no card can't ask only to be told.
 - A student who had paid a month of a group class keeps the place when the month ends and is moved to paying
@@ -641,6 +631,13 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 Chosen while building, where the spec and the findings did not settle it. Each stands until he changes it.
 
+- Cards that don't move from v1, 21 Dec 2026 (Joshua's answers to two questions; spec, "Cards that don't transfer"):
+  1. A moved weekly lesson that starts within 24 hours of the import, already past its hold deadline: "get the student
+     to pay for it at that point in time for that lesson". It isn't cancelled; the student is asked to pay for that
+     lesson at once. To build with the lesson import (plan piece 6); how it is asked is its piece's to settle.
+  2. A moved student with no Airwallex customer at all follows the rule for a moved student with no card ("yes"):
+     reminders to add one, then cancelled 24 hours before the lesson. Built 21 Dec (`User#moved_from_v1?` in
+     `CardHoldsJob`); the add-card reminders and the coach's "card missing" flag are the next piece.
 - Past stats stay as they were, 17 Dec 2026 (Joshua's own decision, given in the session that built it; spec, "Earnings dashboard"):
   a coach's past stats show their diary as it was on the day, and changing their open hours later doesn't rewrite past
   days. Built the same day: each night every coach's day that ended is saved hour by hour (`Coach::DayHours`,
