@@ -81,4 +81,19 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_match "HICOACH_REHEARSAL_DATABASE is not", error.message
     assert_not V1Import.exists?
   end
+
+  test "fill_forward is a dry run without WRITE=1, and writes with it" do
+    Rake::Task["v1:fill_forward"].reenable
+    run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1")
+    lessons = Lesson.count
+
+    ENV["WRITE"] = nil
+    output = capture_io { Rake::Task["v1:fill_forward"].invoke }.first
+    assert_match "dry run. Nothing was written", output
+    assert_equal lessons, Lesson.count
+
+    Rake::Task["v1:fill_forward"].reenable
+    ENV["WRITE"] = "1"
+    assert_match "written to v2", capture_io { Rake::Task["v1:fill_forward"].invoke }.first
+  end
 end
