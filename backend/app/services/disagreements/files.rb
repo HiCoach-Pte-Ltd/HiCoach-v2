@@ -112,11 +112,14 @@ module Disagreements
 
     private
 
+    # The bucket has the file, with the type and size it was sent as, and its first bytes are that
+    # type's: a page sent as a "JPEG" is refused.
     def check!(file)
       info = store!.info(file.key) || refuse("media_missing")
-      return if info[:content_type] == file.content_type && info[:byte_size].between?(1, DisagreementFile::MAX_BYTES)
+      refuse("file_type") unless info[:content_type] == file.content_type && info[:byte_size].between?(1, DisagreementFile::MAX_BYTES)
 
-      refuse("file_type")
+      signature = MediaStore::SIGNATURES.fetch(file.content_type)
+      refuse("file_type") unless store!.start(file.key, signature.bytesize) == signature
     end
 
     # The file's own name, without any folder, or "File".

@@ -15,12 +15,17 @@ module MediaStore
         headers: { "Content-Type" => content_type, "x-goog-content-length-range" => "0,#{max_bytes}" } }
     end
 
-    def put(key, byte_size:, content_type:)
-      @objects[key] = { byte_size: byte_size, content_type: content_type }
+    # A file that starts as its type says, unless `start` says otherwise.
+    def put(key, byte_size:, content_type:, start: nil)
+      @objects[key] = { byte_size: byte_size, content_type: content_type, start: start || SIGNATURES.fetch(content_type, "".b) }
     end
 
     def write(key, data, content_type:)
-      put(key, byte_size: data.bytesize, content_type: content_type)
+      put(key, byte_size: data.bytesize, content_type: content_type, start: data.b)
+    end
+
+    def start(key, length)
+      @objects[key]&.fetch(:start)&.byteslice(0, length)
     end
 
     def read_url(key, expires_in:)
@@ -28,7 +33,7 @@ module MediaStore
     end
 
     def info(key)
-      @objects[key]
+      @objects[key]&.slice(:byte_size, :content_type)
     end
 
     def delete(key)
