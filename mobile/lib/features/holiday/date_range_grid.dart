@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/whole_text.dart';
 
 const _months = [
   'January',
@@ -85,14 +86,14 @@ class DateRangeGrid extends StatelessWidget {
                   color: _canGoBack ? c.ink : c.grey2,
                 ),
               ),
-              // Flexible: large text wraps the month rather than pushing the
-              // arrows off the edge.
+              // Flexible: large text draws the month smaller rather than
+              // pushing the arrows off the edge or splitting "December".
               Flexible(
                 child: Semantics(
                   header: true,
-                  child: Text(
+                  child: HcWholeText(
                     '${_months[month.month - 1]} ${month.year}',
-                    textAlign: TextAlign.center,
+                    alignment: Alignment.center,
                     style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                   ),
                 ),
@@ -108,10 +109,11 @@ class DateRangeGrid extends StatelessWidget {
             child: Row(
               children: [
                 for (final n in _weekdays)
+                  // Whole, drawn smaller at large text rather than "Mo / n".
                   Expanded(
-                    child: Text(
+                    child: HcWholeText(
                       n,
-                      textAlign: TextAlign.center,
+                      alignment: Alignment.center,
                       style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
                   ),
@@ -217,8 +219,9 @@ class _Cell extends StatelessWidget {
             child: Center(
               widthFactor: 1,
               heightFactor: 1,
-              child: Text(
+              child: HcWholeText(
                 '${day.day}',
+                alignment: Alignment.center,
                 style: HiCoachText.bodyStrong.copyWith(
                   color: off ? c.grey2 : (filled ? c.paper : c.ink),
                 ),
