@@ -154,8 +154,8 @@ class Import::V1::CoachesTest < ActiveSupport::TestCase
 
     assert_empty %w[coaches daily_availabilities schedules specific_date_availabilities specific_date_availability_slots weekly_availabilities] -
                  report.tables.keys
-    assert_equal 8, report.tables["coaches"].in_v1
-    assert_equal 4, report.tables["coaches"].written
+    assert_equal 9, report.tables["coaches"].in_v1
+    assert_equal 5, report.tables["coaches"].written
     assert_equal({ "no_rate" => 2, "rate_had_cents" => 1, "verified_dated_from_last_change" => 1 }, report.tables["coaches"].notes)
     assert_not_includes report.to_s, "Bishan"
   end
