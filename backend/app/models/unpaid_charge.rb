@@ -17,6 +17,13 @@
 #   HiCoach decided a disagreement for the student, so it isn't owed any more
 #   (Disagreements::GiveBack). "credit": a renewed package's new credit paid it (Packages::PayOwed);
 #   amount_cents is then what the card would have paid. Empty when it was paid by card.
+#
+# Or the package credit a student had used when their bank took the package's payment back (spec,
+# "Chargebacks", Joshua, 21 Dec 2026: "if the student already used the credit then they should pay for
+# it"; Packages::Chargeback). It is the purchase's, with the reason "package_disputed"; amount_cents is
+# what the coach keeps for that credit, so what the student pays is HiCoach's. No card is tried for it:
+# staff mark it paid to HiCoach. A purchase has one owing at a time; credit used after one was paid is
+# owed as one more.
 class UnpaidCharge < ApplicationRecord
   include ForLessonOrClass
 
@@ -24,8 +31,10 @@ class UnpaidCharge < ApplicationRecord
   PAID_TO = %w[hicoach coach].freeze
   NOBODY = "nobody".freeze
   CREDIT = "credit".freeze
+  PACKAGE_DISPUTED = "package_disputed".freeze
 
   belongs_to :payer, class_name: "User"
+  belongs_to :package_purchase, optional: true
   belongs_to :covered_by, class_name: "User", optional: true
   belongs_to :marked_paid_by, class_name: "User", optional: true
 
@@ -35,20 +44,38 @@ class UnpaidCharge < ApplicationRecord
   validates :paid_to, inclusion: { in: [ *PAID_TO, NOBODY, CREDIT ] }, allow_nil: true
 
   scope :owing, -> { where(paid_at: nil) }
+  # What a card can pay, from "Your card": a lesson or a place in a class.
+  scope :for_card, -> { where(package_purchase_id: nil) }
 
   def self.owing_by?(user) = !user.nil? && owing.exists?(payer_id: user.id)
 
   def paid? = paid_at.present?
   def covered? = covered_at.present?
+  def for_package? = package_purchase_id.present?
+
+  # "lesson", "class" or "package", for a sentence.
+  def noun = for_package? ? "package" : super
+
+  # The coach it is about.
+  def coach_profile = for_package? ? package_purchase.coach_profile : occasion.coach_profile
 
   # Why it isn't paid, for the payer: "your card was declined", say.
   def why
     case reason
+    when PACKAGE_DISPUTED then "your bank took back the payment for the package"
     when "needs_approval" then "your bank wanted to approve the payment"
     # Not charged while the account was switched off (SwitchedOff.cover). It doesn't say so: the payer
     # was told by staff, and the card wasn't refused.
     when SwitchedOff::REASON then "it wasn't charged at the time"
     else "your card was declined"
     end
+  end
+
+  private
+
+  def for_one_thing
+    return if [ lesson_id, group_class_place_id, package_purchase_id ].compact.one?
+
+    errors.add(:base, "is for one lesson, one place in a class or one package purchase")
   end
 end
