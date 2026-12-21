@@ -64,7 +64,7 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
 
     assert_equal "deleted_in_v1", where("students", "student-nora_deleted").skip_reason
     assert_equal "login_not_moved", where("students", "student-seeded").skip_reason
-    assert_equal({ "deleted_in_v1" => 1, "login_not_moved" => 1 }, report.tables["students"].skipped)
+    assert_equal({ "deleted_in_v1" => 1, "login_not_moved" => 2 }, report.tables["students"].skipped)
     assert_equal({ "learner_already_in_v2" => 1, "same_login_as_another_student_row" => 1 }, report.tables["students"].joined)
     assert_equal 1, report.tables["students"].notes["under_18_with_own_login"]
   end
@@ -73,8 +73,9 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
     import
 
     # Lisa first booked at 1am on 2 Jul in Singapore; Chloe's weekly lesson (5 Sep) came before her booking (1 Oct).
-    # Alex, switched off, met Daniel through a weekly lesson (test/support/v1/weekly.rb): a past student is still one.
-    assert_equal [ [ "Alex Tan", Date.new(2027, 1, 4) ], [ "Chloe Moh", Date.new(2025, 9, 5) ], [ "Lisa Moh", Date.new(2025, 7, 2) ], [ "Priya Lim", Date.new(2025, 10, 2) ] ],
+    # Alex (switched off) and Tom first booked Daniel in 2027 (test/support/v1/upcoming.rb): their first booking dates them.
+    assert_equal [ [ "Alex Tan", Date.new(2027, 3, 1) ], [ "Chloe Moh", Date.new(2025, 9, 5) ], [ "Lisa Moh", Date.new(2025, 7, 2) ],
+                   [ "Priya Lim", Date.new(2025, 10, 2) ], [ "tom", Date.new(2027, 3, 2) ] ],
                  students_of(:daniel)
     assert_equal [ [ "tom", Date.new(2025, 8, 10) ] ], students_of(:maya)
     assert moved(:daniel).coach_profile.coach_students.all? { _1.payer == _1.learner.user && !_1.invited_by_coach }
@@ -85,7 +86,7 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
 
     assert_not_includes students_of(:daniel).map(&:first), "Ben Ong"
     pairs = report.tables["coach and student pairs"]
-    assert_equal({ "coach_not_moved" => 1, "student_not_moved" => 1 }, pairs.skipped)
+    assert_equal({ "coach_not_moved" => 1, "student_not_moved" => 2 }, pairs.skipped)
     assert_equal({ "same_learner_as_another_pair" => 1 }, pairs.joined)
   end
 
@@ -93,6 +94,6 @@ class Import::V1::StudentsTest < ActiveSupport::TestCase
     import
 
     overview = Coach::StudentsOverview.new(moved(:daniel).coach_profile).call
-    assert_equal "4 students", overview[:count_line]
+    assert_equal "5 students", overview[:count_line]
   end
 end

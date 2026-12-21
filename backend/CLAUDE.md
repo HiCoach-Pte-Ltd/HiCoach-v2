@@ -28,7 +28,9 @@ Read the root `CLAUDE.md` first; its rules apply here too.
 - `app/services/import/v1/` – the one-time import from v1 (`bin/rails v1:import`; plan in
   `docs/superpowers/plans/2026-12-12-v1-import.md`). It reads a copy of v1 over a read-only
   connection, writes with `insert_all` only, and runs under `Import::V1::Quiet`, which stops it if it
-  tries to reach a person or save a record with callbacks. Its tests read a made-up v1
+  tries to reach a person or save a record with callbacks. After a written import, `bin/rails v1:fill_forward`
+  (`Import::V1::FillForward`) has v2's own code book the moved weekly lessons 4 weeks ahead under
+  `Quiet.muted`: records save normally, jobs, emails and live messages are dropped, a web request stops it. Its tests read a made-up v1
   (`test/support/v1/`); no real v1 data ever goes into this repo. On the rehearsal site, and only
   there, the same run replaces every email address and blanks every phone number as its last step
   (`Import::V1::ContactScrub`; `docs/deploy/rehearsal.md`). A new column that could hold an email, a

@@ -273,3 +273,85 @@ CREATE TABLE platform_settings (
   created_at timestamp(6) NOT NULL,
   updated_at timestamp(6) NOT NULL
 );
+
+CREATE TABLE booking_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  booking_id uuid NOT NULL,
+  bookable_type varchar NOT NULL,
+  bookable_id uuid NOT NULL,
+  price decimal(10,2) NOT NULL,
+  credits double precision NOT NULL DEFAULT 0.0,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  metadata jsonb,
+  duration_minutes integer NOT NULL DEFAULT 0
+);
+
+CREATE TABLE cancellation_requests (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  cancellable_type varchar NOT NULL,
+  cancellable_id uuid NOT NULL,
+  coach_id uuid NOT NULL,
+  student_id uuid NOT NULL,
+  status varchar NOT NULL DEFAULT 'pending',
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+
+CREATE TABLE cancellation_reasons (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name varchar NOT NULL,
+  description text,
+  active boolean NOT NULL DEFAULT true,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL,
+  due_to_weather boolean DEFAULT false,
+  reason_type varchar DEFAULT ''
+);
+
+CREATE TABLE demerits (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  reason varchar NOT NULL,
+  points integer NOT NULL DEFAULT 0,
+  owner_type varchar NOT NULL,
+  owner_id uuid NOT NULL,
+  resourceable_type varchar NOT NULL,
+  resourceable_id uuid NOT NULL,
+  created_at timestamp(6) NOT NULL,
+  updated_at timestamp(6) NOT NULL
+);
+
+CREATE TABLE conversations (
+  id uuid PRIMARY KEY,
+  name varchar,
+  creator_id uuid NOT NULL,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL
+);
+
+CREATE TABLE participants (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  conversation_id uuid NOT NULL,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL,
+  deleted boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE messages (
+  id uuid PRIMARY KEY,
+  conversation_id uuid NOT NULL,
+  sender_id uuid NOT NULL,
+  content text,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL
+);
+
+CREATE TABLE message_reads (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  message_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  seen_at timestamp,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL
+);

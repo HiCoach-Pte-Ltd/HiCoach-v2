@@ -24,10 +24,10 @@ module V1Database
   # A week v1 booked: the booking, and the item that ties it to its weekly lesson.
   weeks = []
   items = []
-  week = lambda do |name, weekly_name, starts_at, status|
+  week = lambda do |name, weekly_name, starts_at, status, **more|
     weekly_row = ROWS["recurring_lessons"].find { _1[:id] == id("weekly-#{weekly_name}") }
     weeks << { id: id("booking-#{name}"), coach_id: weekly_row[:coach_id], student_id: weekly_row[:student_id], status: status, sub_total: 80,
-               weekly_repeat: true, start_at: starts_at, created_at: starts_at - 2.days, updated_at: starts_at - 2.days }
+               weekly_repeat: true, start_at: starts_at, created_at: starts_at - 2.days, updated_at: starts_at - 2.days }.merge(more)
     items << { id: id("item-#{name}"), status: "paid", booking_id: id("booking-#{name}"), recurring_lesson_id: weekly_row[:id],
                created_at: starts_at - 2.days, updated_at: starts_at - 2.days }
   end
@@ -38,7 +38,7 @@ module V1Database
     # Moved, waiting for the coach: 6:30pm on Thursdays, its first lesson not answered yet.
     weekly.call(:chloe_waiting, :daniel, :chloe_one, Time.utc(2027, 3, 4, 10, 30), [ slot.("10:30", "11:30") ], Time.utc(2027, 3, 11, 10, 30)),
     # Moved, though no week was booked since October (Joshua, 18 Dec 2026).
-    weekly.call(:daniel_priya, :daniel, :priya, Time.utc(2026, 10, 3, 1), [ slot.("01:00", "02:00") ], Time.utc(2027, 3, 6, 1)),
+    weekly.call(:daniel_priya, :daniel, :priya, Time.utc(2026, 10, 3, 1), [ slot.("01:00", "02:00") ], Time.utc(2027, 3, 13, 1)),
     # Set aside for a person to check.
     weekly.call(:stopped, :daniel, :lisa, Time.utc(2026, 11, 2, 2), [ slot.("02:00", "03:00") ], Time.utc(2027, 2, 1, 2)),
     # 7am to 8am in Singapore is 23:00 to "00:00" in UTC.
@@ -58,8 +58,8 @@ module V1Database
 
   week.call(:daniel_lisa_first, :daniel_lisa, Time.utc(2027, 1, 5, 2), "completed")
   # 15 minutes late, for the coach's travel time: still the usual week.
-  week.call(:daniel_lisa_now, :daniel_lisa, Time.utc(2027, 3, 2, 2, 15), "upcoming")
-  week.call(:chloe_waiting_first, :chloe_waiting, Time.utc(2027, 3, 4, 10, 30), "waiting_for_confirmation")
+  week.call(:daniel_lisa_now, :daniel_lisa, Time.utc(2027, 3, 2, 2, 15), "upcoming", sub_total: 140)
+  week.call(:chloe_waiting_first, :chloe_waiting, Time.utc(2027, 3, 4, 10, 30), "waiting_for_confirmation", sub_total: 0, payment_type: "credit")
   week.call(:daniel_priya_first, :daniel_priya, Time.utc(2026, 10, 3, 1), "completed")
   week.call(:declined_first, :declined, Time.utc(2027, 2, 26, 2), "cancelled")
   # Usually Tuesday 2pm in Singapore; its latest week was on a Wednesday.

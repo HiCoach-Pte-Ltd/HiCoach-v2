@@ -23,4 +23,15 @@ namespace :v1 do
          Import::V1::ContactScrub::Refused => error
     abort error.message
   end
+
+  # After a written import: v2 books each moved weekly lesson 4 weeks ahead, reserving credit as it
+  # does for every weekly lesson, and tells nobody (Import::V1::FillForward). Prints counts only.
+  #   bin/rails v1:fill_forward            a dry run: counts, nothing written
+  #   WRITE=1 bin/rails v1:fill_forward    writes to v2
+  desc "Book v1's moved weekly lessons 4 weeks ahead: a dry run unless WRITE=1"
+  task fill_forward: :environment do
+    puts Import::V1::FillForward.call(write: ENV["WRITE"] == "1")
+  rescue Import::V1::FillForward::NothingImported, Import::V1::Quiet::Reached => error
+    abort error.message
+  end
 end

@@ -58,6 +58,14 @@ One light theme. Reference tokens, never hex. The full list, with usage notes, i
 | grey2 | #8A978F | Placeholder / disabled text only |
 | gold | #C6A86A | Premium cues only |
 | goldSoft | #E7D9BB | Premium tint backgrounds |
+| goldDeep | #9C7E42 | Edge of the gold crown only (3.64:1 on Paper) |
+| silver | #C9CFD3 | Fill of the silver crown only |
+| silverDeep | #808A90 | Edge of the silver crown only (3.35:1 on Paper) |
+| bronze | #C88A55 | Fill of the bronze crown only |
+| bronzeDeep | #8E5A32 | Edge of the bronze crown only (5.45:1 on Paper) |
+| bronzeSoft | #E9C9A6 | The bronze crown's pearl only |
+| iron | #7A858B | Fill of the iron circlet only (3.59:1 on Paper) |
+| ironDeep | #4E585D | Edge of the iron circlet only (6.93:1 on Paper) |
 | greyOnDark | #A9B6AF | Secondary text on Ink and Ink 2 (needs sign-off) |
 | danger | #B5443F | Error state (proposed) |
 

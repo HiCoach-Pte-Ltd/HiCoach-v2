@@ -398,9 +398,9 @@ Two more locks:
 - **Google sign-in at the door.** The site is deployed with `--no-allow-unauthenticated`. The Google account that runs set-up is given the right to open it. The project's owners have it too.
 
 What the import's own lock needs: nothing. `Import::V1::Quiet` is switched on by the import itself for
-its whole run (`backend/app/services/import/v1/run.rb:32`, `quiet.rb:18`). While it is on, queueing a
+its whole run (`backend/app/services/import/v1/run.rb:37`, `quiet.rb:23`). While it is on, queueing a
 job, sending an email, any web request and any live message stop the run
-(`backend/config/initializers/v1_import_quiet.rb`, lines 11 to 48). The import opens the v1 copy
+(`backend/config/initializers/v1_import_quiet.rb`, lines 12 to 58). The import opens the v1 copy
 read-only and checks that before every read (`backend/app/services/import/v1/source.rb:14` and `27`). On
 top of that, the login it will use, `v1_reader`, has no right in the database itself to change a row.
 

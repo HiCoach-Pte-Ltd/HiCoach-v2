@@ -11,13 +11,16 @@ class Import::V1::CreditTest < ActiveSupport::TestCase
 
   def batch(payer) = CreditBatch.find_by!(payer: moved(payer), coach_profile: moved(:daniel).coach_profile)
 
+  # A batch also holds what its upcoming credit lessons reserve (piece 7).
+  def left(payer) = batch(payer).minutes - CreditUse.where(credit_batch: batch(payer), status: "reserved").sum(:minutes)
+
   test "each student's credit left in v2 equals v1's, to the minute" do
     import
 
     # 5.5 hours and 0.33 hours (19.8 minutes, so 20) for Lisa; 2 and 1 hours on Chloe's two student rows.
-    assert_equal 350, batch(:lisa).minutes
-    assert_equal 180, batch(:chloe).minutes
-    assert_equal [ 350, 180 ].sum, CreditBatch.where(source: "moved").sum(:minutes)
+    assert_equal 350, left(:lisa)
+    assert_equal 180, left(:chloe)
+    assert_equal 0, left(:tom)
   end
 
   test "moved credit is Tennis, from the old app, with no purchase behind it, so v2 never pays the coach for it again" do
@@ -47,7 +50,7 @@ class Import::V1::CreditTest < ActiveSupport::TestCase
     assert_equal "no_expiry_date", where("wallets", "wallet-daniel_priya_no_expiry").skip_reason
     assert_not CreditBatch.exists?(payer: users(:priya))
     wallets = report.tables["wallets"]
-    assert_equal({ "coach_not_moved" => 1, "expired_in_v1" => 1, "no_credit_left" => 1, "no_expiry_date" => 1, "student_not_moved" => 1 },
+    assert_equal({ "coach_not_moved" => 1, "expired_in_v1" => 1, "no_credit_left" => 2, "no_expiry_date" => 1, "student_not_moved" => 1 },
                  wallets.skipped)
     assert_equal({ "added_to_the_same_pair" => 2 }, wallets.joined)
     assert_equal({ "minutes_rounded" => 1 }, wallets.notes)
