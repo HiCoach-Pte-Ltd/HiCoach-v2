@@ -8,6 +8,7 @@ import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/hicoach_logo.dart';
+import '../../core/widgets/sign_out_button.dart';
 
 /// "Your name": asked once of a login moved from the old app without a name
 /// (v1 findings, 9.14), right after signing in and before the WhatsApp number.
@@ -118,12 +119,7 @@ class _YourNameScreenState extends ConsumerState<YourNameScreen> {
           child: const Text('Continue'),
         ),
         const SizedBox(height: HiCoachShape.space12),
-        OutlinedButton(
-          onPressed: _sending
-              ? null
-              : () => ref.read(sessionControllerProvider.notifier).signOut(),
-          child: const Text('Sign out'),
-        ),
+        SignOutButton(enabled: !_sending),
         const SizedBox(height: HiCoachShape.space16),
       ],
     );

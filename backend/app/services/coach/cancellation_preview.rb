@@ -28,8 +28,10 @@ module Coach
     private
 
     def outcome(cancellations)
-      coach_connected = @coach.user.calendar_connections.exists?
-      student_connected = @lesson.payer&.calendar_connections&.exists? || false
+      # Only a confirmed lesson is in anyone's calendar: a link taken back leaves none.
+      booked = !Lessons::CancelByCoach.withdraw?(@lesson)
+      coach_connected = booked && @coach.user.calendar_connections.exists?
+      student_connected = booked && (@lesson.payer&.calendar_connections&.exists? || false)
       calendars = { coach_connected: coach_connected, student_connected: student_connected,
                     google: CalendarConnection.all_google?([ @coach.user, @lesson.payer ]) }
       if @scope == "all_later"

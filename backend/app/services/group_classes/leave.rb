@@ -104,12 +104,14 @@ module GroupClasses
     end
 
     # given: the place or the membership given up, which names the learner and who pays.
+    # for_everyone: the student who started the class gave up their place, so there is no class.
     # last_day: until when someone with a paid month who cancelled the entire series keeps their place.
     def tell_coach(given, late_cents, last_day: nil)
       Notify.record(user: @coach.user, kind: "class_left",
                     data: { group_class_id: @class.id, title: @class.shown_title, starts_at: @class.starts_at.in_time_zone.iso8601,
                             learner_name: given.learner.name, payer_name: given.payer.name, every_week: @scope == "every_week",
                             joined: @class.joined, capacity: @class.capacity,
+                            for_everyone: (true if given.learner_id == @class.started_by_id),
                             late_charge_cents: (late_cents if late_cents.positive?), last_day: last_day&.iso8601 })
     end
 

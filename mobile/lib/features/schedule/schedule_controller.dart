@@ -225,7 +225,8 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     }
     final parts = <String>[
       switch (request.kind) {
-        CoachRequestKind.booking => 'Lesson confirmed.',
+        CoachRequestKind.booking =>
+          request.classLines.isEmpty ? 'Lesson confirmed.' : 'Class confirmed.',
         CoachRequestKind.reschedule => 'Lesson moved.',
         CoachRequestKind.report ||
         CoachRequestKind.disagreement ||

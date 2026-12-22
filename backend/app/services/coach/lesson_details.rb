@@ -110,8 +110,9 @@ module Coach
       # A lesson left from a series that has ended (or never started) shows no series.
       return unless series&.status == "active"
 
+      pattern = RescheduleLines.pattern_start(@lesson)
       { id: series.id,
-        weekday: series.weekday, start_time: format("%02d:%02d", *series.start_minute.divmod(60)),
+        weekday: pattern.to_date.cwday, start_time: pattern.strftime("%H:%M"),
         repeats_line: LessonDetailLines.repeats(@lesson, series),
         until_choices: until_choices(series),
         skip_choices: skip_choices(series) }

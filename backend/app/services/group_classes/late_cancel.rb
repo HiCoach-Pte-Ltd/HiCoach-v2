@@ -33,7 +33,8 @@ module GroupClasses
     def self.give_up(place, now:, free: false)
       cents = cost_cents(place, now: now) unless free
       place.update!(status: "cancelled", cancelled_at: now, late_charge_cents: cents)
-      tell(place, "class_late_charge", amount_cents: cents) if cents
+      # The student who started the class takes it with them, so nobody else can take the place.
+      tell(place, "class_late_charge", amount_cents: cents, for_everyone: (true if place.starter?)) if cents
     end
 
     # Someone has joined: when the class would now be over its capacity with those who cancelled

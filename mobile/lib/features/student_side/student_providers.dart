@@ -606,6 +606,20 @@ class ChildrenController extends AsyncNotifier<ChildrenScreen> {
   Future<void> addParent(String id) =>
       _change((api) => api.post('$_children/$id/parent_link'));
 
+  /// Reads the screen and the Account tab's line again after a refusal about
+  /// a child: the other parent may have changed something meanwhile. True
+  /// when the child is known to be off the list.
+  Future<bool> goneAfterReading(String id) async {
+    ref
+      ..invalidateSelf()
+      ..invalidate(studentAccountProvider);
+    try {
+      return !(await future).children.any((child) => child.id == id);
+    } on Object {
+      return false;
+    }
+  }
+
   Future<String> _change(
     Future<Map<String, dynamic>> Function(ApiClient api) send,
   ) async {

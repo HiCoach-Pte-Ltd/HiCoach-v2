@@ -160,6 +160,12 @@
     // There is nothing to listen to until the chat has its first message.
     var started = <%= @chat.conversation.present? %>;
 
+    // A form on the page was sent: the page is on its way to the answer. A block sends this page its own live
+    // signal, and reloading for it on the way would open the chat at its oldest message.
+    var leaving = false;
+    document.addEventListener("submit", function () { leaving = true; });
+    window.addEventListener("pageshow", function () { leaving = false; });
+
     // Says the coach's and HiCoach's messages after the last one that was here.
     function say(last) {
       var messages = Array.prototype.slice.call(box.querySelectorAll(".web-msg"));
@@ -172,6 +178,7 @@
 
     // Asks for the messages again and swaps them in; what is being typed stays.
     function refresh() {
+      if (leaving) return;
       if (document.hidden || busy) { again = true; return; }
       busy = true; again = false;
       fetch(path + "/messages", { credentials: "same-origin", headers: { "Accept": "text/html" } })
@@ -182,6 +189,7 @@
           return r.text();
         })
         .then(function (html) {
+          if (leaving) return;
           var holder = document.createElement("div");
           holder.innerHTML = html;
           var fresh = holder.firstElementChild;
