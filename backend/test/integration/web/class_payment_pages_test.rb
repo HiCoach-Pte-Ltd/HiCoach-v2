@@ -48,6 +48,15 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         follow_redirect!
         assert_includes shown, "Your place is booked"
         assert_equal [ 6000 ], fake.held.map(&:last)
+        assert_select ".web-chip", "Booked"
+      end
+      travel_to(t("2026-12-16 09:00")) do
+        ClassPaymentsJob.perform_now
+        sign_in_lisa
+        get path
+        assert_includes shown, "This class has ended"
+        assert_includes shown, "S$60 charged to your card."
+        assert_select ".web-chip", text: "Booked", count: 0
       end
     end
   end
