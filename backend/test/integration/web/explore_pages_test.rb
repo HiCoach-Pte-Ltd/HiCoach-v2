@@ -206,8 +206,8 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     get "/explore?sport=tennis&tags=kid_friendly&tags=court_provided&area=tampines"
     assert_response :ok
     assert_empty cards
-    assert_select ".web-explore-none p", "No coaches match. Try fewer tags or another area."
-    assert_select ".web-explore-none a.web-button[href=?]", "/explore?sport=tennis&area=tampines", "Clear the tags"
+    assert_select ".web-explore-none p", "No coaches match. Try fewer tags."
+    assert_select ".web-explore-none a.web-button[href=?]", "/explore?sport=tennis&area=tampines#explore-coaches", "Clear the tags"
 
     get css_select(".web-explore-none a").sole["href"]
     assert_equal [ "Ada Low" ], names
@@ -247,6 +247,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_response :ok
     section = css_select("section.web-explore-classes").sole
     assert_select section, "h2", "Group classes"
+    assert_select "a[href='#explore-classes']", "See group classes"
     row = css_select(section, "a.web-book-class").sole
     assert_equal "/g/#{tennis.shared_code}", row["href"]
     assert_equal [ "Wed 16 Dec, 8:00 am · 1 h", "Beginners' clinic", "With Ada Low", "Kallang Tennis Centre", "2 of 2 places left",
@@ -255,6 +256,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
 
     get "/explore?sport=pickleball"
     assert_select "section.web-explore-classes .web-empty-text", "No group classes to join yet."
+    assert_select "a[href='#explore-classes']", 0
 
     make_coach("Coach 21")
     20.times { make_coach("Coach #{format('%02d', _1)}") }

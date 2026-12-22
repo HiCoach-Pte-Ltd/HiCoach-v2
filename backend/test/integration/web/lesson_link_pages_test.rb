@@ -49,6 +49,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_includes response.body, "This link isn"
     assert_includes response.body, %(<a class="web-button" href="/home">Go to your lessons</a>)
+    assert_select "a.web-button-secondary[href='/explore']", "Find a coach"
   end
 
   test "Lisa signs in with her password and confirms" do

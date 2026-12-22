@@ -31,6 +31,8 @@ module V1Database
   add "schedules", [
     schedule.call(:daniel, :daniel, buffer_time_minutes: 15, weekdays: "{monday,tuesday,friday,saturday}"),
     schedule.call(:maya, :maya, same_time_everyday: true, buffer_time_minutes: nil),
+    # 7 minutes is not one of v2's choices of travel time.
+    schedule.call(:priya, :priya, buffer_time_minutes: 7),
     # Ben has two: which one v1 used can't be told.
     schedule.call(:ben_one, :ben), schedule.call(:ben_two, :ben),
     schedule.call(:nora, :nora_one)
