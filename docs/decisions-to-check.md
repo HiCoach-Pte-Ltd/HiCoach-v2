@@ -487,6 +487,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S18. "Pick another time"** (your rule of 6 Dec 2026, 22 Dec). When a coach declines a request, or doesn't answer in
   time, the lesson's page has this button. It opens the coach's booking page with "Suggested" at the top: up to 3
   free times that day, then up to 6 other days at the same time. A coach who takes no bookings has no button.
+- **S21. The drive to group classes** (22 Dec 2026). "Work out my travel" now counts group classes too, since classes
+  are paid for in the app. A class is in the totals and under its place, not under any one student's name.
+- **S22. The coach's class screen** (22 Dec 2026). It shows the rain forecast, and under each name on the waiting list
+  "Joins automatically" or "Asked to be told".
 
 ## Design findings waiting for your pick
 

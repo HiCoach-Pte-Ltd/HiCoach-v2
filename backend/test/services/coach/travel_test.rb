@@ -63,13 +63,28 @@ module Coach
       assert_equal [ [ @home, @kallang ], [ @kallang, @east ], [ @home, @east ] ].map { |pair| pair.map(&:google_place_id) }.sort, @asked.sort
     end
 
-    test "a group class is a stop on the way, but the trip to it isn't counted" do
+    test "a group class counts in the totals and under its place, and in no student's row" do
       group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-07 09:00"), ends_at: t("2026-12-07 10:30"),
                                        location_name: "Kallang", place: @kallang, capacity: 4, rates: (1..4).to_h { [ _1.to_s, 5000 ] })
       GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))
+      GroupClassPlace.create!(group_class: group_class, learner: learners(:priya), payer: users(:priya))
       lesson("2026-12-07 11:00", @east)
-      assert_equal "to 1 lesson this month", travel[:distance][:to]
-      assert_equal [ [ @kallang, @east ].map(&:google_place_id) ], @asked
+      page = travel(distances: { [ @home, @kallang ] => 18_000, [ @kallang, @east ] => 6_000 })
+      assert_equal [ "24 km", "to 1 lesson and 1 group class this month" ], page[:distance].values_at(:line, :to)
+      assert_equal [ [ "Marcus Tan", "6 km" ] ], page[:distance][:rows].map { _1.values_at(:name, :line) }
+      # Two places at S$75 for 1.5 hours pay S$71.30 each, so S$142.60, with 30 minutes of travel.
+      assert_equal [ [ "Kallang", 7130, "1 h 30 min taught, 30 min travel" ], [ "East", 6524, "1 h taught, 10 min travel" ] ],
+                   page[:hourly][:places].map { _1.values_at(:name, :cents, :note) }
+      assert_equal [ "Marcus Tan" ], page[:hourly][:students].pluck(:name)
+      assert_equal "S$87", page[:hourly][:teaching]
+
+      group_class.update_columns(weather_stopped_at: t("2026-12-07 09:45"), weather_played_minutes: 45)
+      page = travel(distances: { [ @home, @kallang ] => 18_000, [ @kallang, @east ] => 6_000 })
+      assert_equal "45 min taught, 30 min travel", page[:hourly][:places].find { _1[:name] == "Kallang" }[:note]
+
+      group_class.update_columns(place_id: nil)
+      assert_equal "1 lesson and 1 group class left out: the place was typed, not picked from the list.", travel[:note],
+                   "the lesson straight after it has no known start either"
     end
 
     test "the time weather stopped isn't taught, and isn't earned twice" do
