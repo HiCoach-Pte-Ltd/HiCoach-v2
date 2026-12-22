@@ -13,7 +13,8 @@ module Api
           render json: unread_total
         end
 
-        # GET /api/v1/coach/conversations/people?query=lisa: who the coach can start a chat with.
+        # GET /api/v1/coach/conversations/people: who the coach can start a chat with. POST {query} for the ones
+        # a typed name finds; older apps send ?query=lisa.
         def people
           render json: ::Coach::ChatPeople.new(coach_profile, query: params[:query]).call
         end
