@@ -498,7 +498,7 @@ Nothing is waiting here now.
 - **Q3. Encryption.** Apple asks for each build. If HiCoach uses only standard encryption, as you answered for the old
   app, that answer can go in the app once and Apple stops asking.
 
-## Two questions about who is told what
+## Four questions the spec leaves open
 
 - **Q4. A coach cancels, and the student only uses the website.** The spec emails only what the student must act on, so a
   cancelled lesson or group class shows as a notice on their pages and, for people with the app, on their phone. Someone
@@ -508,6 +508,15 @@ Nothing is waiting here now.
 - **Q5. A coach's "expected" earnings and a small group class.** A class with fewer students than its minimum isn't
   counted, even after the time when it could still be cancelled for that has passed, so the figure is a little low.
   Shall it count from then? Yes: the figure rises to what the coach will get. No: it stays cautious.
+
+- **Q6. Receipts by email.** On 6 Dec you listed receipts among the emails HiCoach sends. Your list of 9 Dec, of what is
+  emailed, has none, and none is built. The student sees what was paid on the lesson's page and in their history. Shall
+  each payment also send a receipt by email? Yes: it is built, and you approve the words. No: it stays as it is.
+- **Q7. A late cancellation whose card is declined.** On 7 Dec you said to try until the end of that day and then drop the
+  charge. On 9 Dec you said that an unpaid lesson stops the student from booking until it is paid. HiCoach follows the
+  later one: the late cancellation is owed. Is that right? Yes: nothing changes. No: the charge is dropped at the end
+  of the day and the coach gets nothing for it. It can only happen with a coach whose free cancellation is longer
+  than 6 days, or with a moved lesson in the first day (M117).
 
 ## Choices on screens: no reply needed unless you want a change
 
@@ -811,6 +820,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   bank wants approved. The app's booking screen also says how fast the coach replies (#756), as you decided.
 - **S116. The parent who pays is told when the other parent gives up a class place.** Being built. You decided it for
   lessons; classes had been left out.
+- **S117. Why a lesson was cancelled, and the smallest card payment** (#745, #750). A cancelled lesson's page now gives the
+  reason: the coach's holiday, a skipped week, a payment that couldn't be held. Where a card pays S$1.04 for a part
+  that costs less, the screens say so before booking. The amount itself has not changed.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
