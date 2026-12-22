@@ -11,9 +11,10 @@ module Import
     # Whether v1 was paid for it (Joshua, 21 Dec 2026: "yes"; lessons.paid_in_old_app, said by
     # Copy.old_app_paid and never used to charge or pay anyone). The reading is Claude's choice, 21 Dec 2026:
     #   - paid: v1 holds a charge that went through for it (payment_transactions, "captured" and
-    #     "succeeded"), or it was booked with package credit (payment_type other than "card")
+    #     "succeeded"), or it was booked with package credit (payment_type other than "card"); a cancelled one
+    #     booked with credit only when the student cancelled late, as v1 gave the credit back for the others
     #   - not paid: a finished lesson with neither
-    #   - nothing said: a cancelled lesson that was not charged, and any lesson v1 refunded or still owed
+    #   - nothing said: a cancelled lesson that cost nothing, and any lesson v1 refunded or still owed
     #     a refund on (is_refund, wait_refund): the v1 copy is the record for those
     #
     # A week of a moved weekly lesson joins its series, with the usual start v2 works out, so a cancelled
@@ -27,7 +28,9 @@ module Import
     #   - weather: under who cancelled, with "weather" in the note, so no credit is given twice (9.6)
     #   - otherwise by who cancelled, the coach or the student; one cancelled by neither (HiCoach staff) goes
     #     under "coach" with a note, not late
-    #   - late (inside_window) when it came inside v1's window before the start
+    #   - late (inside_window) when it came inside v1's window before the start and, for the student's own,
+    #     v1 was paid for it: v2 reads a student's late cancellation as charged, tells the student so and lets
+    #     the coach give the lesson back as credit
     #
     # Left out, with the reason code the report counts:
     #   unpaid_checkout                      status "booked": never paid for, never a lesson
@@ -129,10 +132,15 @@ module Import
 
       def paid(row)
         if truthy?(row["refunded"]) || truthy?(row["wait_refund"]) then nil
-        elsif truthy?(row["charged"]) || truthy?(row["by_credit"]) then true
-        elsif row["status"] == "completed" then false
+        elsif truthy?(row["charged"]) then true
+        elsif row["status"] == "completed" then truthy?(row["by_credit"])
+        elsif truthy?(row["by_credit"]) && by_student?(row) && late?(row) && !truthy?(row["weather"]) && !truthy?(row["card_failed"]) then true
         end
       end
+
+      def cancelled_at(row) = row["cancelled_at"] || row["updated_at"]
+      def late?(row) = cancelled_at(row) > row["start_at"] - @window.hours
+      def by_student?(row) = row["cancelled_user_id"].present? && row["cancelled_user_id"] == row["student_user"]
 
       # Ties a week to its moved series, as piece 7 does, leaving alone the weeks that step already placed. A
       # series still waiting for the coach has no past week: tied to its first date to come, an old cancelled
@@ -161,20 +169,18 @@ module Import
       end
 
       def cancellation(row, lesson)
-        cancelled_at = row["cancelled_at"] || row["updated_at"]
         by_coach = row["cancelled_user_id"].present? && row["cancelled_user_id"] == row["coach_user"]
-        by_student = row["cancelled_user_id"].present? && row["cancelled_user_id"] == row["student_user"]
-        late = cancelled_at > lesson[:starts_at] - @window.hours
+        late = late?(row) && (by_coach || lesson[:paid_in_old_app] == true)
         reason, inside_window, note =
           if truthy?(row["card_failed"]) then [ "student", false, "The card failed in the old app." ]
-          elsif truthy?(row["weather"]) then [ by_student ? "student" : "coach", late, "Weather (cancelled in the old app)." ]
+          elsif truthy?(row["weather"]) then [ by_student?(row) ? "student" : "coach", late, "Weather (cancelled in the old app)." ]
           elsif by_coach && row["cancellation_reason_id"].nil? then [ "no_answer_from_coach", false, nil ]
           elsif by_coach then [ "coach", late, nil ]
-          elsif by_student then [ "student", late, nil ]
+          elsif by_student?(row) then [ "student", late, nil ]
           else [ "coach", false, "Cancelled by HiCoach in the old app." ]
           end
         @notes["cancelled_#{reason}"] += 1
-        { lesson_id: lesson[:id], cancelled_by_id: @users[row["cancelled_user_id"]], reason:, inside_window:, note:, cancelled_at:, created_at: @now, updated_at: @now }
+        { lesson_id: lesson[:id], cancelled_by_id: @users[row["cancelled_user_id"]], reason:, inside_window:, note:, cancelled_at: cancelled_at(row), created_at: @now, updated_at: @now }
       end
 
       def event(lesson_id, kind, at, user_id, **data)

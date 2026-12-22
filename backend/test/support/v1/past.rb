@@ -49,6 +49,10 @@ module V1Database
   # Lisa cancelled 3 hours before (late, v1's window being 12 hours); Daniel cancelled 5 days before.
   booking.call(:lisa_cancelled_late, :daniel, :lisa, Time.utc(2027, 2, 12, 3), "cancelled", **cancelled.(:lisa, Time.utc(2027, 2, 12, 0)))
   booking.call(:coach_cancelled_early, :daniel, :lisa, Time.utc(2027, 2, 15, 3), "cancelled", **cancelled.(:daniel, Time.utc(2027, 2, 10, 3)))
+  # Lisa's other late ones: v1 took no money, or kept the credit; and one with credit cancelled in time.
+  booking.call(:late_not_charged, :daniel, :lisa, Time.utc(2027, 2, 13, 3), "cancelled", **cancelled.(:lisa, Time.utc(2027, 2, 13, 0)))
+  booking.call(:late_by_credit, :daniel, :lisa, Time.utc(2027, 2, 14, 3), "cancelled", payment_type: "credit", **cancelled.(:lisa, Time.utc(2027, 2, 14, 0)))
+  booking.call(:early_by_credit, :daniel, :lisa, Time.utc(2027, 2, 14, 5), "cancelled", payment_type: "credit", **cancelled.(:lisa, Time.utc(2027, 2, 12, 0)))
   # Daniel cancelled 7 hours before: late, and v1 gave him a demerit (twice, by a fault).
   booking.call(:coach_cancelled_late, :daniel, :lisa, Time.utc(2027, 2, 25, 3), "cancelled", **cancelled.(:daniel, Time.utc(2027, 2, 24, 20)))
   # A request Daniel never answered: v1's job cancels it in his name, with no reason.

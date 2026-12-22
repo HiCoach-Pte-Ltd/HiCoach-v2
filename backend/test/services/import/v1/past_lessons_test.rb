@@ -68,6 +68,17 @@ class Import::V1::PastLessonsTest < ActiveSupport::TestCase
     assert_equal %w[made cancelled], LessonEvent.where(lesson: lesson(:lisa_cancelled_late)).in_order.pluck(:kind)
   end
 
+  test "a student's late cancellation reads as charged, and can be given back, only where v1 was paid for it" do
+    import
+
+    { lisa_cancelled_late: [ true, true ], late_by_credit: [ true, true ], late_not_charged: [ false, nil ], early_by_credit: [ false, nil ],
+      rained_off: [ false, nil ] }.each do |name, (late, paid)|
+      assert_equal [ late, paid ], [ cancellation(name).inside_window, lesson(name).paid_in_old_app ], name
+      assert_equal late, cancellation(name).waivable?(now: NOW - 7.days), name
+    end
+    assert cancellation(:coach_cancelled_late).inside_window
+  end
+
   test "a request the coach never answered is one that was never booked, and stays out of History" do
     import
 
