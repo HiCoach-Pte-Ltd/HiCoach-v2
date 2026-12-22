@@ -103,7 +103,10 @@ class BookingScreen {
           : PromoRow.fromJson(jsonMap(j, 'promo')),
       moneyLine = jsonString(j, 'money_line'),
       cardLine = j['card_line'] as String?,
-      button = jsonString(j, 'button');
+      button = jsonString(j, 'button'),
+      sendingLabel = j.containsKey('sending_label')
+          ? jsonString(j, 'sending_label')
+          : jsonString(j, 'button');
 
   final String coachName;
   final String? coachPhotoUrl;
@@ -275,8 +278,9 @@ class BookingScreen {
   /// card, or while payments are off.
   final String? cardLine;
 
-  /// "Book now".
+  /// "Book now", and "Sending your booking" while it is on its way.
   final String button;
+  final String sendingLabel;
 }
 
 /// The rating under the coach's name, and the newest 5 reviews after the

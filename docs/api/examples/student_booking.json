@@ -128,5 +128,6 @@
   },
   "money_line": "Free to cancel until 24 hours before.",
   "card_line": null,
-  "button": "Book now"
+  "button": "Book now",
+  "sending_label": "Sending your booking"
 }
