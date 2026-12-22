@@ -39,7 +39,7 @@ class WebApplePayTest < ActionDispatch::IntegrationTest
   test "switched on, the card form offers Apple Pay first, for cards from Singapore, with nothing taken yet" do
     body = with_apple_pay { card_page }
     assert_includes body, 'methods: ["applepay", "card"], applePayRequestOptions: {"countryCode":"SG","supportedCountries":["SG"],' \
-                          '"totalPriceLabel":"HiCoach","totalPriceType":"pending"},'
+                          '"totalPriceLabel":"HiCoach","totalPriceType":"pending","buttonType":"pay"},'
   end
 
   test "Apple Pay stays off while payments are off" do
