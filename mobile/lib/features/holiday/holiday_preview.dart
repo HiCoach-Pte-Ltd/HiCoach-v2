@@ -73,6 +73,12 @@ class HolidayClass {
       : const [];
 }
 
+/// "2 lessons and 1 class", "2 classes"; empty when there are none.
+String lessonsAndClasses(int lessons, int classes) => [
+  if (lessons > 0) lessons == 1 ? '1 lesson' : '$lessons lessons',
+  if (classes > 0) classes == 1 ? '1 class' : '$classes classes',
+].join(' and ');
+
 /// The waiting requests the holiday would decline. [line] is null when none.
 class HolidayRequests {
   const HolidayRequests({required this.count, required this.line});

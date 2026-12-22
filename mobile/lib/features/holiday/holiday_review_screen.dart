@@ -138,13 +138,8 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final n = _cancelled(preview);
-    final classes = preview.classes.length;
-    // "2 lessons and 1 class"; empty when the holiday cancels nothing.
-    final what = [
-      if (n > 0) n == 1 ? '1 lesson' : '$n lessons',
-      if (classes > 0) classes == 1 ? '1 class' : '$classes classes',
-    ].join(' and ');
+    // Empty when the holiday cancels nothing.
+    final what = lessonsAndClasses(_cancelled(preview), preview.classes.length);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
@@ -275,12 +270,12 @@ class _Review extends StatelessWidget {
                 ],
               ),
             ),
-          if (preview.lessons.isEmpty)
+          if (preview.lessons.isEmpty && preview.classes.isEmpty)
             const HcEmptyStateCard(
               title: 'No lessons fall in these dates.',
               text: '',
-            )
-          else
+            ),
+          if (preview.lessons.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: HiCoachShape.space8,
@@ -290,7 +285,13 @@ class _Review extends StatelessWidget {
                       ? 'Lessons to cancel · $n'
                       : 'Weeks skipped · ${preview.lessons.length}',
                 ),
-                for (final row in preview.lessons) ...[_Row(row: row)],
+                for (final row in preview.lessons)
+                  _Row(
+                    startsAt: row.card.startsAt,
+                    within24Hours: row.within24Hours,
+                    card: HcLessonCard(lesson: row.card),
+                    outcome: row.outcome,
+                  ),
               ],
             ),
           if (preview.classes.isNotEmpty)
@@ -299,16 +300,13 @@ class _Review extends StatelessWidget {
               spacing: HiCoachShape.space8,
               children: [
                 HcSectionLabel('Classes to cancel · ${preview.classes.length}'),
-                for (final row in preview.classes) ...[
-                  HcClassCard(groupClass: row.card),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: HiCoachShape.space4,
-                    ),
-                    child: _OutcomeLine(row.outcome),
+                for (final row in preview.classes)
+                  _Row(
+                    startsAt: row.card.startsAt,
+                    within24Hours: row.within24Hours,
+                    card: HcClassCard(groupClass: row.card),
+                    outcome: [row.outcome],
                   ),
-                  const SizedBox(height: HiCoachShape.space4),
-                ],
               ],
             ),
           if (preview.students.isNotEmpty)
@@ -340,12 +338,20 @@ class _Review extends StatelessWidget {
   }
 }
 
-/// One lesson (or skipped series week) and what it does for its payer. Not
-/// tappable: the coach is deciding, not opening lessons.
+/// One lesson (or skipped series week) and what it does for its payer, or one
+/// class. Not tappable: the coach is deciding, not opening lessons.
 class _Row extends StatelessWidget {
-  const _Row({required this.row});
+  const _Row({
+    required this.startsAt,
+    required this.within24Hours,
+    required this.card,
+    required this.outcome,
+  });
 
-  final HolidayLesson row;
+  final DateTime startsAt;
+  final bool within24Hours;
+  final Widget card;
+  final List<String> outcome;
 
   @override
   Widget build(BuildContext context) {
@@ -354,7 +360,12 @@ class _Row extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
       children: [
-        if (row.within24Hours)
+        // The card shows the time, not the day.
+        Text(
+          SgFormat.day(SgFormat.toSingapore(startsAt)),
+          style: HiCoachText.labelStrong.copyWith(color: c.ink),
+        ),
+        if (within24Hours)
           Align(
             alignment: Alignment.centerLeft,
             child: Container(
@@ -385,13 +396,13 @@ class _Row extends StatelessWidget {
               ),
             ),
           ),
-        HcLessonCard(lesson: row.card),
+        card,
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: HiCoachShape.space4),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: HiCoachShape.space4,
-            children: [for (final line in row.outcome) _OutcomeLine(line)],
+            children: [for (final line in outcome) _OutcomeLine(line)],
           ),
         ),
         const SizedBox(height: HiCoachShape.space4),

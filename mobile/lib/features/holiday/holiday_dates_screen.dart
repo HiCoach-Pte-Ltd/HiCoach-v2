@@ -240,7 +240,7 @@ class HolidayRangePill extends StatelessWidget {
   }
 }
 
-/// How many lessons fall in the dates, as the API's preview counts them; or
+/// How many lessons and classes fall in the dates, from the API's preview; or
 /// that it is loading; or why it can't say, in the API's words.
 class _Status extends StatelessWidget {
   const _Status({required this.preview, required this.onRetry});
@@ -248,10 +248,10 @@ class _Status extends StatelessWidget {
   final AsyncValue<HolidayPreview> preview;
   final VoidCallback onRetry;
 
-  static String _count(int n) => switch (n) {
+  static String _count(int lessons, int classes) => switch (lessons + classes) {
     0 => 'No lessons fall in these dates',
-    1 => '1 lesson falls in these dates',
-    _ => '$n lessons fall in these dates',
+    1 => '${lessonsAndClasses(lessons, classes)} falls in these dates',
+    _ => '${lessonsAndClasses(lessons, classes)} fall in these dates',
   };
 
   @override
@@ -270,13 +270,14 @@ class _Status extends StatelessWidget {
         spacing: 2,
         children: [
           Text(
-            _count(value.lessons.length),
+            _count(value.lessons.length, value.classes.length),
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
-          Text(
-            'You see each one before anything is cancelled.',
-            style: HiCoachText.label.copyWith(color: c.grey),
-          ),
+          if (value.lessons.isNotEmpty || value.classes.isNotEmpty)
+            Text(
+              'You see each one before anything is cancelled.',
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
         ],
       );
     } else {
