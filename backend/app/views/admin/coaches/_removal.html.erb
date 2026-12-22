@@ -38,7 +38,8 @@
                 <td><span class="admin-text"><%= refund.standing.upcase_first %></span>
                   <% if refund.failed? && approver %>
                     <%= button_to "Send it again", refund_again_admin_coach_removal_path(coach, refund.id),
-                                  class: "admin-button admin-button-secondary", form_class: "admin-row-form" %>
+                                  class: "admin-button admin-button-secondary", form_class: "admin-row-form",
+                                  form: { onsubmit: "return confirm('#{j "Send #{Copy.money(refund.amount_cents)} back to #{purchase.payer.name}'s card again? It can't be taken back."}')" } %>
                   <% end %>
                 </td>
               </tr>
