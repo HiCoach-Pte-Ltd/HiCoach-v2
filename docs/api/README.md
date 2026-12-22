@@ -871,7 +871,7 @@ Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph 
 `200`:
 
 - `period`, `title` ("December 2026", "Last 3 months", "2026", "All time"). `earlier` and `later`: the month or year on either side, `{"key", "label"}`, or `null` (always for `3m`, `12m` and `all`). `choices`: what the picker offers, in order.
-- `headline`: `label` ("Month to date", "Earned in November 2026"), `line` (the amount) and `more_line` ("S$1,312.40 more expected", as Home counts it; `null` when nothing is booked or the period is over).
+- `headline`: `label` ("Month to date", "Earned in November 2026"), `line` (the amount) and `more_line` ("S$1,312.40 more expected", as Home counts it; `null` when nothing is booked or the period is over). For a coach moved from the old app, a period that began before the move adds "What you earned in the old app isn't counted here."
 - `figures`: `[{"value": "64%", "label": "of open hours taken"}, ...]`, then hours taught and lessons given. The first is left out for a coach with no open hours in the period.
 - `trend`: as `GET /api/v1/coach/earnings_trend` answers, always by month: the period's months, or for a month or `3m` the 12 months that end with it.
 - `average`: `{"columns": ["Last 3", "Last 12"], "rows": [{"label": "Earned", "values": ["S$1,667", "S$1,377"]}, ...]}` over months that are over, whatever the period; `null` before one is.

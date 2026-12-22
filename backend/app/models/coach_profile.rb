@@ -100,6 +100,10 @@ class CoachProfile < ApplicationRecord
   # The penalty points that count now (PenaltyPoint.count_now).
   def penalty_points_now(now = Time.current) = PenaltyPoint.count_now(penalty_points.to_a, now)
 
+  # The day the import moved the coach from the old app, in Singapore; nil for one who joined in v2. v2 has the
+  # lessons they gave there and not what those paid.
+  def moved_on = V1Import.where(v2_table: "coach_profiles", v2_id: id).minimum(:created_at)&.in_time_zone&.to_date
+
   # Hidden from search while the coach has 5 or more points (Decided 9 Dec 2026). Existing students can
   # still book them.
   def hidden_from_search?(now = Time.current) = penalty_points_now(now) >= PenaltyPoint::HIDDEN_AT
