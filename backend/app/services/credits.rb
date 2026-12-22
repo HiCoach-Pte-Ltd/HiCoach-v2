@@ -39,9 +39,13 @@ module Credits
   # day expired_on, which can't be booked with any more. Credit of a package whose payment the payer's bank took back
   # is taken as it comes free (Packages::Chargeback), so it is in neither.
   Freed = Data.define(:back, :expired_minutes, :expired_on)
+  # What it reads of a lesson's credit uses, for a list of lessons to load at once.
+  FREED_READS = { credit_batch: { package_purchase: :card_disputes } }.freeze
 
   def self.freed_by_cancelling(lesson, now:)
-    uses = lesson.credit_uses.includes(credit_batch: { package_purchase: :card_disputes }).select(&:reserved?)
+    uses = lesson.credit_uses
+    uses = uses.includes(FREED_READS) unless uses.loaded?
+    uses = uses.select(&:reserved?)
     # Sample data has the minutes on the lesson and no uses (Settle).
     return Freed.new(back: Balance.new(lesson.reserved_credit_minutes, nil, 0), expired_minutes: 0, expired_on: nil) if uses.empty?
 
