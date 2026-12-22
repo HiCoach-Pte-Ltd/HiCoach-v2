@@ -700,6 +700,23 @@ void main() {
     );
   });
 
+  testPhone('under a missing card it says what the backend says happens', (
+    t,
+  ) async {
+    const line =
+        'Remind Lisa Moh to add a card. The lesson goes ahead, '
+        "and you're paid once the money arrives.";
+    await pumpLesson(
+      t,
+      change: (j) {
+        (j['lesson'] as Map)['card_missing'] = true;
+        j['card_missing_line'] = line;
+      },
+    );
+    expect(find.text(line), findsOneWidget);
+    expect(find.textContaining('the lesson is cancelled.'), findsNothing);
+  });
+
   testPhone('a lesson with its card shows no card missing row', (t) async {
     await pumpLesson(t);
     expect(find.text('Card missing'), findsNothing);
