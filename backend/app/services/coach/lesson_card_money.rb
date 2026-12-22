@@ -70,6 +70,7 @@ module Coach
         return Money.new(state: :held, cents: held.amount_cents, note: (:held_more if more), note_cents: @payment.card_cents)
       end
       return Money.new(state: :open) unless @lesson.starts_at > @now
+      return Money.new(state: :open, note: at_once_note) if @lesson.lost_hold.nil? && Payments::CardGrace.paid_at_once?(@lesson)
       # Booked before payments were on, by someone who has never saved a card: left as it is.
       return Money.new(state: :open, note: :no_card) unless @lesson.payer&.airwallex_customer_id
 
@@ -82,6 +83,15 @@ module Coach
         Money.new(state: :open, note: :not_held_yet, at: deadline)
       else
         Money.new(state: :open, note: :hold_later, at: @lesson.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days)
+      end
+    end
+
+    # A lesson from the old app that goes ahead whatever its card does (Payments::CardGrace.paid_at_once).
+    def at_once_note
+      if records.any? { _1.status == "needs_action" } then :goes_ahead_approval
+      elsif Payments::PlaceHold.card_for(@lesson.payer).nil? then :goes_ahead_no_card
+      elsif Payments::CardGrace.declined_payment(@lesson) then :goes_ahead_declined
+      else :goes_ahead_unheld
       end
     end
 

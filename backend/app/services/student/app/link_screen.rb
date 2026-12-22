@@ -35,7 +35,7 @@ module Student
       def chat_url = (WebAddress.url(@page.chat_path.delete_prefix("/")) if @page.chat_path)
 
       def lines
-        [ @page.intro, (@page.confirmed_line if @page.state == :confirmed), *([ @page.ends_line, @page.surcharge_line ] if details?),
+        [ @page.intro, (@page.confirmed_line if @page.state == :confirmed), *([ *@page.weeks_off.map(&:line), @page.ends_line, @page.surcharge_line ] if details?),
           (@page.hold_line if waiting?) ].compact
       end
 

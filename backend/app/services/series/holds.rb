@@ -61,6 +61,8 @@ module Series
     # The series' weeks, not skipped and from the day after lessons_created_until, sharing a minute with the time.
     def self.held_weeks(series, occurrences, starts_at, ends_at)
       held_from = series.lessons_created_until && (series.lessons_created_until + 1).in_time_zone
+      return [] if held_from && held_from >= ends_at
+
       occurrences.between(starts_at - 1.day, ends_at).select do |o|
         o.status != "skipped" && (held_from.nil? || o.starts_at >= held_from) &&
           Overlap.overlaps?(o.starts_at, o.ends_at, starts_at, ends_at)

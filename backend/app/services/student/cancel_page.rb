@@ -56,6 +56,9 @@ module Student
       lessons.map { Line.new(when_line: Copy.day_time(_1.starts_at), cost_line: cost_line(_1), charged: charged?(_1)) }
     end
 
+    # What this page says it costs, in all: sent back on cancelling (Lessons::CancelByStudent).
+    def shown_cost = Lessons::CancelByStudent.cost(lessons, now: @now)
+
     def note_label = "Tell #{coach_first_name} why (optional)"
     def note_max = Lessons::CancelByStudent::NOTE_MAX_LENGTH
 
@@ -124,7 +127,7 @@ module Student
       "Free to cancel until #{Copy.day_time(@lesson.free_to_cancel_until)}."
     end
 
-    # "Saturday 11:00 am"
+    # "Saturday 11:00 am": where this week sits in the weekly pattern, which a change can have moved.
     def weekly_time
       pattern = Coach::RescheduleLines.pattern_start(@lesson)
       "#{pattern.strftime('%A')} #{Copy.time(pattern)}"

@@ -34,13 +34,23 @@ module Student
       r.reschedule_request_weeks.create!(usual_starts_at: t("2027-01-02 11:00"), choice: "move",
                                          new_starts_at: t("2027-01-04 18:00"), new_ends_at: t("2027-01-04 19:00"))
       assert_equal "Daniel asks to change the weekly lesson", card.title
-      assert_equal [ "From Sat 12 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am. The first new time is Sun 13 Dec, 9:00 am.",
+      assert_equal [ "From Sun 13 Dec until Sun 3 Jan, every Sun at 9:00 am. After that, back to Saturdays at 11:00 am.",
                      "No lesson in the week of Sat 19 Dec: Daniel isn't free at the new time.",
                      "The lesson of the week of Sat 2 Jan is at Mon 4 Jan, 6:00 pm instead.",
                      "If you don't answer by Sat 12 Dec, 11:00 am, the lesson stays at Sat 12 Dec, 11:00 am.",
                      "Moving a lesson is free." ], card.lines
       assert_equal [ [ "Sun 13 Dec, 9:00 am", "2026-12-13T09:00:00+08:00", true ] ], card.choices.map { [ _1.label, _1.starts_at, _1.free ] }
       assert_equal "Accept", card.accept_label(card.choices.first)
+    end
+
+    test "a change to an earlier weekday names the first new lesson, not the one that moves" do
+      dec_19 = lessons(:chloe_dec_19)
+      change = lambda do |**attributes|
+        ChangeLines.change(RescheduleRequest.new(lesson: dec_19, new_starts_at: t("2026-12-16 19:00"), **attributes))
+      end
+      assert_equal "From Wed 16 Dec, every Wed at 7:00 pm.", change.call(scope: "all_later")
+      assert_equal "From Wed 16 Dec until Wed 30 Dec, every Wed at 7:00 pm. After that, back to Saturdays at 11:00 am.",
+                   change.call(scope: "until", until_on: Date.new(2027, 1, 2))
     end
   end
 end

@@ -1,13 +1,13 @@
 <% content_for :title, "Your card · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
-<%# design/student, Card, Card-none and Card-owed: the Ink band with the way back (to the booking that sent the
-    person here, else Account), then what is owed in the amber box with Pay now, the card as a fact row, and
+<%# design/student, Card, Card-none and Card-owed: the Ink band with the way back (to the booking or package that
+    sent the person here, else Account), then what is owed in the amber box with Pay now, the card as a fact row, and
     the button that opens Airwallex's card form. @asking (Web::BookingPagesController#ask_for_card): a request
     for lessons that waits for a card. The page says what it asks for and what it holds, opens the card form by
     itself, and sends the request once the card is saved. %>
 <%= render "web/shared/head", title: Student::CardPage::TITLE, sheet: false,
-      **(current_user ? { back_path: @return_to || "/account", back_label: @return_to ? "Back to your booking" : "Account" } : {}) %>
+      **(current_user ? { back_path: @return_to || "/account", back_label: @return_to ? Student::CardPage.back_label(@return_to) : "Account" } : {}) %>
 
 <div class="web-detail web-card-page">
   <% if current_user.nil? %>
@@ -17,7 +17,13 @@
     </div>
   <% else %>
     <% if flash[:card_error] %><p class="web-error" role="alert"><%= flash[:card_error] %></p><% end %>
-    <% if flash[:card_paid] %><p class="web-notice" role="status"><%= flash[:card_paid] %></p><% end %>
+    <% if flash[:card_paid] %>
+      <p class="web-notice" role="status"><%= flash[:card_paid] %></p>
+      <%# What was owed kept them from what they came to do: it is paid, so the way on is the page's one main button. %>
+      <% if @return_to && @page.owed.none? %>
+        <a class="web-button" href="<%= @return_to %>"><%= Student::CardPage.back_label(@return_to) %></a>
+      <% end %>
+    <% end %>
     <%# Every sentence is Student::CardPage's, which the app's screen reads too. %>
     <% if @page.owed.any? %>
       <section class="web-ask" aria-labelledby="card-owed">
@@ -25,7 +31,7 @@
         <% @page.owed.each do |charge| %>
           <p><%= @page.line(charge) %>
             <% if @page.approve?(charge) %>
-              <a href="<%= approval_path(charge.subject, return_to: "/account/card") %>"><%= Student::CardPage::APPROVE %></a>
+              <a href="<%= approval_path(charge.subject, return_to: card_page_path({ return_to: @return_to }.compact)) %>"><%= Student::CardPage::APPROVE %></a>
             <% end %></p>
         <% end %>
         <p class="web-hint"><%= @page.owed_hint %></p>
@@ -70,12 +76,13 @@
         <p class="web-error" role="alert"><%= @page.expired_line %></p>
       <% end %>
     <% else %>
-      <p><%= @page.none_line %></p>
+      <p><%= @page.none_line(package: Student::CardPage.package?(@return_to)) %></p>
     <% end %>
 
     <p class="web-error" id="card-error" role="alert" hidden></p>
     <div id="card-form" class="web-card-form" hidden></div>
-    <button type="button" class="web-button<%= " web-button-secondary" if @page.usable? %>" id="card-start"
+    <noscript><p class="web-hint"><%= Student::CardPage::NO_SCRIPT %></p></noscript>
+    <button type="button" class="web-button<%= " web-button-secondary" if @page.usable? %>" id="card-start" hidden
             data-busy="<%= Student::CardPage::OPENING %>" data-done="<%= Student::CardPage::SAVING %>"
             data-path="/account/card" data-return="<%= @return_to %>"><%= @page.add_button %></button>
     <p class="web-hint"><%= @page.facts_line %></p>

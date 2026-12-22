@@ -307,7 +307,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
                    "A place opened, so you're in #{TITLE} with Daniel on Wed 16 Dec, 8:00 am. It's charged to your card like any class, " \
                    "when the class ends: S$60 at most. If it doesn't suit any more, cancel it on the class's page. " \
                    "That's free until Tue 15 Dec, 8:00 am." ]
-          assert_equal [ told + [ "https://hicoach.app/g/#{group_class.shared_code}" ] ], pushed(push, users(:nina))
+          assert_equal [ told + [ "/my/classes/#{group_class.id}" ] ], pushed(push, users(:nina))
           assert_includes notices(auth(:nina)), told + [ "student" ]
           sign_in_as(:nina, path(group_class))
           get path(group_class)
@@ -462,7 +462,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           assert_equal [ [ "You're in the class on Wed 16 Dec",
                            "A place opened, so you're in #{TITLE} with Daniel on Wed 16 Dec, 8:00 am. It's charged to your card like any class, " \
                            "when the class ends: S$60 at most. If it doesn't suit any more, cancel it on the class's page. " \
-                           "That's free until Tue 15 Dec, 8:00 am.", "https://hicoach.app/g/#{group_class.shared_code}" ] ],
+                           "That's free until Tue 15 Dec, 8:00 am.", "/my/classes/#{group_class.id}" ] ],
                        pushed(push, users(:alex))
           assert_equal [ [ "Class place cancelled", "Marcus's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled. 2 of 3 places taken.", "/classes/#{group_class.id}" ],
                          [ "Class joined", "Alex got a place in #{TITLE} on Wed 16 Dec, 8:00 am from the waiting list. 3 of 3 places taken.",
@@ -501,7 +501,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           assert_equal [ [ "You're in the class on Wed 16 Dec",
                            "A place opened, so you're in #{TITLE} with Daniel on Wed 16 Dec, 8:00 am. It's charged to your card like any class, " \
                            "when the class ends: S$60 at most. If it doesn't suit any more, cancel it on the class's page. " \
-                           "That's free until Tue 15 Dec, 3:08 pm.", "https://hicoach.app/g/#{group_class.shared_code}" ] ],
+                           "That's free until Tue 15 Dec, 3:08 pm.", "/my/classes/#{group_class.id}" ] ],
                        pushed(push, users(:nina))
           sign_in_as(:nina, path(group_class))
           get path(group_class)

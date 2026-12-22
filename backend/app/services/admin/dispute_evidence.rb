@@ -16,6 +16,10 @@ module Admin
     PLACE_STATUSES = { "confirmed" => "Has a place", "paying" => "Paying for the place",
                        "giving" => "Giving the place up", "cancelled" => "Left the class" }.freeze
 
+    # The bank reads this. HiCoach has no record of who came to a class, so one that wasn't cancelled is only said to be that.
+    CLASS_STATUSES = { "open" => "Class not cancelled", "taken" => "Another booking took the class's time",
+                       "cancelled" => "Class cancelled" }.freeze
+
     attr_reader :dispute, :lesson, :place, :purchase
 
     # now: when the page is read, for whether a package's credit is past its last day.
@@ -63,9 +67,9 @@ module Admin
     end
 
     def status
-      return @lesson.status.tr("_", " ").capitalize if @lesson
+      return Reasons.state(@lesson) if @lesson
 
-      [ "Class #{group_class.status == 'taken' ? 'held' : group_class.status}", PLACE_STATUSES.fetch(@place.status, @place.status).downcase_first ].join(", ")
+      [ CLASS_STATUSES.fetch(group_class.status), PLACE_STATUSES.fetch(@place.status, @place.status).downcase_first ].join(", ")
     end
 
     # A class has no LessonMoney: what the card paid for the place, and a late cancellation's charge.
@@ -134,7 +138,7 @@ module Admin
       return "Cancelled late" if lesson.cancellation&.late?
       return "Cancelled for weather" if lesson.cancellation&.reason == "weather"
 
-      lesson.status.tr("_", " ").capitalize
+      Reasons.state(lesson)
     end
   end
 end

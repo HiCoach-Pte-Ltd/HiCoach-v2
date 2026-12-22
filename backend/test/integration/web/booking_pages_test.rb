@@ -394,6 +394,36 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Book now sent twice, as on a slow phone, books once and still ends on the lesson with Booking sent" do
+    form = { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id }
+    at_sample_time do
+      sign_in_as_lisa
+      assert_difference -> { Lesson.count } => 1, -> { Notification.where(user: coach.user).count } => 1 do
+        2.times { post "#{PAGE}/book", params: form }
+      end
+      assert_redirected_to "/home/lessons/#{Lesson.find_by!(payer: lisa, status: "waiting_for_coach").id}"
+      follow_redirect!
+      assert_select ".web-sent h2", "Booking sent"
+      assert_select ".web-error", 0
+    end
+  end
+
+  # After a booking, the browser's Back would leave the time ticked behind a form that looks empty.
+  test "a booking that was sent tells the booking page to start clean, and the browser never ticks a time itself" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      assert_select "input[name='times[]']" do |boxes|
+        assert_equal [ "off" ], boxes.map { _1["autocomplete"] }.uniq
+      end
+      assert_select "script", text: /getItem\("booking-sent"\).*form\.reset\(\)/m
+
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id }
+      follow_redirect!
+      assert_select "script", text: /setItem\("booking-sent"/
+    end
+  end
+
   test "Lisa asks for a lesson for a new child: the child needs a birth year" do
     at_sample_time do
       sign_in_as_lisa
@@ -912,10 +942,12 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "You took this request back on Sat 12 Dec. Nothing is charged."
       assert_not_includes response.body, %(action="#{page}/take_back")
 
+      # A second tap: the same answer, and no red box.
       post "#{page}/take_back"
-      assert_redirected_to page
+      assert_redirected_to "/home"
       follow_redirect!
-      assert_includes response.body, "That request isn&#39;t waiting for an answer any more."
+      assert_includes response.body, "You took your request back. Nothing is charged."
+      assert_select ".web-error", 0
 
       # A booked lesson has nothing to take back.
       get "/home/lessons/#{lessons(:chloe_today).id}"
@@ -936,6 +968,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get page
       assert_response :ok
       assert_includes response.body, "Waiting for Daniel"
+      assert_select "button[data-busy='Taking it back…']", "Take back request"
       assert_includes response.body, "Tennis lesson with Daniel Reyes"
       assert_includes response.body, "Wednesdays at 7:00 am"
       assert_includes response.body, "Wed 16 Dec"

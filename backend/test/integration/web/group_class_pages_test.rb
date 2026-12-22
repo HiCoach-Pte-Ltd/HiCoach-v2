@@ -39,6 +39,22 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal "strict-origin", response.headers["Referrer-Policy"]
   end
 
+  test "someone with lesson credit is told that it can't be used for the class" do
+    said = "Your lesson credit with Daniel can&#39;t be used for classes."
+    give_card(users(:lisa))
+    with_payments do
+      at_sample_time do
+        sign_in_on_the_page(:lisa)
+        get path
+        assert_includes response.body, "on your card for each student now"
+        assert_not_includes response.body, said
+        give_credit(users(:lisa), 60)
+        get path
+        assert_includes response.body, said
+      end
+    end
+  end
+
   test "a weekly class's link shows when it runs each week, and joining gives a place in every week" do
     series = make_class(repeats: true).group_class_series
     weekly_path = "/g/#{series.display_code}"
@@ -385,8 +401,15 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
 
       post "#{weekly_path}/leave", params: { learner_id: Learner.find_by!(user: users(:lisa)).id, scope: "this_class", week: "2026-12-30" }
       assert_equal 1, third.joined
+      gone = "You don't have a place on Wed 30 Dec, so this page shows the class on Wed 16 Dec."
+      follow_redirect!
+      assert_select ".web-notice", text: gone, count: 0
+      # The link in the email about that week, opened later.
+      get week_path
+      assert_select ".web-notice", text: gone
       get "#{weekly_path}?week=nonsense"
       assert_response :ok
+      assert_select ".web-notice", count: 0
     end
   end
 

@@ -10,7 +10,8 @@ module LessonLinks
   #   taken          another booking took the time: the coach's booking page, to pick a new time
   #   declined       the student declined it: Message for another time
   #   expired        nobody confirmed it by the end of the lesson
-  #   cancelled      the coach withdrew or cancelled it
+  #   cancelled      the coach withdrew or cancelled it, or it was booked and has been cancelled since, by whoever;
+  #                  or a weekly lesson booked through it has ended
   # Every sentence is written here; the view shows it as given.
   class Page
     OPEN_SERIES = "waiting_for_student".freeze
@@ -54,6 +55,12 @@ module LessonLinks
     def coach_first_name = Copy.first_name(coach_name)
     def coach_photo_url = @coach.photo_link
     def booking_page_url = @coach.booking_page_url
+    # For a taken time: the booking page, with times near the lost one suggested.
+    def other_times_url
+      query = Student::BookingPage.other_times_query(@coach, @lesson.starts_at, @lesson.duration_minutes)
+      query ? "#{booking_page_url}?#{query}" : booking_page_url
+    end
+
     def booking_page_shown = WebAddress.shown(booking_page_url)
 
     def heading
@@ -70,7 +77,7 @@ module LessonLinks
         taken: "This time has been taken",
         declined: declined_title,
         expired: "This link has closed",
-        cancelled: "#{coach_first_name} cancelled this lesson"
+        cancelled: cancelled_title
       }.fetch(state)
     end
 
@@ -96,7 +103,7 @@ module LessonLinks
                "booking page.",
         expired: "It wasn't confirmed before the lesson's end. Ask #{coach_first_name} for a new link.",
         declined: declined_intro,
-        cancelled: "Ask #{coach_first_name} for a new link if you'd like another lesson."
+        cancelled: cancelled_intro
       }[state]
     end
 
@@ -130,6 +137,27 @@ module LessonLinks
       return unless ending&.class_series
 
       Copy.stops_for_class(ending.class_series, ending.class_from, whose: "#{coach_first_name}'s")
+    end
+
+    # A weekly lesson's weeks with no lesson: before accepting, those of its first 4 whose time is taken (what the
+    # coach's form warns of, Check); once booked, every one another time can be picked for, with its page.
+    WeekOff = Data.define(:line, :path)
+
+    def weeks_off
+      return [] unless @link.recurring_series
+
+      @weeks_off ||= case state
+      when :waiting, :yours, :other_account then taken_weeks.map { WeekOff.new(line: "No lesson on #{Copy.day(_1)}: #{coach_first_name} isn't free then.", path: nil) }
+      when :confirmed then skipped_weeks.map { week_off(_1) }
+      else []
+      end
+    end
+
+    # Lessons of a weekly lesson that has ended which are booked all the same.
+    def still_booked
+      return [] unless state == :cancelled && mine? && @link.recurring_series
+
+      @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
     end
 
     def place_line
@@ -271,12 +299,12 @@ module LessonLinks
     def message_label = "Message #{coach_first_name}"
     def chat_path = Chat::StudentChat.path(@coach, @user)
 
-    def declined_by_viewer? = !@user.nil? && @lesson.cancellation&.cancelled_by_id == @user.id
+    def declined_by_viewer? = state == :declined && !@user.nil? && @lesson.cancellation&.cancelled_by_id == @user.id
 
     # The line under the confirmed page's title.
     def confirmed_line
       if @link.recurring_series
-        "#{coach_first_name} has been told. Your lessons are every #{when_line}."
+        "#{coach_first_name} has been told. Your lessons are on #{when_line}."
       else
         "#{coach_first_name} has been told. See you on #{Copy.day_time(@lesson.starts_at.in_time_zone)}."
       end
@@ -303,6 +331,57 @@ module LessonLinks
       return "You can send a new lesson for another time." if @user && @user.id == @coach.user_id
 
       "Ask #{coach_first_name} for a new link if you'd like a lesson."
+    end
+
+    # For whom the link is, and not only someone who has its address.
+    def mine? = self.class.for_user?(@link, @lesson, @user)
+
+    COACH_CANCELLED = %w[coach coach_holiday].freeze
+
+    # Whether the coach cancelled the lesson, or every one of a weekly lesson's.
+    def coach_cancelled?
+      lessons = @link.recurring_series ? @link.recurring_series.lessons.includes(:cancellation) : [ @lesson ]
+      lessons.all? { COACH_CANCELLED.include?(_1.cancellation&.reason) }
+    end
+
+    def cancelled_title
+      return unless state == :cancelled
+      return "#{coach_first_name} cancelled this lesson" if coach_cancelled?
+      return "This link has closed" unless mine?
+
+      @link.recurring_series ? "This weekly lesson has ended" : "This lesson is cancelled"
+    end
+
+    # For the person it was booked for: who cancelled it and whether it is charged, as the lesson's own page says
+    # it; or, of a weekly lesson, what is still booked.
+    def cancelled_intro
+      return unless state == :cancelled
+
+      ask = "Ask #{coach_first_name} for a new link if you'd like another lesson."
+      return ask if coach_cancelled? || !mine?
+      return Student::LessonPage.new(@lesson, @user, now: @now).intro || ask unless @link.recurring_series
+      return "No more of its lessons are booked." if still_booked.empty?
+
+      "Still booked: #{still_booked.map { Copy.day_time(_1.starts_at) }.to_sentence(words_connector: '; ', two_words_connector: ' and ', last_word_connector: ' and ')}."
+    end
+
+    # The starts of the first 4 weeks someone else, a class or a holiday has. The link's own lessons take nothing.
+    def taken_weeks
+      weeks = Series::Occurrences.new(@link.recurring_series).between(@now, @lesson.starts_at + Check::WEEKS_CHECKED.weeks)
+      weeks.reject { free_week?(_1) }.map(&:starts_at)
+    end
+
+    def free_week?(week)
+      Requests::TimeCheck.refuse_unless_free!(@coach, week.starts_at, week.ends_at)
+      true
+    rescue Requests::Refused
+      false
+    end
+
+    def skipped_weeks = SkippedWeeks.for_user(@user, now: @now).select { _1.series.id == @link.recurring_series_id }
+
+    def week_off(week)
+      WeekOff.new(line: "No lesson on #{Copy.day(week.starts_at)}: #{Student::SkippedWeekPage.reason(week, @user)}", path: Student::SkippedWeekPage.path(week))
     end
 
     # "This lesson uses 1 h of your credit with Daniel."; nil with no credit to use.
