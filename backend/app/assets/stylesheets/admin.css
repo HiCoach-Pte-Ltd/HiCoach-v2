@@ -63,9 +63,15 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
   padding: var(--space-6); box-shadow: var(--shadow-card); margin-bottom: var(--space-6);
 }
+/* A card that opens with a sentence keeps the same space above it as one that opens with a heading. */
+.admin-card > p:first-child { margin-top: 0; }
 .admin-sign-in { max-width: 440px; margin: var(--space-10) auto; }
 .admin-list { margin: 0; padding-left: var(--space-5); }
 .admin-list li + li { margin-top: var(--space-2); }
+/* A list stands clear of the title or form above it and the hint below it. */
+.admin-table-title + .admin-list { margin-top: var(--space-2); }
+.admin-stack-form + .admin-list { margin-top: var(--space-5); }
+.admin-list + .admin-hint { margin-top: var(--space-3); }
 
 .admin-tabs { display: flex; gap: var(--space-2); margin: var(--space-5) 0; border-bottom: 1px solid var(--line); }
 .admin-tabs a {
