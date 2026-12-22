@@ -251,6 +251,8 @@ p.web-label { margin: 0; }
 
 /* Your card (hicoach.app/account/card): Airwallex's card form is drawn inside .web-card-form. */
 .web-card-form { margin: var(--space-4) 0; }
+/* The page's script brings the form, or why it failed, to the top of the screen (web/shared/_pay_form_script). */
+.web-card-form, .web-error { scroll-margin-top: var(--space-4); }
 .web-card-back { margin-top: var(--space-4); }
 .web-pay-card { margin-bottom: var(--space-2); }
 
@@ -484,6 +486,9 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-home-columns { display: flex; flex-direction: column; gap: var(--space-6); }
 .web-home-columns > .web-section { margin-top: 0; }
 .web-stack:empty { display: none; }
+/* Two amber boxes on Home stand apart, and so does the first from what was just said above it. */
+.web-stack > .web-ask + .web-ask { margin-top: var(--space-4); }
+:is(.web-sent, .web-notice) + .web-home-columns { margin-top: var(--space-4); }
 @media (min-width: 720px) {
   .web-band { margin: var(--space-6) 0; padding: var(--space-6); border-radius: var(--radius-lg); }
 }

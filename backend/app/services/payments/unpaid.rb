@@ -67,7 +67,12 @@ module Payments
       # A payment still waiting from an earlier try belongs to the card of that time.
       lesson.card_payments.open.where.not(status: "held").find_each { ReleaseHold.new(_1, now: now).call }
       payment = Charge.for(lesson, now: now).call
-      charge.update!(paid_at: now) if payment&.status == "charged" || lesson.card_payments.exists?(status: "charged")
+      if payment&.status == "charged" || lesson.card_payments.exists?(status: "charged")
+        charge.update!(paid_at: now)
+      elsif %w[failed needs_action].include?(payment&.status)
+        # What this try's bank said, not the first one's: the payer is told why, and offered the approval.
+        charge.update!(reason: why_not(payment))
+      end
       charge
     end
 
