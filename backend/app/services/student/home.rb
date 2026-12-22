@@ -26,8 +26,14 @@ module Student
     CoachCard = Data.define(:name, :first_name, :photo_url, :booking_path, :chat_path, :credit_lines, :renewals, :closed_line, :review)
     # A package of theirs and whether it renews by itself: the button turns that off or on (a form
     # posted to path), or, with no saved card, takes them to add one (a link). id: the purchase's; renews: whether it
-    # renews by itself now.
-    Renewal = Data.define(:id, :renews, :line, :button, :path, :post)
+    # renews by itself now. now_cents: what turning it on takes from the card at once, because that buys the next
+    # package (Packages::Renew#price_now_cents); else nil.
+    Renewal = Data.define(:id, :renews, :line, :button, :path, :post, :now_cents) do
+      def initialize(now_cents: nil, **rest) = super
+
+      # Said before it is turned on (Recommended: Claude's choice, 16 Dec 2026).
+      def now_line = ("Turning this on buys the next package now: #{Copy.money(now_cents)} from your card." if now_cents)
+    end
 
     def initialize(user, now:)
       @user = user
@@ -109,7 +115,9 @@ module Student
       if purchase.auto_renew
         Renewal.new(id: purchase.id, renews: true, line: "Your #{title} renews automatically.", button: "Turn off", path: "#{path}_off", post: true)
       elsif @user.usable_card(Credits.today(@now))
-        Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Turn on", path: "#{path}_on", post: true)
+        # shortcut: one more read for each package that is off; a login has a handful at most.
+        Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Turn on", path: "#{path}_on", post: true,
+                    now_cents: Packages::Renew.new(purchase, now: @now).price_now_cents)
       else
         Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Add a card to turn it on",
                     path: "/account/card", post: false)

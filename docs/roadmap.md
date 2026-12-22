@@ -1105,7 +1105,7 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   package from the coach's booking page". Five of them are more than wording, so check these first:
   1. A coach's package names, prices and discounts can be read by anyone, signed out, at `/<coach>/packages`.
      Before, only someone sent a link saw them. The coach's hourly rate is already public on the same page.
-  2. The list is kept out of search engines, as every student page is.
+  2. The list is kept out of search engines.
   3. A coach whose page takes no new bookings offers no packages there either.
   4. Every active package is listed. A coach can't keep one for links only.
   5. "Renew by itself" is ticked on the package page for this way in too, as for a link the coach sent (the

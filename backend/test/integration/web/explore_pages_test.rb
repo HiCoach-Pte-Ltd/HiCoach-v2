@@ -13,6 +13,45 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
   def cards = css_select("li.web-explore-card")
   def names = css_select("li.web-explore-card .web-explore-link").map(&:text)
 
+  def closed_to_search?
+    [ response.headers["X-Robots-Tag"], css_select("meta[name=robots]").map { _1["content"] } ] == [ "noindex, nofollow", [ "noindex, nofollow" ] ]
+  end
+
+  # Joshua, 21 Dec 2026: search engines may list Find a coach and the booking pages.
+  test "search engines may list Find a coach and the booking page of a coach who is in it, and no other page" do
+    ada = make_coach("Ada Low", rates: { "Tennis" => 8000 })
+    { "/explore" => "https://hicoach.app/explore", "/explore?sport=tennis" => "https://hicoach.app/explore",
+      "/ada-low" => "https://hicoach.app/ada-low", "/ada-low?length=90" => "https://hicoach.app/ada-low" }.each do |path, plain|
+      get path
+      assert_response :ok
+      assert_nil response.headers["X-Robots-Tag"], path
+      assert_select "meta[name=robots]", 0
+      assert_select "link[rel=canonical][href=?]", plain
+    end
+    %w[/ada-low/reviews /ada-low/packages].each do |path|
+      get path
+      assert closed_to_search?, path
+    end
+
+    ada.update!(in_find_a_coach: false)
+    get "/ada-low"
+    assert closed_to_search?, "a coach who took themselves out of Find a coach"
+    ada.update!(in_find_a_coach: true)
+    ada.user.update!(switched_off_at: Time.current)
+    get "/ada-low"
+    assert closed_to_search?, "a switched-off coach"
+  end
+
+  test "the test site, with its made-up coaches, stays out of search engines" do
+    make_coach("Ada Low", rates: { "Tennis" => 8000 })
+    WebAddress.stub(:base, "https://test.example") do
+      %w[/explore /ada-low].each do |path|
+        get path
+        assert closed_to_search?, path
+      end
+    end
+  end
+
   test "signed out, the page lists the coaches who can be booked, each card opening the booking page" do
     make_coach("Ada Low", rates: { "Tennis" => 8000, "Pickleball" => 6000 }, tags: %w[kid_friendly balls_provided], verified: true)
     make_coach("Ben Ong", rates: { "Tennis" => 7000 })
@@ -23,8 +62,6 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_select "title", "Find a coach · HiCoach"
     assert_select "main h1", "Find a coach"
     assert_equal [ "Ada Low", "Ben Ong" ], names, "the verified coach first, and no coach who can't be booked"
-    assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
-    assert_select "meta[name=robots][content='noindex, nofollow']"
 
     ada = cards.first
     assert_select ada, "a.web-explore-link[href='/ada-low']", "Ada Low"

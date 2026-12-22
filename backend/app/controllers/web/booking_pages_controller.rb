@@ -27,6 +27,7 @@ module Web
         return redirect_to(@custom.time_path) unless @custom.open? && @custom.picked? && @custom.free?
       end
       @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
+      open_to_search(@coach.slug) if ::Explore::Listed.shown?(@coach, Time.current)
       # Coming back from the custom time isn't a new view.
       count_view unless @custom
     end

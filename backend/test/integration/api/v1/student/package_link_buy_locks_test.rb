@@ -31,6 +31,7 @@ class StudentPackageLinkBuyLocksTest < ActionDispatch::IntegrationTest
     @package.delete
     AllowlistedJwt.where(user_id: @user.id).delete_all
     PaymentCard.where(user_id: @user.id).delete_all
+    SecurityEvent.where(user_id: @user.id).delete_all
     @user.delete
   end
 
