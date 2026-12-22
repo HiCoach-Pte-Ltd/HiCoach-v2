@@ -5,11 +5,18 @@
    (docs/brand.md, "Design rules", 12 Dec 2026): Paper 2 page, Paper cards with a
    Line edge, one Ink band on Home, the app's four tabs.
    Spacing steps: 4, 8, 12, 16, 20, 24, 32, 40 (brand.css). Type: title1 26/32,
-   title2 20/26, body 16/24, label 14/20, caption 12/16.
+   title2 20/26, body 16/24, label 14/20, caption 12/16. Write text sizes and line heights in px, as here:
+   they are sent as rem (config/initializers/assets.rb), so they follow the text size set in the browser.
    ============================================================================= */
 
+/* The tab bar on a phone: its words grow with the text size as far as four fit side by side, and what sits
+   above the bar keeps clear of its height (69px at the usual text size). */
+:root {
+  --tab-text: min(0.75rem, 5vw);
+  --tabs-height: calc(17px + max(52px, 34px + var(--tab-text) * 4 / 3) + env(safe-area-inset-bottom));
+}
 * { box-sizing: border-box; }
-body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); }
+body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); }
 /* Every control shows it can be pressed; a switched-off one shows it can't. */
 .web a[href], .web button, .web summary, .web select, .web label:has(input[type=checkbox]), .web label:has(input[type=radio]),
 .web input[type=checkbox], .web input[type=radio] { cursor: pointer; }
@@ -51,7 +58,7 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 .web-tab {
   position: relative; display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-width: 0; min-height: 52px; padding: var(--space-1) 2px; border-radius: var(--radius-sm);
-  color: var(--grey); font: 500 12px/16px var(--font-body); text-decoration: none;
+  color: var(--grey); font: 500 var(--tab-text)/calc(4 / 3) var(--font-body); text-decoration: none;
 }
 .web-tab:hover { color: var(--ink); }
 .web-tab:active { background: var(--emerald-50); }
@@ -62,15 +69,15 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
   transform: translateX(-50%); border-radius: 0 0 3px 3px; background: var(--emerald-700);
 }
 .web-tab-badge {
-  position: absolute; top: 0; left: calc(50% + 5px); min-width: 20px; height: 20px; padding: 0 5px;
+  position: absolute; top: 0; left: calc(50% + 5px); min-width: 20px; min-height: 20px; padding: 0 5px;
   border: 2px solid var(--paper); border-radius: var(--radius-pill); background: var(--emerald-500); color: var(--ink);
-  font: 700 12px/16px var(--font-display); text-align: center;
+  font: 700 var(--tab-text)/calc(4 / 3) var(--font-display); text-align: center;
 }
 /* The page ends above the bar, and above the phone's home indicator. */
-.web-tabbed { padding-bottom: calc(69px + env(safe-area-inset-bottom)); }
+.web-tabbed { padding-bottom: var(--tabs-height); }
 /* A control the keyboard moves to is scrolled clear of the bar, never left half under it. */
 @media (max-width: 719px) {
-  html:has(.web-tabbed) { scroll-padding-bottom: calc(69px + var(--space-4) + env(safe-area-inset-bottom)); }
+  html:has(.web-tabbed) { scroll-padding-bottom: calc(var(--tabs-height) + var(--space-4)); }
 }
 /* A form or row a refusal comes back to, clear of the top edge. */
 :target { scroll-margin-top: var(--space-4); }
@@ -595,7 +602,7 @@ a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: va
 .web-chat-row-when { color: var(--grey); font: 500 12px/16px var(--font-body); }
 .web-chat-row-unread .web-chat-row-when { color: var(--emerald-700); font-weight: 600; }
 .web-unread {
-  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--radius-pill);
+  display: inline-grid; place-items: center; min-width: 22px; min-height: 22px; padding: 0 6px; border-radius: var(--radius-pill);
   background: var(--emerald-700); color: var(--paper); font: 700 12px/16px var(--font-display);
 }
 
@@ -773,7 +780,7 @@ button.web-head-back { background: none; border: 0; }
    On a phone one row to swipe, edge to edge, so the times stay right under it; the day cut off at the edge
    shows there are more. From 720px rows of seven, with nothing to swipe. */
 .web-day-row {
-  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 54px; gap: var(--space-1);
+  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: max(54px, 2.5em); gap: var(--space-1);
   margin: -4px calc(-1 * var(--gutter)); padding: 4px var(--gutter); overflow-x: auto; scroll-padding-inline: var(--gutter); scrollbar-width: none;
 }
 @media (min-width: 720px) {
@@ -812,7 +819,7 @@ button.web-head-back { background: none; border: 0; }
 .web-main-chat { max-width: 760px; padding-top: 0; padding-bottom: 0; }
 /* At least the screen's height under the logo bar and above the tabs, so the box to write in starts at the
    foot even when there are few messages, and the messages sit just above it, as in the drawing. */
-.web-chat { display: flex; flex-direction: column; min-height: calc(100dvh - 57px - 69px - env(safe-area-inset-bottom)); }
+.web-chat { display: flex; flex-direction: column; min-height: calc(100dvh - 57px - var(--tabs-height)); }
 .web-chat-head {
   display: flex; align-items: center; gap: var(--space-2); margin: 0 calc(-1 * var(--gutter));
   padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2); background: var(--paper); border-bottom: 1px solid var(--line);
@@ -870,7 +877,7 @@ button.web-head-back { background: none; border: 0; }
   padding: var(--space-2) var(--space-3) var(--space-3); background: var(--paper); border-top: 1px solid var(--line);
 }
 @media (min-height: 480px) {
-  .web-chat-foot { position: sticky; z-index: 5; bottom: calc(69px + env(safe-area-inset-bottom)); }
+  .web-chat-foot { position: sticky; z-index: 5; bottom: var(--tabs-height); }
 }
 .web-chat-foot .web-error, .web-chat-foot .web-notice { margin: 0; }
 .web-chat-write { display: flex; flex-direction: column; gap: var(--space-1); }
@@ -1084,8 +1091,8 @@ a.web-time { text-decoration: none; }
   gap: var(--space-2); margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
 }
 @media (min-height: 520px) {
-  .web-book-ask:has(> .web-book-picked:not([hidden])) { position: sticky; z-index: 5; bottom: calc(69px + env(safe-area-inset-bottom)); }
-  html:has(.web-book-picked:not([hidden])) { scroll-padding-bottom: calc(69px + 240px + env(safe-area-inset-bottom)); }
+  .web-book-ask:has(> .web-book-picked:not([hidden])) { position: sticky; z-index: 5; bottom: var(--tabs-height); }
+  html:has(.web-book-picked:not([hidden])) { scroll-padding-bottom: calc(var(--tabs-height) + 240px); }
 }
 @media (min-width: 720px) and (min-height: 520px) {
   .web-book-ask:has(> .web-book-picked:not([hidden])) { bottom: 0; }
@@ -1454,4 +1461,30 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 .web-reviews .web-reviews-all { margin-top: var(--space-1); }
 @media (min-width: 720px) {
   .web-reviews .web-reviews-all, .web-reviews-page .web-button { align-self: flex-start; width: auto; }
+}
+
+/* =============================================================================
+   Large text on a narrow screen. An em here is the text size set in the browser, so at the usual 16px no phone
+   is as narrow as 19.9em (318px) and nothing changes; at twice the size it is 637px. What stands side by side
+   goes one under the other, so no word is cut or split between its letters.
+   ============================================================================= */
+@media (max-width: 19.9em) {
+  .web-row-link { flex-wrap: wrap; }
+  .web-row-name { flex-basis: 60%; }
+  .web-row-value { margin-left: auto; }
+}
+@media (max-width: 17em) {
+  .web-agenda, .web-pair { flex-direction: column; }
+  .web-agenda-time { width: auto; }
+  .web-actions { grid-template-columns: 1fr; }
+  .web-button { padding-block: var(--space-2); text-align: center; }
+  /* The photo and the heart, or the photo and the name, on one line; the rest gets the full width under them. */
+  .web-chat-row, .web-explore-card, .web-book-coach { flex-wrap: wrap; }
+  .web-chat-row-side { flex: 1 0 100%; flex-direction: row; justify-content: flex-end; }
+  .web-explore-card-words, .web-book-coach .web-person-words { order: 1; flex: 1 0 100%; }
+  .web-place-picked { flex-direction: column; align-items: flex-start; }
+  .web h1, .web h2 { hyphens: auto; hyphenate-limit-chars: 12 4 4; overflow-wrap: anywhere; }
+}
+@media (min-width: 720px) and (max-width: 40em) {
+  .web-bar, .web-tabs { flex-wrap: wrap; }
 }
