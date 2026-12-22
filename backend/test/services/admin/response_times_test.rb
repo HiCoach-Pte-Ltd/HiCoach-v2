@@ -18,8 +18,8 @@ module Admin
       assert_equal [ 4, 3, 45 * 60, 120 * 60, 1, 25 ],
                    [ bookings.count, bookings.answered, bookings.typical, bookings.slowest, bookings.missed, bookings.missed_share ]
 
-      name, figures = ResponseTimes.new(now: t("2026-12-14 12:00")).by_coach.first
-      assert_equal [ coach.user.name, 4 ], [ name, figures[:bookings].count ]
+      busiest, figures = ResponseTimes.new(now: t("2026-12-14 12:00")).by_coach.first
+      assert_equal [ coach.user, 4 ], [ busiest, figures[:bookings].count ]
     end
 
     test "cancellations: how long until the other side saw it" do

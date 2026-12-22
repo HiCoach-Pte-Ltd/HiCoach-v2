@@ -118,7 +118,7 @@ module Coach
         taken_weeks: taken.map do |date|
           { date: date.iso8601, line: RescheduleLines.taken_week(date.in_time_zone + series.start_minute.minutes + offset.minutes) }
         end,
-        scope_line: (RescheduleLines.all_later(from_on, starts_at) if offset && @scope == "all_later")
+        scope_line: (RescheduleLines.all_later(starts_at) if offset && @scope == "all_later")
       )
     end
   end

@@ -113,11 +113,80 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a tapped length shows as picked while its page opens" do
-    get "/daniel-reyes"
-    assert_response :success
-    assert_select ".web-lengths ~ .web-book-price"
-    assert_includes response.body, 'lengths.setAttribute("aria-busy", "true")'
+  # Joshua, 22 Dec 2026: "I clicked 30min but it took so long for the page to load". The page fetches the other
+  # lengths' parts and puts them in place of its own, so they have to be what the page at that length has.
+  def parts = css_select("[data-length-part]").to_h { [ _1["data-length-part"], _1.inner_html.squish ] }
+
+  test "a length's parts are the page's own at that length, signed out and signed in, with the suggested times" do
+    query = { length: "90", wanted: "2026-12-16T17:30:00+08:00" }.to_query
+    at_sample_time do
+      [ false, true ].each do |signed_in|
+        sign_in_as_lisa if signed_in
+        get "#{PAGE}?#{query}"
+        page = parts
+        get "#{PAGE}/times?#{query}"
+        assert_response :ok
+        assert_equal %w[price none times], parts.keys
+        assert_equal page, parts
+        assert_select "[data-length-part=price] .web-book-price", "1 h 30 min, S$120"
+        assert_select "form, script", count: 0
+        assert_equal signed_in, parts["times"].include?(%(name="times[]"))
+        assert_select "[data-length-part=times][data-pick=?]", signed_in.to_s
+        assert_equal signed_in, suggested.present?
+      end
+    end
+  end
+
+  test "a length's parts leave out a start taken since the page opened" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{PAGE}/times?length=60"
+      assert_select "input[value=?]", "2026-12-16T17:00:00+08:00"
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-16 17:00"), ends_at: t("2026-12-16 18:00"))
+      get "#{PAGE}/times?length=60"
+      assert_select "input[value=?]", "2026-12-16T17:00:00+08:00", count: 0
+    end
+  end
+
+  # Three are asked for as the page opens: one answered late would undo a sign-in, or lose "Booking sent".
+  test "a length's parts leave the session cookie alone" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      assert_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      get "#{PAGE}/times?length=30"
+      assert_response :ok
+      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+    end
+  end
+
+  test "a coach's own page and one not taking bookings have no parts to give" do
+    at_sample_time do
+      sign_in_as_lisa
+      coach.update!(user: lisa)
+      get "#{PAGE}/times?length=30"
+      assert_response :not_found
+      assert_empty response.body
+      coach.update!(user: users(:daniel))
+      coach.weekly_availabilities.delete_all
+      get "#{PAGE}/times?length=30"
+      assert_response :not_found
+    end
+  end
+
+  test "without a free start for the length the form and the steps are there but hidden, for a length that has one" do
+    coach.weekly_availabilities.each { |hours| hours.update!(end_minute: hours.start_minute + 60) }
+    hidden = -> { %w[form.web-book-form [data-steps]].map { |part| css_select(part).sole.key?("hidden") } }
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{PAGE}?length=120"
+      assert_equal [ true, true ], hidden.call
+      assert_select "[data-length-part=none] .web-book-policy"
+      assert_empty parts["times"]
+      get "#{PAGE}?length=60"
+      assert_equal [ false, false ], hidden.call
+      assert_empty parts["none"]
+    end
   end
 
   test "with no free start for the length, the page says so and offers another length" do
@@ -322,6 +391,36 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get "/home"
       assert_includes response.body, "Waiting for your coach"
       assert_select "a.web-agenda[href=?]", "/home/lessons/#{lesson.id}"
+    end
+  end
+
+  test "Book now sent twice, as on a slow phone, books once and still ends on the lesson with Booking sent" do
+    form = { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id }
+    at_sample_time do
+      sign_in_as_lisa
+      assert_difference -> { Lesson.count } => 1, -> { Notification.where(user: coach.user).count } => 1 do
+        2.times { post "#{PAGE}/book", params: form }
+      end
+      assert_redirected_to "/home/lessons/#{Lesson.find_by!(payer: lisa, status: "waiting_for_coach").id}"
+      follow_redirect!
+      assert_select ".web-sent h2", "Booking sent"
+      assert_select ".web-error", 0
+    end
+  end
+
+  # After a booking, the browser's Back would leave the time ticked behind a form that looks empty.
+  test "a booking that was sent tells the booking page to start clean, and the browser never ticks a time itself" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      assert_select "input[name='times[]']" do |boxes|
+        assert_equal [ "off" ], boxes.map { _1["autocomplete"] }.uniq
+      end
+      assert_select "script", text: /getItem\("booking-sent"\).*form\.reset\(\)/m
+
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id }
+      follow_redirect!
+      assert_select "script", text: /setItem\("booking-sent"/
     end
   end
 
@@ -699,10 +798,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     assert_includes response.body, "This is your booking page."
+    assert_includes response.body, "Students pick a time here"
     assert_select "a.web-book-message", 0, "nobody writes to themselves"
     assert_not_includes response.body, %(name="times[]")
 
     coach.coach_sports.update_all(hourly_rate_cents: nil)
+    at_sample_time { get PAGE }
+    assert_includes response.body, "This is your booking page. Students can&#39;t book on this page yet. Still to add: your rate."
+    assert_not_includes response.body, "Students pick a time here"
     reset!
     at_sample_time { get PAGE }
     assert_includes response.body, "Daniel isn&#39;t taking bookings here yet. Message Daniel to set up a lesson."
@@ -839,10 +942,12 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "You took this request back on Sat 12 Dec. Nothing is charged."
       assert_not_includes response.body, %(action="#{page}/take_back")
 
+      # A second tap: the same answer, and no red box.
       post "#{page}/take_back"
-      assert_redirected_to page
+      assert_redirected_to "/home"
       follow_redirect!
-      assert_includes response.body, "That request isn&#39;t waiting for an answer any more."
+      assert_includes response.body, "You took your request back. Nothing is charged."
+      assert_select ".web-error", 0
 
       # A booked lesson has nothing to take back.
       get "/home/lessons/#{lessons(:chloe_today).id}"
@@ -863,6 +968,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get page
       assert_response :ok
       assert_includes response.body, "Waiting for Daniel"
+      assert_select "button[data-busy='Taking it back…']", "Take back request"
       assert_includes response.body, "Tennis lesson with Daniel Reyes"
       assert_includes response.body, "Wednesdays at 7:00 am"
       assert_includes response.body, "Wed 16 Dec"

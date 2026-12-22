@@ -1534,8 +1534,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_100000) do
     t.uuid "v2_id"
     t.string "skip_reason"
     t.datetime "created_at", null: false
+    t.datetime "booked_for"
     t.index ["v1_table", "v1_id", "v2_table"], name: "index_v1_imports_on_v1_table_and_v1_id_and_v2_table", unique: true
     t.index ["v1_table", "v1_id"], name: "index_v1_imports_on_v1_table_and_v1_id", unique: true, where: "(v2_table IS NULL)"
+    t.index ["v2_id"], name: "index_v1_imports_on_booked_lesson", where: "(booked_for IS NOT NULL)"
     t.check_constraint "(v2_table IS NULL) = (v2_id IS NULL) AND (v2_id IS NULL) <> (skip_reason IS NULL)", name: "v1_imports_written_or_skipped"
   end
 

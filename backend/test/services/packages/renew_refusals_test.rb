@@ -1,0 +1,82 @@
+require "test_helper"
+
+# When a package doesn't renew by itself, or only once (spec, "Lesson packages", Auto-renew: "A renewal is tried
+# once. Besides a price rise, a change to the package's hours also asks the student first. A student stopped from
+# booking isn't charged; they are told it didn't renew."). Sarah Koh has bought 2 hours of tennis from Daniel.
+module Packages
+  class RenewRefusalsTest < ActiveSupport::TestCase
+    include ActiveJob::TestHelper
+
+    def daniel = coach_profiles(:daniel)
+    def sarah = users(:sarah_koh)
+    def told(kind) = Notification.where(user: sarah, kind: kind)
+
+    setup do
+      travel_to t("2026-12-12 08:45")
+      @package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 2, price_cents: 19_000, expiry_weeks: 4)
+      give_card(sarah)
+    end
+
+    def buy(fake)
+      Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: Time.current, auto_renew: true).call
+        .tap { fake.captured.clear }
+    end
+
+    # Books all of the package's credit, with nothing it asks for run yet.
+    def use_up = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 12:00"))
+
+    def assert_not_renewed(fake, purchase, reason)
+      Renew.sweep(now: Time.current)
+      assert_empty fake.captured
+      assert_nil purchase.reload.renewal
+      assert_equal [ reason ], told("package_renewal_stopped").map { _1.data["reason"] }
+      Renew.sweep(now: Time.current + 1.hour)
+      assert_equal 1, told("package_renewal_stopped").count, "it is tried once"
+    end
+
+    test "a change to the package's hours asks her first, with a link to buy it" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        use_up
+        @package.update!(hours: 3)
+        assert_not_renewed(fake, purchase, "price_changed")
+        assert_match PackageLink.where(payer: sarah).sole.url, told("package_renewal_stopped").sole.data["link_url"]
+      end
+    end
+
+    test "a student stopped from booking isn't charged, and is told it didn't renew" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        use_up
+        BookingStop.create!(user: sarah, stopped_by: users(:lisa), reason: "Didn't turn up", stopped_at: Time.current)
+        assert_not_renewed(fake, purchase, "account_stopped")
+      end
+    end
+
+    test "two renewals of the same package that were both asked for charge her once" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        use_up
+        both = 2.times.map { Renew.new(PackagePurchase.find(purchase.id), now: Time.current) }
+        both.each(&:call)
+        assert_equal [ 19_000 ], fake.captured.map(&:last)
+        assert_equal 1, PackagePurchase.where(renewed_from: purchase).count
+      end
+    end
+
+    # Spec: "the new credit pays off their unpaid lessons with that coach in that sport".
+    test "a renewal pays off what she owes in the package's sport only" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-08 09:00"), ends_at: t("2026-12-08 10:00"),
+                                  sport: Sport.create!(name: "Golf"), status: "completed")
+        Payments::Unpaid.record(lesson, nil, now: lesson.ends_at)
+        use_up
+        Renew.sweep(now: Time.current)
+        assert_equal "paid", purchase.reload.renewal.status
+        assert_equal [ 8000, nil ], lesson.reload.unpaid_charge.values_at(:amount_cents, :paid_at)
+        assert_equal 120, purchase.renewal.credit_batch.left_minutes
+      end
+    end
+  end
+end

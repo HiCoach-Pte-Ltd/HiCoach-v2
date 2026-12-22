@@ -193,8 +193,26 @@ module Student
     # A hold waiting for the student's bank: approve it in time or the lesson is cancelled (Payments::Approval).
     # nil with nothing to approve.
     def approve_line
-      by = Payments::Approval.new(@lesson, @user, now: @now).approve_by
-      "Your bank wants to approve the payment for this lesson. Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." if by
+      approval = Payments::Approval.new(@lesson, @user, now: @now)
+      return unless approval.bank_waiting?
+
+      by = approval.approve_by
+      "Your bank wants to approve the payment for this lesson. " +
+        (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
+    end
+
+    # A lesson from the old app that is never cancelled for its card (Payments::CardGrace.paid_at_once) and has no
+    # card that can pay: what to do. nil for the other parent.
+    def add_card_line
+      return if other_payer || !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
+      return if @lesson.card_payments.any?(&:held?) || !Payments::CardGrace.paid_at_once?(@lesson)
+
+      declined = Payments::CardGrace.declined_payment(@lesson)
+      return unless declined || Payments::PlaceHold.card_for(@lesson.payer).nil?
+
+      money = Copy.money(Lessons::Payment.new(@lesson, now: @now).card_cents)
+      "#{declined ? 'Your card was declined, so this' : 'This'} lesson isn't paid for yet. It goes ahead. " \
+        "Add #{declined ? 'another' : 'your'} card in Account, Your card, and #{money} is taken when it ends."
     end
 
     # A booking whose hold the bank wants to approve with the person: the line above "Approve the
@@ -382,15 +400,14 @@ module Student
     def other_payer = Family.payer_for(@user, @lesson)
 
     def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)
-    def repeats_line = "Every #{Copy.weekday_plural(@lesson.recurring_series.weekday).delete_suffix('s')}"
+    def repeats_line = "Every #{Coach::RescheduleLines.pattern_start(@lesson).strftime('%A')}"
 
     private
 
     # After the coach's no to a report, while "Report" isn't on the page yet: it comes when the lesson ends.
     def report_later_line = (Disagreements::Page.later_line if @now < @lesson.ends_at && !@lesson.disagreement)
 
-    # Who cancelled, and whether it was charged. Other reasons (weather, a holiday, a failed hold) get
-    # their own wording with the pieces that build them.
+    # Who cancelled, or what did, and whether it was charged: every reason a Cancellation has is worded.
     def cancelled_line
       cancellation = @lesson.cancellation
       return unless cancellation
@@ -410,6 +427,14 @@ module Student
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
       when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. Nothing is charged."
+      when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. Nothing is charged."
+      when "week_skipped" then "#{week_skipped_reason} Nothing is charged."
+      when "another_booking_accepted" then "Someone else was confirmed for this time first. Nothing is charged."
+      when "no_answer_from_student" then "Nobody accepted this lesson before it ended. Nothing is charged."
+      when "failed_hold" then "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged."
+      when "series_cancelled"
+        "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
+        "#{Payments::HoldFailed::SERIES_LIMIT} times. Nothing is charged."
       when SwitchedOff::REASON then SwitchedOff::LINE
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
@@ -464,10 +489,18 @@ module Student
     # "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 2 Jan. Nothing is charged."
     def holiday_line(cancellation)
       whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
-      holiday = cancellation.student_holiday
-      dates = ", #{HolidaysPage.dates(holiday.starts_on, holiday.ends_on)}" if holiday
-      charge = late_charge(cancellation)
-      "This lesson was cancelled for #{whose} holiday#{dates}. #{charge}"
+      "This lesson was cancelled for #{whose} holiday#{dates_of(cancellation.student_holiday)}. #{late_charge(cancellation)}"
+    end
+
+    # ", Sat 19 Dec – Sat 2 Jan"; nil for a holiday removed since.
+    def dates_of(holiday) = (", #{HolidaysPage.dates(holiday.starts_on, holiday.ends_on)}" if holiday)
+
+    # Why this week of the weekly lessons was skipped, as the page for picking another time says it:
+    # "Daniel skipped this week."
+    def week_skipped_reason
+      record = @lesson.series_weeks.find { _1.status == "skipped" } or return "This week was skipped."
+      week = SkippedWeeks::Week.new(record: record, series: record.recurring_series, starts_at: nil, ends_at: nil, pick_by: nil)
+      SkippedWeekPage.reason(week, @user).upcase_first
     end
 
     # "S$80 is held on your card, not taken." while a booking's hold waits with it; else nil. A hold

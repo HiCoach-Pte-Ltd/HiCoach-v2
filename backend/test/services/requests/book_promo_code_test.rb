@@ -33,6 +33,17 @@ module Requests
       assert_equal "You earn S$37.56 with SUMMER10", Coach::LessonMoney.for(lesson, now: now)[:line]
     end
 
+    # Requests::Book's again, which the app and hicoach.app both send.
+    test "the same request with a code it didn't have, or without the one it had, isn't the same request" do
+      book(sunday, promo_code: nil, again: true)
+      assert_equal "book_asked_already", refusal(sunday, again: true).code, "the page showed S$40 and S$80 was booked"
+      wednesday = t("2026-12-16 07:00")
+      with_code = book(wednesday, again: true).lessons.sole
+      assert_equal "book_asked_already", refusal(wednesday, promo_code: "", again: true).code
+      assert_equal [ with_code ], book(wednesday, again: true).lessons, "a second press with the code"
+      assert_equal 1, uses
+    end
+
     test "it comes off the lesson's price only, never the distance charge" do
       lesson = book(sunday).lessons.sole
       lesson.update!(surcharge_cents: 500)

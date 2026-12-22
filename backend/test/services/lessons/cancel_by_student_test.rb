@@ -83,10 +83,37 @@ module Lessons
       assert_equal "lapsed", request.reload.status
     end
 
-    test "refused: a second time, a started lesson, a lesson that isn't booked, all later without a series" do
-      cancel(:alex_next_sunday, by: :alex)
+    test "sent again by the same person it changes nothing and answers with the same lessons; by anyone else it is refused" do
+      first = cancel(:chloe_today, by: :lisa, scope: "all_later")
       assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
-        assert_equal "not_cancellable", refusal(:alex_next_sunday, by: :alex)
+        assert_equal first, cancel(:chloe_today, by: :lisa, scope: "all_later")
+      end
+
+      Cancellation.create!(lesson: lessons(:alex_next_sunday), reason: "coach", inside_window: false, cancelled_at: now)
+      lessons(:alex_next_sunday).update!(status: "cancelled")
+      assert_equal "not_cancellable", refusal(:alex_next_sunday, by: :alex)
+    end
+
+    test "after one lesson was cancelled, ending the weekly lesson from it is refused, not answered as done" do
+      cancel(:chloe_dec_19, by: :lisa)
+      assert_equal "not_cancellable", refusal(:chloe_dec_19, by: :lisa, scope: "all_later")
+      assert_equal "active", chloe.reload.status
+    end
+
+    test "nothing is cancelled when it costs something else than the page said" do
+      priya = lessons(:priya_next_sunday)
+      code = assert_raises(::Requests::Refused) do
+        CancelByStudent.new(users(:priya), priya, scope: "this_lesson", now: now, shown_cost: "0-0-0").call
+      end.code
+      assert_equal [ "cancel_cost_changed", "confirmed" ], [ code, priya.reload.status ]
+
+      shown = Student::CancelPage.new(priya, scope: "this_lesson", now: now).shown_cost
+      CancelByStudent.new(users(:priya), priya, scope: "this_lesson", now: now, shown_cost: shown).call
+      assert_equal "cancelled", priya.reload.status
+    end
+
+    test "refused: a started lesson, a lesson that isn't booked, all later without a series" do
+      assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
         assert_equal "not_cancellable", refusal(:priya_next_sunday, by: :priya, now: t("2026-12-13 08:00"))
         assert_equal "not_cancellable", refusal(:priya_request, by: :priya)
         assert_equal "invalid_scope", refusal(:priya_next_sunday, by: :priya, scope: "all_later")

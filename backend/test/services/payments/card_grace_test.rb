@@ -107,4 +107,236 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_empty reminders
     assert_equal "held", booked.card_payments.sole.status
   end
+
+  # A lesson that came over as booked, starting less than a day after the import: past its hold's deadline already.
+  def soon(starts_at = t("2026-12-13 07:00"))
+    @booked ||= create_confirmed(learner: :sarah_koh, starts_at: starts_at, ends_at: starts_at + 1.hour).tap do |lesson|
+      moved
+      V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, booked_for: starts_at, created_at: now)
+    end
+  end
+
+  def charge_at(time) = travel_to(time) { CardChargesJob.perform_now }
+  def note(at = now) = Coach::LessonDetails.new(soon.coach_profile, soon.reload, now: at).call
+  def student_page(at = now) = Student::LessonPage.new(soon.reload, sarah, now: at)
+  def goes_ahead = "The lesson goes ahead, and you're paid once the money arrives."
+
+  test "a lesson that starts within a day of the import isn't cancelled: its payer is asked to pay at once" do
+    soon
+    with_payments do
+      2.times { run_at(now) }
+      assert_equal "confirmed", soon.reload.status
+      assert card_missing?(now)
+      notice = reminders.sole
+      assert_equal "Add your card to pay for your lesson on Sun 13 Dec", notice.title
+      assert_equal "Your card didn't move over from the old HiCoach app, so your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. " \
+                   "The lesson goes ahead. Add your card now, and S$80 is taken when it ends.", notice.body
+      assert_equal "Sarah has no card saved yet. #{goes_ahead}", note.dig(:payment, :note)
+      assert_equal "Remind Sarah Koh to add a card. #{goes_ahead}", note[:card_missing_line]
+      assert_equal "This lesson isn't paid for yet. It goes ahead. Add your card in Account, Your card, and S$80 is taken when it ends.",
+                   student_page.add_card_line
+
+      charge_at(t("2026-12-13 08:05"))
+    end
+    assert_equal UnpaidCharge::NO_CARD, soon.reload.unpaid_charge.reason
+    assert_equal "completed", soon.status
+    assert_empty CoachEarning.where(lesson: soon)
+  end
+
+  test "a card added is held at the next run and charged once at the end" do
+    soon
+    with_payments do
+      run_at(now)
+      give_card(sarah)
+      run_at(t("2026-12-12 09:00"))
+      assert_nil student_page.add_card_line
+      2.times { charge_at(t("2026-12-13 08:05")) }
+    end
+    assert_equal [ "charged" ], soon.reload.card_payments.pluck(:status)
+    assert_equal 1, CoachEarning.where(lesson: soon).count
+    assert_equal 1, reminders.count
+  end
+
+  test "Airwallex being down never cancels it, with a card from the start or one added since" do
+    give_card(sarah)
+    soon
+    with_payments do |fake|
+      fake.down = true
+      3.times { |i| run_at(now + (i * 5).minutes) }
+      assert_equal "confirmed", soon.reload.status
+      assert_empty reminders
+      assert_equal "The card isn't held yet. HiCoach keeps trying. #{goes_ahead}", note.dig(:payment, :note)
+
+      fake.down = false
+      run_at(now + 20.minutes)
+    end
+    assert_equal "held", soon.reload.card_payments.sole.status
+  end
+
+  test "a declined card never cancels it: it is tried once, another is asked for, and with none the money is owed" do
+    give_card(sarah)
+    soon
+    with_payments do |fake|
+      fake.decline_with = "insufficient_funds"
+      3.times { |i| run_at(now + (i * 5).minutes) }
+      assert_equal "confirmed", soon.reload.status
+      assert_equal 1, soon.card_payments.count
+      assert_equal "Your card was declined, so your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. " \
+                   "The lesson goes ahead. Add another card now, and S$80 is taken when it ends.", reminders.sole.body
+      assert_equal "Sarah's card was declined. #{goes_ahead}", note.dig(:payment, :note)
+      assert_match "Your card was declined, so this lesson isn't paid for yet. It goes ahead.", student_page.add_card_line
+
+      charge_at(t("2026-12-13 08:05"))
+      assert_equal "insufficient_funds", soon.reload.unpaid_charge.reason
+
+      fake.decline_with = nil
+      travel_to(t("2026-12-13 09:00")) { Payments::Unpaid.pay(sarah, now: Time.current) }
+    end
+    assert soon.unpaid_charge.reload.paid?
+    assert_equal 1, CoachEarning.where(lesson: soon).count
+  end
+
+  test "each new card is tried, and its payer told when that one is declined too" do
+    soon
+    with_payments do |fake|
+      run_at(now)
+      fake.decline_with = "insufficient_funds"
+      [ 10, 20 ].each do |minutes|
+        PaymentCard.where(user: sarah).update_all(status: "replaced")
+        travel_to(now + minutes.minutes) { give_card(sarah) }
+        2.times { run_at(now + (minutes + 5).minutes) }
+      end
+    end
+    assert_equal [ nil, true, true ], reminders.map { _1.data["declined"] || nil }
+    assert_equal 2, soon.card_payments.count
+  end
+
+  test "a bank that wants to approve it never cancels it: its payer is asked to approve, with no time by which it is lost" do
+    give_card(sarah)
+    soon
+    with_payments do |fake|
+      fake.needs_action = true
+      2.times { run_at(now) }
+      assert_equal "confirmed", soon.reload.status
+      asked = Notification.where(lesson: soon, kind: "lesson_needs_approval").sole
+      assert_equal "Your bank wants to approve the payment for your lesson with Daniel on Sun 13 Dec, 7:00 am. " \
+                   "Approve it now, so it's paid for when it ends. The lesson goes ahead.", asked.body
+      assert_equal "Your bank wants to approve the payment for this lesson. Approve it now, so it's paid for when it ends. The lesson goes ahead.",
+                   student_page.approve_line
+      assert_nil Payments::Approval.new(soon, sarah, now: now).deadline_line
+      assert_equal "Sarah's bank wants Sarah to approve the payment. #{goes_ahead}", note.dig(:payment, :note)
+
+      charge_at(t("2026-12-13 08:05"))
+    end
+    assert_equal "needs_approval", soon.reload.unpaid_charge.reason
+  end
+
+  test "exactly 24 hours after the import is within the day; a minute more is not" do
+    soon(now + 24.hours)
+    with_payments { run_at(now) }
+    assert_equal "confirmed", soon.reload.status
+
+    @booked = nil
+    V1Import.delete_all
+    Lesson.where(learner: learners(:sarah_koh), status: "confirmed").destroy_all
+    soon(now + 24.hours + 1.minute)
+    with_payments do
+      run_at(now)
+      assert_match "or the lesson is cancelled.", reminders.sole.body
+      assert_equal "Remind Sarah Koh to add a card. Without one the lesson is cancelled.", note[:card_missing_line]
+      run_at(now + 1.minute)
+    end
+    assert_equal "failed_hold", soon.reload.cancellation.reason
+  end
+
+  test "moved to another time in v2 it keeps the usual rule, before it was asked for and after" do
+    soon
+    with_payments do
+      run_at(now)
+      travel_to(now + 1.hour) { soon.move_to!(t("2026-12-31 10:00"), t("2026-12-31 11:00")) }
+      run_at(t("2026-12-29 10:00"))
+      assert_match "or the lesson is cancelled.", reminders.last.body
+      run_at(t("2026-12-30 10:00"))
+    end
+    assert_equal "failed_hold", soon.reload.cancellation.reason
+  end
+
+  test "a later moved lesson rescheduled in v2 to less than a day away is cancelled without its hold" do
+    soon(t("2026-12-24 10:00"))
+    with_payments do
+      travel_to(t("2026-12-17 09:00")) { soon.move_to!(t("2026-12-17 20:00"), t("2026-12-17 21:00")) }
+      run_at(t("2026-12-17 09:05"))
+    end
+    assert_equal "failed_hold", soon.reload.cancellation.reason
+  end
+
+  test "a request accepted in v2, a week v2 made and a lesson booked in v2 are cancelled without their hold" do
+    soon
+    V1Import.where(v2_table: "lessons").update_all(booked_for: nil)   # how a request comes over
+    with_payments { run_at(now) }
+    assert_equal "failed_hold", soon.reload.cancellation.reason
+  end
+
+  test "cancelled late with no card, then a card: it is owed, and paid once" do
+    soon
+    with_payments do
+      run_at(now)
+      travel_to(t("2026-12-12 20:00")) { Lessons::CancelByStudent.new(sarah, soon.reload, scope: "this_lesson", now: Time.current).call }
+      charge_at(t("2026-12-12 20:05"))
+      assert_equal UnpaidCharge::NO_CARD, soon.reload.unpaid_charge.reason
+
+      give_card(sarah)
+      travel_to(t("2026-12-12 21:00")) { Payments::Unpaid.pay(sarah, now: Time.current) }
+      2.times { charge_at(t("2026-12-12 21:05")) }
+    end
+    assert soon.unpaid_charge.reload.paid?
+    assert_equal 1, soon.card_payments.where(status: "charged").count
+    assert_equal 1, CoachEarning.where(lesson: soon).count
+  end
+
+  test "cancelled late, and a card added before the next run: charged once and nothing is owed" do
+    soon
+    with_payments do
+      run_at(now)
+      travel_to(t("2026-12-12 20:00")) { Lessons::CancelByStudent.new(sarah, soon.reload, scope: "this_lesson", now: Time.current).call }
+      give_card(sarah)
+      2.times { charge_at(t("2026-12-12 20:05")) }
+    end
+    assert_equal 1, soon.card_payments.where(status: "charged").count
+    assert_nil soon.reload.unpaid_charge
+  end
+
+  test "credit that arrives pays for it: nothing more is asked for or owed" do
+    soon
+    with_payments do
+      run_at(now)
+      travel_to(now + 1.hour) do
+        Credits::TopUp.attempt(give_credit(sarah, 60))
+      end
+      assert_equal 60, soon.reload.reserved_credit_minutes
+      run_at(t("2026-12-12 10:05"))
+      assert_nil student_page.add_card_line
+      charge_at(t("2026-12-13 08:05"))
+    end
+    assert_equal 1, reminders.count
+    assert_nil soon.reload.unpaid_charge
+  end
+
+  test "an account that is switched off, the payer's or the coach's, is asked for nothing and owes nothing" do
+    %i[sarah_koh daniel].each do |who|
+      Lesson.where(learner: learners(:sarah_koh)).destroy_all
+      V1Import.delete_all
+      @booked = nil
+      soon
+      users(who).update!(switched_off_at: now)
+      with_payments do
+        run_at(now)
+        travel_to(now) { SwitchedOff.sweep(now: now) }
+        charge_at(t("2026-12-13 08:05"))
+      end
+      assert_equal "account_switched_off", soon.reload.cancellation.reason, who
+      assert_nil soon.unpaid_charge
+      users(who).update!(switched_off_at: nil)
+    end
+  end
 end

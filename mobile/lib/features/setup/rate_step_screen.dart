@@ -140,6 +140,15 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                     decimal: true,
                   ),
                   errorText: _errors[s.id],
+                  // The coach is putting it right: what Save said no longer
+                  // holds.
+                  onChanged: (_) {
+                    if (_error == null && _errors[s.id] == null) return;
+                    setState(() {
+                      _error = null;
+                      _errors.remove(s.id);
+                    });
+                  },
                 ),
                 RateAdvice(controller: _box(s), enabled: !_sending),
                 const SizedBox(height: HiCoachShape.space16),

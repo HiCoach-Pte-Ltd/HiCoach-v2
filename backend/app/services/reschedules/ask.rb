@@ -14,6 +14,9 @@ module Reschedules
   # it: that week is left out (stored as a skipped RescheduleRequestWeek, as when the coach sends a
   # change), and the student sees which before sending.
   #
+  # Sent again by the same person with the same times (a double tap, or a lost answer), it answers with the request
+  # already waiting, and the coach isn't told again.
+  #
   # Refused (Requests::Refused): invalid_scope, invalid_date (the until date), one_time_for_series, no_reschedules, too_many_times, not_reschedulable (not booked, or
   # started), reschedule_waiting (a request from either side already waits on the lesson, or a
   # series change covers its week), slot_not_offered (no time, a time twice, or a time that isn't
@@ -80,10 +83,14 @@ module Reschedules
       limit = @coach.reschedule_times_limit
       refuse("too_many_times", Copy.too_many_times(limit)) if limit && @times.size > limit
       refuse("reason_needed", Copy.refusal("reason_too_long")) if @note && @note.length > NOTE_MAX_LENGTH
+      refuse("slot_not_offered", Copy.refusal("pick_a_time_first")) if @times.empty?
       Identity::Access.check_coach!(@coach)
 
       CoachLock.with(@coach) do
         @lesson.reload
+        sent = sent_already
+        next sent if sent
+
         skipped = series_change? ? check_series_change : check_one_lesson
         create_request(skipped)
       end
@@ -92,6 +99,11 @@ module Reschedules
     private
 
     def series_change? = SERIES_SCOPES.include?(@scope)
+
+    def sent_already
+      @lesson.reschedule_requests.where(status: "waiting", requested_by: @user, scope: @scope, until_on: @until_on)
+             .find { |request| request.times.map(&:starts_at) == @times.compact.sort }
+    end
 
     # No week is left out when one lesson moves.
     def check_one_lesson

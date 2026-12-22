@@ -74,7 +74,7 @@
             <td><%= Copy.money(withdrawal.amount_cents) %><% if withdrawal.reduced_cents.positive? %><br><span class="admin-muted">less <%= Copy.money(withdrawal.reduced_cents) %> for a payment that went back</span><% end %></td>
             <td><%= row.bank_account ? row.bank_account.line : "None yet" %></td>
             <td><%= sg_time(withdrawal.requested_at) %></td>
-            <td>
+            <td class="admin-words">
               <% if withdrawal.held? %>
                 <span class="admin-pill admin-pill-danger">On hold</span>
                 by <%= withdrawal.held_by&.name %>, <%= sg_time(withdrawal.held_at) %>: <span class="admin-text"><%= withdrawal.held_reason %></span><br>
@@ -144,7 +144,7 @@
             <td><%= Copy.money(payout.amount_cents) %></td>
             <td><%= payout.bank_line %></td>
             <td><%= payout.staff.name %>, <%= sg_time(payout.created_at) %></td>
-            <td><%= payout.standing %><% if payout.airwallex_status.present? %> <span class="admin-muted">(<%= payout.airwallex_status.downcase.tr("_", " ") %>)</span><% end %></td>
+            <td><%= payout.standing %><% if payout.airwallex_status.present? %> <span class="admin-muted">(Airwallex says: <%= payout.airwallex_status.downcase.tr("_", " ") %>)</span><% end %></td>
             <td><%= payout.airwallex_id %></td>
           </tr>
         <% end %>

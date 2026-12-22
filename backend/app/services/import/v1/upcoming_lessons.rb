@@ -88,8 +88,10 @@ module Import
         skip_weeks(lessons.values)
         check_credit
 
-        records = lessons.map { |v1_id, row| { v1_table: "bookings", v1_id:, v2_table: "lessons", v2_id: row[:id], skip_reason: nil, created_at: @now } } +
-                  skipped.map { |v1_id, reason| { v1_table: "bookings", v1_id:, v2_table: nil, v2_id: nil, skip_reason: reason, created_at: @now } }
+        # booked_for: which lessons came as booked, and for when (Payments::CardGrace.paid_at_once).
+        records = lessons.map { |v1_id, row| { v1_table: "bookings", v1_id:, v2_table: "lessons", v2_id: row[:id], skip_reason: nil,
+                                               booked_for: (row[:starts_at] if row[:status] == "confirmed"), created_at: @now } } +
+                  skipped.map { |v1_id, reason| { v1_table: "bookings", v1_id:, v2_table: nil, v2_id: nil, skip_reason: reason, booked_for: nil, created_at: @now } }
         V1Import.insert_all!(records) if records.any?
         report.add("upcoming bookings", in_v1: bookings.size, written: lessons.size, skipped: skipped.values.tally, notes: @notes.dup)
       end

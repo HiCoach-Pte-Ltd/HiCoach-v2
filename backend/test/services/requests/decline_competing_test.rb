@@ -87,7 +87,10 @@ module Requests
       count_queries = lambda do |starts_at|
         count = 0
         counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { decline_at(starts_at, starts_at + 1.hour) }
+        # Without the query cache: which reads it answers depends on the order the rows happen to come in.
+        ActiveRecord::Base.uncached do
+          ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { decline_at(starts_at, starts_at + 1.hour) }
+        end
         count
       end
       count_queries.call(t("2026-12-14 07:00"))

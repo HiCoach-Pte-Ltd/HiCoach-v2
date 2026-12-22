@@ -196,7 +196,7 @@ module Holidays
       Coach::LessonCard.card(id: item.lesson&.id, starts_at: item.starts_at, ends_at: item.ends_at, learner: series.learner, payer: series.payer,
                              location_name: item.lesson ? item.lesson.location_name : series.location_name,
                              private_note: item.lesson&.coach_private_note.presence, status: "confirmed", late_cancellation: false,
-                             series: { weekday: series.weekday }, reschedule: nil)
+                             series: { weekday: Series::Occurrences.new(series).pattern_start(item.week.usual_starts_at).to_date.cwday }, reschedule: nil)
     end
 
     # One row per payer and learner who is told: the dates back on and the dates newly cancelled.

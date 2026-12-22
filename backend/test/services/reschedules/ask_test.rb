@@ -85,7 +85,7 @@ module Reschedules
       n = Notification.find_by!(kind: "reschedule_requested")
       assert_equal [ users(:daniel), "all_later", nil ], [ n.user, n.data["scope"], n.data["until_on"] ]
       entry = Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == r.id }
-      assert_equal "From Sat 19 Dec, every Sun at 9:00 am.", entry[:change][:line]
+      assert_equal "From Sun 20 Dec, every Sun at 9:00 am.", entry[:change][:line]
 
       Answer.new(r, by: users(:daniel), accept: true, now: now).call
       assert_equal t("2026-12-20 09:00"), lesson.reload.starts_at
@@ -123,7 +123,7 @@ module Reschedules
       assert_equal "withdrawn", r.reload.status
       assert_not_includes Coach::Requests.waiting_reschedules(coach), r
       assert_equal t("2026-12-19 11:00"), lesson.reload.starts_at
-      assert_equal "not_waiting", assert_raises(::Requests::Refused) { TakeBack.new(r, by: users(:lisa), now: now).call }.code
+      assert_equal r, TakeBack.new(r, by: users(:lisa), now: now).call, "a second tap answers as the first"
       assert Ask.open?(lesson, now: now)
       assert ask(t("2026-12-16 07:00")).persisted?
     end
