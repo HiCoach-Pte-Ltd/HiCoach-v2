@@ -62,7 +62,8 @@ class RetentionTest < ActiveSupport::TestCase
     logger = Rails.logger
     Rails.logger = ActiveSupport::Logger.new(StringIO.new).tap { |l| l.formatter = ->(_, _, _, msg) { lines << msg } }
     ClearOldRecordsJob.perform_now
-    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages, 0 chat_reports" ], lines.grep(/Retention/)
+    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages, 0 chat_reports",
+                   "Retention: emailed 0 inactive accounts and closed 0" ], lines.grep(/Retention/)
   ensure
     Rails.logger = logger
   end

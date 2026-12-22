@@ -424,6 +424,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   they checked. "ID checked" has the outline of the seal. An ID alone doesn't open "Paid upfront" packages and
   doesn't put the coach first in Find a coach. A coach verified before this rule keeps the badge with the older,
   vaguer line until staff check both.
+- **S10. Accounts nobody has signed in to for 3 years** (5 choices; "Accounts nobody signs in to"). The rule is
+  your retention policy's: an email, then closed 30 days later. Chosen: anything outstanding leaves the account
+  alone, not only money and credit; an account moved from the old app counts from the day it was moved; accounts
+  that are switched off or on the staff list are left alone; the email's words. The first
+  can't go out until 3 years after launch.
 
 ## Design findings waiting for your pick
 

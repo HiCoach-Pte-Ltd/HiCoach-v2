@@ -46,7 +46,7 @@ module Admin
       user
     end
 
-    def self.closed(user) = "#{user.name} closed this account, so it can't be switched off or on."
+    def self.closed(user) = "#{user.name}'s account is closed, so it can't be switched off or on."
     private_class_method :closed
   end
 end

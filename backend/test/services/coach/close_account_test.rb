@@ -521,7 +521,7 @@ module Coach
         fake.intent_becomes(intent_id, "SUCCEEDED")
         link.update!(cancelled_at: now)
         close
-        assert_equal "Ben Ong closed this account and no student has unused credit, so there is nobody to remove.",
+        assert_equal "Ben Ong's account is closed and no student has unused credit, so there is nobody to remove.",
                      assert_raises(Admin::Refused) { Admin::CoachRemovals.remove(ben.reload, reason: "Asked", by: nina, now: now) }.message
 
         # An hour later Sarah has her 10 hours, with a coach nobody can book. The money for them is in
@@ -664,11 +664,11 @@ module Coach
       close
       nina = users(:nina)
       StaffMember.create!(email: "nina@hicoach.app", user: nina, approves_payouts: true)
-      said = "Ben Ong closed this account, so it can't be switched off or on."
+      said = "Ben Ong's account is closed, so it can't be switched off or on."
 
       assert_equal said, assert_raises(Admin::Refused) { Admin::AccountSwitches.on(user.reload, by: nina, now: now) }.message
       assert_equal said, assert_raises(Admin::Refused) { Admin::AccountSwitches.off(user.reload, reason: "Asked", by: nina, now: now) }.message
-      assert_equal "Ben Ong closed this account and no student has unused credit, so there is nobody to remove.",
+      assert_equal "Ben Ong's account is closed and no student has unused credit, so there is nobody to remove.",
                    assert_raises(Admin::Refused) { Admin::CoachRemovals.remove(ben.reload, reason: "Asked", by: nina, now: now) }.message
       assert_equal [ now, nil ], user.reload.values_at(:closed_at, :switched_off_at)
       assert_empty AccountSwitch.where(user: user)

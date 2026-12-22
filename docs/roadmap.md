@@ -387,8 +387,8 @@ Smaller, found while building:
   (`docs/requirements.md`, "A coach who leaves"; HiCoach removing a coach, with students' unused package credit
   paid back, is built, 16 Dec). A student or parent closing their account: built 22 Dec 2026 on the cautious
   side of each question below (`docs/requirements.md`, "A student or parent who leaves"). Still open there:
-  making the kept name and email anonymous after 7 years, and the email to accounts nobody has signed in to
-  for 3 years. Buying a package from the coach's booking page was built 22 Dec 2026.
+  making the kept name and email anonymous after 7 years. Accounts nobody has signed in to for 3 years are
+  emailed and closed 30 days later since 22 Dec 2026. Buying a package from the coach's booking page was built 22 Dec 2026.
 - **Slice 7, the student app** (`docs/superpowers/plans/2026-12-11-student-app.md`), in order: A5 the
   card (the server is built, 16 Dec; the app's screens are built, 16 Dec: "Your card" from Account, Pay now,
   adding or changing a card and the bank's approval in Airwallex's own card screen, the browser build's line to

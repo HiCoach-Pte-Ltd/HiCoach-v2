@@ -83,29 +83,19 @@ module Identity
     def close!(typed)
       refuse("close_word", "Type #{WORD} to close your account.") unless typed.to_s.strip.casecmp?(WORD)
 
-      # A coach's lock: a booking, a package bought or a charge that is going through with them is
-      # either seen here as outstanding, or finds the account closed. A student has no lock of their
-      # own: what they book in this very second is closed free by SwitchedOff's sweep.
-      locked do
-        @user.lock!("FOR NO KEY UPDATE")
+      shut do
         Access.check!(@user)
-        # As it is now (the lock read the user again, and the profile with it): a photo changed
-        # while this request was on its way is the one to delete.
-        @coach = @user.coach_profile
-        @sides = nil
-        refuse("close_outstanding", "Something is still outstanding, so your account can't be closed yet.") if outstanding.any?
-
-        sides.each(&:settle)
-        Access.shut!(@user, :closed_at, now: @now)
-        @user.update_columns(encrypted_password: nil)
+        refuse("close_outstanding", "Something is still outstanding, so your account can't be closed yet.") unless clear?
+        true
       end
-      delete_outside
-      # Open chat connections are cut, and what was still waiting for an answer is closed free
-      # (SwitchedOff::Close): requests, links, waiting-list places, and anything booked in this very
-      # second. Now, or by the sweep that runs every minute.
-      SwitchedOff.follow(@user, now: @now)
       { notice: NOTICE }
     end
+
+    # Closes the account of a person who was emailed and still hasn't signed in (Inactive), unless they have by
+    # now or something has become outstanding. Returns whether it closed.
+    def close_inactive! = shut { !Access.refused?(@user) && Inactive.told?(@user) && clear? }
+
+    def clear? = outstanding.none?
 
     # What closing deletes outside the database (docs/data-retention.md, "Closed accounts", point 1),
     # once the closing is saved and with no lock held: the account is closed whatever happens here,
@@ -121,6 +111,33 @@ module Identity
     end
 
     private
+
+    # Shuts the login and closes what is left on it, if the block says yes. Returns whether it did.
+    def shut
+      # A coach's lock: a booking, a package bought or a charge that is going through with them is
+      # either seen here as outstanding, or finds the account closed. A student has no lock of their
+      # own: what they book in this very second is closed free by SwitchedOff's sweep.
+      closed = locked do
+        @user.lock!("FOR NO KEY UPDATE")
+        # As it is now (the lock read the user again, and the profile with it): a photo changed
+        # while this request was on its way is the one to delete.
+        @coach = @user.coach_profile
+        @sides = nil
+        next false unless yield
+
+        sides.each(&:settle)
+        Access.shut!(@user, :closed_at, now: @now)
+        @user.update_columns(encrypted_password: nil)
+      end
+      return false unless closed
+
+      delete_outside
+      # Open chat connections are cut, and what was still waiting for an answer is closed free
+      # (SwitchedOff::Close): requests, links, waiting-list places, and anything booked in this very
+      # second. Now, or by the sweep that runs every minute.
+      SwitchedOff.follow(@user, now: @now)
+      true
+    end
 
     def sides
       @sides ||= [ (Coach::CloseAccount.new(@coach, now: @now) if @coach), Student::CloseAccount.new(@user, now: @now) ].compact
