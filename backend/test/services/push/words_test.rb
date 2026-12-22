@@ -242,7 +242,8 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(marcus, "weather_report_accepted", lesson: today, data: { answered: false }))
     assert_equal "Daniel agreed to the weather report for your lesson on Sat 12 Dec. Weather stopped play at 9:20 am: 30 min played. " \
                  "30 min of credit comes back to book with Daniel again.", words(marcus, "weather_report_accepted", lesson: today, data: { answered: true }).body
-    assert_equal [ "Weather report not accepted", "Daniel said no to the weather report for your lesson on Sat 12 Dec, so the lesson is charged in full.", on_today, false ],
+    assert_equal [ "Weather report not accepted", "Daniel said no to the weather report for your lesson on Sat 12 Dec, so the lesson is charged in full. " \
+                                                  "If you disagree, you can report it for 48 hours after the lesson.", on_today, false ],
                  said(words(marcus, "weather_report_declined", lesson: today, data: { answered: true }))
 
     assert_equal [ "No-show report taken back", "Marcus took back the report that you didn't show up for the lesson on Sat 12 Dec, 9:00 am. " \
@@ -251,7 +252,8 @@ class Push::WordsTest < ActiveSupport::TestCase
                                               "Nothing is charged.", on_today, false ], said(words(marcus, "no_show_accepted", lesson: today, data: { answered: false }))
     assert_equal [ "No-show report accepted", "You didn't answer Marcus's report in time, so the lesson on Sat 12 Dec, 9:00 am is cancelled and you aren't paid.",
                    "/lessons/#{today.id}", false ], said(words(daniel, "no_show_accepted", lesson: today, data: { answered: false }))
-    assert_equal [ "No-show report declined", "Daniel says your lesson on Sat 12 Dec, 9:00 am went ahead, so it is charged in full.", on_today, false ],
+    assert_equal [ "No-show report declined", "Daniel says your lesson on Sat 12 Dec, 9:00 am went ahead, so it is charged in full. " \
+                                              "If you disagree, you can report it for 48 hours after the lesson.", on_today, false ],
                  said(words(marcus, "no_show_declined", lesson: today, data: { answered: true }))
   end
 

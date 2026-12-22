@@ -7,8 +7,9 @@
 # removes Tom), and each parent themself (Children.remove). Tom can't remove Lisa.
 #
 # Refused (Requests::Refused): parent_limit (the child has 4 parents), parent_link_closed (a link
-# that is used, has ended, is the login's own, whose child is full, or whose sender's account has
-# been switched off), parent_remove (removing a parent the login didn't add).
+# that is used, has ended, is the login's own, whose child is full, or whose sender is no longer a
+# parent of the child or has had their account switched off), not_parent (Children.parent!),
+# parent_remove (removing a parent the login didn't add).
 module ParentLinks
   MAX_PARENTS = 4
   DAYS = 7
@@ -29,6 +30,7 @@ module ParentLinks
   # (the caller has checked that the child is theirs).
   def self.create(user, child, now:)
     child.with_lock do
+      Children.parent!(user, child)
       GuardianLink.find_or_create_by!(parent: user, learner: child)
       refuse("parent_limit", Copy.parent_limit(child.name)) if full?(child)
 
@@ -40,7 +42,8 @@ module ParentLinks
   #   :already  they are a parent of the child
   #   :used     the link has been used
   #   :expired  its 7 days are over
-  #   :closed   the parent who sent it has had their account switched off since (Identity::Access)
+  #   :closed   the parent who sent it is no longer the child's parent, or has had their account
+  #             switched off since (Identity::Access)
   #   :own      it is the link they sent
   #   :full     the child has 4 parents
   #   :open     they can join
@@ -49,7 +52,7 @@ module ParentLinks
     return :already if user && !own && GuardianLink.exists?(parent_id: user.id, learner_id: invite.learner_id)
     return :used if invite.used_at
     return :expired if invite.expires_at <= now
-    return :closed if Identity::Access.refused?(invite.invited_by)
+    return :closed if Identity::Access.refused?(invite.invited_by) || !GuardianLink.exists?(parent_id: invite.invited_by_id, learner_id: invite.learner_id)
     return :own if own
     return :full if full?(invite.learner)
 
@@ -94,6 +97,7 @@ module ParentLinks
   # The login removes a parent who joined through their link. The lessons that parent booked stay
   # theirs. They are told (parent_removed). Returns the parent removed.
   def self.remove(user, child, parent_id)
+    Children.parent!(user, child)
     link = child.guardian_links.where(invited_by_id: user.id).where.not(parent_id: user.id).find_by(parent_id: parent_id.to_s)
     refuse("parent_remove", Copy.refusal("parent_remove")) unless link
 
