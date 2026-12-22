@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
-import 'package:hi_coach/features/student_side/student_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -812,27 +811,6 @@ void main() {
       up = true;
       await _tap(t, find.text('Try again'));
       expect(find.text('Sun 13 Dec'), findsOneWidget);
-    });
-  });
-
-  group('Waiting for you', () {
-    testPhone('says nothing of hicoach.app: each card opens its page', (
-      t,
-    ) async {
-      await _app().pump(t);
-      expect(find.text('Waiting for you'), findsOneWidget);
-      expect(find.text(answerOnTheWebsite), findsNothing);
-    });
-
-    testPhone('a lesson opened from it says nothing of hicoach.app', (t) async {
-      // A disagreement (piece A10) is answered on the lesson's page now
-      // (student_disagreement_test.dart).
-      final app = _app();
-      await app.pump(t);
-      app.container.read(routerProvider).push(Routes.studentLesson(_id));
-      await t.pumpAndSettle();
-      expect(find.text('Move lesson'), findsOneWidget);
-      expect(find.text(answerOnTheWebsite), findsNothing);
     });
   });
 

@@ -69,20 +69,6 @@ Map<String, dynamic> _answer(RequestOptions o) {
   return base;
 }
 
-/// Records what the app asked to open in the browser.
-class _FakeSharing implements Sharing {
-  @override
-  dynamic noSuchMethod(Invocation _) => throw UnimplementedError();
-
-  final opened = <Uri>[];
-
-  @override
-  Future<bool> open(Uri uri) async {
-    opened.add(uri);
-    return true;
-  }
-}
-
 /// Lisa's phone. [reply] answers first; the examples the rest.
 TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
@@ -206,10 +192,9 @@ void main() {
   });
 
   // Slice 11, piece 9.
-  testPhone('Group classes on the switch: the rows, each opening its page '
-      'in the browser, and the filters kept', (t) async {
-    final sharing = _FakeSharing();
-    final app = _app(sharing: sharing);
+  testPhone('Group classes on the switch: the rows, each opening the '
+      'class, and the filters kept', (t) async {
+    final app = _app();
     await app.pump(t);
     await _open(t, app);
     final classes = find.descendant(
@@ -236,12 +221,10 @@ void main() {
       expect(find.text(line), findsOneWidget, reason: line);
     }
     await _tap(t, find.text("Beginners' clinic"));
-    expect(sharing.opened, [Uri.parse('https://hicoach.app/g/K7QM4XP2RD')]);
-    expect(
-      _path(app),
-      Routes.studentFind,
-      reason: 'the app stays where it was',
-    );
+    expect(_path(app), Routes.studentClassLink('K7QM4XP2RD'));
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(_path(app), Routes.studentFind);
 
     await _tap(t, _sport('tennis'));
     expect(_asked(app)['sport'], 'tennis');

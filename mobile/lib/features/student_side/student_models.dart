@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import '../lesson/lesson_details.dart' show DisagreeForm, DisagreementInfo;
+import '../links/link_models.dart' show LinkShare;
 import 'card_models.dart' show ApproveLink;
 import 'review_models.dart';
 
@@ -653,7 +654,8 @@ class LinkPlace {
 /// when they aren't offered.
 class GroupClassPage {
   GroupClassPage.fromJson(Map<String, dynamic> j)
-    : when = jsonString(j, 'when'),
+    : id = jsonString(j, 'id'),
+      when = jsonString(j, 'when'),
       title = jsonString(j, 'title'),
       lines = jsonStrings(j, 'lines'),
       waits = jsonList(
@@ -700,8 +702,20 @@ class GroupClassPage {
         final s? => ClassJoinStep.fromJson(s),
         null => null,
       },
-      messageLabel = jsonString(jsonMap(j, 'buttons'), 'message'),
+      invite = switch (jsonOptMap(j, 'invite')) {
+        final i? => (
+          title: jsonString(i, 'title'),
+          line: jsonString(i, 'line'),
+          button: jsonString(i, 'button'),
+          share: LinkShare.fromJson(jsonMap(i, 'share')),
+        ),
+        null => null,
+      },
+      messageLabel = jsonOptString(jsonMap(j, 'buttons'), 'message'),
+      bookingPageLabel = jsonOptString(jsonMap(j, 'buttons'), 'booking_page'),
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
+
+  final String id;
 
   /// "Wed 16 Dec, 8:00 am": the week the card opened, for a weekly class.
   final String when;
@@ -734,10 +748,17 @@ class GroupClassPage {
   /// What joining its waiting list asks first; null with [waitLabel].
   final ClassJoinStep? wait;
 
-  /// "Message Daniel".
-  final String messageLabel;
+  /// "Bring a friend", for a student with a place while there is space.
+  final ({String title, String line, String button, LinkShare share})? invite;
 
-  /// The coach's address, which opens the chat with them ("Message Daniel").
+  /// "Message Daniel"; null when the coach opens the link of their own class.
+  final String? messageLabel;
+
+  /// "Go to Daniel's booking page", once another booking took the time.
+  final String? bookingPageLabel;
+
+  /// The coach's address, which opens the chat with them and their booking
+  /// page.
   final String coachSlug;
 }
 

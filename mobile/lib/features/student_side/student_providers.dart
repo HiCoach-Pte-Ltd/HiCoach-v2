@@ -164,23 +164,34 @@ class LessonLinkController extends AsyncNotifier<LessonLinkPage> {
   }
 }
 
-/// A group class the family is in, by its id.
+/// A group class, by its id for one the family is in, or by its link's code.
+/// `week` ("2026-12-30") is another week of a weekly class the family has a
+/// place in, as its link says.
+typedef ClassKey = ({String id, String? week});
+
 final groupClassProvider = AsyncNotifierProvider.autoDispose
-    .family<GroupClassController, GroupClassPage, String>(
+    .family<GroupClassController, GroupClassPage, ClassKey>(
       GroupClassController.new,
       retry: (_, _) => null,
     );
 
 class GroupClassController extends AsyncNotifier<GroupClassPage> {
-  GroupClassController(this.id);
+  GroupClassController(this.key);
 
-  final String id;
+  final ClassKey key;
 
-  String get _path => '/api/v1/student/group_classes/$id';
+  static const _classes = '/api/v1/student/group_classes';
+
+  /// The class shown, by its own id: only the family's own class has a place
+  /// to give up.
+  String get _path => '$_classes/${state.requireValue.id}';
 
   @override
-  Future<GroupClassPage> build() async =>
-      GroupClassPage.fromJson(await ref.watch(apiClientProvider).get(_path));
+  Future<GroupClassPage> build() async => GroupClassPage.fromJson(
+    await ref
+        .watch(apiClientProvider)
+        .get('$_classes/${key.id}', query: {'week': ?key.week}),
+  );
 
   /// Cancels [learnerId]'s place, for [scope] (`this_class` or `every_week`).
   Future<({String? notice, bool gone})> leave(String learnerId, String scope) =>

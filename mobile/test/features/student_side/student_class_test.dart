@@ -59,7 +59,13 @@ Map<String, dynamic> _closed(String state, String title, List<String> lines) =>
       'rows': <Object>[],
       'notes': <Object>[],
       'learners': <Object>[],
-      'buttons': {'join': null, 'wait': null, 'message': 'Message Daniel'},
+      'invite': null,
+      'buttons': {
+        'join': null,
+        'wait': null,
+        'message': 'Message Daniel',
+        'booking_page': null,
+      },
     });
 
 /// The class's card, as Home and Lessons have it.
@@ -113,16 +119,16 @@ void testPhone(
   double width = 390,
 }) => testWidgets(name, (t) async {
   // Tall enough for the whole page, the place in line's two buttons included.
-  t.view.physicalSize = Size(width, 2000);
+  t.view.physicalSize = Size(width, 2400);
   t.view.devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await body(t);
 });
 
 /// Opens the page over Home, as its card does.
-Future<TestApp> _open(WidgetTester t, TestApp app) async {
+Future<TestApp> _open(WidgetTester t, TestApp app, {String? at}) async {
   await app.pump(t);
-  app.container.read(routerProvider).push(Routes.studentClass(_id));
+  app.container.read(routerProvider).push(at ?? Routes.studentClass(_id));
   await t.pumpAndSettle();
   return app;
 }
@@ -689,6 +695,7 @@ void main() {
                   'join': null,
                   'wait': null,
                   'message': 'Message Daniel',
+                  'booking_page': null,
                 },
               }),
             }),
@@ -1016,6 +1023,7 @@ void main() {
                   'join': null,
                   'wait': null,
                   'message': 'Message Daniel',
+                  'booking_page': null,
                 },
               }),
             ),
@@ -1177,6 +1185,7 @@ void main() {
               'join': null,
               'wait': 'Join the waiting list',
               'message': 'Message Daniel',
+              'booking_page': null,
             },
             'join': null,
             'wait': step({
@@ -1467,6 +1476,139 @@ void main() {
         expect(find.text('What each student pays'), findsNothing);
       });
     }
+  });
+
+  testPhone('"Invite a friend" opens the sheet a link is sent from', (t) async {
+    final sharing = FakeSharing();
+    await _open(t, _app(sharing: sharing));
+    final invite = _class()['invite'] as Map<String, dynamic>;
+    final share = invite['share'] as Map<String, dynamic>;
+    expect(find.text('Bring a friend'), findsOneWidget);
+    expect(find.text(invite['line'] as String), findsOneWidget);
+    await _tap(t, find.text('Invite a friend'));
+    expect(find.text(share['heading'] as String), findsOneWidget);
+    expect(find.text(share['message'] as String), findsOneWidget);
+    await t.tap(find.text('Copy'));
+    await t.pumpAndSettle();
+    expect(sharing.copied, ['https://hicoach.app/g/K7QM4-XP2RD']);
+  });
+
+  group('opened by its link', () {
+    const byCode = '/api/v1/student/group_classes/K7QM4-XP2RD';
+
+    /// The class for someone who isn't in it yet.
+    Map<String, dynamic> open() => _class({
+      'state': 'open',
+      'title': "Beginners' clinic with Daniel Reyes",
+      'lines': <Object>[],
+      'waits': <Object>[],
+      'approvals': <Object>[],
+      'learners': <Object>[],
+      'invite': null,
+      'buttons': {
+        'join': 'Join the class',
+        'wait': null,
+        'message': 'Message Daniel',
+        'booking_page': null,
+      },
+      'join': {
+        ..._class()['join'] as Map<String, dynamic>,
+        'api_path': '$byCode/join',
+        'button': 'Join the class',
+      },
+    });
+
+    Future<TestApp> openLink(WidgetTester t, TestApp app, {String? week}) =>
+        _open(t, app, at: Routes.studentClassLink('K7QM4-XP2RD', week: week));
+
+    testPhone('it can be joined from there; a place then goes by the class, '
+        'not the link', (t) async {
+      final app = await openLink(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', byCode) => jsonReply(200, open()),
+            ('POST', '$byCode/join') => jsonReply(200, {
+              'notice': null,
+              'group_class': _class(),
+            }),
+            ('POST', '$_path/leave') => jsonReply(200, {
+              'notice': _cancelled,
+              'group_class': null,
+            }),
+            _ => null,
+          },
+        ),
+      );
+      expect(app.requestsTo('GET', byCode).single.queryParameters, isEmpty);
+      await _tap(t, find.text('Join the class'));
+      await _tap(t, find.text('Join the class').last);
+      expect(app.requestsTo('POST', '$byCode/join'), hasLength(1));
+      expect(find.text('Your place is booked'), findsOneWidget);
+
+      await _tap(t, find.text("Cancel Chloe's place"));
+      await _tap(t, _yes);
+      expect(app.requestsTo('POST', '$_path/leave'), hasLength(1));
+      expect(find.text(_cancelled), findsOneWidget);
+    });
+
+    testPhone('another week of a weekly class is asked for', (t) async {
+      final app = await openLink(
+        t,
+        _app(reply: (o) => o.path == byCode ? jsonReply(200, _class()) : null),
+        week: '2026-12-30',
+      );
+      expect(app.requestsTo('GET', byCode).single.queryParameters, {
+        'week': '2026-12-30',
+      });
+    });
+
+    testPhone('once its time is taken, its button opens the booking page', (
+      t,
+    ) async {
+      const label = "Go to Daniel's booking page";
+      final app = await openLink(
+        t,
+        _app(
+          reply: (o) => o.path == byCode
+              ? jsonReply(200, {
+                  ..._closed('taken', 'This time has been taken', []),
+                  'buttons': {
+                    'join': null,
+                    'wait': null,
+                    'message': 'Message Daniel',
+                    'booking_page': label,
+                  },
+                })
+              : null,
+        ),
+      );
+      await _tap(t, find.text(label));
+      expect(_at(app), Routes.studentBook('daniel-reyes'));
+    });
+
+    testPhone('the coach, who has nobody to message, sees no Message', (
+      t,
+    ) async {
+      await openLink(
+        t,
+        _app(
+          reply: (o) => o.path == byCode
+              ? jsonReply(200, {
+                  ...open(),
+                  'buttons': {
+                    'join': 'Join the class',
+                    'wait': null,
+                    'message': null,
+                    'booking_page': null,
+                  },
+                })
+              : null,
+        ),
+      );
+      expect(find.text('Message Daniel'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
   });
 
   testPhone('waits, then shows it', (t) async {

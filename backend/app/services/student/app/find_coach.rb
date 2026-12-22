@@ -33,8 +33,7 @@ module Student
       private
 
       # The "Anyone" classes for the sport picked, on the first page only (Explore::Classes; slice 11, piece 9).
-      # web_url is the class's hicoach.app page (/g/<code>), which the app opens in the browser, as it opens a class
-      # link: the app's class screen is for a class the family is in.
+      # web_url is the class's hicoach.app page (/g/<code>), which the app opens as its own class screen.
       def classes
         return [] unless @result.page == 1
 

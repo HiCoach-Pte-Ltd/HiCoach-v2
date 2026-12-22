@@ -48,15 +48,14 @@ final _id = RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
 );
 
-/// A lesson or package link's code, "K7QM4-XP2RD", in either case and with
+/// A lesson, package or class link's code, "K7QM4-XP2RD", in either case and with
 /// or without the hyphen, as hicoach.app reads it (`LinkCode.normalize`).
 final _code = RegExp(r'^[0-9A-Za-z]{5}-?[0-9A-Za-z]{5}$');
 
 /// The app's screen for a hicoach.app page someone is sent to by link (spec,
 /// "Deep links"), or null when the app doesn't show that page and the browser
-/// opens it instead: a group class, the card, paying, a parent's invitation,
-/// an address in the wrong shape, and anything else. So a link never ends
-/// nowhere.
+/// opens it instead: the card, paying, a parent's invitation, an address in
+/// the wrong shape, and anything else. So a link never ends nowhere.
 String? appScreenFor(Uri link) {
   final parts = link.pathSegments.where((part) => part.isNotEmpty).toList();
   return switch (parts) {
@@ -92,6 +91,10 @@ String? appScreenFor(Uri link) {
     ['l', final code] when _code.hasMatch(code) => Routes.studentLink(code),
     ['p', final code] when _code.hasMatch(code) => Routes.studentPackageLink(
       code,
+    ),
+    ['g', final code] when _code.hasMatch(code) => Routes.studentClassLink(
+      code,
+      week: link.queryParameters['week'],
     ),
     ['explore'] => _findCoach(link),
     // A coach's booking page, and its custom time.
