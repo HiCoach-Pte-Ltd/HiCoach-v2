@@ -592,7 +592,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   lesson until this is paid." The button, "See what's owed", opens Your card.
 - **S36. The two staff buttons that send money to coaches ask first.** "Approve and send" and "Send again now" acted on
   one tap. Each now asks with the amount, for example "Send S$1,171.20 again, to Daniel Reyes's DBS / POSB account
-  ending 6789?" If the amount changed after the page was opened, nothing is sent.
+  ending 6789?" If the amount or the account changed after the page was opened, nothing is sent.
 
 ## Design findings waiting for your pick
 

@@ -181,6 +181,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
       # The coach puts their bank account right, and staff send it again.
       travel_to t("2026-12-13 11:00") do
+        old_account = daniel.bank_accounts.current.sole
         put "/api/v1/coach/bank_account", params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" },
                                           headers: auth(:daniel), as: :json
         assert_response :ok
@@ -189,10 +190,23 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         again = css_select("form[action='#{send_again_admin_payout_path(withdrawal)}']").sole
         assert_includes again["onsubmit"].delete("\\"), "Send S$1,399.56 again, to Daniel Reyes's UOB account ending 7890? This can't be taken back"
         assert_includes css_select("#approve form[action='#{approve_admin_payouts_path}']").sole["onsubmit"].delete("\\"), "Send S$1,399.56 in 1 payout?"
-        post send_again_admin_payout_path(withdrawal), params: { total_cents: 100_000 }
+        asked = again.css("input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
+        # Another amount, or the account the coach had before, is not what was asked about.
+        [ { "total_cents" => 100_000 }, { "bank_account_id" => old_account.id } ].each do |stale|
+          post send_again_admin_payout_path(withdrawal), params: asked.merge(stale)
+          assert_includes back_on_the_page, "The list changed while you were looking at it."
+        end
+        assert_equal [ 1, "failed" ], [ withdrawal.payouts.count, withdrawal.reload.status ]
+        # Nor is one made smaller by a chargeback while Airwallex is asked for its balance.
+        balance = fake.balance
+        fake.define_singleton_method(:balance_cents) { withdrawal.update!(amount_cents: 100_000) && balance }
+        post send_again_admin_payout_path(withdrawal), params: asked
         assert_includes back_on_the_page, "The list changed while you were looking at it."
         assert_equal 1, withdrawal.payouts.count
-        post send_again_admin_payout_path(withdrawal), params: { total_cents: again.at_css("input[name=total_cents]")["value"] }
+        fake.singleton_class.remove_method(:balance_cents)
+        withdrawal.update!(amount_cents: 139_956)
+
+        post send_again_admin_payout_path(withdrawal), params: asked
         assert_includes back_on_the_page, "Daniel Reyes&#39;s S$1,399.56 is being sent again."
         perform_enqueued_jobs
 
