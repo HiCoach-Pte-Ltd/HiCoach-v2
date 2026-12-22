@@ -133,13 +133,13 @@ module LessonLinks
     end
 
     def place_line
-      @lesson.location_name || (needs_place? ? "You choose the place" : "To be agreed with #{coach_first_name}")
+      @lesson.location_name || (needs_place? ? "You choose the place" : "Agree with #{coach_first_name}")
     end
 
     def court_line
       case @lesson.court_booker
-      when "student" then "You book the court"
-      when "coach" then "#{coach_first_name} books the court"
+      when "student" then "You book it"
+      when "coach" then "#{coach_first_name} books it"
       end
     end
 

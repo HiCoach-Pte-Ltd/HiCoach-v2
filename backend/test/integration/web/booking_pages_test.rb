@@ -220,7 +220,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
       get "/home"
       assert_includes response.body, "Waiting for your coach"
-      assert_includes response.body, "Daniel hasn&#39;t confirmed yet."
+      assert_select "a.web-agenda[href=?]", "/home/lessons/#{lesson.id}"
     end
   end
 
@@ -301,7 +301,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ 3, 450, 90, learners(:chloe) ], [ series.weekday, series.start_minute, series.duration_minutes, series.learner ]
       follow_redirect!
       assert_includes response.body, "Daniel has your weekly request. You&#39;ll be told when Daniel answers."
-      assert_includes response.body, "Wednesdays at 7:30 am, from Wed 16 Dec"
+      assert_includes response.body, "<span>Every Wednesday.</span>"
       assert_includes response.body, %(<span class="web-agenda-title">Tennis with Daniel</span>)
       assert_includes response.body, "<span>Chloe</span>"
     end

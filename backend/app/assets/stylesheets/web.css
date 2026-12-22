@@ -601,11 +601,11 @@ div.web-row-link { padding-right: var(--space-4); }
 .web-account-signout .web-button:hover { background: var(--paper-2); }
 .web-account-signout .web-button .web-icon { width: 20px; height: 20px; }
 
-/* Lesson history's rows, as the app has them: when, what, whose, how it was paid; a cancelled one says so
-   in a chip at the right. */
+/* Lesson history's rows, as the app has them: when, what and whose, with what it cost at the right ("S$80",
+   "Cancelled, S$80"). */
 .web-past-row { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .web-past-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.web-past-row .web-chip { flex: none; margin-top: 2px; }
+.web-past-cost { flex: 0 1 auto; max-width: 128px; font-size: 14px; line-height: 20px; text-align: right; }
 
 /* =============================================================================
    A lesson's page and the pages under it (design/student, Lesson; the app's lesson screen, cancel sheet
