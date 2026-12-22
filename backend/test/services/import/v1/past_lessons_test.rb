@@ -133,12 +133,21 @@ class Import::V1::PastLessonsTest < ActiveSupport::TestCase
     report = import
 
     daniel = PenaltyPoint.where(coach_profile: moved(:daniel).coach_profile)
-    assert_equal [ [ "added_by_staff", nil ], [ "cancelled_within_24_hours", lesson(:coach_cancelled_late).id ] ], daniel.order(:given_at).pluck(:reason, :lesson_id)
+    assert_equal [ [ "added_by_staff", nil ], [ "added_by_staff", nil ], [ "cancelled_within_24_hours", lesson(:coach_cancelled_late).id ] ], daniel.order(:given_at).pluck(:reason, :lesson_id)
     assert_equal where(:daniel_late, "demerits", "demerit").v2_id, where(:daniel_late_again, "demerits", "demerit").v2_id
     assert_not PenaltyPoint.exists?(coach_profile: moved(:maya).coach_profile)
     demerits = report.tables["demerits"]
     assert_equal({ "coach_not_moved" => 1, "no_longer_counted" => 2, "not_a_coach_point" => 1 }, demerits.skipped)
     assert_equal({ "second_point_for_one_lesson" => 1 }, demerits.joined)
-    assert_equal 2, demerits.written
+    assert_equal 3, demerits.written
+  end
+
+  test "staff can remove a penalty point that came from v1" do
+    import
+
+    PenaltyPoint.where(coach_profile: moved(:daniel).coach_profile).find_each do |point|
+      Admin::PenaltyPoints.new(point.coach_profile, by: moved(:maya), now: NOW).remove!(point, "Agreed with the coach")
+      assert point.reload.removed?
+    end
   end
 end
