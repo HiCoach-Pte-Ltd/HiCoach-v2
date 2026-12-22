@@ -83,6 +83,22 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_nil after["earnings"].first["available_on"]
   end
 
+  test "what students still owe is said apart from the figures, until it is paid or HiCoach pays the coach" do
+    assert_nil wallet_at("2026-12-12 08:45")["unpaid_line"]
+    owe = ->(name) { UnpaidCharge.create!(lesson: lessons(name), payer: lessons(name).payer, amount_cents: 8000, reason: "issuer_declined") }
+    first = owe.call(:alex_sun)
+    body = wallet_at("2026-12-12 08:45")
+    assert_equal "S$80 for a lesson isn't paid yet. Your share is added once the student pays.", body["unpaid_line"]
+    assert_equal [ 139_956, 7612 ], body.values_at("available_cents", "pending_cents")
+
+    owe.call(:priya_done)
+    assert_equal "S$160 for 2 lessons isn't paid yet. Your share is added once the students pay.", wallet_at("2026-12-12 08:45")["unpaid_line"]
+
+    first.update!(paid_at: t("2026-12-12 08:00"))
+    UnpaidCharge.owing.update_all(covered_at: t("2026-12-12 08:00"))
+    assert_nil wallet_at("2026-12-12 08:45")["unpaid_line"]
+  end
+
   test "upfront package money is available at once" do
     CoachEarning.create!(coach_profile: daniel, amount_cents: 96_500, source: "package_upfront", earned_at: t("2026-12-12 08:40"))
     body = wallet_at("2026-12-12 08:45")

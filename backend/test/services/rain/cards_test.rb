@@ -275,6 +275,8 @@ class RainCardsTest < ActiveSupport::TestCase
     assert_equal({ forecast: "Thundery showers", line: "NEA's forecast: thundery showers", card_line: "Thundery showers · rain in the last hour",
                    check: { rained: true, line: "Rain near Farrer Park Tennis Centre in the last hour", ask: nil } },
                  card("2026-12-12 08:45", group_class))
+    now = t("2026-12-12 08:45")
+    assert_equal card("2026-12-12 08:45", group_class), GroupClasses::Details.call(group_class, now: now)[:rain], "on its own screen"
     assert_nil card("2026-12-12 10:30", group_class), "the class has ended"
     group_class.update_columns(status: "cancelled")
     assert_nil card("2026-12-12 08:45", group_class)

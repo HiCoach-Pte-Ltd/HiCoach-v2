@@ -77,6 +77,7 @@ module Coach
         pending_cents: pending.sum(&:amount_cents),
         pending: pending_lines(dated),
         disagreed_line: disagreed_line(disagreed),
+        unpaid_line: unpaid_line,
         withdraw: withdraw(available),
         on_the_way: on_the_way,
         owed_line: owed_line(available),
@@ -101,6 +102,23 @@ module Coach
 
       lessons = earnings.map(&:lesson_id).uniq.size
       "#{Copy.money(earnings.sum(&:amount_cents))} waits until HiCoach decides about #{lessons == 1 ? 'a lesson' : "#{lessons} lessons"}."
+    end
+
+    # What students still owe for lessons and classes that are over, which isn't in the wallet until it is paid:
+    # "S$80 for a lesson isn't paid yet. Your share is added once the student pays."; nil when nothing is owed. What
+    # HiCoach has paid the coach meanwhile is in the wallet already.
+    def unpaid_line
+      owed = UnpaidCharge.owing.where(covered_at: nil).left_joins(:lesson, group_class_place: :group_class)
+                         .where("lessons.coach_profile_id = :id OR group_classes.coach_profile_id = :id", id: @coach.id)
+                         .pluck(:amount_cents, :payer_id, :lesson_id)
+      return if owed.empty?
+
+      lessons, places = owed.partition(&:last).map(&:size)
+      what = []
+      what << (lessons == 1 ? "a lesson" : "#{lessons} lessons") if lessons.positive?
+      what << (places == 1 ? "a place in a class" : "#{places} places in classes") if places.positive?
+      who = owed.uniq { |_, payer, _| payer }.one? ? "the student pays" : "the students pay"
+      "#{Copy.money(owed.sum(&:first))} for #{what.to_sentence} isn't paid yet. Your share is added once #{who}."
     end
 
     def available_on(earning)

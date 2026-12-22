@@ -44,6 +44,9 @@ module GroupClasses
       "#{hours} #{'hour'.pluralize(hours)} before it starts"
     end
 
+    # What someone in line picked, under their name.
+    WAY_LINES = { "automatic" => "Joins automatically", "tell" => "Asked to be told" }.freeze
+
     def self.call(group_class, now: Time.current)
       places = group_class.places.confirmed.includes(:learner, :payer).order(:created_at, :id).to_a
       joined = places.size
@@ -51,13 +54,14 @@ module GroupClasses
       waiting = group_class.to_come?(now) ? WaitingList.waits(group_class).includes(:learner, :payer).in_line.to_a : []
       { id: group_class.id, title: group_class.shown_title, sport_name: group_class.sport.name,
         starts_at: group_class.starts_at.in_time_zone.iso8601, ends_at: group_class.ends_at.in_time_zone.iso8601,
-        location_name: group_class.location_name, place: Places.shown(group_class), description: group_class.description,
+        location_name: group_class.location_name, place: Places.shown(group_class),
+        rain: Rain::Cards.for([ group_class ], now: now)[group_class.id], description: group_class.description,
         prerequisite: group_class.prerequisite, status: group_class.status,
         repeats_line: group_class.group_class_series&.repeats_line,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
         joined_line: group_class.joined_line(joined), lines: [ *started_lines(group_class), *lines(group_class, joined), starter_note(group_class) ].compact,
         rates: Price.rows(group_class),
-        students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now) },
+        students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now).merge(way_line: WAY_LINES.fetch(_1.way)) },
         waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
         cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),

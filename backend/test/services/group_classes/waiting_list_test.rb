@@ -520,7 +520,8 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     group_class = full_class
     queue_up(group_class, :lisa, at: now + 1.minute)
     details = GroupClasses::Details.call(group_class, now: now + 1.hour)
-    assert_equal [ { learner_name: users(:lisa).name, learner_age: nil, payer_name: nil, pays_monthly: false } ], details[:waiting_list]
+    assert_equal [ { learner_name: users(:lisa).name, learner_age: nil, payer_name: nil, pays_monthly: false,
+                     way_line: "Joins automatically" } ], details[:waiting_list]
     assert_equal "When a place opens, the first in line who chose to join automatically gets it, until 3 hours before the class. " \
                  "The others are told, and the first to join gets it.", details[:waiting_line]
     assert_equal "Its 3 students are told, and nobody is charged. The one on the waiting list is told too.", details[:cancel_line]
