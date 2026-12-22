@@ -80,6 +80,7 @@ import '../features/settings/promo_codes_screen.dart';
 import '../features/settings/rates_screen.dart';
 import '../features/settings/reviews_screen.dart';
 import '../features/calendar/calendar_screen.dart';
+import '../features/calendar/finish_google_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/setup/hours_step_screen.dart';
 import '../features/setup/photo_step_screen.dart';
@@ -452,6 +453,7 @@ const _beforeHome = {
   Routes.signInForgot,
   Routes.signInGooglePassword,
   Routes.signInCode,
+  Routes.yourName,
   Routes.yourNumber,
   Routes.welcome,
 };
@@ -506,17 +508,40 @@ const _calendarResults = {
   'cancelled',
   'not_allowed',
   'expired',
+  'other_login',
   'unavailable',
 };
 
+/// Google's answer, sealed by the server (`GoogleCalendar.finish_code`): a
+/// calendar screen opened with it finishes connecting first.
+const _finishCode = 'finish_code';
+
+/// The calendar screen at [state]'s address, or the step before it.
+Widget _calendar(GoRouterState state, Widget Function(String? result) screen) {
+  final query = state.uri.queryParameters;
+  final code = query[_finishCode];
+  return code == null
+      ? screen(query['calendar'])
+      : FinishGoogleScreen(
+          key: ValueKey(code),
+          code: code,
+          screen: state.uri.path,
+        );
+}
+
 /// Where an address from outside the phone app leads. Any app or web page can
-/// make one, so only a calendar screen is opened, with its result; anything
-/// else opens Home. The router then sends a login to its own side's Home
+/// make one, so only a calendar screen is opened, with its result, or with
+/// Google's answer to finish connecting with, which the server checks was
+/// asked for by this login; anything else opens Home. The router then sends a login to its own side's Home
 /// when the screen isn't on its side. The student's screen takes only a
 /// result the server sends.
 String _fromAppLink(Uri uri) {
   final path = uri.path;
   if (!_calendarScreens.contains(path)) return Routes.home;
+  final code = uri.queryParameters[_finishCode];
+  if (code != null) {
+    return Uri(path: path, queryParameters: {_finishCode: code}).toString();
+  }
   final given = uri.queryParameters['calendar'];
   final result =
       path == Routes.studentCalendar && !_calendarResults.contains(given)
@@ -804,9 +829,8 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.studentCalendar,
-        builder: (_, state) => StudentCalendarScreen(
-          result: state.uri.queryParameters['calendar'],
-        ),
+        builder: (_, state) =>
+            _calendar(state, (result) => StudentCalendarScreen(result: result)),
       ),
       GoRoute(
         path: Routes.studentNotifications,
@@ -889,7 +913,7 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.settingsCalendar,
         builder: (_, state) =>
-            CalendarScreen(result: state.uri.queryParameters['calendar']),
+            _calendar(state, (result) => CalendarScreen(result: result)),
       ),
       _ownScreen(
         path: '/settings/rates/:id',

@@ -11,5 +11,10 @@
     { "key": "rate", "title": "Rate and packages", "line": "What a lesson costs, and packages if you sell them", "done": false },
     { "key": "hours", "title": "Weekly hours", "line": "When students can book you", "done": false },
     { "key": "invite", "title": "Invite your students", "line": "Share your booking page", "done": false }
-  ]
+  ],
+  "to_book": {
+    "step": "hours",
+    "title": "Set your hours so students can book",
+    "line": "Students can't book on this page yet. Still to add: your rate and your weekly hours."
+  }
 }

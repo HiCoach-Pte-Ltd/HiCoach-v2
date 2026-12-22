@@ -398,6 +398,32 @@ void main() {
       expect(app.requestsTo('GET', priceAdvicePath), isEmpty);
     });
 
+    testPhone('typing another rate takes away what Save said', (t) async {
+      const refusal = 'test message for invalid_rate';
+      final app = setupApp(
+        replies: {
+          ('PATCH', '/api/v1/coach/sports/$_pickleball'): (_) =>
+              errorReply(422, 'invalid_rate'),
+        },
+      );
+      await open(t, app, Routes.setupRate);
+      await t.enterText(find.byType(TextField), '1');
+      await t.tap(find.text('Save and continue'));
+      await t.pumpAndSettle();
+      expect(find.text(refusal), findsOneWidget);
+      await t.enterText(find.byType(TextField), '80');
+      await t.pumpAndSettle();
+      expect(find.text(refusal), findsNothing);
+
+      await t.enterText(find.byType(TextField), '1001');
+      await t.tap(find.text('Save and continue'));
+      await t.pumpAndSettle();
+      expect(find.text('Type a rate up to S\$1,000.'), findsOneWidget);
+      await t.enterText(find.byType(TextField), '80');
+      await t.pumpAndSettle();
+      expect(find.text('Type a rate up to S\$1,000.'), findsNothing);
+    });
+
     testPhone('a rate typed shows what the coach receives; Use takes the '
         'suggested rate', (t) async {
       final app = setupApp();
