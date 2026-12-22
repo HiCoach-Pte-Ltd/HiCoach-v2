@@ -6,7 +6,7 @@ require "test_helper"
 # booked. It is Sat 12 Dec 2026, 8:45 am.
 class StudentAccountClosureApiTest < ActionDispatch::IntegrationTest
   PATH = "/api/v1/student/account_closure".freeze
-  CLOSED = "This account has been closed. Write to HiCoach if you have a question about it.".freeze
+  CLOSED = "This account has been closed. Write to hello@hicoach.app if you have a question about it.".freeze
 
   setup do
     travel_to t("2026-12-12 08:45")
@@ -98,7 +98,7 @@ class StudentAccountClosureApiTest < ActionDispatch::IntegrationTest
     student_door = response.parsed_body
     get "/api/v1/coach/account_closure", headers: headers
     assert_equal student_door, response.parsed_body
-    assert_equal [ "Student screens: Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back." ],
+    assert_equal [ "Student screens: Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back." ],
                  student_door["outstanding"]["items"].pluck("where")
 
     CreditBatch.where(payer: ben).update_all(paid_back_minutes: 60)

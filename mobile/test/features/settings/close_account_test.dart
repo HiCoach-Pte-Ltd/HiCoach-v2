@@ -153,7 +153,7 @@ void main() {
     );
     expect(
       find.text(
-        'Students. To leave before the credit is used, write to HiCoach.',
+        'Students. To leave before the credit is used, write to hello@hicoach.app.',
       ),
       findsOneWidget,
     );
@@ -348,7 +348,7 @@ void main() {
       );
       expect(
         find.text(
-          'Use it first, or write to HiCoach. Closing '
+          'Use it first, or write to hello@hicoach.app. Closing '
           'gives nothing up and pays nothing back.',
         ),
         findsOneWidget,

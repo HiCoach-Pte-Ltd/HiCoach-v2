@@ -94,7 +94,7 @@ module Student
       give_credit(sarah, 180)
       give_credit(sarah, 60, coach_profile: mei)
       assert_equal [ "You still have 3 h of credit with Daniel Reyes and 1 h of credit with Mei Tan.",
-                     "Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back." ], item("my_credit")
+                     "Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back." ], item("my_credit")
       assert_equal %w[my_credit], codes
       assert_not_closed
       assert_equal [ 60, 180 ], CreditBatch.where(payer: sarah).map(&:left_minutes).sort, "nothing is given up or paid back"
@@ -302,7 +302,7 @@ module Student
 
       assert_nil Identity::PasswordLogin.call(email: sarah.email, password: "correct-horse")
       error = assert_raises(Identity::Access::Refused) { Identity::Access.check!(sarah.reload) }
-      assert_equal "This account has been closed. Write to HiCoach if you have a question about it.", error.message
+      assert_equal "This account has been closed. Write to hello@hicoach.app if you have a question about it.", error.message
 
       travel_to now + 1.hour
       again = assert_raises(Identity::Access::Refused) { close }

@@ -90,7 +90,7 @@ module Coach
       give_credit(sarah, 120, coach_profile: ben)
       give_credit(users(:lisa), 60, coach_profile: ben, source: "weather")
       assert_equal [ "2 students still have unused credit with you: Lisa Moh and Sarah Koh.",
-                     "Students. To leave before the credit is used, write to HiCoach." ], item("credit")
+                     "Students. To leave before the credit is used, write to hello@hicoach.app." ], item("credit")
       assert_equal %w[credit], codes
       assert_not_closed
     end
@@ -111,7 +111,7 @@ module Coach
 
     test "decided: a wallet below zero stops closing" do
       earn(-8000, ended: "2026-12-01 19:00", source: "refund")
-      assert_equal [ "Your wallet is S$80 below zero.", "Wallet. Write to HiCoach to settle what you owe." ], item("owed")
+      assert_equal [ "Your wallet is S$80 below zero.", "Wallet. Write to hello@hicoach.app to settle what you owe." ], item("owed")
       assert_equal %w[owed], codes
       assert_not_closed
     end
@@ -313,7 +313,7 @@ module Coach
       close
       travel_to now + 1.hour
       error = assert_raises(Identity::Access::Refused) { close }
-      assert_equal "This account has been closed. Write to HiCoach if you have a question about it.", error.message
+      assert_equal "This account has been closed. Write to hello@hicoach.app if you have a question about it.", error.message
       assert_equal now, user.reload.closed_at
     end
 
@@ -657,7 +657,7 @@ module Coach
       # The password is gone, so nothing matches it; Google, which HiCoach has checked, is told.
       assert_nil Identity::PasswordLogin.call(email: user.email, password: "correct-horse")
       error = assert_raises(Identity::Access::Refused) { Identity::Access.check!(user.reload) }
-      assert_equal [ "account_switched_off", "This account has been closed. Write to HiCoach if you have a question about it." ],
+      assert_equal [ "account_switched_off", "This account has been closed. Write to hello@hicoach.app if you have a question about it." ],
                    [ error.code, error.message ]
     end
 
