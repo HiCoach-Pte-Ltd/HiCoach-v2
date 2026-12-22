@@ -340,11 +340,13 @@ module Requests
     # The lesson a code comes off: the earliest a card pays anything for.
     def takes_code(lessons) = lessons.find { Lessons::Payment.new(_1, now: @now).lesson_part_cents.positive? }
 
-    # The login's requests still waiting that are this same request (the learner, sport, times,
-    # place, court, title, note and class), one for each lesson or weekly time asked for; nil unless all are.
+    # The login's requests still waiting that are this same request (the learner, sport, times, place and its
+    # detail line, court, title, note, class and promo code), one for each lesson or weekly time asked for; nil
+    # unless all are.
     def asked_before(coach_sport, learner, runs)
       same = { coach_profile: @coach, payer: @user, learner: learner, sport: coach_sport.sport, status: "waiting_for_coach",
-               location_name: @location_name, court_booker: @court_booker, title: @title, student_note_for_coach: @note, class_rates: @class_rates }
+               place: @pick&.place, location_name: @location_name, location_detail: (@location_detail if @location_name),
+               court_booker: @court_booker, title: @title, student_note_for_coach: @note, class_rates: @class_rates }
       found = runs.map do |starts_at, ends_at|
         if @repeat
           RecurringSeries.find_by(**same, weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
@@ -353,7 +355,8 @@ module Requests
           Lesson.find_by(**same, created_via: "student_booking", starts_at: starts_at, ends_at: ends_at)
         end
       end
-      found if found.all?
+      # A code typed since, or taken out, changes what is paid: that isn't what was asked for.
+      found if found.all? && found.filter_map { _1.promo_code&.code } == [ (PromoCodes.word(@promo) if @promo) ].compact
     end
 
     # The same request sent again: what the first made, with the lesson whose hold the bank still
