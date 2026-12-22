@@ -57,7 +57,8 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   holding must be counted in that side's `outstanding`, or closed in its `settle`. A refusal
   is worded by `Identity::Access.sentence(user)`, never by a constant: a closed account doesn't read
   "switched off". Only a closed account's chats stay for the other person to read (`chats_hidden`,
-  `chat_kept?`), and only its reviews stay, as "A former student" (`reviews_hidden`). A closed coach's
+  `chat_kept?`), and only its reviews stay, as "A former student" (`reviews_hidden`; an anonymous
+  one stays "A student"). A closed coach's
   photo and video are shown to nobody (`CoachProfile#photo_link`,
   `video_link`), and `Identity::CloseAccount.sweep` (hourly, in `PackageCreditsJob`) deletes what
   closing couldn't delete in the bucket, at Google or at Airwallex (a student's saved card), and asks

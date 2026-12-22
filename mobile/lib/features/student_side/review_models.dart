@@ -50,6 +50,7 @@ class ReviewScreen {
         final r? => (
           stars: jsonInt(r, 'stars'),
           words: jsonOptString(r, 'words'),
+          anonymous: jsonBool(r, 'anonymous'),
           writtenLine: jsonString(r, 'written_line'),
         ),
         null => null,
@@ -63,6 +64,8 @@ class ReviewScreen {
       wordsLabel = jsonString(j, 'words_label'),
       wordsHint = jsonString(j, 'words_hint'),
       wordsMax = jsonInt(j, 'words_max'),
+      anonymousLabel = jsonString(j, 'anonymous_label'),
+      anonymousHint = jsonString(j, 'anonymous_hint'),
       saveLabel = jsonString(j, 'save_label'),
       deleteLabel = jsonString(j, 'delete_label');
 
@@ -77,7 +80,8 @@ class ReviewScreen {
 
   /// The login's own review; "You rated Daniel 4 stars. Last changed Mon 14
   /// Dec." above the form.
-  final ({int stars, String? words, String writtenLine})? review;
+  final ({int stars, String? words, bool anonymous, String writtenLine})?
+  review;
 
   /// "Your rating".
   final String starsLegend;
@@ -89,6 +93,10 @@ class ReviewScreen {
   /// "Up to 600 characters."
   final String wordsHint;
   final int wordsMax;
+
+  /// "Post anonymously", and who still sees the name.
+  final String anonymousLabel;
+  final String anonymousHint;
   final String saveLabel;
   final String deleteLabel;
 }
@@ -118,7 +126,7 @@ class ShownReview {
 
   final String id;
 
-  /// "Lisa M."
+  /// "Lisa M."; "A student" on an anonymous review.
   final String author;
   final int stars;
 

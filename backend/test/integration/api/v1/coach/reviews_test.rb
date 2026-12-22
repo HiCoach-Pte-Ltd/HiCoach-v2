@@ -73,6 +73,18 @@ class Api::V1::Coach::ReviewsTest < ActionDispatch::IntegrationTest
     assert_nil body["reviews"].sole["report"]
   end
 
+  test "an anonymous review can be reported, and neither the answer nor the list says who wrote it" do
+    review = make_review(daniel, name: "Lisa Moh", stars: 1)
+    review.update!(anonymous: true)
+    headers = auth(:daniel)
+    post "/api/v1/coach/reviews/#{review.id}/report", params: { reason: "Who is this?" }, headers: headers, as: :json
+    assert_response :ok
+    answers = response.body
+    screen(headers: headers)
+    assert_equal "A student", body["reviews"].sole["author"]
+    assert_no_match(/Lisa|Moh|#{review.author_id}/, answers + response.body)
+  end
+
   test "a student login is refused, and so is a switched-off coach" do
     screen(headers: auth(:lisa))
     assert_response :forbidden

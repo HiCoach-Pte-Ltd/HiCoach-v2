@@ -597,6 +597,13 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- Anonymous reviews (built 22 Dec 2026) need a sentence in the terms and one in the privacy policy before
+  launch, as you decided on 21 Dec. Neither page has been changed. Reply "yes" to use these, or send your own:
+  1. Terms: "You can post a review of a coach anonymously. Your name is then hidden from the coach and from
+     everyone else who uses HiCoach, but HiCoach's staff can still see who wrote it."
+  2. Privacy policy: "If you post a review anonymously, we hide your name from the coach and from everyone else
+     who uses HiCoach. We still keep a record of who wrote it, and HiCoach's staff can see it. A coach may still
+     be able to guess from what you write or when you post it."
 - A package payment is taken once (built 22 Dec 2026). Two things are open:
   1. Money that goes back by itself (the late payment of a try that was given up, or the first of two people
      buying through one link). The student isn't told. Reply "tell them", with the words if you have any, or

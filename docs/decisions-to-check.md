@@ -449,6 +449,13 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   lesson page now read as they do in the app. History shows "S$80" or "Cancelled, S$80" at the right, and whose card
   paid is one tap away on the lesson's page. Home no longer says who asked to move a lesson, or why a week was
   skipped. The page behind the card does. The app now also shows the promo code on a lesson that is over.
+- **S16. Anonymous reviews** (9 choices; "Decisions of 21 Dec 2026"). A tick box, "Post anonymously", under the
+  words of a review on hicoach.app and in the app. The review and the coach's notice then read "A student", also
+  after the writer closes their account. A review that turns anonymous takes the name out of the notice the coach
+  already has, but a push already on the phone stays, and the page says the coach may have seen the name. Staff
+  see the real name, marked "Anonymous: only staff see the name". A coach with one student can still tell who
+  wrote it. The sentences for the terms and the privacy policy wait on you (`docs/roadmap.md`, "Questions for
+  Joshua") and are needed before launch.
 - **S17. Search engines and the "Turn on" button** (22 Dec 2026). Google can list Find a coach and the booking page of
   each coach who is in Find a coach. A coach who took themselves out of it is kept out of Google too, and so is the
   test site. On hicoach.app, turning on auto-renew for a used-up package now says "Turn on and pay S$955". Before, it

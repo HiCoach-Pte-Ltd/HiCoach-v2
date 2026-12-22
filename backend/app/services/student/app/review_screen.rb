@@ -11,10 +11,11 @@ module Student
         { title: page.title, coach: coach(page),
           allowed: page.allowed?,
           refusal: ({ line: page.refusal, book_label: ReviewPage::BOOK_LABEL, booking: page.coach.slug } unless review || page.allowed?),
-          review: review && { stars: review.stars, words: review.words, written_line: page.written_line },
+          review: review && { stars: review.stars, words: review.words, anonymous: review.anonymous, written_line: page.written_line },
           stars_legend: ReviewPage::STARS_LEGEND,
           star_choices: page.star_choices.map { |value, spoken| { value: value, spoken: spoken } },
           words_label: ReviewPage::WORDS_LABEL, words_hint: ReviewPage::WORDS_HINT, words_max: page.words_max,
+          anonymous_label: ReviewPage::ANONYMOUS_LABEL, anonymous_hint: page.anonymous_hint,
           save_label: ReviewPage::SAVE_LABEL, delete_label: ReviewPage::DELETE_LABEL }
       end
 
