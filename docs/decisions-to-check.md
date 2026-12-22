@@ -578,6 +578,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   student's card, as the student's page does.
 - **S31. "Make this a weekly lesson?" names the distance charge.** It said "at S$80 a lesson" and left out the charge for
   the place the student had just picked. The charge's own sentence now follows the price.
+- **S34. A refused staff form keeps what was typed.** HiCoach's promo code form (14 boxes), the banner form (the image
+  has to be picked again) and a decision on a disagreement came back empty when something was wrong. A promo code typed
+  again in a hurry could lose a limit, and HiCoach pays that discount.
 
 ## Design findings waiting for your pick
 

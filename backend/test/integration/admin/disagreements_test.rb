@@ -48,10 +48,11 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     disagreement
     assert_includes page, "Leave it as it is"
     post decide_admin_disagreement_path(disagreement), params: { decision: "Because." }
-    follow_redirect!
+    assert_response :unprocessable_entity
+    assert_select "#disagreement-#{disagreement.id} textarea", text: "Because."
     assert_includes CGI.unescapeHTML(response.body), "Pick a decision."
     post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: " " }
-    follow_redirect!
+    assert_select "#disagreement-#{disagreement.id} option[selected][value=unchanged]"
     assert_includes CGI.unescapeHTML(response.body), "Type why, in up to 1,000 characters."
 
     post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "The chat shows the lesson ran to 12." }
@@ -144,10 +145,24 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "when Airwallex can't be reached, the choice and what was written stay on that disagreement" do
+    sign_in_approver
+    disagreement
+    down = ->(*, **) { raise Payments::Unavailable, "timeout" }
+    Disagreements::Decide.stub(:new, down) do
+      post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "The chat shows the lesson ran to 12." }
+    end
+    assert_response :unprocessable_entity
+    assert_select ".admin-flash-error", text: /nothing is decided yet/
+    assert_select "#disagreement-#{disagreement.id} option[selected][value=unchanged]"
+    assert_select "#disagreement-#{disagreement.id} textarea", text: "The chat shows the lesson ran to 12."
+    assert_nil disagreement.reload.decided_at
+  end
+
   test "other staff can't decide" do
     sign_in_staff
     post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "No." }
-    follow_redirect!
+    assert_response :unprocessable_entity
     assert_includes CGI.unescapeHTML(response.body), "Only staff named to approve payouts can decide"
     assert_not disagreement.reload.decided?
   end

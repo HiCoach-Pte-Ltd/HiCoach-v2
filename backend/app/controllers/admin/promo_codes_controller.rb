@@ -24,7 +24,7 @@ module Admin
                                           **fields.index_with { text_param(_1) })
       redirect_to admin_promo_codes_path, notice: "#{code.code} is saved."
     rescue Refused => e
-      redirect_to admin_promo_codes_path, alert: e.message
+      show_again(e.message)
     end
 
     # DELETE /promo_codes/:id: stops it. It stays on what was booked with it.

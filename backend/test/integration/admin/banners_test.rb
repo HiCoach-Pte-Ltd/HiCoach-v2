@@ -43,6 +43,8 @@ class AdminBannersTest < ActionDispatch::IntegrationTest
     assert_equal "The link must be a page on hicoach.app.", flash[:alert]
     post "/admin/banners", params: { alt_text: "Hi", starts_on: "2026-12-20", ends_on: "2026-12-31" }
     assert_equal "Add the image.", flash[:alert]
+    assert_response :unprocessable_entity
+    { alt_text: "Hi", starts_on: "2026-12-20", ends_on: "2026-12-31" }.each { |name, value| assert_select "input[name=#{name}][value='#{value}']" }
     assert_equal 0, Banner.count
   end
 
