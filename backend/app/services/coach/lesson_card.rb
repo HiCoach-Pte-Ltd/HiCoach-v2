@@ -24,7 +24,7 @@ module Coach
       rain = Rain::Cards.for(lessons, now: now)
       credit = LessonCredit.for(lessons, now: now)
       missing = Payments::CardGrace.missing_ids(lessons, now: now)
-      ActiveRecord::Associations::Preloader.new(records: lessons, associations: :unpaid_charge).call
+      ActiveRecord::Associations::Preloader.new(records: lessons, associations: [ :unpaid_charge, { recurring_series: :series_periods } ]).call
       lessons.map do
         new(_1, previous_note: previous[_1.id], rain: rain[_1.id], money: true, credit: credit[_1.id],
                 card_missing: missing.include?(_1.id), now: now).call
@@ -118,7 +118,7 @@ module Coach
     def series
       # A lesson left from a series that has ended shows no series, as its details.
       series = @lesson.recurring_series
-      { weekday: series.weekday } if series&.status == "active"
+      { weekday: RescheduleLines.pattern_start(@lesson).to_date.cwday } if series&.status == "active"
     end
 
     # The proposed new time while a request is waiting for an answer, and who asked: a request from

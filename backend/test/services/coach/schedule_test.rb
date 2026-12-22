@@ -118,8 +118,9 @@ class Coach::ScheduleTest < ActiveSupport::TestCase
     # 22 with classes cancelled late: one more. 23 with whether weather stopped each lesson: one more.
     # 24 with the "card missing" flag (Payments::CardGrace): one more.
     # 25 with the fee the lessons were booked at: read once for the process (Fees.find).
+    # 26 with the changes to the weekly lessons' day and time: one more.
     queries = count_queries { schedule }
-    assert_operator queries, :<=, 25
+    assert_operator queries, :<=, 26
   end
 
   private

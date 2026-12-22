@@ -99,6 +99,15 @@ void main() {
       }
     });
 
+    testPhone('can sign out, as when it is the wrong account', (t) async {
+      final app = sidesApp([]);
+      await app.pump(t);
+      await t.tap(find.text('Sign out'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));
+      expect(pathOf(app), Routes.signIn);
+    });
+
     testPhone('who picks student or parent gets the student side', (t) async {
       final app = sidesApp([]);
       await app.pump(t);

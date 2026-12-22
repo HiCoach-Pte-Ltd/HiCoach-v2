@@ -11,6 +11,7 @@ import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
+import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'review_models.dart';
 import 'review_widgets.dart';
 import 'student_lesson_screen.dart' show StudentNotice;
@@ -19,7 +20,7 @@ import 'student_providers.dart';
 
 /// Rating coach [slug] (slice 11, piece 6a), from "Rate Daniel" on a taught
 /// lesson or on the coach's card on Home: five stars and a few words, saved
-/// at once, changed in place or deleted with no question first, as on
+/// at once, changed in place, or deleted once a sheet has asked, as on
 /// hicoach.app. Before a lesson is taught, the API's reason and "Book a
 /// lesson" stand in place of the form. Every word is the API's.
 class StudentReviewScreen extends ConsumerStatefulWidget {
@@ -93,7 +94,19 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
     ),
   );
 
-  Future<void> _delete() => _send((c) => c.delete());
+  /// Asks first: a deleted review can't be brought back.
+  Future<void> _delete(ReviewScreen screen) async {
+    final sure = await showLessonSheet<bool>(
+      context,
+      (_) => SureSheet(
+        label: screen.deleteLabel,
+        title: screen.deleteQuestion,
+        line: screen.deleteLine,
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await _send((c) => c.delete());
+  }
 
   void _leave(String notice) {
     ScaffoldMessenger.of(context)
@@ -240,10 +253,9 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
           onPressed: _sending ? null : _save,
           child: Text(screen.saveLabel),
         ),
-        // At once, with no question first, as on hicoach.app.
         if (review != null)
           OutlinedButton(
-            onPressed: _sending ? null : _delete,
+            onPressed: _sending ? null : () => _delete(screen),
             style: dangerButtonStyle(c, ready: !_sending),
             child: Text(screen.deleteLabel),
           ),

@@ -16,6 +16,7 @@ module Web
                only: :reviews, name: "reviews"
 
     before_action :find_coach
+    before_action :remember_find
     before_action -> { ask_for_number(%w[packages package].include?(action_name) ? "/#{@coach.slug}/packages" : "/#{@coach.slug}") }
 
     # GET /:slug?length=90&wanted=2026-12-16T19:00:00+08:00 (the length in minutes; 1 h when there is none; wanted: a time,
@@ -31,7 +32,7 @@ module Web
         end
       end
       @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length],
-                                                                  wanted: read_times(params[:wanted]).compact)
+                                                                  wanted: read_times(params[:wanted]).compact, find_path: find_path)
       open_to_search(@coach.slug) if ::Explore::Listed.shown?(@coach, Time.current)
       # The way to change a declined card is by its message, and the picks are there again after it.
       flash.keep(:book_kept) if flash[:book_card_declined]
@@ -233,6 +234,19 @@ module Web
       @coach.booking_page_views.create!(visitor: visitor, viewed_at: Time.current)
     end
 
+    # Find a coach's cards say which filters the person came with (?from=/explore?sport=tennis). Kept for this
+    # coach, so the way back survives another length or a refused booking, until the person is on Home again
+    # (HomeController) or signs out; signing in keeps it.
+    def remember_find
+      from = safe_return_path(params[:from])
+      session[:find_from] = [ @coach.slug, from ] if from&.match?(%r{\A/explore(\?|\z)})
+    end
+
+    def find_path
+      slug, path = session[:find_from]
+      path if slug == @coach.slug
+    end
+
     # A coach whose account is switched off is not found, like one who doesn't exist (Identity::Access).
     def find_coach
       @coach = CoachProfile.find_by(slug: params[:slug])
@@ -240,7 +254,9 @@ module Web
       # A coach whose account is switched off is not found, by any address and before any forwarding.
       return not_found unless [ @coach, old ].compact.any? { ::Identity::Access.bookable?(_1) }
       return if @coach
-      return redirect_to("/#{old.slug}", status: :moved_permanently) if request.get? || request.head?
+      if request.get? || request.head?
+        return redirect_to("/#{old.slug}#{"/reviews" if action_name == "reviews"}", status: :moved_permanently)
+      end
 
       not_found
     end

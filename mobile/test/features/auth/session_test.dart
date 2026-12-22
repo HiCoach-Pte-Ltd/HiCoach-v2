@@ -276,6 +276,35 @@ void main() {
       expect(find.text('Continue with Google'), findsOneWidget);
     });
 
+    testWidgets('says it is working while the server is slow, and asks once', (
+      t,
+    ) async {
+      final answer = Completer<ResponseBody>();
+      final app = TestApp(
+        token: 'tok',
+        reply: (o) => o.method == 'DELETE'
+            ? answer.future
+            : jsonReply(200, {
+                'user': userJson(sides: ['student']),
+              }),
+      );
+      await app.pump(t);
+      await t.tap(find.text('Account'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Sign out'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Sign out'));
+      await t.pumpAndSettle();
+      expect(find.text('Sign out'), findsNothing);
+      await t.tap(find.text('Signing out…'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));
+
+      answer.complete(ResponseBody.fromString('', 204));
+      await t.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+    });
+
     testWidgets('still signs out when the call fails', (t) async {
       final app = TestApp(
         token: 'tok',

@@ -67,7 +67,13 @@ class ReviewScreen {
       anonymousLabel = jsonString(j, 'anonymous_label'),
       anonymousHint = jsonString(j, 'anonymous_hint'),
       saveLabel = jsonString(j, 'save_label'),
-      deleteLabel = jsonString(j, 'delete_label');
+      deleteLabel = jsonString(j, 'delete_label'),
+      deleteQuestion = j.containsKey('delete_question')
+          ? jsonString(j, 'delete_question')
+          : null,
+      deleteLine = j.containsKey('delete_line')
+          ? jsonString(j, 'delete_line')
+          : null;
 
   /// "Rate Daniel".
   final String title;
@@ -99,6 +105,11 @@ class ReviewScreen {
   final String anonymousHint;
   final String saveLabel;
   final String deleteLabel;
+
+  /// Asked before deleting: "Delete your review?" and what it does. Null from
+  /// a server older than 23 Dec 2026; the sheet then asks "Delete review?".
+  final String? deleteQuestion;
+  final String? deleteLine;
 }
 
 /// A coach's rating: "4.8 (12 reviews)" or "No reviews yet", and what a

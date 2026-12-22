@@ -132,11 +132,13 @@ module Coach
     end
 
     # "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." A series with an end
-    # date: "... every Sat at 11:00 am until Sat 27 Feb. This one is Sat 12 Dec."
+    # date: "... every Sat at 11:00 am until Sat 27 Feb. This one is Sat 12 Dec." The day and time are the
+    # pattern's in this lesson's week, so a weekly lesson moved for good says where it is now.
     def self.repeats(lesson, series)
-      usual_time = lesson.starts_at.in_time_zone.beginning_of_day + series.start_minute.minutes
-      Copy.sentences("#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(series.weekday)} " \
-                     "at #{Copy.time(usual_time)}#{" until #{Copy.day(series.ends_on)}" if series.ends_on}. " \
+      pattern = RescheduleLines.pattern_start(lesson)
+      last = series.ends_on && Series::Occurrences.new(series).pattern_start(series.ends_on.in_time_zone + series.start_minute.minutes)
+      Copy.sentences("#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(pattern.to_date.cwday)} " \
+                     "at #{Copy.time(pattern)}#{" until #{Copy.day(last)}" if last}. " \
                      "This one is #{Copy.day(lesson.starts_at)}.")
     end
 

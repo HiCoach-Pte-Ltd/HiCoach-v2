@@ -30,6 +30,8 @@
     "anonymous_label": "Post anonymously",
     "anonymous_hint": "Daniel and everyone else see \"A student\" in place of your name. HiCoach staff can still see who wrote it. Daniel may already have seen your name on this review.",
     "save_label": "Save review",
-    "delete_label": "Delete review"
+    "delete_label": "Delete review",
+    "delete_question": "Delete your review?",
+    "delete_line": "Your stars and words are deleted. This can't be undone."
   }
 }
