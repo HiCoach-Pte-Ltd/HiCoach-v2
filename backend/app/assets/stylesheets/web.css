@@ -1023,7 +1023,8 @@ button.web-head-back { background: none; border: 0; }
 .web-length-price { display: flex; flex-direction: column; gap: var(--space-2); }
 .web-booking > .web-length-part > * { margin-top: 0; margin-bottom: 0; }
 /* A length was tapped and its times aren't here yet: the old length's price and times can't be picked. */
-.web-lengths[aria-busy] ~ .web-length-price, .web-field:has(> .web-lengths[aria-busy]) ~ * { opacity: 0.5; pointer-events: none; }
+.web-lengths[aria-busy] ~ .web-length-price, .web-field:has(> .web-lengths[aria-busy]) ~ *,
+.web-field:has(> .web-lengths[aria-busy]) ~ .web-length-part > * { opacity: 0.5; pointer-events: none; }
 
 .web-book-form { gap: var(--space-5); }
 /* A day: its name, then its starts under Morning, Afternoon and Evening. */

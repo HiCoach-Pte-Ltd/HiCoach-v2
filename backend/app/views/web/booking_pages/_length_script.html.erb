@@ -71,7 +71,8 @@
           return response.text();
         })
         .then(function (html) {
-          if (html.indexOf("data-length-part") < 0) throw new Error("another page"); // it asks for a name or a number first
+          // Another page (it asks for a name or a number first), or the person signed in or out in another tab since.
+          if (html.indexOf('data-pick="' + Boolean(form) + '"') < 0) throw new Error("another page");
           fetched[link.search] = html;
           return html;
         });

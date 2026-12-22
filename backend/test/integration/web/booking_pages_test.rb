@@ -129,6 +129,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_select "[data-length-part=price] .web-book-price", "1 h 30 min, S$120"
         assert_select "form, script", count: 0
         assert_equal signed_in, parts["times"].include?(%(name="times[]"))
+        assert_select "[data-length-part=times][data-pick=?]", signed_in.to_s
         assert_equal signed_in, suggested.present?
       end
     end
@@ -142,6 +143,18 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       create_confirmed(learner: :marcus, starts_at: t("2026-12-16 17:00"), ends_at: t("2026-12-16 18:00"))
       get "#{PAGE}/times?length=60"
       assert_select "input[value=?]", "2026-12-16T17:00:00+08:00", count: 0
+    end
+  end
+
+  # Three are asked for as the page opens: one answered late would undo a sign-in, or lose "Booking sent".
+  test "a length's parts leave the session cookie alone" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      assert_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
+      get "#{PAGE}/times?length=30"
+      assert_response :ok
+      assert_not_includes response.headers["Set-Cookie"].to_s, "_hicoach_session"
     end
   end
 
