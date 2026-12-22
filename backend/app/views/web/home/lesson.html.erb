@@ -127,7 +127,7 @@
     <p class="web-hint"><%= @page.no_moves_line %></p>
   <% end %>
 
-  <%= render "web/home/facts", rows: @page.fact_rows, notes: @page.notes, maps_url: @page.maps_url %>
+  <%= render "web/home/facts", rows: @page.rows, notes: @page.notes, maps_url: @page.maps_url %>
 
   <% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
 </div>

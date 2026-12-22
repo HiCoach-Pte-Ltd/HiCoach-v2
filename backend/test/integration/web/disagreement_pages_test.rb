@@ -125,7 +125,7 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
     Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "We played until 12:30.", now: t("2026-12-12 12:30")).call
     as_lisa("2026-12-13 09:00") do
       get "/home"
-      assert_includes page_text, "Daniel disagrees about this lesson. Send your side."
+      assert_includes page_text, "Daniel disagrees. Send your side."
       assert_includes response.body, %(href="#{lesson_path}")
       get lesson_path
       assert_includes response.body, "#{link}Send your side"
@@ -135,7 +135,7 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
 
       post "#{lesson_path}/disagree", params: { text: "We stopped at 12." }
       get "/home"
-      assert_not_includes page_text, "Daniel disagrees about this lesson."
+      assert_not_includes page_text, "Daniel disagrees."
     end
     assert_equal "We stopped at 12.", lesson.disagreement.reload.reply
   end

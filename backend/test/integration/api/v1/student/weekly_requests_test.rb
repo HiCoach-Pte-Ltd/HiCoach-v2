@@ -36,7 +36,7 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ asked.id, "Waiting for Daniel", false, "Wednesdays at 7:00 am", "Tennis lesson with Daniel Reyes", "Chloe, 1 h" ],
                  body.values_at("id", "status", "booked", "when", "title", "who")
     assert_equal "daniel-reyes", body.dig("coach", "slug")
-    assert_equal [ [ "First lesson", "Wed 16 Dec" ], [ "Place", "Condo court, East Coast" ], [ "Court", "You book the court" ], [ "Price", "S$80 a lesson" ] ],
+    assert_equal [ [ "First lesson", "Wed 16 Dec" ], [ "Place", "Condo court, East Coast" ], [ "Court", "You book it" ], [ "Price", "S$80 a lesson" ] ],
                  body["rows"].map { _1.values_at("label", "value") }
     assert_equal [ { "label" => "From you", "text" => "Before school" } ], body["notes"]
     assert_equal "Take back request", body.dig("buttons", "take_back")

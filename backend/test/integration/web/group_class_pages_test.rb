@@ -306,7 +306,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
         follow_redirect! if response.redirect?
         assert_includes CGI.unescapeHTML(response.body), "We'll tell you when there's a place."
         get "/home"
-        assert_includes CGI.unescapeHTML(response.body), "Full. We'll tell you when there's a place."
+        assert_includes CGI.unescapeHTML(response.body), "Full. You're on the waiting list."
 
         perform_enqueued_jobs(only: GiveClassPlacesJob) do
           GroupClasses::Leave.new(small, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call

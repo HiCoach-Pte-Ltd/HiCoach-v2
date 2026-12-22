@@ -210,12 +210,12 @@ class WebSwitchedOffAccountsTest < ActionDispatch::IntegrationTest
                           added_at: now, expires_on: Date.new(2027, 10, 1))
       password_sign_in
       get "/home"
-      assert_select ".web-coach-card", text: /3 h of tennis credit, expires 1 Oct 2027/
+      assert_select ".web-coach-card", text: /3 h of credit until 1 Oct 2027/
       assert_select ".web-coach-card a[href='/daniel-reyes']", "Book"
 
       switch_off(users(:daniel))
       get "/home"
-      assert_select ".web-coach-card", text: /Daniel Reyes.*3 h of tennis credit, expires 1 Oct 2027.*This coach isn't taking bookings on HiCoach right now\./m
+      assert_select ".web-coach-card", text: /Daniel Reyes.*3 h of credit until 1 Oct 2027.*This coach isn't taking bookings on HiCoach right now\./m
       assert_select ".web-coach-card a", count: 0
     end
   end
