@@ -500,6 +500,17 @@ Nothing is waiting here now.
 - **Q3. Encryption.** Apple asks for each build. If HiCoach uses only standard encryption, as you answered for the old
   app, that answer can go in the app once and Apple stops asking.
 
+## Two privacy answers for the reports and for Apple
+
+- **Q8. Reports of reviews and profiles.** HiCoach keeps who reported a review or a coach's profile, and why, until 2 years
+  after either account closes. You decided that for reported chats ("Keep reports 2 years"). The retention list and the
+  closing screen speak only of chats. May both say "reports" in general? Yes: Claude changes the words. No: tell Claude
+  how long to keep these.
+- **Q9. Ending Sign in with Apple when an account closes** (#767, off until you set Apple's key). With the key, HiCoach
+  keeps one encrypted code from Apple for each person who signs in with Apple, and deletes it when they close their
+  account. May the retention list say so? Yes: Claude adds it, and then you set the key. No: leave the key out, and
+  closing an account works as it does today.
+
 ## Four questions the spec leaves open
 
 - **Q4. A coach cancels, and the student only uses the website.** The spec emails only what the student must act on, so a
@@ -809,8 +820,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   nobody else can get it from there.
 - **S110. What Apple is told the app collects** (#729): the list is in the app's privacy file and in the table in
   `docs/deploy/joshua-steps.md`, section O. It was written from the code. Please read it before the store forms.
-- **S111. Reporting a review or a coach's profile.** Being built: students can report both, as they can a chat, because
-  Apple asks for it. Staff decide what happens.
+- **S111. Reporting a review or a coach's profile** (#765). Students and parents can report both, in the app and on
+  hicoach.app, because Apple asks for it. A reason is needed for a profile and is optional for a review. Staff see
+  profiles under Coaches, "Reported", and reviews on the Reviews page. Nothing is hidden until staff decide.
+- **S120. Sign-ins for Apple's and Google's reviewers** (#787): one sample coach and one sample student, made by a command,
+  with passwords you choose. They are never emailed, move no real money, and the coach isn't in Find a coach.
 - **S113. Group classes, the words** (#690, #701, #715, #726, #735, #757). A class made too late to be checked for too few
   students says what each pays. When the student who started a class cancels it, the coach reads "…is cancelled for
   everyone. Mira, who started it, cancelled. Nobody is charged." The app's booking screen shows one of the coach's
