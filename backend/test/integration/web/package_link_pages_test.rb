@@ -25,6 +25,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     post "/auth/password", params: { email: user.email, password: "correct-horse", return_to: path }
   end
 
+  def chloes_lesson(starts_at) = create_confirmed(learner: :chloe, payer: lisa, starts_at: starts_at, ends_at: starts_at + 1.hour)
   def credit(user = lisa) = CreditBatch.where(payer: user, coach_profile: coach)
   def purchases = PackagePurchase.where(package_link: @link)
 
@@ -43,6 +44,32 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     assert_response :ok
     at_sample_time { get "/p/AAAAA-BBBBB" }
     assert_response :not_found
+  end
+
+  test "a package that pays for lessons already booked says how much of it went there" do
+    at_sample_time do
+      2.times { |week| chloes_lesson(t("2026-12-16 16:00") + week.weeks) }
+      sign_in
+      post "#{path}/buy"
+      get path
+      assert_includes response.body, "You now have 8 h of tennis credit, expires 11 Dec 2027. Another 2 h is kept for your coming lessons."
+    end
+  end
+
+  test "one the booked lessons take whole never reads as used up" do
+    @package.update!(hours: 2, price_cents: 15_000)
+    at_sample_time do
+      2.times { |week| chloes_lesson(t("2026-12-16 16:00") + week.weeks) }
+      sign_in
+      post "#{path}/buy"
+      get path
+      assert_includes response.body, "Daniel has been told. 2 h of tennis credit is kept for your coming lessons."
+      assert_not_includes response.body, "has been used"
+    end
+    travel_to(t("2026-12-24 08:00")) do
+      get path
+      assert_includes response.body, "All of its credit has been used."
+    end
   end
 
   # Joshua, 20 Dec 2026: "make them feel like they are getting a deal by doing strike offs".

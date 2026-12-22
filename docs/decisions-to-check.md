@@ -551,6 +551,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   in Find a coach opens there too. A coach who isn't also a student and taps a class link in the app lands on Home, as
   with a lesson link.
 
+- **S26. The page after buying a package** (22 Dec 2026). A package pays for lessons already booked first, so Lisa
+  bought 10 hours and read "You now have 7 h of tennis credit". It now goes on: "Another 3 h is kept for your coming
+  lessons." When the booked lessons took all of it, the page said "All of its credit has been used", which was wrong.
+
 ## Design findings waiting for your pick
 
 - The student pages' other 17 findings.

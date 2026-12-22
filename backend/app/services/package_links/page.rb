@@ -250,11 +250,22 @@ module PackageLinks
       purchase&.credit_batch&.expires_on || (Credits.today(@now) + @package.expiry_weeks.weeks)
     end
 
-    # "You now have 12 h of tennis credit, 10 h expires 8 Dec 2027." What the buyer has with the coach.
+    # "You now have 7 h of tennis credit, expires 8 Dec 2027. Another 3 h is kept for your coming lessons." What
+    # the buyer has with the coach. A package just bought pays for the lessons already booked first
+    # (Credits::TopUp), which can take all of it: "5 h of tennis credit is kept for your coming lessons."
     def credit_line
       balance = Credits.balance(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: purchase.sport_id, now: @now)
       line = Credits.line(balance, sport_name: sport_name, now: @now)
-      line ? "You now have #{line}." : "All of its credit has been used."
+      kept = Copy.duration(kept_minutes) if kept_minutes.positive?
+      return [ "You now have #{line}.", ("Another #{kept} is kept for your coming lessons." if kept) ].compact.join(" ") if line
+
+      kept ? "#{kept} of #{sport_name.downcase} credit is kept for your coming lessons." : "All of its credit has been used."
+    end
+
+    # The credit reserved for lessons still to come, booked or asked for.
+    def kept_minutes
+      @kept_minutes ||= Lesson.where(payer: @user, coach_profile: @coach, sport_id: purchase.sport_id, status: Credits::Settle::BOOKED)
+                              .where("ends_at > ?", @now).sum(:reserved_credit_minutes)
     end
   end
 end

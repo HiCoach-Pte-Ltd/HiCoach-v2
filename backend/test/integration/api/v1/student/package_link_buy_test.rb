@@ -87,7 +87,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       2.times do
         send_buy
         assert_response :ok
-        assert_equal "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027.", body["notice"]
+        assert_equal "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027. Another 3 h is kept for your coming lessons.", body["notice"]
         assert_equal [ "bought", "Your package is bought", nil, "Book a lesson with Daniel" ],
                      screen.values_at("state", "title", "buy", "book_button")
       end
@@ -219,7 +219,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       2.times do
         send_pay(session["intent_id"])
         assert_response :ok
-        assert_equal [ "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027.", "bought" ],
+        assert_equal [ "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027. Another 3 h is kept for your coming lessons.", "bought" ],
                      [ body["notice"], screen["state"] ]
       end
       assert_equal [ [ session["intent_id"], 95_500 ] ], fake.captured
