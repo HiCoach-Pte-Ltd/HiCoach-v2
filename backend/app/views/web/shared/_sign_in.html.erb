@@ -50,7 +50,7 @@
   <% if providers.any? %>
     <p class="web-or">or</p>
   <% end %>
-  <details class="web-email"<%= "open" if flash[:sign_in_error] || (!google_client_id && !apple_client_id) %>>
+  <details class="web-email" <%= "open" if flash[:sign_in_error] || (!google_client_id && !apple_client_id) %>>
     <summary><span>Sign in with email and password</span><%= icon(:expand) %></summary>
     <%= form_with url: "/auth/password", method: :post, class: "web-form" do %>
       <%= hidden_field_tag :return_to, return_to %>
