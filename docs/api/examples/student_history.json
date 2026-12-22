@@ -5,6 +5,7 @@
       "lessons": [
         {
           "id": "00000000-0000-4000-8000-000000000030",
+          "class_id": null,
           "when": "Sat 5 Dec, 11:00 am",
           "title": "Tennis with Daniel",
           "who": "Chloe",
@@ -12,6 +13,7 @@
         },
         {
           "id": "00000000-0000-4000-8000-000000000031",
+          "class_id": null,
           "when": "Wed 2 Dec, 8:00 pm",
           "title": "Tennis with Daniel",
           "who": "Lisa",
@@ -24,6 +26,7 @@
       "lessons": [
         {
           "id": "00000000-0000-4000-8000-000000000032",
+          "class_id": null,
           "when": "Sat 28 Nov, 11:00 am",
           "title": "Tennis with Daniel",
           "who": "Chloe",
@@ -31,6 +34,7 @@
         },
         {
           "id": null,
+          "class_id": "00000000-0000-4000-8000-000000000033",
           "when": "Wed 25 Nov, 8:00 am",
           "title": "Beginners' clinic with Daniel",
           "who": "Chloe",
@@ -38,6 +42,7 @@
         },
         {
           "id": "00000000-0000-4000-8000-000000000034",
+          "class_id": null,
           "when": "Sat 21 Nov, 11:00 am",
           "title": "Tennis with Daniel",
           "who": "Chloe",
@@ -45,6 +50,7 @@
         },
         {
           "id": "00000000-0000-4000-8000-000000000035",
+          "class_id": null,
           "when": "Sat 14 Nov, 11:00 am",
           "title": "Tennis with Daniel",
           "who": "Chloe",

@@ -215,17 +215,19 @@ class _Past extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final id = lesson.id;
+    final page = switch ((lesson.id, lesson.classId)) {
+      (final id?, _) => Routes.studentLesson(id),
+      (_, final id?) => Routes.studentClass(id),
+      _ => null,
+    };
     final label = HiCoachText.label.copyWith(color: c.ink);
-    final VoidCallback? open = id == null
-        ? null
-        : () => context.push(Routes.studentLesson(id));
+    final VoidCallback? open = page == null ? null : () => context.push(page);
     return HcPressable(
       onTap: open,
       tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
-        button: id != null,
+        button: page != null,
         onTap: open,
         child: Container(
           padding: const EdgeInsets.symmetric(

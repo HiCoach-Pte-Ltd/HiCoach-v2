@@ -11,7 +11,10 @@
 * { box-sizing: border-box; }
 body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); }
 /* Every control shows it can be pressed; a switched-off one shows it can't. */
-.web a[href], .web button, .web summary, .web select, .web label:has(input[type=checkbox]), .web label:has(input[type=radio]) { cursor: pointer; }
+.web a[href], .web button, .web summary, .web select, .web label:has(input[type=checkbox]), .web label:has(input[type=radio]),
+.web input[type=checkbox], .web input[type=radio] { cursor: pointer; }
+/* A link in words already has its underline; under the mouse the line thickens. */
+.web a:hover { text-decoration-thickness: 2px; }
 .web button:disabled { cursor: not-allowed; }
 .web-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .web-icon { display: block; flex: none; width: 24px; height: 24px; }
@@ -114,19 +117,6 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 
 .web-intro { margin: var(--space-3) 0 0; color: var(--ink); }
 
-.web-rows { margin: var(--space-5) 0 0; padding: 0; border-top: 1px solid var(--line); }
-.web-row {
-  display: flex; justify-content: space-between; gap: var(--space-4);
-  padding: var(--space-3) 0; border-bottom: 1px solid var(--line);
-}
-.web-row dt { color: var(--grey); font-size: 14px; flex: none; }
-.web-row dd { margin: 0; text-align: right; font-weight: 500; }
-.web-row:last-child dd { font: 700 18px/24px var(--font-display); }
-
-.web-note { margin-top: var(--space-4); padding: var(--space-4); background: var(--emerald-50); border-radius: var(--radius-md); }
-.web-note p { margin: 0; color: var(--emerald-800); }
-.web-note-label { font-size: 12px; font-weight: 600; margin-bottom: var(--space-1) !important; }
-
 .web-form { margin-top: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); }
 .web-field { display: flex; flex-direction: column; gap: var(--space-1); }
 .web-label { font-size: 14px; font-weight: 500; }
@@ -134,7 +124,8 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
   min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: var(--radius-md);
   background: var(--paper); font: 400 16px var(--font-body); color: var(--ink);
 }
-.web-field input:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
+/* The box being typed in has the brand's ring, close to its edge (docs/brand.md, "States"). */
+.web-field input:focus, .web-field textarea:focus, .web-field select:focus { border-color: var(--emerald-700); outline-offset: 1px; }
 /* Boxes to type or pick in have a Grey edge (5.31:1 on Paper; Line is 1.21:1), and example text is Grey
    (docs/brand.md, "Design rules", 9 Dec 2026). */
 .web-field input::placeholder, .web-field textarea::placeholder { color: var(--grey); opacity: 1; }
@@ -146,7 +137,10 @@ p.web-label { margin: 0; }
 .web-choices legend { padding: 0; margin-bottom: var(--space-1); }
 .web-choices .web-check { align-items: flex-start; padding: var(--space-2) 0; }
 .web-choices .web-hint { display: block; margin-top: 2px; }
-.web-hint { margin: 0; font-size: 12px; line-height: 16px; color: var(--grey); }
+/* A sentence of its own (what a card pays, what cancelling costs, who is told) is 14px; the short help inside a
+   field, a span, is the 12px caption (docs/brand.md, "caption"). */
+.web-hint { margin: 0; font-size: 14px; line-height: 20px; color: var(--grey); }
+.web-field span.web-hint { font-size: 12px; line-height: 18px; }
 .web-error {
   margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
   background: var(--paper-2); border: 1px solid var(--danger); color: var(--danger); font-size: 14px;
@@ -183,7 +177,7 @@ p.web-label { margin: 0; }
 /* Ours to look at, Google's to press: its button is laid over the face, see-through, and stretched past
    every edge so no part of the face misses it. */
 .web-google { position: relative; overflow: hidden; }
-.web-google[hidden] { display: none; }
+.web-google[hidden], .web-apple[hidden] { display: none; }
 .web-google-face {
   min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: inherit;
   background: var(--paper); color: var(--ink);
@@ -210,21 +204,17 @@ p.web-label { margin: 0; }
 .web-forgot { align-self: center; min-height: 44px; display: inline-flex; align-items: center; padding: 0 var(--space-2); font-size: 14px; font-weight: 600; color: var(--emerald-700); }
 .web-forgot:hover, .web-forgot:active { color: var(--emerald-800); }
 
-/* A notice (the chat's "Sent to HiCoach"); the class pages' rule further down sets its box. */
+/* A notice: what was just done ("Sent to HiCoach"). */
 .web-notice {
-  margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
-  background: var(--emerald-50); color: var(--emerald-800); font-size: 14px;
+  margin: var(--space-3) 0 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+  background: var(--paper-2); border: 1px solid var(--line); color: var(--emerald-800); font-size: 14px;
 }
+.web-notice-error { margin-top: var(--space-3); }
 /* "Message Daniel" on a lesson link and the booking page. The chat itself is at the end of this file. */
 .web-chat-page { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; }
 .web-button-danger { background: var(--paper); border: 1px solid var(--danger); color: var(--danger); }
 
 /* Cancelling a place in a class: a pop-up that asks first (the HTML popover attribute). */
-.web-notice {
-  margin: var(--space-3) 0 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
-  background: var(--paper-2); border: 1px solid var(--line); font-size: 14px;
-}
-.web-notice-error { margin-top: var(--space-3); }
 .web-leave { margin-top: var(--space-5); padding-top: var(--space-3); border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; }
 .web-leave .web-link-button { padding-left: 0; color: var(--danger); }
 .web-popover {
@@ -232,6 +222,8 @@ p.web-label { margin: 0; }
   border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); color: var(--ink);
   box-shadow: var(--shadow-card);
 }
+/* It takes the focus when it opens, so a screen reader reads its name; the ring stays for its controls. */
+.web-popover:focus-visible { outline: none; }
 .web-popover::backdrop { background: rgb(0 0 0 / 0.4); }
 /* The sign-in pop-up ("Sign in to accept", "Sign in to book"): the sign-in box is the pop-up's own box. */
 .web-sign-in-pop { max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
@@ -259,8 +251,8 @@ p.web-label { margin: 0; }
 /* The student's home (hicoach.app/home): the next lesson, lists of lessons, the coach cards. */
 /* A small text link ("Change") is tapped on a 44px area around the words, so the words stay where they are
    (docs/brand.md, tapTarget). */
-.web-pay-card a { position: relative; }
-.web-pay-card a::after {
+.web-pay-card a, .web-lines p a, .web-ask p a, .web-child-link a { position: relative; }
+.web-pay-card a::after, .web-lines p a::after, .web-ask p a::after, .web-child-link a::after {
   content: ""; position: absolute; top: 50%; left: calc(-1 * var(--space-2)); right: calc(-1 * var(--space-2));
   height: 44px; transform: translateY(-50%);
 }
@@ -298,7 +290,6 @@ p.web-label { margin: 0; }
   width: 100%; padding: var(--space-3); border: 1px solid var(--grey); border-radius: var(--radius-md);
   font: inherit; background: var(--paper); resize: vertical;
 }
-.web-field textarea:focus { border-color: var(--emerald-700); outline: none; box-shadow: 0 0 0 3px var(--emerald-100); }
 .web-keep { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: var(--space-2); font-size: 14px; font-weight: 600; }
 
 /* What each side wrote about a lesson they disagree about (Disagreements::Page), as typed. */
@@ -318,7 +309,7 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
    it: without position: relative it covers the page, and Send opens the phone's files. */
 .web-files-add { position: relative; }
 .web-files-add input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
-.web-files-add:focus-within { outline: 3px solid var(--emerald-700); outline-offset: 2px; }
+.web-files-add:focus-within { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
 
 /* A quiet link to another page ("Newer lessons"), and a day's free times to tick (the booking page, holidays). */
 .web-change-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--emerald-700); }
@@ -458,7 +449,6 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-label { font-weight: 600; }
 .web-field .web-hint, .web-form > .web-hint { margin-top: calc(var(--space-1) * -1); }
 .web-field select { min-height: 48px; }
-.web-hint { line-height: 18px; }
 .web-intro + .web-hint, .web-hint + .web-hint { margin-top: var(--space-2); }
 
 /* =============================================================================
@@ -485,6 +475,7 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-band-label { margin: 0; font: 600 14px/20px var(--font-body); letter-spacing: 0; color: var(--grey-on-dark); }
 .web-band a:focus-visible { outline-color: var(--emerald-400); }
 .web-home-columns { display: flex; flex-direction: column; gap: var(--space-6); }
+.web-notice + .web-home-columns, .web-error + .web-home-columns { margin-top: var(--space-6); }
 .web-home-columns > .web-section { margin-top: 0; }
 .web-stack:empty { display: none; }
 /* Two amber boxes on Home stand apart, and so does the first from what was just said above it. */
@@ -747,7 +738,6 @@ button.web-head-back { background: none; border: 0; }
 .web-choice-row { align-items: flex-start; padding-top: var(--space-3); padding-bottom: var(--space-3); }
 .web-choice-row > .web-icon { margin-top: 1px; }
 .web-choice-words { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
-.web-choice-words .web-hint { font-size: 14px; line-height: 20px; }
 .web-choice-row .web-row-chevron { align-self: center; }
 
 /* What a cancel costs: each lesson's day and time, and what happens to its money or credit, as rows. */
@@ -1269,6 +1259,7 @@ button.web-keep:hover { text-decoration: underline; }
 }
 .web-who-children > summary::-webkit-details-marker, .web-class-more > summary::-webkit-details-marker { display: none; }
 .web-who-children[open] > summary .web-icon, .web-class-more[open] > summary .web-icon { transform: rotate(180deg); }
+.web-who-children > summary:hover { color: var(--emerald-800); text-decoration: underline; }
 .web-who-children { border-top: 1px solid var(--line); }
 .web-who-fields { display: flex; flex-direction: column; gap: var(--space-4); padding-bottom: var(--space-2); }
 .web-class-more > summary {
@@ -1326,7 +1317,7 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
   background: var(--paper); font: 400 16px var(--font-body); color: var(--ink);
 }
 .web-explore-search::placeholder { color: var(--grey); opacity: 1; }
-.web-explore-search:focus { border-color: var(--emerald-700); box-shadow: 0 0 0 3px var(--emerald-100); }
+.web-explore-search:focus { border-color: var(--emerald-700); outline-offset: 1px; }
 .web-explore-filters .web-hint:empty { display: none; }
 /* The keyboard's place shows on the whole chip, not only on its small box. */
 .web-explore-filters .web-slot:has(input:focus-visible) { outline: 2px solid var(--emerald-700); outline-offset: 2px; }

@@ -47,14 +47,14 @@ module Push
       def student_holiday_set
         by = Copy.first_name(@data.fetch("set_by_name"))
         line = [ "#{by} set a holiday#{holiday_for(@data.fetch('set_by_name'))}, #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
-                 holiday_changes_line(back: []), waived_line ]
+                 holiday_changes_line(back: []), late_line ]
         [ "Holiday set", line.compact_blank.join(" "), holiday_screen("starts_on") ]
       end
 
       def student_holiday_changed
         [ "Holiday dates changed", [ "#{holiday_changer} changed #{holiday_whose} holiday to " \
                                      "#{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
-                                     holiday_changes_line(back: back_dates), waived_line ].compact_blank.join(" "), holiday_screen("starts_on") ]
+                                     holiday_changes_line(back: back_dates), late_line ].compact_blank.join(" "), holiday_screen("starts_on") ]
       end
 
       def student_holiday_removed
@@ -87,6 +87,18 @@ module Push
         cancelled = Array(@data["lessons"]).map { Time.zone.parse(_1.fetch("starts_at")).to_date } + dates("skipped_dates") +
                     Array(@data["classes"]).map { Time.zone.parse(_1.fetch("starts_at")).to_date }
         Coach::HolidayLines.changed(back: back.sort, cancelled: cancelled.sort)
+      end
+
+      # The lessons the holiday cancelled late, which are charged: "The lesson on Wed 23 Dec is a late cancellation,
+      # so it is charged." A class place given up late has its own notice (class_late_charge).
+      def late_line
+        return waived_line if @data["waived"]
+
+        late = Array(@data["lessons"]).select { _1["charged"] }.map { Time.zone.parse(_1.fetch("starts_at")).to_date }.sort
+        return if late.empty?
+        return "The lesson on #{Copy.day(late.first)} is a late cancellation, so it is charged." if late.one?
+
+        "The lessons on #{late.map { Copy.day(_1) }.uniq.to_sentence} are late cancellations, so they are charged."
       end
 
       # A coach's holiday for a student that waived the late cancellations (StudentHolidays::Set.waive_all).

@@ -89,7 +89,10 @@ module Web
 
     def find_child
       @child = ::Student::ChildrenPage.find(current_user, params[:id])
-      not_found unless @child
+      return if @child
+
+      not_found(title: "This child isn't on your list", line: "They may have been taken off it since you opened the page.",
+                way_on: [ ::Student::ChildrenPage::PATH, "Your children" ])
     end
   end
 end
