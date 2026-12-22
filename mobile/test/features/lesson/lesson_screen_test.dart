@@ -227,7 +227,7 @@ void main() {
     expect(find.text('Accept new time'), findsNothing);
     expect(find.text('Reschedule requested'), findsOneWidget);
     expect(find.text('New time you asked for'), findsOneWidget);
-    expect(find.text('Sun 13 Dec, 9:00 am to 10:00 am'), findsOneWidget);
+    expect(find.text('Sun 13 Dec, 9:00 to 10:00 am'), findsOneWidget);
     expect(find.text('Booked time'), findsOneWidget);
     // The booked time shows twice: struck through above the new time, and
     // in its own row, because the lesson is still booked for it.
@@ -263,7 +263,7 @@ void main() {
       find.text("Lisa accepted. Chloe's lesson has moved."),
       findsOneWidget,
     );
-    expect(find.text('Sun 13 Dec, 9:00 am to 10:00 am'), findsOneWidget);
+    expect(find.text('Sun 13 Dec, 9:00 to 10:00 am'), findsOneWidget);
     expect(find.text('Moved from Sat 12 Dec, 11:00 am'), findsOneWidget);
     expect(find.text('What changed'), findsOneWidget);
     expect(find.text('This lesson only.'), findsOneWidget);

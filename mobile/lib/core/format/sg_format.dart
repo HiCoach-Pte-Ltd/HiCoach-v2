@@ -31,6 +31,17 @@ abstract final class SgFormat {
     return '$h:$m ${sg.hour < 12 ? 'am' : 'pm'}';
   }
 
+  /// "4:00 to 5:00 pm", or "11:00 am to 12:00 pm" across noon: the way the
+  /// server writes it. For two values from [toSingapore].
+  static String times(DateTime start, DateTime end) {
+    final from = time(start);
+    final to = time(end);
+    final sameHalf = from.endsWith(to.substring(to.length - 2));
+    return sameHalf
+        ? '${from.substring(0, from.length - 3)} to $to'
+        : '$from to $to';
+  }
+
   /// "Sat 12 Dec" for a value from [toSingapore].
   static String day(DateTime sg) =>
       '${_weekdays[sg.weekday - 1]} ${sg.day} ${_months[sg.month - 1]}';

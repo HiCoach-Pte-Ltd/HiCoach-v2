@@ -338,7 +338,7 @@ void main() {
         ),
       );
       expect(find.text('Mon 14 Dec'), findsOneWidget);
-      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+      expect(find.text('5:00 to 6:00 pm'), findsOneWidget);
     });
 
     testPhone('starts from the last class, makes the class and shares it', (
@@ -350,7 +350,7 @@ void main() {
         classApp(overrides: [sharingProvider.overrideWithValue(sharing)]),
       );
       expect(find.text('Sun 13 Dec'), findsOneWidget); // tomorrow
-      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+      expect(find.text('9:00 to 10:00 am'), findsOneWidget);
       expect(find.text('Outside your weekly hours.'), findsOneWidget);
       expect(app.requestsTo('GET', '$classesPath/check').last.queryParameters, {
         'starts_at': '2026-12-13T09:00:00+08:00',
@@ -761,7 +761,7 @@ void main() {
         Routes.groupClass(classId),
       );
       expect(find.text("Beginners' clinic"), findsOneWidget);
-      expect(find.text('Wed 16 Dec, 8:00 am to 9:30 am'), findsOneWidget);
+      expect(find.text('Wed 16 Dec, 8:00 to 9:30 am'), findsOneWidget);
       expect(find.text('Kallang Tennis Centre'), findsOneWidget);
       expect(find.text('0 of 4 joined'), findsOneWidget);
       expect(find.textContaining('Needs at least 2 students.'), findsOneWidget);
@@ -786,7 +786,7 @@ void main() {
         classApp(details: weeklyExample()),
         Routes.groupClass(classId),
       );
-      expect(find.text('Wed 16 Dec, 8:00 am to 9:30 am'), findsOneWidget);
+      expect(find.text('Wed 16 Dec, 8:00 to 9:30 am'), findsOneWidget);
       expect(find.text('Every Wednesday'), findsOneWidget);
       expect(
         find.textContaining("in that week's class when it starts"),

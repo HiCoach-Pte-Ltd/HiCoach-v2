@@ -322,16 +322,6 @@ class _HistoryRowTile extends StatelessWidget {
   /// The year now: a lesson in another year says its year ("Mon 8 Dec 2025").
   final int thisYear;
 
-  /// "4:00 to 5:00 pm", or "11:00 am to 12:00 pm" across noon.
-  static String _times(DateTime start, DateTime end) {
-    final from = SgFormat.time(start);
-    final to = SgFormat.time(end);
-    final sameHalf = from.endsWith(to.substring(to.length - 2));
-    return sameHalf
-        ? '${from.substring(0, from.length - 3)} to $to'
-        : '$from to $to';
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -360,7 +350,7 @@ class _HistoryRowTile extends StatelessWidget {
                     style: HiCoachText.labelStrong.copyWith(color: c.ink),
                   ),
                   Text(
-                    _times(start, end),
+                    SgFormat.times(start, end),
                     style: HiCoachText.caption.copyWith(color: c.grey),
                   ),
                   if (place != null)

@@ -33,6 +33,17 @@ void main() {
     expect(find.text('Every Sat'), findsOneWidget);
   });
 
+  // Coach screens audit, finding 25: Emerald words read as a link.
+  testWidgets('the series mark is grey', (t) async {
+    await t.pumpWidget(wrap(HcLessonCard(lesson: chloe)));
+    const grey = HiCoachColors.brand;
+    expect(t.widget<Text>(find.text('Every Sat')).style!.color, grey.grey);
+    expect(
+      t.widget<Icon>(find.byIcon(Symbols.repeat_rounded)).color,
+      grey.grey,
+    );
+  });
+
   testWidgets('shows only the first line of the private note', (t) async {
     await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}))));
     expect(find.text('Bring the ball machine'), findsOneWidget);
