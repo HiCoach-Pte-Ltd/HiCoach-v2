@@ -269,7 +269,7 @@ module LessonLinks
     # Said once the person declined it, on the page and in the app.
     def declined_notice = "You declined this #{noun}. Nothing is charged."
     def message_label = "Message #{coach_first_name}"
-    def chat_path = "/chat/#{@coach.slug}"
+    def chat_path = Chat::StudentChat.path(@coach, @user)
 
     def declined_by_viewer? = !@user.nil? && @lesson.cancellation&.cancelled_by_id == @user.id
 

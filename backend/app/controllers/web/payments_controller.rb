@@ -40,7 +40,7 @@ module Web
 
     # POST /account/pay/:lesson_id {intent_id}: the form finished; check with Airwallex and record it.
     def create
-      @approval.finish(params[:intent_id])
+      tell(@approval.finish(params[:intent_id]))
       render json: { done: true, next: next_page }.compact
     rescue Requests::Refused => e
       render json: { error: e.message }, status: :unprocessable_entity
@@ -49,6 +49,17 @@ module Web
     end
 
     private
+
+    # What the next page says: what was owed is paid ("Your card"), or the amount is held (Home, the lesson's page
+    # or the next approval). A class's own page says itself what became of the place.
+    def tell(payment)
+      return if params[:month_id]
+
+      paid = @approval.paid_cents(payment)
+      if paid then flash[:card_paid] = ::Student::CardPage.paid_line(paid)
+      else flash[:notice] = @approval.approved_line(payment)
+      end
+    end
 
     def find_approval
       if params[:place_id]
@@ -76,8 +87,15 @@ module Web
 
     def class_page = "/g/#{@approval.occasion.shared_code}"
 
-    # A parent joining a class with two children approves a payment for each: the next one's page.
+    def lesson? = !(params[:place_id] || params[:month_id])
+
+    # A parent joining a class with two children approves a payment for each, as someone who asked for two lessons
+    # together does: the next one's page.
     def next_page
+      if lesson?
+        lesson = @approval.next_lesson
+        return (payment_page_path(lesson.id, return_to: "/home/lessons/#{lesson.id}") if lesson)
+      end
       if params[:month_id]
         month = @approval.next_month
         return (month_payment_page_path(month.id, return_to: class_page) if month)

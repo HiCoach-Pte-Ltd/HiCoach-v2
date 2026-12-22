@@ -1,0 +1,157 @@
+<%# Opens Airwallex's own form in the page, for "Your card" and "Approve your payment": the card number never touches
+    HiCoach. id: "card" or "pay". The page has the error's line (<id>-error), an empty box for the form (<id>-form)
+    and a button (<id>-start), whose data say what it reads while the form opens (busy) and once it is finished (done),
+    where the form is started and its result checked (path/setup and path), and where the page goes afterwards
+    when the server names nowhere (return; the same page when there is none).
+    sorry: said when the form can't be opened. failed: when it fails without saying why. options: this form's own. %>
+<p class="web-sr" id="<%= id %>-status" role="status"></p>
+<script>
+  (function () {
+    var button = document.getElementById("<%= id %>-start");
+    var box = document.getElementById("<%= id %>-form");
+    var error = document.getElementById("<%= id %>-error");
+    var status = document.getElementById("<%= id %>-status");
+    if (!button || !window.fetch || !window.Promise) return;
+    var token = document.querySelector('meta[name="csrf-token"]');
+    var path = button.getAttribute("data-path");
+    var back = button.getAttribute("data-return") || path;
+    var sorry = "<%= script_text sorry %>";
+    var label = button.textContent;
+    var form = null, wait = null, opened = 0;
+
+    function show(what, where) {
+      var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      what.scrollIntoView({ block: where, behavior: calm ? "auto" : "smooth" });
+    }
+
+    // An error is above the form, which can be taller than a phone's screen: it is brought into sight.
+    function say(text) {
+      error.hidden = !text;
+      error.textContent = text || "";
+      if (text) show(error, "start");
+    }
+
+    // While the page waits the button is switched off and says what is happening; busy() gives it back.
+    function busy(text) {
+      button.hidden = false;
+      button.disabled = !!text;
+      button.textContent = text || label;
+      status.textContent = text || "";
+      if (text) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
+    }
+
+    function send(to, body) {
+      return fetch(to, { method: "POST", credentials: "same-origin",
+                         headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
+                                    "Content-Type": "application/json" },
+                         body: JSON.stringify(body || {}) })
+        .then(function (r) {
+          return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || sorry); return j; },
+                               function () { throw new Error(sorry); });
+        });
+    }
+
+    function loadScript() {
+      return new Promise(function (resolve, reject) {
+        if (window.AirwallexComponentsSDK) { resolve(); return; }
+        var script = document.createElement("script");
+        // A download that hangs is shared by the next one of the same address, so trying again asks by another.
+        script.src = "https://static.airwallex.com/components/sdk/v1/index.js" + (opened > 1 ? "?try=" + opened : "");
+        script.onload = resolve;
+        script.onerror = function () { reject(new Error(sorry)); };
+        document.head.appendChild(script);
+      });
+    }
+
+    // A form is good for one card: after a refusal it is taken away, and the button opens a fresh one.
+    function close() {
+      if (form && form.destroy) form.destroy();
+      form = null;
+      box.innerHTML = "";
+      box.hidden = true;
+    }
+
+    function fail(e) {
+      close();
+      busy();
+      say((e && e.message) || sorry);
+    }
+
+    // A request that waits for the card goes out now; otherwise the page the server names.
+    var ask = document.getElementById("card-ask");
+    function next(j) {
+      if (!ask) { window.location.assign(j.next || back); return; }
+      busy(ask.getAttribute("data-sending"));
+      ask.submit();
+    }
+
+    // scroll: someone pressed the button, so the form is brought to the top of the screen.
+    function open(scroll) {
+      var mine = ++opened, setup = null, ready = false, finished = false;
+      function current() { return mine === opened; }
+      function stop() { return new Promise(function () {}); }
+
+      close();
+      say("");
+      busy(button.getAttribute("data-busy"));
+      // On a weak signal nothing may ever answer: the button comes back. A form that appears after all is used.
+      clearTimeout(wait);
+      wait = setTimeout(function () { busy(); say("<%= script_text Payments::PageBand::SLOW %>"); }, 15000);
+
+      send(path + "/setup")
+        .then(function (j) { setup = j; return loadScript(); })
+        .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
+        .then(function () {
+          if (!current()) return stop();
+          return window.AirwallexComponentsSDK.createElement("dropIn", {
+            intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
+            <%= options %>
+          });
+        })
+        .then(function (made) {
+          if (!current()) return;
+          form = made;
+          box.hidden = false;
+          form.mount("<%= id %>-form"); // before the listeners: Airwallex's form only tells those added after it
+          form.on("ready", function () {
+            if (!current()) return;
+            clearTimeout(wait);
+            ready = true;
+            say("");
+            busy();
+            button.hidden = true;
+            if (scroll) show(box, "start");
+          });
+          // The form says it is done; HiCoach checks with Airwallex before believing it.
+          form.on("success", function () {
+            if (!current() || finished) return;
+            finished = true;
+            clearTimeout(wait);
+            say("");
+            box.hidden = true;
+            busy(button.getAttribute("data-done"));
+            show(button, "nearest");
+            send(path, { intent_id: setup.intent_id, return_to: button.getAttribute("data-return") }).then(next).catch(fail);
+          });
+          form.on("error", function (event) {
+            if (!current()) return;
+            var detail = event && event.detail;
+            var why = (detail && detail.error && detail.error.message) || "<%= script_text failed %>";
+            // A form that is there takes another card; one that never appeared is of no use.
+            if (ready) { say(why); return; }
+            clearTimeout(wait);
+            fail(new Error(why));
+          });
+        })
+        .catch(function (e) { if (current()) { clearTimeout(wait); fail(e); } });
+    }
+
+    button.addEventListener("click", function () { open(true); });
+    // The browser's Back brings this page back as it was left, still saving: it is asked for again.
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted && button.disabled && !ask) window.location.reload();
+    });
+    // A booking that waits for its card opens the form by itself, and what is asked for and held stays in sight.
+    if (ask) open(false);
+  })();
+</script>

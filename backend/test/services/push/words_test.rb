@@ -310,18 +310,22 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(Words.for(Notification.find_by!(kind: "class_joined")))
     assert_equal "Marcus got a place in Beginners' clinic on Wed 16 Dec, 8:00 am from the waiting list. 2 of 4 places taken.",
                  words(daniel, "class_joined", data: about.merge(learner_names: [ "Marcus Tan" ], waiting_list: true, joined: 2, capacity: 4)).body
+    assert_equal "Marcus joined Beginners' clinic every week from Wed 16 Dec, 8:00 am. 2 of 4 places taken.",
+                 words(daniel, "class_joined", data: about.merge(learner_names: [ "Marcus Tan" ], every_week: true, joined: 2, capacity: 4)).body
     assert_equal "Chloe and Marcus joined Beginners' clinic, paying monthly, from Wed 16 Dec. 2 of 4 places taken.",
                  words(daniel, "class_joined", data: about.merge(learner_names: [ "Chloe", "Marcus Tan" ], pays_monthly: true, joined: 2, capacity: 4)).body
     assert_equal [ "Class closed", "Someone booked Wed 16 Dec, 8:00 am with you before anyone joined Beginners' clinic, so the class is closed.", coach_side, false ],
                  said(words(daniel, "class_taken", data: about))
 
-    left = about.merge(learner_name: "Chloe", payer_name: "Lisa Moh")
-    assert_equal [ "Class place cancelled", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50.",
+    left = about.merge(learner_name: "Chloe", payer_name: "Lisa Moh", joined: 1, capacity: 4)
+    assert_equal [ "Class place cancelled", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50. " \
+                                            "1 of 4 places taken.",
                    coach_side, false ], said(words(daniel, "class_left", data: left.merge(late_charge_cents: 5000)))
-    assert_equal "Chloe's place in Beginners' clinic is cancelled from Wed 16 Dec on.", words(daniel, "class_left", data: left.merge(every_week: true)).body
+    assert_equal "Chloe's place in Beginners' clinic is cancelled from Wed 16 Dec on. 1 of 4 places taken.",
+                 words(daniel, "class_left", data: left.merge(every_week: true)).body
     assert_equal "Chloe has cancelled the entire series of Beginners' clinic. Chloe's place is kept until Thu 31 Dec, which is paid for.",
                  words(daniel, "class_left", data: left.merge(every_week: true, last_day: "2026-12-31")).body
-    assert_equal "HiCoach cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. Nothing is charged.",
+    assert_equal "HiCoach cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. Nothing is charged. 1 of 4 places taken.",
                  words(daniel, "class_left", data: left.merge(account_switched_off: true)).body
     assert_equal [ "Class cancelled", "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled: fewer than 2 students had joined by 8 pm the night before. " \
                                       "Nobody was charged.", coach_side, false ],
@@ -592,6 +596,9 @@ class Push::WordsTest < ActiveSupport::TestCase
   test "a hold lost close to the lesson: the coach's alarm asks for an answer, the student gets the urgent email's words" do
     travel_to now
     data = { amount_cents: 8000, coach_name: "Daniel Reyes", learner_name: "Marcus Tan" }
+    card = give_card(marcus)
+    payment = CardPayment.create!(lesson: today, payer: marcus, payment_card: card, amount_cents: 8000, status: "released", intent_id: "int_lost")
+    lost = LostHold.create!(lesson: today, card_payment: payment, status: "waiting")
 
     assert_equal [ "Payment not held", "Marcus's card can't be held for the lesson on Sat 12 Dec, 9:00 am any more. " \
                                        "Answer by Sat 12 Dec, 9:00 am. If you don't, the lesson stays on.", "/schedule?show=requests", true ],
@@ -600,6 +607,40 @@ class Push::WordsTest < ActiveSupport::TestCase
                    "We can't hold S$80 on your card any more for your lesson with Daniel on Sat 12 Dec, 9:00 am. " \
                    "Fix it now. Until it's held, Daniel can call the lesson off.", WebAddress.url("account/pay/#{today.id}"), false ],
                  said(words(marcus, "lesson_hold_lost", lesson: today, data: data))
+
+    lost.update!(status: "teaching", answered_by: daniel, answered_at: now)
+    assert_equal "/lessons/#{today.id}", words(daniel, "lesson_hold_lost", lesson: today, data: data).address, "answered: the lesson"
+  end
+
+  test "once a request is answered, or has run out, its notice opens the lesson it was about" do
+    travel_to now
+    asked = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    asked.update!(status: "declined")
+    assert_equal "/lessons/#{asked.id}", words(daniel, "booking_requested", lesson: asked).address
+
+    lesson = chloe_lesson
+    data = { starts_at: "2026-12-20T10:00:00+08:00", ends_at: "2026-12-20T11:00:00+08:00" }
+    assert_equal "/lessons/#{lesson.id}", words(daniel, "reschedule_requested", lesson: lesson, data: data).address, "no request waits"
+
+    StudentWeatherReport.create!(lesson: today, reported_by: marcus, reported_at: t("2026-12-12 08:30"), status: "closed")
+    NoShowReport.create!(lesson: today, reported_by: marcus, reported_at: t("2026-12-12 09:15"), status: "accepted")
+    %w[student_weather_reported no_show_reported].each do |kind|
+      assert_equal "/lessons/#{today.id}", words(daniel, kind, lesson: today).address, kind
+    end
+  end
+
+  test "an answered weekly request's notice opens its first lesson, or the schedule when there is none" do
+    travel_to now
+    series = recurring_series(:sarah_koh_wednesdays)
+    address = -> { words(daniel, "series_requested", series: series.reload, data: { starts_at: "2026-12-16T19:00:00+08:00" }).address }
+    assert_equal "/schedule?show=requests", address.call
+    series.lessons.update_all(recurring_series_id: nil)
+    series.update_columns(status: "declined")
+    assert_equal "/schedule", address.call
+    first = create_confirmed(learner: :marcus, starts_at: t("2026-12-16 19:00"), ends_at: t("2026-12-16 20:00"))
+    first.update_columns(recurring_series_id: series.id)
+    series.update_columns(status: "active")
+    assert_equal "/lessons/#{first.id}", address.call
   end
 
   test "a hold that failed: the student gets the urgent email's words, the coach that the lesson is cancelled" do
@@ -625,11 +666,15 @@ class Push::WordsTest < ActiveSupport::TestCase
 
   test "a disagreement tells the other side, as an ordinary notice" do
     lesson = chloe_lesson
+    open = Disagreement.create!(lesson: lesson, opened_by: lisa, side: "student", opened_at: now, reason: "Short")
 
     assert_equal [ "Disagreement", "Lisa disagrees about the lesson on Sat 19 Dec, 9:00 am. Send your side, then HiCoach decides.",
                    "/schedule?show=requests", false ], said(words(daniel, "lesson_disagreed", lesson: lesson, data: { by: "Lisa Moh" }))
     assert_equal [ "Disagreement", "Daniel disagrees about Chloe's lesson on Sat 19 Dec, 9:00 am. Send your side.",
                    "/my/lessons/#{lesson.id}/disagreement", false ], said(words(lisa, "lesson_disagreed", lesson: lesson, data: { by: "Daniel Reyes" }))
+
+    open.update!(reply: "It ran its full hour.", replied_by: daniel, replied_at: now)
+    assert_equal "/lessons/#{lesson.id}", words(daniel, "lesson_disagreed", lesson: lesson, data: { by: "Lisa Moh" }).address, "answered: the lesson"
   end
 
   test "each push names its Android channel: what waits on this person's answer in Requests and alarms, the rest in Other" do

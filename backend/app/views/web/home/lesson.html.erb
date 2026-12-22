@@ -103,7 +103,9 @@
   <%# The lesson's buttons in the app's order: Message first, the destructive one last. Each says its words
       first, so a screen reader hears "Move lesson"; the icon is drawn above them. %>
   <div class="web-actions" role="group" aria-label="<%= Student::LessonPage::ACTIONS_LABEL %>">
-    <a class="web-action" href="<%= @page.chat_path %>"><span><%= Student::LessonPage::MESSAGE_LABEL %><span class="web-sr"> <%= @page.coach_first_name %></span></span><%= icon(:messages) %></a>
+    <% if @page.chat_path %>
+      <a class="web-action" href="<%= @page.chat_path %>"><span><%= Student::LessonPage::MESSAGE_LABEL %><span class="web-sr"> <%= @page.coach_first_name %></span></span><%= icon(:messages) %></a>
+    <% end %>
     <% if @page.move_path %>
       <a class="web-action" href="<%= @page.move_path %>"><%= Student::LessonPage::MOVE_LABEL %><%= icon(:move) %></a>
     <% end %>
