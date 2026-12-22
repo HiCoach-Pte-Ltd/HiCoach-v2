@@ -292,8 +292,11 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     # Shorter, only the days the new dates leave out count.
     assert_includes Holidays::Change.new(holiday, now: now, **dates).preview[:what_happens],
                     "2 classes stay cancelled: Beginners' clinic on Wed 30 Dec and Year-end clinic on Thu 31 Dec. To run them, make them again."
+    week = series.group_classes.find_by!(starts_at: t("2026-12-30 08:00"))
+    assert_equal "Daniel is away then. Nobody is charged. The class is back on Wed 6 Jan, 8:00 am.", page(week, nil).intro
     assert_includes Holidays::Change.new(holiday, now: now).call[:done][:lines], stay
     assert_equal %w[open cancelled cancelled open], statuses(series)
+    assert_equal "Daniel had planned to be away. Nobody is charged. The class is back on Wed 6 Jan, 8:00 am.", page(week, nil).intro
 
     # Made again and cancelled by a second holiday, the class is said once; one that has started isn't said.
     make_class(starts_at: "2026-12-23T08:00:00+08:00", title: "Beginners' clinic")

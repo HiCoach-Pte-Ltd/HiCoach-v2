@@ -647,6 +647,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   was an earlier recommended detail. The page then said only "Nothing lost", right after a notice that Mira is away. It now adds "1 group class
   place given up for a holiday, not counted here." for the month, the week and the day. The notice also opens the month
   the holiday starts in, where before it always opened this month.
+- **S48. A class cancelled for a holiday the coach later removed.** The class stays cancelled (S45), and its page
+  still told students "James is away then.", which was no longer true. It now says "James had planned to be away."
 
 ## Design findings waiting for your pick
 
