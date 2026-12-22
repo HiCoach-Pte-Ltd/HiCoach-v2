@@ -213,7 +213,7 @@
     <% end %>
   <% end %>
 
-  <% if state == :other_account %>
+  <% if state == :other_account || (state == :bought_other && current_user) %>
     <%= form_with url: "/auth", method: :delete do %>
       <%= hidden_field_tag :return_to, request.path %>
       <button type="submit" class="web-button web-button-secondary">Sign out</button>
