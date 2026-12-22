@@ -66,8 +66,11 @@ module GoogleCalendar
   Calendar = Data.define(:id, :name, :main, :hicoach) do
     def initialize(id:, name:, main:, hicoach: false) = super
   end
-  # An event in the "HiCoach" calendar as Google has it now. status "cancelled": deleted.
-  Event = Data.define(:id, :status, :summary, :location, :description, :starts_at, :ends_at) do
+  # An event in the "HiCoach" calendar as Google has it now. status "cancelled": deleted. key: what HiCoach
+  # wrote it for ("Lesson:<id>"), nil for an event the person added themself.
+  Event = Data.define(:id, :status, :summary, :location, :description, :starts_at, :ends_at, :key) do
+    def initialize(key: nil, **) = super
+
     # Whether it is still as HiCoach wrote it (CalendarEvent#written).
     def same_as?(written)
       summary.to_s == written["summary"].to_s && location.to_s == written["location"].to_s &&
@@ -88,6 +91,19 @@ module GoogleCalendar
   end
 
   def self.on? = !client.nil?
+
+  # Google has at most this many seconds, for everything asked in the block, before it is Unavailable: for
+  # when a person is waiting (BusyNow). Outside it each question has its own, longer limit.
+  def self.within(seconds)
+    ActiveSupport::IsolatedExecutionState[:google_calendar_until] = clock + seconds
+    yield
+  ensure
+    ActiveSupport::IsolatedExecutionState[:google_calendar_until] = nil
+  end
+
+  def self.seconds_left = ActiveSupport::IsolatedExecutionState[:google_calendar_until]&.then { _1 - clock }
+  def self.clock = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  private_class_method :clock
 
   def self.build
     id = ENV["GOOGLE_CALENDAR_CLIENT_ID"].presence

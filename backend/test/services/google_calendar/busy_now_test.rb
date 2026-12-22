@@ -42,4 +42,14 @@ class GoogleCalendarBusyNowTest < ActiveSupport::TestCase
       assert_equal 1, book.lessons.size
     end
   end
+
+  test "Google being slow holds a booking up for 6 seconds at most" do
+    with_appointment do |google|
+      left = nil
+      google.define_singleton_method(:busy) { |*, **| left = GoogleCalendar.seconds_left; raise GoogleCalendar::Unavailable, "slow" }
+      assert_equal 1, book.lessons.size
+      assert_in_delta 6, left, 1
+    end
+    assert_nil GoogleCalendar.seconds_left
+  end
 end

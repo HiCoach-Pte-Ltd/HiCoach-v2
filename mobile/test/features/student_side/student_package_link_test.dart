@@ -30,7 +30,8 @@ const _notice =
 const _cardUrl = 'https://hicoach.app/account/card?return_to=/p/K7QM4-XP2RD';
 const _hint =
     "When your last hour is booked, we buy this package again at Daniel's "
-    'price then. We tell you when you have 1 hour left. You can turn this off '
+    'price then. If Daniel has raised it, we ask you first. We tell you when '
+    'you have 1 hour left. You can turn this off '
     'in Your packages.';
 
 Map<String, dynamic> _example(String name) =>
@@ -546,7 +547,7 @@ void main() {
     const taken = r'S$915 is taken from your card now.';
     const renewal =
         "When your last hour is booked, we buy this package again at Daniel's "
-        'price then. SUMMER comes off this purchase only, so a renewal costs '
+        'price then. If Daniel has raised it, we ask you first. SUMMER comes off this purchase only, so a renewal costs '
         r'the full price, S$955 today. We tell you when you have 1 hour left. '
         'You can turn this off in Your packages.';
     const lessonsOnly = 'SUMMER10 is for lessons, not packages.';
