@@ -133,6 +133,8 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_includes text, "S$955 to Lisa Moh's card, for a payment for a package with Daniel Reyes that didn't become a purchase. " \
                           "No credit was given for it."
     assert_not_includes text, "who was removed"
+    failed.update!(paynow: true)
+    assert_includes Nokogiri::HTML(page).text.squish, "S$955 to Lisa Moh's bank account, for a payment for a package with Daniel Reyes"
     post refund_again_admin_coach_removal_path(daniel, refund.id)
     assert_equal "starting", refund.reload.status
   end
