@@ -55,10 +55,14 @@ class GroupClassSeries < ApplicationRecord
     date.cwday == weekday && date >= starts_on && (ends_on.nil? || date <= ends_on)
   end
 
+  # The day of its last class: ends_on can be any later day of that week. nil without an end date.
+  def last_class_on = ends_on && ends_on - (ends_on.cwday - weekday) % 7
+
+  # "Wed 31 Mar 2027", or nil.
+  def until_words = last_class_on && "#{Copy.day(last_class_on)} #{last_class_on.year}"
+
   # "Every Wednesday", or "Every Wednesday until Wed 31 Mar 2027".
-  def repeats_line
-    ends_on ? "Every #{weekday_name} until #{Copy.day(ends_on)} #{ends_on.year}" : "Every #{weekday_name}"
-  end
+  def repeats_line = [ "Every #{weekday_name}", ("until #{until_words}" if ends_on) ].compact.join(" ")
 
   # The week's class a student opening the link sees: the next one to come, or the last one made.
   def class_to_show(now)
