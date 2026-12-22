@@ -3,9 +3,24 @@ module Web
   # an account that already has an email and password can sign in with them. The page sends the
   # Google or Apple token here and reloads; the email form posts and comes back.
   class SessionsController < BaseController
+    WRONG_LOGIN = "Email or password is not right.".freeze
+
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create google apple]
     # A sign-in that was waiting for an emailed code (SignInCodesController) ends when another starts.
     before_action -> { session.delete(:sign_in_confirmation) }, only: %i[create google apple]
+
+    # The sign-in page was left open while its session ended: the browser was closed, or someone signed in or
+    # out in another tab. Back to the page, fresh: it says so, or shows them signed in already. Signing out
+    # from such a page still gives the 422 page, or it would look done when it wasn't.
+    rescue_from ActionController::InvalidAuthenticityToken do |e|
+      raise e if action_name == "destroy"
+
+      unless current_user
+        flash[:sign_in_error] = "This page was open too long. Sign in again."
+        keep_email
+      end
+      request.format.json? ? render(json: { reload: true }) : redirect_to(return_path, status: :see_other)
+    end
 
     # POST /auth/password {email, password, return_to}
     def create
@@ -13,17 +28,17 @@ module Web
       if user
         sign_in(user, way: "password")
       else
-        flash[:sign_in_error] = "Email or password is not right."
-        # The form shows the email again, so only the password is typed twice.
-        flash[:sign_in_email] = params[:email].first(254) if params[:email].is_a?(String)
+        flash[:sign_in_error] = WRONG_LOGIN
+        keep_email
       end
       redirect_to return_path
     end
 
-    # POST /auth/google {credential}: the ID token from Sign in with Google.
+    # POST /auth/google {credential, password}: the ID token from Sign in with Google, and the account's
+    # password when the page was told it is needed once (password_for).
     def google
       token = params.require(:credential)
-      social_sign_in("google") { Identity::SocialLogin.google(Identity::GoogleToken.verify(token)) }
+      social_sign_in("google") { Identity::SocialLogin.google(Identity::GoogleToken.verify(token), password: params[:password]) }
     end
 
     # POST /auth/apple {id_token, name}: the token from Sign in with Apple, and the name Apple gives
@@ -48,6 +63,11 @@ module Web
 
     def return_path = return_path_or_home
 
+    # The form shows the email again, so only the password is typed twice.
+    def keep_email
+      flash[:sign_in_email] = params[:email].first(254) if params[:email].is_a?(String)
+    end
+
     # Signs in whoever the block finds and tells the page to reload, or says why not. A moved account
     # under another email is not signed in: the sign-in waits in the session cookie and the page goes
     # on to ask for a code (SignInCodesController).
@@ -57,16 +77,18 @@ module Web
     rescue Identity::SignInCode::Needed => e
       session[:sign_in_confirmation] = e.confirmation
       render json: { code_needed: true }
-    rescue Identity::SocialLogin::PasswordNeeded
-      refused "This email already has a HiCoach account. Sign in with its email and password below."
+    rescue Identity::SocialLogin::PasswordNeeded => e
+      refused "This email already has a HiCoach account. Enter its password once to sign in with Google from now on.", password_for: e.email
+    rescue Identity::SocialLogin::WrongPassword
+      refused WRONG_LOGIN
     rescue Identity::SocialLogin::SignInAnotherWay, Identity::Access::Refused => e
       refused e.message
     rescue Identity::InvalidToken, Identity::ProviderUnavailable
       refused "That sign-in didn't work. Try again."
     end
 
-    def refused(message)
-      render json: { error: message }, status: :unprocessable_entity
+    def refused(message, **more)
+      render json: { error: message, **more }, status: :unprocessable_entity
     end
   end
 end
