@@ -6,29 +6,39 @@
 # - Notices (the in-app list, push and email records) after 90 days, and every push record, a chat
 #   message's too.
 # - The security log (SecurityEvent) after 1 year.
-# - Chat text after 2 years from each message, and a chat's reports once its last message is 2 years old.
-#
-# shortcut: a block stays on a chat after its messages go, although the policy deletes it with them:
-# taking a block away would let the blocked person write again. Joshua to say (docs/roadmap.md).
+# - Chat text after 2 years from each message.
+# - A chat's reports and blocks 2 years after the first of its two accounts closes (Joshua, 22 Dec 2026),
+#   never at the closing itself: a person who was reported could close their account to erase the report.
 module Retention
   NOTICES_FOR = 90.days
   CHAT_FOR = 2.years
+  REPORTS_AFTER_CLOSING = 2.years
   SECURITY_LOG_FOR = 1.year
   BATCH = 1000
 
-  Cleared = Data.define(:notices, :pushes, :messages, :chat_reports, :sign_ins)
+  Cleared = Data.define(:notices, :pushes, :messages, :chat_reports, :chat_blocks, :sign_ins)
 
   def self.clear_old!(now: Time.current)
     pushes = in_batches(PushMessage.where(created_at: ...now - NOTICES_FOR))
     notices = in_batches(Notification.where(created_at: ...now - NOTICES_FOR))
     messages = in_batches(Message.where(created_at: ...now - CHAT_FOR))
-    reports = in_batches(ChatReport.where(conversation_id: Conversation.where(last_message_at: ...now - CHAT_FOR).select(:id)))
+    closed = long_closed_chats(now)
+    reports = in_batches(ChatReport.where(conversation_id: closed.select(:id)))
+    blocks = closed.where.not(blocked_by_coach_at: nil).or(closed.where.not(blocked_by_person_at: nil))
+                   .update_all(blocked_by_coach_at: nil, blocked_by_person_at: nil)
     sign_ins = in_batches(SecurityEvent.where(created_at: ...now - SECURITY_LOG_FOR))
-    Cleared.new(notices:, pushes:, messages:, chat_reports: reports, sign_ins:).tap do |cleared|
+    Cleared.new(notices:, pushes:, messages:, chat_reports: reports, chat_blocks: blocks, sign_ins:).tap do |cleared|
       # The policy asks for a line for each run: what kind, how many (DPTM's proof that disposal happens).
       Rails.logger.info("Retention: deleted #{cleared.to_h.map { |kind, count| "#{count} #{kind}" }.join(', ')}")
     end
   end
+
+  # The chats where the coach's or the person's account closed longer ago than reports are kept.
+  def self.long_closed_chats(now)
+    gone = User.where(closed_at: ...now - REPORTS_AFTER_CLOSING).select(:id)
+    Conversation.where(person_id: gone).or(Conversation.where(coach_profile_id: CoachProfile.where(user_id: gone).select(:id)))
+  end
+  private_class_method :long_closed_chats
 
   # Deleting in batches keeps each statement short, so the tables are never held for long.
   def self.in_batches(scope)

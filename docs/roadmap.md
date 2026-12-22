@@ -1017,9 +1017,6 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
      value it at the fee HiCoach started with.
   These eleven, and the smaller money choices beside them, are in `docs/decisions-to-check.md` under
   "Changing the fee" (M70 to M83).
-- The retention policy (`docs/data-retention.md`, approved text) needs three rows changed after your 21 Dec
-  answers: chat blocks and reports kept until the account closes, how long a reset code for an unknown address
-  is kept, and calendar busy times. Claude opens that as its own pull request for you to read and merge.
 - Airwallex's card screen took money that HiCoach only meant to hold for a lesson still ahead. Should HiCoach
   send it back at once, as it already does for money taken after a class payment was given up
   (`GroupClasses::PayMonth.after_failing`)? Recommended: yes, send it back and hold the card again. Until then,

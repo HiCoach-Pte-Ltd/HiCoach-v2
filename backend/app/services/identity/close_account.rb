@@ -22,7 +22,8 @@ module Identity
     # docs/data-retention.md, "Closed accounts", points 2 and 3.
     KEPT = [
       "Your name and email stay on your lessons and money records for 7 years, because the law requires it. They are used for nothing else.",
-      "Chat messages are deleted 2 years after they were sent."
+      "Chat messages are deleted 2 years after they were sent.",
+      "Reports and blocks in your chats are deleted 2 years after your account closes."
     ].freeze
 
     # One thing still outstanding: what it is, and where the person deals with it.

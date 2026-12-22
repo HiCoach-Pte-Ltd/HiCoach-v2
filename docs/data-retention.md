@@ -41,13 +41,14 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Monthly totals per coach (best month, insights) | As long as the coach's account exists | Deleted with the account | Small; replace reading history |
 | Active accounts: profile, WhatsApp number, coach profile, weekly hours, students, settings | While the account is open | See "Closed accounts" | Needed to run the service |
 | Chat messages (text) | 2 years from the message | Deleted daily (`ClearOldRecordsJob`, built 20 Dec 2026) | Covers disputes and contests; card disputes can be raised for up to about 18 months |
-| Chat reports and blocks | With the chat's messages: 2 years from the chat's last message | Reports deleted daily (`ClearOldRecordsJob`, built 20 Dec 2026). Blocks are kept for now: taking one away would let the blocked person write again (a question for Joshua) | A report is part of a dispute's evidence; a block has no use once the chat is gone |
+| Chat reports and blocks | 2 years after the account of either person in the chat closes (Joshua, 22 Dec 2026; it was 2 years from the chat's last message) | Deleted daily (`ClearOldRecordsJob`) | Not deleted at the closing itself: a person who was reported could then close their account to erase the report. While both accounts are open, a block stops the blocked person writing again, and a report is what staff judge a later one against. Neither holds the chat's messages, which still go after 2 years |
 | Chat photos and videos | None. v2 chat stores none (spec, Chat, 8 Dec 2026), and v1's are not carried over (decision 20, 11 Dec 2026) | Nothing to delete | The largest growing cost, so none is kept |
 | Coach profile picture and showcase video | While the account is open; a replaced file is deleted at once | Deleted | Only the current one is shown |
 | Notifications (in-app list, push and email records: `notifications`, `push_messages`) | 90 days | Deleted daily (`ClearOldRecordsJob`, with every push record, a chat message's too; built 20 Dec 2026) | Only recent ones are shown: the app's list of notices shows the last 90 days |
 | When each thing waiting on an answer was last reminded, each lesson reminder went and each coach was last briefed (`reminders`) | 7 days after the reminder's time | Deleted (by the reminder run, every minute) | Only needed while the thing waits (anything waiting is reminded at least daily), until the lesson (its reminder goes at most about 4 days before), or for one evening |
 | Sign-in tokens | Until they expire or the person signs out | Deleted daily | Security; housekeeping |
-| Password reset codes | Until used or 15 minutes | Deleted daily | Security |
+| Emailed codes (password reset; the first Google or Apple sign-in of a moved account) | Until used or 15 minutes, then until the next daily run: at most about a day. Only a scrambled form of the code is kept, never the code. The row holds the address it was asked for, and one is kept the same way for an address with no account, so that a try can't show who has an account | Deleted daily (`EmailCodes.sweep`), with the address | Security |
+| Busy times read from a person's Google or Apple Calendar: the start and end of each, never a title, a place or who it is with | Until a day after the busy time has ended, or at once when the calendar is disconnected. What stays is each coach's hours for the day as totals, with the lesson records | Deleted nightly (`Coach::DayHours.sweep`) | Only needed to keep bookings off a busy time |
 | Google Calendar connection tokens | Until disconnected or the account closes | Deleted at once | Not needed after |
 | Device tokens for push | Until the app reports them invalid or the account closes | Deleted | Not needed after |
 | Finished background jobs | 7 days (failed ones 30 days) | Deleted | Housekeeping; enough to look into a failure |
@@ -88,6 +89,7 @@ When someone closes their account (a coach can't while a student still holds pac
 2. **Kept, then anonymised:** the name and email on money records and the lessons they explain stay until
    those records' 7 years end, because the law needs them. They are not used for anything else.
 3. **Chat text**, and the **photos and PDFs sent with a disagreement**, follow their own 2-year rule.
+4. **Chat reports and blocks** are deleted 2 years after the closing.
 
 **Inactive accounts:** an account with no sign-in for 3 years, no money in its wallet and no unexpired
 credits is sent an email; if there is still no sign-in 30 days later, it is closed as above. (Built 22 Dec
