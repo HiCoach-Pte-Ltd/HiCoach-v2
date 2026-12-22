@@ -581,6 +581,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S32. Calendar pop-ups in the coach app use Singapore's way of writing dates.** They were American: "Tue, Dec 22",
   weeks from Sunday, and 05/01/2027 typed in was read as 1 May. They now say "Tue 22 Dec", start on Monday like the
   Schedule tab, and read it as 5 January. The pop-ups and questions also have HiCoach's own card look now.
+- **S33. Staff can change a lesson from the lesson's own page.** The link was only on the student's page. A time the
+  coach isn't free for no longer empties the form: everything typed stays, with the reason it was refused. The lesson's
+  page also lists what staff changed, who did it and why.
 - **S34. A refused staff form keeps what was typed.** HiCoach's promo code form (14 boxes), the banner form (the image
   has to be picked again) and a decision on a disagreement came back empty when something was wrong. A promo code typed
   again in a hurry could lose a limit, and HiCoach pays that discount.
