@@ -1070,10 +1070,9 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   (`GroupClasses::PayMonth.after_failing`)? Recommended: yes, send it back and hold the card again. Until then,
   staff are told by an error line (16 Dec, the card API).
 - The points still marked Recommended in open decisions 32, 33 and 34 stand until he changes one.
-- Which of the student app's design findings 4 to 6 should be fixed? (docs/reviews/2026-12-20-student-app-design-audit.md:
-  Your card in the browser with no link, seen only while payments are off, two kinds of back control, the
-  notifications list's own header.) The build loop fixed 1 and 2, which broke the large-text rule, and 3, which
-  broke "No dead ends".
+- Which of the student app's design findings 5 and 6 should be fixed? (docs/reviews/2026-12-20-student-app-design-audit.md:
+  two kinds of back control, the notifications list's own header.) The build loop fixed 1 and 2, which broke the
+  large-text rule, and 3, which broke "No dead ends". 4 needs no change.
 - Should hicoach.app's home page swap its app screens, which are cut from the Screen Specs mockup, for photos of
   the built app? (docs/reviews/2026-12-21-hicoach-app-pages-recheck.md, finding 2.) The mockup's booking screen
   says "session", "Review & confirm" and "1.5h", where the app says "lesson" and "1 h 30 min"; the app can be
