@@ -153,10 +153,12 @@ module Student
       end
 
       # The coach's "Anyone" classes, as on hicoach.app's booking page: the first classes_shown of them show, the
-      # rest behind more_classes_label.
+      # rest behind more_classes_label. One on a phone, so the times stay on the first screen.
+      CLASSES_SHOWN = 1
+
       def self.classes(page)
-        { classes_heading: BookingPage::CLASSES_HEADING, classes: page.classes.map(&:row), classes_shown: BookingPage::CLASSES_SHOWN,
-          more_classes_label: page.more_classes_label }
+        { classes_heading: BookingPage::CLASSES_HEADING, classes: page.classes.map(&:row), classes_shown: CLASSES_SHOWN,
+          more_classes_label: page.more_classes_label(CLASSES_SHOWN) }
       end
 
       # state: open, closed, stopped or owes (a lesson unpaid). state_line says why the times can't be asked for;

@@ -107,8 +107,8 @@ module Student
     def classes = @classes ||= GroupClasses::Listed.call(@coach, @user, now: @now)
 
     # "Show 2 more classes", or nil when they all show.
-    def more_classes_label
-      more = classes.size - CLASSES_SHOWN
+    def more_classes_label(shown = CLASSES_SHOWN)
+      more = classes.size - shown
       "Show #{ActionController::Base.helpers.pluralize(more, 'more class', plural: 'more classes')}" if more.positive?
     end
 
