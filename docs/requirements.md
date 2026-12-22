@@ -487,7 +487,7 @@ Notifications (Decided): only at critical times.
       - Android's Back button dismisses it to Home, as Done does, rather than closing the app. (On an iPhone it is the only screen, so there is no edge swipe back.)
       - Back from a lesson's or class's page reads the list again, so a lesson cancelled or moved there leaves it.
       - Offline, the push's own line is shown as it was sent, so a briefing opened the next day may still say "Tomorrow". Accepted.
-      - Over the lock screen it shows the students' names and the places without unlocking, as the request alarm does; opening anything needs the unlock. On Android the line travels in the app's own notice's payload for the briefing only; other notices' words stay out of it.
+      - Over the lock screen it shows the students' first names (since 23 Dec 2026) and the places without unlocking, as the request alarm does; opening anything needs the unlock. On Android the line travels in the app's own notice's payload for the briefing only; other notices' words stay out of it.
   - The settings screen: whether this phone shows notifications, with a button to the phone's settings; for a coach, whether the alarm can show and the "Daily briefing at 8 pm" switch; and a line saying that notices about things waiting on an answer can't be turned off. Students can't turn off the lesson reminder. The rain notice keeps having no switch.
     - As built in slice 8's piece 10 (Recommended: Claude's choice, 13 Dec 2026), where the point above is silent:
       - The screen is "Notifications", one screen for both sides: a row in the Account part of the coach's "Your profile and settings", and a row in the student's Account tab beside "Go to your coach screens", so it is there while the account's rows load or fail. The server keeps only the briefing switch (`GET` and `PATCH /api/v1/me/notifications`; since 14 Dec 2026 also the coach's switch for new reviews, see "Find a coach, 14 Dec 2026", which the app's screen shows as "New reviews" since slice 11's piece 6b); the screen's words are the app's, as the notifications question's are, since `/me` writes no words either. A login that isn't a coach can't set the switch (`403`).
@@ -1024,7 +1024,7 @@ Small choices Joshua left to Claude on the same day ("I agree you decide whats b
    - Staff see a person's last 10 on their page in the admin panel, under "Sign-ins".
 7. HiCoach's emails give hello@hicoach.app for help. Built 22 Dec 2026: every email ends "Need help? Write to hello@hicoach.app.", as plain words, because an email with a sign-in code has no link in it.
 8. A waiting request is reminded every 4 hours for 3 days, then once a day. Built 22 Dec 2026.
-9. Notices over the lock screen keep first names.
+9. Notices over the lock screen keep first names. Built 23 Dec 2026: every notice says a first name. The request alarm and the daily briefing, while they show over a locked phone, do too, and whole names once it is unlocked. Two students with the same first name keep their whole names there, as in the stack of requests for one time (Recommended: Claude's choice, 23 Dec 2026).
 10. The urgent email risks being sent twice rather than never. Built 22 Dec 2026. One that couldn't be sent on at all is tried again every minute from 15 minutes after its notice until 3 hours after.
 11. "Good morning, Mei" stays on two lines on a narrow phone.
 12. A new chat message is a push only, with no email.

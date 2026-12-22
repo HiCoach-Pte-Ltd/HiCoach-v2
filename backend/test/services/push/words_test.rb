@@ -145,7 +145,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Lesson link declined", "Lisa declined Chloe's lesson on Sat 19 Dec, 9:00 am.", "/lessons/#{lesson.id}", false ],
                  said(words(daniel, "link_declined", lesson: lesson, data: link.merge(line: "Lisa declined Chloe's lesson on Sat 19 Dec, 9:00 am.")))
     assert_equal [ "Lesson link closed", "Your lesson link for Chloe on Sat 19 Dec, 9:00 am has closed: someone else booked that time.", "/lessons/#{lesson.id}", false ],
-                 said(words(daniel, "link_taken", lesson: lesson, data: link))
+                 said(words(daniel, "link_taken", lesson: lesson, data: link.merge(learner_name: "Chloe Moh")))
   end
 
   test "moving a lesson: the side that asked hears the answer, the family hears the coach give it up, the paying parent what the other parent did" do
