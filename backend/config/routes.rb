@@ -289,6 +289,7 @@ Rails.application.routes.draw do
             post :weather_report
             get :hiding
             put :hiding, action: :hide
+            patch :words
           end
         end
         resource :booking_page, only: %i[show update], format: false
