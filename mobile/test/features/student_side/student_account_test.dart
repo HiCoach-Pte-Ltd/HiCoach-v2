@@ -686,6 +686,7 @@ void main() {
       );
       await _tap(t, find.text('Remove Ethan'));
       expect(find.text('Remove Ethan?'), findsOneWidget);
+      expect(find.text('Ethan comes off your list.'), findsOneWidget);
       await _tap(t, find.text('Keep it'));
       expect(app.requestsTo('DELETE', '$_childrenPath/$_ethan'), isEmpty);
       expect(_card(_ethan), findsOneWidget);
@@ -717,6 +718,12 @@ void main() {
       );
       await _tap(t, find.text('Remove Tom Lee as a parent'));
       expect(find.text('Remove Tom Lee as a parent?'), findsOneWidget);
+      expect(
+        find.textContaining(
+          "Tom Lee can no longer book for Chloe or see Chloe's lessons.",
+        ),
+        findsOneWidget,
+      );
       await _tap(
         t,
         find.widgetWithText(OutlinedButton, 'Remove Tom Lee as a parent').last,
@@ -937,7 +944,9 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
       await t.ensureVisible(find.text('Remove Ethan'));
+      await t.pumpAndSettle();
       await _tap(t, find.text('Remove Ethan'));
+      expect(find.text('Ethan comes off your list.'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   });

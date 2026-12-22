@@ -311,7 +311,12 @@ class _Rules extends ConsumerWidget {
               title: 'Distance surcharges',
               sub: s.surchargeTiers.isEmpty
                   ? 'None'
-                  : s.surchargeTiers.map((t) => t.label).join(', '),
+                  : [
+                      s.surchargeTiers.map((t) => t.label).join(', '),
+                      // Without a picked start there is nothing to measure.
+                      if (s.tripsStartPlaceId == null)
+                        'Not charged until you pick where your trips start',
+                    ].join('. '),
               onTap: () => showSurchargeSheet(context),
             ),
             _CustomTimes(settings: s),
