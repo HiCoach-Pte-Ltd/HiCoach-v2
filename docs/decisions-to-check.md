@@ -690,6 +690,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S59. Unused credit on a student's admin page.** A package that was paid back, or taken by a bank dispute, is no
   longer listed as "0 min" with a form to extend it. The Students list now gives the year a credit expires, "expires
   21 Dec 2027", because "expires Tue 21 Dec" read as already gone.
+- **S66. HiCoach's WhatsApp number, +65 9737 5966 (yours, 23 Dec 2026).** A student who is stopped from booking, or who
+  owes HiCoach for credit they used, now reads the number in the message. "Message HiCoach" under it opens the chat. The
+  number shows only in those two messages, not on the website or in emails, which keep hello@hicoach.app.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that

@@ -4,6 +4,30 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 
+/// Scrolls to what [find] gives once the next frame has drawn it, unless all
+/// of it is on the screen already. At once with reduced motion.
+void bringIntoView(BuildContext? Function() find) =>
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = find();
+      if (context == null) return;
+      final position = Scrollable.maybeOf(context)?.position;
+      final box = context.findRenderObject();
+      final view = RenderAbstractViewport.maybeOf(box);
+      if (position == null || box == null || view == null) return;
+      final at = position.pixels;
+      final inView =
+          view.getOffsetToReveal(box, 0).offset >= at &&
+          view.getOffsetToReveal(box, 1).offset <= at;
+      if (inView) return;
+      Scrollable.ensureVisible(
+        context,
+        alignment: 0.3,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
+      );
+    });
+
 /// Why something the person asked for wasn't done: read out as it appears,
 /// and scrolled to when it is off the screen, since a page can say it far
 /// from the button pressed. It must be built to be found, so the page around
@@ -30,26 +54,7 @@ class _HcRefusalState extends State<HcRefusal> {
     if (old.message != widget.message) _show();
   }
 
-  /// At once with reduced motion.
-  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted) return;
-    final position = Scrollable.maybeOf(context)?.position;
-    final box = context.findRenderObject();
-    final view = RenderAbstractViewport.maybeOf(box);
-    if (position == null || box == null || view == null) return;
-    final at = position.pixels;
-    final inView =
-        view.getOffsetToReveal(box, 0).offset >= at &&
-        view.getOffsetToReveal(box, 1).offset <= at;
-    if (inView) return;
-    Scrollable.ensureVisible(
-      context,
-      alignment: 0.3,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 250),
-    );
-  });
+  void _show() => bringIntoView(() => mounted ? context : null);
 
   @override
   Widget build(BuildContext context) => Semantics(

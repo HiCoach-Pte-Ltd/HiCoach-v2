@@ -91,6 +91,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     assert_select ".web-error[role=alert]", text: Copy.refusal("account_stopped")
+    assert_select %(a.web-button[href="https://wa.me/6597375966"]), text: "Message HiCoach"
     assert_empty button
     BookingStop.where(user: lisa).update_all(lifted_at: Time.current)
 

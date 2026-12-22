@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/booking_models.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../home/large_text_test.dart' show testAt;
+import '../links/links_test.dart' show FakeSharing;
 import '../students/students_screen_test.dart' show loadAppFonts;
 
 // Buying a package from a coach's booking screen (Joshua, 21 Dec 2026), on
@@ -29,7 +31,7 @@ const _line =
     'on the next page.';
 const _gone = "That package isn't on offer any more.";
 const _stopped =
-    "Your account can't book right now. Message HiCoach on WhatsApp.";
+    "Your account can't book right now. Message HiCoach on WhatsApp at +65 9737 5966.";
 const _none = 'Daniel has no packages on offer right now.';
 const _buyButton = 'Buy a package';
 
@@ -60,8 +62,10 @@ ResponseBody _refusal(int status, String code, String message) =>
 TestApp _app({
   FutureOr<ResponseBody?> Function(RequestOptions)? reply,
   Map<String, dynamic>? booking,
+  Sharing? sharing,
 }) => TestApp(
   token: 'tok',
+  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
   reply: (o) async =>
       await reply?.call(o) ??
       switch ((o.method, o.path)) {
@@ -272,20 +276,29 @@ void main() {
       expect(_at(app), Routes.studentBook(_slug));
     });
 
-    testPhone('a login stopped from booking reads why, with nothing to pick', (
-      t,
-    ) async {
-      await _open(
-        t,
-        _app(
-          reply: (o) => o.path == _list
-              ? jsonReply(200, _empty('stopped', _stopped))
-              : null,
-        ),
-      );
-      expect(find.text(_stopped), findsOneWidget);
-      expect(find.byType(FilledButton), findsNothing);
-    });
+    testPhone(
+      'a login stopped from booking reads why, and can message HiCoach',
+      (t) async {
+        const chat = 'https://wa.me/6597375966';
+        final sharing = FakeSharing();
+        await _open(
+          t,
+          _app(
+            sharing: sharing,
+            reply: (o) => o.path == _list
+                ? jsonReply(200, {
+                    ..._empty('stopped', _stopped),
+                    'help': {'label': 'Message HiCoach', 'url': chat},
+                  })
+                : null,
+          ),
+        );
+        expect(find.text(_stopped), findsOneWidget);
+        expect(find.byType(FilledButton), findsOneWidget);
+        await _tap(t, find.widgetWithText(FilledButton, 'Message HiCoach'));
+        expect(sharing.opened, [Uri.parse(chat)]);
+      },
+    );
 
     testPhone('a list that fails to load says so and tries again', (t) async {
       var fail = true;

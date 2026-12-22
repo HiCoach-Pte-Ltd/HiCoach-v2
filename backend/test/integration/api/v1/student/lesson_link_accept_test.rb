@@ -349,7 +349,8 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
 
   test "a login HiCoach stopped from booking can't accept" do
     BookingStop.stub(:stopped?, true) do
-      assert_equal [ Copy.refusal("account_stopped"), nil ], accept_screen.dig("accept", "blocked").values_at("line", "web_url")
+      assert_equal [ Copy.refusal("account_stopped"), "Message HiCoach", "https://wa.me/6597375966" ],
+                   accept_screen.dig("accept", "blocked").values_at("line", "button", "web_url")
       post path("accept"), headers: auth(:lisa)
     end
     assert_equal [ 409, "account_stopped" ], [ response.status, error["code"] ]

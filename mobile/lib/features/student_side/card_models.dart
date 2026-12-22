@@ -121,6 +121,14 @@ class AskingCard {
   final String moneyLine;
 }
 
+/// `help`, a button to HiCoach's own WhatsApp chat. Read only when sent, so an
+/// answer from before it existed loads.
+({String label, String url})? helpLink(Map<String, dynamic> j) =>
+    switch (j.containsKey('help') ? jsonOptMap(j, 'help') : null) {
+      final h? => (label: jsonString(h, 'label'), url: jsonString(h, 'url')),
+      null => null,
+    };
+
 /// "S$80 to pay": each thing owed, the hint, and "Pay S$80 now" (null
 /// without a card that can be tried).
 class Owed {
@@ -138,12 +146,17 @@ class Owed {
         ),
       ),
       hint = jsonOptString(j, 'hint'),
-      payButton = jsonOptString(j, 'pay_button');
+      payButton = jsonOptString(j, 'pay_button'),
+      help = helpLink(j);
 
   final String title;
   final List<({String line, ApproveLink? approve})> lines;
   final String? hint;
   final String? payButton;
+
+  /// "Message HiCoach", its WhatsApp chat: only while something owed is paid
+  /// by writing to HiCoach.
+  final ({String label, String url})? help;
 }
 
 /// What "Pay now" answered: "Paid. Thank you." when all of it was taken (or

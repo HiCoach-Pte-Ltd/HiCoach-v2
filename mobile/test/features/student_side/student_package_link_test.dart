@@ -520,14 +520,24 @@ void main() {
       expect(app.requestsTo('POST', _buyPath), isEmpty);
     });
 
-    testPhone('a login HiCoach stopped: the line, and nothing to tap', (
+    testPhone("a login HiCoach stopped: the line, and HiCoach's WhatsApp chat", (
       t,
     ) async {
       const line =
-          "Your account can't book right now. Message HiCoach on WhatsApp.";
-      await _open(t, _app(reply: _page(_blocked(line))));
+          "Your account can't book right now. Message HiCoach on WhatsApp at +65 9737 5966.";
+      const chat = 'https://wa.me/6597375966';
+      final sharing = FakeSharing();
+      await _open(
+        t,
+        _app(
+          sharing: sharing,
+          reply: _page(_blocked(line, button: 'Message HiCoach', url: chat)),
+        ),
+      );
       expect(find.text(line), findsOneWidget);
-      expect(find.byType(FilledButton), findsNothing);
+      expect(find.byType(FilledButton), findsOneWidget);
+      await _tap(t, find.widgetWithText(FilledButton, 'Message HiCoach'));
+      expect(sharing.opened, [Uri.parse(chat)]);
     });
   });
 

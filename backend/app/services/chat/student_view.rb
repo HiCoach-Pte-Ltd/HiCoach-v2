@@ -59,7 +59,7 @@ module Chat
     def whatsapp_url
       number = @coach.user.whatsapp_number
       return nil if number.blank?
-      return nil unless @conversation || People.new(@coach).include?(@person)
+      return nil unless @conversation || People.new(@coach).booked?(@person)
 
       WhatsappNumber.chat_url(number)
     end

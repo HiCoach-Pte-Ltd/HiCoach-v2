@@ -403,7 +403,8 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
   test "a login HiCoach stopped from booking can't buy" do
     BookingStop.create!(user: lisa, stopped_by: lisa, reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
     get path, headers: auth(:lisa)
-    assert_equal({ "line" => Copy.refusal("account_stopped"), "button" => nil, "web_url" => nil }, body["buy"]["blocked"])
+    assert_equal({ "line" => Copy.refusal("account_stopped"), "button" => "Message HiCoach", "web_url" => "https://wa.me/6597375966" },
+                 body["buy"]["blocked"])
     send_buy
     assert_response :conflict
     assert_equal [ "account_stopped", Copy.refusal("account_stopped"), nil ], error
