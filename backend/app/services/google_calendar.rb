@@ -35,12 +35,13 @@ module GoogleCalendar
   # Where Google sends the coach back to, on this backend.
   RETURN_PATH = "calendar/google/return".freeze
   # Where the coach is then sent: the coach app's calendar screen (the app's addresses follow a #).
-  APP_PATH = "#/settings/calendar".freeze
+  APP_PATH = "settings/calendar".freeze
+  STUDENT_APP_PATH = "my/account/calendar".freeze
   COACH_APP = "https://coach.hicoach.app".freeze
   # A coach who started in the phone app goes to this page, which opens the app again at the coach's
   # calendar screen (PHONE_APP); a student goes to it with ?for=student, which opens the student's
   # (STUDENT_PHONE_APP). The app answers addresses starting com.app.hicoach://app (AndroidManifest.xml
-  # and Info.plist) and opens only a calendar screen from them; they carry the result and nothing else.
+  # and Info.plist) and opens only a calendar screen from them; they carry the result, or the code to finish with (finish_code).
   PHONE_PATH = "calendar/google/phone".freeze
   PHONE_APP = "com.app.hicoach://app/settings/calendar".freeze
   STUDENT_PHONE_APP = "com.app.hicoach://app/my/account/calendar".freeze
@@ -49,7 +50,7 @@ module GoogleCalendar
   # A student who started in a browser: a note that has run out names nobody, so this says where they
   # go back to when the browser isn't signed in either.
   STUDENT_STATE = "student.".freeze
-  RESULTS = %w[connected cancelled not_allowed expired unavailable].freeze
+  RESULTS = %w[connected cancelled not_allowed expired other_login unavailable].freeze
 
   # Google couldn't be reached, or refused the request.
   class Unavailable < StandardError; end
@@ -98,21 +99,33 @@ module GoogleCalendar
 
   def self.return_url = WebAddress.url(RETURN_PATH)
 
-  # COACH_APP_URL is the coach app's address; coach.hicoach.app without it.
-  def self.app_url(result) = "#{app_link(APP_PATH.delete_prefix('#/'))}?calendar=#{result}"
+  # COACH_APP_URL is the coach app's address; coach.hicoach.app without it. With a finish_code, that goes
+  # instead of the result, here and below.
+  def self.app_url(result, student: false, finish_code: nil)
+    "#{app_link(student ? STUDENT_APP_PATH : APP_PATH)}?#{answer(result, finish_code)}"
+  end
 
   # The same screen in the phone app, or the student's.
-  def self.phone_url(result, student: false) = "#{student ? STUDENT_PHONE_APP : PHONE_APP}?calendar=#{result}"
+  def self.phone_url(result, student: false, finish_code: nil)
+    "#{student ? STUDENT_PHONE_APP : PHONE_APP}?#{answer(result, finish_code)}"
+  end
 
   # The page that opens the phone app again, for a note made there (from_phone?).
-  def self.phone_page(result, state) = "/#{PHONE_PATH}?calendar=#{result}#{'&for=student' if state.to_s.start_with?(STUDENT_PHONE_STATE)}"
+  def self.phone_page(result, state, finish_code: nil)
+    "/#{PHONE_PATH}?#{answer(result, finish_code)}#{'&for=student' if state.to_s.start_with?(STUDENT_PHONE_STATE)}"
+  end
+
+  def self.answer(result, finish_code) = finish_code ? { finish_code: finish_code }.to_query : "calendar=#{result}"
+  private_class_method :answer
 
   # Who goes back to a student's screen: anyone without a coach profile. A coach goes to the coach's,
   # wherever they started.
   def self.student?(user) = user.coach_profile.nil?
 
   # Google's page where the person says yes; Google then sends them to return_url with the note.
-  def self.connect_url(user, phone: false) = client.auth_url(state: state_for(user, phone: phone), redirect_uri: return_url)
+  def self.connect_url(user, phone: false, web: false)
+    client.auth_url(state: state_for(user, phone: phone, web: web), redirect_uri: return_url)
+  end
 
   # A screen of the coach app, such as "lessons/ID": https://coach.hicoach.app/#/lessons/ID.
   def self.app_link(path)
@@ -126,24 +139,58 @@ module GoogleCalendar
   # screen opens there); it stays outside the signature, so a note that has run out still leads back
   # there. Changing it changes only which of the two screens opens. "student." does the same for a
   # student in a browser.
-  def self.state_for(user, phone: false)
+  # web: they started on hicoach.app, where the browser's own sign-in says who is back. This is inside
+  # the signature: a note from the app is finished only by the app (finish).
+  def self.state_for(user, phone: false, web: false)
     prefix = if phone then student?(user) ? STUDENT_PHONE_STATE : PHONE_STATE
     elsif student?(user) then STUDENT_STATE
     end
-    "#{prefix}#{verifier.generate([ user.id, Identity::Access.stamp(user) ], purpose: :connect, expires_in: 15.minutes)}"
+    "#{prefix}#{verifier.generate([ user.id, Identity::Access.stamp(user) ], purpose: purpose(web), expires_in: 15.minutes)}"
   end
 
   # Nobody for a note that has run out, or whose account has been switched off since
-  # (Identity::Access), even if it is switched on again by now.
-  def self.user_for(state)
+  # (Identity::Access), even if it is switched on again by now. web: as in state_for.
+  def self.user_for(state, web: false)
     note = state.to_s.delete_prefix(STUDENT_PHONE_STATE).delete_prefix(PHONE_STATE).delete_prefix(STUDENT_STATE)
-    id, stamp = verifier.verified(note, purpose: :connect)
+    id, stamp = verifier.verified(note, purpose: purpose(web))
     user = id && User.find_by(id: id)
     user unless user.nil? || Identity::Access.refused?(user) || Identity::Access.stamp(user) != stamp
+  end
+
+  # Google's page can be opened by someone other than whoever asked for it, so for a note from the app
+  # Google's answer connects nothing where it lands. It goes on to the app, sealed, and the app sends it
+  # back with its sign-in (POST /api/v1/calendar/google/finish).
+  def self.finish_code(state, code) = sealer.encrypt_and_sign([ state, code ], purpose: :finish)
+
+  # Connects the calendar for the person signed in where Google's answer came back, when they are the one
+  # who asked. A result, as RESULTS. Sent again (the page reloaded), it answers the same: Google takes
+  # its code once.
+  def self.finish(user, finish_code, now:)
+    return "unavailable" unless on?
+
+    state, code = sealer.decrypt_and_verify(finish_code.to_s, purpose: :finish)
+    starter = user_for(state)
+    return "expired" unless starter
+    return "other_login" unless starter == user
+
+    Rails.cache.fetch("google_calendar/finish/#{Digest::SHA256.hexdigest(finish_code)}", expires_in: 15.minutes) do
+      Connect.new(user, code: code, now: now).call
+    end
+  rescue ActiveSupport::MessageEncryptor::InvalidMessage
+    "expired"
   end
 
   def self.from_phone?(state) = state.to_s.start_with?(PHONE_STATE)
   def self.student_state?(state) = state.to_s.start_with?(STUDENT_STATE)
 
   def self.verifier = Rails.application.message_verifier("google_calendar")
+
+  def self.purpose(web) = web ? :connect_web : :connect
+  private_class_method :purpose
+
+  def self.sealer
+    secret = Rails.application.key_generator.generate_key("google calendar finish", ActiveSupport::MessageEncryptor.key_len)
+    ActiveSupport::MessageEncryptor.new(secret, url_safe: true)
+  end
+  private_class_method :sealer
 end
