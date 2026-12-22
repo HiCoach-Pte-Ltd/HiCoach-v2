@@ -420,6 +420,8 @@ use 10 hours of tennis at S$955.
 - **M111. Giving credit in the new app for a lesson paid for in the old one.** Built as before: for 2 weeks after such
   a lesson the coach can make an exception and give it back as credit. The student gets, say, 1 hour with that coach,
   and the coach's earnings don't change. The other choice is to switch this off for moved lessons.
+- **M112. A moved lesson the old app was never paid for.** Built (#703): the coach can't give credit back for it, as for
+  an unpaid lesson in the new app. The other choice is to allow it, which gives an hour nobody paid for.
 
 ## Money decisions in work that is not merged yet
 
@@ -471,7 +473,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   later. If the coach doesn't answer in time it lapses and the student is told, as for any request. The rate is
   the coach's rate on that day.
 - **V2. Coaches hidden from search in the old app.** The old app hid 34 of its 58 coaches. At least 6 of those still
-  have an account. Being built: they stay hidden after the move, with "Show me in Find a coach" switched off, until they
+  have an account. Built (#705): they stay hidden after the move, with "Show me in Find a coach" switched off, until they
   switch it on themselves. The other choice is to show every coach who can be booked.
 - **V3. Reviews moved from the old app** (#679). Where one student reviewed a coach several times, only the latest is
   kept, as the new app has one review for each pair. Words over 600 characters are cut. A coach's reviews of
@@ -729,6 +731,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   open an empty lessons list. With no results the page says "No coaches match. Try fewer tags."
 - **S101. "Message Daniel" on a coach's page in the app** (#682) shows on every coach's page, also while the coach takes
   no bookings. Who may write to a coach hasn't changed.
+- **S102. The phone apps' icon, name and opening screen** (#718). The iPhone and Android apps still had the blue icon
+  of Flutter, the tool the app is made with. They now have the HiCoach icon the web app has, the name "HiCoach" under
+  it, and the logo on the opening screen. The first real check is the next Codemagic build.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
