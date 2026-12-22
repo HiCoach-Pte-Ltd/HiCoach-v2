@@ -729,7 +729,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   the card is saved, with no second "Ask Daniel". In the app you press "Add a card"
   yourself, because Airwallex's form would cover what is held. A request that can't go out is refused before a card is asked for. No
   price, hold or fee changes.
-- **S66. The sign-in box on hicoach.app** (23 Dec 2026). You asked for it centred, with a better Google button. The
+- **S70. The sign-in box on hicoach.app** (23 Dec 2026). You asked for it centred, with a better Google button. The
   choices made for you: Google and Apple are a pair of the same size and shape, email sits under "or" with no box of its
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
