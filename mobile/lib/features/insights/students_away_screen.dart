@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import '../payments/wallet_frame.dart';
 import 'earnings_screen.dart';
 import 'insights_frame.dart';
@@ -271,6 +272,7 @@ class _Band extends StatelessWidget {
     final c = context.colors;
     final soft = HiCoachText.label.copyWith(color: c.greyOnDark);
     final color = page.lost ? c.dangerOnDark : c.emerald400;
+    final lineStyle = HiCoachText.displayLarge.copyWith(color: color);
     return Container(
       padding: EdgeInsets.fromLTRB(
         HiCoachShape.space20,
@@ -303,10 +305,10 @@ class _Band extends StatelessWidget {
                   ),
                 ),
               Flexible(
-                child: Text(
-                  page.line,
-                  style: HiCoachText.displayLarge.copyWith(color: color),
-                ),
+                // The amount stays whole; "Nothing lost" wraps.
+                child: page.lost
+                    ? HcWholeText(page.line, style: lineStyle)
+                    : Text(page.line, style: lineStyle),
               ),
             ],
           ),

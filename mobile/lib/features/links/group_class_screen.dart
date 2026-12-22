@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../places/open_in_maps.dart';
@@ -608,30 +609,25 @@ class _RateRow extends StatelessWidget {
       decoration: BoxDecoration(
         border: first ? null : Border(top: BorderSide(color: c.line)),
       ),
-      child: Row(
-        spacing: HiCoachShape.space12,
-        children: [
-          Expanded(
-            child: Text(
-              rate.label,
+      child: HcLabelAndValue(
+        label: Text(
+          rate.label,
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
+        value: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: 2,
+          children: [
+            Text(
+              rate.students == 1 ? rate.price : '${rate.price} each',
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: 2,
-            children: [
-              Text(
-                rate.students == 1 ? rate.price : '${rate.price} each',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
-              Text(
-                '${rate.hourlyRate} an hour',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-            ],
-          ),
-        ],
+            Text(
+              '${rate.hourlyRate} an hour',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+          ],
+        ),
       ),
     );
   }

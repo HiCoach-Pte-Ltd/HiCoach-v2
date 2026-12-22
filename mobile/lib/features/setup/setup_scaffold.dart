@@ -86,7 +86,11 @@ class SetupStepScaffold extends ConsumerWidget {
                         ? null
                         : TextButton(
                             onPressed: () => leaveSetupStep(context),
-                            child: const Text('Skip'),
+                            // Drawn smaller at large text rather than broken.
+                            child: const FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text('Skip'),
+                            ),
                           ),
                   ),
                 ],

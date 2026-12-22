@@ -4,11 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../format/sg_format.dart';
+import '../layout/wide_layout.dart';
 import '../models/class_card.dart';
 import 'lesson_card.dart' show HcIconLine, HcRainLine;
 import 'pressable.dart';
 import 'status_chip.dart';
+import 'time_block.dart';
 
 /// "Group class · 2 of 4 joined" ("Weekly class · ..." for a class that
 /// repeats), with people for a class that holds its time and an hourglass for
@@ -74,7 +75,7 @@ class HcClassCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final start = SgFormat.toSingapore(groupClass.startsAt);
+    final large = HcLayout.largeTextOf(context);
     final rain = groupClass.rain;
     final (blockFill, timeColor, lengthColor) = next
         ? (c.emerald500, c.ink, c.ink)
@@ -98,39 +99,24 @@ class HcClassCard extends StatelessWidget {
             border: Border.all(color: pressed ? c.emerald600 : c.line),
             borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
           ),
+          // With large text the time goes above the class, as on a lesson card.
           child: IntrinsicHeight(
-            child: Row(
+            child: Flex(
+              direction: large ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
+                HcTimeBlock(
                   key: const ValueKey('class-time-block'),
-                  constraints: const BoxConstraints(minWidth: 84),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: HiCoachShape.space12,
-                    vertical: HiCoachShape.space16,
-                  ),
-                  color: blockFill,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (next)
-                        Text(
-                          'Next',
-                          style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                        ),
-                      Text(
-                        SgFormat.time(start),
-                        style: HiCoachText.startTime.copyWith(color: timeColor),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        SgFormat.length(groupClass.duration),
-                        style: HiCoachText.caption.copyWith(color: lengthColor),
-                      ),
-                    ],
-                  ),
+                  startsAt: groupClass.startsAt,
+                  duration: groupClass.duration,
+                  fill: blockFill,
+                  timeColor: timeColor,
+                  lengthColor: lengthColor,
+                  next: next,
+                  above: large,
                 ),
                 Expanded(
+                  flex: large ? 0 : 1,
                   child: Padding(
                     padding: const EdgeInsets.all(HiCoachShape.space16),
                     child: Column(
