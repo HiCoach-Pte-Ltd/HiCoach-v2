@@ -162,25 +162,27 @@ module Coach
       "You owe #{Copy.money(-available)} for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared."
     end
 
-    # Withdrawals asked for and not paid yet, as one amount; nil when there are none. What the bank turned away is
-    # said first, while the coach has something to put right.
+    # Withdrawals asked for and not paid yet: one amount, and a sentence for each way they stand, so each names the
+    # same day or reason as its own row; nil when there are none. What the bank turned away is said first, while the
+    # coach has something to put right.
     def on_the_way
       waiting = @coach.withdrawals.unpaid.includes(:payouts).to_a
       return nil if waiting.empty?
 
-      failed, rest = waiting.partition { _1.status == "failed" && !new_account?(_1) }
-      lines = []
-      lines << "#{Copy.money(failed.sum(&:amount_cents))} couldn't be paid: check your bank account." if failed.any?
-      lines << waiting_line(rest) if rest.any?
+      lines = waiting.group_by { stands(_1) }.sort.map do |(_, _, words), withdrawals|
+        "#{Copy.money(withdrawals.sum(&:amount_cents))} #{words}."
+      end
       { amount_cents: waiting.sum(&:amount_cents), paid_on: waiting.map(&:paid_on).max.iso8601, line: lines.join(" ") }
     end
 
-    def waiting_line(waiting)
-      money = Copy.money(waiting.sum(&:amount_cents))
-      paid_on = waiting.map(&:paid_on).max
-      if waiting.all? { _1.status == "sending" } then "#{money} is on its way to your bank."
-      elsif waiting.all? { _1.status == "requested" } && paid_on >= @now.to_date then "#{money} is to be paid on #{Copy.day(paid_on)}."
-      else "#{money} is waiting to be paid."
+    # [order, its Sunday, words] for one that isn't paid yet.
+    def stands(withdrawal)
+      if withdrawal.status == "failed" && !new_account?(withdrawal) then [ 0, "", "couldn't be paid: check your bank account" ]
+      elsif withdrawal.status == "sending" then [ 1, "", "is on its way to your bank" ]
+      elsif withdrawal.held? then [ 4, "", "is on hold while HiCoach checks it" ]
+      elsif withdrawal.status == "requested" && withdrawal.paid_on >= @now.to_date
+        [ 2, withdrawal.paid_on.iso8601, "is to be paid on #{Copy.day(withdrawal.paid_on)}" ]
+      else [ 3, "", "is waiting to be paid" ]
       end
     end
 

@@ -109,6 +109,7 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_select "form[action='#{again}']", count: 1
     get admin_coach_path(coach)
     assert_select "table#paid-back form[action='#{again}'] button", "Send it again"
+    assert_includes css_select("table#paid-back form[action='#{again}']").first["onsubmit"], "915.12 back to Sarah Koh\\'s card again?"
 
     @fake.refuse_refund = false
     perform_enqueued_jobs(only: CardRefundsJob) { post again }
