@@ -173,7 +173,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         sign_in
         get path
         assert_select "input[type=checkbox][name=auto_renew][checked]"
-        assert_includes response.body, "We tell you when you have 1 hour left."
+        assert_includes response.body, "We tell you when you have 1 hour left. You can turn this off on your home page."
 
         post "#{path}/buy", params: { auto_renew: "0" }
         assert_not purchases.sole.auto_renew
