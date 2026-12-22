@@ -428,7 +428,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
         assert_response :ok
         post "#{CARD}/setup", headers: lisas
         assert_response :too_many_requests
-        assert_equal [ "slow_down", "Cards can't be added right now. Try again in a minute." ], error
+        assert_equal [ "slow_down", "That's a lot at once. Wait a minute, then try again." ], error
 
         # The screen itself, and another login, aren't held up by it.
         get CARD, headers: lisas

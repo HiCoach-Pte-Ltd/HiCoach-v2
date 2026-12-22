@@ -432,7 +432,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
         assert_response :ok
         post "#{path(lesson)}/setup", headers: headers
         assert_response :too_many_requests
-        assert_equal "slow_down", error.first
+        assert_equal [ "slow_down", "That's a lot at once. Wait a minute, then try again." ], error
         get path(lesson), headers: headers
         assert_response :ok
       end

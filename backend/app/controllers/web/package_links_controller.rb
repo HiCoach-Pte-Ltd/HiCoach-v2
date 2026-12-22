@@ -11,7 +11,7 @@ module Web
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[show promo]
     rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "package", with: -> { slow_down }, only: :buy
     rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "package_form",
-               with: -> { render json: { error: Copy.refusal("card_unavailable") }, status: :too_many_requests },
+               with: -> { render json: { error: Copy.refusal("slow_down") }, status: :too_many_requests },
                only: %i[setup pay]
 
     before_action :find_link
