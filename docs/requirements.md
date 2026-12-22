@@ -981,7 +981,8 @@ Decided, Joshua, 21 Dec 2026. Where one changes an older line, that line says so
   1. The switch has its own "Find a coach" heading in the coach app's Settings, above the tags. On, it says "Students who don't know you yet can find you and your open group classes." Off, it says "You're not in Find a coach. Anyone with your link can still book you."
   2. Off takes the coach's card, their group classes and any sport only they teach out of Find a coach at the next page read. Their link, their students, the classes on their booking page and "Your favourites" stay as they were.
   3. While it is off, Settings doesn't show the line about penalty points hiding the coach, because fewer points would not bring them back.
-  4. Staff see "Took themselves out of Find a coach" on the coach's admin page.
+  4. Staff see "Not in Find a coach" on the coach's admin page.
+  5. A coach the old app hid from its search is moved with the switch off: they stay hidden until they choose to show. Recommended: Claude's choice, 23 Dec 2026.
 - Buying a package from the coach's booking page: its own button beside "Book", which doesn't replace the lesson's payment. His words: "Yes make it easy for people who want to buy a package".
 - A coach who closes their account with nothing outstanding: the profile and booking page are hidden at once, the chats stay to read only, and a wallet above zero is paid on the next Sunday as usual.
 - A disputed package payment the bank rules against HiCoach: see "Chargebacks".
