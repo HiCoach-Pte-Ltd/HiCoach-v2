@@ -563,6 +563,7 @@ Built on 9 Dec 2026 for lessons whose place the coach picks (Joshua's go-ahead o
   - While place search isn't working, the student types the place as before, and it has no charge.
   - The coach sees the place and its charge on the waiting lesson as soon as it is picked.
   - A suggestion's name and Google's id for it travel together and signed, so a far place can't be sent under a near place's id. What the student types to search goes in the body of the request and is left out of the server's logs, because it can be a home address.
+  - The app sends what is typed the same way: a place, and a student's or parent's name a coach searches for. Older apps still put it in the address, and still work. Recommended: Claude's choice, 23 Dec 2026.
 - A place the student gives on the coach's booking page (built 9 Dec 2026; details settled while building, Recommended):
   - The place stays optional. Left empty, it is agreed with the coach as before, and the charge is set when the coach then puts the place in with "Edit details" (the student is told, as for any change of place).
   - While place search works, "Where?" is a search box with Google's suggestions, as on a lesson link. Text that is typed but not picked isn't a place: the form says "Pick the place from the suggestions, or leave the box empty." and doesn't send.

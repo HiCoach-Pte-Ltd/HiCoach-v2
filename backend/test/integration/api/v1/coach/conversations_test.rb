@@ -216,6 +216,13 @@ class CoachConversationsApiTest < ActionDispatch::IntegrationTest
     assert_nil get_at("/api/v1/coach/conversations/people", query: "priya").dig("people", 0, "conversation_id")
   end
 
+  test "a name typed to find someone goes in the body; an app that still puts it in the address gets the same" do
+    typed = post_at("/api/v1/coach/conversations/people", query: "PRIYA")
+    assert_response :ok
+    assert_equal [ "Priya Lim" ], typed["people"].map { _1["name"] }
+    assert_equal typed, get_at("/api/v1/coach/conversations/people", query: "PRIYA")
+  end
+
   test "someone who bought a package and hasn't booked yet can be written to, and doesn't see the coach's number" do
     buyer = User.create!(email: "wei@example.sg", name: "Wei Ling", roles: %w[student])
     daniel.user.update!(whatsapp_number: "+6591234567")
