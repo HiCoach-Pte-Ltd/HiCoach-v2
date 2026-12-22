@@ -264,7 +264,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
         travel_to(t("2026-12-12 10:06")) do
           get path(group_class)
           page_says "You're on the waiting list"
-          page_says "You're told when a place opens. You're next in line."
+          page_says "You're in the class as soon as a place opens and it's your turn, and it's charged like any class. You're next in line."
         end
         join_the_list(:alex, group_class, at: "2026-12-12 10:10")
         join_the_list(:sarah_koh, group_class, at: "2026-12-12 10:15")
@@ -315,7 +315,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           sign_in_as(:alex, path(group_class))
           get path(group_class)
           page_says "You're on the waiting list"
-          page_says "You're told when a place opens. You're next in line."
+          page_says "You're in the class as soon as a place opens and it's your turn, and it's charged like any class. You're next in line."
 
           # 6. Daniel is told Marcus's place is cancelled, then that Nina got a place from the list; his class is full again.
           assert_equal [ [ "Class place cancelled", "Marcus's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled.", "/classes/#{group_class.id}" ],

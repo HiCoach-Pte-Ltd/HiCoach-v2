@@ -451,6 +451,8 @@ Nothing is waiting here now.
 
 Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 
+- **A1. How a card saved with Apple Pay reads.** "Apple Pay (Visa ending 4242)", since the digits Apple gives the
+  phone can differ from the ones printed on the card. Apple Pay shows above the card boxes in the form.
 - **S1. The promo code field in the student app's booking screen** (8 choices; "The code field in the student
   app's booking screen").
 - **S2. The admin panel's "App versions" page** (6 choices; "Update required"). Any staff member sets the
@@ -611,8 +613,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   form (a child's birth year is missing, say), it now comes back as it was sent. Before, the children's names were
   lost and "Me" was ticked again, so a parent joining only for a child could have booked a place for themselves too.
   With nobody chosen it says "Choose who is joining, or type a child's name."
-- **S41. How a card saved with Apple Pay reads.** "Apple Pay (Visa ending 4242)", since the digits Apple gives the
-  phone can differ from the ones printed on the card. Apple Pay shows above the card boxes in the form.
+- **S41. What someone waiting with "Join automatically" reads on the class's page.** It said "You're told when a place
+  opens.", as for someone who only asked to be told. It now says "You're in the class as soon as a place opens and
+  it's your turn, and it's charged like any class." For a child it says "Chloe is in the class as soon as a place opens
+  and it's their turn". In the last 3 hours, when nobody joins automatically any more, it still says "You're told when a
+  place opens." How places are given and charged has not changed.
 
 ## Design findings waiting for your pick
 

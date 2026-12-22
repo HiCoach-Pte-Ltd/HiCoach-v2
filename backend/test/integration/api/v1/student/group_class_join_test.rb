@@ -282,6 +282,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     join_chloe(group_class)
     GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
     get path(group_class), headers: auth(:lisa)
+    assert_matches_example "student_group_class_full.json", body
     step = body["wait"]
     assert_equal [ "#{path(group_class)}/wait", "Join the waiting list", nil ], step.values_at("api_path", "button", "blocked")
     assert_equal "Who is joining the waiting list?", step.dig("who", "label")
@@ -396,12 +397,15 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       %i[marcus priya].each { GroupClasses::Join.new(group_class, users(_1), now: Time.current, myself: true).call }
       GroupClasses::JoinWaitingList.new(group_class, lisa, way: "automatic", now: Time.current, child_names: [ "Chloe" ]).call
       headers = tom_headers
+      get path(group_class), headers: headers
+      assert_equal [ "Chloe is in the class as soon as a place opens and it's their turn, and it's charged like any class." ], body["lines"]
 
       answers = Array.new(2) do
         send_way(group_class, chloe, "tell", headers: headers)
         assert_response :ok
         body
       end
+      assert_equal [ "You're told when a place opens." ], body.dig("group_class", "lines")
       assert_equal answers.first, answers.last
       assert_equal [ "We'll tell you when there's a place. You won't join automatically.", "We'll tell you when there's a place for Chloe." ],
                    [ body["notice"], body.dig("group_class", "waits").sole["line"] ]
