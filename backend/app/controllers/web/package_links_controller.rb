@@ -34,9 +34,10 @@ module Web
       redirect_to "#{page_with(text_param(:promo_typed))}#buy"
     end
 
-    # POST /p/:code/buy {promo_code, auto_renew}: the one click. The saved card pays, or on a site with payments
-    # off nothing does. promo_code is the code that was applied, so the price paid is the price the button
-    # showed: what is typed in the code's box (promo_typed) and not applied is not read here.
+    # POST /p/:code/buy {promo_code, auto_renew, shown_cents}: the one click. The saved card pays, or on a site with
+    # payments off nothing does. promo_code is the code that was applied and shown_cents the price the page was drawn
+    # with, so the price paid is the price the button showed: what is typed in the code's box (promo_typed) and not
+    # applied is not read here, and a price that changed since is refused (the page opens again with the new one).
     def buy
       return redirect_to(page_path) unless current_user
 
@@ -45,9 +46,7 @@ module Web
     rescue Requests::Refused => e
       # The bank wants to approve it with the student: the page then shows Airwallex's form.
       if e.code == "package_needs_approval"
-        flash[:package_approve] = "1"
-        flash[:package_auto_renew] = auto_renew? ? "1" : "0"
-        flash[:package_promo_code] = text_param(:promo_code)
+        approve_next
         return redirect_to(page_path)
       end
       flash[:buy_error] = e.message
@@ -55,11 +54,18 @@ module Web
       redirect_to page_with(e.code == "promo_code" ? nil : text_param(:promo_code))
     end
 
-    # POST /p/:code/setup: what Airwallex's form needs to start.
+    # POST /p/:code/setup {promo_code, auto_renew, shown_cents}: what Airwallex's form needs to start. When the price
+    # is no longer the one the step was drawn with, reload says to open the page again: it comes back at this step
+    # with the new price and why.
     def setup
       render json: purchase.start
     rescue Requests::Refused => e
-      render json: { error: e.message }, status: :unprocessable_entity
+      changed = e.code == "package_price_changed"
+      if changed
+        flash[:buy_error] = e.message
+        approve_next
+      end
+      render json: { error: e.message, reload: changed }, status: :unprocessable_entity
     rescue Payments::Unavailable => e
       unavailable(e)
     end
@@ -84,7 +90,15 @@ module Web
     end
 
     def purchase
-      Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code))
+      Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code),
+                                             shown_cents: params[:shown_cents])
+    end
+
+    # The page opens next at the bank's approval step, with the code and the "Renew automatically" box as sent.
+    def approve_next
+      flash[:package_approve] = "1"
+      flash[:package_auto_renew] = auto_renew? ? "1" : "0"
+      flash[:package_promo_code] = text_param(:promo_code)
     end
 
     # "Renew automatically" is checked unless the student unchecked it.

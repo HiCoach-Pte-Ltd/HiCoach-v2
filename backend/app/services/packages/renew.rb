@@ -164,18 +164,28 @@ module Packages
     end
 
     def needs_approval(purchase)
-      purchase.update!(status: "failed", failure_code: "needs_approval")
-      gateway.release(purchase.intent_id)
+      return if paid_after_all?(purchase, "needs_approval")
+
       tell("package_renewal_needs_approval", price_cents: purchase.price_cents, link_url: fresh_link.url)
     end
 
     def declined(purchase, code)
-      if purchase.status == "starting"
-        purchase.update!(status: "failed", failure_code: code)
-        gateway.release(purchase.intent_id)
-      end
+      # Airwallex's message can have paid it meanwhile.
+      return if purchase.status == "starting" && paid_after_all?(purchase, code)
+
       @purchase.update!(auto_renew: false)
       tell("package_renewal_declined", price_cents: purchase.price_cents, link_url: fresh_link.url)
+    end
+
+    # Gives the payment up, unless it was paid meanwhile. When Airwallex can't be asked or won't cancel, the
+    # student is told all the same (nobody would tell them later) and Buy.sweep gives it up; except for one that
+    # was held, which can still turn out paid.
+    def paid_after_all?(purchase, code)
+      Buy.give_up(purchase, code, now: @now).paid?
+    rescue Payments::Unavailable
+      raise if code == "held"
+
+      false
     end
 
     # A link only this student can buy the package through, as the coach would send.

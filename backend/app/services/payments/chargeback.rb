@@ -49,7 +49,7 @@ module Payments
 
       payment = CardPayment.find_by(intent_id: found.intent_id, status: "charged")
       purchase = PackagePurchase.paid.find_by(intent_id: found.intent_id) unless payment
-      return unless payment || purchase
+      return unknown(found) unless payment || purchase
 
       coach = purchase ? purchase.coach_profile : payment.occasion.coach_profile
       CoachLock.with(coach) do
@@ -67,6 +67,17 @@ module Payments
     end
 
     private
+
+    # A dispute of a package payment that was never a purchase: its money has gone back to the card already
+    # (Packages::Buy.send_back), so if the bank gives it back too the student has it twice. Staff must answer
+    # it at Airwallex.
+    def unknown(found)
+      return unless (purchase = PackagePurchase.find_by(intent_id: found.intent_id, status: "failed"))
+
+      Rails.logger.error("Dispute #{@airwallex_id} is of package purchase #{purchase.id}, which failed (#{purchase.failure_code}): " \
+                         "any money taken for it was sent back to the card. Staff must answer it at Airwallex.")
+      nil
+    end
 
     # paid: the CardPayment or the PackagePurchase the dispute is of.
     def record(found, paid)
