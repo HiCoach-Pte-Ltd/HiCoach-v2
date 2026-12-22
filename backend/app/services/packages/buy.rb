@@ -258,7 +258,7 @@ module Packages
       return if purchase.card_refunds.any?
 
       Rails.logger.error("Package purchase #{purchase.id}: Airwallex took its payment #{purchase.intent_id}, and the try had failed " \
-                         "(#{purchase.failure_code}). #{purchase.due_cents} cents are going back.")
+                         "(#{purchase.failure_code}). #{purchase.due_cents} cents are going back to the #{purchase.paynow? ? "bank account" : "card"}.")
       purchase.card_refunds.create!(amount_cents: purchase.due_cents)
       CardRefundsJob.perform_later
     end
