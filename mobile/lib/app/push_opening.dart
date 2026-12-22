@@ -82,8 +82,9 @@ void readLessonsAgain(
 /// of waiting for its one-minute checks. A tap on a notice, in the
 /// background or from closed, opens its address: an app screen (switching to
 /// the coach or student side first when it is the other's), or a hicoach.app
-/// page through web_links.dart (its app screen, or the browser; only
-/// HiCoach's own pages, see `isOwnPage`). An address the app has no screen
+/// page through web_links.dart (its app screen, "Your card" and "Approve your
+/// payment" included, or the browser; only HiCoach's own pages, see
+/// `isOwnPage`). An address the app has no screen
 /// for, or any other site, opens Home. Signed out, the notice waits for the
 /// sign-in. A notice for another login than the one signed in (it stayed on
 /// the phone after that login signed out here) opens Home and nothing else:
@@ -213,11 +214,21 @@ class PushOpening {
     } else if (!isOwnPage(uri, serverHost: _ref.read(serverHostProvider))) {
       router.go(Routes.home);
     } else {
-      final screen = uri.host == webHost ? appScreenFor(uri) : null;
-      if (screen != null) {
+      final card = cardScreenFor(uri);
+      final screen = card ?? appScreenFor(uri);
+      // The card page of a class's notice says where to go after it
+      // (`?return_to=/g/<code>`): the class opens under the card, for Back.
+      final after = Uri.tryParse(uri.queryParameters['return_to'] ?? '');
+      final under = card == null || after == null || after.path.isEmpty
+          ? null
+          : appScreenFor(after);
+      if (under != null && session.user.sides.contains(Side.student)) {
+        _openScreen(under, session, overList: overList);
+        router.push(card!);
+      } else if (screen != null) {
         _openScreen(screen, session, overList: overList);
       } else {
-        // A page the app doesn't show, or the test site's own address.
+        // A page the app doesn't show.
         _ref.read(openInBrowserProvider)(uri);
       }
     }

@@ -53,7 +53,7 @@ module Coach
       line(y - 7, 1.5)
       y -= ROW
       row(y, "Total", [ @statement.paid, @statement.fee, @statement.received ].map { amount(_1) }, bold: true)
-      text(LEFT, y - 32, IncomeStatement::NOTE, color: GREY)
+      [ IncomeStatement::NOTE, @statement.old_app_note ].compact.each_with_index { |note, i| text(LEFT, y - 32 - i * 16, note, color: GREY) }
     end
 
     def row(y, label, values, bold: false)

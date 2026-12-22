@@ -8,6 +8,11 @@ module Payments
     # The button while Airwallex's form opens, and the way out.
     OPENING = "Opening the payment form".freeze
     NOT_NOW = "Not now".freeze
+    # The button once the form is finished, until the next page opens.
+    CHECKING = "Checking with your bank".freeze
+    # When Airwallex's form, for a card or a payment, hasn't appeared after 15 seconds.
+    SLOW = "This is taking too long to open. Check your connection, then try again. If it keeps happening, message HiCoach " \
+           "on WhatsApp at #{WhatsappNumber.hicoach}.".freeze
     # The app opened in a browser can't show Airwallex's screen (it is for iPhone and Android only), so there
     # it says this, with a link to this page on hicoach.app.
     BROWSER = "The app can't open your bank's approval in a browser. Approve this payment on hicoach.app.".freeze

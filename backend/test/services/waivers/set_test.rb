@@ -163,5 +163,13 @@ module Waivers
       UnpaidCharge.update_all(paid_at: now)
       assert_equal 30, waive(:priya_done, 30).waived_minutes
     end
+
+    test "a lesson moved from the old app can be given back only if it was paid for there" do
+      lessons(:priya_done).update!(paid_in_old_app: false)
+      assert_equal "not_waivable", waive_error(:priya_done, 30)
+      assert_nil ::Coach::LessonDetails.new(coach, lessons(:priya_done), now: now).call[:refund]
+      lessons(:priya_done).update!(paid_in_old_app: true)
+      assert_equal 30, waive(:priya_done, 30).waived_minutes
+    end
   end
 end

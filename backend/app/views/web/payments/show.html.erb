@@ -3,7 +3,7 @@
 
 <%# The frame of a lesson link (there is no drawing of this page): the page's name in the Ink band with the way
     back and the coach under it, what is paid for as the fact rows, a deadline in the amber box, then the
-    payment in a Paper box with one button and "Not now". Airwallex's form and the script below are unchanged.
+    payment in a Paper box with one button and "Not now".
     Signed out, only the name and the sign-in box. %>
 <%= render "web/shared/head", title: current_user ? @approval.title : "Approve your payment", sheet: false,
       **(current_user ? { back_path: @return_to, back_label: "Back", page: @approval } : {}) %>
@@ -15,6 +15,8 @@
       <%= render "web/shared/sign_in", heading: "Sign in", return_to: request.path %>
     </div>
   <% else %>
+    <%# The approval before this one, of the lessons asked for together. %>
+    <% if flash[:notice] %><p class="web-notice" role="status"><%= flash[:notice] %></p><% end %>
     <% if @approval.deadline_line %>
       <div class="web-alert" role="alert"><p><%= @approval.deadline_line %></p></div>
     <% end %>
@@ -28,96 +30,18 @@
         <p class="web-box-lead"><%= @approval.money_line %></p>
         <p class="web-error" id="pay-error" role="alert" hidden></p>
         <div id="pay-form" class="web-card-form" hidden></div>
-        <button type="button" class="web-button" id="pay-start" data-busy="<%= Payments::PageBand::OPENING %>" data-path="<%= request.path %>"
-                data-return="<%= @return_to %>"><%= @approval.button_label %></button>
+        <button type="button" class="web-button" id="pay-start" data-busy="<%= Payments::PageBand::OPENING %>"
+                data-done="<%= Payments::PageBand::CHECKING %>" data-path="<%= request.path %>" data-return="<%= @return_to %>"><%= @approval.button_label %></button>
         <p class="web-hint"><%= @approval.safe_line %></p>
         <a class="web-keep" href="<%= @return_to %>"><%= Payments::PageBand::NOT_NOW %></a>
       </section>
 
-      <script>
-        (function () {
-          var button = document.getElementById("pay-start");
-          var box = document.getElementById("pay-form");
-          var error = document.getElementById("pay-error");
-          if (!button || !window.fetch || !window.Promise) return;
-          var token = document.querySelector('meta[name="csrf-token"]');
-          var path = button.getAttribute("data-path");
-          var back = button.getAttribute("data-return") || "/home";
-          var sorry = "<%= script_text Copy.refusal("card_hold_unavailable") %>";
-          var setup = null, finished = false;
-
-          function say(text) { error.textContent = text || ""; error.hidden = !text; }
-
-          // While the payment form loads the button is switched off and says what it is opening.
-          var label = button.textContent;
-          function busy(on) {
-            button.disabled = on;
-            button.textContent = on ? button.getAttribute("data-busy") : label;
-            if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
-          }
-
-          function send(to, body) {
-            return fetch(to, { method: "POST", credentials: "same-origin",
-                               headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
-                                          "Content-Type": "application/json" },
-                               body: JSON.stringify(body || {}) })
-              .then(function (r) {
-                return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || sorry); return j; },
-                                     function () { throw new Error(sorry); });
-              });
-          }
-
-          // Airwallex's own script draws the form and runs the bank's step.
-          function loadForm() {
-            return new Promise(function (resolve, reject) {
-              if (window.AirwallexComponentsSDK) { resolve(); return; }
-              var script = document.createElement("script");
-              script.src = "https://static.airwallex.com/components/sdk/v1/index.js";
-              script.onload = resolve;
-              script.onerror = function () { reject(new Error(sorry)); };
-              document.head.appendChild(script);
-            });
-          }
-
-          // The form says the bank approved; HiCoach checks with Airwallex before believing it.
-          function done() {
-            if (finished) return;
-            finished = true;
-            send(path, { intent_id: setup.intent_id })
-              .then(function (j) { window.location.assign(j.next || back); })
-              .catch(function (e) { finished = false; say(e.message); });
-          }
-
-          function failed(event) {
-            var detail = event && event.detail;
-            say((detail && detail.error && detail.error.message) || "<%= script_text Copy.refusal("payment_not_approved") %>");
-          }
-
-          button.addEventListener("click", function () {
-            busy(true);
-            say("");
-            send(path + "/setup")
-              .then(function (j) { setup = j; return loadForm(); })
-              .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
-              .then(function () {
-                // autoCapture false: the amount is held, and HiCoach takes it when the lesson ends.
-                return window.AirwallexComponentsSDK.createElement("dropIn", {
-                  intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
-                  customer_id: setup.customer_id, <%= pay_form_methods %>, autoCapture: false, autoSaveCardForFuturePayments: false
-                });
-              })
-              .then(function (form) {
-                // The form takes some seconds to draw: the button says it is opening until it is there.
-                box.hidden = false;
-                form.mount("pay-form"); // before the listeners: Airwallex's form only tells those added after it
-                form.on("ready", function () { button.hidden = true; });
-                form.on("success", done);
-                form.on("error", function (event) { button.hidden = true; failed(event); });
-              })
-              .catch(function (e) { busy(false); say((e && e.message) || sorry); });
-          });
-        })();
-      </script>
+      <% options = capture do %>
+        // autoCapture false: the amount is held, and HiCoach takes it when the lesson ends.
+        customer_id: setup.customer_id, <%= pay_form_methods %>, autoCapture: false, autoSaveCardForFuturePayments: false
+      <% end %>
+      <%= render "web/shared/pay_form_script", id: "pay", sorry: Copy.refusal("card_hold_unavailable"),
+            failed: Copy.refusal("payment_not_approved"), options: options %>
     <% end %>
   <% end %>
 </div>

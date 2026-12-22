@@ -419,6 +419,13 @@ module Copy
     end
   end
 
+  # Why a lesson that credit pays for can't move to a place with a distance charge (Lessons::EditDetails).
+  def self.distance_needs_card(lesson, cents)
+    payer = first_name(lesson.payer.name)
+    "This place has a #{money(cents)} distance charge, which is always paid by card, and #{payer} has no saved card. " \
+      "Ask #{payer} to add a card in HiCoach, then change the place."
+  end
+
   # Under the place picked on the coach's booking page: "Daniel adds a S$30 distance charge to each
   # lesson here, because the place is 5 km or more from where Daniel's trips start. It isn't charged
   # if the lesson is cancelled." nil when the coach charges nothing for any place.
