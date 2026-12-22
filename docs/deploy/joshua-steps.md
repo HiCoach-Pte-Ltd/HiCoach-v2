@@ -198,8 +198,9 @@ To undo it: clear the box and press **Save**. The page then says "Every version 
 
 Nothing to do now. When the server catches a problem and carries on (a photo that couldn't be deleted, a
 notice that couldn't be sent, a closed coach who couldn't be paid), it writes one line to its log that
-starts with "Error report:". Until crash reports are set up, this log is the only place those lines go, and
-Google keeps it for 30 days. Not tried on the test site yet.
+starts with "Error report:". Google keeps this log for 30 days. Until crash reports are set up (N below), it is
+the only place those lines go; after that it is still where the words are, because a crash report holds none.
+Not tried on the test site yet.
 
 1. Open `https://console.cloud.google.com` and pick the project `hicoach-app` at the top.
 2. In the search box at the top, type **Logs Explorer** and press it in the list.
@@ -248,6 +249,61 @@ new change, again 14 days ahead.
 On the start day, by hand: the website still says "3.6% + $1 per payment" in its menu on every page and on
 the home page (the top lines, the example and "What does HiCoach cost?"). Ask Claude to change those words
 on that day. If the coach terms should promise the 14 days, that is a change to the terms, which is yours.
+
+### N. Crash reports: set up Sentry (20 minutes, once, before launch)
+
+Sentry is the service that tells you when the server or the app hits an error, and where in the code. The
+code for it is in place and switched off: nothing is sent to Sentry until its address (Sentry calls it a
+"DSN") is filled in. Sentry's own pages were not opened from here, so a button may have a slightly different
+name.
+
+What a report holds: the kind of error, the lines of code it went through, the page or job it happened in, the
+app's version and the phone's system version. It holds no name, email, phone number, message, account number
+or web address, and not the words of the error. For the words, find the same minute in the server's log (L).
+
+Before you start:
+
+- The privacy policy doesn't mention crash reports yet, and its words are yours. Don't do items 6 and 7 until
+  the sentence is on `hicoach.app/privacy`.
+- Ask Claude to add the lines items 6 and 7 need, in `.github/workflows/staging.yml` and
+  `codemagic.yaml`. Without them the address goes nowhere and nothing is sent.
+
+1. Open `https://sentry.io/signup/` and sign up with the HiCoach Google account (`hicoachpteltd@gmail.com`).
+2. It asks for an organization. Name: `HiCoach`. **Data Storage Location**: choose **European Union**
+   (Recommended: Claude's choice, 23 Dec 2026; the other choice is the United States, and it can't be changed
+   later). Press **Create Organization**.
+3. Stay on the free **Developer** plan. It keeps reports for 30 days, inside the 90 days the retention policy
+   allows. The paid plans keep them for 90.
+4. Make two projects. For each: **Projects** in the left column → **Create Project**, choose the platform, type
+   the name, press **Create Project**, then copy the **DSN** from the page that opens (it starts with
+   `https://` and has `ingest` in it) into a note. Skip the rest of that page: the code is in place.
+   - Platform **Ruby**, name `hicoach-server`.
+   - Platform **Dart**, name `hicoach-app`.
+   To see a DSN again: **Settings → Projects →** the project **→ Client Keys (DSN)**.
+5. Tell Sentry to keep no internet addresses. For each of the two projects: **Settings → Projects →** the
+   project **→ Security & Privacy**:
+   - Turn on **Prevent Storing of IP Addresses**.
+   - Leave **Data Scrubber** and **Use Default Scrubbers** on.
+   - Under **Advanced Data Scrubbing**, press **Add Rule**: Method **Remove**, Data Type **Anything**, Source
+     `$user.geo.**`, then **Save Rule**. (Sentry otherwise works out a rough place from the address.)
+6. The server's DSN. In GitHub, HiCoach-v2 → **Settings → Secrets and variables → Actions → Variables → New
+   repository variable**, name `STAGING_SENTRY_DSN`, value the DSN of `hicoach-server`. Then **Actions →
+   Staging → Run workflow**. A DSN isn't a password: it can only be used to send reports in.
+7. The app's DSN. In Codemagic → **Teams → Global variables and secrets**, group `hicoach_app_config`, add
+   `SENTRY_DSN` with the DSN of `hicoach-app`. It is in the next build you start (A above).
+8. What you should see: nothing, until something goes wrong. Then a line under **Issues** in Sentry, and an
+   email from Sentry the first time each kind of error happens. Send Claude the line's title and the place in
+   the code it names.
+9. Before the first store release that has the app's DSN in it, both stores ask about it:
+   - App Store Connect → **Apps → HiCoach → App Privacy → Data Types → Edit**: tick **Crash Data** (under
+     "Diagnostics"), **Save**. Used for **App Functionality**; linked to the user's identity: **No**; used for
+     tracking: **No**. **Save**, then **Publish**.
+   - Play Console → HiCoach → **Policy → App content → Data safety → Manage**: under "App info and
+     performance" tick **Crash logs**: collected, not shared, needed for **App functionality** and
+     **Analytics** (Play's word for finding faults). **Save**, then **Submit**.
+
+To switch it off: delete the GitHub variable and run the Staging workflow again; for the app, delete the
+Codemagic variable and make a new build.
 
 ## The older list (16 Dec 2026)
 
