@@ -524,6 +524,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   calendars. The coach can change it later. The student can't yet.
 - **S20. A lesson the student still owes for** (22 Dec 2026). The coach reads "S$80 not paid yet" on the lesson's card,
   and in the wallet "S$80 for a lesson isn't paid yet. Your share is added once the student pays." No figure changes.
+- **S21. The drive to group classes** (22 Dec 2026). "Work out my travel" now counts group classes too, since classes
+  are paid for in the app. A class is in the totals and under its place, not under any one student's name.
+- **S22. The coach's class screen** (22 Dec 2026). It shows the rain forecast, and under each name on the waiting list
+  "Joins automatically" or "Asked to be told".
 
 ## Design findings waiting for your pick
 

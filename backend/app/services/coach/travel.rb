@@ -1,10 +1,11 @@
 module Coach
-  # How far the coach travelled to their lessons and what an hour earns with that time counted (spec,
+  # How far the coach travelled to their lessons and group classes and what an hour earns with that time counted (spec,
   # "Earnings dashboard": "Distance travelled" and "Real hourly earnings"), over the period chosen.
   #
-  # A trip is to a lesson that went ahead, from the lesson or group class before it; from where the
+  # A trip is to a lesson that went ahead or a group class that ran, from the one before it; from where the
   # coach's trips started back then when that ended more than an hour earlier or on another day. The trip home
-  # isn't counted, nor are trips to group classes. Trips are driven, without live traffic.
+  # isn't counted. Trips are driven, without live traffic. A class is in the totals and under its place, not in
+  # the rows for each student: its trip is for all of them.
   #
   # Google doesn't let a distance be kept (Trips), so each is asked for when the coach asks for the
   # figures (TravelOnce): once for each pair of places, however many lessons share it.
@@ -19,7 +20,7 @@ module Coach
     # leaves the rest to the distance charges.
     FREE_REQUESTS = 8_000
 
-    Measured = Data.define(:lesson, :metres, :seconds, :cents, :taught_seconds)
+    Measured = Data.define(:stop, :metres, :seconds, :cents, :taught_seconds)
 
     def initialize(coach_profile, period: nil, now: Time.current)
       @coach = coach_profile
@@ -39,7 +40,7 @@ module Coach
     # Why there is no trip to ask Google about, or nil when there is one.
     def why_not
       return if trips.any?
-      return "This fills in after your first lesson in this time." if lessons.empty?
+      return "This fills in after your first lesson in this time." if taught.empty?
       return "To see this, pick where your trips start in Settings." if starts.empty?
 
       "No trip can be measured: the places were typed, not picked from the list."
@@ -50,14 +51,14 @@ module Coach
     # {with_travel: "S$58", teaching: "S$76", students: rows, places: rows}, the best hour first.
     def hourly
       { with_travel: an_hour(measured), teaching: an_hour(measured, travel: false),
-        students: hour_rows(measured.group_by { _1.lesson.learner_id }) { _1.lesson.learner.name },
-        places: hour_rows(measured.group_by { _1.lesson.place_id }) { _1.lesson.location_name || _1.lesson.place.address } }
+        students: hour_rows(by_student) { _1.stop.learner.name },
+        places: hour_rows(measured.group_by { _1.stop.place_id }) { _1.stop.location_name || _1.stop.place.address } }
     end
 
-    # [{name, cents, line: "S$69 an hour", note: "5 h taught, 30 min travel"}]; the name is the newest lesson's.
+    # [{name, cents, line: "S$69 an hour", note: "5 h taught, 30 min travel"}]; the name is the newest one's.
     def hour_rows(groups)
       rows = groups.values.map do |list|
-        { name: yield(list.max_by { _1.lesson.starts_at }), cents: hour_cents(list), line: "#{an_hour(list)} an hour",
+        { name: yield(list.max_by { _1.stop.starts_at }), cents: hour_cents(list), line: "#{an_hour(list)} an hour",
           note: "#{Copy.duration(list.sum(&:taught_seconds) / 60)} taught, #{Copy.duration(minutes(list.sum(&:seconds)))} travel" }
       end
       rows.sort_by { [ -_1[:cents], _1[:name] ] }
@@ -70,32 +71,34 @@ module Coach
       seconds.zero? ? 0 : list.sum(&:cents) * 3600 / seconds
     end
 
-    # {line: "115 km", to: "to 18 lessons this month", rows: [{name, metres, line: "34 km", note: "2
+    def by_student = measured.select { _1.stop.is_a?(Lesson) }.group_by { _1.stop.learner_id }
+
+    # {line: "115 km", to: "to 18 lessons and 2 group classes this month", rows: [{name, metres, line: "34 km", note: "2
     # lessons, about 17 km each"}]}, the farthest first.
     def distance
-      rows = measured.group_by { _1.lesson.learner_id }.values.map do |list|
+      rows = by_student.values.map do |list|
         metres = list.sum(&:metres)
-        { name: list.first.lesson.learner.name, metres: metres, line: km(metres),
+        { name: list.first.stop.learner.name, metres: metres, line: km(metres),
           note: list.one? ? "1 lesson" : "#{list.size} lessons, about #{km(metres / list.size)} each" }
       end
-      { line: km(measured.sum(&:metres)), to: "to #{lessons_words(measured.size)} #{@period.words}",
+      { line: km(measured.sum(&:metres)), to: "to #{words(measured.map(&:stop))} #{@period.words}",
         rows: rows.sort_by { [ -_1[:metres], _1[:name] ] }.first(TOP) }
     end
 
-    # Why some lessons aren't in the figures, or nil when they all are.
+    # Why some lessons or classes aren't in the figures, or nil when they all are.
     def note
-      no_way = trips.count { |_, pair| routes.key?(pair) && routes[pair].nil? }
-      rare = trips.count { |_, pair| !routes.key?(pair) }
-      typed = lessons.size - trips.size
-      parts = [ ("#{lessons_words(typed)} left out: the place was typed, not picked from the list." if typed.positive?),
-                ("#{lessons_words(no_way)} left out: Google Maps has no route there." if no_way.positive?),
-                ("#{lessons_words(rare)} left out: only your #{MOST_PAIRS} most common trips are measured." if rare.positive?) ]
+      asked, rare = trips.partition { |_, pair| routes.key?(pair) }
+      no_way = asked.select { |_, pair| routes[pair].nil? }.map(&:first)
+      typed = taught - trips.map(&:first)
+      parts = [ ("#{words(typed)} left out: the place was typed, not picked from the list." if typed.any?),
+                ("#{words(no_way)} left out: Google Maps has no route there." if no_way.any?),
+                ("#{words(rare.map(&:first))} left out: only your #{MOST_PAIRS} most common trips are measured." if rare.any?) ]
       parts.compact.join(" ").presence
     end
 
-    # [[lesson, [from, to]]] for the lessons whose trip has two known places.
+    # [[lesson or class, [from, to]]] for those whose trip has two known places.
     def trips
-      @trips ||= lessons.filter_map { |lesson| [ lesson, [ start_of(lesson), lesson.place ] ] if lesson.place && start_of(lesson) }
+      @trips ||= taught.filter_map { |stop| [ stop, [ start_of(stop), stop.place ] ] if stop.place && start_of(stop) }
     end
 
     # { [from, to] => Trips::Route, or nil when there is no route } for the trips made most often.
@@ -104,20 +107,29 @@ module Coach
     end
 
     def measured
-      @measured ||= trips.filter_map { |lesson, pair| measure(lesson, routes[pair]) if routes[pair] }
+      @measured ||= trips.filter_map { |stop, pair| measure(stop, routes[pair]) if routes[pair] }
     end
 
-    def measure(lesson, route)
+    def measure(stop, route)
+      minutes, cents = stop.is_a?(Lesson) ? lesson_figures(stop) : class_figures(stop)
+      Measured.new(stop: stop, metres: route.metres, seconds: route.seconds, taught_seconds: minutes * 60, cents: cents)
+    end
+
+    # [minutes taught, what the coach earned for them].
+    def lesson_figures(lesson)
       minutes = lesson.duration_minutes - lesson.weather_report&.unplayed_minutes.to_i
-      Measured.new(lesson: lesson, metres: route.metres, seconds: route.seconds, taught_seconds: minutes * 60,
-                   cents: worth.cents(lesson) * minutes / lesson.duration_minutes)
+      [ minutes, worth.cents(lesson) * minutes / lesson.duration_minutes ]
     end
 
-    # Where the trip to a lesson began: a Place, or nil when that isn't known.
-    def start_of(lesson)
-      before = before_each[lesson]
-      near = before && lesson.starts_at - before.ends_at <= GAP && before.ends_at.in_time_zone.to_date == lesson.starts_at.in_time_zone.to_date
-      near ? before.place : trips_started_from(lesson.starts_at)
+    def class_figures(group_class)
+      [ group_class.weather_played_minutes || group_class.duration_minutes, ExpectedEarnings.class_worth(group_class) ]
+    end
+
+    # Where the trip to a lesson or class began: a Place, or nil when that isn't known.
+    def start_of(stop)
+      before = before_each[stop]
+      near = before && stop.starts_at - before.ends_at <= GAP && before.ends_at.in_time_zone.to_date == stop.starts_at.in_time_zone.to_date
+      near ? before.place : trips_started_from(stop.starts_at)
     end
 
     # Where the coach's trips started at that time (TripStart), not where they start today. Before the
@@ -136,16 +148,24 @@ module Coach
     def stops
       @stops ||= begin
         times = (@period.range.begin - 1.day)...@period.range.end
-        taught = Lesson.where(coach_profile: @coach, status: %w[confirmed completed], starts_at: times, ends_at: ..@now)
-                       .includes(:learner, :place, :weather_report)
-        classes = @coach.group_classes.with_students.where(starts_at: times, ends_at: ..@now).includes(:place)
-        (taught.to_a + classes.to_a).sort_by(&:starts_at)
+        lessons = Lesson.where(coach_profile: @coach, status: %w[confirmed completed], starts_at: times, ends_at: ..@now)
+                        .includes(:learner, :place, :weather_report)
+        classes = @coach.group_classes.with_students.where(starts_at: times, ends_at: ..@now).includes(:place, :places)
+        (lessons.to_a + classes.to_a).sort_by(&:starts_at)
       end
     end
 
-    def lessons = @lessons ||= stops.grep(Lesson).select { @period.range.cover?(_1.starts_at) }
-    def worth = @worth ||= LessonWorth.new(lessons)
+    # The lessons and classes in the period.
+    def taught = @taught ||= stops.select { @period.range.cover?(_1.starts_at) }
+    def worth = @worth ||= LessonWorth.new(taught.grep(Lesson))
     def minutes(seconds) = (seconds / 60.0).round
+
+    # "18 lessons and 2 group classes".
+    def words(list)
+      lessons, classes = list.partition { _1.is_a?(Lesson) }
+      [ (lessons_words(lessons.size) if lessons.any?), ("#{classes.size} group #{'class'.pluralize(classes.size)}" if classes.any?) ].compact.to_sentence
+    end
+
     def lessons_words(count) = count == 1 ? "1 lesson" : "#{count} lessons"
     def km(metres) = metres < 1000 ? "#{(metres / 100.0).round / 10.0} km" : "#{(metres / 1000.0).round.to_fs(:delimited)} km"
   end

@@ -891,7 +891,7 @@ Home's "Earnings trend" graph (`docs/requirements.md`, "An earnings trend graph 
 
 ### GET, POST /api/v1/coach/travel
 
-The trips to lessons and what an hour earns with them (`docs/requirements.md`, "Earnings dashboard"), once a Singapore calendar month for each coach (`Coach::TravelOnce`, worked out by `Coach::Travel`). Google's terms don't allow distances to be saved, so the figures come only in the answer to the POST; the app shows them until it is closed. `period`, as for `GET /api/v1/coach/earnings`: in the query for GET, in the body for POST. The shape, with made-up figures: [`examples/coach_travel.json`](examples/coach_travel.json).
+The trips to lessons and group classes and what an hour earns with them (`docs/requirements.md`, "Earnings dashboard"), once a Singapore calendar month for each coach (`Coach::TravelOnce`, worked out by `Coach::Travel`). Google's terms don't allow distances to be saved, so the figures come only in the answer to the POST; the app shows them until it is closed. `period`, as for `GET /api/v1/coach/earnings`: in the query for GET, in the body for POST. The shape, with made-up figures: [`examples/coach_travel.json`](examples/coach_travel.json).
 
 `200`, the same shape for both:
 
@@ -900,8 +900,9 @@ The trips to lessons and what an hour earns with them (`docs/requirements.md`, "
 - `line`: what to say about it ("You worked out your travel on 11 Dec. You can do it again from 1 January.", or why there is nothing to measure).
 - `figures`: `null` from GET, and from POST when there is nothing to measure. Otherwise:
   - `hourly`: `with_travel` ("S$58"), `teaching` ("S$76"), and `students` and `places`, the best hour first: `{"name", "cents", "line": "S$69 an hour", "note": "5 h taught, 30 min travel"}`. `null` when Google has no route for any trip.
-  - `distance`: `line` ("115 km"), `to` ("to 18 lessons this month") and `rows`, the 5 farthest students: `{"name", "metres", "line": "34 km", "note": "2 lessons, about 17 km each"}`. `null` like `hourly`.
-  - `note`: which lessons are left out and why, or `null`. `credit`: the line naming Google Maps, to show under the figures.
+  - A group class is in the totals and in `places`, not in `students` or `rows`.
+  - `distance`: `line` ("115 km"), `to` ("to 18 lessons this month", "to 18 lessons and 2 group classes this month") and `rows`, the 5 farthest students: `{"name", "metres", "line": "34 km", "note": "2 lessons, about 17 km each"}`. `null` like `hourly`.
+  - `note`: which lessons and classes are left out and why, or `null`. `credit`: the line naming Google Maps, to show under the figures.
 
 POST refuses with `409 travel_used` (asked for already this month; the same period can be asked for again within 10 minutes), `409 travel_none_left` (the free requests for all coaches are used) and `503 travel_unavailable` (Google didn't answer). The last two don't use up the coach's month.
 
