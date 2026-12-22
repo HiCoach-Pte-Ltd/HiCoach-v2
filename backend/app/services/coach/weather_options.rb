@@ -59,11 +59,12 @@ module Coach
 
     def free? = Cancellations::Rules.free?(@lesson)
 
-    # What is paid for the lesson: the card in full, the lesson's credit, or both; nothing when it is free.
+    # What is paid for the lesson: the card in full, the lesson's credit, or both; nothing when it is free or a
+    # promo code paid for all of it.
     def payment_line
       credits = @payment.credit_minutes.positive?
       card = @payment.card_cents.positive?
-      if free? then "#{@payer} isn't charged."
+      if @payment.nothing_to_pay? then "#{@payer} isn't charged."
       elsif credits && card then "The lesson's credit is used and #{@payer}'s card is charged in full."
       elsif credits then "The lesson's credit is used."
       else "#{@payer}'s card is charged in full."
