@@ -87,7 +87,7 @@ class HcSideMenu extends StatelessWidget {
                       _ => 0,
                     },
                     badgeNoun: i == HcTabBar.scheduleIndex
-                        ? 'requests waiting'
+                        ? HcTabBar.waitingNoun(requestsWaiting)
                         : 'unread',
                     onTap: () => onSelected(i),
                   ),

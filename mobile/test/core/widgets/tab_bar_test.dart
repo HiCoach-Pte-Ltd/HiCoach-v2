@@ -53,6 +53,22 @@ void main() {
     expect(selected('Home'), Tristate.isFalse);
   });
 
+  testWidgets('one request waiting is read out as one', (t) async {
+    final handle = t.ensureSemantics();
+    for (final (count, said) in [
+      (1, 'Schedule, 1 request waiting'),
+      (2, 'Schedule, 2 requests waiting'),
+    ]) {
+      await t.pumpWidget(
+        wrap(
+          HcTabBar(currentIndex: 0, onSelected: (_) {}, requestsWaiting: count),
+        ),
+      );
+      expect(find.bySemanticsLabel(said), findsOneWidget);
+    }
+    handle.dispose();
+  });
+
   testWidgets('unread badge sits on Messages and is read out', (t) async {
     await t.pumpWidget(
       wrap(HcTabBar(currentIndex: 0, onSelected: (_) {}, unreadMessages: 3)),
