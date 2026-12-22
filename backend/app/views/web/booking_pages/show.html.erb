@@ -1,7 +1,12 @@
 <% content_for :title, "#{@page.coach_name} · HiCoach" %>
+<%= render "web/booking_pages/preview", title: @page.coach_name %>
 <% state = @page.state %>
 <%# What was picked before a refused request (BookingPagesController#keep_picks), so it is there again. %>
 <% kept = flash[:book_kept].to_h %>
+<%# A refusal about one field is said under that field, which the address opens the page at; any other at the top. %>
+<% form_shown = state == :open && (@custom.present? || @page.any_free?) %>
+<% error_at = flash[:book_error_at] if form_shown && (flash[:book_error_at] != "book-promo" || @page.promo_row?) %>
+<% refused = ->(field) { %( aria-invalid="true" aria-describedby="book-error").html_safe if error_at == field } %>
 <% content_for :main_class, "web-main-detail" if current_user %>
 
 <%# The coach at the top (design/student, Book-times): in the Ink band with the way back to Home for someone
@@ -27,7 +32,7 @@
   <% if flash[:class_gone] %>
     <p class="web-notice" role="status"><%= flash[:class_gone] %></p>
   <% end %>
-  <%= render "refused" %>
+  <%= render "refused" unless error_at %>
 
   <% if @page.classes.any? %>
     <section class="web-section web-classes" aria-labelledby="book-classes">
@@ -55,7 +60,7 @@
   <% else %>
     <div class="web-booking">
     <h2 class="web-section-label web-book-heading" id="book"><%= state == :signed_out ? "Free times" : "Book a lesson" %></h2>
-    <% if state == :open && (@custom || @page.any_free?) %>
+    <% if form_shown %>
       <%= render "web/shared/booking_steps", steps: @page.steps, at: @custom ? 1 : 0 %>
     <% end %>
     <%= render "length", page: @page unless @custom %>
@@ -73,7 +78,8 @@
         <p class="web-hint"><%= @page.busy_line %></p>
       <% end %>
       <%= form_with url: @page.book_path, method: :post, class: "web-sheet web-book-form",
-                    data: { book_form: true, max: @page.max_times, money: @page.money_path, money_general: @page.money_line } do %>
+                    data: { book_form: true, max: @page.max_times, money: @page.money_path, money_general: @page.money_line,
+                            sending: @page.asking_sending } do %>
         <% if @custom %>
           <%= render "custom_picked", custom: @custom %>
         <% else %>
@@ -129,18 +135,20 @@
         <div class="web-book-child" data-book-child>
           <label class="web-field">
             <span class="web-label"><%= @page.child_name_label %></span>
-            <input type="text" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off" value="<%= kept["child_name"] %>">
+            <input type="text" id="book-child-name" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off" value="<%= kept["child_name"] %>"<%= refused.("book-child-name") %>>
             <span class="web-hint">Only if you chose "A new child".</span>
           </label>
+          <%= render "field_error" if error_at == "book-child-name" %>
           <label class="web-field">
             <span class="web-label"><%= @page.child_year_label %></span>
-            <select name="child_birth_year">
+            <select id="book-child-year" name="child_birth_year"<%= refused.("book-child-year") %>>
               <option value="">Choose a year</option>
               <% @page.birth_years.each do |year| %>
                 <option value="<%= year %>"<%= " selected" if kept["child_birth_year"].to_s == year.to_s %>><%= year %></option>
               <% end %>
             </select>
           </label>
+          <%= render "field_error" if error_at == "book-child-year" %>
         </div>
         <% unless @custom %>
           <%# "Repeat every week" as the app's switch: a tick box drawn as a switch, so it works without JavaScript. %>
@@ -152,8 +160,8 @@
         <%# The details as three rows that show what is set and open when tapped (spec, "Simpler booking
             screens", 11 Dec 2026). Without JavaScript a row keeps its opening words. %>
         <div class="web-picks">
-          <%# Open when a court or meeting point came back without a place (detail_needs_place), so what was typed shows. %>
-          <details class="web-pick"<%= " open" if kept["location_detail"].present? && kept["location_name"].blank? %>>
+          <%# Open when the refusal is about it, or a court or meeting point has no place, so what was typed shows. %>
+          <details class="web-pick"<%= " open" if error_at == "book-place" || (kept["location_detail"].present? && kept["location_name"].blank?) %>>
             <summary>
               <span class="web-pick-name"><%= @page.place_row %></span>
               <span class="web-pick-value" data-book-row="place" data-empty="<%= @page.place_unset %>" data-needed="<%= @page.place_needed %>"><%= @page.place_unset %></span>
@@ -162,7 +170,8 @@
             <div class="web-field web-place-field web-pick-body">
               <label class="web-label" for="book-place"><%= @page.place_label %></label>
               <input type="text" id="book-place" name="location_name" maxlength="<%= @page.place_max %>" value="<%= kept["location_name"] %>"
-                     placeholder="<%= @page.place_placeholder %>" <%= 'autocomplete="off" aria-describedby="book-place-status"'.html_safe if @page.place_search? %>>
+                     placeholder="<%= @page.place_placeholder %>" <%= 'autocomplete="off" aria-describedby="book-place-status"'.html_safe if @page.place_search? && error_at != "book-place" %><%= refused.("book-place") %>>
+              <%= render "field_error" if error_at == "book-place" %>
               <% if @page.place_search? %>
                 <ul class="web-place-list" id="book-place-list" aria-label="Places found" hidden></ul>
                 <p class="web-hint" id="book-place-status" role="status"></p>
@@ -227,24 +236,24 @@
               <div class="web-field web-pick-body">
                 <label class="web-label" for="book-promo"><%= @page.promo_label %></label>
                 <input type="text" id="book-promo" name="promo_code" maxlength="<%= @page.promo_max %>" autocomplete="off" autocapitalize="characters"
-                       spellcheck="false" value="<%= kept["promo_code"] %>" aria-describedby="book-promo-hint">
+                       spellcheck="false" value="<%= kept["promo_code"] %>"<%= refused.("book-promo") || ' aria-describedby="book-promo-hint"'.html_safe %>>
+                <%= render "field_error" if error_at == "book-promo" %>
                 <span class="web-hint" id="book-promo-hint"><%= @page.promo_hint %></span>
               </div>
             </details>
           <% end %>
         </div>
-        <%# Once a start is picked this part stays at the foot of the screen, so asking takes no scrolling: the
-            starts, who the lesson is for, what it costs and the button (Joshua, 23 Dec 2026). %>
+        <%# Once a start is picked, or with a custom time, this part stays at the foot of the screen, so asking takes
+            no scrolling: the starts, who the lesson is for, what it costs and the button (Joshua, 23 Dec 2026). %>
         <div class="web-book-ask">
-          <% unless @custom %>
-            <div class="web-book-picked" data-book-picked hidden>
-              <p class="web-label"><%= @page.picked_label %><span data-book-for></span></p>
-              <ul data-book-picked-list></ul>
-            </div>
-          <% end %>
+          <div class="web-book-picked" data-book-picked<%= " hidden" unless @custom %>>
+            <p class="web-label"><%= @page.picked_label %><span data-book-for></span></p>
+            <ul data-book-picked-list data-weekly="<%= Student::BookingPage::WEEKLY_FROM %>"><% if @custom %><li><%= @custom.span %></li><% end %></ul>
+          </div>
           <%= render "money", line: @page.money_line %>
           <% if @page.card_line %><p class="web-hint"><%= @page.card_line %></p><% end %>
-          <button type="submit" class="web-button"><%= @page.button %></button>
+          <%# autocomplete off: Firefox otherwise keeps the button turned off when the page is read again. %>
+          <button type="submit" class="web-button" autocomplete="off"><%= @page.button %></button>
         </div>
       <% end %>
       <%= render "details_script" %>
@@ -337,7 +346,7 @@
       <%= render "policy", page: @page %>
     <% end %>
     <% if state == :signed_out %>
-      <%= render "web/shared/sign_in_pop", heading: @page.sign_in_label, return_to: @page.path %>
+      <%= render "web/shared/sign_in_pop", heading: @page.sign_in_label, return_to: "#{@page.path}?length=#{@page.length}" %>
     <% end %>
     <% if !@custom && @page.any_free? %>
       <%= render "starts_script" %>

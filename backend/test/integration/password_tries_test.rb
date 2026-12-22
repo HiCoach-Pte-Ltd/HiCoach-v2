@@ -36,6 +36,13 @@ class PasswordTriesTest < ActionDispatch::IntegrationTest
     response.status
   end
 
+  def web_google_try(password)
+    Identity::GoogleToken.stub(:verify, { uid: "g-1", email: DANIEL, name: "Daniel", hd: nil }) do
+      post "/auth/google", params: { credential: "x", password: password }.compact, as: :json, env: { "REMOTE_ADDR" => HOME }
+    end
+    [ response.status, response.parsed_body["error"] ]
+  end
+
   def said = response.parsed_body.fetch("error").values_at("code", "message")
 
   test "after 10 tries for one email even the right password waits, in the app and on hicoach.app" do
@@ -75,6 +82,23 @@ class PasswordTriesTest < ActionDispatch::IntegrationTest
       # A Google sign-in without a password tries none.
       assert_equal 409, google_try(nil)
     end
+  end
+
+  test "the password hicoach.app asks for when linking Google counts with the others too" do
+    with_counting do
+      10.times { assert_equal [ 422, "Email or password is not right." ], web_google_try("nope") }
+      assert_equal [ 429, FOR_EMAIL ], web_google_try("correct-horse")
+      assert_equal 429, app_try("correct-horse")
+      assert_nil users(:daniel).reload.google_uid
+      assert_equal 422, web_google_try(nil).first
+    end
+  end
+
+  test "a Google sign-in that can't be read is refused before its password is counted" do
+    Identity::GoogleToken.stub(:verify, ->(*) { raise Identity::InvalidToken }) do
+      post "/auth/google", params: { credential: "x", password: "nope" }, as: :json
+    end
+    assert_equal [ 422, "That sign-in didn't work. Try again." ], [ response.status, response.parsed_body["error"] ]
   end
 
   test "one connection gets 100 tries an hour, whichever emails it tries; an IPv6 home is one connection" do
