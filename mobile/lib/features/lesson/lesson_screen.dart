@@ -761,10 +761,13 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
     if (_sending) return;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
+    // Kept apart from this page's `ref`: the coach may leave while the answer
+    // is on its way.
+    final container = ProviderScope.containerOf(context);
     final r = widget.reschedule;
     String message;
     try {
-      final json = await ref
+      final json = await container
           .read(apiClientProvider)
           .post(
             '/api/v1/coach/reschedule_requests/${r.id}/'
@@ -774,7 +777,9 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
                 : null,
           );
       final answer = RequestAnswer.fromJson(json);
-      ref.read(requestsWaitingProvider.notifier).set(answer.requestsWaiting);
+      container
+          .read(requestsWaitingProvider.notifier)
+          .set(answer.requestsWaiting);
       final others = answer.declinedNames;
       message = accept
           ? [
@@ -791,7 +796,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
       message = 'The server sent something the app does not understand.';
     }
     // Answered or refused, the lesson as it now stands comes from the API.
-    ref
+    container
       ..invalidate(lessonDetailsProvider(widget.lessonId))
       ..invalidate(requestsProvider)
       ..invalidate(scheduleProvider)
