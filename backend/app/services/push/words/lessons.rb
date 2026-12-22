@@ -107,8 +107,9 @@ module Push
         return unless @lesson
 
         outcome = Student::LessonPage.new(@lesson, user, now: Time.current).declined_outcome
+        later = " #{Disagreements::Page.later_line}" unless Time.current < @lesson.starts_at
         [ "Weather report not accepted", "#{coach_first} said no to the weather report for #{whose} lesson on #{Copy.day(@lesson.starts_at)}, " \
-                                         "so #{outcome}.", "/my/lessons/#{@lesson.id}" ]
+                                         "so #{outcome}.#{later}", "/my/lessons/#{@lesson.id}" ]
       end
 
       # A report that the coach didn't show up.
@@ -143,7 +144,8 @@ module Push
         return unless @lesson
 
         charge = ", so it is charged in full" unless Cancellations::Rules.free?(@lesson)
-        [ "No-show report declined", "#{coach_first} says #{whose} lesson on #{Copy.day_time(@lesson.starts_at)} went ahead#{charge}.",
+        [ "No-show report declined", "#{coach_first} says #{whose} lesson on #{Copy.day_time(@lesson.starts_at)} went ahead#{charge}. " \
+                                     "#{Disagreements::Page.later_line}",
           "/my/lessons/#{@lesson.id}" ]
       end
 
