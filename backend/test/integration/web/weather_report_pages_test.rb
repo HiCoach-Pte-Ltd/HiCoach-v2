@@ -88,6 +88,11 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
     Weather::AnswerStudentReport.new(lesson, agree: true, now: t("2026-12-12 11:30"), by: users(:daniel)).call
     as_lisa("2026-12-12 11:40") { get lesson_path }
     assert_includes response.body, "Weather stopped play at 11:20 am: 30 min played. 30 min of credit comes back to book with Daniel again."
+    assert_select ".web-chip", "Stopped by weather"
+    # Home's next lesson is the one after it, and this one is still listed, saying so.
+    as_lisa("2026-12-12 11:40") { get "/home" }
+    assert_select ".web-band-next a[href='#{lesson_path}']", 0
+    assert_select ".web-agenda[href='#{lesson_path}']", /Stopped by weather\./
   end
 
   test "Daniel saying no shows on the lesson's page" do
