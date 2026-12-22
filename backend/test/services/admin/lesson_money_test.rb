@@ -102,9 +102,9 @@ module Admin
       with_payments do |fake|
         fake.decline_with = "insufficient_funds"
         teach
-        assert_equal [ "Owed: S$80 (insufficient funds)" ], lines
+        assert_equal [ "Owed: S$80 (the card was declined, Airwallex says: insufficient funds)" ], lines
         Payments::Unpaid.cover(lesson.reload.unpaid_charge, by: staff, now: Time.current)
-        assert_equal [ "Owed: S$80 (insufficient funds), HiCoach paid the coach meanwhile", "Coach's earning: S$76.12" ], lines
+        assert_equal [ "Owed: S$80 (the card was declined, Airwallex says: insufficient funds), HiCoach paid the coach meanwhile", "Coach's earning: S$76.12" ], lines
       end
     end
 
@@ -113,7 +113,7 @@ module Admin
         fake.decline_with = "insufficient_funds"
         teach
         Payments::Unpaid.mark_paid(lesson.reload.unpaid_charge, to: "coach", by: staff, now: Time.current)
-        assert_equal [ "Was owed: S$80 (insufficient funds), paid to the coach outside the app" ], lines
+        assert_equal [ "Was owed: S$80 (the card was declined, Airwallex says: insufficient funds), paid to the coach outside the app" ], lines
       end
     end
   end

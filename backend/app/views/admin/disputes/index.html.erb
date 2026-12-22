@@ -35,7 +35,7 @@
 <% end %>
 
 <% if @over.any? %>
-  <h2 class="admin-subtitle">Over</h2>
+  <h2 class="admin-subtitle" id="over">Over</h2>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Disputes that are over">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Lesson or package</th><th>Paid by</th><th>Coach</th><th>Disputed</th><th>How it ended</th><th>Airwallex's id</th><th></th></tr></thead>
@@ -54,4 +54,7 @@
     </tbody>
   </table>
   </div>
+  <% if @over_count > @over.size %>
+    <p class="admin-hint">The last <%= @over.size %> are shown. <%= link_to "All #{@over_count} over", admin_disputes_path(over: "all", anchor: "over") %></p>
+  <% end %>
 <% end %>
