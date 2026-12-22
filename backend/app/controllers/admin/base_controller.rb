@@ -79,6 +79,13 @@ module Admin
       "Card holds last checked #{ago} ago: lessons may go unheld."
     end
 
+    # A refused form on a list page: the page again with what was typed (its view reads params) and why.
+    def show_again(message)
+      flash.now[:alert] = message
+      index
+      render :index, status: :unprocessable_entity
+    end
+
     # "Tue 8 Dec, 3:05 pm" in Singapore time.
     def sg_time(time)
       time&.in_time_zone("Asia/Singapore")&.strftime("%a %-d %b %Y, %-l:%M %P")

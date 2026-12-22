@@ -73,15 +73,16 @@
       <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
                     html: { onsubmit: "return confirm(this.choice.selectedOptions[0].text + '? This is final, and both sides are told.')" } do %>
         <% back = Disagreements::GiveBack.new(lesson, now: @now) %>
+        <% typed = params[:id] == disagreement.id ? params : {} %>
         <label class="admin-field">
           <span class="admin-label">Decision</span>
-          <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now)),
+          <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
         <% if (note = back.problem || back.credit_note) %><p class="admin-muted"><%= note %></p><% end %>
         <label class="admin-field">
           <span class="admin-label">Why? Both sides read this.</span>
-          <textarea name="decision" rows="3" required maxlength="<%= Disagreement::MAX_LENGTH %>"></textarea>
+          <textarea name="decision" rows="3" required maxlength="<%= Disagreement::MAX_LENGTH %>"><%= typed[:decision] %></textarea>
         </label>
         <button type="submit" class="admin-button">Decide</button>
       <% end %>

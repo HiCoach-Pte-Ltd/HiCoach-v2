@@ -584,6 +584,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S33. Staff can change a lesson from the lesson's own page.** The link was only on the student's page. A time the
   coach isn't free for no longer empties the form: everything typed stays, with the reason it was refused. The lesson's
   page also lists what staff changed, who did it and why.
+- **S34. A refused staff form keeps what was typed.** HiCoach's promo code form (14 boxes), the banner form (the image
+  has to be picked again) and a decision on a disagreement came back empty when something was wrong. A promo code typed
+  again in a hurry could lose a limit, and HiCoach pays that discount.
 
 ## Design findings waiting for your pick
 

@@ -48,6 +48,20 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     assert_equal 0, PromoCode.count
   end
 
+  test "a refused code's form keeps every box, so no limit is forgotten" do
+    sign_in_approver
+    typed = { code: "summer10", kind: "amount", value: "10.50", weekly: "weeks", weeks: "4", coaches: "daniel-reys",
+              lessons_from: "2027-01-04", lessons_to: "2027-01-30", from_time: "09:00", to_time: "17:30", max_uses: "100",
+              ends_on: "2027-01-31" }
+    post "/admin/promo_codes", params: typed.merge(sport_ids: [ sports(:tennis).id ])
+    assert_response :unprocessable_entity
+    typed.except(:kind, :weekly).each { |name, value| assert_select "input[name=#{name}][value='#{value}']" }
+    assert_select "select[name=kind] option[selected][value=amount]"
+    assert_select "select[name=weekly] option[selected][value=weeks]"
+    assert_select "input[name='sport_ids[]'][checked]", 1
+    assert_equal 0, PromoCode.count
+  end
+
   test "staff who don't approve payouts read the list and can't make or stop a code" do
     code = PromoCode.create!(code: "WELCOME", amount_off_cents: 1000)
     sign_in_staff

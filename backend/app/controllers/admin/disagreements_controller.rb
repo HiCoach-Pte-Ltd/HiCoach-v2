@@ -43,9 +43,9 @@ module Admin
       Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current).call
       redirect_to admin_disagreements_path, notice: "Decided: #{NOTICES.fetch(disagreement.outcome)} Both sides are told."
     rescue Refused => e
-      redirect_to admin_disagreements_path, alert: e.message
+      show_again(e.message)
     rescue Payments::Unavailable
-      redirect_to admin_disagreements_path, alert: "Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes."
+      show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
 
     # POST /disagreements/:id/refund_again: a refund that didn't go through.
