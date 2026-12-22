@@ -282,6 +282,7 @@ above; gradients, glows and stock photos stay out.
 | Secondary button | Paper2 fill, 1px Line border, semibold text, radius 13px |
 | Compact "Book" pill | Emerald 500 fill, Ink text 13px semibold, padding 7×14px, radius 100px, tap area ≥ 44px |
 | Verified badge | 26px Emerald 500 circle seal, check stroke 3.4, "Verified Coach"; screen-reader label "Verified coach" |
+| "ID checked" badge | The same circle as an outline only: 2px stroke and check in the words' green, no fill; "ID checked" (Recommended: Claude's choice, 22 Dec 2026) |
 | Coach card | White, 1px Line, radius 18–22px; photo, name, sport · years, ★ rating, "From $X" (price in Sora; rating and price on one row) |
 
 States for every interactive component: default, pressed (Emerald 600), disabled (Paper2 fill, Grey text), loading, focus ring (2px Emerald 700, web only).

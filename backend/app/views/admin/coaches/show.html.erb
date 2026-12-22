@@ -6,7 +6,7 @@
   <% if @coach.removed_at %><span class="admin-pill admin-pill-danger">Removed</span>
   <% elsif Identity::Access.closed?(user) %><span class="admin-pill admin-pill-danger">Closed</span>
   <% elsif user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
-  <% if @coach.verified? %><span class="admin-pill">Verified</span><% end %>
+  <% if @coach.verified? %><span class="admin-pill">Verified</span><% elsif @coach.id_checked? %><span class="admin-pill">ID checked</span><% end %>
   <% if points >= PenaltyPoint::HIDDEN_AT %><span class="admin-pill admin-pill-danger">Hidden from search</span><% end %>
 </h1>
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
@@ -49,9 +49,32 @@
 </section>
 
 <section class="admin-card" id="badge">
-  <h2 class="admin-subtitle">Verified badge</h2>
-  <% if @coach.verified? %>
-    <p>Verified since <%= sg_time(@coach.verified_at) %>.</p>
+  <h2 class="admin-subtitle">Badge</h2>
+  <% if @coach.verified? && @coach.id_checked? %>
+    <p>Verified since <%= sg_time(@coach.verified_at) %>. Students see "Verified Coach".</p>
+  <% else %>
+    <% if @coach.verified? %>
+      <p>Verified since <%= sg_time(@coach.verified_at) %>, with no record that an ID and a coaching certificate were both checked.
+        Check both and tick them, or take the badge away.</p>
+    <% elsif @coach.id_checked? %>
+      <p>ID checked on <%= sg_time(@coach.id_checked_at) %>. Students see "ID checked".</p>
+    <% end %>
+    <p class="admin-hint">An ID and a coaching certificate make a coach "Verified Coach". An ID alone reads "ID checked". Only a verified
+      coach can offer "Paid upfront" packages from the start. Don't write the ID's number in the note.</p>
+    <%= form_with url: admin_coach_verification_path(@coach), method: :post, class: "admin-stack-form" do %>
+      <fieldset class="admin-field">
+        <legend class="admin-label">What did you check?</legend>
+        <% unless @coach.id_checked? %><label><input type="checkbox" name="id" value="1"> ID</label><% end %>
+        <label><input type="checkbox" name="certificate" value="1"> Coaching certificate</label>
+      </fieldset>
+      <label class="admin-field">
+        <span class="admin-label">Note</span>
+        <input type="text" name="note" required maxlength="<%= CoachVerification::NOTE_MAX %>" placeholder="Saw passport and STA certificate">
+      </label>
+      <button type="submit" class="admin-button">Save what you checked</button>
+    <% end %>
+  <% end %>
+  <% if @coach.verified? || @coach.id_checked? %>
     <%= form_with url: admin_coach_verification_path(@coach), method: :delete, class: "admin-inline-form" do %>
       <label class="admin-field">
         <span class="admin-label">Why take it away?</span>
@@ -59,20 +82,11 @@
       </label>
       <button type="submit" class="admin-button admin-button-secondary">Take away the badge</button>
     <% end %>
-  <% else %>
-    <p class="admin-hint">Give the badge once you're satisfied, for example after seeing an ID or a coaching certificate. A verified coach can also offer "Paid upfront" packages.</p>
-    <%= form_with url: admin_coach_verification_path(@coach), method: :post, class: "admin-inline-form" do %>
-      <label class="admin-field">
-        <span class="admin-label">What did you check?</span>
-        <input type="text" name="note" required maxlength="<%= CoachVerification::NOTE_MAX %>" placeholder="Saw ID and coaching certificate">
-      </label>
-      <button type="submit" class="admin-button">Verify</button>
-    <% end %>
   <% end %>
   <% if @verifications.any? %>
     <ul class="admin-list">
       <% @verifications.each do |v| %>
-        <li><%= v.action == "given" ? "Given" : "Taken away" %> by <%= v.staff.name %>, <%= sg_time(v.created_at) %>: <span class="admin-text"><%= v.note %></span></li>
+        <li><%= { "given" => "Verified", "id_checked" => "ID checked", "taken_away" => "Badge taken away" }.fetch(v.action) %> by <%= v.staff.name %>, <%= sg_time(v.created_at) %>: <span class="admin-text"><%= v.note %></span></li>
       <% end %>
     </ul>
   <% end %>

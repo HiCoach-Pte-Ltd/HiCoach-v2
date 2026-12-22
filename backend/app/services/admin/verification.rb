@@ -1,7 +1,8 @@
 module Admin
-  # The verified badge (spec, Decided by Joshua 9 Dec 2026): staff give it on their own judgement, with
-  # a short note of what they checked, and take it away with a reason. Each is recorded
-  # (CoachVerification); coach_profiles.verified_at holds the badge now.
+  # The badge (spec, "Decisions of 21 Dec 2026"): staff tick what they checked, with a short note. An ID and a
+  # coaching certificate make the coach verified; an ID alone reads "ID checked". It is taken away whole, with a
+  # reason. Each step is recorded (CoachVerification); coach_profiles holds the badge now (id_checked_at,
+  # verified_at; Coach::Badge says it to students).
   class Verification
     def initialize(coach_profile, by:, now: Time.current)
       @coach = coach_profile
@@ -9,28 +10,41 @@ module Admin
       @now = now
     end
 
-    def give!(note)
-      raise Refused, "#{name} is already verified." if @coach.verified?
+    # id, certificate: what staff ticked. An ID checked before counts. Returns what staff read.
+    def give!(note, id:, certificate:)
+      record!(note, "Write what you checked, for example \"Saw passport and STA certificate\".") do
+        raise Refused, "#{name} is already verified." if @coach.verified? && @coach.id_checked?
+        raise Refused, "Tick \"ID\". A certificate alone gives no badge." unless id || @coach.id_checked?
+        raise Refused, "Tick \"Coaching certificate\" too. #{name}'s #{@coach.verified? ? "badge needs both" : "ID is already checked"}." if
+          !certificate && (@coach.verified? || @coach.id_checked?)
 
-      record!("given", note, "Write what you checked, for example \"Saw ID and coaching certificate\".") { @coach.update!(verified_at: @now) }
+        @coach.update!(id_checked_at: @coach.id_checked_at || @now, verified_at: (@coach.verified_at || @now if certificate))
+        certificate ? "given" : "id_checked"
+      end
+      certificate ? "#{name} is verified." : "#{name}'s ID is checked."
     end
 
     def take_away!(note)
-      raise Refused, "#{name} isn't verified." unless @coach.verified?
+      record!(note, "Write why the badge is taken away.") do
+        raise Refused, "#{name} has no badge." unless @coach.verified? || @coach.id_checked?
 
-      record!("taken_away", note, "Write why the badge is taken away.") { @coach.update!(verified_at: nil) }
+        @coach.update!(id_checked_at: nil, verified_at: nil)
+        "taken_away"
+      end
+      "#{name}'s badge is taken away."
     end
 
     private
 
-    def record!(action, note, missing)
+    # The block changes the badge and returns the action to record.
+    def record!(note, missing)
       note = note.to_s.strip
       raise Refused, missing if note.empty?
       raise Refused, "Keep the note under #{CoachVerification::NOTE_MAX} characters." if note.length > CoachVerification::NOTE_MAX
 
       CoachLock.with(@coach) do
-        yield
-        @coach.verifications.create!(staff: @by, action: action, note: note, created_at: @now)
+        @coach.reload
+        @coach.verifications.create!(staff: @by, action: yield, note: note, created_at: @now)
       end
     end
 

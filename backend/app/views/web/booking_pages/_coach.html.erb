@@ -16,7 +16,7 @@
           screen reader hears it as the button's description. %>
       <p class="web-book-badge">
         <button type="button" class="web-book-verified" aria-expanded="false" aria-describedby="book-verified-line" data-book-badge>
-          <span class="web-explore-seal"><%= icon(:check) %></span><span aria-hidden="true"><%= badge.label %></span><span class="web-sr"><%= badge.spoken %></span>
+          <%= render "web/shared/badge", badge: badge %>
         </button>
         <span class="web-book-verified-line" id="book-verified-line" role="tooltip"><%= badge.line %></span>
       </p>
@@ -52,4 +52,4 @@
     <a class="web-button web-button-secondary web-book-packages" href="<%= page.packages_path %>"><%= packages_label %></a>
   <% end %>
 </div>
-<%= render "coach_script" if page.verified? || video_url %>
+<%= render "coach_script" if page.badge || video_url %>

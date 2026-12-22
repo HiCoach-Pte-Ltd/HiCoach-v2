@@ -33,7 +33,7 @@ class StudentExploreApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Ada Low", "Ben Ong" ], names, "the verified coach first, and no coach who can't be booked"
 
     card = body["coaches"].first
-    assert_equal({ "label" => "Verified Coach", "spoken" => "Verified coach" }, card["badge"])
+    assert_equal({ "label" => "Verified Coach", "spoken" => "Verified coach", "seal" => true }, card["badge"])
     assert_equal [ "5.0 (1 review)", "Rated 5.0 out of 5 from 1 review" ], card["rating"].values_at("line", "spoken")
     assert_equal [ "Pickleball, S$60 an hour", "Tennis, S$80 an hour" ], card["sport_lines"]
     assert_equal [ "Balls Provided", "Kid-Friendly" ], card["tags"]

@@ -420,6 +420,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   link. A closed student's review reads "A former student". The admin panel's student page shows "Closed",
   and the Payouts page's "Closed accounts that need you" also lists closed students who hold credit or whose
   card isn't removed yet.
+- **S11. "Verified Coach" and "ID checked"** (5 choices; "Decisions of 21 Dec 2026", "The badge"). Staff tick what
+  they checked. "ID checked" has the outline of the seal. An ID alone doesn't open "Paid upfront" packages and
+  doesn't put the coach first in Find a coach. A coach verified before this rule keeps the badge with the older,
+  vaguer line until staff check both.
 - **S10. Accounts nobody has signed in to for 3 years** (5 choices; "Accounts nobody signs in to"). The rule is
   your retention policy's: an email, then closed 30 days later. Chosen: anything outstanding leaves the account
   alone, not only money and credit; an account moved from the old app counts from the day it was moved; accounts

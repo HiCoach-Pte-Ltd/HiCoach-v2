@@ -44,7 +44,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
 
   test "the booking screen: the coach, the lengths with their price, the days and starts, and the form's words" do
     key = "coaches/#{daniel.id}/video/rally.mp4"
-    daniel.update!(verified_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)
+    daniel.update!(verified_at: t("2026-12-01 10:00"), id_checked_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)
     Review.create!(coach_profile: daniel, author: users(:priya), stars: 5, words: "Patient with Chloe.")
     PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
     screen = ask
@@ -54,7 +54,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     # Slice 11, piece 3: the video through a signed link that runs out (Coach::Media::READ_LINK), the badge
     # with its words and line, and the tags in CoachProfile::TAGS order.
     assert_equal [ "https://storage.example.test/#{key}?expires_in=21600", "Watch Daniel's video", true,
-                   { "label" => "Verified Coach", "spoken" => "Verified coach", "line" => "HiCoach has checked this coach." },
+                   { "label" => "Verified Coach", "spoken" => "Verified coach", "line" => "HiCoach has checked this coach's ID and coaching certificate.", "seal" => true },
                    [ "Balls Provided", "Kid-Friendly" ] ],
                  screen["coach"].values_at("video_url", "video_label", "verified", "badge", "tags")
     assert_equal [ [ 30, "30 min", false ], [ 60, "1 h", true ], [ 90, "1 h 30 min", false ], [ 120, "2 h", false ] ],
