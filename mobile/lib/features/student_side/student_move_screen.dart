@@ -58,6 +58,19 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       ? context.pop()
       : context.go(Routes.studentLesson(widget.id));
 
+  /// Whether Back goes one step back on this screen: from the times to the
+  /// weekly lesson's dates or to what to move, with nothing on its way.
+  bool get _hasStepBack => _scope != null && !_sending;
+
+  void _back() {
+    if (!_hasStepBack) return _leave();
+    setState(() {
+      _untilOn == null ? _scope = null : _untilOn = null;
+      _picked = const [];
+      _refusal = null;
+    });
+  }
+
   /// The times picked that the screen still offers: after it is read again,
   /// one that went is no longer picked.
   List<String> _live(MoveSheet sheet) {
@@ -143,67 +156,73 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     // can be scrolled to; only the first read and a failed one have none.
     final sheet = state.hasError ? null : state.value;
     final picking = sheet != null && sheet.button != null;
-    return Scaffold(
-      backgroundColor: c.paper2,
-      body: Column(
-        children: [
-          AnnotatedRegion<SystemUiOverlayStyle>(
-            value: lightStatusBar,
-            child: Container(
-              height: MediaQuery.paddingOf(context).top,
-              color: c.ink,
-            ),
-          ),
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              // The band scrolls away with the rest, so large text keeps
-              // room for the times.
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  _Band(title: sheet?.title, onBack: _leave),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      HiCoachShape.space20,
-                      HiCoachShape.space16,
-                      HiCoachShape.space20,
-                      HiCoachShape.space32,
-                    ),
-                    child: sheet == null
-                        ? StudentNotLoaded(
-                            state: state,
-                            failed: refusalMessage(state.error ?? ''),
-                            onRetry: () =>
-                                ref.invalidate(moveSheetProvider(_key)),
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: HiCoachShape.space20,
-                            children: _steps(context, sheet),
-                          ),
-                  ),
-                ],
+    return PopScope(
+      canPop: !_hasStepBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        backgroundColor: c.paper2,
+        body: Column(
+          children: [
+            AnnotatedRegion<SystemUiOverlayStyle>(
+              value: lightStatusBar,
+              child: Container(
+                height: MediaQuery.paddingOf(context).top,
+                color: c.ink,
               ),
             ),
-          ),
-          if (sheet != null)
-            MoveFooter(
-              keepLabel: sheet.keepLabel,
-              button:
-                  sheet.button ??
-                  (sheet.coachSlug == null ? null : sheet.messageLabel),
-              sending: _sending,
-              chosen: chosenTimes(sheet.days, _live(sheet)),
-              onKeep: _sending ? null : _leave,
-              onSend: _sending
-                  ? null
-                  : picking
-                  ? (_live(sheet).isEmpty ? null : () => _send(sheet))
-                  : () => context.push(Routes.studentChat(sheet.coachSlug!)),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                // The band scrolls away with the rest, so large text keeps
+                // room for the times.
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    _Band(title: sheet?.title, onBack: _back),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        HiCoachShape.space20,
+                        HiCoachShape.space16,
+                        HiCoachShape.space20,
+                        HiCoachShape.space32,
+                      ),
+                      child: sheet == null
+                          ? StudentNotLoaded(
+                              state: state,
+                              failed: refusalMessage(state.error ?? ''),
+                              onRetry: () =>
+                                  ref.invalidate(moveSheetProvider(_key)),
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: HiCoachShape.space20,
+                              children: _steps(context, sheet),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-        ],
+            if (sheet != null)
+              MoveFooter(
+                keepLabel: sheet.keepLabel,
+                button:
+                    sheet.button ??
+                    (sheet.coachSlug == null ? null : sheet.messageLabel),
+                sending: _sending,
+                chosen: chosenTimes(sheet.days, _live(sheet)),
+                onKeep: _sending ? null : _leave,
+                onSend: _sending
+                    ? null
+                    : picking
+                    ? (_live(sheet).isEmpty ? null : () => _send(sheet))
+                    : () => context.push(Routes.studentChat(sheet.coachSlug!)),
+              ),
+          ],
+        ),
       ),
     );
   }

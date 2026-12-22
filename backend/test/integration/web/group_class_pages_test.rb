@@ -401,8 +401,15 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
 
       post "#{weekly_path}/leave", params: { learner_id: Learner.find_by!(user: users(:lisa)).id, scope: "this_class", week: "2026-12-30" }
       assert_equal 1, third.joined
+      gone = "You don't have a place on Wed 30 Dec, so this page shows the class on Wed 16 Dec."
+      follow_redirect!
+      assert_select ".web-notice", text: gone, count: 0
+      # The link in the email about that week, opened later.
+      get week_path
+      assert_select ".web-notice", text: gone
       get "#{weekly_path}?week=nonsense"
       assert_response :ok
+      assert_select ".web-notice", count: 0
     end
   end
 

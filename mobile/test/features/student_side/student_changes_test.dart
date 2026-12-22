@@ -868,7 +868,17 @@ void main() {
       await _tap(t, find.text('Until a date'));
       expect(find.text('Until when?'), findsOneWidget);
       expect(find.text('Last lesson to move'), findsOneWidget);
+      // Back, on the screen or the phone's own, goes one step at a time.
       await _tap(t, find.text('Sat 2 Jan'));
+      await _tap(t, find.text('9:00 am'));
+      await _tap(t, find.byTooltip('Back'));
+      expect(find.text('Until when?'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text('What do you want to move?'), findsOneWidget);
+      await _tap(t, find.text('Until a date'));
+      await _tap(t, find.text('Sat 2 Jan'));
+      expect(find.text('Chosen'), findsNothing);
       expect(app.requestsTo('GET', '$_lessonPath/move').last.queryParameters, {
         'scope': 'until',
         'until_on': '2027-01-02',

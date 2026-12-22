@@ -1,0 +1,34 @@
+<%# hicoachSend(to, body, sorry, page): how the card and payment pages ask HiCoach something without leaving the page.
+    Gives the answer. An error always says it in HiCoach's words, never the browser's ("Failed to fetch"): the
+    server's sentence, sorry when it gave none, or that HiCoach couldn't be reached. Its unanswered is true when the
+    same request can be sent again: lost on the way (lost is true too), too many at once, or Airwallex couldn't be asked.
+    An answer with reload opens the page again (page, else this address): it was out of date, or the price changed. %>
+<script>
+  window.hicoachSend = function (to, body, sorry, page) {
+    var token = document.querySelector('meta[name="csrf-token"]');
+    function problem(words, unanswered, lost) {
+      var e = new Error(words);
+      e.unanswered = unanswered;
+      e.lost = lost;
+      return e;
+    }
+    function lost() { throw problem("<%= script_text Payments::PageBand::LOST %>", true, true); }
+
+    return fetch(to, { method: "POST", credentials: "same-origin",
+                       headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
+                                  "Content-Type": "application/json", "X-Reopens": "1" },
+                       body: JSON.stringify(body || {}) })
+      .then(function (r) {
+        return r.text().then(function (text) {
+          var j;
+          try { j = JSON.parse(text); } catch (x) { j = null; }
+          if (r.ok && j) return j;
+          if (j && j.reload) {
+            window.location.replace(page || window.location.pathname + window.location.search);
+            return new Promise(function () {});
+          }
+          throw problem((j && j.error) || sorry, r.status >= 500 || r.status === 429, false);
+        }, lost);
+      }, lost);
+  };
+</script>

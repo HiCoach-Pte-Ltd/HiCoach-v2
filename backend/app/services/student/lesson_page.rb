@@ -196,8 +196,26 @@ module Student
     # A hold waiting for the student's bank: approve it in time or the lesson is cancelled (Payments::Approval).
     # nil with nothing to approve.
     def approve_line
-      by = Payments::Approval.new(@lesson, @user, now: @now).approve_by
-      "Your bank wants to approve the payment for this lesson. Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." if by
+      approval = Payments::Approval.new(@lesson, @user, now: @now)
+      return unless approval.bank_waiting?
+
+      by = approval.approve_by
+      "Your bank wants to approve the payment for this lesson. " +
+        (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
+    end
+
+    # A lesson from the old app that is never cancelled for its card (Payments::CardGrace.paid_at_once) and has no
+    # card that can pay: what to do. nil for the other parent.
+    def add_card_line
+      return if other_payer || !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
+      return if @lesson.card_payments.any?(&:held?) || !Payments::CardGrace.paid_at_once?(@lesson)
+
+      declined = Payments::CardGrace.declined_payment(@lesson)
+      return unless declined || Payments::PlaceHold.card_for(@lesson.payer).nil?
+
+      money = Copy.money(Lessons::Payment.new(@lesson, now: @now).card_cents)
+      "#{declined ? 'Your card was declined, so this' : 'This'} lesson isn't paid for yet. It goes ahead. " \
+        "Add #{declined ? 'another' : 'your'} card in Account, Your card, and #{money} is taken when it ends."
     end
 
     # A booking whose hold the bank wants to approve with the person: the line above "Approve the

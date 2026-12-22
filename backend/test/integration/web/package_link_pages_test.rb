@@ -389,6 +389,9 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         assert_includes response.body, "Your bank wants to approve this payment with you. S$955 is taken from your card once it has."
         assert_includes response.body, "Approve with your bank"
         assert_includes response.body, %(data-busy="Opening the payment form")
+        assert_select "noscript", text: "To approve this payment, turn on JavaScript in your browser."
+        assert_select "#pay-start[hidden]", 1
+        assert_select "script", text: /The form is finished, but HiCoach couldn\\'t be reached to check it/
         assert_empty credit
 
         post "#{path}/pay", params: { intent_id: "int_someone_elses" }, as: :json
@@ -408,6 +411,9 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         post "#{path}/pay", params: { intent_id: setup["intent_id"] }, as: :json
         assert_response :ok
         assert_equal({ "done" => true }, response.parsed_body)
+        # "Check again", when that answer never reached the page: bought once, taken once.
+        post "#{path}/pay", params: { intent_id: setup["intent_id"] }, as: :json
+        assert_response :ok
         assert_equal [ [ setup["intent_id"], 95_500 ] ], fake.captured
         get path
         assert_includes response.body, "Your package is bought"

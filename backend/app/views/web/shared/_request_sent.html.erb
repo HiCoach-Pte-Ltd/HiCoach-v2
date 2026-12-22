@@ -7,3 +7,5 @@
   <h2 class="web-sent-title"><%= sent["title"] %></h2>
   <p><%= sent["line"] %></p>
 </section>
+<%# Back on the booking page the form starts clean, so this booking isn't sent again with the next one. %>
+<script>sessionStorage.setItem("booking-sent", "1");</script>
