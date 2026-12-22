@@ -267,16 +267,21 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                 // The outcome is shown above the button before it is tapped.
                 OutlinedButton(
                   onPressed: ready && !_sending ? _cancel : null,
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: c.paper,
-                    foregroundColor: c.danger,
-                    disabledForegroundColor: c.grey,
-                    disabledBackgroundColor: c.paper2,
-                    side: BorderSide(
-                      color: ready && !_sending ? c.danger : c.line,
-                      width: 1.5,
-                    ),
-                  ),
+                  style:
+                      OutlinedButton.styleFrom(
+                        backgroundColor: c.paper,
+                        foregroundColor: c.danger,
+                        disabledForegroundColor: c.grey,
+                        disabledBackgroundColor: c.paper2,
+                      ).copyWith(
+                        side: hcButtonSide(
+                          c,
+                          rest: BorderSide(
+                            color: ready && !_sending ? c.danger : c.line,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
                   child: Text(
                     _withdraw
                         ? 'Cancel lesson link'

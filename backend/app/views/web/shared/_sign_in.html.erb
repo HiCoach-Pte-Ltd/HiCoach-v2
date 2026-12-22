@@ -125,7 +125,7 @@
                             redirectURI: "<%= j apple_return_url %>", usePopup: true });
         AppleID.auth.signIn().then(function (data) {
           var n = data.user && data.user.name;
-          send("/auth/apple", { id_token: data.authorization.id_token,
+          send("/auth/apple", { id_token: data.authorization.id_token, code: data.authorization.code,
                                 name: n ? [n.firstName, n.lastName].filter(Boolean).join(" ") : null });
         }).catch(function () {});
       });

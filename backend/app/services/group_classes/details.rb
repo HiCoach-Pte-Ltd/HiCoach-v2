@@ -16,6 +16,8 @@ module GroupClasses
   #                   what the reason does to the coach's penalty points, or is null. details are
   #                   the whys the coach can add, each {detail, label}; weather has none. reasons
   #                   is empty when nobody is in the classes: no reason is asked for
+  #   edit_choices    which classes a new title or description can be for (EditWords), each {scope, label}: one for a
+  #                   one-off class; empty once it is over or cancelled
   #   cancel_line     under the choices: who is told and that nobody is charged
   #   late_cancels    each student who cancelled late and pays for their place (LateCancel.about), with
   #                   the coach's choice about them while there is one
@@ -92,6 +94,7 @@ module GroupClasses
         students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now).merge(way_line: WAY_LINES.fetch(_1.way)) },
         waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, now),
+        edit_choices: EditWords.scopes(group_class, now: now).map { { scope: _1, label: scope_label(group_class, _1) } },
         cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
         late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
@@ -118,8 +121,14 @@ module GroupClasses
       return [] unless group_class.to_come?(now)
       return [ cancel_choice(group_class, "this_class", "Cancel this class", now) ] unless group_class.weekly?
 
-      [ cancel_choice(group_class, "this_class", "Just this class (#{Copy.day(group_class.starts_at)})", now),
-        cancel_choice(group_class, "all_later", "This and all future classes", now) ]
+      %w[this_class all_later].map { cancel_choice(group_class, _1, scope_label(group_class, _1), now) }
+    end
+
+    # Which classes a change is for.
+    def self.scope_label(group_class, scope)
+      return "This and all future classes" if scope == "all_later"
+
+      group_class.weekly? ? "Just this class (#{Copy.day(group_class.starts_at)})" : "This class"
     end
 
     def self.cancel_choice(group_class, scope, label, now)

@@ -48,6 +48,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_showFocused);
     // Each sign-in tells the server about this phone, for push, opens a
     // notice that is waiting for it, and brings Apple Calendar up to date
     // when it is on here. Signing out takes the HiCoach calendar off the
@@ -95,6 +96,23 @@ class _AppFrameState extends ConsumerState<AppFrame>
     }
   }
 
+  /// What Tab reaches is scrolled into view. Flutter does it only one way,
+  /// down for Tab and up for Shift and Tab, so from the last thing on a long
+  /// screen Tab went on to things above the top edge, out of sight.
+  void _showFocused() {
+    final manager = FocusManager.instance;
+    if (manager.highlightMode != FocusHighlightMode.traditional) return;
+    final focused = manager.primaryFocus;
+    final at = focused?.context;
+    if (at == null || focused is FocusScopeNode) return;
+    for (final edge in const [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      Scrollable.ensureVisible(at, alignmentPolicy: edge);
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -124,6 +142,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeListener(_showFocused);
     _router?.routerDelegate.removeListener(_changed);
     super.dispose();
   }
@@ -156,6 +175,15 @@ class _AppFrameState extends ConsumerState<AppFrame>
         ),
       );
     }
+    // Tab goes on from the last thing on a screen to the menu beside it. The
+    // app keeps Tab inside its screens, so the menu was out of the keyboard's
+    // reach.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final screens = router.routerDelegate.navigatorKey.currentContext;
+      if (screens == null) return;
+      FocusScope.of(screens, createDependency: false).traversalEdgeBehavior =
+          TraversalEdgeBehavior.parentScope;
+    });
     return HcLayout(
       wide: true,
       child: RequestsAlarm(

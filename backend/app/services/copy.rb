@@ -111,6 +111,7 @@ module Copy
     "class_hide_student" => "Pick from your own students.",
     "class_hide_place" => "Someone you picked has a place in this class, or their family does, so it can't be hidden from them.",
     "class_started" => "This class has started or been cancelled, so it can't be changed now.",
+    "class_over" => "This class is over or was cancelled, so it can't be changed now.",
     "class_no_place" => "You don't have a place in this class.",
     "class_scope" => "Choose just this class, or every week.",
     # invalid_reason, for a group class the coach cancels

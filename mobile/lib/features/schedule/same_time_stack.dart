@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'schedule_controller.dart' show joinNames;
 import 'schedule_models.dart';
@@ -281,26 +282,29 @@ class _NameChip extends StatelessWidget {
       label: 'Show $fullName',
       excludeSemantics: true,
       onTap: onTap,
-      child: Material(
-        color: selected ? c.emerald50 : c.paper,
-        shape: StadiumBorder(
-          side: BorderSide(color: selected ? c.emerald700 : c.line),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: HiCoachShape.space16,
-              ),
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  name,
-                  style: HiCoachText.label.copyWith(
-                    color: selected ? c.emerald800 : c.ink,
+      child: HcFocusRing(
+        radius: BorderRadius.circular(HiCoachShape.radiusPill),
+        child: Material(
+          color: selected ? c.emerald50 : c.paper,
+          shape: StadiumBorder(
+            side: BorderSide(color: selected ? c.emerald700 : c.line),
+          ),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.space16,
+                ),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    name,
+                    style: HiCoachText.label.copyWith(
+                      color: selected ? c.emerald800 : c.ink,
+                    ),
                   ),
                 ),
               ),

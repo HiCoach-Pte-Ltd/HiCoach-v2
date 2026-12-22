@@ -2123,6 +2123,20 @@ void main() {
       expect(find.text(line), findsNothing);
     });
 
+    testPhone('how fast the coach replies, under the tags; nothing until the '
+        'server can say', (t) async {
+      await _book(t, _app());
+      expect(
+        t.getTopLeft(find.text('Usually replies within 1 hour')).dy,
+        greaterThan(t.getTopLeft(find.text('Balls Provided')).dy),
+      );
+      final none = BookingScreen.fromJson(coach({'reply_line': null}));
+      expect(none.replyLine, isNull);
+      final older = _screen();
+      (older['coach'] as Map).remove('reply_line');
+      expect(BookingScreen.fromJson(older).replyLine, isNull);
+    });
+
     testPhone('a screen reader hears the badge with its line, as a 44px '
         'button', (t) async {
       final semantics = t.ensureSemantics();
