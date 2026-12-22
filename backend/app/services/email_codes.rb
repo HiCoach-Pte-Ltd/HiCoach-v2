@@ -47,9 +47,11 @@ module EmailCodes
   end
 
   # True when this is the live code for the address and purpose. A code that is redeemed is gone;
-  # a wrong try counts against it. Inside a caller's transaction, a rollback undoes both.
+  # a wrong try counts against it. Spaces copied with the code don't count. Inside a caller's
+  # transaction, a rollback undoes both.
   def self.redeem(email, code, purpose:, now: Time.current)
     email = normal(email)
+    code = code.gsub(/[[:space:]]/, "")
     EmailCode.transaction do
       row = EmailCode.lock.find_by(purpose: purpose, email: email)
       next false unless row && row.expires_at > now && row.wrong_tries < WRONG_TRIES

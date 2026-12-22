@@ -103,6 +103,17 @@ module Coach
                    average[:rows].map { _1.values_at(:label, :values) }
     end
 
+    test "what a coach earned in the old app isn't known: the page says so and leaves those months out of the average" do
+      V1Import.create!(v1_table: "coaches", v1_id: SecureRandom.uuid, v2_table: "coach_profiles", v2_id: coach.id, created_at: t("2026-10-10 01:00"))
+      lesson("2026-10-06 17:00", paid_in_old_app: true)
+      taught("2026-11-24 17:00")
+      lesson("2026-12-20 17:00", status: "confirmed")
+      assert_equal [ [ "Earned", [ "S$76" ] ], [ "Hours taught", [ "1" ] ], [ "Lessons", [ "1" ] ] ], money[:average][:rows].map { _1.values_at(:label, :values) }
+      assert_equal "S$76.12 more expected", money[:headline][:more_line]
+      assert_equal "S$76.12 more expected this month. What you earned in the old app isn't counted here.", money("3m")[:headline][:more_line]
+      assert_equal "What you earned in the old app isn't counted here.", money("2026-10")[:headline][:more_line]
+    end
+
     test "what was lost, by reason, with the lessons behind it" do
       taught("2026-11-10 17:00")
       cancelled("2026-12-01 17:00", "weather")

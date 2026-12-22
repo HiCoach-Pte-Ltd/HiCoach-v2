@@ -100,7 +100,7 @@ module Identity
         # Asked again under the lock: another request may have linked something since the note was read.
         next :ended unless user && waiting?(user, pending.provider, pending.uid)
         # Not raised from in here: a wrong try has to stay counted (EmailCodes).
-        next :wrong unless EmailCodes.redeem(user.email, code.strip, purpose: pending.purpose)
+        next :wrong unless EmailCodes.redeem(user.email, code, purpose: pending.purpose)
 
         # Not `update!`: a moved account that breaks some newer rule can still sign in.
         user.update_columns(pending.uid_column => pending.uid, updated_at: Time.current)

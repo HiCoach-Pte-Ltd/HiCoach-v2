@@ -427,6 +427,121 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  # Sarah cancels a lesson 6 hours before it, minutes after it was booked or moved there, so the holds check hasn't run.
+  def late_cancellation_never_held
+    lesson(starts_at: t("2026-12-14 18:00")).tap do |late|
+      travel_to(t("2026-12-14 12:00")) { Lessons::CancelByStudent.new(sarah, late, scope: "this_lesson", now: Time.current).call }
+    end
+  end
+
+  test "a late cancellation made before the lesson ever had a hold is charged on the saved card, once" do
+    travel_to(booked_at) { give_card(sarah) }
+    with_payments do |fake|
+      late = late_cancellation_never_held
+      line = -> { travel_to(t("2026-12-14 12:02")) { Student::PaymentLine.new(late.reload, sarah).then { [ _1.call, _1.short ] } } }
+      assert_equal [ "Not charged yet", "Cancelled, not charged yet" ], line.call
+      coach_sees = travel_to(t("2026-12-14 12:02")) { Coach::LessonDetails.new(daniel, late, now: Time.current).call[:payment] }
+      assert_equal [ "S$80 on Sarah's card", "It's charged within a few minutes." ], coach_sees.values_at(:line, :note)
+      3.times { |n| [ CardHoldsJob, CardChargesJob ].each { |job| travel_to(t("2026-12-14 12:05") + (n * 5).minutes) { job.perform_now } } }
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_empty fake.held
+      assert_equal [ 7612 ], CoachEarning.where(lesson: late, source: "cancellation_charge").pluck(:amount_cents)
+      assert_equal "S$80 charged to your card", line.call.first
+    end
+  end
+
+  test "and it is recorded as unpaid when the card says no" do
+    travel_to(booked_at) { give_card(sarah) }
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      late = late_cancellation_never_held
+      2.times { |n| run_at("2026-12-14 12:0#{5 + n}") }
+      assert_equal [ 8000 ], UnpaidCharge.where(lesson: late).pluck(:amount_cents)
+      assert_equal %w[failed], late.card_payments.pluck(:status)
+    end
+  end
+
+  test "a card replaced since the cancellation is charged; one first saved after it isn't" do
+    travel_to(booked_at) { give_card(sarah, status: "replaced") }
+    marcus = users(:marcus)
+    with_payments do
+      late = late_cancellation_never_held
+      never_had_one = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 20:00"), ends_at: t("2026-12-14 21:00"))
+      travel_to(t("2026-12-14 12:00")) { Lessons::CancelByStudent.new(marcus, never_had_one, scope: "this_lesson", now: Time.current).call }
+      travel_to(t("2026-12-14 12:03")) { [ sarah, marcus ].each { give_card(_1) } }
+      run_at("2026-12-14 12:05")
+      assert_equal %w[charged], late.card_payments.pluck(:status)
+      assert_empty never_had_one.card_payments
+      assert_not UnpaidCharge.exists?(lesson: never_had_one)
+    end
+  end
+
+  test "money Airwallex took before its answer was lost is recorded, and credit that came since is left alone" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      hold = Payments::PlaceHold.new(ended, now: booked_at).call
+      fake.lose_answer = true
+      run_at("2026-12-15 11:00")
+      assert_equal %w[confirmed held], [ ended.reload.status, hold.reload.status ]
+
+      fake.lose_answer = false
+      batch = give_credit(sarah, 120)
+      2.times { |n| [ CardHoldsJob, CardChargesJob ].each { |job| travel_to(t("2026-12-15 11:05") + (n * 5).minutes) { job.perform_now } } }
+      assert_equal [ "completed", 0 ], [ ended.reload.status, ended.reserved_credit_minutes ]
+      assert_equal [ "charged", 8000 ], [ hold.reload.status, hold.charged_cents ]
+      assert_equal [ [ hold.intent_id, 8000 ] ], fake.captured
+      assert_equal [ 7612 ], CoachEarning.where(lesson: ended).pluck(:amount_cents)
+      assert_equal 0, batch.reload.taken_minutes
+    end
+  end
+
+  test "a try that never reached Airwallex leaves the lesson to credit that came since" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      hold = Payments::PlaceHold.new(ended, now: booked_at).call
+      fake.stub(:capture, ->(*) { raise Payments::Unavailable, "timeout" }) { run_at("2026-12-15 11:00") }
+      give_credit(sarah, 30)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", 30 ], [ ended.reload.status, ended.reserved_credit_minutes ]
+      assert_equal [ [ hold.intent_id, 4000 ] ], fake.captured
+      assert_equal 4000, hold.reload.charged_cents
+    end
+  end
+
+  # The place changed once the lesson had started, or in its last minutes before: the holds check only replaces a hold
+  # before the start.
+  test "a lesson that came to cost more than its hold after it started is charged in full from a new hold" do
+    give_card(sarah)
+    dearer = lesson
+    with_payments do |fake|
+      Payments::PlaceHold.new(dearer, now: booked_at).call
+      dearer.update!(surcharge_cents: 3000)
+      travel_to(t("2026-12-15 10:10")) { CardHoldsJob.perform_now }
+      2.times { |n| run_at("2026-12-15 11:0#{n * 5}") }
+      assert_equal [ 11_000 ], fake.captured.map(&:last)
+      assert_equal 1, fake.released.size
+      assert_empty fake.held
+      # S$110 less 3.6% (S$3.96) and S$1.
+      assert_equal [ 10_504 ], CoachEarning.where(lesson: dearer).pluck(:amount_cents)
+    end
+  end
+
+  test "and all of it is recorded as unpaid when the card says no to the new hold" do
+    give_card(sarah)
+    dearer = lesson
+    with_payments do |fake|
+      Payments::PlaceHold.new(dearer, now: booked_at).call
+      dearer.update!(surcharge_cents: 3000)
+      fake.decline_with = "issuer_declined"
+      run_at("2026-12-15 11:00")
+      assert_equal "completed", dearer.reload.status
+      assert_empty fake.captured
+      assert_equal [ 11_000 ], UnpaidCharge.where(lesson: dearer).pluck(:amount_cents)
+    end
+  end
+
   test "runs every 5 minutes in development and production" do
     config = YAML.load_file(Rails.root.join("config/recurring.yml"))
     %w[development production].each do |env|

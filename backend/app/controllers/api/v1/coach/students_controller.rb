@@ -3,7 +3,8 @@ module Api
     module Coach
       # Finding a student for a lesson link, the Students tab and one student's page.
       class StudentsController < CoachController
-        # GET /api/v1/coach/students?query=lisa, or ?payer_id= for one person's students
+        # POST /api/v1/coach/students/search {query}. GET /api/v1/coach/students is every student, or with
+        # ?payer_id= one person's; older apps send ?query=lisa there.
         def index
           render json: ::Coach::StudentSearch.new(coach_profile, query: params[:query], payer_id: params[:payer_id]).call
         end

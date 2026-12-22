@@ -7,7 +7,8 @@ module LessonLinks
   #                           taken) and shows the coach's booking page
   #   no_answer_from_student  the lesson ended before anyone confirmed it
   #   link_declined           the student declined it (Decline); the link page then says so
-  # Nothing is charged and no penalty point is given: nothing was agreed. Tells no one; callers do.
+  # Nothing is charged and no penalty point is given: nothing was agreed. Tells no one, except a chat that shows
+  # the lesson as a card and is open (Chat::Live); callers do.
   # Call it inside CoachLock.with.
   module Close
     KINDS = %w[link_withdrawn another_booking_accepted no_answer_from_student link_declined].freeze
@@ -24,6 +25,7 @@ module LessonLinks
       series&.update!(status: "cancelled")
       link = series ? series.lesson_link : lesson.lesson_link
       link&.update!(closed_reason: "taken") if kind == "another_booking_accepted"
+      Chat::Live.card(link) if link
       lessons
     end
 

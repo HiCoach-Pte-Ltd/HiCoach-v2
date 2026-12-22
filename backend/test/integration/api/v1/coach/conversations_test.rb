@@ -216,6 +216,13 @@ class CoachConversationsApiTest < ActionDispatch::IntegrationTest
     assert_nil get_at("/api/v1/coach/conversations/people", query: "priya").dig("people", 0, "conversation_id")
   end
 
+  test "a name typed to find someone goes in the body; an app that still puts it in the address gets the same" do
+    typed = post_at("/api/v1/coach/conversations/people", query: "PRIYA")
+    assert_response :ok
+    assert_equal [ "Priya Lim" ], typed["people"].map { _1["name"] }
+    assert_equal typed, get_at("/api/v1/coach/conversations/people", query: "PRIYA")
+  end
+
   test "someone whose account is closed or switched off can't be picked, and their chat stays in Messages" do
     say(chat_with(:lisa), "student", "2026-12-11 12:00", "Hello")
     find = -> { get_at("/api/v1/coach/conversations/people")["people"].map { _1["name"] } }

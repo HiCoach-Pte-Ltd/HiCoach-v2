@@ -11,7 +11,9 @@ module Lessons
   # from the tiers the lesson was booked with, and whoever pays is told when it changes
   # (distance_charge_changed, once for all the lessons changed). Google must measure the new trip:
   # while it can't, the place isn't changed (distance_unmeasured). A place that is cleared, or only
-  # typed while place search is down, has no charge.
+  # typed while place search is down, has no charge. The card always pays the charge, so a lesson that credit pays for
+  # can't move to a place that has one while whoever pays has no saved card (distance_needs_card): nobody would be
+  # asked for it, and the coach would be shown money that never comes.
   class EditDetails
     FIELDS = { title: [ :title, LessonLinks::Form::TITLE_MAX ], note_for_student: [ :coach_note_for_student, LessonLinks::Form::TEXT_MAX ],
                private_note: [ :coach_private_note, LessonLinks::Form::TEXT_MAX ],
@@ -43,6 +45,7 @@ module Lessons
         charges = lessons.map { surcharge_changes(_1, changes) }
         series_charge = surcharge_changes(series, changes) if scope == "all_later"
         repriced = lessons.zip(charges).select { |lesson, charge| charge.key?(:surcharge_cents) && charge[:surcharge_cents] != lesson.surcharge_cents }
+        check_card!(repriced)
         tell_payer(repriced) if repriced.any?
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
         series.update!(changes.slice(*SERIES_FIELDS).merge(series_charge)) if scope == "all_later"
@@ -96,6 +99,18 @@ module Lessons
       @quotes[record.surcharge_tiers].columns
     rescue Trips::Unavailable
       refuse("distance_unmeasured")
+    end
+
+    # A week of a weekly lesson the coach booked as confirmed is left: it goes to the payer as a link that asks for a
+    # card (Series::WeekAsLink). So is a lesson whose card part is due already: the holds check follows it.
+    def check_card!(repriced)
+      return unless Payments.on?
+
+      lesson, charge = repriced.find do |lesson, charge|
+        lesson.status == "confirmed" && charge[:surcharge_cents].positive? && Payments::PlaceHold.card_for(lesson.payer).nil? &&
+          Payment.new(lesson, now: @now).card_cents.zero? && !Series::WeekAsLink.for?(lesson)
+      end
+      raise Requests::Refused.new("distance_needs_card", Copy.distance_needs_card(lesson, charge[:surcharge_cents])) if lesson
     end
 
     # repriced: [[lesson, its new charge]], the first being the earliest. Called before they are saved.
