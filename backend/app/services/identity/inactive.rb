@@ -45,10 +45,13 @@ module Identity
     end
 
     def self.tell(user, now)
+      return false if user.email.blank? || Emails.sample?(user)
       return false unless CloseAccount.new(user, now: now).clear?
 
+      # Sent here, not queued: the 30 days only start once the email has left. One that can't be sent is
+      # reported and tried again the next day.
+      InactiveMailer.closing(user, closes_at: now + NOTICE).deliver_now
       user.update_columns(inactive_told_at: now)
-      InactiveMailer.closing(user).deliver_later
       true
     end
 

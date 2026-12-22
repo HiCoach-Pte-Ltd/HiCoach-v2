@@ -102,6 +102,25 @@ module Identity
       assert_nil sarah.reload.closed_at
     end
 
+    test "an email that can't be sent starts nothing: she is tried again the next day" do
+      failing = ->(*, **) { raise Net::SMTPServerBusy, "try later" }
+      InactiveMailer.stub(:closing, failing) do
+        assert_equal 1, capture_error_reports(Net::SMTPServerBusy) { assert_equal 0, run_at(now)[:emailed] }.size
+      end
+      assert_nil sarah.reload.inactive_told_at
+      assert_emails(1) { assert_equal 1, run_at(now + 1.day)[:emailed] }
+      assert_equal 0, run_at(closing_day)[:closed]
+      assert_equal 1, run_at(closing_day + 1.day)[:closed]
+    end
+
+    test "a login with no email address, and the test site's made-up people, can't be told, so they are never closed" do
+      sarah.update_columns(email: "")
+      assert_no_emails { assert_equal 0, run_at(now)[:emailed] }
+      sarah.update_columns(email: "sarah.koh@example.sg")
+      Emails.stub(:sample?, true) { assert_no_emails { assert_equal 0, run_at(now)[:emailed] } }
+      assert_nil sarah.reload.inactive_told_at
+    end
+
     test "one account that fails is reported, and the next is still emailed" do
       other = User.create!(name: "Tom Lee", email: "tom.lee@example.sg", roles: %w[student])
       other.update_columns(last_seen_at: t("2023-12-01 10:00"))
