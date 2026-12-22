@@ -108,6 +108,13 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a tapped length shows as picked while its page opens" do
+    get "/daniel-reyes"
+    assert_response :success
+    assert_select ".web-lengths ~ .web-book-price"
+    assert_includes response.body, 'lengths.setAttribute("aria-busy", "true")'
+  end
+
   test "with no free start for the length, the page says so and offers another length" do
     CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2026, 12, 12), ends_on: Date.new(2027, 1, 9), set_at: t("2026-12-12 08:00"))
     at_sample_time { get "#{PAGE}?length=120" }
@@ -132,6 +139,27 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes body, %(<p class="web-book-part">Evening</p>)
     # Saturday's 4:00 pm is before 5 pm.
     assert_operator body.index(%(<p class="web-book-part">Afternoon</p>)), :<, body.index("4:00 pm")
+  end
+
+  # Joshua, 23 Dec 2026: tap a day, then see that day's times.
+  test "the next 4 weeks are days to tap, each opening its own times; a day with none can't be tapped" do
+    at_sample_time { get PAGE }
+    row = css_select("[data-day-row] button")
+    assert_equal 29, row.size, "Sat 12 Dec to Sat 9 Jan"
+    assert_equal [ "Sat 12 Dec", "Sat", "12" ], [ row.first["aria-label"], *row.first.css("span").map(&:text) ]
+    free, none = row.partition { _1["disabled"].nil? }
+    assert_equal css_select("fieldset[data-book-day][id]").map { _1["id"] }, free.map { _1["data-day"] }
+    assert_includes none.map { _1["aria-label"] }, "Fri 25 Dec, no times"
+  end
+
+  test "the part that stays on screen has the times picked, who they are for, the money line and the button" do
+    at_sample_time { sign_in_as_lisa; get PAGE }
+    assert_select ".web-book-ask" do
+      assert_select "[data-book-picked][hidden] .web-label", "Picked"
+      assert_select "[data-book-money-line]"
+      assert_select "button[type=submit]", "Ask Daniel"
+    end
+    assert_equal [ "me", "Chloe", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
   end
 
   test "the classes anyone can join are above the free times, three of them and the rest behind a line" do
@@ -171,7 +199,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "How many students?", "Daniel has no rates for classes"
     assert_includes response.body, "Who is it for?"
     assert_includes response.body, %(name="learner_id" value="#{learners(:chloe).id}")
-    assert_includes response.body, %(name="learner_id" value="new" > <span>A new child</span>)
+    assert_equal "A new child", css_select("input[name=learner_id][value=new]:not([checked]) + span").sole.text
     assert_includes response.body, %(name="child_name")
     assert_includes response.body, %(<select name="child_birth_year">)
     assert_includes response.body, %(<option value="2009">2009</option>)

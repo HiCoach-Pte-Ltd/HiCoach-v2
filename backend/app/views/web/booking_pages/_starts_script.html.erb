@@ -41,8 +41,15 @@
       picked.hidden = ticked.length === 0;
     }
 
+    // "Picked for Chloe": the button may be pressed without seeing "Who is it for?" further down.
+    function who() {
+      form.querySelector("[data-book-for]").textContent = " for " + form.querySelector("[data-for]:checked").getAttribute("data-for");
+    }
+    who();
+
     form.addEventListener("change", function (event) {
       var changed = event.target;
+      if (changed.hasAttribute("data-for")) who();
       if (!changed.hasAttribute("data-from")) return;
       boxes.forEach(function (box) { if (box.value === changed.value) box.checked = changed.checked; });
       update();

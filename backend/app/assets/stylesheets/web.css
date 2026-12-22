@@ -761,6 +761,31 @@ button.web-head-back { background: none; border: 0; }
 .web-time-words { display: flex; flex-direction: column; min-width: 0; text-wrap: balance; }
 .web-times-noted .web-time { justify-content: flex-start; text-align: left; padding: var(--space-3) var(--space-4); }
 .web-time-note { color: var(--grey); font: 500 12px/16px var(--font-body); }
+/* The booking page's days to tap (the app's DayStrip): the picked one Emerald, a day with no free time dashed.
+   On a phone one row to swipe, edge to edge, so the times stay right under it; the day cut off at the edge
+   shows there are more. From 720px the weeks of seven, with nothing to swipe. */
+.web-day-row {
+  position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: 54px; gap: var(--space-1);
+  margin: -4px calc(-1 * var(--gutter)); padding: 4px var(--gutter); overflow-x: auto; scroll-padding-inline: var(--gutter); scrollbar-width: none;
+}
+@media (min-width: 720px) {
+  .web-day-row { grid-auto-flow: row; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; }
+}
+.web-day-row[hidden], .web-book-day[hidden] { display: none; }
+:not(.web-sheet) > .web-day-row + [data-day-times] { margin-top: var(--space-5); }
+.web-day-pick {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 0;
+  background: var(--paper); border: 1px solid var(--grey); border-radius: var(--radius-md); color: var(--ink); cursor: pointer;
+}
+.web-day-pick-name { color: var(--grey); font: 500 12px/16px var(--font-body); }
+.web-day-pick-number { font: 600 16px/20px var(--font-body); font-variant-numeric: tabular-nums; }
+.web-day-pick:hover { background: var(--paper-2); }
+.web-day-pick:active { background: var(--emerald-50); }
+.web-day-pick:focus-visible { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+.web-day-pick[aria-pressed="true"] { background: var(--emerald-500); border-color: var(--emerald-500); }
+.web-day-pick[aria-pressed="true"] .web-day-pick-name { color: var(--ink); }
+.web-day-pick:disabled { background: none; border: 1px dashed var(--grey-2); cursor: default; }
+.web-day-pick:disabled .web-day-pick-number { color: var(--grey); }
 .web-more-days > summary {
   display: flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 48px; list-style: none;
   border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper); color: var(--emerald-700); font: 600 14px/20px var(--font-body);
@@ -984,6 +1009,8 @@ button.web-head-back { background: none; border: 0; }
 .web-lengths { margin-top: 0; }
 .web-lengths .web-switch-item { min-width: 0; padding: var(--space-1); text-align: center; }
 .web-lengths .web-switch-item[aria-current] { color: var(--ink); }
+/* A length was tapped and its page is opening: the old length's price and times can't be picked. */
+.web-lengths[aria-busy] ~ .web-book-price, .web-field:has(> .web-lengths[aria-busy]) ~ * { opacity: 0.5; pointer-events: none; }
 
 .web-book-form { gap: var(--space-5); }
 /* A day: its name, then its starts under Morning, Afternoon and Evening. */
@@ -1040,11 +1067,22 @@ button.web-head-back { background: none; border: 0; }
   .web-toggle input::before { transition: left 0.15s ease; }
 }
 
-.web-book-picked { gap: var(--space-1); }
-.web-book-picked[hidden] { display: none; }
-.web-book-picked ul { margin: 0; padding-left: var(--space-5); font: 600 16px/24px var(--font-display); }
+.web-book-picked ul { max-height: 72px; margin: 0; padding: 0; overflow-y: auto; list-style: none; font: 600 16px/24px var(--font-display); }
 .web-book-ask { display: flex; flex-direction: column; gap: var(--space-3); }
 .web-book-ask .web-button { margin-top: 0; }
+/* With a start picked, a bar at the foot of the screen, above the tabs on a phone; on a short screen (a phone
+   turned sideways, or zoomed in) it stays in its place at the end of the form, as the chat's box does. More
+   than three starts scroll inside it. What the keyboard moves to is scrolled clear of it. */
+.web-book-ask:has(> .web-book-picked:not([hidden])) {
+  gap: var(--space-2); margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
+}
+@media (min-height: 520px) {
+  .web-book-ask:has(> .web-book-picked:not([hidden])) { position: sticky; z-index: 5; bottom: calc(69px + env(safe-area-inset-bottom)); }
+  html:has(.web-book-picked:not([hidden])) { scroll-padding-bottom: calc(69px + 240px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 720px) and (min-height: 520px) {
+  .web-book-ask:has(> .web-book-picked:not([hidden])) { bottom: 0; }
+}
 .web-book-none { margin-top: 0; gap: var(--space-3); }
 .web-book-none .web-empty-text { font-size: 16px; line-height: 24px; }
 .web-book-none .web-button { margin-top: 0; background: var(--paper); }

@@ -11,3 +11,23 @@
     <p class="web-book-price"><%= line %></p>
   <% end %>
 </div>
+<%# The tapped length is picked at once, and the old length's price and times fade, until its page opens. %>
+<script>
+  (function () {
+    var lengths = document.querySelector(".web-lengths");
+    var current = lengths.querySelector("[aria-current]");
+    function pick(link, opening) {
+      lengths.querySelectorAll("[aria-current]").forEach(function (item) { item.removeAttribute("aria-current"); });
+      if (link) link.setAttribute("aria-current", "true");
+      if (opening) lengths.setAttribute("aria-busy", "true"); else lengths.removeAttribute("aria-busy");
+    }
+    lengths.addEventListener("click", function (event) {
+      var link = event.target.closest("a");
+      // Opened in a new tab, or the length already shown: this page stays as it is.
+      if (!link || link === current || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      pick(link, true);
+    });
+    // Back to this page as the browser kept it: its own length again.
+    window.addEventListener("pageshow", function (event) { if (event.persisted) pick(current, false); });
+  })();
+</script>

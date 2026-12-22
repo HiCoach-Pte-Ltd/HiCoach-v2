@@ -699,6 +699,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S62. "Distance surcharges" in a coach's settings.** The sheet said the charge is "once for each trip" and, below,
   "once for each lesson". It now says "once for each lesson, however long it is", which is the rule you decided. It also
   says the charge counts when the student picks the place, not only the coach. No price changes.
+- **S63. Booking on hicoach.app: pick a day, and ask without scrolling** (23 Dec 2026). You asked for both. The choices
+  made for you: on a phone the days are one row to swipe; the page opens on the first day with a free time; a day with
+  none is dashed; and the bar that stays at the bottom says who the lesson is for ("Picked for Chloe"), so nobody asks
+  for the wrong person. "Ask Daniel" in that bar sends the request at once, with the place left to agree with Daniel
+  unless one was picked. The pages for moving a lesson and for a skipped week still list the days.
 
 ## Design findings waiting for your pick
 
