@@ -33,6 +33,8 @@ module Web
       @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length],
                                                                   wanted: read_times(params[:wanted]).compact)
       open_to_search(@coach.slug) if ::Explore::Listed.shown?(@coach, Time.current)
+      # The way to change a declined card is by its message, and the picks are there again after it.
+      flash.keep(:book_kept) if flash[:book_card_declined]
       # Coming back from the custom time isn't a new view.
       count_view unless @custom
     end
@@ -152,6 +154,7 @@ module Web
       return ask_for_card(book) if e.code == "card_needed"
 
       flash[:book_error] = e.message
+      flash[:book_card_declined] = true if e.code == "card_declined"
       flash[:book_kept] = keep_picks
       # A custom time that can't be had: back to picking it.
       return redirect_to(custom_page.time_path) if custom_param && CUSTOM_TIME_REFUSED.include?(e.code)

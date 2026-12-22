@@ -156,7 +156,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_matches_example "student_history.json", body
     december = body["months"].first
     assert_equal "December", december["name"]
-    assert_equal({ "id" => today.id, "when" => "Sat 12 Dec, 11:00 am", "title" => "Chloe's backhand with Daniel", "who" => "Chloe",
+    assert_equal({ "id" => today.id, "class_id" => nil, "when" => "Sat 12 Dec, 11:00 am", "title" => "Chloe's backhand with Daniel", "who" => "Chloe",
                    "cost" => "1 h of credit" }, december["lessons"].first)
 
     21.times { |n| create_confirmed(learner: :james_wu, starts_at: t("2025-09-01 10:00") + n.days, ends_at: t("2025-09-01 11:00") + n.days, status: "completed") }
