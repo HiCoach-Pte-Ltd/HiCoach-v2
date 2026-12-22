@@ -19,7 +19,7 @@ module Api
 
       # POST /api/v1/sign_in_codes/finish {confirmation, code}. Answers as a sign-in does.
       def finish
-        render_signed_in Identity::SignInCode.finish(@sign_in, code: text(:code))
+        render_signed_in Identity::SignInCode.finish(@sign_in, code: text(:code)), way: @sign_in.provider
       end
 
       private

@@ -1,0 +1,26 @@
+<%# A person's last sign-ins and new passwords (Admin::SignIns), on a coach's and on a student's page. user: the
+    login the page is about. %>
+<% events = Admin::SignIns.of(user).to_a %>
+<section class="admin-card" id="sign-ins">
+  <h2 class="admin-subtitle" id="sign-ins-title">Sign-ins</h2>
+  <% if events.any? %>
+    <div class="admin-table-scroll">
+      <table class="admin-table" aria-labelledby="sign-ins-title">
+        <thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">With</th><th scope="col">Where</th></tr></thead>
+        <tbody>
+          <% events.each do |event| %>
+            <tr>
+              <td><%= sg_time(event.created_at) %></td>
+              <td><%= Admin::SignIns::KINDS.fetch(event.kind) %></td>
+              <td><%= Admin::SignIns::WAYS.fetch(event.way) %></td>
+              <td><%= Admin::SignIns::PLACES.fetch(event.place) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="admin-hint">The last <%= Admin::SignIns::SHOWN %>. Each is kept for 1 year.</p>
+  <% else %>
+    <p class="admin-muted">No sign-in in the last year, or none since this was first recorded.</p>
+  <% end %>
+</section>

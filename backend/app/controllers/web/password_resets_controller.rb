@@ -26,7 +26,8 @@ module Web
 
     # POST /auth/reset {code, password, return_to}
     def finish
-      sign_in ::Identity::PasswordReset.finish(email: session[:reset_email].to_s, code: text(:code), password: text(:password))
+      user = ::Identity::PasswordReset.finish(email: session[:reset_email].to_s, code: text(:code), password: text(:password), place: "web")
+      sign_in user, way: "password_reset"
       redirect_to return_path, status: :see_other
     rescue ::Identity::PasswordReset::Refused => e
       refuse(e.message)

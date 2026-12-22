@@ -76,8 +76,10 @@ module Api
 
       # The answer to every sign-in: a new token and the user. No token is ever made for an account
       # that can't be used, whichever way in led here.
-      def render_signed_in(user)
+      # way: how, for the security log (SecurityEvent::WAYS).
+      def render_signed_in(user, way:)
         ::Identity::Access.check!(user)
+        SecurityEvent.signed_in(user, way: way, place: "app")
         token, payload = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil)
         user.on_jwt_dispatch(token, payload)
         render json: { token: token, user: user_json(user) }, status: :created
