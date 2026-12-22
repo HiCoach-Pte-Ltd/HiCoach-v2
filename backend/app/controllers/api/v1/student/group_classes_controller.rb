@@ -93,10 +93,13 @@ module Api
           return if @group_class
 
           @group_class = ::GroupClasses::Linked.find(params[:id], current_user, week: params[:week], now: now)
-          return not_found("group_class_not_found") unless @group_class
+          # A notice, or a screen left open, for a class whose place was given up since.
+          return not_found(action_name == "show" && place_gone?(now) ? "class_place_gone" : "group_class_not_found") unless @group_class
 
           not_found("class_gone") if ::GroupClasses::Hiding.hidden_from?(@group_class, current_user, now: now)
         end
+
+        def place_gone?(now) = !::Student::App::ClassScreen.find(current_user, params[:id], now: now, had: true).nil?
 
         # The class hicoach.app's page for this id joins (Web::GroupClassesController#find_class): a weekly class's next
         # class, or another week of it the family has a place in, whose page is its ?week= one.

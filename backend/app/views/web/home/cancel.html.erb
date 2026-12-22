@@ -5,6 +5,9 @@
       title: @cancel.ask_scope? ? @cancel.scope_question : @cancel.question %>
 
 <div class="web-detail">
+  <% if flash[:error] %>
+    <p class="web-error" role="alert"><%= flash[:error] %></p>
+  <% end %>
   <% if @cancel.ask_scope? %>
     <div class="web-sheet web-sheet-choices">
       <% @cancel.scope_choices.each_with_index do |(scope, label), i| %>
@@ -31,11 +34,12 @@
     <% end %>
     <%= form_with url: @cancel.cancel_path, method: :post, class: "web-sheet" do %>
       <%= hidden_field_tag :scope, @cancel.scope, id: nil %>
+      <%= hidden_field_tag :shown_cost, @cancel.shown_cost, id: nil %>
       <label class="web-field">
         <span class="web-label"><%= @cancel.note_label %></span>
-        <textarea name="note" rows="2" maxlength="<%= @cancel.note_max %>"></textarea>
+        <textarea name="note" rows="2" maxlength="<%= @cancel.note_max %>"><%= flash[:note] %></textarea>
       </label>
-      <button type="submit" class="web-button web-button-danger"><%= @cancel.button %></button>
+      <button type="submit" class="web-button web-button-danger" data-busy="Cancelling…"><%= @cancel.button %></button>
     <% end %>
   <% end %>
   <a class="web-keep" href="<%= @cancel.lesson_path %>"><%= @cancel.keep_label %></a>

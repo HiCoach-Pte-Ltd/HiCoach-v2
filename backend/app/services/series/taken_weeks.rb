@@ -83,10 +83,9 @@ module Series
     # Whether anything that takes a week shares a minute with the time. For times inside the weeks
     # covered (and a week either side).
     def taken_at?(starts_at, ends_at)
-      @lessons.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } ||
-        @classes.any? { |from, to| Overlap.overlaps?(from, to, starts_at, ends_at) } ||
+      dates = starts_at.in_time_zone.to_date..ends_at.in_time_zone.to_date
+      dates.any? { |date| @taken_on[date].any? { |from, to| Overlap.overlaps?(from, to, starts_at, ends_at) } } ||
         @holidays.any? { Overlap.overlaps?(_1.starts_on.in_time_zone, (_1.ends_on + 1).in_time_zone, starts_at, ends_at) } ||
-        @busy.any? { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } ||
         (@after && Overlap.overlaps?(@after.starts_at, @after.ends_at, starts_at, ends_at))
     end
 
@@ -108,12 +107,21 @@ module Series
       read_weeks(first_on, last_on)
       range_start = (first_on - 7).in_time_zone
       range_end = (last_on + 15).in_time_zone
-      @lessons = Lesson.where(coach_profile: coach, status: TAKING_STATUSES).where("starts_at < ? AND ends_at > ?", range_end, range_start)
-                       .where.not(id: @moving_lesson_ids).to_a
-      @classes = GroupClass.holding_time.where(coach_profile: coach).where("starts_at < ? AND ends_at > ?", range_end, range_start)
-                           .pluck(:starts_at, :ends_at)
+      lessons = Lesson.where(coach_profile: coach, status: TAKING_STATUSES).where("starts_at < ? AND ends_at > ?", range_end, range_start)
+                      .where.not(id: @moving_lesson_ids).pluck(:starts_at, :ends_at)
+      classes = GroupClass.holding_time.where(coach_profile: coach).where("starts_at < ? AND ends_at > ?", range_end, range_start)
+                          .pluck(:starts_at, :ends_at)
       @holidays = CoachHoliday.where(coach_profile: coach).where("starts_on <= ? AND ends_on >= ?", last_on + 15, first_on - 7).to_a
-      @busy = coach.user.calendar_connections.exists? ? coach.user.calendar_busy_blocks.where("starts_at < ? AND ends_at > ?", range_end, range_start).to_a : []
+      busy = coach.user.calendar_connections.exists? ? coach.user.calendar_busy_blocks.where("starts_at < ? AND ends_at > ?", range_end, range_start) : CalendarBusyBlock.none
+      @taken_on = by_date(lessons + classes + busy.pluck(:starts_at, :ends_at), first_on - 7, last_on + 15)
+    end
+
+    # { date => the times that touch it } for the dates read, so a week is checked against its own day and
+    # not the whole diary.
+    def by_date(times, first_on, last_on)
+      times.each_with_object(Hash.new([].freeze)) do |(from, to), dates|
+        ([ from.in_time_zone.to_date, first_on ].max..[ to.in_time_zone.to_date, last_on ].min).each { |date| dates[date] += [ [ from, to ] ] }
+      end
     end
 
     # For all later: the last date anything in the diary takes, or the series' own lessons reach (so

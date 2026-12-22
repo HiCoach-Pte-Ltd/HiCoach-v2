@@ -23,6 +23,10 @@ module Student
     # On Home, which says that something is owed and leads here (Recommended: Claude's choice, 22 Dec 2026).
     OWED_BUTTON = "See what's owed".freeze
 
+    # Whether the page that sent the person here is a package's, hicoach.app/p/CODE.
+    def self.package?(path) = path.to_s.start_with?("/p/")
+    def self.back_label(path) = package?(path) ? "Back to the package" : "Back to your booking"
+
     # What Pay now, or a new card, did about what was owed. approve: the lesson or class place whose payment the
     # bank wants to approve with the person, on its own page; notice: paid_line; refusal: the code of the sentence
     # when something still isn't paid. All nil when nothing was owed.
@@ -116,7 +120,13 @@ module Student
       end
     end
 
-    def none_line = ("Lessons are paid by card. Add yours once and it is used for every lesson you book." unless @card)
+    # package: they came from a package they are buying.
+    def none_line(package: false)
+      return if @card
+      return "Packages are paid by card. Add yours once and it is used for every package you buy and lesson you book." if package
+
+      "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+    end
     def add_button = @card ? "Use a different card" : "Add a card"
 
     # The amber box's heading, as the drawing has it: "S$80 to pay".

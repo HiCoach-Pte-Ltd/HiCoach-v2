@@ -45,7 +45,8 @@ const _detailLabels = {
 /// reasons the API offers for this lesson and [scope] (`details.cancel`:
 /// Weather only for one lesson, from 2 hours before it starts), what each
 /// would do in the API's own lines, then "Cancel lesson" (destructive) and
-/// "Keep the lesson". The student asked, and the coach not able to make it,
+/// "Keep the lesson" ("Cancel weekly lesson" and "Keep the weekly lesson" for
+/// this and all future lessons). The student asked, and the coach not able to make it,
 /// offer an optional why ("Feeling unwell", "Sick"...), which the student and
 /// HiCoach see. A lesson link the student has not accepted has no reasons: the
 /// sheet asks "Cancel this lesson link?" and takes it back. [scope] is
@@ -87,6 +88,9 @@ class _CancelSheet extends ConsumerStatefulWidget {
 class _CancelSheetState extends ConsumerState<_CancelSheet> {
   /// A lesson link the student has not accepted: no reason to pick.
   late final bool _withdraw = widget.details.cancel?.withdraw ?? false;
+
+  /// This and all future lessons: the weekly lesson itself stops.
+  bool get _weekly => widget.scope == SeriesScope.allLater;
 
   /// The reasons offered, in the API's order. A lesson read before the API
   /// said which (no `cancel`) is offered them all; the API still checks.
@@ -211,7 +215,8 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                       ),
                     ),
                     Text(
-                      '${card.learnerName} · ${SgFormat.day(start)}, '
+                      '${card.learnerName} · ${_weekly ? 'from ' : ''}'
+                      '${SgFormat.day(start)}, '
                       '${SgFormat.time(start)}',
                       style: HiCoachText.bodyText.copyWith(color: c.grey),
                     ),
@@ -274,14 +279,24 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                     ),
                   ),
                   child: Text(
-                    _withdraw ? 'Cancel lesson link' : 'Cancel lesson',
+                    _withdraw
+                        ? 'Cancel lesson link'
+                        : _weekly
+                        ? 'Cancel weekly lesson'
+                        : 'Cancel lesson',
                   ),
                 ),
                 TextButton(
                   onPressed: _sending
                       ? null
                       : () => Navigator.of(context).pop(),
-                  child: Text(_withdraw ? 'Keep the link' : 'Keep the lesson'),
+                  child: Text(
+                    _withdraw
+                        ? 'Keep the link'
+                        : _weekly
+                        ? 'Keep the weekly lesson'
+                        : 'Keep the lesson',
+                  ),
                 ),
               ],
             ),

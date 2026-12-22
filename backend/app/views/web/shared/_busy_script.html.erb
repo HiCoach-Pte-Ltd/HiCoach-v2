@@ -1,0 +1,31 @@
+<%# A form's button that says what it is doing once pressed: <button type="submit" data-busy="Accepting…">. It changes
+    at once and can't be pressed again, nor can the page's other such buttons, until the next page opens. Without
+    JavaScript the form works as before. Coming back to a page the browser kept puts the buttons back. %>
+<script>
+  (function () {
+    var pressed = null, label = "";
+
+    function lock(on) {
+      document.querySelectorAll("button[type=submit][data-busy]").forEach(function (button) { button.disabled = on; });
+    }
+
+    document.addEventListener("submit", function (event) {
+      var button = event.target.querySelector("button[type=submit][data-busy]");
+      if (!button || event.defaultPrevented) return;
+      if (pressed) { event.preventDefault(); return; }
+      pressed = button;
+      label = button.textContent;
+      button.textContent = button.getAttribute("data-busy");
+      button.setAttribute("aria-busy", "true");
+      lock(true);
+    });
+
+    window.addEventListener("pageshow", function (event) {
+      if (!event.persisted || !pressed) return;
+      pressed.textContent = label;
+      pressed.removeAttribute("aria-busy");
+      pressed = null;
+      lock(false);
+    });
+  })();
+</script>

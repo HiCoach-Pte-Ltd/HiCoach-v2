@@ -407,7 +407,7 @@ class _HomeBody extends StatelessWidget {
                 nextLesson: s.nextLesson,
                 nextClass: s.nextClass,
                 now: now,
-                hoursSet: _hoursSet(s),
+                toBook: s.setup.toBook,
               ),
               if (neverEarned) ...[
                 const SizedBox(height: HiCoachShape.space20),
@@ -475,7 +475,7 @@ class _WideHome extends StatelessWidget {
             nextLesson: s.nextLesson,
             nextClass: s.nextClass,
             now: now,
-            hoursSet: _hoursSet(s),
+            toBook: s.setup.toBook,
           ),
           if (s.students != null) ...[
             const SizedBox(height: HiCoachShape.space24),
@@ -507,7 +507,7 @@ class _WideHome extends StatelessWidget {
                     nextLesson: s.nextLesson,
                     nextClass: s.nextClass,
                     now: now,
-                    hoursSet: _hoursSet(s),
+                    toBook: s.setup.toBook,
                   ),
                   if (s.earnedCents == null) ...[
                     const SizedBox(height: HiCoachShape.space24),
@@ -1125,10 +1125,6 @@ class _Section extends StatelessWidget {
   );
 }
 
-/// The weekly hours step is done: students can book the coach.
-bool _hoursSet(HomeSummary s) =>
-    s.setup.steps.where((st) => st.key == 'hours').firstOrNull?.done ?? true;
-
 /// "Get set up" on Home while the set-up path isn't complete (design
 /// Home-new-coach): the count, the bar and the next step to tap.
 class _SetupCard extends StatelessWidget {
@@ -1150,7 +1146,7 @@ class _Today extends StatelessWidget {
     required this.nextLesson,
     required this.nextClass,
     required this.now,
-    required this.hoursSet,
+    required this.toBook,
   });
 
   final List<LessonCard> lessons;
@@ -1161,8 +1157,9 @@ class _Today extends StatelessWidget {
   final ClassCard? nextClass;
   final DateTime now;
 
-  /// False on day one: with no weekly hours, students can't book yet.
-  final bool hoursSet;
+  /// What is missing before students can book: weekly hours, a rate or a
+  /// sport. Null once they can.
+  final ToBook? toBook;
 
   /// Whether [day], from [SgFormat.toSingapore], is the day after [now].
   bool _isTomorrow(DateTime day) {
@@ -1244,12 +1241,13 @@ class _Today extends StatelessWidget {
                 null => null,
               },
             ),
-        ] else if (items.isEmpty && !hoursSet)
+        ] else if (toBook case final toBook? when items.isEmpty)
           HcEmptyStateCard(
-            title: 'Set your hours so students can book',
+            title: toBook.title,
             text: '',
-            actionLabel: 'Set your hours',
-            onAction: () => context.push(Routes.setupHours),
+            actionLabel: setupStepAction(toBook.step),
+            onAction: () =>
+                context.push(setupStepRoute(toBook.step) ?? Routes.setup),
           )
         else if (items.isEmpty)
           HcEmptyStateCard(

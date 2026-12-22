@@ -70,6 +70,9 @@ module Coach
     end
     private_class_method :paid_line
 
+    # For a lesson that isn't cancelled for its card (Payments::CardGrace.paid_at_once).
+    GOES_AHEAD = "The lesson goes ahead, and you're paid once the money arrives.".freeze
+
     # The sentence under the payment line while payments are on, when there is more to say than the
     # line does (LessonCardMoney's note). at: the day the hold is placed, or the time it must be
     # placed by. cents: the amount a dispute or a refund is about.
@@ -100,6 +103,10 @@ module Coach
         "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
       when :needs_approval
         "#{payer}'s bank wants #{payer} to approve the payment. If it isn't approved by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :goes_ahead_no_card then "#{payer} has no card saved yet. #{GOES_AHEAD}"
+      when :goes_ahead_declined then "#{payer}'s card was declined. #{GOES_AHEAD}"
+      when :goes_ahead_approval then "#{payer}'s bank wants #{payer} to approve the payment. #{GOES_AHEAD}"
+      when :goes_ahead_unheld then "The card isn't held yet. HiCoach keeps trying. #{GOES_AHEAD}"
       when :hold_lost then "#{payer}'s card can't be held for this lesson any more."
       when :teaching_unheld
         "#{payer}'s card isn't held. It's tried again when the lesson ends, and you're paid once the money arrives."
@@ -125,11 +132,13 @@ module Coach
     end
 
     # "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." A series with an end
-    # date: "... every Sat at 11:00 am until Sat 27 Feb. This one is Sat 12 Dec."
+    # date: "... every Sat at 11:00 am until Sat 27 Feb. This one is Sat 12 Dec." The day and time are the
+    # pattern's in this lesson's week, so a weekly lesson moved for good says where it is now.
     def self.repeats(lesson, series)
-      usual_time = lesson.starts_at.in_time_zone.beginning_of_day + series.start_minute.minutes
-      Copy.sentences("#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(series.weekday)} " \
-                     "at #{Copy.time(usual_time)}#{" until #{Copy.day(series.ends_on)}" if series.ends_on}. " \
+      pattern = RescheduleLines.pattern_start(lesson)
+      last = series.ends_on && Series::Occurrences.new(series).pattern_start(series.ends_on.in_time_zone + series.start_minute.minutes)
+      Copy.sentences("#{Copy.first_name(lesson.learner.name)}'s lesson repeats every #{Copy.weekday_short(pattern.to_date.cwday)} " \
+                     "at #{Copy.time(pattern)}#{" until #{Copy.day(last)}" if last}. " \
                      "This one is #{Copy.day(lesson.starts_at)}.")
     end
 

@@ -327,6 +327,13 @@ class Push::WordsTest < ActiveSupport::TestCase
                  words(daniel, "class_left", data: left.merge(every_week: true, last_day: "2026-12-31")).body
     assert_equal "HiCoach cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. Nothing is charged. 1 of 4 places taken.",
                  words(daniel, "class_left", data: left.merge(account_switched_off: true)).body
+    started = left.merge(for_everyone: true)
+    assert_equal [ "Class cancelled", "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled for everyone. Chloe, who started it, cancelled. Nobody is charged.",
+                   coach_side, false ], said(words(daniel, "class_left", data: started))
+    assert_equal "Beginners' clinic is cancelled for everyone from Wed 16 Dec on. Chloe, who started it, cancelled late, and Lisa pays S$50.",
+                 words(daniel, "class_left", data: started.merge(every_week: true, late_charge_cents: 5000)).body
+    assert_equal "Beginners' clinic is cancelled for everyone from Wed 16 Dec on. HiCoach cancelled the place of Chloe, who started it. Nobody is charged.",
+                 words(daniel, "class_left", data: started.merge(every_week: true, account_switched_off: true)).body
     assert_equal [ "Class cancelled", "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled: fewer than 2 students had joined by 8 pm the night before. " \
                                       "Nobody was charged.", coach_side, false ],
                  said(words(daniel, "class_too_few", data: about.merge(joined: 1, min_students: 2, check: "night_before")))
@@ -340,6 +347,9 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Class place cancelled late", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am was cancelled after free cancellation ended, " \
                                                  "so you pay S$50 for it. If someone else takes it, you pay nothing.", family, false ],
                  said(words(lisa, "class_late_charge", data: about.merge(place_id: place.id, learner_name: "Chloe", amount_cents: 5000)))
+    assert_equal "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am was cancelled after free cancellation ended, so you pay S$50 for it. " \
+                 "The class is cancelled for everyone.",
+                 words(lisa, "class_late_charge", data: about.merge(place_id: place.id, learner_name: "Chloe", amount_cents: 5000, for_everyone: true)).body
     assert_equal [ "Class place taken", "Someone else took Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am, so you pay nothing for it.", "/my/home", false ],
                  said(words(lisa, "class_place_taken", data: about.merge(place_id: place.id, learner_name: "Chloe")))
     assert_equal "Tom took back Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am, so you pay nothing for it.",
@@ -488,6 +498,19 @@ class Push::WordsTest < ActiveSupport::TestCase
                  words(daniel, "booking_requested", lesson: several).body
     assert_equal "Marcus Tan asked for a lesson on Sat 19 Dec, 9:00 am instead of the skipped Sat 12 Dec lesson.",
                  words(daniel, "booking_requested", lesson: one, data: { skipped_date: "2026-12-12" }).body
+  end
+
+  test "a request for a group class is named as one" do
+    rates = { "1" => 8000, "2" => 6000, "3" => 5000 }
+    one = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    one.update!(class_rates: rates, location_name: "Kallang Tennis Centre")
+    assert_equal "Marcus Tan asked for a group class of up to 3 on Sat 19 Dec, 9:00 am.", words(daniel, "booking_requested", lesson: one).body
+
+    data = { starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00" }
+    assert_equal "Sarah Koh asked for weekly lessons, Wednesdays at 7:00 pm, from Wed 16 Dec.", words(daniel, "series_requested", series: wednesdays, data: data).body
+    wednesdays.update!(class_rates: rates)
+    assert_equal "Sarah Koh asked for a weekly group class of up to 3, Wednesdays at 7:00 pm, from Wed 16 Dec.",
+                 words(daniel, "series_requested", series: wednesdays.reload, data: data).body
   end
 
   test "at night a request's first notice comes without the alarm, in its channel, unless the lesson starts within 3 hours" do

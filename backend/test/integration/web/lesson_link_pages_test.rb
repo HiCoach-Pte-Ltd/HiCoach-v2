@@ -508,10 +508,111 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/decline"
       get "#{path}/decline"
       assert_redirected_to path
+      # A second tap by the one who declined it: the page as the first time, with no red box.
       post "#{path}/decline"
+      assert_nil flash[:confirm_error]
+      # Accepting it after all is refused, with the reason.
+      post "#{path}/confirm"
     end
     assert_equal Copy.refusal("link_closed"), flash[:confirm_error]
     assert_equal 1, Notification.where(kind: "link_declined").count
+  end
+
+  test "tapping Accept twice: booked once, and the second page has no red box" do
+    at_sample_time do
+      sign_in_lisa
+      2.times { post "#{path}/confirm" }
+      assert_nil flash[:confirm_error]
+      get path
+    end
+    assert_select "h1", text: "Your lesson is booked"
+    assert_equal 1, Notification.where(kind: "link_confirmed", lesson: @link.lesson).count
+  end
+
+  test "a lesson the parent cancelled doesn't say the coach did, and a stranger only learns that the link has closed" do
+    at_sample_time do
+      sign_in_lisa
+      post "#{path}/confirm"
+      post "/home/lessons/#{@link.lesson.id}/cancel", params: { scope: "this_lesson" }
+      get path
+      assert_select "h1", text: "This lesson is cancelled"
+      assert_not_includes response.body, "Daniel cancelled this lesson"
+      assert_includes response.body, "You cancelled this lesson"
+
+      delete "/auth"
+      get path
+      assert_select "h1", text: "This link has closed"
+    end
+  end
+
+  test "a lesson the coach cancelled still says so" do
+    at_sample_time do
+      sign_in_lisa
+      post "#{path}/confirm"
+      Lessons::CancelByCoach.new(coach, @link.lesson.reload, reason: "other", scope: "this_lesson", note: "Away", now: Time.current).call
+      get path
+    end
+    assert_select "h1", text: "Daniel cancelled this lesson"
+  end
+
+  test "a weekly link names the week with no lesson before and after accepting, and links to pick another time" do
+    create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-30 08:00"), ends_at: t("2026-12-30 09:00"))
+    weekly_link
+    at_sample_time do
+      sign_in_lisa
+      get path
+      assert_includes response.body, "No lesson on Wed 30 Dec: Daniel isn&#39;t free then."
+
+      post "#{path}/confirm"
+      get path
+    end
+    assert_select "h1", text: "Your weekly lesson is booked"
+    assert_includes response.body, "Your lessons are on Wednesdays at 8:00 am, from Wed 16 Dec."
+    assert_not_includes response.body, "every Wednesdays"
+    assert_includes response.body, "No lesson on Wed 30 Dec:"
+    assert_select ".web-lines-lead a[href^=?]", "/home/weeks/", text: "Pick another time"
+  end
+
+  test "a weekly link after the weekly lesson has ended says what is still booked" do
+    weekly_link
+    at_sample_time do
+      sign_in_lisa
+      post "#{path}/confirm"
+      second = @link.recurring_series.lessons.order(:starts_at).second
+      post "/home/lessons/#{second.id}/cancel", params: { scope: "all_later" }
+      get path
+      assert_select "h1", text: "This weekly lesson has ended"
+      assert_includes response.body, "Still booked: Wed 16 Dec, 8:00 am."
+      assert_not_includes response.body, "Daniel cancelled this lesson"
+      assert_select "a.web-button[href=?]", "/lessons"
+
+      post "/home/lessons/#{@link.first_lesson.id}/cancel", params: { scope: "this_lesson" }
+      get path
+      assert_includes response.body, "No more of its lessons are booked."
+    end
+  end
+
+  test "the taken page's button opens the booking page with times near the lost one" do
+    at_sample_time do
+      sign_in_lisa
+      create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
+      post "#{path}/confirm"
+      get path
+      assert_select "h1", text: "This time has been taken"
+      href = css_select("a.web-button[href*='daniel-reyes?']").first["href"]
+      get URI(href).request_uri
+      assert_select "legend", text: "Suggested"
+    end
+  end
+
+  # Another link, for the same time every week.
+  def weekly_link
+    params = ActionController::Parameters.new(
+      student: { learner_id: learners(:chloe).id, payer_id: users(:lisa).id },
+      starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: true,
+      place_chosen_by: "coach", location_name: "Condo court, East Coast", court_booker: "student"
+    )
+    @link = LessonLinks::Create.new(coach, params, now: t("2026-12-12 08:45")).call
   end
 
   test "a coach whose account is switched off has no Message here: their chat is not found" do

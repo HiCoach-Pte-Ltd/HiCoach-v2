@@ -121,7 +121,8 @@
       { "key": "rate", "title": "Rate and packages", "line": "S$80 an hour", "done": true },
       { "key": "hours", "title": "Weekly hours", "line": "6 days a week", "done": true },
       { "key": "invite", "title": "Invite your students", "line": "Students are booking you", "done": true }
-    ]
+    ],
+    "to_book": null
   },
   "rain_loading": false
 }
