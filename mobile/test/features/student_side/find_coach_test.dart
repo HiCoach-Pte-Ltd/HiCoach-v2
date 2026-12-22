@@ -671,11 +671,65 @@ void main() {
       expect(_path(app), Routes.studentCard);
     });
 
-    test('a Home kept from before the API said what is owed still reads', () {
-      expect(
-        StudentHome.fromJson(_example('home')..remove('to_pay')).toPay,
-        isNull,
+    testPhone('says which payments the bank wants to approve, and that the '
+        'card has expired', (t) async {
+      final app = _app(
+        reply: (o) => o.path == _home
+            ? jsonReply(200, {
+                ..._example('home'),
+                'to_approve': {
+                  'title': '2 payments to approve',
+                  'payments': [
+                    {
+                      'line': 'For your lesson.',
+                      'approve': {
+                        'label': 'Approve the payment',
+                        'api_path': '/api/v1/student/payments/lessons/7',
+                      },
+                    },
+                    {
+                      'line': 'For your class.',
+                      'approve': {
+                        'label': 'Approve the payment',
+                        'api_path': '/api/v1/student/payments/class_places/8',
+                      },
+                    },
+                  ],
+                },
+                'expired_card': {
+                  'title': 'Your card has expired',
+                  'line':
+                      'Add a new one, or your booked lessons may be cancelled.',
+                  'button': 'Change your card',
+                },
+              })
+            : null,
       );
+      await app.pump(t);
+      double top(String text) => t.getTopLeft(find.text(text)).dy;
+      expect(
+        top('2 payments to approve'),
+        lessThan(top('Your card has expired')),
+      );
+      expect(top('Your card has expired'), lessThan(top('Waiting for you')));
+      await _tap(t, find.text('Approve the payment').last);
+      expect(_path(app), Routes.studentClassPlacePayment('8'));
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      await _tap(t, find.text('Change your card'));
+      expect(_path(app), Routes.studentCard);
+    });
+
+    test('a Home kept from before the API said what is owed still reads', () {
+      final kept = StudentHome.fromJson(
+        _example('home')
+          ..remove('to_pay')
+          ..remove('to_approve')
+          ..remove('expired_card'),
+      );
+      expect(kept.toPay, isNull);
+      expect(kept.toApprove, isNull);
+      expect(kept.expiredCard, isNull);
     });
 
     testPhone('has no Find a coach when the API sends none', (t) async {

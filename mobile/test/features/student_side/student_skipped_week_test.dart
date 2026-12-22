@@ -4,6 +4,7 @@ import 'dart:ui' show Tristate;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
@@ -96,7 +97,9 @@ Future<TestApp> _open(WidgetTester t, TestApp app) async {
   await app.pump(t);
   app.container.read(routerProvider).go(Routes.studentLessons);
   await t.pumpAndSettle();
-  final card = find.text('Pick another time by Sat 23 Jan.');
+  final card = find.text(
+    SgFormat.wholeDates('Pick another time by Sat 23 Jan.'),
+  );
   await t.scrollUntilVisible(
     card,
     200,
@@ -229,6 +232,34 @@ void main() {
       expect(app.requestsTo('GET', _lessons).length, greaterThan(lessonsRead));
     },
   );
+
+  testPhone('a time the login is busy at says so', (t) async {
+    const line =
+        'Busy for you: your Google Calendar has something then. '
+        'You can still book it.';
+    final day = {
+      'label': 'Sun 13 Dec',
+      'slots': [
+        {
+          'label': '7:00 am',
+          'value': '2026-12-13T07:00:00+08:00',
+          'note': null,
+          'busy_label': 'Busy for you',
+        },
+      ],
+    };
+    await _open(
+      t,
+      _app(
+        screen: _screen({
+          'busy_line': line,
+          'days': [day],
+        }),
+      ),
+    );
+    expect(find.text(line), findsOneWidget);
+    expect(_time('Sun 13 Dec, 7:00 am, Busy for you'), findsOneWidget);
+  });
 
   testPhone('a time suggested and on its own day is ticked and sent once', (
     t,
@@ -539,7 +570,9 @@ void main() {
     await t.pumpAndSettle();
     final gate = Completer<void>();
     app.adapter.hold = gate.future;
-    await t.tap(find.text('Pick another time by Sat 23 Jan.'));
+    await t.tap(
+      find.text(SgFormat.wholeDates('Pick another time by Sat 23 Jan.')),
+    );
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
     expect(find.bySemanticsLabel('Loading'), findsOneWidget);

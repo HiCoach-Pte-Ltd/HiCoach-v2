@@ -1,7 +1,7 @@
 module Student
   # The page where a student asks to move a lesson, hicoach.app/home/lessons/<id>/move (spec,
   # "Rescheduling" and "Student side, 8 Dec 2026"). A lesson of a weekly series first asks what to
-  # move (this lesson only, until a date, or this and all later lessons); "until a date" then asks
+  # move (this lesson only, until a date, or this and all future lessons); "until a date" then asks
   # the date. Then the coach's free times, as long as the lesson and not sooner than the coach's
   # minimum notice, leaving the coach's travel time around other lessons:
   # - one lesson: suggestions first (Suggestions::OtherTimes: free times on the lesson's day, then its time on
@@ -14,10 +14,21 @@ module Student
   class MovePage
     Day = Data.define(:label, :slots)
     # value: what the form sends (ISO 8601). note: the weeks a weekly change at this time leaves out.
-    Slot = Data.define(:label, :value, :note)
+    # busy: the student's own calendar has something then (BusyTimes); it can still be picked.
+    Slot = Data.define(:label, :value, :note, :busy)
+
+    # What "Busy for you" means, while any of days has a time marked so; else nil.
+    def self.busy_line(days, busy) = (busy.line if days.any? { |day| day.slots.any?(&:busy) })
     # A long list of days shows a few, and the rest behind a button that opens them in place: its first few
     # (SkippedWeekPage), or the ones around the lesson (this page). Every time stays in the form.
     FIRST_DAYS = 3
+
+    # What folds a long list of days, for the app; nil when they all show.
+    def self.fold(days)
+      return if days.size <= FIRST_DAYS
+
+      { first_days: FIRST_DAYS, more_label: more_days_label(days.size - FIRST_DAYS), fewer_label: FEWER_DAYS_LABEL }
+    end
 
     # "Show 1 more day", "Show 18 more days".
     def self.more_days_label(count) = "Show #{count} more #{'day'.pluralize(count)}"
@@ -27,10 +38,11 @@ module Student
 
     attr_reader :lesson, :scope, :until_on
 
-    # scope: this_lesson, until or all_later; nil while a lesson of a weekly series hasn't picked.
+    # user: who is asking, whose own calendar marks the times they are busy. scope: this_lesson, until or all_later; nil while a lesson of a weekly series hasn't picked.
     # until_on: the Date a change for a period ends on; nil until one of the choices is picked.
-    def initialize(lesson, now:, scope: nil, until_on: nil)
+    def initialize(lesson, user, now:, scope: nil, until_on: nil)
       @lesson = lesson
+      @busy = BusyTimes.new(user, now: now)
       @coach = lesson.coach_profile
       @now = now
       @scope = scope.presence_in(RescheduleRequest::SCOPES)
@@ -54,7 +66,7 @@ module Student
     def scope_choices
       [ [ "this_lesson", "This lesson only", "The weekly lesson stays on #{weekly_time}." ],
         [ "until", "Until a date", "The lessons up to a date you pick move, then go back to #{weekly_time}." ],
-        [ "all_later", "This and all later lessons", "The weekly lesson moves for good." ] ]
+        [ "all_later", "This and all future lessons", "The weekly lesson moves for good." ] ]
     end
 
     # A change for a period next picks the date it ends on.
@@ -110,13 +122,15 @@ module Student
         free = days.flat_map(&:slots).map(&:value).to_set
         Suggestions::OtherTimes.new(@coach, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, dates: dates, now: @now,
                                             ignore_lesson: @lesson, diary: diary, travel_minutes: @coach.travel_minutes).call
-                               .map { Slot.new(label: Copy.day_time(_1.starts_at), value: _1.starts_at.iso8601, note: nil) }
+                               .map { slot(Copy.day_time(_1.starts_at), _1.starts_at) }
                                .select { free.include?(_1.value) }
       end
     end
 
     # The suggestions as a day of their own, or nil.
     def suggested = (Day.new(label: SkippedWeekPage::SUGGESTED_LABEL, slots: suggestions) if suggestions.any?)
+
+    def busy_line = self.class.busy_line(days, @busy)
 
     def none_line
       return "#{coach_first_name} has no free times that week. Message #{coach_first_name} to find a time." if series_change?
@@ -195,7 +209,11 @@ module Student
       times = times.select { |time, _| time >= earliest }
       return if times.empty?
 
-      Day.new(label: Copy.day(date), slots: times.map { |time, note| Slot.new(label: Copy.time(time), value: time.in_time_zone.iso8601, note: note) })
+      Day.new(label: Copy.day(date), slots: times.map { |time, note| slot(Copy.time(time), time, note) })
+    end
+
+    def slot(label, time, note = nil)
+      Slot.new(label: label, value: time.in_time_zone.iso8601, note: note, busy: @busy.at?(time, time + @lesson.duration_minutes.minutes))
     end
 
     # "No lesson on Sun 27 Dec and Sun 3 Jan: Daniel isn't free then." The weeks are named by the

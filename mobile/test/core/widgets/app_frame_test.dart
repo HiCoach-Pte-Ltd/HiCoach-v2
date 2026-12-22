@@ -5,7 +5,8 @@ import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:material_ui/material_ui.dart'
     show FilledButton, FloatingActionButton, OutlinedButton, Size, ValueKey;
 
-import '../../features/home/home_screen_test.dart' show appWith, home;
+import '../../features/home/home_screen_test.dart'
+    show appWith, home, requestsExample;
 import '../../support/fake_api.dart';
 
 /// A window [width] wide, as on a computer.
@@ -20,7 +21,7 @@ void main() {
     testWidgets('the side menu replaces the bottom tabs', (t) async {
       final handle = t.ensureSemantics();
       await window(t, 1280);
-      await appWith(home()).pump(t);
+      await appWith(home(), requests: requestsExample()).pump(t);
       for (var i = 0; i < 5; i++) {
         expect(find.byKey(ValueKey('side-menu-$i')), findsOneWidget);
       }
@@ -68,7 +69,7 @@ void main() {
 
   testWidgets('a narrower window keeps the bottom tabs', (t) async {
     await window(t, 900);
-    await appWith(home()).pump(t);
+    await appWith(home(), requests: requestsExample()).pump(t);
     expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
     expect(find.byKey(const ValueKey('hc-tab-badge')), findsOneWidget);
     // And the floating New lesson button.

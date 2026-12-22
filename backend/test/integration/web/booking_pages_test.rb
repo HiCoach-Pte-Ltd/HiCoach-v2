@@ -250,6 +250,10 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     [ "Group classes", "Clinic 4", "2 of 2 places left", "Each student pays S$90 with 1 in the class or S$60 with 2.", "Show 1 more class" ]
       .each { assert_includes body, _1 }
     assert_not_includes body, "Clinic 5"
+    assert_select ".web-classes details > summary" do
+      assert_select ".web-more-open", "Show fewer classes"
+      assert_select "svg.web-icon"
+    end
     assert_operator body.index("Clinic 1"), :<, body.index("Free times")
   end
 
@@ -391,6 +395,36 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get "/home"
       assert_includes response.body, "Waiting for your coach"
       assert_select "a.web-agenda[href=?]", "/home/lessons/#{lesson.id}"
+    end
+  end
+
+  test "Book now sent twice, as on a slow phone, books once and still ends on the lesson with Booking sent" do
+    form = { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id }
+    at_sample_time do
+      sign_in_as_lisa
+      assert_difference -> { Lesson.count } => 1, -> { Notification.where(user: coach.user).count } => 1 do
+        2.times { post "#{PAGE}/book", params: form }
+      end
+      assert_redirected_to "/home/lessons/#{Lesson.find_by!(payer: lisa, status: "waiting_for_coach").id}"
+      follow_redirect!
+      assert_select ".web-sent h2", "Booking sent"
+      assert_select ".web-error", 0
+    end
+  end
+
+  # After a booking, the browser's Back would leave the time ticked behind a form that looks empty.
+  test "a booking that was sent tells the booking page to start clean, and the browser never ticks a time itself" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+      assert_select "input[name='times[]']" do |boxes|
+        assert_equal [ "off" ], boxes.map { _1["autocomplete"] }.uniq
+      end
+      assert_select "script", text: /getItem\("booking-sent"\).*form\.reset\(\)/m
+
+      post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id }
+      follow_redirect!
+      assert_select "script", text: /setItem\("booking-sent"/
     end
   end
 

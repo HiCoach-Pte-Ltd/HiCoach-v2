@@ -163,6 +163,16 @@ void main() {
       ]) {
         expect(find.text(s), findsOneWidget, reason: s);
       }
+      // What accepting does is not in the smallest text.
+      expect(
+        t
+            .widget<Text>(
+              find.text('The 10:00 am lesson stands unless you accept.'),
+            )
+            .style!
+            .fontSize,
+        14,
+      );
       // James and Priya both asked for Tue 15 Dec, 6:00 pm at Kallang: one
       // stack, James's card in front and Priya's behind it.
       expect(find.text('Tue 15 Dec, 6:00 pm · 1 h'), findsOneWidget);

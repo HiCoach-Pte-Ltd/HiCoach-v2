@@ -24,11 +24,35 @@ abstract final class SgFormat {
   static DateTime toSingapore(DateTime instant) =>
       instant.toUtc().add(const Duration(hours: 8));
 
+  static final _dateOrTime = RegExp(
+    '(?:${_weekdays.join('|')}) \\d{1,2} (?:${_months.join('|')})'
+    r'|\d{1,2}:\d{2} [ap]m',
+  );
+
+  /// One of the API's sentences with each date ("Sat 23 Jan") and time
+  /// ("5:00 pm") in it kept on one line; the sentence still wraps between
+  /// them.
+  static String wholeDates(String sentence) => sentence.replaceAllMapped(
+    _dateOrTime,
+    (found) => found[0]!.replaceAll(' ', '\u00A0'),
+  );
+
   /// "9:00 am" for a value from [toSingapore].
   static String time(DateTime sg) {
     final h = sg.hour % 12 == 0 ? 12 : sg.hour % 12;
     final m = sg.minute.toString().padLeft(2, '0');
     return '$h:$m ${sg.hour < 12 ? 'am' : 'pm'}';
+  }
+
+  /// "4:00 to 5:00 pm", or "11:00 am to 12:00 pm" across noon: the way the
+  /// server writes it. For two values from [toSingapore].
+  static String times(DateTime start, DateTime end) {
+    final from = time(start);
+    final to = time(end);
+    final sameHalf = from.endsWith(to.substring(to.length - 2));
+    return sameHalf
+        ? '${from.substring(0, from.length - 3)} to $to'
+        : '$from to $to';
   }
 
   /// "Sat 12 Dec" for a value from [toSingapore].

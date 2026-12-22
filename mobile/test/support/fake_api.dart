@@ -95,6 +95,7 @@ class FakeSocialSignIn implements SocialSignIn {
     this.appleResult = const AppleSignInResult(
       identityToken: 'apple-identity-token',
       name: 'Mei Tan',
+      authorizationCode: 'apple-code',
     ),
   });
 

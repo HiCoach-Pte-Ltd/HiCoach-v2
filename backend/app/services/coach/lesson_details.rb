@@ -219,7 +219,7 @@ module Coach
       { stopped_at: (iso(report.stopped_at) if report.stopped_at),
         reported_by: report.reported_by.name,
         answer_by: iso(report.answer_by),
-        line: LessonDetailLines.student_weather(report, payer: @payment.payer_first_name),
+        line: LessonDetailLines.student_weather(report, payer: @payment.payer_first_name, now: @now),
         answer_by_line: LessonDetailLines.student_weather_answer_by(report) }
     end
 

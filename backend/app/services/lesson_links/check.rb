@@ -51,7 +51,7 @@ module LessonLinks
       warnings.unshift(Copy.calendar_busy(google: CalendarConnection.all_google?([ @coach.user ]))) if calendar_busy?
       warnings.unshift(Copy.refusal("outside_hours")) if outside_hours?
       { refusal: refusal, warnings: warnings, price: Copy.money(@form.price_cents + @quote.cents),
-        price_line: Copy.surcharge_form_line(@quote, student_picks: @student_picks),
+        price_line: [ Copy.surcharge_form_line(@quote, student_picks: @student_picks), least_line ].compact.join(" "),
         hourly_rate_cents: @form.rate_cents, usual_hourly_rate_cents: @form.usual_rate_cents,
         ends_on: (ends_on&.iso8601 unless refusal) }
     end
@@ -79,6 +79,14 @@ module LessonLinks
     end
 
     private
+
+    # The coach is told when the price is under the lowest card payment (spec, "Telling people about the
+    # minimum charge").
+    def least_line
+      cents = @form.price_cents + @quote.cents
+      charged = Fees.now.charge_cents(cents)
+      "#{Copy.least_payment(Fees.now)}, so a student who pays by card is charged #{Copy.money(charged)}." if charged > cents
+    end
 
     def refusal_or_skipped_weeks(warnings)
       ahead = class_ahead

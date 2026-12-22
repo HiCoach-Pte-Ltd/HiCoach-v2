@@ -133,13 +133,16 @@ class SignedOut extends SessionState {
 class SignedIn extends SessionState {
   /// Opens the [last] side used, when this login still has it; otherwise the
   /// first it has.
-  SignedIn(this.user, {Side? last})
+  SignedIn(this.user, {Side? last, this.restored = false})
     : side = user.sides.contains(last) ? last : user.sides.firstOrNull;
 
   final User user;
 
   /// The side being used; null until a new person has chosen one.
   final Side? side;
+
+  /// Opened with the sign-in saved on this device, not by signing in now.
+  final bool restored;
 }
 
 final sessionControllerProvider =
@@ -187,7 +190,7 @@ class SessionController extends Notifier<SessionState> {
     try {
       final body = await ref.read(apiClientProvider).get('/api/v1/me');
       final user = await _keepLogin(body);
-      state = SignedIn(user, last: await _lastSide());
+      state = SignedIn(user, last: await _lastSide(), restored: true);
     } on ApiError catch (e) {
       final kept = e.status == 0 ? await _keptCoach() : null;
       if (e.status == 401) {
@@ -307,7 +310,9 @@ class SessionController extends Notifier<SessionState> {
     try {
       await _signIn('/api/v1/sessions/apple', {
         'identity_token': result.identityToken,
-        if (result.name != null) 'name': result.name,
+        'name': ?result.name,
+        'authorization_code': ?result.authorizationCode,
+        'redirect_uri': ?result.redirectUri,
       });
     } on ApiError catch (e) {
       await _askForCodeIfNeeded(e, 'Apple');

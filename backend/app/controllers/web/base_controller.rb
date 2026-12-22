@@ -26,7 +26,31 @@ module Web
       redirect_to return_path_or_home, status: :see_other
     end
 
+    # Said when a page was drawn for another sign-in: they signed in or out in another tab since, so its token is
+    # refused and sending from it again never works.
+    OUT_OF_DATE = "This page was out of date, so nothing was sent.".freeze
+
+    # Such a page is opened again, saying so. Nothing is sent for them: another person may be signed in now, and what
+    # the page showed (a price, a card, a child) was the first one's. reload: the page's script opens it again
+    # itself when it sent X-Reopens. Only then is the sentence kept for it, as a chat also asks for things nobody
+    # pressed. sent_from: the page's own address (web/shared/_busy_script); without it, or a return address, the
+    # page in public/ says to go back.
+    rescue_from ActionController::InvalidAuthenticityToken do |e|
+      if request.format.json?
+        out_of_date if request.headers["X-Reopens"]
+        render json: { error: "#{OUT_OF_DATE} Open it again and send it once more.", reload: true }, status: :unprocessable_entity
+      elsif (back = safe_return_path(params[:sent_from]) || safe_return_path(params[:return_to]))
+        out_of_date
+        redirect_to back, status: :see_other
+      else
+        raise e
+      end
+    end
+
     private
+
+    # What the page says once it is open again.
+    def out_of_date = flash[:out_of_date] = "#{OUT_OF_DATE} #{current_user ? "Check it" : "Sign in"}, then send it again."
 
     def keep_private
       response.headers["X-Robots-Tag"] = "noindex, nofollow"

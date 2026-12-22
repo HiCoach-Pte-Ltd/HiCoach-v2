@@ -50,6 +50,19 @@ module SkippedWeeks
       assert_equal [ half_past, half_past + 1.hour ], ask([ half_past ]).then { [ _1.starts_at, _1.ends_at ] }
     end
 
+    # The figures in the words are what the lesson asked for then costs.
+    test "the page says the distance charge, and the price of a time after a price rise" do
+      series.update!(surcharge_cents: 1000, surcharge_km: 5, next_rate_cents: 9000, next_rate_from: t("2027-01-01 00:00"))
+      said = Student::SkippedWeekPage.new(boxing_day, lisa, now: now).intro_lines.last
+      assert_includes said, "The lesson costs S$80, or S$90 for a time from Fri 1 Jan, plus a S$10 distance charge, as the weekly lesson does."
+      before, after = free_times(200).partition { _1 < series.next_rate_from }.map(&:first)
+      [ [ before, 9000 ], [ after, 10_000 ] ].each do |time, cents|
+        lesson = ask([ time ])
+        assert_equal cents, Lessons::Payment.new(lesson, now: now).card_cents
+        Requests::TakeBack.new(lisa, lesson, now: now).call
+      end
+    end
+
     # Spec, "Promo codes", rule 15: a code stays on a lesson that changes.
     test "another time keeps the weekly lesson's promo code, and the page says the price after it" do
       code = PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50)
@@ -163,6 +176,7 @@ module SkippedWeeks
       marcus = create_request(learner: :marcus, starts_at: first, ends_at: first + 1.hour, created_at: now)
       ::Requests::AcceptBooking.new(coach, marcus, now: now).call
       assert_equal "waiting_for_coach", lesson.reload.status
+      lesson.learner.update!(name: "Chloe Moh")
       entry = ::Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == lesson.id }
       assert_equal [ false, true ], entry[:times].map { _1[:free] }
       assert_equal "Instead of Chloe's Sat 26 Dec lesson, which was skipped.", entry[:make_up_line]

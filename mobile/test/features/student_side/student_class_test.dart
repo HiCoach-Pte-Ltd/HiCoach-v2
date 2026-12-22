@@ -20,6 +20,8 @@ import '../links/links_test.dart' show FakeSharing;
 // (docs/api/examples/student_group_class.json): Lisa booked Chloe a place in
 // Daniel's class, and Ethan is in line. The app says only the API's words.
 
+/// What `errorReply` says of a refusal, here one that lands late.
+const _late = 'test message for closed';
 const _id = '00000000-0000-4000-8000-000000000501';
 const _chloe = '00000000-0000-4000-8000-000000000104';
 const _ethan = '00000000-0000-4000-8000-000000000105';
@@ -295,6 +297,70 @@ void main() {
     // Shown as it came back, not read again.
     expect(app.requestsTo('GET', _path), hasLength(1));
   });
+
+  testPhone('the class stays when its sheet was closed before a slow answer', (
+    t,
+  ) async {
+    final gate = Completer<void>();
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == '$_path/leave'
+            ? jsonReply(200, {
+                'notice': _cancelled,
+                'group_class': _class({
+                  'title': 'Chloe cancelled her place',
+                  'learners': <Object>[],
+                }),
+              })
+            : null,
+      ),
+    );
+    await _askToCancel(t);
+    app.adapter.hold = gate.future;
+    await t.tap(_yes);
+    await t.pump();
+    // The sheet closed by hand while the answer is on its way.
+    await t.tapAt(const Offset(195, 20));
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    app.adapter.hold = null;
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.studentClass(_id));
+    expect(find.text(_cancelled), findsOneWidget);
+    expect(find.text('Chloe cancelled her place'), findsOneWidget);
+  });
+
+  testPhone(
+    'a refusal that comes once the sheet was closed is said on the page',
+    (t) async {
+      final gate = Completer<void>();
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_path/leave'
+              ? errorReply(409, 'closed')
+              : null,
+        ),
+      );
+      await _askToCancel(t);
+      app.adapter.hold = gate.future;
+      await t.tap(_yes);
+      await t.pump();
+      // The sheet closed by hand while the answer is on its way.
+      await t.tapAt(const Offset(195, 20));
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.text(_late), findsOneWidget);
+      expect(_at(app), Routes.studentClass(_id));
+      // The class is read again.
+      expect(app.requestsTo('GET', _path), hasLength(2));
+    },
+  );
 
   testPhone('a weekly class asks which, and sends the one picked', (t) async {
     final app = await _open(
@@ -914,6 +980,36 @@ void main() {
       expect(inSheet(find.text("A child's name")), findsOneWidget);
       expect(inSheet(find.text("That child's birth year")), findsOneWidget);
     });
+
+    testPhone(
+      'a refusal that comes once the sheet was closed is said on the page',
+      (t) async {
+        final gate = Completer<void>();
+        final app = await _open(
+          t,
+          _app(
+            reply: (o) => o.method == 'POST' && o.path == joinPath
+                ? errorReply(409, 'closed')
+                : null,
+          ),
+        );
+        await openSheet(t);
+        app.adapter.hold = gate.future;
+        await t.tap(send);
+        await t.pump();
+        // The sheet closed by hand while the answer is on its way.
+        await t.tapAt(const Offset(195, 20));
+        await t.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+        app.adapter.hold = null;
+        gate.complete();
+        await t.pumpAndSettle();
+        expect(find.text(_late), findsOneWidget);
+        expect(_at(app), Routes.studentClass(_id));
+        // The class is read again.
+        expect(app.requestsTo('GET', _path), hasLength(2));
+      },
+    );
 
     testPhone('sends once, with a spinner, however often it is tapped', (
       t,

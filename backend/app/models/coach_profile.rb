@@ -52,6 +52,7 @@ class CoachProfile < ApplicationRecord
   has_many :conversations, dependent: :destroy
   has_many :reviews, dependent: :delete_all
   has_many :favourites, dependent: :delete_all
+  has_many :profile_reports, dependent: :delete_all
   # The coach's own promo codes (PromoCodes); a code that was used can't go.
   has_many :promo_codes, dependent: :destroy
 

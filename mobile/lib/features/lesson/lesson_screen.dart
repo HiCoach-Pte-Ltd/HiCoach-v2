@@ -190,15 +190,15 @@ String? _recipient(LessonDetails details) {
   return learner == 'New student' ? null : _firstName(learner);
 }
 
-/// "Sat 12 Dec, 11:00 am to 12:00 pm".
+/// "Sat 12 Dec, 9:00 to 10:00 am"; past midnight it says the day it ends.
 String _range(DateTime start, DateTime end) {
   final s = SgFormat.toSingapore(start);
   final e = SgFormat.toSingapore(end);
   final sameDay = s.year == e.year && s.month == e.month && s.day == e.day;
-  final until = sameDay
-      ? SgFormat.time(e)
-      : '${SgFormat.day(e)}, ${SgFormat.time(e)}';
-  return '${SgFormat.day(s)}, ${SgFormat.time(s)} to $until';
+  return sameDay
+      ? '${SgFormat.day(s)}, ${SgFormat.times(s, e)}'
+      : '${SgFormat.day(s)}, ${SgFormat.time(s)} to '
+            '${SgFormat.day(e)}, ${SgFormat.time(e)}';
 }
 
 String _dayAndTime(DateTime instant) {
@@ -676,7 +676,7 @@ class _Proposal extends StatelessWidget {
                     lines[i],
                     style:
                         (i == lines.length - 1 && lines.length > 2
-                                ? HiCoachText.caption.copyWith(color: c.grey)
+                                ? HiCoachText.label.copyWith(color: c.grey)
                                 : HiCoachText.label.copyWith(color: c.ink))
                             .copyWith(
                               fontWeight: i == 0 ? FontWeight.w600 : null,
@@ -761,10 +761,13 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
     if (_sending) return;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
+    // Kept apart from this page's `ref`: the coach may leave while the answer
+    // is on its way.
+    final container = ProviderScope.containerOf(context);
     final r = widget.reschedule;
     String message;
     try {
-      final json = await ref
+      final json = await container
           .read(apiClientProvider)
           .post(
             '/api/v1/coach/reschedule_requests/${r.id}/'
@@ -774,7 +777,9 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
                 : null,
           );
       final answer = RequestAnswer.fromJson(json);
-      ref.read(requestsWaitingProvider.notifier).set(answer.requestsWaiting);
+      container
+          .read(requestsWaitingProvider.notifier)
+          .set(answer.requestsWaiting);
       final others = answer.declinedNames;
       message = accept
           ? [
@@ -791,7 +796,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
       message = 'The server sent something the app does not understand.';
     }
     // Answered or refused, the lesson as it now stands comes from the API.
-    ref
+    container
       ..invalidate(lessonDetailsProvider(widget.lessonId))
       ..invalidate(requestsProvider)
       ..invalidate(scheduleProvider)
@@ -864,7 +869,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
         Text(
           'If you decline, ${widget.student} is told and the lesson stays as '
           'booked.',
-          style: HiCoachText.caption.copyWith(color: c.grey),
+          style: HiCoachText.label.copyWith(color: c.grey),
         ),
       ],
     );
@@ -1050,8 +1055,9 @@ class _Facts extends StatelessWidget {
             icon: Symbols.credit_card_off_rounded,
             caption: 'Card missing',
             title:
+                details.cardMissingLine ??
                 'Remind ${card.payerName ?? card.learnerName} to add a card. '
-                'Without one the lesson is cancelled.',
+                    'Without one the lesson is cancelled.',
             sub: 'Their card didn\'t move over from the old HiCoach app.',
           ),
         if (details.surcharge case final surcharge?)

@@ -99,6 +99,33 @@ class StudentHome {
         ),
         null => null,
       },
+      // Nor a copy from before 23 Dec 2026 these two.
+      toApprove = switch (j.containsKey('to_approve')
+          ? jsonOptMap(j, 'to_approve')
+          : null) {
+        final a? => (
+          title: jsonString(a, 'title'),
+          payments: jsonList(
+            a,
+            'payments',
+            (p) => (
+              line: jsonString(p, 'line'),
+              approve: ApproveLink.fromJson(jsonMap(p, 'approve')),
+            ),
+          ),
+        ),
+        null => null,
+      },
+      expiredCard = switch (j.containsKey('expired_card')
+          ? jsonOptMap(j, 'expired_card')
+          : null) {
+        final e? => (
+          title: jsonString(e, 'title'),
+          line: jsonString(e, 'line'),
+          button: jsonString(e, 'button'),
+        ),
+        null => null,
+      },
       nextLesson = switch (jsonOptMap(j, 'next_lesson')) {
         final card? => AgendaCard.fromJson(card),
         null => null,
@@ -121,6 +148,15 @@ class StudentHome {
 
   /// "S$80 to pay", while they can't book until it is; null otherwise.
   final ({String title, String line, String button})? toPay;
+
+  /// "2 payments to approve": what the bank wants to approve with them, each
+  /// with the button that opens its approval screen; null with none.
+  final ({String title, List<({String line, ApproveLink approve})> payments})?
+  toApprove;
+
+  /// "Your card has expired", while something booked is still to be held on
+  /// it; null otherwise.
+  final ({String title, String line, String button})? expiredCard;
   final AgendaCard? nextLesson;
   final List<AgendaCard> waitingForYou;
   final List<AgendaCard> waitingForCoach;
@@ -1108,6 +1144,9 @@ class MoveSheet {
       untilOn = jsonOptString(j, 'until_on'),
       title = jsonString(j, 'title'),
       keepLabel = jsonString(j, 'keep_label'),
+      coachSlug = j.containsKey('coach_slug')
+          ? jsonString(j, 'coach_slug')
+          : null,
       scopeChoices = jsonList(
         j,
         'scope_choices',
@@ -1126,12 +1165,15 @@ class MoveSheet {
       ),
       introLines = jsonStrings(j, 'intro_lines'),
       oneTime = jsonBool(j, 'one_time'),
+      busyLine = _busyWords(j, 'busy_line'),
       suggested = switch (jsonOptMap(j, 'suggested')) {
         final day? => moveDay(day),
         null => null,
       },
       days = jsonList(j, 'days', moveDay),
+      fold = dayFold(j),
       noneLine = jsonOptString(j, 'none_line'),
+      messageLabel = jsonOptString(j, 'message_label'),
       noteLabel = jsonOptString(j, 'note_label'),
       noteMax = jsonInt(j, 'note_max'),
       button = jsonOptString(j, 'button');
@@ -1144,6 +1186,10 @@ class MoveSheet {
   /// "Move Sat 19 Dec, 11:00 am", or the question being asked.
   final String title;
   final String keepLabel;
+
+  /// Opens the chat with the coach; null from a server from before it was
+  /// sent (22 Dec 2026).
+  final String? coachSlug;
   final List<({String scope, String label, String? hint})> scopeChoices;
   final String? untilHint;
   final String? untilLabel;
@@ -1153,13 +1199,19 @@ class MoveSheet {
   /// Only one time can be picked; else several, up to the coach's limit.
   final bool oneTime;
 
+  /// What "Busy for you" means, while a time is marked so.
+  final String? busyLine;
+
   /// "Suggested", the times near the lesson: shown first. They are on their
   /// own day as well.
   final MoveDay? suggested;
   final List<MoveDay> days;
+  final DayFold? fold;
 
-  /// No free time: said instead of the days.
+  /// No free time: said instead of the days, with [messageLabel] to open the
+  /// chat with the coach.
   final String? noneLine;
+  final String? messageLabel;
   final String? noteLabel;
   final int noteMax;
   final String? button;
@@ -1172,11 +1224,16 @@ class MoveSheet {
 }
 
 /// A day of the move sheet: "Sun 13 Dec", and its free times. A time's
-/// `note` names the weeks a change to the weekly lesson leaves out.
+/// `note` names the weeks a change to the weekly lesson leaves out; its `busy`
+/// is "Busy for you" when the login's own calendar has something then.
 typedef MoveDay = ({
   String label,
-  List<({String label, String value, String? note})> slots,
+  List<({String label, String value, String? note, String? busy})> slots,
 });
+
+/// Null from a server from before the words were sent (23 Dec 2026).
+String? _busyWords(Map<String, dynamic> j, String key) =>
+    j.containsKey(key) ? jsonOptString(j, key) : null;
 
 MoveDay moveDay(Map<String, dynamic> d) => (
   label: jsonString(d, 'label'),
@@ -1187,9 +1244,25 @@ MoveDay moveDay(Map<String, dynamic> d) => (
       label: jsonString(s, 'label'),
       value: jsonString(s, 'value'),
       note: jsonOptString(s, 'note'),
+      busy: _busyWords(s, 'busy_label'),
     ),
   ),
 );
+
+/// A long list of days: only the first [firstDays] show, and [more] ("Show 18
+/// more days") opens the rest. Null when they all show, and from a server from
+/// before it was sent (22 Dec 2026).
+typedef DayFold = ({int firstDays, String more, String fewer});
+
+DayFold? dayFold(Map<String, dynamic> j) =>
+    switch (j.containsKey('fold') ? jsonOptMap(j, 'fold') : null) {
+      final f? => (
+        firstDays: jsonInt(f, 'first_days'),
+        more: jsonString(f, 'more_label'),
+        fewer: jsonString(f, 'fewer_label'),
+      ),
+      null => null,
+    };
 
 /// GET /api/v1/student/skipped_weeks/:id: another time for a week of a
 /// weekly lesson that has no lesson. The times have the move sheet's shape.
@@ -1204,11 +1277,13 @@ class SkippedWeekScreen {
       introLines = jsonStrings(j, 'intro_lines'),
       oneTime = jsonBool(j, 'one_time'),
       maxTimes = jsonInt(j, 'max_times'),
+      busyLine = _busyWords(j, 'busy_line'),
       suggested = switch (jsonOptMap(j, 'suggested')) {
         final day? => moveDay(day),
         null => null,
       },
       days = jsonList(j, 'days', moveDay),
+      fold = dayFold(j),
       noneLine = jsonOptString(j, 'none_line'),
       messageLabel = jsonOptString(j, 'message_label'),
       noteLabel = jsonOptString(j, 'note_label'),
@@ -1233,9 +1308,13 @@ class SkippedWeekScreen {
   final bool oneTime;
   final int maxTimes;
 
+  /// What "Busy for you" means, while a time is marked so.
+  final String? busyLine;
+
   /// "Suggested": shown first. Its times may be on their own day as well.
   final MoveDay? suggested;
   final List<MoveDay> days;
+  final DayFold? fold;
 
   /// No free time: said instead of the days, with [messageLabel] to open the
   /// chat with the coach.

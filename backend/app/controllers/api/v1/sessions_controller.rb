@@ -41,7 +41,9 @@ module Api
 
       def apple
         claims = Identity::AppleToken.verify(params.require(:identity_token))
-        render_signed_in Identity::SocialLogin.apple(claims, name: params[:name]), way: "apple"
+        user = Identity::SocialLogin.apple(claims, name: params[:name])
+        Identity::AppleLinks.keep_soon(user, claims, code: params[:authorization_code], redirect_uri: params[:redirect_uri])
+        render_signed_in user, way: "apple"
       end
 
       # Deletes this token's allowlist row, so it stops working. Done here rather than by

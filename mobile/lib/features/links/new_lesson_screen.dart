@@ -10,8 +10,11 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/avatar.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
@@ -24,6 +27,7 @@ import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart' show CoachSport, CoachSports;
+import '../students/students_controller.dart';
 import 'book_confirmed_sheet.dart';
 import 'group_class_form.dart';
 import 'link_form_widgets.dart';
@@ -491,9 +495,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       _sending = true;
       _error = null;
     });
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final container = ProviderScope.containerOf(context);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      final json = await ref
+      final json = await container
           .read(apiClientProvider)
           .post('/api/v1/coach/lessons', body: _formBody());
       final lessonId = json['lesson_id'];
@@ -501,29 +506,39 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       if (lessonId is! String || notice is! String) {
         throw const FormatException('lesson_id or notice is missing');
       }
-      ref
+      container
         ..invalidate(scheduleProvider)
         // Other requests for this time are now declined.
         ..invalidate(requestsProvider)
-        ..invalidate(homeControllerProvider);
-      if (!mounted) return;
-      context.go(Routes.lesson(lessonId));
-      messenger?.showSnackBar(SnackBar(content: Text(notice)));
+        ..invalidate(homeControllerProvider)
+        ..invalidate(studentsOverviewProvider);
+      if (mounted) context.go(Routes.lesson(lessonId));
+      // Told wherever the coach is now: the lesson is booked all the same.
+      messenger.showSnackBar(SnackBar(content: Text(notice)));
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      _failed(
+        messenger,
+        'The server sent something the app does not understand.',
+      );
     } finally {
       if (mounted) setState(() => _sending = false);
     }
   }
 
+  /// Says what went wrong: over the button, or in a snackbar once the coach
+  /// has left this page.
+  void _failed(ScaffoldMessengerState messenger, String message) {
+    if (mounted) {
+      setState(() => _error = message);
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   Future<void> _send() async {
+    if (_sending) return;
     final missing = _missing;
     if (missing != null) {
       setState(() => _error = missing);
@@ -535,11 +550,15 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     });
     final chatId = widget.chatId;
     final form = _formBody();
+    final container = ProviderScope.containerOf(context);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       if (chatId != null) {
         // The card lands in the chat, which is the screen under this one.
-        await ref.read(chatThreadProvider(chatId).notifier).sendLesson(form);
-        ref
+        await container
+            .read(chatThreadProvider(chatId).notifier)
+            .sendLesson(form);
+        container
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
         if (mounted) {
@@ -547,26 +566,35 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         }
         return;
       }
-      final json = await ref
+      final json = await container
           .read(apiClientProvider)
           .post('/api/v1/coach/lesson_links', body: form);
       final lessonId = json['lesson_id'];
       if (lessonId is! String) {
         throw const FormatException('lesson_id is missing');
       }
-      ref
+      container
         ..invalidate(scheduleProvider)
         ..invalidate(homeControllerProvider);
-      if (mounted) context.go(Routes.lessonShare(lessonId));
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
       if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
+        context.go(Routes.lessonShare(lessonId));
+      } else {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Your lesson link is ready. Open the lesson on Schedule to '
+              'share it.',
+            ),
+          ),
         );
       }
+    } on ApiError catch (e) {
+      if (e.status != 401) _failed(messenger, e.message);
+    } on FormatException {
+      _failed(
+        messenger,
+        'The server sent something the app does not understand.',
+      );
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -769,6 +797,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 : (widget.chatId != null && chosen.forChild
                       ? chosen.learnerAge
                       : chosen.detail),
+            face: widget.chatId != null && (chosen?.forChild ?? false)
+                ? chosen!.learnerName
+                : chosen?.name,
             selected: true,
             trailing: TextButton(
               onPressed: () {
@@ -837,6 +868,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             _ChoiceTile(
               title: chatId != null && s.forChild ? s.learnerName : s.name,
               subtitle: chatId != null && s.forChild ? s.learnerAge : s.detail,
+              face: chatId != null && s.forChild ? s.learnerName : s.name,
               selected: false,
               onTap: () {
                 setState(() {
@@ -864,7 +896,6 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   List<Widget> _when(BuildContext context) {
     final c = context.colors;
-    final endLabel = clock(_start + _length);
     return [
       LinkFieldButton(
         label: 'Date',
@@ -897,7 +928,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ],
       ),
       Text(
-        '${clock(_start)} to $endLabel',
+        clockTimes(_start, _length),
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
       SwitchListTile(
@@ -1117,6 +1148,7 @@ class _ChoiceTile extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.icon = Symbols.person_rounded,
+    this.face,
   });
 
   final String title;
@@ -1126,10 +1158,14 @@ class _ChoiceTile extends StatelessWidget {
   final Widget? trailing;
   final IconData icon;
 
+  /// Whose initial stands in for the icon, as on Students. The API sends no
+  /// photo here.
+  final String? face;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Material(
+    final tile = Material(
       color: selected ? c.emerald50 : c.paper,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: selected ? c.emerald700 : c.line),
@@ -1146,7 +1182,10 @@ class _ChoiceTile extends StatelessWidget {
           child: Row(
             spacing: HiCoachShape.space12,
             children: [
-              Icon(icon, color: selected ? c.emerald800 : c.grey),
+              if (face case final name?)
+                HcAvatar(name: name, photoUrl: null)
+              else
+                Icon(icon, color: selected ? c.emerald800 : c.grey),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1161,14 +1200,23 @@ class _ChoiceTile extends StatelessWidget {
                         subtitle!,
                         style: HiCoachText.caption.copyWith(color: c.grey),
                       ),
+                    // Under the words with large text, which need its room.
+                    if (HcLayout.largeTextOf(context)) ?trailing,
                   ],
                 ),
               ),
-              ?trailing,
+              if (!HcLayout.largeTextOf(context)) ?trailing,
             ],
           ),
         ),
       ),
     );
+    // A tile that takes no tap may hold a button, which has a ring of its own.
+    return onTap == null
+        ? tile
+        : HcFocusRing(
+            radius: BorderRadius.circular(HiCoachShape.radiusMd),
+            child: tile,
+          );
   }
 }

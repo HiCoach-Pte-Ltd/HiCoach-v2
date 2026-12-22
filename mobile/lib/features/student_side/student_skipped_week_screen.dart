@@ -14,7 +14,8 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import 'student_models.dart';
-import 'student_move_screen.dart' show MoveFooter, MoveTimesDay;
+import 'student_move_screen.dart'
+    show MoveDays, MoveFooter, MoveTimesDay, chosenTimes;
 import 'student_page.dart';
 import 'student_providers.dart';
 
@@ -239,6 +240,12 @@ class _StudentSkippedWeekScreenState
             MoveFooter(
               keepLabel: screen.backLabel,
               button: screen.button ?? screen.messageLabel,
+              sending: _sending,
+              chosen: chosenTimes(
+                screen.days,
+                live,
+                suggested: screen.suggested,
+              ),
               onKeep: _sending ? null : _leave,
               onSend: _sending
                   ? null
@@ -265,9 +272,19 @@ class _StudentSkippedWeekScreenState
         Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
       if (screen.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
-      for (final day in [?screen.suggested, ...screen.days])
+      if (screen.busyLine case final line?)
+        Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+      if (screen.suggested case final day?)
         MoveTimesDay(
           day: day,
+          picked: live,
+          full: full,
+          onPick: _sending ? null : (value) => _pick(screen, value),
+        ),
+      if (screen.days.isNotEmpty)
+        MoveDays(
+          days: screen.days,
+          fold: screen.fold,
           picked: live,
           full: full,
           onPick: _sending ? null : (value) => _pick(screen, value),

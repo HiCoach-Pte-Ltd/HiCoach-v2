@@ -25,6 +25,14 @@ class BrandAssetsTest < ActiveSupport::TestCase
     end
   end
 
+  # Brand: "Support system text scaling". A text size in px ignores the size a person sets in their browser.
+  test "the student pages are sent with their text sizes in rem and everything else in px" do
+    sent = Rails.application.assets.load_path.find("web.css").compiled_content
+    assert_includes sent, ".web-page-title { margin: var(--space-2) 0 0; font: 700 1.625rem/2.0rem var(--font-display);"
+    assert_includes sent, ".web-icon { display: block; flex: none; width: 24px; height: 24px; }"
+    assert_empty sent.scan(/(?<![\w-])(?:font|font-size|line-height):[^;}]*\dpx[^;}]*/)
+  end
+
   # Grey 2 is 2.9:1 on Paper, under the 4.5:1 text needs: placeholder and disabled text only.
   test "no page's words are Grey 2" do
     sheets = Rails.root.glob("app/assets/stylesheets/*.css").reject { |sheet| sheet.basename.to_s == "brand.css" }

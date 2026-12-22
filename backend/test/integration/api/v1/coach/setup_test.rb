@@ -230,6 +230,17 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 0, 0, 1, 0, 0, 0, 0 ], body["days"].map { _1["blocks"].size }
   end
 
+  test "hours that touch are saved as one, so a lesson across the join can be booked" do
+    put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "12:00", ends: "15:00" }, { starts: "09:00", ends: "12:00" },
+                                                    { starts: "18:00", ends: "20:00" } ] } ])
+    assert_response :ok
+    assert_equal [ "9:00 am – 3:00 pm", "6:00 pm – 8:00 pm" ], body.dig("days", 0, "blocks").map { _1["label"] }
+
+    coach = coach_profiles(:new_coach).reload
+    slots = Coach::FreeSlots.new(coach, date: Date.new(2026, 12, 14), length_minutes: 90, now: t("2026-12-12 08:45")).call[:slots]
+    assert_includes slots.map { _1[:starts_at].to_s }, t("2026-12-14 11:00").iso8601
+  end
+
   test "weekly hours that don't fit the rules are 422 invalid_hours and the week stays" do
     put_hours(:new_coach, [ { weekday: 2, blocks: [ { starts: "09:00", ends: "12:00" } ] } ])
     [ [ { weekday: 1, blocks: [ { starts: "07:15", ends: "10:00" } ] } ],

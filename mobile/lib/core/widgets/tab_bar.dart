@@ -218,7 +218,9 @@ class _Tab extends StatelessWidget {
             ),
             if (selected)
               Positioned(
-                top: -(HiCoachShape.space8 + 1),
+                // Under its own label. On the bar's top edge it read as a
+                // line under whatever scrolled behind the bar.
+                bottom: -5,
                 left: 0,
                 right: 0,
                 child: Center(
@@ -228,8 +230,8 @@ class _Tab extends StatelessWidget {
                     height: 3,
                     decoration: BoxDecoration(
                       color: c.emerald700,
-                      borderRadius: const BorderRadius.vertical(
-                        bottom: Radius.circular(3),
+                      borderRadius: BorderRadius.circular(
+                        HiCoachShape.radiusPill,
                       ),
                     ),
                   ),

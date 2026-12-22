@@ -76,6 +76,13 @@ class PluginSharing implements Sharing {
 
 final sharingProvider = Provider<Sharing>((_) => PluginSharing());
 
+/// Goes to [uri] in the browser build's own tab. A new tab, which
+/// [Sharing.open] makes, is blocked when no tap asked for it.
+final leaveForProvider = Provider<Future<bool> Function(Uri uri)>(
+  (_) =>
+      (uri) => launchUrl(uri, webOnlyWindowName: '_self'),
+);
+
 /// How [PluginSharing.open] opens [uri]: on an iPhone a hicoach.app web page
 /// in Safari's view inside the app (the same host as webHost in
 /// app/web_links.dart), anything else in its own app.

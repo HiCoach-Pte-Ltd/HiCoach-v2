@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/pressable.dart';
 import 'earnings_screen.dart';
+import 'figure_bar.dart';
 import 'earnings_models.dart';
 
 /// "Lost this month: S$419": a bar for each month with one reason picked out
@@ -133,10 +134,7 @@ class _Key extends StatelessWidget {
       Container(
         width: 10,
         height: 10,
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(3),
-        ),
+        decoration: chartFill(context.colors, color),
       ),
       Flexible(
         child: Text(
@@ -175,12 +173,7 @@ class _Bars extends StatelessWidget {
     Widget bar(int cents, Color color) => FractionallySizedBox(
       heightFactor: cents / most,
       widthFactor: 0.65,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(3),
-        ),
-      ),
+      child: DecoratedBox(decoration: chartFill(c, color)),
     );
 
     return Row(

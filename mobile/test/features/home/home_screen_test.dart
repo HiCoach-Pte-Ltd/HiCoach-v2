@@ -53,6 +53,10 @@ Object? deepCopy(Object? v) => switch (v) {
   _ => v,
 };
 
+/// The 4 requests [home] counts.
+Map<String, dynamic> requestsExample() =>
+    deepCopy(readExample('coach_requests')) as Map<String, dynamic>;
+
 /// Home with rain on Marcus's card: what the API sends after rain, or [dry].
 Map<String, dynamic> homeWithRain({bool dry = false}) {
   final body = home();
@@ -201,6 +205,7 @@ void main() {
         loads++;
         return jsonReply(200, homeWithRain());
       },
+      requests: requestsExample(),
     );
     await app.pump(t);
     await t.pump(const Duration(minutes: 29));
@@ -223,7 +228,7 @@ void main() {
       'S\$380.60 expected from booked lessons',
       'S\$1,399.56',
       'S\$76.12 pending',
-      'Withdraw by 11:59 pm tonight to be paid Sun 13 Dec',
+      'Withdraw by 11:59 pm tonight to be paid on Sun 13 Dec.',
       'December to date',
       'S\$1,598.52 of your best month, S\$4,683.36',
       'Today',
@@ -315,13 +320,17 @@ void main() {
     t,
   ) async {
     final handle = t.ensureSemantics();
-    await appWith(home()).pump(t);
+    await appWith(home(), requests: requestsExample()).pump(t);
     expect(
       find.bySemanticsLabel('Schedule, 4 requests waiting'),
       findsOneWidget,
     );
-    expect(find.text('4'), findsOneWidget);
-    expect(find.byKey(const ValueKey('hc-tab-badge')), findsOneWidget);
+    final badge = find.byKey(const ValueKey('hc-tab-badge'));
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('4')),
+      findsOneWidget,
+    );
     expect(find.bySemanticsLabel('Messages'), findsOneWidget);
     handle.dispose();
   });
@@ -631,7 +640,7 @@ void main() {
       }),
     ).pump(t);
     expect(
-      find.text('Withdraw by 11:59 pm Sat 19 Dec to be paid Sun 20 Dec'),
+      find.text('Withdraw by Sat 19 Dec, 11:59 pm to be paid on Sun 20 Dec.'),
       findsOneWidget,
     );
   });
@@ -641,7 +650,7 @@ void main() {
     // 1:00 am Sun in Singapore is 5:00 pm Sat UTC: no longer tonight.
     await appWith(home(), now: DateTime.utc(2026, 12, 12, 17)).pump(t);
     expect(
-      find.text('Withdraw by 11:59 pm Sat 12 Dec to be paid Sun 13 Dec'),
+      find.text('Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec.'),
       findsOneWidget,
     );
   });

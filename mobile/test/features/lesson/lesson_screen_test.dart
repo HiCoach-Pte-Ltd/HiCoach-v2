@@ -76,8 +76,8 @@ void main() {
       },
     );
     expect(find.text('Times you offered'), findsOneWidget);
-    expect(find.textContaining('Sun 13 Dec, 9:00 am'), findsWidgets);
-    expect(find.textContaining('Wed 16 Dec, 7:00 am'), findsWidgets);
+    expect(find.textContaining('Sun 13 Dec, 9:00 to 10:00 am'), findsWidgets);
+    expect(find.textContaining('Wed 16 Dec, 7:00 to 8:00 am'), findsWidgets);
   });
 
   testPhone('a lesson link for a new student says "The student", not "New"', (
@@ -227,7 +227,7 @@ void main() {
     expect(find.text('Accept new time'), findsNothing);
     expect(find.text('Reschedule requested'), findsOneWidget);
     expect(find.text('New time you asked for'), findsOneWidget);
-    expect(find.text('Sun 13 Dec, 9:00 am to 10:00 am'), findsOneWidget);
+    expect(find.text('Sun 13 Dec, 9:00 to 10:00 am'), findsOneWidget);
     expect(find.text('Booked time'), findsOneWidget);
     // The booked time shows twice: struck through above the new time, and
     // in its own row, because the lesson is still booked for it.
@@ -263,7 +263,7 @@ void main() {
       find.text("Lisa accepted. Chloe's lesson has moved."),
       findsOneWidget,
     );
-    expect(find.text('Sun 13 Dec, 9:00 am to 10:00 am'), findsOneWidget);
+    expect(find.text('Sun 13 Dec, 9:00 to 10:00 am'), findsOneWidget);
     expect(find.text('Moved from Sat 12 Dec, 11:00 am'), findsOneWidget);
     expect(find.text('What changed'), findsOneWidget);
     expect(find.text('This lesson only.'), findsOneWidget);
@@ -560,7 +560,7 @@ void main() {
     expect(find.text('Tennis lesson'), findsOneWidget);
     expect(find.text('Cancelled late'), findsOneWidget);
     expect(find.text('James Wong'), findsOneWidget);
-    expect(find.text('Sat 12 Dec, 4:00 pm to 5:00 pm'), findsOneWidget);
+    expect(find.text('Sat 12 Dec, 4:00 to 5:00 pm'), findsOneWidget);
     expect(find.text('James cancelled at 8:30 am today'), findsOneWidget);
     expect(
       find.text('Inside your 24-hour cancellation window'),
@@ -698,6 +698,23 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testPhone('under a missing card it says what the backend says happens', (
+    t,
+  ) async {
+    const line =
+        'Remind Lisa Moh to add a card. The lesson goes ahead, '
+        "and you're paid once the money arrives.";
+    await pumpLesson(
+      t,
+      change: (j) {
+        (j['lesson'] as Map)['card_missing'] = true;
+        j['card_missing_line'] = line;
+      },
+    );
+    expect(find.text(line), findsOneWidget);
+    expect(find.textContaining('the lesson is cancelled.'), findsNothing);
   });
 
   testPhone('a lesson with its card shows no card missing row', (t) async {

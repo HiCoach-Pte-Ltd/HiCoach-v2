@@ -236,7 +236,9 @@ App scale (proposed, logical px):
 | labelStrong | Plus Jakarta Sans | 14 / 20 | 600 | 0 | Section and status labels, in sentence case (replaced the uppercase eyebrow on 9 Dec 2026; see "Design rules") |
 | caption | Plus Jakarta Sans | 12 / 16 | 500 | +0.01em | Timestamps, helper text |
 
-Support system text scaling; don't clamp text, let containers grow.
+Support system text scaling; don't clamp text, let containers grow. On the student pages the sizes are written
+in px as above and sent as rem, so they follow the browser's text size. The one exception is the four tabs on a
+phone, whose words grow only as far as all four fit (Recommended: Claude's choice, 23 Dec 2026).
 
 ## Shape, spacing, elevation, icons
 
@@ -267,7 +269,9 @@ above; gradients, glows and stock photos stay out.
    border, so they stand out by colour rather than by lines alone.
 3. **Emerald means now or yes.** Solid Emerald 500 marks the one thing that is next or picked:
    the next lesson's time block, the picked day, today in the week grid. Emerald 50 marks a
-   confirmed lesson's time block. Anything waiting, done or cancelled stays Paper 2. Emerald is
+   confirmed lesson's time block. Anything waiting, done or cancelled stays Paper 2. The block is as wide
+   at every hour, and a Paper 2 one has a Line edge, as Paper 2 is also the page's colour (Recommended:
+   Claude's choice, 23 Dec 2026). Emerald is
    never decoration.
 4. **Numbers lead.** Money, times and counts use Sora, large enough to be the first thing seen.
 5. **Faces.** People show their photo, or their initial when there is none. Student photos
@@ -292,6 +296,8 @@ above; gradients, glows and stock photos stay out.
 | Coach card | White, 1px Line, radius 18–22px; photo, name, sport · years, ★ rating, "From $X" (price in Sora; rating and price on one row) |
 
 States for every interactive component: default, pressed (Emerald 600), disabled (Paper2 fill, Grey text), loading, focus ring (2px Emerald 700, web only).
+On Ink the ring is Emerald 400: 9.84:1, where Emerald 700 is 3.64:1. In a browser Tab goes through the screen and then the side menu,
+and what it reaches is scrolled into view (Recommended: Claude's choice, 23 Dec 2026).
 
 ## Accessibility
 
@@ -315,6 +321,10 @@ Emerald text on light uses Emerald 700, never 500. Grey2 only for disabled and p
 text. Gold on light is decoration only; gold text works on Ink (8.26:1). Never signal state
 by colour alone.
 
+A chart colour under 3:1 on its card gets a 1px Emerald 700 edge, in the chart and in its key. What a
+choice will do is at least 14px. The repeat mark ("Every Sat") is Grey, as Emerald words read as a
+link. The bar for the open tab sits under the tab's own name. (Recommended: Claude's choice, 23 Dec 2026.)
+
 ## Voice and UI copy
 
 To coaches, HiCoach sounds like a sharp business partner: practical, data-led and on their side.
@@ -326,6 +336,8 @@ To students and parents it stays welcoming and trustworthy. Never childish, loud
 - Calm on errors: say what happened and the next step ("Payment didn't go through. Try another card.").
 - Sentence case for buttons, titles and labels; no exclamation marks in UI.
 - One name for each thing: coach, student, lesson, package, booking.
+- One way to write a lesson's time: "9:00 to 10:00 am", or "11:00 am to 12:00 pm" across noon
+  (Recommended: Claude's choice, 23 Dec 2026). Weekly hours keep their dash: "7:00 am – 10:00 am".
 - No dead ends (Decided by Joshua, 6 Dec 2026): where a screen would be empty, show the next useful
   fact or one action that changes it, never just "nothing here". Examples: no lessons today shows the
   next lesson, or "Send a lesson link"; no requests says the coach is caught up and offers "Share your

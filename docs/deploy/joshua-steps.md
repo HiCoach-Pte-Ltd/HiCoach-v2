@@ -93,6 +93,12 @@ The sandbox has two accounts. Apple Pay was set up on **Joshua Tan**, but the te
 its button doesn't show (22 Dec 2026). Add the address there too, then try it: `docs/deploy/staging.md`, step 13, items
 5 and 6. Claude can't sign in to Airwallex, and has no iPhone.
 
+### D3. Switch on Google Pay in the sandbox (5 minutes, on a computer)
+
+Unblocks: trying the Google Pay button on the test site. Steps: `docs/deploy/staging.md`, step 14, item 1. Then tell
+Claude, who switches the button on, and you try it (item 4). PayNow is on the same Airwallex page (C above), so do both
+at once.
+
 ### E. Google Calendar (20 minutes, then Google's review)
 
 1. `docs/deploy/staging.md`, step 11: items 2 to 4 in the Google Cloud console, its Cloud Shell paste, then
@@ -323,7 +329,7 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
 - The build you send talks to the **live** server: `API_BASE_URL` in Codemagic's group `hicoach_app_config` is
   the live address, not the test site's. The Google, Apple and Firebase values there must be the live ones too.
 - The live server stays on during the review. Apple's reviewer signs in to it.
-- Two sign-ins for the reviewers exist on the live server (item 3).
+- The two sign-ins for the reviewers are on the live server (item 3).
 - A, "A test build on your phones", went well, with the new app icon and name showing.
 
 **The order**
@@ -334,16 +340,29 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
    raise it first: the App Store doesn't take the same version twice.
 3. **The reviewers' sign-ins.** Both stores need an email and password that work, because a person can't see the
    app without signing in, and new people can only join with Google or Apple. One is a coach with a few lessons
-   and a package on sale; the other is a student with a lesson and a chat with that coach. HiCoach can't make
-   these yet: tell Claude when the live server is up. Never put the passwords in a chat or in the code; type them
-   only into the two store pages:
+   and a package on sale; the other is a student with those lessons and a chat with that coach. A command makes
+   both (`bin/rails reviewers:reset`, built 23 Dec 2026). It has run only on Claude's own machine, never on a server.
+   - Think of two different passwords, 8 characters or more, used nowhere else, and keep them where you keep
+     HiCoach's other passwords. Never put them in a chat or in the code.
+   - Tell Claude when the live server is up. The command reads the passwords from Google Cloud's Secret Manager
+     (`REVIEW_COACH_PASSWORD` and `REVIEW_STUDENT_PASSWORD`), and the names there depend on how the live server is
+     set up, so Claude gives you the paste for that then, as for the test site's keys.
+   - The sign-ins it makes are `coach@app-review.example` (Coach Sample) and `student@app-review.example` (Student
+     Sample). Nobody can own an address that ends in `.example`, and HiCoach never emails these two. The coach isn't
+     in Find a coach; someone who has the address of the coach's page can still open it.
+   - Run it again before each review: it puts both back as new, with lessons around that day. It must run again after
+     the move on cutover night, because the move starts from an empty v2 (`docs/deploy/cutover.md`, step 9).
+   - It stops and changes nothing if a real card or payment, or another person, is on either sign-in.
+   Then type them into the two store pages:
    - App Store Connect → HiCoach → the 2.0.0 version → **App Review Information**: tick **Sign-in required**,
      type the student's email and password, and put the coach's in **Notes**.
    - Play Console → HiCoach → **Policy → App content → App access**: "All or some functionality is restricted",
      then add both sign-ins.
    Text for the notes, if you agree with it: "HiCoach is for tennis lessons in Singapore, given in person on a
    court. Students pay by card for these lessons, which take place outside the app. Use the first sign-in for the
-   student side and the second for the coach side."
+   student side and the second for the coach side. Booking a new lesson asks for a card first; the student already has
+   lessons to look at. An account with lessons or credit still open can't be closed until they are used or cancelled:
+   to try closing one, make a new account with Sign in with Apple or Google."
 4. **App Privacy** (App Store Connect → HiCoach → **App Privacy → Data Types → Edit**): make the ticks match "The
    data table" below. The answers there today are v1's.
 5. **Data safety** (Play Console → **Policy → App content → Data safety → Manage**): the same table. It also asks:
@@ -420,7 +439,7 @@ their answers for these forms. Copy theirs as well.
 | --- | --- |
 | Chat between people | Yes: a student or parent with a coach, one to one, text only. HiCoach staff can read it |
 | Things people write that others see | Yes: coaches' profiles, photos and videos, and reviews of coaches |
-| Reporting and blocking | A chat can be reported and the other person blocked, by a coach or a student. A coach can report a review. A student can't report a review or a coach's profile in the app |
+| Reporting and blocking | A chat can be reported and the other person blocked, by a coach or a student. A coach, a student or a parent can report a review. A student or a parent can report a coach's profile |
 | A filter that stops bad words | None |
 | Sharing where you are | No live location. A lesson's place is shown to the coach and the student |
 | Ads | None from other companies. HiCoach's own banner can show at the top of Find a coach |
@@ -430,6 +449,78 @@ their answers for these forms. Copy theirs as well.
 
 The terms and the app name no lowest age for having a sign-in of your own. Google's form asks which ages the app is
 for, so decide that first.
+
+### P. Ending Sign in with Apple when an account closes: Apple's key (15 minutes, before the store release)
+
+When someone who signs in with Apple closes their account, Apple wants HiCoach to end that sign-in on Apple's side
+too, so HiCoach leaves the list of apps on their Apple Account. The code for it is in place and switched off: it
+needs a key that only you can make. Until then an account closes as it does today.
+
+The steps were read on Apple's help pages on 23 Dec 2026. The names marked * are from memory: Apple's own pages
+need your sign-in, so **no screen in this section was opened from here**. If a button isn't there, send Claude a
+screenshot (never one that shows the key).
+
+Before you start, two things for Claude:
+
+- Ask Claude to add the lines that hand the key to the server, in `.github/workflows/staging.yml`. Without them the
+  key is stored and never used.
+- While it is on, HiCoach keeps a token from Apple, scrambled, for each person who signs in with Apple, until they
+  close their account. `docs/data-retention.md` doesn't list it yet, and its words are yours to agree.
+
+1. Open `https://developer.apple.com/account` and sign in as the Account Holder or an Admin.
+2. **Membership details**\*: copy the **Team ID** (10 letters and numbers) into a note.
+3. **Certificates, Identifiers & Profiles → Keys** in the left column. If a key with Sign in with Apple is already
+   listed, leave it: the live app may use it. Apple allows two for one app. If there are two, stop and tell Claude.
+4. Press **+** beside "Keys". **Key Name**: `HiCoach sign in`. Tick **Sign in with Apple**, press **Configure**\*
+   beside it, choose the app `com.app.hiCoach` as the **Primary App ID**\*, and press **Save**\*.
+5. Press **Continue**, check the page, then **Confirm** (or **Register**\*).
+6. Copy the **Key ID** (10 letters and numbers) into the note. Press **Download**. The file is called
+   `AuthKey_` and the Key ID, ending `.p8`. **Apple gives it once only.** Keep it where you keep HiCoach's other
+   keys. Never put it in a chat, an email or the repository.
+7. **Identifiers**, then **Services IDs**\* in the list at the top right: open HiCoach's Services ID, press
+   **Configure** beside Sign in with Apple, and check that its Primary App ID is `com.app.hiCoach`. If it is another,
+   tell Claude before changing it: the website's Apple sign-in depends on it.
+8. Store the three values in Google Cloud, for the test site. Open Cloud Shell (`https://shell.cloud.google.com`),
+   press the three dots at the top right → **Upload**\*, and choose the `.p8` file. Then paste this and press Enter:
+
+   ```sh
+   (
+   PROJECT=hicoach-app
+   RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
+   cd ~ || exit
+   set -- AuthKey_*.p8
+   if [ $# -ne 1 ] || [ ! -f "$1" ]; then echo "STOPPED, nothing stored: upload one AuthKey_....p8 file first."; exit; fi
+   KEY_FILE=$1; KEY_ID=${KEY_FILE#AuthKey_}; KEY_ID=${KEY_ID%.p8}
+   read -r -p "Paste the Team ID and press Enter: " TEAM_ID
+   case "$TEAM_ID" in ??????????) ;; *) echo "STOPPED, nothing stored: a Team ID is 10 letters and numbers."; exit ;; esac
+   keep() {
+     gcloud secrets describe "$1" --project=$PROJECT > /dev/null 2>&1 ||
+       gcloud secrets create "$1" --project=$PROJECT --replication-policy=automatic
+     gcloud secrets versions add "$1" --project=$PROJECT --data-file=- &&
+     gcloud secrets add-iam-policy-binding "$1" --project=$PROJECT --member="serviceAccount:$RUN_SA" \
+       --role=roles/secretmanager.secretAccessor > /dev/null
+   }
+   printf %s "$TEAM_ID" | keep staging-apple-team-id &&
+   printf %s "$KEY_ID" | keep staging-apple-sign-in-key-id &&
+   keep staging-apple-sign-in-key < "$KEY_FILE" &&
+   rm "$KEY_FILE" && echo "ALL STORED."
+   )
+   ```
+
+   It ends with "ALL STORED." and deletes the copy in Cloud Shell. Anything else: show Claude the message.
+9. In GitHub, HiCoach-v2 → **Settings → Secrets and variables → Actions → Variables → New repository variable**,
+   name `STAGING_APPLE_SIGN_IN_KEY`, value `1`. Then **Actions → Staging → Run workflow**.
+10. Try it on the test site with an Apple sign-in you don't need: sign in with Apple, wait a minute, then close the
+    account (**Account → Close your account**). On the iPhone, **Settings →** your name **→ Sign in with Apple**\*
+    should no longer list HiCoach.
+
+Tell Claude when it works. The live server needs the same three values under its own names, before the store release.
+
+Who it reaches: people who sign in with Apple after the key is set, from an app version that has this. Someone who
+last signed in before that has nothing HiCoach can end; they can take HiCoach off the list themselves, in the same
+place on their iPhone.
+
+To switch it off: delete the GitHub variable and run the Staging workflow again. Accounts then close as today.
 
 ## The older list (16 Dec 2026)
 

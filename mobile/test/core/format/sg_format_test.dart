@@ -32,6 +32,16 @@ void main() {
     );
   });
 
+  test('a range names am or pm once, unless it crosses noon', () {
+    String range(int from, int to) => SgFormat.times(
+      DateTime.utc(2026, 12, 12, from),
+      DateTime.utc(2026, 12, 12, to),
+    );
+    expect(range(9, 10), '9:00 to 10:00 am');
+    expect(range(17, 18), '5:00 to 6:00 pm');
+    expect(range(11, 12), '11:00 am to 12:00 pm');
+  });
+
   test('does not depend on the device time zone', () {
     // The same instant, as an offset string and as a device-local DateTime.
     final fromApi = DateTime.parse('2026-12-12T09:00:00+08:00');
@@ -55,5 +65,13 @@ void main() {
     expect(SgFormat.everyWeekday(7), 'Every Sun');
     expect(() => SgFormat.everyWeekday(0), throwsArgumentError);
     expect(() => SgFormat.everyWeekday(8), throwsArgumentError);
+  });
+
+  test('a sentence keeps each date and time in it whole', () {
+    expect(
+      SgFormat.wholeDates('Asked to move to Sun 13 Dec, 7:00 am, with 2 more.'),
+      'Asked to move to Sun\u00A013\u00A0Dec, 7:00\u00A0am, with 2 more.',
+    );
+    expect(SgFormat.wholeDates('Every Wednesday.'), 'Every Wednesday.');
   });
 }

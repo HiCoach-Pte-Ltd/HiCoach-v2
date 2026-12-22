@@ -22,6 +22,12 @@ module Lessons
       [ lesson.reserved_credit_minutes + credit_on_confirming, lesson.duration_minutes ].min
     end
 
+    # What becomes of that credit if the lesson is cancelled free: some of it can have passed its last day. Kept once
+    # read, so a line written after the lesson is cancelled says the same.
+    def freed = @freed ||= Credits.freed_by_cancelling(lesson, now: @now)
+    def back_minutes = freed.back.minutes
+    def expired_minutes = freed.expired_minutes
+
     # What the card would be charged: the price of the minutes credits don't cover and the distance
     # charge, raised to the lowest card payment of the lesson's own fee; 0 when credits cover the whole
     # lesson and it has no distance charge.
@@ -32,6 +38,13 @@ module Lessons
 
       fee.charge_cents(card_lesson_cents + surcharge_cents)
     end
+
+    # A free lesson, or one a promo code pays for in full: no card and no credit is used for it.
+    def nothing_to_pay? = credit_minutes.zero? && card_cents.zero?
+
+    # The card pays more than its part of the lesson costs, because that part is under the lowest card
+    # payment: whoever pays is told why (Copy.least_payment).
+    def raised? = !lesson.for_class? && card_cents > card_lesson_cents + surcharge_cents
 
     # HiCoach's fee on the lesson's money: the one in force when the lesson was made (HasFee), whenever
     # the card is held or charged.

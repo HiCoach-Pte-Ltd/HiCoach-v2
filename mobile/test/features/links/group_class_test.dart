@@ -273,6 +273,7 @@ void main() {
       ..remove('students')
       ..remove('can_cancel')
       ..remove('cancel_choices')
+      ..remove('edit_choices')
       ..remove('cancel_line')
       ..remove('cancelled_line')
       ..remove('waiting_list')
@@ -281,6 +282,7 @@ void main() {
       ..remove('hidden_from');
     final details = GroupClassDetails.fromJson(old);
     expect(details.canCancel, isFalse);
+    expect(details.editChoices, isEmpty);
     expect(details.students, isEmpty);
     expect(details.listed, isNull);
   });
@@ -338,7 +340,7 @@ void main() {
         ),
       );
       expect(find.text('Mon 14 Dec'), findsOneWidget);
-      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+      expect(find.text('5:00 to 6:00 pm'), findsOneWidget);
     });
 
     testPhone('starts from the last class, makes the class and shares it', (
@@ -350,7 +352,7 @@ void main() {
         classApp(overrides: [sharingProvider.overrideWithValue(sharing)]),
       );
       expect(find.text('Sun 13 Dec'), findsOneWidget); // tomorrow
-      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+      expect(find.text('9:00 to 10:00 am'), findsOneWidget);
       expect(find.text('Outside your weekly hours.'), findsOneWidget);
       expect(app.requestsTo('GET', '$classesPath/check').last.queryParameters, {
         'starts_at': '2026-12-13T09:00:00+08:00',
@@ -761,7 +763,7 @@ void main() {
         Routes.groupClass(classId),
       );
       expect(find.text("Beginners' clinic"), findsOneWidget);
-      expect(find.text('Wed 16 Dec, 8:00 am to 9:30 am'), findsOneWidget);
+      expect(find.text('Wed 16 Dec, 8:00 to 9:30 am'), findsOneWidget);
       expect(find.text('Kallang Tennis Centre'), findsOneWidget);
       expect(find.text('0 of 4 joined'), findsOneWidget);
       expect(find.textContaining('Needs at least 2 students.'), findsOneWidget);
@@ -786,7 +788,7 @@ void main() {
         classApp(details: weeklyExample()),
         Routes.groupClass(classId),
       );
-      expect(find.text('Wed 16 Dec, 8:00 am to 9:30 am'), findsOneWidget);
+      expect(find.text('Wed 16 Dec, 8:00 to 9:30 am'), findsOneWidget);
       expect(find.text('Every Wednesday'), findsOneWidget);
       expect(
         find.textContaining("in that week's class when it starts"),
@@ -1111,6 +1113,82 @@ void main() {
       expect(sentBody(app, 'POST', path), {'counts': false});
       expect(find.text(chosenLine), findsOneWidget);
       expect(find.text('What do the other 2 students pay?'), findsNothing);
+    });
+
+    testPhone('changes the title and what the class covers', (t) async {
+      final app = await open(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.method != 'PATCH') return null;
+            final j = classExample();
+            (j['group_class'] as Map<String, dynamic>)['title'] =
+                'Serve clinic';
+            return jsonReply(200, j);
+          },
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Edit title and description');
+      // Already filled in, and a one-off class doesn't ask which classes.
+      expect(find.widgetWithText(TextField, "Beginners' clinic"), findsOne);
+      expect(find.text('This class'), findsNothing);
+      await typeIn(t, 'Title', ' Serve clinic ');
+      await tapText(t, 'Save');
+      expect(sentBody(app, 'PATCH', '$classesPath/$classId/words'), {
+        'scope': 'this_class',
+        'title': 'Serve clinic',
+        'description': 'Grips, rallying and serving.',
+      });
+      expect(find.text('Save'), findsNothing);
+      expect(find.text('Serve clinic'), findsOneWidget);
+    });
+
+    testPhone('a weekly class asks which classes the new title is for', (
+      t,
+    ) async {
+      const refused =
+          "This class is over or was cancelled, so it can't be changed now.";
+      final weekly = weeklyExample();
+      (weekly['group_class'] as Map<String, dynamic>)
+        ..['title'] = 'Tennis group class'
+        ..['edit_choices'] = [
+          {'scope': 'this_class', 'label': 'Just this class (Wed 16 Dec)'},
+          {'scope': 'all_later', 'label': 'This and all future classes'},
+        ];
+      final app = await open(
+        t,
+        classApp(
+          details: weekly,
+          reply: (o) => o.method == 'PATCH'
+              ? jsonReply(409, {
+                  'error': {'code': 'class_over', 'message': refused},
+                })
+              : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      await tapText(t, 'Edit title and description');
+      expect(
+        find.text('Leave it empty for "Tennis group class".'),
+        findsOneWidget,
+      );
+      await tapText(t, 'This and all future classes');
+      await tapText(t, 'Save');
+      final body = sentBody(app, 'PATCH', '$classesPath/$classId/words');
+      expect((body['scope'], body['title']), ('all_later', ''));
+      // The refusal shows in the sheet, which keeps what was typed.
+      expect(find.text(refused), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
+    });
+
+    testPhone('a class that is over keeps its title', (t) async {
+      final over = classExample();
+      (over['group_class'] as Map<String, dynamic>)['edit_choices'] =
+          <Map<String, dynamic>>[];
+      await open(t, classApp(details: over), Routes.groupClass(classId));
+      expect(find.text('0 of 4 joined'), findsOneWidget);
+      expect(find.text('Edit title and description'), findsNothing);
     });
 
     testPhone('lets anyone find the class, or only people with the link', (

@@ -10,12 +10,14 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
 import 'class_weather_sheet.dart';
+import 'class_words_sheet.dart';
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
 import 'late_cancel.dart';
@@ -215,11 +217,11 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// "Wed 16 Dec, 8:00 am to 9:30 am".
+/// "Wed 16 Dec, 8:00 to 9:30 am".
 String _range(DateTime start, DateTime end) {
   final s = SgFormat.toSingapore(start);
   final e = SgFormat.toSingapore(end);
-  return '${SgFormat.day(s)}, ${SgFormat.time(s)} to ${SgFormat.time(e)}';
+  return '${SgFormat.day(s)}, ${SgFormat.times(s, e)}';
 }
 
 class _Body extends StatelessWidget {
@@ -309,6 +311,14 @@ class _Body extends StatelessWidget {
                         ? 'Add to calendar'
                         : 'Add just this class to calendar',
                     onTap: onAddToCalendar!,
+                  ),
+                if (details.editChoices.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => showClassWordsSheet(context, details),
+                    // In line with the rows above it.
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    icon: const Icon(Symbols.edit_rounded, size: 18),
+                    label: const Text('Edit title and description'),
                   ),
               ],
             ),
@@ -434,10 +444,10 @@ class _Body extends StatelessWidget {
             if (details.canCancel)
               OutlinedButton(
                 onPressed: onCancel,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: c.danger,
-                  side: BorderSide(color: c.danger),
-                ),
+                style: OutlinedButton.styleFrom(foregroundColor: c.danger)
+                    .copyWith(
+                      side: hcButtonSide(c, rest: BorderSide(color: c.danger)),
+                    ),
                 child: const Text('Cancel class'),
               ),
           ],
@@ -608,30 +618,25 @@ class _RateRow extends StatelessWidget {
       decoration: BoxDecoration(
         border: first ? null : Border(top: BorderSide(color: c.line)),
       ),
-      child: Row(
-        spacing: HiCoachShape.space12,
-        children: [
-          Expanded(
-            child: Text(
-              rate.label,
+      child: HcLabelAndValue(
+        label: Text(
+          rate.label,
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
+        value: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          spacing: 2,
+          children: [
+            Text(
+              rate.students == 1 ? rate.price : '${rate.price} each',
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: 2,
-            children: [
-              Text(
-                rate.students == 1 ? rate.price : '${rate.price} each',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
-              Text(
-                '${rate.hourlyRate} an hour',
-                style: HiCoachText.caption.copyWith(color: c.grey),
-              ),
-            ],
-          ),
-        ],
+            Text(
+              '${rate.hourlyRate} an hour',
+              style: HiCoachText.caption.copyWith(color: c.grey),
+            ),
+          ],
+        ),
       ),
     );
   }

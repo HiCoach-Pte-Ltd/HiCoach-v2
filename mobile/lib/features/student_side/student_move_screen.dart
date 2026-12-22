@@ -58,6 +58,19 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       ? context.pop()
       : context.go(Routes.studentLesson(widget.id));
 
+  /// Whether Back goes one step back on this screen: from the times to the
+  /// weekly lesson's dates or to what to move, with nothing on its way.
+  bool get _hasStepBack => _scope != null && !_sending;
+
+  void _back() {
+    if (!_hasStepBack) return _leave();
+    setState(() {
+      _untilOn == null ? _scope = null : _untilOn = null;
+      _picked = const [];
+      _refusal = null;
+    });
+  }
+
   /// The times picked that the screen still offers: after it is read again,
   /// one that went is no longer picked.
   List<String> _live(MoveSheet sheet) {
@@ -107,6 +120,18 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message);
       }
+      // A lost answer may have been a yes, and a second tap is then refused:
+      // the lesson's page shows the request.
+      if (answerLost(e) || (e is ApiError && e.status == 409)) {
+        final now = await ref
+            .read(studentLessonProvider(widget.id).notifier)
+            .readAgain();
+        if (!mounted) return;
+        if (now != null && now.buttons.move == null) {
+          if (now.ownRequest == null) sayRefusal(context, e);
+          return _leave();
+        }
+      }
       setState(() {
         _sending = false;
         _refusal = refusalMessage(e);
@@ -131,68 +156,80 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     // can be scrolled to; only the first read and a failed one have none.
     final sheet = state.hasError ? null : state.value;
     final picking = sheet != null && sheet.button != null;
-    return Scaffold(
-      backgroundColor: c.paper2,
-      body: Column(
-        children: [
-          AnnotatedRegion<SystemUiOverlayStyle>(
-            value: lightStatusBar,
-            child: Container(
-              height: MediaQuery.paddingOf(context).top,
-              color: c.ink,
-            ),
-          ),
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              // The band scrolls away with the rest, so large text keeps
-              // room for the times.
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  _Band(title: sheet?.title, onBack: _leave),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      HiCoachShape.space20,
-                      HiCoachShape.space16,
-                      HiCoachShape.space20,
-                      HiCoachShape.space32,
-                    ),
-                    child: sheet == null
-                        ? StudentNotLoaded(
-                            state: state,
-                            failed: refusalMessage(state.error ?? ''),
-                            onRetry: () =>
-                                ref.invalidate(moveSheetProvider(_key)),
-                          )
-                        : Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: HiCoachShape.space20,
-                            children: _steps(context, sheet),
-                          ),
-                  ),
-                ],
+    return PopScope(
+      canPop: !_hasStepBack,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        backgroundColor: c.paper2,
+        body: Column(
+          children: [
+            AnnotatedRegion<SystemUiOverlayStyle>(
+              value: lightStatusBar,
+              child: Container(
+                height: MediaQuery.paddingOf(context).top,
+                color: c.ink,
               ),
             ),
-          ),
-          if (sheet != null)
-            MoveFooter(
-              keepLabel: sheet.keepLabel,
-              button: sheet.button,
-              onKeep: _sending ? null : _leave,
-              onSend: picking && _live(sheet).isNotEmpty && !_sending
-                  ? () => _send(sheet)
-                  : null,
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                // The band scrolls away with the rest, so large text keeps
+                // room for the times.
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    _Band(title: sheet?.title, onBack: _back),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        HiCoachShape.space20,
+                        HiCoachShape.space16,
+                        HiCoachShape.space20,
+                        HiCoachShape.space32,
+                      ),
+                      child: sheet == null
+                          ? StudentNotLoaded(
+                              state: state,
+                              failed: refusalMessage(state.error ?? ''),
+                              onRetry: () =>
+                                  ref.invalidate(moveSheetProvider(_key)),
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              spacing: HiCoachShape.space20,
+                              children: _steps(context, sheet),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-        ],
+            if (sheet != null)
+              MoveFooter(
+                keepLabel: sheet.keepLabel,
+                button:
+                    sheet.button ??
+                    (sheet.coachSlug == null ? null : sheet.messageLabel),
+                sending: _sending,
+                chosen: chosenTimes(sheet.days, _live(sheet)),
+                onKeep: _sending ? null : _leave,
+                onSend: _sending
+                    ? null
+                    : picking
+                    ? (_live(sheet).isEmpty ? null : () => _send(sheet))
+                    : () => context.push(Routes.studentChat(sheet.coachSlug!)),
+              ),
+          ],
+        ),
       ),
     );
   }
 
   List<Widget> _steps(BuildContext context, MoveSheet sheet) {
     final c = context.colors;
-    // What to move: "This lesson only", "Until a date", "This and all later
+    // What to move: "This lesson only", "Until a date", "This and all future
     // lessons", each with what it means.
     if (sheet.scopeChoices.isNotEmpty) {
       return [
@@ -242,9 +279,18 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
         Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
       if (sheet.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
-      for (final day in [?sheet.suggested, ...sheet.days])
+      if (sheet.busyLine case final line?)
+        Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+      if (sheet.suggested case final suggested?)
         MoveTimesDay(
-          day: day,
+          day: suggested,
+          picked: _live(sheet),
+          onPick: _sending ? null : (value) => _pick(sheet, value),
+        ),
+      if (sheet.days.isNotEmpty)
+        MoveDays(
+          days: sheet.days,
+          fold: sheet.fold,
           picked: _live(sheet),
           onPick: _sending ? null : (value) => _pick(sheet, value),
         ),
@@ -306,6 +352,90 @@ class _Band extends StatelessWidget {
   }
 }
 
+/// The times picked in words, earliest first ("Sun 13 Dec, 9:00 am; Wed 16 Dec,
+/// 7:00 am"), for beside the button: the times themselves can be scrolled or
+/// folded away. A [suggested] time's label has its day in it already. Null with
+/// none picked.
+String? chosenTimes(
+  List<MoveDay> days,
+  List<String> picked, {
+  MoveDay? suggested,
+}) {
+  final words = {
+    for (final slot in [...?suggested?.slots]) slot.value: slot.label,
+    for (final day in days)
+      for (final slot in day.slots) slot.value: '${day.label}, ${slot.label}',
+  };
+  final said = [
+    for (final value in [...picked]..sort()) ?words[value],
+  ];
+  return said.isEmpty ? null : said.join('; ');
+}
+
+/// The coach's days with their free times. A long list shows its first days
+/// and one button that opens the rest in place, as on hicoach.app, so the note
+/// under them stays near. Also a skipped week's.
+class MoveDays extends StatefulWidget {
+  const MoveDays({
+    super.key,
+    required this.days,
+    required this.fold,
+    required this.picked,
+    required this.onPick,
+    this.full = false,
+  });
+
+  final List<MoveDay> days;
+  final DayFold? fold;
+  final List<String> picked;
+  final ValueChanged<String>? onPick;
+  final bool full;
+
+  @override
+  State<MoveDays> createState() => _MoveDaysState();
+}
+
+class _MoveDaysState extends State<MoveDays> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = widget.fold;
+    Widget day(MoveDay day) => MoveTimesDay(
+      day: day,
+      picked: widget.picked,
+      full: widget.full,
+      onPick: widget.onPick,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space20,
+      children: [
+        for (final d in widget.days.take(fold?.firstDays ?? widget.days.length))
+          day(d),
+        if (fold != null) ...[
+          OutlinedButton.icon(
+            onPressed: () => setState(() => _open = !_open),
+            icon: Icon(
+              _open
+                  ? Symbols.keyboard_arrow_up_rounded
+                  : Symbols.keyboard_arrow_down_rounded,
+            ),
+            iconAlignment: IconAlignment.end,
+            // Inside the button, so it is read out with the button's words.
+            label: Semantics(
+              expanded: _open,
+              child: Text(_open ? fold.fewer : fold.more),
+            ),
+          ),
+          if (_open)
+            for (final d in widget.days.skip(fold.firstDays)) day(d),
+        ],
+      ],
+    );
+  }
+}
+
 /// "Sun 13 Dec" and its free times, three to a row (fewer with larger text).
 /// A time's note (the weeks a change to the weekly lesson leaves out) shows
 /// under the day once that time is picked, before anything is sent. Also the
@@ -342,7 +472,8 @@ class MoveTimesDay extends StatelessWidget {
         LayoutBuilder(
           builder: (context, box) {
             const gap = HiCoachShape.space8;
-            // Room for "Chosen" under a time: three to a row on a phone.
+            // Room for "Chosen" or "Busy for you" under a time: three to a
+            // row on a phone.
             final least = MediaQuery.textScalerOf(context).scale(96);
             final columns = ((box.maxWidth + gap) / (least + gap))
                 .floor()
@@ -362,9 +493,15 @@ class MoveTimesDay extends StatelessWidget {
                           : full
                           ? SlotChipState.off
                           : SlotChipState.free,
-                      semanticLabel: picked.contains(slot.value)
-                          ? '${day.label}, ${slot.label}, chosen'
-                          : '${day.label}, ${slot.label}',
+                      freeNote: slot.busy,
+                      semanticLabel: [
+                        day.label,
+                        slot.label,
+                        if (picked.contains(slot.value))
+                          'chosen'
+                        else
+                          ?slot.busy,
+                      ].join(', '),
                       onTap: onPick == null ? null : () => onPick!(slot.value),
                     ),
                   ),
@@ -379,8 +516,8 @@ class MoveTimesDay extends StatelessWidget {
   }
 }
 
-/// The API's button, and the way out without asking. Also a skipped week's,
-/// with a [refusal] that belongs to no field above the button.
+/// The [chosen] times, the API's button, and the way out without asking. Also a
+/// skipped week's, with a [refusal] that belongs to no field above the button.
 class MoveFooter extends StatelessWidget {
   const MoveFooter({
     super.key,
@@ -388,6 +525,8 @@ class MoveFooter extends StatelessWidget {
     required this.button,
     required this.onKeep,
     required this.onSend,
+    this.sending = false,
+    this.chosen,
     this.refusal,
   });
 
@@ -395,6 +534,10 @@ class MoveFooter extends StatelessWidget {
   final String? button;
   final VoidCallback? onKeep;
   final VoidCallback? onSend;
+
+  /// The button's request is on its way.
+  final bool sending;
+  final String? chosen;
   final String? refusal;
 
   @override
@@ -418,24 +561,39 @@ class MoveFooter extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: HiCoachShape.space4,
             children: [
-              if (refusal case final refusal?)
-                // A long sentence at large text scrolls inside this much, so
-                // it never crowds the times out.
+              if (chosen != null || refusal != null)
+                // Long lines at large text scroll inside this much, so they
+                // never crowd the times out.
                 ConstrainedBox(
                   constraints: BoxConstraints(
                     maxHeight: MediaQuery.sizeOf(context).height * 0.15,
                   ),
                   child: SingleChildScrollView(
-                    child: Padding(
-                      padding: const EdgeInsets.only(
-                        bottom: HiCoachShape.space4,
-                      ),
-                      child: StudentRefusal(refusal),
+                    padding: const EdgeInsets.only(bottom: HiCoachShape.space4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: HiCoachShape.space4,
+                      children: [
+                        if (chosen case final chosen?)
+                          Text(
+                            chosen,
+                            style: HiCoachText.labelStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                        if (refusal case final refusal?)
+                          StudentRefusal(refusal),
+                      ],
                     ),
                   ),
                 ),
               if (button case final button?)
-                FilledButton(onPressed: onSend, child: Text(button)),
+                FilledButton(
+                  onPressed: onSend,
+                  child: sending
+                      ? StudentSending(label: button)
+                      : Text(button, textAlign: TextAlign.center),
+                ),
               TextButton(
                 onPressed: onKeep,
                 style: TextButton.styleFrom(foregroundColor: c.ink),

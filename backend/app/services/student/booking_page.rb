@@ -18,7 +18,7 @@ module Student
     # Google Calendar; it can still be picked (Joshua, 10 Dec 2026). asked: they have asked for this start and the
     # coach hasn't answered, so it can't be picked again.
     Start = Data.define(:label, :value, :free, :span, :taken_line, :from, :to, :busy, :asked)
-    BUSY_WORDS = "Busy for you".freeze
+    BUSY_WORDS = BusyTimes::WORDS
     ASKED_WORDS = "You asked for this".freeze
     # By the hour a lesson starts, as in "Lost to weather, by time of day".
     PARTS = [ [ "Morning", 0...12 ], [ "Afternoon", 12...17 ], [ "Evening", 17...24 ] ].freeze
@@ -110,6 +110,9 @@ module Student
 
     def classes = @classes ||= GroupClasses::Listed.call(@coach, @user, now: @now)
 
+    # Closes them again.
+    FEWER_CLASSES_LABEL = "Show fewer classes".freeze
+
     # "Show 2 more classes", or nil when they all show.
     def more_classes_label(shown = CLASSES_SHOWN)
       more = classes.size - shown
@@ -165,6 +168,9 @@ module Student
     def reviews = @reviews ||= Reviews::Shown.list(@coach, now: @now, limit: Reviews::Shown::NEWEST)
     def more_reviews? = rating.count > Reviews::Shown::NEWEST
     def reviews_path = "#{path}/reviews"
+
+    # What this visitor can report here: a review, or the coach's profile.
+    def reports = @reports ||= Reports.new(@coach, @user)
 
     # The coach's tags in CoachProfile::TAGS order ("Balls Provided", "Kid-Friendly"); [] without any.
     def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
@@ -312,7 +318,7 @@ module Student
                 taken_line: if mine then Copy.refusal("book_asked_already")
                             elsif !free then "#{coach_first_name} isn't free #{Copy.times(starts_at, ends_at)}."
                             end,
-                from: starts_at.to_i, to: ends_at.to_i, busy: free && !mine && busy_for_me?(starts_at, ends_at),
+                from: starts_at.to_i, to: ends_at.to_i, busy: free && !mine && my_busy.at?(starts_at, ends_at),
                 asked: mine && waiting.starts?(starts_at))
     end
     private :start
@@ -320,21 +326,11 @@ module Student
     def waiting = @waiting ||= Requests::Waiting.new(@coach, @user)
     private :waiting
 
-    # Whether the student has a calendar whose busy times are kept (Google Calendar, or Apple Calendar on
-    # their iPhone): the page then says what "Busy for you" means.
-    def my_calendar? = @user.present? && @user.calendar_connections.with_busy_times.exists?
+    def my_calendar? = my_busy.calendar?
+    def busy_line = my_busy.line
 
-    # "your calendar" for an iPhone's (spec, slice 9's choice 12).
-    def busy_line
-      "#{BUSY_WORDS}: your #{Copy.calendar_name(CalendarConnection.all_google?([ @user ]))} has something then. You can still book it."
-    end
-
-    # The student's own busy times (their Google Calendar), over the weeks the page shows.
-    def busy_for_me?(starts_at, ends_at)
-      @my_busy ||= my_calendar? ? @user.calendar_busy_blocks.where("ends_at > ?", @now).to_a : []
-      @my_busy.any? { _1.starts_at < ends_at && _1.ends_at > starts_at }
-    end
-    private :busy_for_me?
+    def my_busy = @my_busy ||= BusyTimes.new(@user, now: @now)
+    private :my_busy
 
     # With no start free for the length; another length may still have one.
     def none_line
@@ -465,7 +461,7 @@ module Student
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free)
+      [ money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), book.least_line ].compact.join(" ")
     end
 
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to

@@ -104,7 +104,7 @@ module Coach
     def weather_reports
       reports(self.class.waiting_weather(@coach).includes(:reported_by)) do |report, payment|
         payer = payment.payer_first_name
-        [ report.answer_by, LessonDetailLines.student_weather(report, payer: payer), LessonDetailLines.student_weather_answer_by(report) ]
+        [ report.answer_by, LessonDetailLines.student_weather(report, payer: payer, now: @now), LessonDetailLines.student_weather_answer_by(report) ]
       end
     end
 
@@ -299,7 +299,7 @@ module Coach
       lesson = entry.request if entry.kind == "booking"
       return unless lesson&.make_up?
 
-      "Instead of #{entry.learner.name}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
+      "Instead of #{Copy.first_name(entry.learner.name)}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
     end
 
     # For a booking or a weekly request that asks for a group class: its size, what each student pays and

@@ -12,7 +12,8 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
-import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../lesson/series_scope_sheet.dart'
+    show SheetGrabber, closeLessonSheet, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show showShareLinkSheet;
 import 'student_lesson_screen.dart'
@@ -411,23 +412,27 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
       _refusal = null;
     });
     final provider = groupClassProvider(widget.classKey);
-    final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       final answer = await ref
           .read(provider.notifier)
           .leave(widget.learner.id, scope);
-      navigator.pop();
+      if (mounted) closeLessonSheet<_Refusal>(context);
       _answered(answer, messenger, router);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
+      if (saidOnceClosed(this, messenger, e)) {
+        return container.invalidate(provider);
+      }
+      if (!mounted) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message, fromSheet: true);
       }
       if (e is ApiError && e.status == 409) {
         ref.invalidate(provider);
-        navigator.pop<_Refusal>((message: e.message, webUrl: null));
+        closeLessonSheet<_Refusal>(context, (message: e.message, webUrl: null));
         return;
       }
       setState(() {
@@ -591,17 +596,21 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       _refusal = null;
     });
     final provider = groupClassProvider(widget.classKey);
-    final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       final answer = await ref
           .read(provider.notifier)
           .join(widget.step.apiPath, _body);
-      navigator.pop();
+      if (mounted) closeLessonSheet<_Refusal>(context);
       _answered(answer, messenger, router);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
+      if (saidOnceClosed(this, messenger, e)) {
+        return container.invalidate(provider);
+      }
+      if (!mounted) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message, fromSheet: true);
       }
@@ -611,7 +620,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
         ref.invalidate(provider);
       }
       if (e is ApiError && e.status == 409) {
-        navigator.pop<_Refusal>((message: e.message, webUrl: webUrl));
+        closeLessonSheet<_Refusal>(context, (
+          message: e.message,
+          webUrl: webUrl,
+        ));
         return;
       }
       setState(() {

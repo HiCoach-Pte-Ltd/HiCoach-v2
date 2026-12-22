@@ -10,9 +10,11 @@ import '../models/lesson_card.dart';
 import 'package_progress.dart';
 import 'pressable.dart';
 import 'status_chip.dart';
+import 'time_block.dart';
 
 /// The series mark: a repeat icon plus the rule in words ("Every Sat").
-/// Emerald 700 on light. Shown on every lesson that is part of a series.
+/// Grey on light: it can't be tapped, and Emerald words read as a link.
+/// Shown on every lesson that is part of a series.
 class HcSeriesMark extends StatelessWidget {
   const HcSeriesMark({super.key, required this.weekday});
 
@@ -20,7 +22,7 @@ class HcSeriesMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.colors.emerald700;
+    final color = context.colors.grey;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -77,7 +79,6 @@ class HcLessonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final start = SgFormat.toSingapore(lesson.startsAt);
     final note = lesson.privateNote?.split('\n').first.trim();
     // The note from the student's previous lesson, when this one has none.
     final previous = lesson.privateNoteFrom != null;
@@ -126,37 +127,15 @@ class HcLessonCard extends StatelessWidget {
               direction: large ? Axis.vertical : Axis.horizontal,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
+                HcTimeBlock(
                   key: const ValueKey('lesson-time-block'),
-                  constraints: const BoxConstraints(minWidth: 84),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: HiCoachShape.space12,
-                    vertical: HiCoachShape.space16,
-                  ),
-                  color: blockFill,
-                  child: Wrap(
-                    direction: large ? Axis.horizontal : Axis.vertical,
-                    spacing: large ? HiCoachShape.space8 : 0,
-                    crossAxisAlignment: large
-                        ? WrapCrossAlignment.center
-                        : WrapCrossAlignment.start,
-                    children: [
-                      if (next)
-                        Text(
-                          'Next',
-                          style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                        ),
-                      Text(
-                        SgFormat.time(start),
-                        style: HiCoachText.startTime.copyWith(color: timeColor),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        SgFormat.length(lesson.duration),
-                        style: HiCoachText.caption.copyWith(color: lengthColor),
-                      ),
-                    ],
-                  ),
+                  startsAt: lesson.startsAt,
+                  duration: lesson.duration,
+                  fill: blockFill,
+                  timeColor: timeColor,
+                  lengthColor: lengthColor,
+                  next: next,
+                  above: large,
                 ),
                 // Flex 0 when stacked: under the time it takes its own height.
                 Expanded(

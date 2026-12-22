@@ -15,10 +15,12 @@ import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
@@ -202,17 +204,21 @@ class _Header extends StatelessWidget {
       message: 'Your profile and settings',
       child: Semantics(
         button: true,
-        child: InkResponse(
-          key: const ValueKey('home-profile'),
-          onTap: () => context.push(Routes.settings),
-          radius: 26,
-          child: SizedBox.square(
-            dimension: 48,
-            child: Center(
-              child: HcAvatar(
-                name: s?.firstName,
-                photoUrl: s?.photoUrl,
-                onDark: true,
+        child: HcFocusRing(
+          radius: BorderRadius.circular(HiCoachShape.radiusPill),
+          onDark: true,
+          child: InkResponse(
+            key: const ValueKey('home-profile'),
+            onTap: () => context.push(Routes.settings),
+            radius: 26,
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: HcAvatar(
+                  name: s?.firstName,
+                  photoUrl: s?.photoUrl,
+                  onDark: true,
+                ),
               ),
             ),
           ),
@@ -300,6 +306,8 @@ class _InvitePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return HcPressable(
+      onDark: true,
+      radius: BorderRadius.circular(HiCoachShape.radiusPill),
       onTap: () => context.go(Routes.inviteFrom(0)),
       builder: (context, pressed) => Semantics(
         button: true,
@@ -680,6 +688,7 @@ class _RequestsState extends ConsumerState<_Requests> {
             excludeSemantics: true,
             onTap: () => setState(() => _open = !_open),
             child: HcPressable(
+              radius: BorderRadius.circular(HiCoachShape.radiusLg),
               onTap: () => setState(() => _open = !_open),
               builder: (context, pressed) => Container(
                 key: const ValueKey('home-requests-row'),
@@ -975,6 +984,7 @@ class _StudentBar extends StatelessWidget {
     final amount = SgFormat.money(student.earnedCents);
     final top = place == 1;
     final placeWords = joint ? 'Joint ${_ordinal(place)}' : _ordinal(place);
+    final large = HcLayout.largeTextOf(context);
     final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       container: true,
@@ -1002,24 +1012,20 @@ class _StudentBar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          student.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                        ),
-                      ),
-                      const SizedBox(width: HiCoachShape.space8),
-                      Text(
-                        amount,
-                        style:
-                            (top ? HiCoachText.bodyStrong : HiCoachText.label)
-                                .copyWith(color: c.ink),
-                      ),
-                    ],
+                  // With large text the amount goes under the name, which was
+                  // cut to a letter or two beside it.
+                  HcLabelAndValue(
+                    label: Text(
+                      student.name,
+                      maxLines: large ? null : 1,
+                      overflow: large ? null : TextOverflow.ellipsis,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                    value: Text(
+                      amount,
+                      style: (top ? HiCoachText.bodyStrong : HiCoachText.label)
+                          .copyWith(color: c.ink),
+                    ),
                   ),
                   if (note != null)
                     Text(
@@ -1317,16 +1323,17 @@ class _MoneyBand extends StatelessWidget {
       ? '${SgFormat.money(summary.pendingCents)} pending'
       : null;
 
-  /// "Withdraw by 11:59 pm tonight to be paid Sun 13 Dec", or with the day
-  /// ("... 11:59 pm Sat 19 Dec to be paid Sun 20 Dec") when it is not today.
+  /// The Wallet's words, "Withdraw by Sat 19 Dec, 11:59 pm to be paid on Sun
+  /// 20 Dec.", with "11:59 pm tonight" when it is today.
   String get _withdrawLine {
     final by = SgFormat.toSingapore(summary.withdrawBy);
     final today = SgFormat.toSingapore(now);
     final tonight =
         by.year == today.year && by.month == today.month && by.day == today.day;
-    final when = tonight ? 'tonight' : SgFormat.day(by);
-    return 'Withdraw by ${SgFormat.time(by)} $when to be paid '
-        '${SgFormat.day(summary.paidOn)}';
+    final when = tonight
+        ? '${SgFormat.time(by)} tonight'
+        : '${SgFormat.day(by)}, ${SgFormat.time(by)}';
+    return 'Withdraw by $when to be paid on ${SgFormat.day(summary.paidOn)}.';
   }
 
   @override
@@ -1458,7 +1465,7 @@ class _MoneyBand extends StatelessWidget {
                     ),
                     minimumSize: const Size(44, 44),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
+                  ).copyWith(side: hcButtonSide(c, onDark: true)),
                   child: const Text('Withdraw'),
                 ),
               ),
