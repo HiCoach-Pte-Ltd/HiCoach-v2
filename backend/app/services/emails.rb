@@ -12,6 +12,8 @@ module Emails
   # Where a person writes for help, at the foot of every email (Joshua, 21 Dec 2026): no-reply isn't read.
   HELP = "hello@hicoach.app".freeze
   STOP_PURPOSE = :reminder_emails
+  # ".example" is kept free by the internet's own rules, so nobody can own an address that ends so.
+  REVIEWERS = "@app-review.example".freeze
 
   def self.on? = Rails.env.test? || ENV["SMTP_ADDRESS"].present?
 
@@ -20,9 +22,11 @@ module Emails
     on? && user.email.present? && user.reminder_emails_stopped_at.nil? && !sample?(user)
   end
 
-  # The test server's sample people have made-up addresses (SampleWorld). Mail to them would bounce, and
-  # Amazon pauses an account that bounces too much.
-  def self.sample?(user) = ENV["HICOACH_STAGING"] == "1" && user.email.end_with?("@example.sg")
+  # The test server's sample people have made-up addresses (SampleWorld), and so do the app stores' reviewers on
+  # any server (ReviewerSignIns). Mail to them would bounce, and Amazon pauses an account that bounces too much.
+  def self.sample?(user)
+    user.email.end_with?(REVIEWERS) || (ENV["HICOACH_STAGING"] == "1" && user.email.end_with?("@example.sg"))
+  end
 
   # "your" lesson, or "Chloe's" for a parent.
   def self.whose(learner, user) = learner.name == user.name ? "your" : "#{Copy.first_name(learner.name)}'s"
