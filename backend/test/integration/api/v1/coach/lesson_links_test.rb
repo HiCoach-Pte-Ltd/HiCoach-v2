@@ -25,6 +25,18 @@ class CoachLessonLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Lisa Moh", "Chloe", "Parent of Chloe", true ], student.values_at("name", "learner_name", "line", "for_child")
   end
 
+  test "a name typed in the student picker goes in the body; an app that still puts it in the address gets the same" do
+    at_sample_time { post "/api/v1/coach/students/search", params: { query: "chl" }, headers: auth(:daniel), as: :json }
+    assert_response :ok
+    typed = response.parsed_body
+    assert_equal [ "Chloe" ], typed["students"].pluck("learner_name")
+    at_sample_time { get "/api/v1/coach/students", params: { query: "chl" }, headers: auth(:daniel) }
+    assert_equal typed, response.parsed_body
+
+    at_sample_time { post "/api/v1/coach/students/search", params: { query: "chl" }, headers: auth(:lisa), as: :json }
+    assert_response :forbidden
+  end
+
   test "the student picker can list only who one person books for" do
     at_sample_time { get "/api/v1/coach/students", params: { payer_id: users(:lisa).id }, headers: auth(:daniel) }
     assert_response :ok

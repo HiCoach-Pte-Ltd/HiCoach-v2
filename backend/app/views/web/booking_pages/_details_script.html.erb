@@ -1,8 +1,9 @@
 <%# The details step's small helpers. Each row says what is set as it changes, in the server's words
-    while nothing is (data-empty). The new child's fields show only once "A new child" is picked. A
-    field the browser finds missing opens its row. The money line is asked for again from the
-    server (GET /:slug/money) when the form changes; while that can't be had, it is the general line.
-    No money is worked out here. %>
+    while nothing is (data-empty). The new child's fields show, and must be filled in, only once "A new child" is
+    picked. A field the browser finds missing opens its row. "Custom time" and "Change the time" take what is
+    filled in along (POST /:slug/custom), and "Book now" is off while the booking is sent. The money line is
+    asked for again from the server (GET /:slug/money) when the form changes; while that can't be had, it is
+    the general line. No money is worked out here. %>
 <script>
   (function () {
     var form = document.querySelector("[data-book-form]");
@@ -29,6 +30,9 @@
       if (promo) say("promo", promo.value.trim().toUpperCase());
       var who = form.querySelector('input[name="learner_id"]:checked');
       child.hidden = !(who && who.value === "new");
+      child.querySelectorAll("input, select").forEach(function (field) { field.required = !child.hidden; });
+      // "Picked for Chloe": the button may be pressed without seeing "Who is it for?" further up.
+      form.querySelector("[data-book-for]").textContent = who ? " for " + who.getAttribute("data-for") : "";
     }
 
     var asked = 0;
@@ -74,6 +78,37 @@
       var row = event.target.closest("details");
       if (row) row.open = true;
     }, true);
+
+    form.addEventListener("click", function (event) {
+      var link = event.target.closest("[data-book-keep]");
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      event.preventDefault();
+      var to = new URL(link.href);
+      var day = document.querySelector("[data-day][aria-pressed=true]");
+      if (day) to.searchParams.set("day", day.getAttribute("data-day").replace("day-", ""));
+      var book = form.action;
+      // The form's own token is for booking only; the page's is for any address here.
+      var token = document.querySelector('meta[name="csrf-token"]');
+      if (token) form.querySelector('[name="authenticity_token"]').value = token.content;
+      form.action = to.href;
+      form.submit();
+      form.action = book;
+    });
+
+    // The first press sends the booking, and the button says so; a second does nothing.
+    var button = form.querySelector("button[type=submit]");
+    var label = button.textContent;
+    function sending(on) {
+      button.disabled = on;
+      button.textContent = on ? form.getAttribute("data-sending") : label;
+      if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
+    }
+    // On the document, so after the form's own check of the place, which can stop it.
+    document.addEventListener("submit", function (event) {
+      if (event.target === form && !event.defaultPrevented) sending(true);
+    });
+    // Back to this page as the browser kept it.
+    window.addEventListener("pageshow", function (event) { if (event.persisted) sending(false); });
     rows();
     // A custom time, or what came back after a refusal: the line for it at once.
     ask();

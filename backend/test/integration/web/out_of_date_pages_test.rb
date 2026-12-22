@@ -2,6 +2,7 @@ require "test_helper"
 
 # A page left open while the person signed in or out in another tab: its forms carry the token of the old
 # session, which is refused. The page opens again and says so, in place of a reason that isn't the real one.
+# Signing in from such a page is in sign_in_pages_test.
 class WebOutOfDatePagesTest < ActionDispatch::IntegrationTest
   PAGE = "/daniel-reyes".freeze
   CHECK = "This page was out of date, so nothing was sent. Check it, then send it again.".freeze
@@ -60,34 +61,7 @@ class WebOutOfDatePagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-out-of-date", "This page was out of date, so nothing was sent. Sign in, then send it again."
   end
 
-  test "signing in on such a page: signed in already it only opens the page again, else the sign-in box says why" do
-    at_sample_time do
-      out_of_date { post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: PAGE } }
-      assert_redirected_to PAGE
-      follow_redirect!
-      assert_select "#sign-in .web-error", "This page was out of date. Sign in again."
-      assert_select ".web-out-of-date", 0
-
-      sign_in
-      out_of_date { post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: PAGE } }
-      assert_redirected_to PAGE
-      follow_redirect!
-      assert_select ".web-error", 0
-    end
-  end
-
-  test "signing out on such a page, signed out already, says nothing" do
-    out_of_date { delete "/auth", params: { return_to: PAGE } }
-    assert_redirected_to PAGE
-    follow_redirect!
-    assert_select ".web-out-of-date", 0
-  end
-
-  test "a page's own script is told to open the page again: Google's sign-in and the card form" do
-    out_of_date { post "/auth/google", params: { credential: "x" }, as: :json }
-    assert_response :unprocessable_entity
-    assert_equal true, response.parsed_body["reload"]
-
+  test "a page's own script is told to open the page again, as the card form's does" do
     sign_in
     with_payments do
       out_of_date { post "/account/card/setup", headers: { "X-Reopens" => "1" }, as: :json }
