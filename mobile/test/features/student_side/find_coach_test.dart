@@ -637,6 +637,35 @@ void main() {
       expect(_path(app), Routes.studentHome);
     });
 
+    testPhone('says what is owed first, and leads to Your card', (t) async {
+      final app = _app(
+        reply: (o) => o.path == _home
+            ? jsonReply(200, {
+                ..._example('home'),
+                'to_pay': {
+                  'title': r'S$80 to pay',
+                  'line': "You can't book another lesson until this is paid.",
+                  'button': "See what's owed",
+                },
+              })
+            : null,
+      );
+      await app.pump(t);
+      expect(
+        t.getTopLeft(find.text(r'S$80 to pay')).dy,
+        lessThan(t.getTopLeft(find.text('Waiting for you')).dy),
+      );
+      await _tap(t, find.text("See what's owed"));
+      expect(_path(app), Routes.studentCard);
+    });
+
+    test('a Home kept from before the API said what is owed still reads', () {
+      expect(
+        StudentHome.fromJson(_example('home')..remove('to_pay')).toPay,
+        isNull,
+      );
+    });
+
     testPhone('has no Find a coach when the API sends none', (t) async {
       final app = _app(
         reply: (o) => o.path == _home ? jsonReply(200, someoneNew()) : null,

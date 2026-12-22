@@ -651,7 +651,7 @@ button.web-head-back { background: none; border: 0; }
 
 .web-detail { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-detail > * { margin: 0; }
-.web-detail .web-button { margin-top: 0; }
+.web-detail .web-button, .web-ask > .web-button { margin-top: 0; }
 .web-lines { display: flex; flex-direction: column; gap: var(--space-2); }
 .web-lines p { margin: 0; overflow-wrap: anywhere; }
 .web-lines form { margin-top: var(--space-2); }

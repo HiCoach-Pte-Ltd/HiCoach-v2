@@ -80,6 +80,24 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
   end
 
+  test "Home says what is owed and leads here, only while payments are on, and not once it is paid" do
+    owed = owed_lesson
+    travel_to(t("2026-12-12 08:45")) do
+      with_payments do
+        post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
+        get "/home"
+        assert_select ".web-ask h2", "S$80 to pay"
+        assert_select ".web-ask p", "You can't book another lesson until this is paid."
+        assert_select ".web-ask a[href='/account/card']", "See what's owed"
+      end
+      get "/home"
+      assert_select "#home-owed", 0
+      owed.update!(paid_at: Time.current)
+      with_payments { get "/home" }
+      assert_select "#home-owed", 0
+    end
+  end
+
   test "a lesson that isn't paid for is shown, and Pay now pays it with the saved card" do
     give_card(lisa)
     owed = owed_lesson

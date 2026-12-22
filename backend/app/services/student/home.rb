@@ -46,6 +46,13 @@ module Student
     # "Sat 12 Dec", beside the greeting.
     def today = Copy.day(@now)
 
+    # "S$80 to pay", with the way to "Your card" (CardPage.on_home); or nil.
+    def to_pay
+      return @to_pay if defined?(@to_pay)
+
+      @to_pay = CardPage.on_home(@user, now: @now)
+    end
+
     def nothing_soon_line = "Nothing booked in the next #{Agenda::WEEKS_AHEAD} weeks."
 
     # The next confirmed lesson or class that hasn't ended, or nil.
