@@ -43,6 +43,16 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_includes page, "We finished at 12."
   end
 
+  test "a lesson cancelled because the coach didn't show up doesn't say its credit was used: it went back" do
+    sign_in_staff
+    lesson.update_columns(reserved_credit_minutes: 60)
+    disagreement
+    assert_includes page, "1 h of credit used"
+    lesson.update_columns(status: "cancelled")
+    Cancellation.create!(lesson: lesson, reason: "coach_no_show", inside_window: true, cancelled_at: t("2026-12-12 11:30"), cancelled_by: users(:lisa))
+    assert_not_includes page, "of credit used"
+  end
+
   test "someone who approves payouts decides, and it moves to the decided ones" do
     sign_in_approver
     disagreement
