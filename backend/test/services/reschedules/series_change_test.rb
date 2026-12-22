@@ -294,8 +294,11 @@ module Reschedules
       lesson = Lesson.find(lessons(:chloe_today).id)
       count = 0
       counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
-        Propose.new(fresh_coach, lesson, starts_at: t("2026-12-13 09:00"), scope: "all_later", weeks: weeks, now: now).call
+      # Without the query cache: which reads it answers depends on the order the rows happen to come in.
+      ActiveRecord::Base.uncached do
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+          Propose.new(fresh_coach, lesson, starts_at: t("2026-12-13 09:00"), scope: "all_later", weeks: weeks, now: now).call
+        end
       end
       count
     end

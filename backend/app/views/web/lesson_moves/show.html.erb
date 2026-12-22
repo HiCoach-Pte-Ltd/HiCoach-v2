@@ -48,12 +48,17 @@
       <% if @move.until_on %>
         <%= hidden_field_tag :until_on, @move.until_on.iso8601, id: nil %>
       <% end %>
-      <%= render "web/shared/days", days: @move.days, type: @move.one_time? ? "radio" : "checkbox" %>
+      <%# What was picked before a refusal is still picked: among the suggestions if it is there, else on its day. %>
+      <% type, picked = @move.one_time? ? "radio" : "checkbox", Array(flash[:times]) %>
+      <% if @move.suggested %>
+        <%= render "web/shared/day", day: @move.suggested, type: type, wide: true, picked: picked %>
+      <% end %>
+      <%= render "web/shared/days", days: @move.days, type: type, first: @move.first_shown, picked: picked - @move.suggestions.map(&:value) %>
       <label class="web-field">
         <span class="web-label"><%= @move.note_label %></span>
-        <textarea name="note" rows="2" maxlength="<%= @move.note_max %>"></textarea>
+        <textarea name="note" rows="2" maxlength="<%= @move.note_max %>"><%= flash[:note] %></textarea>
       </label>
-      <button type="submit" class="web-button"><%= @move.button %></button>
+      <div class="web-move-ask"><button type="submit" class="web-button" data-busy="Sending…"><%= @move.button %></button></div>
     <% end %>
   <% end %>
   <a class="web-keep" href="<%= @move.lesson_path %>"><%= @move.keep_label %></a>

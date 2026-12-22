@@ -15,9 +15,13 @@ module Lessons
   # are charged, and the student's note if they typed one. A student who ends a series is told too
   # (series_cancelled_by_student).
   #
+  # The page and the app send back what they said it costs (shown_cost). When that has changed since, because the
+  # free time ran out while the page was open, nothing is cancelled and the page says what it costs now.
+  #
+  # Sent again by the same person (a double tap, or a lost answer), it answers as the first time and changes nothing.
+  #
   # Refused (Requests::Refused): invalid_scope (all_later on a lesson with no active series),
-  # not_cancellable (not booked, or started; a second call gets this and changes nothing),
-  # reason_needed (a note over 300 characters).
+  # not_cancellable (not booked, or started), cancel_cost_changed, reason_needed (a note over 300 characters).
   class CancelByStudent
     KIND = "student".freeze
     SCOPES = CancelByCoach::SCOPES
@@ -48,14 +52,24 @@ module Lessons
       CancelByCoach.lessons_for(lesson, scope: scope, now: now)
     end
 
+    # What cancelling these lessons now costs, to compare and never to show: how many are charged, and the minutes
+    # of credit and the cents they take.
+    def self.cost(lessons, now:)
+      charged = lessons.select { Cancellations::Rules.decide(lesson: _1, kind: KIND, now: now).charged }
+      payments = charged.map { Payment.new(_1, now: now) }
+      [ charged.size, payments.sum(&:credit_minutes), payments.sum(&:no_trip_card_cents) ].join("-")
+    end
+
     # user: the login that pays for the lesson, or another parent of the child it is for (Family).
     # A late cancellation is charged to the one who pays, whoever cancels; they are told
-    # (lesson_changed_by_parent).
-    def initialize(user, lesson, scope:, now:, note: nil)
+    # (lesson_changed_by_parent). shown_cost: Student::CancelPage#shown_cost as the page was drawn; nil from an app
+    # build that doesn't send it, and then nothing is compared.
+    def initialize(user, lesson, scope:, now:, note: nil, shown_cost: nil)
       @user = user
       @lesson = lesson
       @scope = scope.to_s.presence || "this_lesson"
       @note = note.to_s.squish.presence
+      @shown_cost = shown_cost.to_s.presence
       @now = now
     end
 
@@ -65,12 +79,19 @@ module Lessons
 
       CoachLock.with(@lesson.coach_profile) do
         @lesson.reload
+        done = cancelled_already
+        next done if done
+
         self.class.check!(@lesson, scope: @scope, now: @now)
         if @note && @note.length > NOTE_MAX_LENGTH
           raise ::Requests::Refused.new("reason_needed", Copy.refusal("reason_too_long"))
         end
 
         lessons = self.class.lessons_for(@lesson, scope: @scope, now: @now)
+        if @shown_cost && @shown_cost != self.class.cost(lessons, now: @now)
+          raise ::Requests::Refused.new("cancel_cost_changed", Copy.refusal("cancel_cost_changed"))
+        end
+
         decisions = lessons.map { cancel(_1) }
         CancelByCoach.end_series!(@lesson, now: @now) if @scope == "all_later"
         notify(lessons, decisions)
@@ -79,6 +100,17 @@ module Lessons
     end
 
     private
+
+    # What the same person's same cancellation cancelled before, or nil.
+    def cancelled_already
+      cancellation = @lesson.cancellation
+      return unless cancellation&.reason == KIND && cancellation.cancelled_by_id == @user.id
+      return [ @lesson ] if @scope == "this_lesson"
+      return unless @lesson.recurring_series&.status == "cancelled"
+
+      @lesson.recurring_series.lessons.joins(:cancellation).order(:starts_at)
+             .where(cancellations: { cancelled_at: cancellation.cancelled_at, cancelled_by_id: @user.id }).to_a
+    end
 
     def cancel(lesson)
       decision = Cancellations::Rules.decide(lesson: lesson, kind: KIND, now: @now)

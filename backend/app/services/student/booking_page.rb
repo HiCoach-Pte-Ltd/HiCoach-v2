@@ -227,8 +227,7 @@ module Student
 
     def length_label = "Length"
 
-    # The four lengths, each a link to the page with that length (a new length starts afresh, so the
-    # starts picked are cleared).
+    # The four lengths, each a link to the page with that length (which clears the starts picked).
     def lengths
       wanted = { wanted: @wanted.map(&:iso8601) } if @wanted.any?
       Requests::Book::LENGTHS.map { Length.new(label: Copy.duration(_1), path: "#{path}?#{{ length: _1, **wanted.to_h }.to_query}", current: _1 == @length) }

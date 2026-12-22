@@ -26,6 +26,16 @@ module Series
       WeeksIn.new(new(lesson.recurring_series, change: request), first_on..request.until_on)
     end
 
+    # The lessons made for many series' weeks ({ series => its occurrences }), by [series id, usual
+    # start], in one query.
+    def self.lessons_for_all(weeks)
+      usual = weeks.values.flatten.map(&:usual_starts_at).uniq
+      return {} if usual.empty?
+
+      Lesson.where(recurring_series_id: weeks.keys.map(&:id), series_usual_starts_at: usual).includes(:cancellation)
+            .index_by { [ _1.recurring_series_id, _1.series_usual_starts_at ] }
+    end
+
     # The occurrences that start at or after from_time and before to_time, earliest first.
     def between(from_time, to_time)
       margin = max_shift_days + 1
@@ -94,7 +104,10 @@ module Series
 
     private
 
-    def occurrence_on(date)
+    # Kept once worked out: the pickers ask about the same weeks for every slot they show.
+    def occurrence_on(date) = (@occurrences ||= {})[date] ||= work_out(date)
+
+    def work_out(date)
       usual = date.in_time_zone + @series.start_minute.minutes
       starts_at = usual + period_offset(date).minutes
       week = weeks[usual]
