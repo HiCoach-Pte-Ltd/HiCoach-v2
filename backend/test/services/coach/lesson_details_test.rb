@@ -153,6 +153,15 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil details(:james_wong_cancelled).dig(:cancellation, :reason_line)
   end
 
+  test "what a student gave as the reason reads as theirs, not the coach's" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(status: "cancelled")
+    cancellation = Cancellation.create!(lesson: lesson, cancelled_by: lesson.payer, reason: "student", inside_window: true, note: "Fever, sorry.")
+    assert_equal "Priya's reason: Fever, sorry", details(lesson).dig(:cancellation, :reason_line)
+    cancellation.update!(note: nil)
+    assert_nil details(lesson.reload).dig(:cancellation, :reason_line)
+  end
+
   test "what the cancel sheet offers: weather from 2 hours before the start, and for one lesson only" do
     assert_equal({ withdraw: false, reasons: { "this_lesson" => %w[student_asked other], "all_later" => %w[student_asked other] } },
                  details(:chloe_today)[:cancel])
