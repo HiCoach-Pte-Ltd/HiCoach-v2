@@ -8,6 +8,7 @@ import '../format/sg_format.dart';
 import '../models/class_card.dart';
 import 'lesson_card.dart' show HcIconLine, HcRainLine;
 import 'pressable.dart';
+import 'status_chip.dart';
 
 /// "Group class · 2 of 4 joined" ("Weekly class · ..." for a class that
 /// repeats), with people for a class that holds its time and an hourglass for
@@ -135,9 +136,26 @@ class HcClassCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          groupClass.title,
-                          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                        // The status beside the name, as on a lesson card.
+                        SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            spacing: HiCoachShape.space8,
+                            runSpacing: HiCoachShape.space4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            alignment: WrapAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                groupClass.title,
+                                style: HiCoachText.bodyStrong.copyWith(
+                                  color: c.ink,
+                                ),
+                              ),
+                              if (StatusChipKind.forClass(groupClass)
+                                  case final kind?)
+                                HcStatusChip(kind: kind),
+                            ],
+                          ),
                         ),
                         HcIconLine(
                           icon: Symbols.location_on_rounded,

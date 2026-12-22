@@ -22,11 +22,24 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
     group_class
   end
 
+  test "a class that is over says how it ended, on Schedule and Home" do
+    group_class = make_class("2026-12-12 08:00", joined: %i[chloe marcus])
+    ended = lambda do |at|
+      group_class.reload
+      [ GroupClasses::Card.between(coach, t("2026-12-12 00:00"), t("2026-12-13 00:00"), now: at),
+        Coach::HomeSummary.new(coach, now: at).call.dig(:today, :group_classes) ].map { |cards| cards.sole[:ended] }.uniq.sole
+    end
+    assert_nil ended.(t("2026-12-12 09:29"))
+    assert_equal "completed", ended.(t("2026-12-12 09:30"))
+    group_class.update!(weather_stopped_at: t("2026-12-12 08:20"), weather_played_minutes: 30)
+    assert_equal "stopped_by_weather", ended.(t("2026-12-12 09:30"))
+  end
+
   test "Schedule lists a class from when it is made, with how many have joined" do
     group_class = make_class("2026-12-16 08:00")
     assert_equal [ { id: group_class.id, title: "Beginners' clinic", starts_at: "2026-12-16T08:00:00+08:00",
                      ends_at: "2026-12-16T09:30:00+08:00", location_name: "Kallang Tennis Centre", capacity: 4, joined: 0,
-                     joined_line: "0 of 4 joined", weekly: false, rain: nil } ], schedule[:group_classes]
+                     joined_line: "0 of 4 joined", weekly: false, ended: nil, rain: nil } ], schedule[:group_classes]
 
     GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))
     GroupClassPlace.create!(group_class: group_class, learner: learners(:marcus), payer: users(:lisa))

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../models/class_card.dart';
 import '../models/lesson_card.dart';
 
 /// The chips of the StatusChip component. The wording is fixed so coaches
@@ -62,6 +63,14 @@ enum StatusChipKind {
         return declined;
     }
   }
+
+  /// How a group class ended, or null for one still to come or under way.
+  static StatusChipKind? forClass(ClassCard groupClass) =>
+      switch (groupClass.ended) {
+        null => null,
+        'stopped_by_weather' => stoppedByWeather,
+        _ => completed,
+      };
 }
 
 /// A word plus an icon, never colour alone. Wraps rather than cutting its word.

@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hi_coach/core/widgets/status_chip.dart';
+import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:hi_coach/features/schedule/schedule_screen.dart';
@@ -300,6 +302,39 @@ void main() {
       expect(find.text('Group class · 0 of 4 joined'), findsOneWidget);
       expect(semantic('Sat 12 Dec, today, 2 lessons, 1 class'), findsOneWidget);
       handle.dispose();
+    });
+
+    testPhone('a class that is over has the chip a lesson has', (t) async {
+      final schedule = example('coach_schedule')
+        ..['group_classes'] = [
+          classCard(
+            start: '2026-12-12T07:00:00+08:00',
+            end: '2026-12-12T08:00:00+08:00',
+            ended: 'completed',
+          ),
+          classCard(
+            id: 'c2',
+            start: '2026-12-12T06:00:00+08:00',
+            end: '2026-12-12T07:00:00+08:00',
+            ended: 'stopped_by_weather',
+          ),
+        ];
+      await openSchedule(t, scheduleApp(schedule: schedule));
+      Finder chip(String text) => find.descendant(
+        of: find.byType(HcStatusChip),
+        matching: find.text(text),
+      );
+      expect(chip('Stopped by weather'), findsOneWidget);
+      await t.tap(find.text('Day'));
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(HcClassCard),
+          matching: chip('Completed'),
+        ),
+        findsOneWidget,
+      );
+      expect(chip('Stopped by weather'), findsOneWidget);
     });
 
     testPhone('an empty weekly class holds its time, so it does not wait', (

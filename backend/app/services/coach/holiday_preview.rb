@@ -195,7 +195,7 @@ module Coach
       classes.map do |group_class|
         joined = class_joined[group_class.id]
         late = late_classes.include?(group_class)
-        GroupClasses::Card.call(group_class, joined).merge(within_24_hours: late, outcome: HolidayLines.group_class(joined, point: late))
+        GroupClasses::Card.call(group_class, joined, now: @now).merge(within_24_hours: late, outcome: HolidayLines.group_class(joined, point: late))
       end
     end
 

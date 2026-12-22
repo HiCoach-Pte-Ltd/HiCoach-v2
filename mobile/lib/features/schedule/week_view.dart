@@ -526,7 +526,7 @@ class _Week extends StatelessWidget {
             _ClassRow(
               groupClass: g,
               monday: monday,
-              over: sgDay(g.startsAt).isBefore(today),
+              over: g.ended != null || sgDay(g.startsAt).isBefore(today),
             ),
           ),
       for (final b in data.busy)
@@ -776,7 +776,7 @@ class _ClassRow extends StatelessWidget {
   final ClassCard groupClass;
   final DateTime monday;
 
-  /// The class was on an earlier day.
+  /// The class has ended.
   final bool over;
 
   @override
@@ -816,6 +816,11 @@ class _ClassRow extends StatelessWidget {
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),
                     const SizedBox(height: 6),
+                    if (StatusChipKind.forClass(groupClass)
+                        case final kind?) ...[
+                      HcStatusChip(kind: kind),
+                      const SizedBox(height: HiCoachShape.space8),
+                    ],
                     HcClassMark(groupClass: groupClass, over: over),
                   ],
                 ),
