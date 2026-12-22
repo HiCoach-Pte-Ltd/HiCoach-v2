@@ -86,6 +86,18 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "tell the guard"
   end
 
+  test "a lesson with no note of its own shows the one from the previous lesson, with its date" do
+    lessons(:chloe_today).update!(coach_private_note: "Only for Daniel.")
+    at_sample_time do
+      sign_in_as_lisa
+      get "/home/lessons/#{lessons(:chloe_dec_19).id}"
+    end
+    assert_response :ok
+    assert_includes response.body, "From Daniel · previous lesson, Sat 12 Dec"
+    assert_includes response.body, "Two-handed backhand today. Bring water."
+    assert_not_includes response.body, "Only for Daniel."
+  end
+
   test "a lesson's page has no Message once the coach's account is switched off" do
     users(:daniel).update_columns(switched_off_at: Time.current)
     at_sample_time do

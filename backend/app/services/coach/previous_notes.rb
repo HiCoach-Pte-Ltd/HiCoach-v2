@@ -9,13 +9,17 @@ module Coach
   # each of the two notes is looked up on its own. Only a lesson still to come, or under way, shows a
   # previous note: it is a reminder for teaching it.
   #
+  # The student's page of the lesson shows the note for the student the same way (Student::LessonPage), and
+  # never the private one.
+  #
   # The lesson cards on Home and Schedule show the previous private note too (Joshua, 8 Dec 2026);
   # private_for reads it for a whole list in one query.
   class PreviousNotes
     BOOKED_STATUSES = %w[confirmed completed cancelled].freeze
 
-    # text: the note; from: the start of the lesson it was written on.
-    Note = Struct.new(:text, :from)
+    # text: the note; from: the start of the lesson it was written on; lesson: that lesson (not in private_for's
+    # list).
+    Note = Struct.new(:text, :from, :lesson)
 
     # The previous private note of each lesson that shows one: { lesson id => Note }.
     def self.private_for(lessons, now:)
@@ -59,7 +63,7 @@ module Coach
                              sport_id: @lesson.sport_id, status: BOOKED_STATUSES)
                       .where("starts_at < ?", @lesson.starts_at).where.not(column => nil)
                       .order(starts_at: :desc).first
-      Note.new(earlier[column], earlier.starts_at) if earlier && earlier[column].present?
+      Note.new(earlier[column], earlier.starts_at, earlier) if earlier && earlier[column].present?
     end
   end
 end
