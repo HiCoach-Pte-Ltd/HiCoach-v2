@@ -46,10 +46,9 @@ module Coach
     # The lessons counted after it are only the ones made so far, so the end of the series is said first,
     # as the student's page says it (Student::CancelPage).
     def stops_line
-      series = @lesson.recurring_series
-      time = Copy.time(Time.zone.today.in_time_zone + series.start_minute.minutes)
-      "#{Copy.first_name(@lesson.learner.name)}'s weekly lesson on #{Copy.weekday_plural(series.weekday)} at #{time} stops, " \
-        "and you can give the time to someone else."
+      pattern = RescheduleLines.pattern_start(@lesson)
+      "#{Copy.first_name(@lesson.learner.name)}'s weekly lesson on #{Copy.weekday_plural(pattern.to_date.cwday)} at " \
+        "#{Copy.time(pattern)} stops, and you can give the time to someone else."
     end
   end
 end

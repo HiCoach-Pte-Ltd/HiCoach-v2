@@ -70,6 +70,13 @@ module Coach
                      "The lessons leave your Google Calendar and Lisa's." ], p[:outcome]
     end
 
+    test "all later, a weekly lesson moved for good: the day and time that stop are the new ones" do
+      SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), offset_minutes: 28 * 60)
+      lessons(:chloe_today).move_to!(t("2026-12-13 15:00"), t("2026-12-13 16:00"))
+      assert_equal "Chloe's weekly lesson on Sundays at 3:00 pm stops, and you can give the time to someone else.",
+                   outcome(:chloe_today, "other", scope: "all_later").first
+    end
+
     test "all later, with two lessons less than 24 hours away" do
       lessons(:chloe_dec_19).move_to!(t("2026-12-13 07:00"), t("2026-12-13 08:00"))
       assert_equal "You get 2 penalty points, for the 2 lessons less than 24 hours away.", outcome(:chloe_today, "other", scope: "all_later")[2]
