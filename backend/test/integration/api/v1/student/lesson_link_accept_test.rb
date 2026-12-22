@@ -223,6 +223,104 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # What the app does when the bank wants an approval: the payment is held, and the link not accepted yet.
+  def approve(fake, name)
+    pay = "/api/v1/student/payments/lessons/#{lesson.id}"
+    post "#{pay}/setup", headers: auth(name)
+    assert_response :ok
+    intent = response.parsed_body.dig("session", "intent_id")
+    fake.approve(intent)
+    post pay, params: { intent_id: intent }, headers: auth(name), as: :json
+    assert_equal({ "done" => true }, response.parsed_body)
+    intent
+  end
+
+  test "a payment approved for part of the price isn't used once the card pays all of it" do
+    credit = give_credit(users(:lisa), 30)
+    give_card(users(:lisa))
+    with_payments do |fake|
+      old = approve(fake, :lisa)
+      assert_equal [ [ old, 4000 ] ], fake.held
+      credit.update!(expires_on: Date.new(2026, 12, 11))
+      post path("accept"), params: { shown_cents: 8000 }, headers: auth(:lisa)
+      assert_response :ok
+      assert_equal [ 8000 ], fake.held.map(&:last)
+      assert_equal %w[held released], lesson.card_payments.pluck(:status).sort
+    end
+  end
+
+  test "a payment approved before credit came to cover the lesson is let go as it is booked" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      approve(fake, :lisa)
+      give_credit(users(:lisa), 60)
+      post path("accept"), params: { shown_cents: 0 }, headers: auth(:lisa)
+      assert_response :ok
+      assert_equal [ [], "confirmed", 60 ], [ fake.held, lesson.status, lesson.reserved_credit_minutes ]
+    end
+  end
+
+  test "an old payment that can't be let go books nothing" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      approve(fake, :lisa)
+      lesson.update!(surcharge_cents: 3000)
+      fake.stub(:release, ->(*) { raise Payments::Unavailable, "down" }) do
+        post path("accept"), params: { shown_cents: 11_000 }, headers: auth(:lisa)
+      end
+      assert_equal [ "card_hold_unavailable", "waiting_for_student" ], [ error["code"], lesson.status ]
+    end
+  end
+
+  test "one person's approved payment never pays for another's lesson: a new student's link opened by two people" do
+    @link = make_link(student: { new: true })
+    [ :lisa, :marcus ].each { give_card(users(_1)) }
+    with_payments do |fake|
+      approve(fake, :lisa)
+      post path("accept"), params: { learner_name: "Marcus Tan", shown_cents: 8000 }, headers: auth(:marcus)
+      assert_response :ok
+      held = lesson.card_payments.open.sole
+      assert_equal [ users(:marcus), users(:marcus) ], [ lesson.payer, held.payer ]
+      assert_equal [ [ held.intent_id, 8000 ] ], fake.held
+      assert_equal "released", CardPayment.find_by!(payer: users(:lisa), lesson: lesson).status
+    end
+  end
+
+  test "two people accepting at the same moment: the one booked pays, and the other's hold is let go" do
+    @link = make_link(student: { new: true })
+    [ :lisa, :marcus ].each { give_card(users(_1)) }
+    with_payments do |fake|
+      marcus = LessonLinks::Confirm.new(LessonLink.find(@link.id), users(:marcus), now: Time.current, learner_name: "Marcus Tan")
+      lisa = LessonLinks::Confirm.new(LessonLink.find(@link.id), users(:lisa), now: Time.current, learner_name: "Lisa Moh")
+      # Marcus's whole try happens between Lisa's hold and her confirmation.
+      confirm = lisa.method(:confirm)
+      lisa.define_singleton_method(:confirm) { |payment| marcus.call; confirm.unbind.bind_call(self, payment) }
+      assert_raises(Requests::Refused) { lisa.call }
+      assert_equal users(:marcus), lesson.payer
+      assert_equal [ users(:marcus) ], lesson.card_payments.open.map(&:payer)
+      assert_equal 1, fake.held.size
+    end
+  end
+
+  test "someone who tries while another person's accept goes through keeps no hold on their card" do
+    @link = make_link(student: { new: true })
+    [ :lisa, :marcus ].each { give_card(users(_1)) }
+    with_payments do
+      lisa = LessonLinks::Confirm.new(LessonLink.find(@link.id), users(:lisa), now: Time.current, learner_name: "Lisa Moh")
+      marcus = LessonLinks::Confirm.new(LessonLink.find(@link.id), users(:marcus), now: Time.current, learner_name: "Marcus Tan")
+      # Lisa's whole try happens after Marcus's first check, before his card is held.
+      leftovers = marcus.method(:leftovers)
+      marcus.define_singleton_method(:leftovers) { |lesson| lisa.call; leftovers.unbind.bind_call(self, lesson) }
+      assert_raises(Requests::Refused) { marcus.call }
+      assert_equal users(:lisa), lesson.payer
+      assert_empty lesson.card_payments.open.where(payer: users(:marcus))
+
+      # Marcus's try let Lisa's hold go; the hold job puts it back on her card.
+      CardHoldsJob.perform_now
+      assert_equal [ users(:lisa), 8000 ], lesson.card_payments.open.sole.then { [ _1.payer, _1.amount_cents ] }
+    end
+  end
+
   test "someone with a lesson still unpaid is sent to the card page" do
     give_card(users(:lisa))
     with_payments do
