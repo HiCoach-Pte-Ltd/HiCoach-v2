@@ -47,6 +47,8 @@ module V1Database
     weekly.call(:early, :daniel, :lisa, Time.utc(2027, 1, 4, 23), [ slot.("23:00", "00:00") ], Time.utc(2027, 3, 1, 23)),
     weekly.call(:gap, :daniel, :lisa, Time.utc(2027, 1, 6, 2), [ slot.("02:00", "03:00"), slot.("04:00", "05:00") ], Time.utc(2027, 3, 3, 2)),
     weekly.call(:moved_day, :daniel, :lisa, Time.utc(2027, 1, 5, 6), [ slot.("06:00", "07:00") ], Time.utc(2027, 3, 2, 6)),
+    weekly.call(:no_slots, :daniel, :lisa, Time.utc(2027, 1, 8, 2), nil, Time.utc(2027, 3, 5, 2)),
+    weekly.call(:empty_slot, :daniel, :lisa, Time.utc(2027, 1, 8, 3), [ slot.(nil, "") ], Time.utc(2027, 3, 5, 3)),
     # Left out.
     weekly.call(:cancelled, :daniel, :lisa, Time.utc(2027, 1, 7, 2), [ slot.("02:00", "03:00") ], Time.utc(2027, 3, 4, 2), status: "cancelled"),
     weekly.call(:deleted, :daniel, :lisa, Time.utc(2027, 1, 7, 3), [ slot.("03:00", "04:00") ], Time.utc(2027, 3, 4, 3), deleted_at: Time.utc(2027, 2, 1)),
@@ -63,6 +65,8 @@ module V1Database
   week.call(:chloe_waiting_first, :chloe_waiting, Time.utc(2027, 3, 4, 10, 30), "waiting_for_confirmation", sub_total: 0, payment_type: "credit")
   week.call(:daniel_priya_first, :daniel_priya, Time.utc(2026, 10, 3, 1), "completed")
   week.call(:declined_first, :declined, Time.utc(2027, 2, 26, 2), "cancelled")
+  # A week v1 kept no start for.
+  week.call(:daniel_priya_no_start, :daniel_priya, Time.utc(2026, 10, 10, 1), "completed", start_at: nil)
   # Usually Tuesday 2pm in Singapore; its latest week was on a Wednesday.
   week.call(:moved_day_first, :moved_day, Time.utc(2027, 1, 5, 6), "completed")
   week.call(:moved_day_latest, :moved_day, Time.utc(2027, 2, 24, 6), "upcoming")

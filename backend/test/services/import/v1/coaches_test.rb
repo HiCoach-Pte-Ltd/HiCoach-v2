@@ -122,6 +122,15 @@ class Import::V1::CoachesTest < ActiveSupport::TestCase
     assert_equal 0, profile(:maya).travel_minutes
   end
 
+  test "a gap that is not one of v2's choices takes the next one up, so the coach can still save their profile" do
+    report = import
+
+    priya = moved(:in_v2_already).coach_profile
+    assert_equal 10, priya.travel_minutes
+    assert priya.valid?, priya.errors.full_messages.to_sentence
+    assert_equal 1, report.tables["schedules"].notes["gap_not_a_v2_choice"]
+  end
+
   test "blocked dates become holidays, neighbouring days joined, each on the Singapore day v1 showed" do
     import
 
