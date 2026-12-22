@@ -348,7 +348,7 @@ void main() {
       );
       expect(
         find.text(
-          'Use it first. For money back instead, write to HiCoach. Closing '
+          'Use it first, or write to HiCoach. Closing '
           'gives nothing up and pays nothing back.',
         ),
         findsOneWidget,

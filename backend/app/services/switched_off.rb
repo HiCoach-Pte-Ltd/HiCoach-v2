@@ -406,6 +406,18 @@ module SwitchedOff
     rows.select { _1[:cents].positive? }.sort_by { _1[:starts_at] }
   end
 
+  # Those of these logins that not_charged may list something for, so a page about many accounts asks
+  # about few.
+  def self.not_charged_payers(users, now:)
+    return User.none unless Payments.on?
+
+    theirs = { payer_id: users.select(:id) }
+    ended = GroupClass.where(status: "open", settled_at: nil, ends_at: ..now)
+    users.where(id: Lesson.where(status: "confirmed", ends_at: ..now, **theirs).select(:payer_id))
+         .or(users.where(id: Payments::Charge.cancellations_owed.where(**theirs).select(:payer_id)))
+         .or(users.where(id: GroupClassPlace.paid_for.where(monthly: false, group_class_id: ended.select(:id), **theirs).select(:payer_id)))
+  end
+
   # Staff named to approve payouts have HiCoach pay the coach now for something not_charged lists: a
   # lesson taught, a late cancellation or a place in a group class (Recommended: Claude's choice,
   # 12 Dec 2026). It is settled as the charging jobs settle it, except that the card isn't tried: a

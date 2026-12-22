@@ -323,7 +323,8 @@ class ChatThread {
         ),
       },
       blockedLine: jsonOptString(chat, 'blocked_line'),
-      canBlock: jsonBool(chat, 'can_block'),
+      // A server from before accounts could close doesn't send it.
+      canBlock: !chat.containsKey('can_block') || jsonBool(chat, 'can_block'),
       unread: jsonInt(chat, 'unread'),
       messages: jsonList(j, 'messages', ChatMessage.fromJson),
       earlier: jsonOptString(j, 'earlier'),

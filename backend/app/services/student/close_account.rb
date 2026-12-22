@@ -38,16 +38,25 @@ module Student
     end
 
     # What the hourly run can't settle, for the admin Payouts page (beside Coach::CloseAccount.for_staff):
-    # the closed accounts that hold unused credit, and those whose saved card Airwallex hasn't removed
-    # yet. A list of ForStaff, by name.
+    # the closed accounts that hold unused credit, those whose saved card Airwallex hasn't removed yet,
+    # and those with a lesson or class that nothing charges any more (closing waits for each charge, so
+    # only one that came back later is here: a disagreement decided after they had gone). A list of
+    # ForStaff, by name.
     def self.for_staff(now:)
       credit = credit_left(now).map do |user, batches|
         ForStaff.new(user: user, line: "Unused: #{with_coaches(batches)}. It can't be booked with, and nothing pays it back by itself: settle it by hand.")
       end
-      cards = PaymentCard.active.where(user_id: Identity::Access.closed.select(:id)).includes(:user).map do
+      cards = PaymentCard.permitted.where(user_id: Identity::Access.closed.select(:id)).includes(user: :coach_profile).map do
         ForStaff.new(user: _1.user, line: "The saved card (#{_1.label}) isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it.")
       end
-      (credit + cards).sort_by { _1.user.name.downcase }
+      charges = SwitchedOff.not_charged_payers(Identity::Access.closed, now: now).includes(:coach_profile).filter_map do |user|
+        cents = SwitchedOff.not_charged(user, now: now).sum { _1[:cents] }
+        next if cents.zero?
+
+        ForStaff.new(user: user, line: "#{Copy.money(cents)} for a lesson or class isn't charged, and won't be. " \
+                                       "HiCoach can pay the coach: open their page, under Account.")
+      end
+      (credit + cards + charges).sort_by { _1.user.name.downcase }
     end
 
     # { the closed account => its batches of unused credit }
@@ -58,7 +67,7 @@ module Student
     # The batches with credit that can still be booked with.
     def self.unused(batches, now)
       batches.bookable(Credits.today(now)).where("minutes > paid_back_minutes")
-             .includes(:payer, :credit_uses, coach_profile: :user).select { _1.left_minutes.positive? }
+             .includes(:credit_uses, payer: :coach_profile, coach_profile: :user).select { _1.left_minutes.positive? }
     end
 
     # "3 h of credit with Daniel Reyes and 1 h of credit with Mei Tan", at most three coaches by name.
@@ -69,7 +78,7 @@ module Student
 
     # The package links made for these logins that nobody has bought through or cancelled.
     def self.links(user_ids)
-      open = PackageLink.where(cancelled_at: nil).where.not(id: PackagePurchase.paid.select(:package_link_id))
+      open = PackageLink.where(cancelled_at: nil).where.not(id: PackagePurchase.linked)
       open.where(payer_id: user_ids).or(open.where(claimed_by_id: user_ids))
     end
 
@@ -109,14 +118,15 @@ module Student
     # its 2 days. Then HiCoach's permission to charge the saved card: the card's row stays as the
     # record its payments point at, and stays active until Airwallex has answered, so a failure is
     # tried again by the hourly sweep. No card of a closed account is held or charged meanwhile
-    # (Identity::Access.check_payer!).
+    # (Identity::Access.check_payer!). A card they had replaced goes the same way: its permission ended
+    # when they saved the next one, unless Airwallex couldn't be reached then (Payments::SaveCard).
     def delete_outside
       Identity::CloseAccount.attempt(@user, package: "unfinished payment") { Packages::Buy.drop_unfinished(@user, now: @now) }
-      @user.payment_cards.active.each do |card|
+      @user.payment_cards.permitted.each do |card|
         Identity::CloseAccount.attempt(@user, card: card.id) do
           gateway = Payments.gateway or raise Payments::Unavailable, "payments are off"
           gateway.disable_consent(card.consent_id)
-          card.update_columns(status: "disabled", replaced_at: @now, updated_at: @now)
+          card.update_columns(status: "disabled", replaced_at: card.replaced_at || @now, updated_at: @now)
         end
       end
     end
@@ -126,7 +136,7 @@ module Student
     # Each mirrors the coach's (Coach::CloseAccount), seen from the side that pays. Requests still
     # waiting for an answer, links and waiting-list places are not here: closing closes them free.
     def outstanding
-      [ credit, lessons, weekly, classes, settling, reports, deciding, owed, disputes, pending ].compact
+      [ credit, lessons, weekly, classes, late_places, settling, reports, deciding, owed, disputes, pending ].compact
     end
 
     private
@@ -140,7 +150,7 @@ module Student
       return if batches.empty?
 
       Item.new("my_credit", "You still have #{self.class.with_coaches(batches)}.",
-               "Use it first. For money back instead, write to HiCoach. Closing gives nothing up and pays nothing back.")
+               "Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back.")
     end
 
     def lessons
@@ -166,6 +176,18 @@ module Student
       Item.new("my_classes", "You have a place in a group class still to come, or in a weekly class.", "Lessons. Give up each place first.")
     end
 
+    # A place given up late in a class still to come: it is charged when the class ends, from an account
+    # that is open.
+    def late_places
+      return unless Payments.on?
+
+      ends_at = GroupClass.where(status: "open", id: late_in_classes).where("ends_at > ?", @now).maximum(:ends_at) or return
+      Item.new("my_late_places", "You gave up a place in a group class late, so it is charged when the class ends.",
+               "Nothing to do. You can close your account after the class on #{Copy.day_time(ends_at)} has been charged.")
+    end
+
+    def late_in_classes = theirs(GroupClassPlace).late.where(monthly: false).select(:group_class_id)
+
     # Ended, or cancelled late, and not charged yet (CardChargesJob, ClassPaymentsJob). Where payments
     # are off nothing is ever charged, so nothing waits.
     def settling
@@ -173,7 +195,8 @@ module Student
 
       return unless theirs(Lesson).where(status: "confirmed", ends_at: ..@now).exists? ||
                     Payments::Charge.cancellations_owed.where(payer_id: @user.id).includes(:cancellation).any? { _1.cancellation.charged? } ||
-                    ended_classes.where(settled_at: nil).exists?
+                    ended_classes.where(settled_at: nil).exists? ||
+                    GroupClass.exists?(status: "cancelled", cancelled_reason: "starter", settled_at: nil, id: late_in_classes)
 
       Item.new("my_settling", "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
                "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again.")
@@ -224,14 +247,15 @@ module Student
     end
 
     # When the last contest window still open closes (Disagreements.until), or nil when none is open:
-    # a lesson or class that ended less than 48 hours ago, and a cancelled lesson they can still
-    # disagree with, whose 48 hours run from the time it was booked for.
+    # a lesson or class that ended less than 48 hours ago, and a cancelled lesson that they or the coach
+    # can still disagree with, whose 48 hours run from the time it was booked for. The coach's counts
+    # because HiCoach can then charge the lesson after all.
     def contest_over_at
       since = @now - HOURS.hours
       lessons = theirs(Lesson).where("ends_at > ?", since)
       ended = lessons.where(status: %w[confirmed completed], ends_at: ..@now).maximum(:ends_at)
       cancelled = lessons.where(status: "cancelled").includes(:cancellation, :disagreement)
-                         .select { Disagreements.open?(_1, side: "student", now: @now) }.map(&:ends_at).max
+                         .select { |lesson| %w[student coach].any? { Disagreements.open?(lesson, side: _1, now: @now) } }.map(&:ends_at).max
       classes = ended_classes.where("ends_at > ?", since).maximum(:ends_at)
       [ ended, cancelled, classes ].compact.max&.+(HOURS.hours)
     end

@@ -57,8 +57,14 @@ module Payments
                   expiry_year: card["expiry_year"].to_i, issuer_country: country(card))
     end
 
+    # Ends HiCoach's permission to charge a saved card. One that has ended already counts as ended (an
+    # earlier try whose answer never arrived).
     def disable_consent(id)
       post("/api/v1/pa/payment_consents/#{path_part(id)}/disable", request_id: SecureRandom.uuid)
+      nil
+    rescue Unavailable
+      raise unless consent(id).status == "DISABLED"
+
       nil
     end
 

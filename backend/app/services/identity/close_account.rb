@@ -42,7 +42,7 @@ module Identity
     def self.left_outside
       closed = Access.closed
       files = CoachProfile.where.not(photo_key: nil).or(CoachProfile.where.not(video_key: nil))
-      closed.where(id: CalendarConnection.select(:user_id)).or(closed.where(id: PaymentCard.active.select(:user_id)))
+      closed.where(id: CalendarConnection.select(:user_id)).or(closed.where(id: PaymentCard.permitted.select(:user_id)))
             .or(closed.where(id: files.select(:user_id)))
     end
 
@@ -133,7 +133,8 @@ module Identity
       spoken = sides.select { student? || _1.is_a?(Coach::CloseAccount) }
       [ *spoken.flat_map(&:does),
         "Your #{[ *spoken.flat_map(&:deleted), 'password', 'calendar connection' ].to_sentence(last_word_connector: ' and ')} are deleted at once.",
-        "You are signed out on every phone and browser, and can't sign in again." ]
+        "You are signed out on every phone and browser, and can't sign in again.",
+        ("You are on HiCoach's staff list: you can't open the admin panel any more either." if StaffMember.active_user?(@user)) ].compact
     end
 
     # Everything outstanding, the coach's side first. A login with both sides reads which screens

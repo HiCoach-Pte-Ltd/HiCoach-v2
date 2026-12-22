@@ -93,7 +93,7 @@ module Student
       give_credit(sarah, 180)
       give_credit(sarah, 60, coach_profile: mei)
       assert_equal [ "You still have 3 h of credit with Daniel Reyes and 1 h of credit with Mei Tan.",
-                     "Use it first. For money back instead, write to HiCoach. Closing gives nothing up and pays nothing back." ], item("my_credit")
+                     "Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back." ], item("my_credit")
       assert_equal %w[my_credit], codes
       assert_not_closed
       assert_equal [ 60, 180 ], CreditBatch.where(payer: sarah).map(&:left_minutes).sort, "nothing is given up or paid back"
@@ -160,6 +160,55 @@ module Student
         assert_equal %w[my_settling], codes
         assert_not_closed
       end
+    end
+
+    # Sarah has a place in Daniel's class at 6 pm today at S$60, and gives it up nine hours before.
+    def left_late(group_class = make_class(starts_at: "2026-12-12T18:00:00+08:00", min_students: 1))
+      GroupClasses::Join.new(group_class, sarah, now: Time.current, myself: true).call
+      GroupClasses::Leave.new(group_class.reload, sarah, learner_id: learners(:sarah_koh).id, scope: "this_class", now: Time.current).call
+      group_class.reload
+    end
+
+    test "a place given up late stops closing until the class has ended and the place is charged" do
+      give_card(sarah)
+      with_payments do |fake|
+        group_class = left_late
+        assert_equal 6000, group_class.places.sole.late_charge_cents
+        assert_equal [ "You gave up a place in a group class late, so it is charged when the class ends.",
+                       "Nothing to do. You can close your account after the class on Sat 12 Dec, 7:00 pm has been charged." ], item("my_late_places")
+        assert_not_closed
+
+        travel_to t("2026-12-12 19:01")
+        assert_includes codes, "my_settling"
+        ClassPaymentsJob.perform_now
+        assert_equal [ 6000 ], fake.captured.map(&:last)
+        assert_equal %w[my_pending], codes
+        travel_to t("2026-12-14 19:01")
+        assert_empty codes
+      end
+    end
+
+    test "a class she started and cancelled late stops closing until it is charged" do
+      give_card(sarah)
+      with_payments do |fake|
+        group_class = left_late
+        group_class.update!(status: "cancelled", cancelled_reason: "starter")
+        assert_equal %w[my_settling], codes
+        assert_not_closed
+
+        ClassPaymentsJob.perform_now
+        assert_equal [ 6000 ], fake.captured.map(&:last)
+        assert_empty codes
+      end
+    end
+
+    test "a coach who didn't show up can still disagree for 48 hours, so closing waits for that too" do
+      missed = lesson("2026-12-11 07:00")
+      missed.update!(status: "cancelled")
+      Cancellation.create!(lesson: missed, cancelled_by: sarah, reason: "coach_no_show", inside_window: false, cancelled_at: t("2026-12-11 23:59"))
+      assert_equal %w[my_pending], codes
+      travel_to t("2026-12-13 08:00")
+      assert_empty codes
     end
 
     test "a report still waiting for the coach's answer stops closing" do
@@ -286,6 +335,16 @@ module Student
       assert_equal [ "disabled", now ], card.reload.values_at(:status, :replaced_at)
       assert_empty sarah.payment_cards.active
       assert_empty CloseAccount.for_staff(now: Time.current)
+    end
+
+    test "a card she had replaced, whose permission Airwallex may still keep, is removed too" do
+      old = give_card(sarah)
+      old.update!(status: "replaced", replaced_at: t("2026-12-01 09:00"))
+      with_payments do |fake|
+        close
+        assert_equal [ old.consent_id ], fake.disabled
+      end
+      assert_equal [ "disabled", t("2026-12-01 09:00") ], old.reload.values_at(:status, :replaced_at)
     end
 
     test "Airwallex doesn't answer: the account is closed all the same, staff read it, and the hourly run removes the card" do
@@ -516,6 +575,26 @@ module Student
     end
 
     # --- What reaches a closed account later: for staff -------------------------------------------
+
+    test "a package link sent to her is cancelled, also once other people's packages have renewed" do
+      renewed = Package.create!(coach_profile: daniel, sport: tennis, hours: 10, price_cents: 95_500)
+      PackagePurchase.create!(package: renewed, coach_profile: daniel, payer: users(:lisa), sport: tennis, hours: 10, price_cents: 95_500,
+                              expiry_weeks: 52, status: "paid", paid_at: now, payout: "per_lesson")
+      sent = PackageLink.create!(coach_profile: daniel, package: renewed, payer: sarah)
+      close
+      assert_equal now, sent.reload.cancelled_at
+    end
+
+    test "a lesson HiCoach decides to charge after all once she has gone is on staff's list, not lost" do
+      taught = lesson("2026-12-09 07:00")
+      taught.update!(status: "cancelled")
+      close
+      taught.update!(status: "confirmed")
+      with_payments do
+        assert_equal [ [ sarah, "S$80 for a lesson or class isn't charged, and won't be. HiCoach can pay the coach: open their page, under Account." ] ],
+                     CloseAccount.for_staff(now: Time.current).map { [ _1.user, _1.line ] }
+      end
+    end
 
     test "credit that reaches a closed student later is not passed over: the hourly run reports it and staff read it on their list" do
       close

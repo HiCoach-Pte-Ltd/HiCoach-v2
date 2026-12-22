@@ -98,7 +98,7 @@ class StudentAccountClosureApiTest < ActionDispatch::IntegrationTest
     student_door = response.parsed_body
     get "/api/v1/coach/account_closure", headers: headers
     assert_equal student_door, response.parsed_body
-    assert_equal [ "Student screens: Use it first. For money back instead, write to HiCoach. Closing gives nothing up and pays nothing back." ],
+    assert_equal [ "Student screens: Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back." ],
                  student_door["outstanding"]["items"].pluck("where")
 
     CreditBatch.where(payer: ben).update_all(paid_back_minutes: 60)

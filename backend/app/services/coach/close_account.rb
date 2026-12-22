@@ -255,7 +255,7 @@ module Coach
       links = Lesson.where(coach_profile: @coach, status: "waiting_for_student", recurring_series_id: nil).where("starts_at > ?", @now).count +
               RecurringSeries.where(coach_profile: @coach, status: "waiting_for_student").count
       moves = Requests.waiting_reschedules_all_sides(@coach).where(requested_by_id: @user.id).count
-      packages = @coach.package_links.where(cancelled_at: nil, from_booking_page: false).where.not(id: PackagePurchase.paid.select(:package_link_id))
+      packages = @coach.package_links.where(cancelled_at: nil, from_booking_page: false).where.not(id: PackagePurchase.linked)
                        .joins(:package).where.not(packages: { status: "deleted" }).count
       parts = [ ([ links, "lesson link" ] if links.positive?), ([ moves, "new time" ] if moves.positive?),
                 ([ packages, "package link" ] if packages.positive?) ].compact

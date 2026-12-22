@@ -36,7 +36,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     assert_select "h2", "Finish these first"
     assert_select ".web-cost-rows li", minimum: 3
     assert_select ".web-cost-rows li:first-child .web-cost-when", "You still have 3 h of credit with Daniel Reyes."
-    assert_select ".web-cost-rows li:first-child .web-cost", "Use it first. For money back instead, write to HiCoach. Closing gives nothing up and pays nothing back."
+    assert_select ".web-cost-rows li:first-child .web-cost", "Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back."
     assert_select "h2", "What closing does"
     assert_select "h2", "What HiCoach keeps"
     assert_select "form[action='/account/close']", count: 0

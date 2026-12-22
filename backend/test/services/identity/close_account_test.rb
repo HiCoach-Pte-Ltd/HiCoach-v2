@@ -46,7 +46,7 @@ module Identity
 
       assert_equal [ { code: "lessons", line: "You have 1 lesson still to come.", where: "Coach screens: Schedule. Teach or cancel each one first." },
                      { code: "my_credit", line: "You still have 2 h of credit with Daniel Reyes.",
-                       where: "Student screens: Use it first. For money back instead, write to HiCoach. Closing gives nothing up and pays nothing back." },
+                       where: "Student screens: Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back." },
                      { code: "my_lessons", line: "1 lesson you booked is still to come.", where: "Student screens: Lessons. Take or cancel each one first." } ],
                    items
       assert_equal "close_outstanding", assert_raises(::Requests::Refused) { closing.close!("CLOSE") }.code

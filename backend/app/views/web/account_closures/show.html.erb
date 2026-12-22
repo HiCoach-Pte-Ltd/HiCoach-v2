@@ -44,7 +44,7 @@
       <div class="web-field">
         <label class="web-label" for="close-word"><%= confirm[:label] %></label>
         <input id="close-word" type="text" name="confirm" required autocomplete="off" autocapitalize="characters" spellcheck="false"
-               maxlength="20"<%= %( aria-describedby="close-word-error" aria-invalid="true").html_safe if error %>>
+               maxlength="20"<%# The field is under every section: autofocus brings the page to its error. %><%= %( autofocus aria-describedby="close-word-error" aria-invalid="true").html_safe if error %>>
         <% if error %>
           <p class="web-field-error" id="close-word-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
         <% end %>
