@@ -694,6 +694,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
   say "on WhatsApp" are unchanged, and wait for your number.
+- **S61. A new coach who opens "Your rate" before adding a sport.** The step said "Add the sport you teach first" and
+  gave no way to. Its main button now says "Add your sport", and saving the sport comes back to the rate.
 
 ## Design findings waiting for your pick
 

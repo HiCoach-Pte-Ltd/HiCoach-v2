@@ -1,8 +1,19 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, Size, TextButton, TextField, ValueKey;
+    show
+        Border,
+        BoxDecoration,
+        DecoratedBox,
+        DecorationPosition,
+        FilledButton,
+        Size,
+        TextButton,
+        TextField,
+        ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -71,6 +82,16 @@ void testPhone(String name, Future<void> Function(WidgetTester t) body) {
     addTearDown(t.view.reset);
     await body(t);
   });
+}
+
+/// The example's sports with only the one that has no rate.
+Map<String, dynamic> _oneUnrated() {
+  final json = readExample('coach_sports')! as Map<String, dynamic>;
+  return json
+    ..['sports'] = [
+      for (final s in json['sports'] as List)
+        if ((s as Map)['id'] == _pickleball) s,
+    ];
 }
 
 void main() {
@@ -336,6 +357,34 @@ void main() {
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
 
+    testPhone('with no sport yet, the button goes to add one, and saving it '
+        'comes back to its rate', (t) async {
+      var sports = readExample('coach_sports')! as Map<String, dynamic>
+        ..['sports'] = <Object?>[];
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/sports'): (_) => jsonReply(200, sports),
+          ('POST', '/api/v1/coach/sports'): (_) =>
+              jsonReply(200, sports = _oneUnrated()),
+        },
+      );
+      await open(t, app, Routes.setupRate);
+      expect(
+        find.text('Add the sport you teach first, then set its rate.'),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Add your sport').last);
+      await t.pumpAndSettle();
+      expect(find.text('What do you teach?'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'Pickleball');
+      await t.tap(find.text('Add'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save and continue'));
+      await t.pumpAndSettle();
+      expect(find.text('Your rate'), findsOneWidget);
+      expect(find.text('S\$ an hour'), findsOneWidget);
+    });
+
     testPhone('a rate over S\$1,000 is not sent', (t) async {
       final app = setupApp();
       await open(t, app, Routes.setupRate);
@@ -423,6 +472,41 @@ void main() {
         ],
       });
       expect(find.text('Weekly hours saved'), findsOneWidget);
+    });
+
+    testPhone('a day works from the keyboard and with a screen reader', (
+      t,
+    ) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupHours);
+      final semantics = t.ensureSemantics();
+      final tuesday = find.bySemanticsLabel(RegExp('^Tue, '));
+      expect(
+        t.getSemantics(tuesday),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      semantics.dispose();
+
+      // Tab to the first day: the ring shows round it, inside the card.
+      final ring = find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.position == DecorationPosition.foreground &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).border ==
+                Border.all(color: HiCoachColors.brand.emerald700, width: 2),
+      );
+      for (var i = 0; i < 6 && ring.evaluate().isEmpty; i++) {
+        await t.sendKeyEvent(LogicalKeyboardKey.tab);
+        await t.pump();
+      }
+      expect(
+        find.descendant(of: ring, matching: find.text('Mon')),
+        findsOneWidget,
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(find.text('Done'), findsOneWidget);
     });
 
     testPhone('Day off clears a day', (t) async {

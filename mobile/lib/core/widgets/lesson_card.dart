@@ -269,6 +269,7 @@ class _AskButton extends StatelessWidget {
       button: true,
       label: label,
       excludeSemantics: true,
+      onTap: onTap,
       child: HcPressable(
         onTap: onTap,
         radius: BorderRadius.circular(HiCoachShape.radiusMd),

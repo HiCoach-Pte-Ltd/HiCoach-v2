@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/pressable.dart';
 import '../payments/wallet_frame.dart';
 import 'earnings_screen.dart';
 import 'insights_frame.dart';
@@ -319,10 +320,12 @@ class _Band extends StatelessWidget {
             ),
             Semantics(
               button: true,
-              child: InkWell(
+              child: HcPressable(
                 key: const ValueKey('away-quietest'),
                 onTap: () => onWeek((date: quietest.startsOn, day: false)),
-                child: Padding(
+                onDark: true,
+                builder: (context, pressed) => Container(
+                  color: pressed ? c.ink2 : null,
                   padding: const EdgeInsets.symmetric(
                     vertical: HiCoachShape.space12,
                   ),

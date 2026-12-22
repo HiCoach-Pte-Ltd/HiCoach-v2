@@ -280,6 +280,7 @@ class _NameChip extends StatelessWidget {
       selected: selected,
       label: 'Show $fullName',
       excludeSemantics: true,
+      onTap: onTap,
       child: Material(
         color: selected ? c.emerald50 : c.paper,
         shape: StadiumBorder(

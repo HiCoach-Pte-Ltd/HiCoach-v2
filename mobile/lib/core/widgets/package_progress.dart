@@ -135,6 +135,7 @@ class _OfferButton extends StatelessWidget {
       button: true,
       label: _label,
       excludeSemantics: true,
+      onTap: onTap,
       child: HcPressable(
         onTap: onTap,
         builder: (context, pressed) => Container(

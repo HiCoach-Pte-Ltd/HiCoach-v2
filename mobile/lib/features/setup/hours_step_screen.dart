@@ -150,9 +150,11 @@ class _DayRow extends StatelessWidget {
       button: true,
       label: '${day.name}, ${lines.join(', ')}',
       excludeSemantics: true,
-      child: InkWell(
+      onTap: onTap,
+      child: HcPressable(
         onTap: onTap,
-        child: Padding(
+        builder: (context, pressed) => Container(
+          color: pressed ? c.emerald50 : null,
           padding: const EdgeInsets.symmetric(
             horizontal: HiCoachShape.space16,
             vertical: HiCoachShape.space12,

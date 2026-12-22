@@ -32,15 +32,16 @@ class RainCredit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    void open() => showLessonSheet<void>(context, (_) => const _CreditSheet());
     return Align(
       alignment: Alignment.centerLeft,
       child: Semantics(
         button: true,
         label: label,
         excludeSemantics: true,
+        onTap: open,
         child: HcPressable(
-          onTap: () =>
-              showLessonSheet<void>(context, (_) => const _CreditSheet()),
+          onTap: open,
           builder: (context, pressed) => ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
             child: Row(

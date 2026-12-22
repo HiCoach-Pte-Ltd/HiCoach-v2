@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/pressable.dart';
 import 'setup_models.dart';
 
 /// Where each set-up step is done, or null for one with nothing to open (the
@@ -245,10 +246,12 @@ class _StepRow extends StatelessWidget {
               ? 'next'
               : 'not done'}',
       excludeSemantics: true,
-      child: InkWell(
+      onTap: () => context.push(route),
+      child: HcPressable(
         onTap: () => context.push(route),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusSm),
-        child: row,
+        radius: BorderRadius.circular(HiCoachShape.radiusSm),
+        builder: (context, pressed) =>
+            ColoredBox(color: pressed ? c.emerald50 : c.paper, child: row),
       ),
     );
   }

@@ -771,6 +771,7 @@ class _TimeOption extends StatelessWidget {
       enabled: free && enabled,
       label: time.line == null ? time.label : '${time.label}, ${time.line}',
       excludeSemantics: true,
+      onTap: free && enabled ? onPick : null,
       // A time that takes no tap still keeps it from the card behind it,
       // which opens the lesson.
       child: GestureDetector(
