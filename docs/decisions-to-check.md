@@ -446,6 +446,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   lesson page now read as they do in the app. History shows "S$80" or "Cancelled, S$80" at the right, and whose card
   paid is one tap away on the lesson's page. Home no longer says who asked to move a lesson, or why a week was
   skipped. The page behind the card does. The app now also shows the promo code on a lesson that is over.
+- **S17. Search engines and the "Turn on" button** (22 Dec 2026). Google can list Find a coach and the booking page of
+  each coach who is in Find a coach. A coach who took themselves out of it is kept out of Google too, and so is the
+  test site. On hicoach.app, turning on auto-renew for a used-up package now says "Turn on and pay S$955". Before, it
+  bought the next package without saying so.
 
 ## Design findings waiting for your pick
 

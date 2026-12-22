@@ -79,10 +79,11 @@
             </div>
             <% coach.renewals.each do |renewal| %>
               <div class="web-renewal">
-                <p class="web-person-line"><%= renewal.line %></p>
+                <p class="web-person-line"><%= [ renewal.line, renewal.now_line ].compact.join(" ") %></p>
                 <% if renewal.post %>
                   <%= form_with url: renewal.path, method: :post do %>
-                    <button type="submit" class="web-link-button"><%= renewal.button %></button>
+                    <%= hidden_field_tag :shown_cents, renewal.now_cents, id: nil if renewal.now_cents %>
+                    <button type="submit" class="web-link-button"><%= renewal.now_cents ? "#{renewal.button} and pay #{Copy.money(renewal.now_cents)}" : renewal.button %></button>
                   <% end %>
                 <% else %>
                   <a class="web-change-link" href="<%= renewal.path %>"><%= renewal.button %></a>

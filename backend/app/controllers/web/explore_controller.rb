@@ -35,6 +35,7 @@ module Web
       # "Group classes" under the coaches, on the first page only (slice 11, piece 9).
       @classes = ::Explore::Classes.call(current_user, sport: @sport&.key, area: @area&.key, now: now) if @result.page == 1
       @banner = ::Explore::Banner.call(now: now)
+      open_to_search("explore")
     end
 
     private
