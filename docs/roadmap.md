@@ -200,10 +200,10 @@ Smaller, found while building:
 - Fixed 22 Dec: the "Not cancelled yet" line on the "Account" section now also counts weekly-class memberships,
   weekly classes, waiting-list places and packages that still renew by themselves, so it no longer disappears
   while one of those is left. Found 12 Dec.
-- A coach who gives credit back and then lowers the amount: the lesson's line says the new, lower
-  amount, but the credit stays as it was when a booked lesson has already reserved it. Since 12 Dec
-  that happens at once whenever the student has a lesson booked on a card, so it is common now. The
-  screen should say what the credit really is, or the change should be refused. Found 12 Dec.
+- Fixed 22 Dec: a coach who gave credit back and then lowered the amount read the new, lower amount on the
+  lesson, though the credit stayed as it was when a booked lesson had already reserved it. The student was
+  told the lower amount too. Amounts below what is already used are no longer offered, and are refused. Found
+  12 Dec.
 - Fixed 22 Dec: when credit that arrives can't be given to the booked lessons because of a fault, it is
   reported and now tried again, 5 times over a few minutes (`TopUpCreditJob`). Until then those lessons
   showed the card and used the credit only at their end. Found 12 Dec.

@@ -9,7 +9,7 @@ module Waivers
   # Refused (Requests::Refused): not_waivable (the lesson has no charged cancellation or weather report
   # with something left to waive and isn't a paid lesson that was taught, or it is more than 2 weeks
   # past the lesson's end), invalid_amount (not one of the waiver steps; the total given back never
-  # passes the lesson's length).
+  # passes the lesson's length, and is never less than what lessons have already taken of it).
   class Set
     def initialize(coach_profile, lesson, minutes:, now:)
       @coach = coach_profile
@@ -27,6 +27,7 @@ module Waivers
         waivable = [ @lesson.cancellation, @lesson.weather_report, CreditRefund.for(@lesson, now: @now) ].compact.find { _1.waivable?(now: @now) }
         raise Requests::Refused.new("not_waivable", Copy.refusal("not_waivable")) unless waivable
         raise Requests::Refused.new("invalid_amount", Copy.refusal("invalid_amount")) unless waivable.waiver_steps.include?(@minutes)
+        refuse_less_than_taken!(waivable)
 
         previous = waivable.waived_minutes
         next waivable if previous == @minutes
@@ -36,6 +37,14 @@ module Waivers
                       lesson: @lesson, data: { minutes: @minutes, previous_minutes: previous })
         waivable
       end
+    end
+
+    private
+
+    def refuse_less_than_taken!(waivable)
+      return if waivable.waiver_choices.include?(@minutes)
+
+      raise Requests::Refused.new("invalid_amount", Coach::LessonDetailLines.waiver_taken(waivable.waiver_taken_minutes, payer: Copy.first_name(@lesson.payer.name)))
     end
   end
 end
