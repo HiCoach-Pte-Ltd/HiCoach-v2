@@ -11,6 +11,7 @@ import 'package:hi_coach/core/widgets/day_strip.dart';
 import 'package:hi_coach/features/student_side/booking_coach.dart';
 import 'package:hi_coach/features/student_side/booking_models.dart';
 import 'package:hi_coach/features/student_side/calendar_offer_card.dart';
+import 'package:hi_coach/features/student_side/card_form.dart';
 import 'package:hi_coach/features/student_side/coach_video_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
@@ -21,6 +22,7 @@ import '../../support/parse_example.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
 import '../links/links_test.dart' show typeIn;
 import '../places/place_field_test.dart' show pause, placesReply;
+import 'student_card_test.dart' show FakeCardForm;
 
 // Booking a coach from Home (piece A6, the app's part), on the API's example
 // answers (docs/api/examples/student_booking*.json). The app shows the API's
@@ -231,6 +233,7 @@ TestApp _app({
   bool web = false,
   int placeChargeCents = 2000,
   VideoPlayerController Function(Uri)? video,
+  CardForm? cardForm,
 }) => TestApp(
   token: 'tok',
   web: web,
@@ -238,6 +241,7 @@ TestApp _app({
     if (sharing != null) sharingProvider.overrideWithValue(sharing),
     if (video != null) coachVideoPlayerProvider.overrideWithValue(video),
     if (iphone != null) phoneCalendarProvider.overrideWithValue(iphone),
+    if (cardForm != null) cardFormProvider.overrideWithValue(cardForm),
   ],
   reply: (o) async {
     await wait?.call(o);
@@ -516,8 +520,8 @@ void main() {
       expect(find.text('7:00 am'), findsNothing);
     });
 
-    testPhone('no card yet: the button opens "Your card" in the app, and the '
-        'screen is read again on the way back', (t) async {
+    testPhone('a lesson to pay for: the button opens "Your card" in the app, '
+        'and the screen is read again on the way back', (t) async {
       final sharing = _FakeSharing();
       final app = await _book(
         t,
@@ -525,16 +529,19 @@ void main() {
           sharing: sharing,
           screen: _screen(
             changes: {
-              'state': 'card',
-              'state_line': 'Add a card before you book.',
-              'web_label': 'Add a card to book',
+              'state': 'owes',
+              'state_line': "A lesson you've had isn't paid for yet.",
+              'web_label': 'Your card',
               'web_url': _cardUrl,
             },
           ),
         ),
       );
-      expect(find.text('Add a card before you book.'), findsOneWidget);
-      await _tap(t, find.widgetWithText(FilledButton, 'Add a card to book'));
+      expect(
+        find.text("A lesson you've had isn't paid for yet."),
+        findsOneWidget,
+      );
+      await _tap(t, find.widgetWithText(FilledButton, 'Your card'));
       final router = app.container.read(routerProvider);
       expect(router.state.uri.path, Routes.studentCard);
       expect(sharing.opened, isEmpty);
@@ -1243,9 +1250,8 @@ void main() {
       expect(find.text('test message for detail_needs_place'), findsOneWidget);
     });
 
-    testPhone('no card: the message, and "Your card" opens in the app', (
-      t,
-    ) async {
+    testPhone('a lesson to pay for: the message, and "Your card" opens in the '
+        'app', (t) async {
       final sharing = _FakeSharing();
       final app = await _book(
         t,
@@ -1254,8 +1260,8 @@ void main() {
           reply: (o) => o.method == 'POST' && o.path == _booking
               ? jsonReply(409, {
                   'error': {
-                    'code': 'card_needed',
-                    'message': 'Add a card before you book.',
+                    'code': 'payment_owed',
+                    'message': "A lesson you've had isn't paid for yet.",
                     'web_url': _cardUrl,
                   },
                 })
@@ -1267,11 +1273,99 @@ void main() {
       expect(_path(app), Routes.studentCard);
       expect(sharing.opened, isEmpty);
 
-      // Back with a card, the message is still there to send again.
+      // Back after paying, the message is still there to send again.
       app.container.read(routerProvider).pop();
       await t.pumpAndSettle();
       expect(_path(app), Routes.studentBook('daniel-reyes'));
-      expect(find.text('Add a card before you book.'), findsOneWidget);
+      expect(
+        find.text("A lesson you've had isn't paid for yet."),
+        findsOneWidget,
+      );
+    });
+
+    // Joshua, 22 Dec 2026: "Pick time first".
+    group('no card yet:', () {
+      const next = 'You add a card next. Nothing is taken when you add it.';
+      const asking = 'Add a card and your request goes to Daniel.';
+      const time = 'Sun 13 Dec, 7:00 to 8:00 am';
+
+      /// Lisa with no card: sending is refused until the card is saved.
+      TestApp noCard(FakeCardForm form) {
+        var saved = false;
+        final card = {
+          ..._example('card'),
+          'owed': null,
+          'card': null,
+          'none_line': 'Lessons are paid by card.',
+          'add_button': 'Add a card',
+        };
+        return _app(
+          cardForm: form,
+          screen: _screen(changes: {'card_line': next}),
+          reply: (o) {
+            switch ((o.method, o.path)) {
+              case ('GET', '/api/v1/student/card'):
+                return jsonReply(200, card);
+              case ('POST', '/api/v1/student/card/setup'):
+                return jsonReply(200, _example('card_setup'));
+              case ('POST', '/api/v1/student/card'):
+                saved = true;
+                return jsonReply(200, card);
+              case ('POST', _booking) when !saved:
+                return jsonReply(409, {
+                  'error': {
+                    'code': 'card_needed',
+                    'message': 'Add a card before you book.',
+                    'web_url': _cardUrl,
+                    'asking': {
+                      'line': asking,
+                      'times': [time],
+                      'money_line': _held,
+                    },
+                  },
+                });
+              default:
+                return null;
+            }
+          },
+        );
+      }
+
+      testPhone('a card saved on "Your card" sends the same request', (
+        t,
+      ) async {
+        final app = await _book(t, noCard(FakeCardForm()));
+        await _toDetails(t);
+        expect(find.text(next), findsOneWidget);
+        await _ask(t);
+        expect(_path(app), Routes.studentCard);
+        for (final words in [asking, time, _held]) {
+          expect(find.text(words), findsOneWidget);
+        }
+        await _tap(t, find.widgetWithText(FilledButton, 'Add a card'));
+        expect(_path(app), Routes.studentLesson(_lessonId));
+        final sent = _requests(app, 'POST', _booking);
+        expect(sent, hasLength(2));
+        expect(sent.last.data, sent.first.data);
+      });
+
+      testPhone('leaving without a card sends nothing and keeps the booking', (
+        t,
+      ) async {
+        final app = await _book(
+          t,
+          noCard(FakeCardForm(end: CardFormEnd.closed)),
+        );
+        await _toDetails(t);
+        await _ask(t);
+        await _tap(t, find.widgetWithText(FilledButton, 'Add a card'));
+        expect(_path(app), Routes.studentCard);
+        app.container.read(routerProvider).pop();
+        await t.pumpAndSettle();
+        expect(_path(app), Routes.studentBook('daniel-reyes'));
+        expect(find.text('Add a card before you book.'), findsOneWidget);
+        expect(_requests(app, 'POST', _booking), hasLength(1));
+      });
     });
 
     testPhone('any other refusal is said above the button', (t) async {

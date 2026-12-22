@@ -106,6 +106,21 @@ class CardScreen {
   final String? webUrl;
 }
 
+/// A request to a coach that only waits for a card (the `asking` of a
+/// `card_needed` refusal): "Add a card and your request goes to Daniel.",
+/// the times asked for and what is held. "Your card" opened with one closes
+/// with true once a card is saved, and the request is sent again.
+class AskingCard {
+  AskingCard.fromJson(Map<String, dynamic> j)
+    : line = jsonString(j, 'line'),
+      times = jsonStrings(j, 'times'),
+      moneyLine = jsonString(j, 'money_line');
+
+  final String line;
+  final List<String> times;
+  final String moneyLine;
+}
+
 /// "S$80 to pay": each thing owed, the hint, and "Pay S$80 now" (null
 /// without a card that can be tried).
 class Owed {

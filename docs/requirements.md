@@ -2772,7 +2772,7 @@ Details (Recommended: Claude's choice, 23 Dec 2026):
 - Anything else wrong with the request (a time gone, a place missing, a promo code that can't be used) is said before a card is asked for. The request is checked again when it goes out. If it is refused then, the card stays saved and the booking page says why, with what was picked.
 - Nothing about the request is kept on the server before it goes out, a new child included.
 - Someone who owes for a lesson still pays for it first.
-- In the app the times show too. Sending opens the app's "Your card"; back on the details the person presses "Ask Daniel" again until the app sends it by itself (the next piece).
+- In the app it is the same: the details say "You add a card next…", "Ask Daniel" opens the app's "Your card" with the times and the money line, and saving the card sends the request. The person presses "Add a card" there themselves, because Airwallex's form covers the whole screen and would hide what is held. Leaving without a card keeps the booking as it was.
 
 The money line where the points above are silent (Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 

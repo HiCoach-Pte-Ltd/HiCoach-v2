@@ -50,8 +50,12 @@ enum _At { pay, add }
 /// the bank wants to approve, the saved card or the line for none, and "Add
 /// a card" or "Use a different card", which opens Airwallex's card screen.
 /// One request at a time: the buttons are off while one is on its way.
+/// With [asking] it says which request the card is for, and closes once the
+/// card is saved.
 class StudentCardScreen extends ConsumerStatefulWidget {
-  const StudentCardScreen({super.key});
+  const StudentCardScreen({super.key, this.asking});
+
+  final AskingCard? asking;
 
   @override
   ConsumerState<StudentCardScreen> createState() => _StudentCardScreenState();
@@ -120,6 +124,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
     if (await form.open(session) == CardFormEnd.closed) return;
     if (mounted) setState(() => _saving = true);
     await control.save(session.intentId);
+    if (mounted && widget.asking != null) context.pop(true);
   });
 
   /// "Pay S$80 now". A payment the bank wants to approve opens its screen
@@ -176,6 +181,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
               onApprove: _busy == null ? _approve : null,
               refusal: refusalAt(_At.pay),
             ),
+          if (widget.asking case final asking?) _Asking(asking),
           if (screen.card case final card?)
             _SavedCard(card)
           else if (screen.noneLine case final line?)
@@ -285,6 +291,48 @@ class _OwedBox extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The request that waits for the card: who it goes to, its times and what
+/// is held once it is sent.
+class _Asking extends StatelessWidget {
+  const _Asking(this.asking);
+
+  final AskingCard asking;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space12,
+      children: [
+        Text(asking.line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+        HcList(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(HiCoachShape.space16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: HiCoachShape.space8,
+                children: [
+                  for (final time in asking.times)
+                    Text(
+                      time,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                  Text(
+                    asking.moneyLine,
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

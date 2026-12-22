@@ -38,7 +38,7 @@ module Student
                    choices: page.court_choices.map { |value, label| { value: value, label: label } } },
           title: { label: page.title_label, hint: page.title_hint, max: page.title_max },
           note: { unset: page.note_unset, label: page.note_label, max: page.note_max },
-          promo: promo(page), money_line: page.money_line, button: page.button }
+          promo: promo(page), money_line: page.money_line, card_line: page.card_line, button: page.button }
       end
 
       # The coach's packages on offer (PackageLinks::Offered), which the screen's "Buy a package" opens, as
@@ -101,6 +101,12 @@ module Student
       # it, which comes back to the lesson's page (the app opens its approval screen for lesson_id). Another time for
       # a skipped week answers the same; there the hold is on the weekly lesson's payer, so the other parent gets the
       # line with no page (nil).
+      # What "Your card" says for a request that only waits for a card: the app sends it again once one is saved.
+      def self.asking(page, book, weekly:)
+        { line: page.asking_line, times: page.asking_times(book.asked, weekly: weekly),
+          money_line: [ book.promo_line, page.money_line(book.held_cents, credit: book.credit_pays?) ].compact.join(" ") }
+      end
+
       def self.approve(held, user, now:)
         page = LessonPage.new(held, user, now: now)
         { lesson_id: held.id, line: page.approve_booking_line,

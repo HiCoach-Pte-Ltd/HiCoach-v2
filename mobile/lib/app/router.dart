@@ -9,7 +9,8 @@ import '../features/students/students_screen.dart';
 import '../features/student_side/find_coach_models.dart';
 import '../features/student_side/find_coach_screen.dart';
 import '../features/student_side/student_booking_screen.dart';
-import '../features/student_side/card_models.dart' show paymentsPath;
+import '../features/student_side/card_models.dart'
+    show AskingCard, paymentsPath;
 import '../features/student_side/student_calendar_screen.dart';
 import '../features/student_side/student_card_screen.dart';
 import '../features/student_side/student_chat_screen.dart';
@@ -769,7 +770,12 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.studentCard,
-        builder: (_, _) => const StudentCardScreen(),
+        builder: (_, state) => StudentCardScreen(
+          asking: switch (state.extra) {
+            final AskingCard asking => asking,
+            _ => null,
+          },
+        ),
       ),
       _ownScreen(
         path: '/my/payments/:kind/:id',
