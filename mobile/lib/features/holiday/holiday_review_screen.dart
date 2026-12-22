@@ -165,7 +165,10 @@ class _Footer extends StatelessWidget {
                     width: 1.5,
                   ),
                 ),
-                child: Text('Set holiday and cancel $what'),
+                child: Text(
+                  'Set holiday and cancel $what',
+                  textAlign: TextAlign.center,
+                ),
               ),
       ),
     );
