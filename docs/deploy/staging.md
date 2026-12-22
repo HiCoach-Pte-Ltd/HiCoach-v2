@@ -650,20 +650,21 @@ Apple Pay works on a web address only after Airwallex has registered that addres
 small file from it first. The file isn't a secret. The iPhone app needs its own set-up (a Merchant ID and a
 certificate in Apple's developer account) and isn't part of this.
 
-1. **Joshua: get the file.** In the Airwallex sandbox (`https://www.sandbox.airwallex.com`), open **Payments →
-   Settings** and find **Apple Pay**. Start adding a domain, download the domain file Airwallex offers, and
-   send it to Claude. Stop there: adding the domain fails until step 2 is done.
+1. **Joshua: get the file (done 22 Dec 2026).** In the Airwallex sandbox (`https://www.sandbox.airwallex.com`),
+   open **Payments → Settings → Payment methods → Apple Pay** and press **Add domain**. Press **Download** and
+   send the file to Claude. Stop there: adding the domain fails until step 2 is done.
 2. **Claude: put it up.** Save it unchanged as `backend/config/apple_pay_domain_file` and merge. After the
    Staging run, `/.well-known/apple-developer-merchantid-domain-association` on the test backend answers with it.
-3. **Joshua: register the address.** On the same Airwallex page, add
-   `hicoach-backend-staging-139369729295.asia-southeast1.run.app` (no `https://`) and save.
+3. **Joshua: register the address.** Press **Add domain** again, type
+   `hicoach-backend-staging-139369729295.asia-southeast1.run.app` (the page puts in the `https://`) and press
+   **Add**. It then shows under **Web domains**.
 4. **Claude: switch it on.** Set `AIRWALLEX_APPLE_PAY` to `"1"` in `.github/workflows/staging.yml` and merge.
 5. **Joshua: try it.** On an iPhone, in Safari, open the test site's **Your card** page and press **Add a
    card**. Apple Pay shows above the card boxes. Then book a lesson less than 6 days away and check in Airwallex
    (**Payments → Payment activity**) that the lesson's payment is held and not taken.
 
-The menu names in steps 1 and 3 come from Airwallex's documentation and were not seen by Claude. The live site
-needs steps 1 to 4 again for `hicoach.app`, in the real Airwallex account, whose file may be a different one.
+The live site needs steps 1 to 4 again for `hicoach.app`, in the real Airwallex account, whose file may be a
+different one. Airwallex's page also says the address must be in the business information it holds for HiCoach.
 
 ## Afterwards
 
