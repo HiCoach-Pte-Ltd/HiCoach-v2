@@ -24,6 +24,23 @@ module Student
       assert_not_includes home(:lisa).later_lessons.map { _1[:path] }, "/home/lessons/#{lessons(:chloe_today).id}"
     end
 
+    test "children in the same class, or in line for one, are listed by name, whoever was booked first" do
+      travel_to now
+      names = %w[Zoe Mia Ivy Eva Ada]
+      children = names.map { |name| Learner.create!(name: name, birth_year: 2015).tap { GuardianLink.create!(parent: users(:lisa), learner: _1) } }
+      joined, full = [ 1, 2 ].map do |days|
+        GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: now + days.days, ends_at: now + days.days + 1.hour,
+                           location_name: "Kallang Tennis Centre", capacity: 6, rates: [ { students: 1, hourly_rate_cents: 6000 } ])
+      end
+      children.each do |child|
+        GroupClassPlace.create!(group_class: joined, learner: child, payer: users(:lisa))
+        GroupClassWait.create!(group_class: full, learner: child, payer: users(:lisa))
+      end
+      agenda = Agenda.new(users(:lisa), now: now)
+      assert_equal names.sort, agenda.upcoming.grep(GroupClassPlace).map { _1.learner.name }
+      assert_equal names.sort, agenda.waits.map { _1.record.learner.name }
+    end
+
     test "a lesson of the student's own names them by first name, and a lesson that has ended is gone" do
       marcus = Home.new(users(:marcus), now: t("2026-12-12 09:30"))
       today = "/home/lessons/#{lessons(:marcus_today).id}"

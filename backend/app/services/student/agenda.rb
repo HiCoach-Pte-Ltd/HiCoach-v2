@@ -19,10 +19,10 @@ module Student
     end
 
     # The confirmed lessons (Lesson) and group class places (GroupClassPlace) of the next 4 weeks that
-    # haven't ended.
+    # haven't ended, soonest first. Two at the same time go by the student's name, so the list never swaps them.
     def upcoming
       @upcoming ||= (confirmed_lessons.map { [ _1.starts_at, _1 ] } + class_places.map { [ _1.group_class.starts_at, _1 ] })
-                    .sort_by(&:first).map(&:last)
+                    .sort_by { |starts_at, booked| [ starts_at, booked.learner.name, booked.id ] }.map(&:last)
     end
 
     # The one Home shows as the next: the first of those, past a lesson weather stopped while it is still on.
@@ -81,7 +81,7 @@ module Student
       rows = Family.waits(@user).waiting.includes(:learner, group_class: about).filter_map do |wait|
         Wait.new(record: wait, group_class: wait.group_class) if wait.group_class.to_come?(@now)
       end
-      rows.sort_by { _1.group_class.starts_at }
+      rows.sort_by { [ _1.group_class.starts_at, _1.record.learner.name, _1.record.id ] }
     end
 
     # Every coach the login has a lesson, a weekly request, a lesson link or a class place with, by name.
