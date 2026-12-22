@@ -1154,6 +1154,43 @@ void main() {
       expect(sharing.copied, ['https://hicoach.app/daniel-reyes']);
     });
 
+    testPhone("a page students can't book on yet says what is missing, and "
+        'opens it', (t) async {
+      const line =
+          "Students can't book on this page yet. Still to add: your weekly "
+          'hours.';
+      var bookable = false;
+      final app = linksApp(
+        reply: (o) {
+          if (o.path != '/api/v1/coach/invited_students') return null;
+          final json = inviteJson();
+          return jsonReply(200, {
+            ...json,
+            'booking_page': {
+              ...json['booking_page'] as Map<String, dynamic>,
+              'to_book': bookable
+                  ? null
+                  : {
+                      'step': 'hours',
+                      'title': 'Set your hours so students can book',
+                      'line': line,
+                    },
+            },
+          });
+        },
+      );
+      await open(t, app, Routes.invite);
+      expect(find.text(line), findsOneWidget);
+      await tapText(t, 'Set your hours');
+      expect(find.text('Weekly hours'), findsOneWidget);
+      bookable = true;
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
+      expect(find.text(line), findsNothing);
+      expect(find.text('Set your hours'), findsNothing);
+    });
+
     testPhone('Send on WhatsApp opens the chat and marks it sent', (t) async {
       final sharing = FakeSharing();
       final app = await open(

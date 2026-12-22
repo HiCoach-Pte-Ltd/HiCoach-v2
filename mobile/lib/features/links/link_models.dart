@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import '../setup/setup_models.dart' show ToBook;
 
 /// One of the coach's students, for New lesson's picker
 /// (`GET /api/v1/coach/students`): who pays, and who learns.
@@ -231,6 +232,7 @@ class BookingPage {
     required this.url,
     required this.shown,
     required this.message,
+    this.toBook,
   });
 
   final String slug;
@@ -238,11 +240,15 @@ class BookingPage {
   final String shown;
   final String message;
 
+  /// What is missing before students can book here, or null when they can.
+  final ToBook? toBook;
+
   factory BookingPage.fromJson(Map<String, dynamic> j) => BookingPage(
     slug: jsonString(j, 'slug'),
     url: jsonString(j, 'url'),
     shown: jsonString(j, 'shown'),
     message: jsonString(j, 'message'),
+    toBook: ToBook.maybe(j),
   );
 }
 
