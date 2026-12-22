@@ -223,6 +223,16 @@ class CoachConversationsApiTest < ActionDispatch::IntegrationTest
     assert_equal typed, get_at("/api/v1/coach/conversations/people", query: "PRIYA")
   end
 
+  test "someone whose account is closed or switched off can't be picked, and their chat stays in Messages" do
+    say(chat_with(:lisa), "student", "2026-12-11 12:00", "Hello")
+    find = -> { get_at("/api/v1/coach/conversations/people")["people"].map { _1["name"] } }
+    assert_equal %w[Lisa Priya], find.call.map { _1.split.first } & %w[Lisa Priya]
+    users(:lisa).update_columns(closed_at: t("2026-12-11 13:00"))
+    users(:priya).update_columns(switched_off_at: t("2026-12-11 13:00"))
+    assert_empty find.call.map { _1.split.first } & %w[Lisa Priya]
+    assert_equal [ "Lisa Moh" ], get_at("/api/v1/coach/conversations")["conversations"].map { _1["name"] }
+  end
+
   test "someone who bought a package and hasn't booked yet can be written to, and doesn't see the coach's number" do
     buyer = User.create!(email: "wei@example.sg", name: "Wei Ling", roles: %w[student])
     daniel.user.update!(whatsapp_number: "+6591234567")
