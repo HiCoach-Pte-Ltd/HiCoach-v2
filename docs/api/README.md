@@ -923,12 +923,12 @@ The same year month by month, as a file. Query: `year`, and `kind`: `pdf` (A4, o
 `200`:
 
 - `period`, `title`, `earlier`, `later`, `choices`: as for `GET /api/v1/coach/earnings`, months only.
-- `summary`: the month's `label`, `line` ("-S$686.52" or "Nothing lost"), `note` ("9 lessons, 5 students") and `tone`.
+- `summary`: the month's `label`, `line` ("-S$686.52" or "Nothing lost"), `note` ("9 lessons, 5 students") and `tone`. When students gave up places in group classes for a holiday, `note` ends "1 group class place given up for a holiday, not counted here."
 - `tone`, here and below: `lost` (a student's holiday takes out a lesson), `none`, or `holiday` (nothing lost, and the coach is on holiday the whole time).
 - `quietest`: the week that loses the most, of those that aren't over: `{"starts_on", "label", "line"}`, or `null`. `selected`: the Monday of the week to open on.
 - `weeks`: Monday to Sunday, every week with a day of the month in it: `starts_on`, `tone`, `line` (whole dollars: "-S$305"; "None"; "Away" for `holiday`), `days` and `detail`.
 - Each of `days`: `date`, `day` (its number), `this_month`, `past`, `today`, `tone`, `level` (lessons lost: 0, 1, or 2 for more), `students` (how many miss a lesson that day) and `detail`.
-- `detail`: `title`, `line` ("S$381.40 less than usual"), `note` (about the coach's own holiday, or `null`); `students`, the most money first, `{"learner_id", "name", "dates", "line", "lessons"}` (`dates` is `null` once the holiday was removed); `still_on`, `{"line", "lessons"}`, what is still to come in a week (`null` for a day, and when nothing is); `take_off`, `{"label", "from", "to"}`, the dates to open "Set a holiday" with, or `null`.
+- `detail`: `title`, `line` ("S$381.40 less than usual"), `note` (group class places given up for a holiday, as in `summary`, and the coach's own holiday, or `null`); `students`, the most money first, `{"learner_id", "name", "dates", "line", "lessons"}` (`dates` is `null` once the holiday was removed); `still_on`, `{"line", "lessons"}`, what is still to come in a week (`null` for a day, and when nothing is); `take_off`, `{"label", "from", "to"}`, the dates to open "Set a holiday" with, or `null`.
 
 ### GET /api/v1/coach/reviews
 

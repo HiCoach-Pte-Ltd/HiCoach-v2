@@ -53,6 +53,13 @@ class _InsightsFrameState<T> extends ConsumerState<InsightsFrame<T>> {
   /// The last page shown, kept on screen while another period loads.
   T? _shown;
 
+  /// A notice about another month, opened while this page is up.
+  @override
+  void didUpdateWidget(InsightsFrame<T> old) {
+    super.didUpdateWidget(old);
+    if (widget.period != old.period) _period = widget.period;
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;

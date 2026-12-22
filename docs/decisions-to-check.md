@@ -638,6 +638,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   classes don't. That rule is not new, but the app never said it: the page only said the coach's hours are open again.
   It now says "2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. To run them, make them again.",
   before and after, and that penalty points stay.
+- **S47. "Students away" and group classes.** A class place given up for a holiday isn't counted there, which
+  was an earlier recommended detail. The page then said only "Nothing lost", right after a notice that Mira is away. It now adds "1 group class
+  place given up for a holiday, not counted here." for the month, the week and the day. The notice also opens the month
+  the holiday starts in, where before it always opened this month.
 
 ## Design findings waiting for your pick
 

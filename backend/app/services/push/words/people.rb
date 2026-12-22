@@ -42,28 +42,28 @@ module Push
       end
 
       # A student's holiday, set by the student, a parent or the coach. The coach's address is Students
-      # away (the holiday outlook); the family's is their Holidays.
+      # away (the holiday outlook), in the month the holiday starts; the family's is their Holidays.
 
       def student_holiday_set
         by = Copy.first_name(@data.fetch("set_by_name"))
         line = [ "#{by} set a holiday#{holiday_for(@data.fetch('set_by_name'))}, #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
                  holiday_changes_line(back: []), waived_line ]
-        [ "Holiday set", line.compact_blank.join(" "), holiday_screen ]
+        [ "Holiday set", line.compact_blank.join(" "), holiday_screen("starts_on") ]
       end
 
       def student_holiday_changed
         [ "Holiday dates changed", [ "#{holiday_changer} changed #{holiday_whose} holiday to " \
                                      "#{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
-                                     holiday_changes_line(back: back_dates), waived_line ].compact_blank.join(" "), holiday_screen ]
+                                     holiday_changes_line(back: back_dates), waived_line ].compact_blank.join(" "), holiday_screen("starts_on") ]
       end
 
       def student_holiday_removed
         [ "Holiday removed", [ "#{holiday_changer} removed #{holiday_whose} holiday, " \
                                "#{Coach::HolidayLines.range(on('was_starts_on'), on('was_ends_on'))}.",
-                               holiday_changes_line(back: back_dates) ].compact_blank.join(" "), holiday_screen ]
+                               holiday_changes_line(back: back_dates) ].compact_blank.join(" "), holiday_screen("was_starts_on") ]
       end
 
-      def holiday_screen = coach? ? "/holiday/students-away" : "/my/account/holidays"
+      def holiday_screen(first_day) = coach? ? "/holiday/students-away?period=#{on(first_day).strftime('%Y-%m')}" : "/my/account/holidays"
       def holiday_changer = Copy.first_name(@data.fetch("changed_by_name"))
 
       # " for Chloe", " for you", or nothing when the one away set it.
