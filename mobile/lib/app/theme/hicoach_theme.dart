@@ -164,6 +164,9 @@ ThemeData buildHiCoachTheme() {
         foregroundColor: c.emerald700,
         minimumSize: const Size(48, HiCoachShape.tapTarget),
         textStyle: HiCoachText.bodyStrong,
+        // Seen under the pointer, while pressed and on focus: the other buttons'
+        // corners, not Flutter's pill.
+        shape: RoundedRectangleBorder(borderRadius: radiusMd),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
