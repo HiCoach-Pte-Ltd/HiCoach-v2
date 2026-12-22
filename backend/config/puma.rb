@@ -35,7 +35,12 @@ port ENV.fetch("PORT", 3000)
 plugin :tmp_restart
 
 # Run the Solid Queue supervisor inside of Puma for single-server deployments.
-plugin :solid_queue if ENV["SOLID_QUEUE_IN_PUMA"]
+if ENV["SOLID_QUEUE_IN_PUMA"]
+  plugin :solid_queue
+  # In this process, as threads. Left to itself it starts four more copies of the app (about 180 MB each), which took
+  # the test site over its 1 GB: Cloud Run stopped it every 13 seconds and every page froze meanwhile (23 Dec 2026).
+  solid_queue_mode :async
+end
 
 # Specify the PID file. Defaults to tmp/pids/server.pid in development.
 # In other environments, only set the PID file if requested.
