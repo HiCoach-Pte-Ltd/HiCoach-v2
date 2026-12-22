@@ -300,6 +300,15 @@ questions are in `docs/roadmap.md`.
   it and try again." and sees that S$80 is held when she accepts. A lower amount is shown again in the same way.
   An app build from before this isn't checked. The other choice is to stop only a higher amount.
 
+### A charge that went missing
+
+- **M102. A late cancellation while the hold was being replaced.** Sarah cancels a S$80 lesson late, and the app says
+  it is charged. In that moment HiCoach had let the old hold go and not placed the new one. Until now nothing was
+  charged and the coach got nothing. Built: Sarah's saved card is charged S$80 within 5 minutes, or the lesson is
+  unpaid when the card says no. A cancellation
+  more than 30 days old is left alone, so nobody is charged months later. The other choice is to let such a
+  cancellation go free.
+
 ### A coach's promo code on a package
 
 The full questions, with the S$955 example, are in `docs/roadmap.md` under "Questions for Joshua", and every

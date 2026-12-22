@@ -24,7 +24,7 @@ module Payments
       cents = Lessons::Payment.new(lesson, now: now).card_cents
       return nil if cents.zero? || lesson.card_payments.exists?(status: "charged")
 
-      reason ||= payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
+      reason ||= why_not(payment)
       charge = UnpaidCharge.create_with(payer: payment&.payer || lesson.payer, amount_cents: cents, reason: reason)
                            .find_or_create_by!(lesson: lesson)
       tell(charge) if charge.previously_new_record?
@@ -36,12 +36,20 @@ module Payments
     def self.record_class(place, payment, now:, reason: nil)
       return nil if place.card_payments.exists?(status: "charged")
 
-      reason ||= payment&.status == "needs_action" ? "needs_approval" : payment&.failure_code.presence || "declined"
+      reason ||= why_not(payment)
       charge = UnpaidCharge.create_with(payer: place.payer, amount_cents: GroupClasses::Price.place_cents(place), reason: reason)
                            .find_or_create_by!(group_class_place: place)
       tell(charge) if charge.previously_new_record?
       charge
     end
+
+    # payment: the CardPayment that didn't go through, nil when there was no card to try.
+    def self.why_not(payment)
+      return UnpaidCharge::NO_CARD if payment.nil?
+
+      payment.status == "needs_action" ? "needs_approval" : payment.failure_code.presence || "declined"
+    end
+    private_class_method :why_not
 
     # Tries every lesson this payer still owes again on the card they have now, oldest first.
     # Returns the UnpaidCharges tried; paid? says which went through. Raises Unavailable when

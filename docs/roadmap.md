@@ -195,8 +195,9 @@ Smaller, found while building:
 - A month of a weekly class that is dropped has its payment let go at Airwallex while the coach's lock is
   held (`GroupClasses::PayMonth.fail!`), so that coach's other bookings wait for Airwallex's answer.
   Switching an account off lets it go after the lock is free; the other five callers don't yet. Found 12 Dec.
-- A late cancellation whose hold had been let go just before it was cancelled (a hold being renewed, for
-  one) is never charged. Found 12 Dec 2026, on main too.
+- Fixed 22 Dec: a late cancellation whose hold had been let go just before it was cancelled (a hold being
+  renewed, for one) was never charged. The saved card is now charged within 5 minutes, or the lesson is
+  recorded as unpaid. Found 12 Dec 2026.
 - Fixed 22 Dec: the "Not cancelled yet" line on the "Account" section now also counts weekly-class memberships,
   weekly classes, waiting-list places and packages that still renew by themselves, so it no longer disappears
   while one of those is left. Found 12 Dec.
@@ -211,11 +212,10 @@ Smaller, found while building:
   right now", also on a page for paying a lesson. It now says "That's a lot at once. Wait a minute, then try again."
 - A late cancellation that credit paid in full stays in the list the charging job looks at every
   5 minutes, and each run finds nothing to take for it. Found 12 Dec.
-- A lesson that was taught, whose hold Airwallex dropped and said so (a lesson waiting more than about
-  7 days on a no-show report, or on an account that was switched off), and whose payer has no card left by
-  then, is marked completed without being recorded as unpaid, so the coach is not paid and nobody is
-  told. A late cancellation in the same spot is recorded as unpaid (fixed 12 Dec). Found 12 Dec 2026, on
-  main too.
+- Fixed 22 Dec: a lesson that was taught, whose hold Airwallex dropped and said so (a lesson waiting more than
+  about 7 days on a no-show report, or on an account that was switched off), and whose payer had no card left by
+  then, was marked completed without being recorded as unpaid. The coach was not paid and nobody was told. It is
+  now recorded as unpaid, as a late cancellation in the same spot is. Found 12 Dec 2026.
 - When a month of a class is dropped and letting its payment go at Airwallex fails, nothing tries again:
   the hold stays until the bank drops it. Found 12 Dec. Left as it is (22 Dec), with the month payment let go
   under the coach's lock above: no month has been sold since monthly payments were taken out, v2 has never been

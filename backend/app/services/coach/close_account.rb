@@ -231,7 +231,7 @@ module Coach
       return unless Payments.on?
 
       return unless Lesson.where(coach_profile: @coach, status: "confirmed", ends_at: ..@now).exists? ||
-                    Payments::Charge.cancellations_owed.where(coach_profile: @coach).includes(:cancellation).any? { _1.cancellation.charged? } ||
+                    Payments::Charge.still_to_charge(coach_profile: @coach, now: @now).any? ||
                     GroupClass.where(coach_profile: @coach, status: "open", settled_at: nil, ends_at: ..@now).exists?
 
       Item.new("settling", "A lesson or class that ended, or was cancelled late, is still being charged.",
