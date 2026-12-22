@@ -128,7 +128,7 @@ module Web
     # sign-in buttons and goes on to the page. A line for them (a wrong password, an account switched off) goes along.
     def go_sign_in
       flash.keep
-      redirect_to(request.get? ? student_home_page_path(return_to: request.fullpath) : student_home_page_path)
+      redirect_to(request.get? || request.head? ? student_home_page_path(return_to: request.fullpath) : student_home_page_path)
     end
 
     # Only an address on this site: "/l/K7QM4-XP2RD", never "//elsewhere" or "https://...". It may keep an
