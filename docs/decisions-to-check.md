@@ -834,8 +834,12 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   once it is answered. Staff see the oldest reported chat first, where it was the newest.
 - **S115. The app's Home warns about payments** (#746), as hicoach.app's does: "Your card has expired", and each payment the
   bank wants approved. The app's booking screen also says how fast the coach replies (#756), as you decided.
-- **S116. The parent who pays is told when the other parent gives up a class place.** Being built. You decided it for
-  lessons; classes had been left out.
+- **S116. The parent who pays is told when the other parent gives up a class place** (#782). You decided it for lessons;
+  classes had been left out. What is charged has not changed.
+- **S121. The note from the student's last lesson** (#780). Until the coach writes one, a lesson shows the earlier one:
+  "From Daniel · previous lesson, Sat 5 Dec". The coach's private note is never shown.
+- **S122. Students who sign in at coach.hicoach.app after the move** (#792, off until then) go to hicoach.app. Someone who
+  comes back still signed in there sees "Go to hicoach.app", "Start coaching on HiCoach" and "Sign out".
 - **S117. Why a lesson was cancelled, and the smallest card payment** (#745, #750). A cancelled lesson's page now gives the
   reason: the coach's holiday, a skipped week, a payment that couldn't be held. Where a card pays S$1.04 for a part
   that costs less, the screens say so before booking. The amount itself has not changed.
