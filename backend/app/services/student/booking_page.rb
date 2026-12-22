@@ -18,7 +18,7 @@ module Student
     # Google Calendar; it can still be picked (Joshua, 10 Dec 2026). asked: they have asked for this start and the
     # coach hasn't answered, so it can't be picked again.
     Start = Data.define(:label, :value, :free, :span, :taken_line, :from, :to, :busy, :asked)
-    BUSY_WORDS = "Busy for you".freeze
+    BUSY_WORDS = BusyTimes::WORDS
     ASKED_WORDS = "You asked for this".freeze
     # By the hour a lesson starts, as in "Lost to weather, by time of day".
     PARTS = [ [ "Morning", 0...12 ], [ "Afternoon", 12...17 ], [ "Evening", 17...24 ] ].freeze
@@ -312,7 +312,7 @@ module Student
                 taken_line: if mine then Copy.refusal("book_asked_already")
                             elsif !free then "#{coach_first_name} isn't free #{Copy.times(starts_at, ends_at)}."
                             end,
-                from: starts_at.to_i, to: ends_at.to_i, busy: free && !mine && busy_for_me?(starts_at, ends_at),
+                from: starts_at.to_i, to: ends_at.to_i, busy: free && !mine && my_busy.at?(starts_at, ends_at),
                 asked: mine && waiting.starts?(starts_at))
     end
     private :start
@@ -320,21 +320,11 @@ module Student
     def waiting = @waiting ||= Requests::Waiting.new(@coach, @user)
     private :waiting
 
-    # Whether the student has a calendar whose busy times are kept (Google Calendar, or Apple Calendar on
-    # their iPhone): the page then says what "Busy for you" means.
-    def my_calendar? = @user.present? && @user.calendar_connections.with_busy_times.exists?
+    def my_calendar? = my_busy.calendar?
+    def busy_line = my_busy.line
 
-    # "your calendar" for an iPhone's (spec, slice 9's choice 12).
-    def busy_line
-      "#{BUSY_WORDS}: your #{Copy.calendar_name(CalendarConnection.all_google?([ @user ]))} has something then. You can still book it."
-    end
-
-    # The student's own busy times (their Google Calendar), over the weeks the page shows.
-    def busy_for_me?(starts_at, ends_at)
-      @my_busy ||= my_calendar? ? @user.calendar_busy_blocks.where("ends_at > ?", @now).to_a : []
-      @my_busy.any? { _1.starts_at < ends_at && _1.ends_at > starts_at }
-    end
-    private :busy_for_me?
+    def my_busy = @my_busy ||= BusyTimes.new(@user, now: @now)
+    private :my_busy
 
     # With no start free for the length; another length may still have one.
     def none_line

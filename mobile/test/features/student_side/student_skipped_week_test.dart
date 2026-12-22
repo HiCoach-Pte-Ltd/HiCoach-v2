@@ -233,6 +233,34 @@ void main() {
     },
   );
 
+  testPhone('a time the login is busy at says so', (t) async {
+    const line =
+        'Busy for you: your Google Calendar has something then. '
+        'You can still book it.';
+    final day = {
+      'label': 'Sun 13 Dec',
+      'slots': [
+        {
+          'label': '7:00 am',
+          'value': '2026-12-13T07:00:00+08:00',
+          'note': null,
+          'busy_label': 'Busy for you',
+        },
+      ],
+    };
+    await _open(
+      t,
+      _app(
+        screen: _screen({
+          'busy_line': line,
+          'days': [day],
+        }),
+      ),
+    );
+    expect(find.text(line), findsOneWidget);
+    expect(_time('Sun 13 Dec, 7:00 am, Busy for you'), findsOneWidget);
+  });
+
   testPhone('a time suggested and on its own day is ticked and sent once', (
     t,
   ) async {

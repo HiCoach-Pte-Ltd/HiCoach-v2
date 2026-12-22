@@ -48,6 +48,7 @@ module Student
       @week = week
       @user = user
       @now = now
+      @busy = BusyTimes.new(user, now: now)
       @series = week.series
       @coach = @series.coach_profile
     end
@@ -73,7 +74,7 @@ module Student
       @suggestions ||= Suggestions::OtherTimes.new(@coach, starts_at: @week.starts_at, ends_at: @week.ends_at, dates: dates,
                                                            now: @now, diary: diary, travel_minutes: @coach.travel_minutes).call
                                               .select { _1.starts_at >= earliest }
-                                              .map { Slot.new(label: Copy.day_time(_1.starts_at), value: _1.starts_at.in_time_zone.iso8601, note: nil) }
+                                              .map { slot(Copy.day_time(_1.starts_at), _1.starts_at) }
     end
 
     SUGGESTED_LABEL = "Suggested".freeze
@@ -87,9 +88,11 @@ module Student
         times = slots.select { _1[:state] == "free" }.map { Time.iso8601(_1[:starts_at]).in_time_zone }.select { _1 >= earliest }
         next if times.empty?
 
-        Day.new(label: Copy.day(date), slots: times.map { Slot.new(label: Copy.time(_1), value: _1.iso8601, note: nil) })
+        Day.new(label: Copy.day(date), slots: times.map { slot(Copy.time(_1), _1) })
       end
     end
+
+    def busy_line = MovePage.busy_line(days, @busy)
 
     def none_line
       "#{coach_first_name} has no free times before #{Copy.day(dates.last + 1)}. Message #{coach_first_name} to find a time."
@@ -106,6 +109,10 @@ module Student
     def limit = SkippedWeeks::Ask.limit(@coach)
 
     private
+
+    def slot(label, time)
+      Slot.new(label: label, value: time.in_time_zone.iso8601, note: nil, busy: @busy.at?(time, time + @series.duration_minutes.minutes))
+    end
 
     def earliest = SkippedWeeks::Ask.earliest(@coach, @now)
     def dates = @now.in_time_zone.to_date..SkippedWeeks::Ask.last_date(@now)
