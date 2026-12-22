@@ -659,21 +659,16 @@ certificate in Apple's developer account) and isn't part of this.
    `hicoach-backend-staging-139369729295.asia-southeast1.run.app` (the page puts in the `https://`) and press
    **Add**. It then shows under **Web domains**.
 4. **Claude: switch it on (done 22 Dec 2026).** Set `AIRWALLEX_APPLE_PAY` to `"1"` in `.github/workflows/staging.yml` and merge.
-5. **Joshua: check which sandbox account the test site uses.** On 22 Dec 2026 Apple Pay was **Activated** and the
-   address registered in the HICOACH PTE. LTD. sandbox, but the list Airwallex's form asks for
-   (`payment_method_types`) had no `applepay` or `googlepay` in it, so the form never drew the button. The cause isn't
-   known yet. The keys may belong to another sandbox account: that list also has GrabPay and Atome, and payments carry
-   the name "test store".
-   1. In [Cloud Shell](https://shell.cloud.google.com/?project=hicoach-app), paste this and press Enter. It shows only
-      the last 6 characters of the Client ID the test site uses:
-
-      ```sh
-      gcloud secrets versions access latest --secret=staging-airwallex-client-id --project hicoach-app | tail -c 6; echo
-      ```
-   2. In the sandbox, open **Developer → API keys** and compare them with the end of each **Client ID** there. Never
-      copy or send an API key.
-   3. No match: the test site uses another account. Tell Claude before changing any key, because the saved test cards,
-      the holds and the webhook (step 9) belong to the old one. A match: ask Airwallex why `applepay` is missing.
+5. **Joshua: do step 3 on the account the test site uses.** The sandbox organisation has two accounts, and Apple Pay
+   is set up on each one separately. The test site uses **HICOACH PTE. LTD.** (made 10 Dec 2026): Airwallex's record of
+   a sample student there dates from 11 Dec. The address was first added to **Joshua Tan** (made 21 Dec), so Airwallex
+   didn't offer Apple Pay to the test site and answered "you have not registered your web domain". API keys are listed
+   for the whole organisation, so a matching Client ID doesn't say which account a key uses.
+   1. Click the up and down arrows beside the company name, top left, and choose the **HICOACH PTE. LTD.** account. The
+      lower part of the left menu must show that name, not Joshua Tan.
+   2. In that lower part, open **Payments → Payment methods**. Activate **Apple Pay** if it isn't, then add the address
+      as in step 3. The file is already on the test site.
+   3. Claude then checks that Airwallex offers Apple Pay to the test site, before the try in step 6.
 6. **Joshua: try it, on an iPhone with a Singapore card in its Wallet.** Airwallex tests Apple Pay with a real card
    and HiCoach's test keys; it doesn't support Apple's own test cards
    ([Airwallex's page](https://www.airwallex.com/docs/payments/test-and-go-live/test-card-numbers)). The test keys
@@ -688,7 +683,7 @@ certificate in Apple's developer account) and isn't part of this.
    4. In the Airwallex sandbox, open **Payments → Payment activity** and the newest payment, for S$40. It must be
       waiting to be captured (held), not paid.
 
-The live site needs steps 1 to 4 again for `hicoach.app`, in the real Airwallex account, whose file may be a
+The live site needs steps 1 to 5 again for `hicoach.app`, in the real Airwallex account, whose file may be a
 different one. Airwallex's page also says the address must be in the business information it holds for HiCoach.
 
 ## Afterwards
