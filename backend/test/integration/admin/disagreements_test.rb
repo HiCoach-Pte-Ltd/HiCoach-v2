@@ -113,7 +113,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
                                      price_cents: 95_500, expiry_weeks: 52, payout: "per_lesson", status: "failed", intent_id: "int_failed")
     refund = failed.card_refunds.create!(amount_cents: 95_500, status: "failed", failure_reason: "Card closed")
     sign_in_approver
-    text = ActionController::Base.helpers.strip_tags(page).squish
+    text = Nokogiri::HTML(page).text.squish
     assert_includes text, "S$955 to Lisa Moh's card, for a payment for a package with Daniel Reyes that didn't become a purchase. " \
                           "No credit was given for it."
     assert_not_includes text, "who was removed"
