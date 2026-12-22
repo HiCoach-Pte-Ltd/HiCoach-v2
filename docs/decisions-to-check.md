@@ -302,6 +302,41 @@ because M36 to M46 were taken by other work while this was built, and M70 to M83
   fee gave S$876.56. If the new fee's lowest price is above what the code would leave, the code is refused
   and the student can go on without it. The other choice is for the new try to keep the first try's fee.
 
+### A package payment is never taken twice
+
+Built 22 Dec 2026 (`docs/requirements.md`, "Lesson packages", "A package payment is taken once"). Three faults
+the reviewers proved by running code are fixed: two tabs could charge twice, a payment whose answer was lost
+could be taken again on the next press, and a page left open charged the package's new price. The examples
+use 10 hours of tennis at S$955.
+
+- **M56. The price changed since the page was drawn.** Built: the page and the app send back the amount their
+  button showed. If the price is no longer that amount at the press, nothing is charged and the student reads
+  "The price changed. Check the new price and try again." with the new price on the button. This holds when
+  the price went up, when it went down, with a promo code, for a free package and in the bank's approval step.
+  An app build from before this sends no amount and is charged the price as it is at the press, as before. The
+  other choices: charge the new price without asking, or take a lower price without asking and stop only a
+  higher one.
+- **M57. An earlier try that turns out to have been paid.** Built: before a new try, HiCoach asks Airwallex
+  what became of the login's earlier try through the link. If its money was already taken, the package is
+  bought with that payment and the card is asked for nothing more. So a student whose first press at S$955
+  lost its answer, and who presses again after the coach lowered the price to S$900, has paid S$955: the money
+  had already left the card. If the money was only held, it is taken when it is the amount the new button
+  showed, and let go when it isn't, so the same student pays S$900. The package renews automatically or not as
+  the newest press said. The other choice is to send a first payment that was taken back and charge the new press.
+- **M58. When Airwallex can't say what became of an earlier try.** Built: the new press is refused with "Your
+  card couldn't be checked right now. Try again in a minute." and nothing is charged. A try is recorded as
+  given up only after Airwallex has cancelled its payment, here and in the hourly check that gives up a
+  payment nobody finished after 2 days. The other choice is to give the earlier try up and charge again, which
+  is how the second charge happened.
+- **M59. Money taken for a try that is not a purchase.** Built: the whole amount goes back to the card, once,
+  and no credit is given. This covers money Airwallex reports for a try HiCoach had already given up or that
+  had failed (HiCoach itself never takes it, so someone took it by hand in Airwallex's pages), and a payment
+  whose answer was lost when another login bought through the same link before HiCoach heard of it. It is what
+  a month of a weekly class already does. The server's log has an error line, and a refund that fails is on
+  the Disagreements page with "Send it again". The student isn't told that money is on its way back; tell me if
+  they should be, and in what words. If their bank also gives the money back in a dispute they have it twice, so
+  staff must answer that dispute at Airwallex; only the server's log says so. The other choice is to keep the money and give the package.
+
 ## Money decisions in work that is not merged yet
 
 Nothing is waiting here now.
@@ -309,7 +344,10 @@ Nothing is waiting here now.
 ## Money questions with nothing built
 
 - **M42. Money Airwallex's card screen took that HiCoach only meant to hold.** Recommended: send it back at
-  once and hold the card again.
+  once and hold the card again. One more case, found 22 Dec 2026: a lesson is unpaid, and the screen takes the
+  money on a card from abroad, which HiCoach doesn't accept. Airwallex won't cancel a payment it has taken, so
+  neither the student paying again nor staff marking the lesson paid works, and only the server's log says so.
+  Nothing is charged twice. Recommended: send that money back too, and let the student pay with another card.
 
 ## Privacy and legal: yours alone, nothing decided for you
 
@@ -411,6 +449,11 @@ The list is in `docs/roadmap.md` under "Not tried for real yet".
   was asked and no money moved. Not tried: payments on (a card paying the price after the code, a declined
   card, the bank's approval with a code, a 100% code), the app's package screen on a phone, a screen reader,
   and the test site.
+- **A package payment is never taken twice.** Every case ran in tests against a stand-in for Airwallex, two of
+  them with two database connections waiting on each other. The page was clicked through at phone width with
+  payments off for a price that changed (up, with a code, and down). Not tried: Airwallex's test system (a
+  lost answer, a payment it won't cancel, its message arriving as Pay is pressed), two real servers racing,
+  the bank's step with a changed price in a browser, and the app's screen on a phone.
 - Changing the fee has run in tests, and its admin page was clicked through in a browser on this machine at
   computer and phone width. Not tried: the page on the test site, the email reaching an inbox, the notice on a
   phone, a change that really starts at midnight with bookings on both sides of it, a payment under a new fee

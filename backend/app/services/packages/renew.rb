@@ -164,16 +164,15 @@ module Packages
     end
 
     def needs_approval(purchase)
-      purchase.update!(status: "failed", failure_code: "needs_approval")
-      gateway.release(purchase.intent_id)
+      return if Buy.give_up(purchase, "needs_approval", now: @now).paid?
+
       tell("package_renewal_needs_approval", price_cents: purchase.price_cents, link_url: fresh_link.url)
     end
 
     def declined(purchase, code)
-      if purchase.status == "starting"
-        purchase.update!(status: "failed", failure_code: code)
-        gateway.release(purchase.intent_id)
-      end
+      # Airwallex's message can have paid it meanwhile.
+      return if purchase.status == "starting" && Buy.give_up(purchase, code, now: @now).paid?
+
       @purchase.update!(auto_renew: false)
       tell("package_renewal_declined", price_cents: purchase.price_cents, link_url: fresh_link.url)
     end

@@ -57,7 +57,7 @@ module Payments
 
     def intent(id)
       check!
-      @intents.fetch(id) { raise Unavailable, "no such payment" }
+      @intents.fetch(id) { raise Unavailable.new("no such payment", status: 404) }
     end
 
     def consent(id)
@@ -137,8 +137,11 @@ module Payments
       nil
     end
 
+    # As Airwallex, it won't cancel a payment whose money was taken.
     def release(intent_id)
       check!
+      raise Unavailable.new("the money was taken", code: "invalid_status_for_operation") if @intents.fetch(intent_id).status == "SUCCEEDED"
+
       @intents[intent_id] = @intents.fetch(intent_id).with(status: "CANCELLED")
       @released << intent_id
       nil

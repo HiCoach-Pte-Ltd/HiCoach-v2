@@ -249,7 +249,8 @@ module Copy
     "renew_card_needed" => "Add a card to turn it on.",
     "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
-    "package_needs_approval" => "Your bank wants to approve this payment with you."
+    "package_needs_approval" => "Your bank wants to approve this payment with you.",
+    "package_price_changed" => "The price changed. Check the new price and try again."
   }.freeze
 
   # The lowest rate a coach can set is the lowest card payment of the fee in force now (CoachSport.rate_range).

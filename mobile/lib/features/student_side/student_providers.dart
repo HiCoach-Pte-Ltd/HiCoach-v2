@@ -947,10 +947,17 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
   }
 
   /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
-  /// says, and gives the API's notice; the link then reads as bought. Sent
-  /// twice, the API answers as the first time. Home and "Your packages" are
-  /// read again. Throws the API's refusal; the link stays as it was.
-  Future<String> buy(String apiPath, {required bool autoRenew}) async {
+  /// says, and gives the API's notice; the link then reads as bought.
+  /// [shownCents] is the price the pressed button was drawn with
+  /// ([PackageBuy.shownCents]): the API charges nothing when the price has
+  /// changed since. Sent twice, the API answers as the first time. Home and
+  /// "Your packages" are read again. Throws the API's refusal; the link
+  /// stays as it was.
+  Future<String> buy(
+    String apiPath, {
+    required bool autoRenew,
+    required int? shownCents,
+  }) async {
     final json = await ref
         .read(apiClientProvider)
         .post(
@@ -958,6 +965,7 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
           body: {
             'auto_renew': autoRenew,
             if (_promo.isNotEmpty) 'promo_code': _promo,
+            'shown_cents': ?shownCents,
           },
         );
     final notice = jsonString(json, 'notice');
