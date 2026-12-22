@@ -24,6 +24,7 @@ module Admin
                                 { card_payments: :card_refunds }, coach_profile: :user).find(params[:id])
       @money = LessonMoney.new(@lesson).lines
       @rows = LessonTimeline.new(@lesson).rows
+      @reports = LessonReports.new(@lesson).rows
       @changes = LessonChange.where(lesson: @lesson).includes(:staff).order(created_at: :desc)
     end
   end

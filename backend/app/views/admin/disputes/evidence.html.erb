@@ -71,22 +71,8 @@
 
 <%# A class has no reports of its own: its weather stop and who left are in the history above. %>
 <% if lesson %>
-<section class="admin-card">
-  <h2 class="admin-subtitle">Reports</h2>
-  <% reports = @evidence.reports %>
-  <% if reports.empty? %>
-    <p class="admin-muted">Nobody reported weather, a no-show or a disagreement, and HiCoach changed nothing.</p>
-  <% else %>
-    <table class="admin-table">
-      <thead><tr><th>When</th><th>What</th><th>Details</th></tr></thead>
-      <tbody>
-        <% reports.each do |report| %>
-          <tr><td><%= sg_time(report.at) %></td><td><%= report.what %></td><td class="admin-text"><%= report.text %></td></tr>
-        <% end %>
-      </tbody>
-    </table>
-  <% end %>
-</section>
+<%= render "admin/lessons/reports", reports: @evidence.reports,
+      none: "Nobody reported weather, a no-show or a disagreement, and HiCoach changed nothing." %>
 <% end %>
 <% end %>
 

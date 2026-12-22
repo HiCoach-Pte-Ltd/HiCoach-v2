@@ -93,6 +93,8 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-table-scroll + .admin-table-title { margin-top: var(--space-5); }
 /* A table wider than its card on a narrow screen scrolls inside the card instead of being cut off. */
 .admin-table-scroll { overflow-x: auto; }
+/* What people wrote keeps a readable width in there: squeezed further, its words break in the middle. */
+.admin-table-scroll .admin-text { min-width: 14rem; }
 /* The scroll box that keeps a list's table inside a phone-width screen takes the table's top margin, so a computer sees no change. */
 .admin-card .admin-table-scroll[role="region"] { margin-top: var(--space-3); }
 .admin-card .admin-table-scroll[role="region"] .admin-table { margin-top: 0; }

@@ -674,6 +674,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S54. "Free to cancel until" on a lesson moved sooner.** You book a lesson as confirmed, the student has 24 hours
   to cancel free, and you both move the lesson to a time inside those 24 hours. The page, the cancel page and the
   reminder gave a time after the lesson had started. They now stop at the lesson's start. Who is charged is unchanged.
+- **S55. What was reported, on a lesson's admin page.** Weather reports, no-shows and disagreements were only on the
+  Disagreements page and a dispute's evidence. A lesson's page now has a "Reports" card with the same list. Two lines
+  of the evidence page were wrong and are fixed: a report the coach never answered said "the coach agreed", and a
+  weather stop taken from the student's report was called the coach's.
 
 ## Design findings waiting for your pick
 
