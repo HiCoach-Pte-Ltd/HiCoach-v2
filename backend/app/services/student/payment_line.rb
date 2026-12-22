@@ -90,12 +90,13 @@ module Student
       @subject.status == "cancelled" ? @subject.cancellation&.charged? : true
     end
 
-    # Ended a moment ago, or waiting for the coach's answer to a report: the charge comes after.
+    # Ended a moment ago, waiting for the coach's answer to a report, or cancelled late a moment ago: the charge comes after.
     def still_to_charge?
       return false unless Payments.on?
       return @subject.group_class.settled_at.nil? unless lesson?
 
-      @subject.status == "confirmed" || @subject.card_payments.any?(&:held?)
+      @subject.status == "confirmed" || @subject.card_payments.any?(&:held?) ||
+        (@subject.status == "cancelled" && charged.nil? && Payments::Charge.still_to_charge(id: @subject.id, now: Time.current).any?)
     end
 
     def credit_minutes

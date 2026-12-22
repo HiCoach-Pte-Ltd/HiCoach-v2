@@ -1,5 +1,6 @@
 <%# A taken start says when the coach isn't free; once a start is ticked, the starts whose lessons would
-    overlap it can't be ticked, nor more than the most one request takes, and the ones picked are listed.
+    overlap it can't be ticked, nor more than the most one request takes, and the ones picked are listed ("Every
+    week from ..." while the repeat switch is on).
     The server checks all of it again. %>
 <script>
   (function () {
@@ -15,6 +16,7 @@
     var max = Number(form.getAttribute("data-max"));
     var picked = form.querySelector("[data-book-picked]");
     var list = form.querySelector("[data-book-picked-list]");
+    var repeat = form.querySelector('input[name="repeat"]');
     var steps = document.querySelectorAll("[data-steps] > li");
 
     // "Pick a time" is done once a start is ticked, and the next step is the one to do (web/shared/_booking_steps).
@@ -47,23 +49,17 @@
       ticked.sort(function (a, b) { return Number(a.getAttribute("data-from")) - Number(b.getAttribute("data-from")); })
         .forEach(function (box) {
           var item = document.createElement("li");
-          item.textContent = box.getAttribute("data-span");
+          item.textContent = (repeat.checked ? list.getAttribute("data-weekly") : "") + box.getAttribute("data-span");
           list.appendChild(item);
         });
       picked.hidden = ticked.length === 0;
       step(ticked.length ? 1 : 0);
     }
 
-    // "Picked for Chloe": the button may be pressed without seeing "Who is it for?" further down.
-    function who() {
-      form.querySelector("[data-book-for]").textContent = " for " + form.querySelector("[data-for]:checked").getAttribute("data-for");
-    }
-    who();
-
     form.addEventListener("change", function (event) {
       var changed = event.target;
-      if (changed.hasAttribute("data-for")) who();
-      if (changed.name === "length") update();
+      // Another length: other starts are in place, with none ticked.
+      if (changed === repeat || changed.name === "length") update();
       if (!changed.hasAttribute("data-from")) return;
       starts().forEach(function (box) { if (box.value === changed.value) box.checked = changed.checked; });
       update();

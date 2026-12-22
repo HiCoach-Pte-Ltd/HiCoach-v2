@@ -176,7 +176,7 @@ module Requests
       book(t("2026-12-13 09:00"))
       error = refusal(t("2026-12-13 09:00"))
       assert_equal "book_asked_already", error.code
-      assert_equal "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.", error.message
+      assert_equal "You've already asked for that time. It is on Home, under \"Waiting for your coach\".", error.message
 
       book(t("2026-12-16 07:00"), repeat: true)
       assert_equal "book_asked_already", refusal(t("2026-12-16 07:00"), repeat: true).code

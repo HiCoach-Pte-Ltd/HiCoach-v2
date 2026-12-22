@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The small icon of a phone notice: Android draws only its shape, in one
+     colour, so it is the HiCoach mark alone (docs/brand.md, Logo). Used by the
+     manifest (Firebase's notices) and firebase_push_phone.dart (the app's). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <group android:translateX="-14" android:translateY="-14">
+        <path android:fillColor="#FFFFFF" android:pathData="M26.5,30h6.5a4.5,4.5 0 0 1 4.5,4.5v41a4.5,4.5 0 0 1 -4.5,4.5h-6.5a4.5,4.5 0 0 1 -4.5,-4.5v-41a4.5,4.5 0 0 1 4.5,-4.5z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M67,20h6.5a4.5,4.5 0 0 1 4.5,4.5v51a4.5,4.5 0 0 1 -4.5,4.5h-6.5a4.5,4.5 0 0 1 -4.5,-4.5v-51a4.5,4.5 0 0 1 4.5,-4.5z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M22,60L78,49L78,60.5L22,71.5Z" />
+    </group>
+</vector>

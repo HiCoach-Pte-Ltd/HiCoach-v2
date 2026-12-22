@@ -7,7 +7,7 @@
       <p class="web-hint web-custom-price"><%= line %></p>
     <% end %>
   </div>
-  <a class="web-book-custom-change" href="<%= custom.time_path %>">Change the time</a>
+  <a class="web-book-custom-change" data-book-keep href="<%= custom.time_path %>">Change the time</a>
   <% custom.time.params.each do |name, value| %>
     <input type="hidden" name="<%= name %>" value="<%= value %>">
   <% end %>
