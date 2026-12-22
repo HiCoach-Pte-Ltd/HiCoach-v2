@@ -7,7 +7,8 @@ module Requests
   #
   # A booking is cancelled with the reason request_withdrawn; a weekly request is cancelled whole,
   # with any lesson waiting as part of it.
-  # Refused: not_waiting (answered, lapsed or taken back already; a second call changes nothing).
+  # A second call by the same person for a booking (a double tap) answers as the first and changes nothing.
+  # Refused: not_waiting (answered, lapsed, or taken back already by someone else).
   class TakeBack
     KIND = "request_withdrawn".freeze
 
@@ -31,6 +32,8 @@ module Requests
 
       CoachLock.with(@coach) do
         @record.reload
+        next @record if taken_back_already?
+
         @record.is_a?(RecurringSeries) ? take_back_series : take_back_booking
         Family.tell_payer(@record, by: @user, change: "took_back")
         @record
@@ -38,6 +41,13 @@ module Requests
     end
 
     private
+
+    # A booking this person took back before. A weekly request keeps no record of who did, so its second call is refused.
+    def taken_back_already?
+      return false if @record.is_a?(RecurringSeries)
+
+      @record.cancellation&.reason == KIND && @record.cancellation.cancelled_by_id == @user.id
+    end
 
     def take_back_booking
       refuse unless Coach::Requests.waiting_bookings(@coach).exists?(id: @record.id)

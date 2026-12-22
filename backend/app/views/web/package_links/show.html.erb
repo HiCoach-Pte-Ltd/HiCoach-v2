@@ -3,6 +3,7 @@
 <% content_for :preview_line, "Open it to see what the package gives and its price." %>
 <% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
+<% approving = @approve && state == :open && current_user && !@page.stopped? && !@page.owes? %>
 
 <%# The same frame as a lesson link (there is no drawing of this page): the coach in the Ink band with the way
     back to Home for someone signed in, "Bought" once it is, then what the package gives as the app's rows,
@@ -17,6 +18,9 @@
   <% if flash[:buy_error] && !(current_user && state == :open && (@page.stopped? || @page.owes?)) %>
     <p class="web-error" role="alert"><%= flash[:buy_error] %></p>
   <% end %>
+  <% if approving %>
+    <%= render "approve" %>
+  <% end %>
   <% if @page.sent_back_line %>
     <div class="web-lines"><p><%= @page.sent_back_line %></p></div>
   <% end %>
@@ -30,7 +34,7 @@
     <div class="web-lines web-lines-quiet"><p><%= @page.terms %></p></div>
   <% end %>
 
-  <% if state == :open %>
+  <% if state == :open && !approving %>
     <% if current_user.nil? %>
       <div class="web-sign-in-box">
         <%= render "web/shared/sign_in", heading: "Sign in to buy", return_to: request.path %>
@@ -43,116 +47,6 @@
         <p class="web-error" role="alert"><%= PackageLinks::Page::OWES_LINE %></p>
         <a class="web-button" href="<%= @page.card_page %>"><%= PackageLinks::Page::PAY_OWED_BUTTON %></a>
       </div>
-    <% elsif @approve %>
-      <%# The bank's approval step: Airwallex's own form draws here and runs it (the script below is unchanged). %>
-      <section class="web-box" aria-label="Approve with your bank">
-        <%# The code the student pressed Pay with is kept for this step. One that can't be used all the same (the
-            page was opened with it some other way, or two days went by) is never dropped without a word. %>
-        <% if @page.promo_refusal %>
-          <p class="web-error" role="alert"><%= @page.promo_refusal %></p>
-        <% end %>
-        <p class="web-box-lead"><%= @page.approve_line %></p>
-        <p class="web-error" id="pay-error" role="alert" hidden></p>
-        <div id="pay-form" class="web-card-form" hidden></div>
-        <button type="button" class="web-button" id="pay-start" data-busy="<%= Payments::PageBand::OPENING %>" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>" data-promo-code="<%= @page.promo_code %>" data-shown-cents="<%= @page.shown_cents %>"><%= PackageLinks::Page::APPROVE_BUTTON %></button>
-        <p class="web-hint"><%= Payments::PageBand.safe_line %></p>
-        <a class="web-keep" href="<%= @page.path %>"><%= Payments::PageBand::NOT_NOW %></a>
-      </section>
-
-      <script>
-        (function () {
-          var button = document.getElementById("pay-start");
-          var box = document.getElementById("pay-form");
-          var error = document.getElementById("pay-error");
-          if (!button || !window.fetch || !window.Promise) return;
-          var token = document.querySelector('meta[name="csrf-token"]');
-          var path = button.getAttribute("data-path");
-          var sorry = "<%= script_text Copy.refusal("card_hold_unavailable") %>";
-          var setup = null, finished = false;
-
-          function say(text) { error.textContent = text || ""; error.hidden = !text; }
-
-          // While the payment form loads the button is switched off and says what it is opening.
-          var label = button.textContent;
-          function busy(on) {
-            button.disabled = on;
-            button.textContent = on ? button.getAttribute("data-busy") : label;
-            if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
-          }
-
-          function send(to, body) {
-            return fetch(to, { method: "POST", credentials: "same-origin",
-                               headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
-                                          "Content-Type": "application/json" },
-                               body: JSON.stringify(body || {}) })
-              .then(function (r) {
-                return r.json().then(function (j) {
-                  // The price changed since this step was drawn: the page opens again with the new one and says why.
-                  if (!r.ok && j.reload) { window.location.assign(path); return new Promise(function () {}); }
-                  if (!r.ok) throw new Error(j.error || sorry);
-                  return j;
-                }, function () { throw new Error(sorry); });
-              });
-          }
-
-          // Airwallex's own script draws the form and runs the bank's step.
-          function loadForm() {
-            return new Promise(function (resolve, reject) {
-              if (window.AirwallexComponentsSDK) { resolve(); return; }
-              var script = document.createElement("script");
-              script.src = "https://static.airwallex.com/components/sdk/v1/index.js";
-              script.onload = resolve;
-              script.onerror = function () { reject(new Error(sorry)); };
-              document.head.appendChild(script);
-            });
-          }
-
-          // The form says the bank approved; HiCoach checks with Airwallex before believing it.
-          function done() {
-            if (finished) return;
-            finished = true;
-            send(path + "/pay", { intent_id: setup.intent_id })
-              .then(function () { window.location.assign(path); })
-              .catch(function (e) { finished = false; say(e.message); });
-          }
-
-          function failed(event) {
-            var detail = event && event.detail;
-            say((detail && detail.error && detail.error.message) || "<%= script_text Copy.refusal("payment_not_approved") %>");
-          }
-
-          button.addEventListener("click", function () {
-            busy(true);
-            say("");
-            send(path + "/setup", { auto_renew: button.getAttribute("data-auto-renew"), promo_code: button.getAttribute("data-promo-code"),
-                                    shown_cents: button.getAttribute("data-shown-cents") })
-              .then(function (j) {
-                // Nothing for the bank to approve (a promo code took the whole price, or the package is bought
-                // already): the page opens again as bought.
-                if (j.done) { window.location.assign(path); return new Promise(function () {}); }
-                setup = j;
-                return loadForm();
-              })
-              .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
-              .then(function () {
-                // autoCapture false: the price is held, and HiCoach takes it once it has checked the card.
-                return window.AirwallexComponentsSDK.createElement("dropIn", {
-                  intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
-                  customer_id: setup.customer_id, <%= pay_form_methods %>, autoCapture: false, autoSaveCardForFuturePayments: false
-                });
-              })
-              .then(function (form) {
-                // The form takes some seconds to draw: the button says it is opening until it is there.
-                box.hidden = false;
-                form.mount("pay-form"); // before the listeners: Airwallex's form only tells those added after it
-                form.on("ready", function () { button.hidden = true; });
-                form.on("success", done);
-                form.on("error", function (event) { button.hidden = true; failed(event); });
-              })
-              .catch(function (e) { busy(false); say((e && e.message) || sorry); });
-          });
-        })();
-      </script>
     <% elsif @page.card_missing? %>
       <div class="web-box">
         <% if @page.paynow? %>
@@ -164,8 +58,8 @@
       </div>
     <% else %>
       <%# "Renew automatically" as the app's switch, a tick box underneath, so it works without JavaScript. %>
-      <%# The form goes to two addresses, /buy and the "Apply" button's /promo, so it carries the page's token
-          (the one in the head, which the bank's form above sends too), not one that only /buy takes. %>
+      <%# The form goes to three addresses, /buy, the "Apply" button's /promo and "Change"'s /card, so it carries the page's token
+          (the one in the head, which the bank's form sends too), not one that only /buy takes. %>
       <%= form_with url: "#{@page.path}/buy", method: :post, class: "web-box", id: "buy", authenticity_token: form_authenticity_token do %>
         <%# The button pays for the code that was applied, the one its price was worked out with. What sits in
             the code's box below is only read by "Apply". %>
@@ -208,10 +102,25 @@
         <% end %>
         <p class="web-money"><%= [ @page.promo_line, @page.paynow_refusal, @page.by_card_line ].compact.join(" ") %></p>
         <% if @page.charges? %>
-          <p class="web-hint web-pay-card"><%= @page.paying_with %> · <a href="<%= @page.card_page %>">Change</a></p>
+          <p class="web-hint web-pay-card"><%= @page.paying_with %> · <button type="submit" class="web-link-button" formaction="<%= @page.path %>/card">Change</button></p>
         <% end %>
-        <button type="submit" class="web-button<%= " web-button-secondary" if @page.paynow? %>"><%= @page.by_card_button %></button>
+        <button type="submit" class="web-button<%= " web-button-secondary" if @page.paynow? %>" id="buy-pay" data-busy="<%= @page.buying_label %>"><%= @page.by_card_button %></button>
       <% end %>
+      <%# Paying takes some seconds: from the press on, the button is switched off and says so. Coming back to the
+          page with the browser's back button finds it as it was. %>
+      <script>
+        (function () {
+          var button = document.getElementById("buy-pay");
+          var label = button.textContent;
+          function busy(on) {
+            button.disabled = on;
+            button.textContent = on ? button.getAttribute("data-busy") : label;
+            if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
+          }
+          button.form.addEventListener("submit", function (event) { if (event.submitter === button) busy(true); });
+          window.addEventListener("pageshow", function (event) { if (event.persisted) busy(false); });
+        })();
+      </script>
     <% end %>
   <% end %>
 

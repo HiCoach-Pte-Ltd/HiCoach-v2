@@ -52,6 +52,22 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "(off the coach"
   end
 
+  test "the page says how many are over when it doesn't show them all, and opens them all" do
+    sign_in_staff
+    first = disputed(status: "WON")
+    CardDispute.create!(first.attributes.except("id", "created_at", "updated_at").merge("airwallex_id" => "dst_2", "status" => "LOST"))
+    get admin_disputes_path
+    assert_not_includes response.body, "are shown."
+    stub_const(Admin::DisputesController, :OVER_SHOWN, 1) do
+      get admin_disputes_path
+      assert_includes response.body, "The last 1 are shown."
+      assert_select "[aria-label='Disputes that are over'] tbody tr", 1
+      get css_select("a").find { _1.text == "All 2 over" }["href"]
+      assert_select "[aria-label='Disputes that are over'] tbody tr", 2
+      assert_not_includes response.body, "are shown."
+    end
+  end
+
   test "the bank only asking for information is worded as that, and takes nothing" do
     sign_in_staff
     disputed(stage: "RFI", reason: nil)

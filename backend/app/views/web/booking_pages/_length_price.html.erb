@@ -1,0 +1,7 @@
+<%# What one lesson of the length costs. One of the three parts a change of length puts in place
+    (_length_parts); a status, so the new price is read out. %>
+<div class="web-length-price" data-length-part="price" role="status">
+  <% page.length_price_lines.each do |line| %>
+    <p class="web-book-price"><%= line %></p>
+  <% end %>
+</div>

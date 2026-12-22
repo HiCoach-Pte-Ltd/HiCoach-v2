@@ -26,6 +26,16 @@ module Series
       WeeksIn.new(new(lesson.recurring_series, change: request), first_on..request.until_on)
     end
 
+    # The lessons made for many series' weeks ({ series => its occurrences }), by [series id, usual
+    # start], in one query.
+    def self.lessons_for_all(weeks)
+      usual = weeks.values.flatten.map(&:usual_starts_at).uniq
+      return {} if usual.empty?
+
+      Lesson.where(recurring_series_id: weeks.keys.map(&:id), series_usual_starts_at: usual).includes(:cancellation)
+            .index_by { [ _1.recurring_series_id, _1.series_usual_starts_at ] }
+    end
+
     # The occurrences that start at or after from_time and before to_time, earliest first.
     def between(from_time, to_time)
       margin = max_shift_days + 1
@@ -72,6 +82,13 @@ module Series
       usual_starts_at.in_time_zone + period_offset(usual_starts_at.in_time_zone.to_date).minutes
     end
 
+    # A start with the weekday and time the weekly lesson has once every change for a period is over: "Sundays at
+    # 3:00 pm" for one moved for good from Saturdays (its own weekday and start_minute never change).
+    def lasting_start
+      weeks_on = [ (settled_on - first_usual_date).to_i, 0 ].max / 7 + 1
+      pattern_start((first_usual_date + weeks_on * 7).in_time_zone + @series.start_minute.minutes)
+    end
+
     # The series lesson made for this week, in any status, or nil. A lesson knows its week by
     # series_usual_starts_at, wherever it has moved since.
     def lesson_for(occurrence)
@@ -87,7 +104,10 @@ module Series
 
     private
 
-    def occurrence_on(date)
+    # Kept once worked out: the pickers ask about the same weeks for every slot they show.
+    def occurrence_on(date) = (@occurrences ||= {})[date] ||= work_out(date)
+
+    def work_out(date)
       usual = date.in_time_zone + @series.start_minute.minutes
       starts_at = usual + period_offset(date).minutes
       week = weeks[usual]

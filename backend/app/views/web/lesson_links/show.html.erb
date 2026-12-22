@@ -18,13 +18,18 @@
     <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
   <% end %>
   <% if state == :confirmed %>
-    <div class="web-lines web-lines-lead"><p><%= @page.confirmed_line %></p></div>
+    <div class="web-lines web-lines-lead">
+      <p><%= @page.confirmed_line %></p>
+      <% @page.weeks_off.each do |week| %>
+        <p><%= week.line %> <a class="web-change-link" href="<%= week.path %>"><%= Student::BookingPage::OTHER_TIMES_LABEL %></a></p>
+      <% end %>
+    </div>
   <% end %>
 
   <% if @page.details? %>
     <% notes = @page.note_for_student && state != :other_account ? [ [ @page.note_label, @page.note_for_student ] ] : [] %>
     <%= render "web/home/facts", rows: @page.rows, notes: notes, maps_url: Places.maps_url(@page.lesson) %>
-    <% lines = [ @page.ends_line, @page.surcharge_line ].compact %>
+    <% lines = [ *(@page.weeks_off.map(&:line) unless state == :confirmed), @page.ends_line, @page.surcharge_line ].compact %>
     <% if lines.any? %>
       <div class="web-lines web-lines-quiet">
         <% lines.each do |line| %>
@@ -104,7 +109,7 @@
             <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
           <% end %>
           <div class="web-box-buttons">
-            <button type="submit" class="web-button"><%= @page.confirm_button %></button><%= decline %>
+            <button type="submit" class="web-button" data-busy="Accepting…"><%= @page.confirm_button %></button><%= decline %>
           </div>
         <% end %>
       <% end %>
@@ -133,8 +138,12 @@
   <% end %>
 
   <% if state == :taken %>
-    <a class="web-button" href="<%= @page.booking_page_url %>" rel="noreferrer">Go to <%= @page.coach_first_name %>'s booking page</a>
+    <a class="web-button" href="<%= @page.other_times_url %>" rel="noreferrer">Go to <%= @page.coach_first_name %>'s booking page</a>
     <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
+  <% end %>
+
+  <% if @page.still_booked.any? %>
+    <a class="web-button" href="/lessons">See your lessons</a>
   <% end %>
 
   <%# Message, as the app's action bar has it; the coach's own link and a declined one leave it out (the declined

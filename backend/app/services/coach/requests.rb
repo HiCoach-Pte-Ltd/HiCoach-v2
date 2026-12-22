@@ -197,12 +197,12 @@ module Coach
 
     # A student's series change: its scope, until date and the line saying what it changes (the
     # Reschedule screen's: "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am."
-    # or "From Sat 19 Dec, every Sun at 9:00 am.").
+    # or "From Sun 20 Dec, every Sun at 9:00 am.").
     def change(request)
       lesson = request.lesson
       from_on = lesson.series_usual_starts_at.in_time_zone.to_date
       line =
-        if request.scope == "all_later" then RescheduleLines.all_later(from_on, request.new_starts_at)
+        if request.scope == "all_later" then RescheduleLines.all_later(request.new_starts_at)
         else
           series = lesson.recurring_series
           back = Series::Occurrences.new(series).pattern_start((request.until_on + 7).in_time_zone + series.start_minute.minutes)

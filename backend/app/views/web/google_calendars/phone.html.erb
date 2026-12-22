@@ -5,8 +5,8 @@
 <% end %>
 
 <%# A hand-back page: it opens the app by itself, so it has no way back, only the button for a browser that won't. %>
-<%= render "web/shared/head", title: @connected ? "Google Calendar connected" : "Google Calendar isn't connected", sheet: false,
-      line: @connected ? "Go back to the HiCoach app to carry on." : "Go back to the HiCoach app to see why and try again." %>
+<%= render "web/shared/head", title: @finishing ? "One more step" : "Google Calendar isn't connected", sheet: false,
+      line: @finishing ? "Go back to the HiCoach app to finish connecting Google Calendar." : "Go back to the HiCoach app to see why and try again." %>
 
 <div class="web-detail">
   <a class="web-button" href="<%= @app_url %>">Open HiCoach</a>

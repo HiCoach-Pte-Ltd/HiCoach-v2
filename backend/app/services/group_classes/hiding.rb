@@ -53,6 +53,7 @@ module GroupClasses
     def students
       pairs = @coach.coach_students.includes(:learner, :payer).order(:created_at, :id).to_a.uniq(&:learner_id)
       hidden = hidings.pluck(:learner_id)
+      read_logins(pairs.map(&:learner_id) + taken.map(&:first))
       pairs.map do |pair|
         learner = pair.learner
         { learner_id: learner.id, learner_name: learner.name, learner_age: Copy.learner_age(learner, @now),
@@ -98,9 +99,16 @@ module GroupClasses
 
     # Who books for a student: their own login, a child's parents, and whoever pays this coach for them.
     def logins(learner_id)
-      (@logins ||= {})[learner_id] ||=
-        [ Learner.where(id: learner_id).pick(:user_id), *GuardianLink.where(learner_id: learner_id).pluck(:parent_id),
-          *@coach.coach_students.where(learner_id: learner_id).pluck(:payer_id) ].compact.uniq
+      read_logins([ learner_id ]) unless @logins&.key?(learner_id)
+      @logins[learner_id]
+    end
+
+    # The same for many students at once, with three queries however many there are.
+    def read_logins(learner_ids)
+      pairs = Learner.where(id: learner_ids).pluck(:id, :user_id) + GuardianLink.where(learner_id: learner_ids).pluck(:learner_id, :parent_id) +
+              @coach.coach_students.where(learner_id: learner_ids).pluck(:learner_id, :payer_id)
+      found = pairs.group_by(&:first).transform_values { |rows| rows.filter_map(&:last).uniq }
+      (@logins ||= {}).merge!(learner_ids.index_with { found.fetch(_1, []) })
     end
 
     # They aren't told: the class is simply not there for them any more.

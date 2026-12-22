@@ -13,7 +13,7 @@
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Unpaid">
   <table class="admin-table">
-    <thead><tr><th>Lesson or package</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th><th></th></tr></thead>
+    <thead><tr><th>Lesson or package</th><th>Owed by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th><th></th></tr></thead>
     <tbody>
       <% @owing.each do |charge| %>
         <% coach = charge.coach_profile.user.name %>
@@ -31,7 +31,7 @@
             <% if charge.covered? %><br>Paid by HiCoach (<%= earning %>): <%= charge.covered_by&.name %>, <%= sg_time(charge.covered_at) %><% end %>
           </td>
           <td><%= owed %></td>
-          <td><%= charge.reason.tr("_", " ") %></td>
+          <td><%= Admin::Reasons.unpaid(charge) %></td>
           <td><%= sg_time(charge.created_at) %></td>
           <td class="admin-actions">
             <% if @approver %>
@@ -57,7 +57,7 @@
 <% end %>
 
 <% if @paid.any? %>
-  <h2 class="admin-subtitle">Paid since</h2>
+  <h2 class="admin-subtitle" id="paid">Paid since</h2>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Paid since">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Lesson or package</th><th>Paid by</th><th>Coach</th><th>Amount</th><th>Paid</th><th>How</th></tr></thead>
@@ -84,4 +84,7 @@
     </tbody>
   </table>
   </div>
+  <% if @paid_count > @paid.size %>
+    <p class="admin-hint">The last <%= @paid.size %> are shown. <%= link_to "All #{@paid_count} paid", admin_unpaid_lessons_path(paid: "all", anchor: "paid") %></p>
+  <% end %>
 <% end %>

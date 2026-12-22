@@ -40,8 +40,8 @@ module Identity
     end
 
     # Sets the password and returns the user, or raises Refused. Every token the person had stops
-    # working; the student pages' cookie stops with the password (Web::BaseController). The account's
-    # address is then told the password changed. An account switched off after its code was sent
+    # working, and a chat open on another phone hears nothing more; the student pages' cookie stops
+    # with the password (Web::BaseController). The account's address is then told the password changed. An account switched off after its code was sent
     # raises Access::Refused: the code is spent and the password stays as it was. place: where it was done, for the
     # security log (SecurityEvent::PLACES).
     def self.finish(email:, code:, password:, place:)
@@ -64,8 +64,17 @@ module Identity
       raise Refused.new("invalid_code", WRONG_CODE) unless user
 
       Access.check!(user)
+      cut_live(user)
       tell(user)
       user
+    end
+
+    # Closes the chats open in the sign-ins that just ended. The reset already stands, so one that can't be
+    # closed is reported and stops nothing.
+    def self.cut_live(user)
+      Chat::Live.cut(user)
+    rescue StandardError => e
+      Rails.error.report(e, handled: true)
     end
 
     # The "password was changed" email. The reset already stands, so a queue that can't take the
@@ -75,6 +84,6 @@ module Identity
     rescue StandardError => e
       Rails.logger.error("PasswordReset: the password-changed email wasn't queued (#{e.class})")
     end
-    private_class_method :tell
+    private_class_method :cut_live, :tell
   end
 end

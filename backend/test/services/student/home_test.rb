@@ -112,6 +112,70 @@ module Student
       assert_equal [ "3 h of credit until 1 Oct 2027" ], home(:lisa).coaches.sole.credit_lines
     end
 
+    # Someone with only the website gets no notice of a renewal, so the coach's card says it.
+    def renewing_package(left_minutes:, **attributes)
+      package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+      purchase = PackagePurchase.create!({ package: package, coach_profile: coach, sport: package.sport, payer: users(:lisa), hours: 10,
+                                           price_cents: 95_500, expiry_weeks: 52, payout: "per_lesson", status: "paid", auto_renew: true,
+                                           paid_at: t("2026-12-10 09:00"), charged_cents: 95_500 }.merge(attributes))
+      batch = give_credit(users(:lisa), 600, package_purchase: purchase)
+      batch.update_columns(minutes: left_minutes) # what is left of it, without the lessons that used the rest
+      purchase
+    end
+
+    def renewal_lines = home(:lisa).coaches.sole.renewals.map(&:line)
+
+    test "the coach's card says when a package last renewed, and what its last hour will take from the card" do
+      give_card(users(:lisa))
+      older = renewing_package(left_minutes: 0, renewed_at: t("2026-12-10 09:00"))
+      purchase = renewing_package(left_minutes: 90, renewed_from: older)
+      with_payments do
+        renewed = "Your 10 hours of tennis renews automatically. It last renewed on Thu 10 Dec for S$955."
+        assert_equal [ renewed ], renewal_lines
+        purchase.credit_batch.update!(minutes: 60)
+        assert_equal [ "#{renewed} It is down to its last hour: once that is booked, S$955 is taken from your card." ], renewal_lines
+
+        purchase.package.update!(price_cents: 99_000)
+        assert_equal [ "#{renewed} Daniel has changed it since, so you are asked before anything is bought." ], renewal_lines
+        purchase.package.update!(price_cents: 95_500)
+        users(:lisa).payment_cards.each { _1.update!(expiry_year: 2025) }
+        assert_equal [ "#{renewed} It needs a saved card to renew." ], renewal_lines
+      end
+    end
+
+    test "a package that didn't renew stays on the coach's card with the way to buy it, for 4 weeks or until it is bought" do
+      give_card(users(:lisa))
+      purchase = renewing_package(left_minutes: 0)
+      purchase.package.update!(price_cents: 99_000)
+      travel_to(now) { with_payments { Packages::Renew.new(purchase, now: now).call } }
+      link = PackageLink.find_by!(package: purchase.package)
+
+      stopped = home(:lisa).coaches.sole.not_renewed.sole
+      assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. Daniel has changed it. You can buy it again at the new price.",
+                     "See the package", "/p/#{link.display_code}" ], [ stopped.line, stopped.button, stopped.path ]
+      assert_empty Home.new(users(:lisa), now: now + 29.days).coaches.sole.not_renewed
+
+      link.update!(cancelled_at: now)
+      assert_nil home(:lisa).coaches.sole.not_renewed.sole.button
+      renewing_package(left_minutes: 600, package: purchase.package, paid_at: now + 1.hour)
+      assert_empty Home.new(users(:lisa), now: now + 2.hours).coaches.sole.not_renewed
+    end
+
+    test "a declined renewal says so on the coach's card, to its buyer only" do
+      give_card(users(:lisa))
+      purchase = renewing_package(left_minutes: 0)
+      travel_to(now) do
+        with_payments do |fake|
+          fake.decline_with = "issuer_declined"
+          Packages::Renew.new(purchase, now: now).call
+        end
+      end
+      stopped = home(:lisa).coaches.sole.not_renewed.sole
+      assert_match(/\AWe couldn't take S\$955 from your card to renew your 10 hours of tennis with Daniel\./, stopped.line)
+      assert_equal "Buy it again", stopped.button
+      assert_empty home(:marcus).coaches.flat_map(&:not_renewed)
+    end
+
     # Spec, small choice 2 of 21 Dec 2026: hicoach.app gets the student app's shorter words.
     test "Home on hicoach.app says what the app's Home says" do
       travel_to now do
