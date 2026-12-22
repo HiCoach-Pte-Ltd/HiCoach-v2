@@ -328,7 +328,8 @@ module LessonLinks
       held = if Payments::PlaceHold.due?(@lesson, @now, confirming: @user) then "#{amount} is held on your card when you accept."
       else "#{amount} is held on your card 6 days before the lesson."
       end
-      "#{held} It is charged when the lesson ends.#{test_site}"
+      least = " #{Copy.least_payment(@lesson.fee)}." if payment.raised?
+      "#{held} It is charged when the lesson ends.#{least}#{test_site}"
     end
 
     def test_site = (" This test site only takes test cards." if Payments.gateway.env == "sandbox")
