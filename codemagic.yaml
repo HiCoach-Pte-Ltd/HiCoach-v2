@@ -59,6 +59,9 @@
 #      "Write iOS Google sign-in settings" appends them (with GOOGLE_CLIENT_ID)
 #      to ios/Flutter/Release.xcconfig on the build machine only, so nothing
 #      real is committed.
+#      SENTRY_DSN is one more, and may be left out: Sentry's address for crash
+#      reports. Without it the app sends none. Don't add it before the steps in
+#      docs/deploy/joshua-steps.md, section N, say so.
 #   f. Push on iPhones also needs, in Apple's developer account, "Push
 #      Notifications" on the App ID com.app.hiCoach (ios/Runner/Runner.entitlements
 #      asks for it, so signing fails without it), and an APNs key in the
@@ -98,7 +101,7 @@ workflows:
       # Secrets come from Codemagic, never from this repo.
       groups:
         - google_play                   # GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
-        - hicoach_app_config            # API_BASE_URL, GOOGLE_*, APPLE_*, FIREBASE_* (see header, step e)
+        - hicoach_app_config            # API_BASE_URL, GOOGLE_*, APPLE_*, FIREBASE_*, SENTRY_DSN (see header, step e)
 
       # Android: Codemagic places the keystore on the build machine and exposes it
       # as CM_KEYSTORE_PATH etc., which android/app/build.gradle.kts reads.
@@ -184,6 +187,7 @@ workflows:
             --dart-define=FIREBASE_ANDROID_APP_ID="${FIREBASE_ANDROID_APP_ID:-}" \
             --dart-define=FIREBASE_IOS_API_KEY="${FIREBASE_IOS_API_KEY:-}" \
             --dart-define=FIREBASE_IOS_APP_ID="${FIREBASE_IOS_APP_ID:-}" \
+            --dart-define=SENTRY_DSN="${SENTRY_DSN:-}" \
             --obfuscate \
             --split-debug-info=build/debug-info/android
 
@@ -201,6 +205,7 @@ workflows:
             --dart-define=FIREBASE_ANDROID_APP_ID="${FIREBASE_ANDROID_APP_ID:-}" \
             --dart-define=FIREBASE_IOS_API_KEY="${FIREBASE_IOS_API_KEY:-}" \
             --dart-define=FIREBASE_IOS_APP_ID="${FIREBASE_IOS_APP_ID:-}" \
+            --dart-define=SENTRY_DSN="${SENTRY_DSN:-}" \
             --obfuscate \
             --split-debug-info=build/debug-info/ios \
             --export-options-plist=/Users/builder/export_options.plist

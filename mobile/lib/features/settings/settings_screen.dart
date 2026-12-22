@@ -319,6 +319,17 @@ class _Rules extends ConsumerWidget {
                     ].join('. '),
               onTap: () => showSurchargeSheet(context),
             ),
+            // The same sheet as the row above. Its own row because Earnings and
+            // New lesson send the coach here to pick it.
+            HcListRow(
+              key: const ValueKey('rule-trips-start'),
+              icon: Symbols.trip_origin_rounded,
+              title: 'Where your trips start',
+              sub: s.tripsStartPlaceId == null
+                  ? 'Not picked yet'
+                  : s.tripsStartFrom ?? '',
+              onTap: () => showSurchargeSheet(context),
+            ),
             _CustomTimes(settings: s),
           ],
         ),
