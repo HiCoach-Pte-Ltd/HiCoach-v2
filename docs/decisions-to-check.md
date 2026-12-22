@@ -678,6 +678,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   Disagreements page and a dispute's evidence. A lesson's page now has a "Reports" card with the same list. Two lines
   of the evidence page were wrong and are fixed: a report the coach never answered said "the coach agreed", and a
   weather stop taken from the student's report was called the coach's.
+- **S57. Booking a lesson that credit pays for.** The last step showed "1 h of tennis with Daniel, S$80" and nothing
+  about the credit. The line above the button now starts "Paid with your credit." when credit covers every lesson
+  picked. A weekly request doesn't say it, because the card may pay for later weeks.
 
 ## Design findings waiting for your pick
 
