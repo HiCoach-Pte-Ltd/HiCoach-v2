@@ -81,4 +81,43 @@ class WebWhatsappNumberTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/home"
     assert_nil users(:lisa).reload.whatsapp_number
   end
+
+  test "Account's WhatsApp row opens the number to change, and says it is saved" do
+    users(:lisa).update!(whatsapp_number: "+6591234567")
+    sign_in_on_the_page
+    get "/account/whatsapp"
+    assert_select "h1", "Your WhatsApp number"
+    assert_select "a.web-head-back[href='/account']", "Account"
+    assert_select "#whatsapp-number[value='+65 9123 4567']"
+    assert_select "main form[action='/auth']", 0
+
+    # A number that doesn't look like one: asked again with what was typed, and the old one stays.
+    post "/account/whatsapp", params: { whatsapp_number: "9876" }
+    assert_redirected_to "/account/whatsapp"
+    follow_redirect!
+    assert_select "#whatsapp-number[value='9876'][aria-invalid=true]"
+    assert_equal "+6591234567", users(:lisa).reload.whatsapp_number
+
+    post "/account/whatsapp", params: { whatsapp_number: "9876 5432" }
+    assert_redirected_to "/account"
+    follow_redirect!
+    assert_select ".web-notice", "WhatsApp number saved."
+    assert_select "a[href='/account/whatsapp'] .web-row-value", "+65 9876 5432"
+    assert_equal "+6598765432", users(:lisa).reload.whatsapp_number
+  end
+
+  test "someone without a number who opens the change page is asked for it as on every page" do
+    sign_in_on_the_page
+    get "/account/whatsapp"
+    assert_select "form[action='/account/whatsapp_number'] button", "Continue"
+    assert_select "main form[action='/auth'] button", "Sign out"
+  end
+
+  test "signed out, the change page goes to Account and changes nothing" do
+    get "/account/whatsapp"
+    assert_redirected_to "/account"
+    post "/account/whatsapp", params: { whatsapp_number: "9876 5432" }
+    assert_redirected_to "/account"
+    assert_nil users(:lisa).reload.whatsapp_number
+  end
 end

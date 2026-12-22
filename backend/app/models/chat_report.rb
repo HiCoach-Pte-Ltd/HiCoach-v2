@@ -14,4 +14,13 @@ class ChatReport < ApplicationRecord
 
   validates :reported_by, inclusion: { in: REPORTED_BY }
   validates :reason, presence: true, length: { maximum: REASON_MAX }
+
+  # True when this press marked it; false when someone already had, and their name and time stay.
+  def deal_with!(staff, now:)
+    with_lock do
+      next false if dealt_with_at
+
+      update!(dealt_with_at: now, dealt_with_by: staff)
+    end
+  end
 end
