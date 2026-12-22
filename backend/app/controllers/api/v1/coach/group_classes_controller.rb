@@ -27,7 +27,8 @@ module Api
           ::GoogleCalendar::BusyNow.read(current_user, now: Time.current)
           form = ::GroupClasses::Form.time(coach_profile, params, now: Time.current)
           until_date = ::GroupClasses::Form.ends_on(params, form)
-          render json: ::LessonLinks::Check.new(form, until_date: until_date, noun: "class").call.slice(:refusal, :warnings, :ends_on)
+          check = ::LessonLinks::Check.new(form, until_date: until_date, noun: "class").call.slice(:refusal, :warnings, :ends_on)
+          render json: { **check, too_few_check: ::GroupClasses::Details.first_check(form, now: Time.current) }
         end
 
         # POST /api/v1/coach/group_classes {sport_id, starts_at, duration_minutes, repeats, ends_on, location_name,

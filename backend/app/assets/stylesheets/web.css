@@ -660,7 +660,7 @@ button.web-head-back { background: none; border: 0; }
 .web-chip-booked { background: var(--emerald-100); border-color: var(--emerald-200); color: var(--emerald-800); }
 .web-chip-ask { background: var(--amber-soft); border-color: var(--amber); color: var(--amber-deep); }
 .web-chip-cancelled { background: var(--paper); border-color: var(--danger); color: var(--danger); }
-.web-chip-done { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
+.web-chip-done, .web-chip-stopped { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
 
 .web-detail { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-detail > * { margin: 0; }
@@ -1271,6 +1271,12 @@ button.web-action { cursor: pointer; }
 .web-card-page .web-card-form, .web-box .web-card-form { margin: 0; }
 /* Once Airwallex's form is drawn the page's script hides the button that opened it. */
 .web-detail .web-button[hidden] { display: none; }
+/* PayNow in the package's buy box (web/package_links/_paynow): a line under it sets it apart from paying by
+   card. Once its code is open the rest of the box is put away. */
+.web-paynow { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.web-paynow[hidden], .web-paynow > [hidden], .web-paynow-open > :not(.web-paynow) { display: none; }
+.web-paynow-open > .web-paynow { padding-bottom: 0; border-bottom: 0; }
+.web-detail .web-paynow .web-keep { margin-top: 0; }
 /* The phone app at the foot of a booking page and a lesson link (web/shared/_app_offer): its Grey label just
    above its box, as a section's, with more room above it than between the page's parts, as it is apart from
    what the page is for. */

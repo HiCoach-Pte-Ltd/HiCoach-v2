@@ -65,8 +65,11 @@ module Student
     MAPS_LABEL = "on Google Maps".freeze
 
     # How status_word is shown, as the app's status chip: booked (a tick on Emerald 100), ask (amber: it
-    # waits for their answer), waiting (dashed: it waits for the coach), cancelled, or done.
+    # waits for their answer), waiting (dashed: it waits for the coach), cancelled, stopped (weather stopped
+    # it), or done.
     def status_tone
+      return :stopped if stopped?
+
       case @lesson.status
       when "confirmed" then booked? ? :booked : :done
       when "class_made" then :booked
@@ -79,6 +82,8 @@ module Student
 
     # The word above the title, and whether it reads as good news.
     def status_word
+      return "Stopped by weather" if stopped?
+
       case @lesson.status
       when "confirmed" then @lesson.ends_at > @now ? "Booked" : "Ended"
       when "waiting_for_coach" then "Waiting for #{coach_first_name}"
@@ -97,7 +102,11 @@ module Student
       @past = History.lists?(@lesson, now: @now)
     end
 
-    def booked? = @lesson.status == "confirmed" && @lesson.ends_at > @now
+    def booked? = @lesson.status == "confirmed" && @lesson.ends_at > @now && !stopped?
+
+    # Weather stopped play. The lesson is still charged and completed at its end like any other, and says this
+    # from then on, as on the coach's lesson (spec, "Weather", how a stopped lesson shows).
+    def stopped? = %w[confirmed completed].include?(@lesson.status) && !@lesson.weather_report.nil?
 
     # The sentence under the title, or nil.
     def intro
@@ -250,7 +259,8 @@ module Student
       # One HiCoach gave something back for says so under Disagreement.
       return if report&.status != "declined" || @lesson.status == "cancelled" || @lesson.refunded_by_hicoach?
 
-      "#{coach_first_name} said no to the weather report, so #{declined_outcome}."
+      later = report_later_line unless @now < @lesson.starts_at
+      [ "#{coach_first_name} said no to the weather report, so #{declined_outcome}.", later ].compact.join(" ")
     end
 
     # What a "no" to a weather report leaves: before the lesson starts it goes ahead as booked; once it
@@ -273,7 +283,7 @@ module Student
           "If #{coach_first_name} doesn't, the lesson is cancelled and nothing is charged."
       elsif report&.status == "declined" && !@lesson.refunded_by_hicoach?
         charge = Cancellations::Rules.free?(@lesson) ? "" : ", so it is charged in full"
-        "#{coach_first_name} says the lesson went ahead#{charge}."
+        [ "#{coach_first_name} says the lesson went ahead#{charge}.", report_later_line ].compact.join(" ")
       end
     end
 
@@ -375,6 +385,9 @@ module Student
     def repeats_line = "Every #{Copy.weekday_plural(@lesson.recurring_series.weekday).delete_suffix('s')}"
 
     private
+
+    # After the coach's no to a report, while "Report" isn't on the page yet: it comes when the lesson ends.
+    def report_later_line = (Disagreements::Page.later_line if @now < @lesson.ends_at && !@lesson.disagreement)
 
     # Who cancelled, and whether it was charged. Other reasons (weather, a holiday, a failed hold) get
     # their own wording with the pieces that build them.

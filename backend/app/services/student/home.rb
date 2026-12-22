@@ -56,11 +56,11 @@ module Student
     def nothing_soon_line = "Nothing booked in the next #{Agenda::WEEKS_AHEAD} weeks."
 
     # The next confirmed lesson or class that hasn't ended, or nil.
-    def next_lesson = @agenda.upcoming.first&.then { cards.booked(_1) }
+    def next_lesson = @agenda.next_up&.then { cards.booked(_1) }
 
     # The confirmed lessons and group classes after the next one, up to 4 weeks from now. One that somebody asked
     # to move is under what waits, and not here again.
-    def later_lessons = @agenda.upcoming.drop(1).reject { @agenda.moving?(_1) }.map { cards.booked(_1) }
+    def later_lessons = (@agenda.upcoming - [ @agenda.next_up ]).reject { @agenda.moving?(_1) }.map { cards.booked(_1) }
 
     # The coach's disagreements about a lesson, lesson links to confirm and the coach's reschedule
     # requests to answer.
@@ -101,11 +101,11 @@ module Student
 
     # Their packages with this coach that can still renew (Packages::Renew), with the switch for it.
     # One that has been renewed shows as its renewal. Packages bought before auto-renew was built start
-    # off, and the student can turn them on here (Joshua, 11 Dec 2026).
+    # off, and the student can turn them on here (Joshua, 11 Dec 2026), but not while the coach's account is shut.
     def renewals(coach)
       PackagePurchase.paid.where(payer_id: @user.id, coach_profile_id: coach.id, renewed_at: nil)
                      .includes(:sport, :package, :credit_batch).order(:paid_at)
-                     .select { Packages::Renew.switchable?(_1, now: @now) }
+                     .select { Packages::Renew.switchable?(_1, now: @now) && (_1.auto_renew || Identity::Access.bookable?(coach)) }
                      .group_by { Copy.package_title(_1.hours, _1.sport.name) }.flat_map do |title, purchases|
         # Two of the same package are told apart by when each was bought.
         purchases.map { renewal(_1, purchases.size > 1 ? "#{title} bought #{Copy.day_time(_1.paid_at)}" : title) }
