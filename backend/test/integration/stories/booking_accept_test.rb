@@ -41,7 +41,7 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
         lesson = nil
         lisa_card = nil
 
-        # 1. Lisa signs in on hicoach.app, adds a card (the page asks for one first), and books
+        # 1. Lisa signs in on hicoach.app, adds a card, and books
         # Wed 16 Dec, 9 to 10 am: an hour, at S$80.
         travel_to(t("2026-12-12 08:45")) do
           give_phone(users(:daniel))
@@ -53,7 +53,7 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
           get PAGE
           assert_includes response.body, "Book Daniel Reyes"
           assert_includes response.body, "Tennis · S$80 an hour"
-          assert_includes response.body, "Add a card to book"
+          assert_includes response.body, "You add a card next."
 
           get "/account/card?return_to=#{PAGE}"
           post "/account/card/setup", as: :json

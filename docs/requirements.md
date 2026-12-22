@@ -2319,7 +2319,7 @@ Details of the booking page (Confirmed by Joshua, 11 Dec 2026; were Claude's cho
 - A coach with more than one sport: the student picks the sport, and the lesson takes that sport's rate. A coach with no rate or no weekly hours yet isn't taking bookings on the page; it says so and offers "Message Daniel".
 - The form also has: "Repeat every week"; who the lesson is for, when the login already pays for a child's lessons (adding a child comes with piece 4); who books the court (the student, the coach, or not sure yet); and a note for the coach of up to 300 characters.
 - Under the form: "Your lesson is booked once Daniel accepts. If someone else is booked for a time first, we'll tell you and you can pick another time."
-- While payments are on, a saved card is needed before a request can be sent ("Add a card to book"), and someone with a lesson that is still unpaid can't book until it is paid. Holding the card at booking and taking a booking back are in the next block (piece 3b).
+- While payments are on, a saved card is needed before a request can be sent (since 23 Dec 2026 asked for after the time is picked: see "Pick a time first, then add a card" under "Simpler booking screens"), and someone with a lesson that is still unpaid can't book until it is paid. Holding the card at booking and taking a booking back are in the next block (piece 3b).
 - One booking opens its own page, which says the coach hasn't confirmed yet; several go to the home, under "Waiting for your coach". The coach finds each on the Requests tab, as before.
 - A weekly request has no lesson until the coach accepts, so on the home it is one line under "Waiting for your coach" ("Wednesdays at 7:00 am, from Wed 16 Dec") that opens the request's own page. The same time can't be asked for twice by the same person while the first request waits.
 - Not yet, when this was written: travel time between lessons (came on 11 Dec 2026: see "Smart scheduling with travel time") and distance surcharges (built since: see "Distance surcharges"). The student's own Google Calendar came on 10 Dec 2026: see "The student's Google Calendar".
@@ -2759,6 +2759,20 @@ Details of the two (Recommended: Claude's choice, 23 Dec 2026):
 - Changing the length shows as picked at once, while the page opens again, and it stays on the same day when that day still has a free time.
 - The part that stays says who the lesson is for ("Picked for Chloe"), because "Who is it for?" is further down and may not have been seen. On a very short screen, such as a phone turned sideways, it sits at the end of the form instead.
 - Without JavaScript the days are listed one under another, as before. The pages for moving a lesson and for a skipped week keep their list of days.
+
+Pick a time first, then add a card (Decided, Joshua, 23 Dec 2026: "Pick time first"):
+
+- Someone signed in with no usable card sees the times and picks one like anyone else. Until then the times were hidden behind "Add a card to book". No request goes to the coach without a card, as before.
+- Pressing "Ask Daniel" with no card opens "Your card", and the request goes out by itself once the card is saved. Nobody picks the time again.
+
+Details (Recommended: Claude's choice, 23 Dec 2026):
+
+- The booking page says it ahead, above the button: "You add a card next. Nothing is taken when you add it."
+- "Your card" then says "Add a card and your request goes to Daniel.", the times asked for and the money line ("S$40 is held on your card, not taken. Free to cancel until 24 hours before."), and opens the card form by itself, because saving the card also sends the request.
+- Anything else wrong with the request (a time gone, a place missing, a promo code that can't be used) is said before a card is asked for. The request is checked again when it goes out. If it is refused then, the card stays saved and the booking page says why, with what was picked.
+- Nothing about the request is kept on the server before it goes out, a new child included.
+- Someone who owes for a lesson still pays for it first.
+- In the app the times show too. Sending opens the app's "Your card"; back on the details the person presses "Ask Daniel" again until the app sends it by itself (the next piece).
 
 The money line where the points above are silent (Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 
