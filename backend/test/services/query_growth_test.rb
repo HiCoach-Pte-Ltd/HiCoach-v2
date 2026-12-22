@@ -1,8 +1,11 @@
 require "test_helper"
+require Rails.root.join("test/support/explore_world")
 
 # Screens that list many people or lessons read them at once: they make as many database queries for
 # four of them as for one. Sat 12 Dec 2026, 8:45 am.
 class QueryGrowthTest < ActiveSupport::TestCase
+  include ExploreWorld
+
   def now = t("2026-12-12 08:45")
   def coach = coach_profiles(:new_coach)
 
@@ -112,6 +115,50 @@ class QueryGrowthTest < ActiveSupport::TestCase
     to_come, away = ahead.call
     assert_equal [ 8, 4 ], [ to_come.size, away.size ]
     assert_equal [ Date.new(2026, 12, 23) ], away.map { _1.starts_at.to_date }.uniq
+  end
+
+  # Without the query cache: which reads it answers depends on the order the rows happen to come in.
+  def uncached_queries(&block)
+    count = 0
+    counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
+    ActiveRecord::Base.uncached { ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block) }
+    count
+  end
+
+  # A coach in Find a coach with tags, points and a place to start from, a class on one day and one every week. The
+  # parent has a favourite, a place, a week and a place in line with each, and one more class is hidden from them.
+  def coach_with_classes(n, parent, child)
+    coach = make_coach("Coach #{n}", tags: %w[kid_friendly], place: :kallang, verified: true)
+    give_points(coach, 1)
+    Favourite.create!(user: parent, coach_profile: coach)
+    one_off, full, hidden = { "Clinic" => 1, "Full" => 2, "Hidden" => 3 }.map { |title, days| make_class(coach, "#{title} #{n}", days: days) }
+    put_class_at(one_off, :farrer)
+    other = User.create!(email: "other#{n}@example.sg", name: "Other #{n}", roles: [ "student" ])
+    learners = 2.times.map { Learner.create!(name: "Other #{n} #{_1}", birth_year: 2015) }
+    GroupClassPlace.create!(group_class: one_off, learner: child, payer: parent)
+    learners.each { GroupClassPlace.create!(group_class: full, learner: _1, payer: other) }
+    GroupClassWait.create!(group_class: full, learner: child, payer: parent)
+    GroupClassHiding.create!(group_class: hidden, learner: child)
+    make_class(coach, "Weekly #{n}", days: 4, repeats: true)
+    series = coach.group_class_series.sole
+    GroupClassMember.create!(group_class_series: series, learner: learners.first, payer: other)
+    # Someone who only wants to be told, with places left.
+    GroupClassWait.create!(group_class: series.group_classes.order(:starts_at).first, learner: learners.last, payer: other, way: "tell")
+  end
+
+  test "Find a coach, signed in and out, with coaches, favourites and classes" do
+    parent, child = student(1)
+    signed_in = -> { Student::App::FindCoach.new(parent, sport: nil, tags: [], area: "bishan", page: 1, now: now).call }
+    signed_out = -> { Explore::Classes.call(nil, area: "bishan", now: now) }
+    coach_with_classes(1, parent, child)
+    [ signed_in, signed_out ].each(&:call)   # what is read once for the process is read here
+    one = [ signed_in, signed_out ].map { uncached_queries(&_1) }
+    (2..4).each { coach_with_classes(_1, parent, child) }
+    assert_equal one, [ signed_in, signed_out ].map { uncached_queries(&_1) }
+
+    page = signed_in.call
+    assert_equal [ 4, 4, 12, 16 ], [ page[:coaches].size, page[:favourites].size, page[:classes].size, signed_out.call.size ]
+    assert_equal({ "Your place is booked" => 4, "Child 1 is on the waiting list" => 4, "2 of 2 places left" => 4 }, page[:classes].map { _1[:places_line] }.tally)
   end
 
   test "a student's page in the admin panel, with money given back" do
