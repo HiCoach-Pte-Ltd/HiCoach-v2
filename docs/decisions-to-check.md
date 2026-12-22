@@ -823,6 +823,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S117. Why a lesson was cancelled, and the smallest card payment** (#745, #750). A cancelled lesson's page now gives the
   reason: the coach's holiday, a skipped week, a payment that couldn't be held. Where a card pays S$1.04 for a part
   that costs less, the screens say so before booking. The amount itself has not changed.
+- **S118. A coach can change a class's title and description** (#768) until the class ends. A weekly class asks "Just this
+  class" or "This and all future classes". Nobody is told.
+- **S119. Cancelling the entire series of a weekly class from a later week's page** (#781). It gives up the nearer weeks
+  too, as before. The pop-up now names the first week and what it costs. It could say "You aren't charged" and then
+  charge for a week that was past free cancelling.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
