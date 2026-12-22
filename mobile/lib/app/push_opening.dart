@@ -49,10 +49,10 @@ bool _studentNotice(PushNotice notice) =>
     notice.address.startsWith(Routes.studentSide) ||
     (Uri.tryParse(notice.address)?.isScheme('https') ?? false);
 
-/// Reads one side's Home, lessons and classes again where they are open: after
-/// a push about one, and when the app comes back from the background, as
-/// someone may have answered meanwhile. A screen keeps what it shows until the
-/// answer is there, also when it can't be read.
+/// Reads one side's Home, lessons, classes and "Your children" again where
+/// they are open: after a push about one, and when the app comes back from the
+/// background, as someone may have answered meanwhile. A screen keeps what it
+/// shows until the answer is there, also when it can't be read.
 void readLessonsAgain(
   void Function(ProviderOrFamily) invalidate, {
   required bool student,
@@ -64,6 +64,8 @@ void readLessonsAgain(
           studentLessonProvider,
           studentWeeklyRequestProvider,
           groupClassProvider,
+          // The other parent joins from a link, or removes this one.
+          childrenProvider,
         ]
       : [
           homeControllerProvider,
