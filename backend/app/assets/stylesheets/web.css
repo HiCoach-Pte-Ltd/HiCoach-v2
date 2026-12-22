@@ -788,8 +788,8 @@ button.web-head-back { background: none; border: 0; }
   margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
 }
 @media (min-height: 520px) {
-  .web-sheet:has(.web-time input:checked) > .web-move-ask { position: sticky; z-index: 5; bottom: calc(69px + env(safe-area-inset-bottom)); }
-  html:has(.web-move-ask):has(.web-time input:checked) { scroll-padding-bottom: calc(69px + 96px + env(safe-area-inset-bottom)); }
+  .web-sheet:has(.web-time input:checked) > .web-move-ask { position: sticky; z-index: 5; bottom: var(--tabs-height); }
+  html:has(.web-move-ask):has(.web-time input:checked) { scroll-padding-bottom: calc(var(--tabs-height) + 96px); }
 }
 @media (min-width: 720px) and (min-height: 520px) {
   .web-sheet:has(.web-time input:checked) > .web-move-ask { bottom: 0; }
@@ -1104,7 +1104,7 @@ a.web-time { text-decoration: none; }
   .web-toggle input::before { transition: left 0.15s ease; }
 }
 
-.web-book-picked ul { max-height: 72px; margin: 0; padding: 0; overflow-y: auto; list-style: none; font: 600 16px/24px var(--font-display); }
+.web-book-picked ul { max-height: 4.5rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; font: 600 16px/24px var(--font-display); }
 .web-book-ask { display: flex; flex-direction: column; gap: var(--space-3); }
 .web-book-ask .web-button { margin-top: 0; }
 /* With a start picked, a bar at the foot of the screen, above the tabs on a phone; on a short screen (a phone
@@ -1113,11 +1113,12 @@ a.web-time { text-decoration: none; }
 .web-book-ask:has(> .web-book-picked:not([hidden])) {
   gap: var(--space-2); margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
 }
-@media (min-height: 520px) {
+/* 32.5em is 520px at the usual text size; with larger text the bar would cover half the screen sooner. */
+@media (min-height: 32.5em) {
   .web-book-ask:has(> .web-book-picked:not([hidden])) { position: sticky; z-index: 5; bottom: var(--tabs-height); }
   html:has(.web-book-picked:not([hidden])) { scroll-padding-bottom: calc(var(--tabs-height) + 240px); }
 }
-@media (min-width: 720px) and (min-height: 520px) {
+@media (min-width: 720px) and (min-height: 32.5em) {
   .web-book-ask:has(> .web-book-picked:not([hidden])) { bottom: 0; }
 }
 
@@ -1135,7 +1136,7 @@ a.web-time { text-decoration: none; }
 .web-step:not(.web-step-done) .web-step-said { display: none; }
 @media (min-height: 520px) {
   .web-booking > .web-steps { position: sticky; z-index: 5; top: 0; margin-inline: calc(-1 * var(--gutter)); padding: var(--space-2) var(--gutter); background: var(--paper-2); }
-  html:has(.web-booking > .web-steps) { scroll-padding-top: 56px; }
+  html:has(.web-booking > .web-steps) { scroll-padding-top: 3.5rem; }
 }
 /* A request just sent (web/shared/_request_sent): the tick is the one thing to see first. */
 .web-sent {

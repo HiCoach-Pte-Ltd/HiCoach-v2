@@ -23,7 +23,7 @@ running server. The findings below describe the pages of 9 Dec; this is where ea
 | 15 | Gone since 12 Dec: only pop-ups have a shadow. |
 | 17 | Gone since 12 Dec: information is on Paper, and what needs the student's answer is amber. |
 | 20 | Gone since 12 Dec for those two. "Show 1 more class" on the booking page still has no arrow. |
-| 22 | Still held. **Fixed 23 Dec:** text sizes follow the size set in the browser. At its usual size nothing looks different. At 125%, 150% and 200% nothing scrolls sideways or is cut off at 320 or 390 wide, nor at 768 and 1280 at 200%. At 200% on a 320 screen a few of the longest words in headings still break ("Disagreement"). |
+| 22 | Still held. **Fixed 23 Dec:** text sizes follow the size set in the browser. At its usual size the pages look as they did. At 125%, 150% and 200% no page scrolls sideways at 320 or 390 wide, nor at 768 and 1280 at 200%. With large text on a phone a long picked value on the booking page ends in "…", and at 200% on a 320 screen a few of the longest words in headings still break ("Disagreement"). |
 | 23 | Still held. **Fixed 23 Dec:** one style, looking as it did. |
 | 16, 19 | Settled by the redraw Joshua asked for on 12 Dec: the Ink band, the four tabs with the current one marked, and "Your card" on Account. |
 | 18, 21 | Matters of taste, waiting for Joshua. |
