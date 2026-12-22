@@ -144,6 +144,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_equal [ 1, 1 ], [ told(:lisa, "class_place_open").count, told(:nina, "class_place_open").count ]
       assert_empty told(:lisa, "class_place_given")
       assert_equal "Automatic joining has stopped. We'll tell you when there's a place.", wait_line(group_class, :lisa, at: late)
+      assert_equal "You're told when a place opens.", GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).intro
       # The spec lets her change way at any time (Decided); now nothing is held for it either.
       assert_equal "automatic", GroupClasses::Page.new(group_class, users(:nina), now: late).my_wait_rows.sole.other_way
       change_way(group_class, :nina, "automatic", at: late)

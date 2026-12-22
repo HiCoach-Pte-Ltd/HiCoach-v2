@@ -611,6 +611,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   form (a child's birth year is missing, say), it now comes back as it was sent. Before, the children's names were
   lost and "Me" was ticked again, so a parent joining only for a child could have booked a place for themselves too.
   With nobody chosen it says "Choose who is joining, or type a child's name."
+- **S41. What someone waiting with "Join automatically" reads on the class's page.** It said "You're told when a place
+  opens.", as for someone who only asked to be told. It now says "You're in the class as soon as a place opens and
+  it's your turn, and it's charged like any class." For a child it says "Chloe is in the class as soon as a place opens
+  and it's their turn". In the last 3 hours, when nobody joins automatically any more, it still says "You're told when a
+  place opens." How places are given and charged has not changed.
 
 ## Design findings waiting for your pick
 
