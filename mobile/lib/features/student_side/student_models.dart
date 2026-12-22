@@ -223,13 +223,19 @@ class PastMonth {
 class PastLesson {
   PastLesson.fromJson(Map<String, dynamic> j)
     : id = jsonOptString(j, 'id'),
+      // An older server doesn't send it: a class then opens nothing.
+      classId = j.containsKey('class_id') ? jsonOptString(j, 'class_id') : null,
       when = jsonString(j, 'when'),
       title = jsonString(j, 'title'),
       who = jsonOptString(j, 'who'),
       cost = jsonOptString(j, 'cost');
 
-  /// Null for a group class, which opens nothing.
+  /// The lesson to open, or null for a group class.
   final String? id;
+
+  /// The group class to open. Null for a lesson, and for a class with no page
+  /// left to show (a place given up), which opens nothing.
+  final String? classId;
   final String when;
   final String title;
   final String? who;
