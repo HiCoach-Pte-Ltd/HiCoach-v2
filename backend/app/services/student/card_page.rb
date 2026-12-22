@@ -36,7 +36,8 @@ module Student
     # The card form finished: the card is kept if Airwallex says it passed (Payments::SaveCard), and it pays
     # what is still owed at once. If Airwallex can't be reached for that just now the card is still saved, and
     # the page goes on saying what is owed. Sent again, the same card is answered and nothing is paid twice.
-    # Returns Saved: the PaymentCard, and what became of what was owed. Raises Requests::Refused (card_not_saved, card_not_singapore) or Payments::Unavailable.
+    # Returns Saved: the PaymentCard, and what became of what was owed. Raises Requests::Refused (card_not_saved,
+    # card_not_singapore) or Payments::Unavailable.
     def self.save(user, intent_id:, now:)
       card = Payments::SaveCard.new(user, intent_id: intent_id, now: now).call
       Saved.new(card: card, paid: pay(user, now: now))
