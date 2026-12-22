@@ -756,7 +756,7 @@ button.web-head-back { background: none; border: 0; }
 .web-time:has(input:checked) { background: var(--emerald-50); border-color: var(--emerald-700); color: var(--emerald-800); }
 .web-time:has(input:checked) .web-icon { display: block; }
 .web-time:has(input:focus-visible) { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
-.web-time-words { display: flex; flex-direction: column; min-width: 0; }
+.web-time-words { display: flex; flex-direction: column; min-width: 0; text-wrap: balance; }
 .web-times-noted .web-time { justify-content: flex-start; text-align: left; padding: var(--space-3) var(--space-4); }
 .web-time-note { color: var(--grey); font: 500 12px/16px var(--font-body); }
 .web-more-days > summary {

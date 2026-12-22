@@ -309,15 +309,20 @@ final skippedWeekProvider = FutureProvider.autoDispose
 String bookingPath(String slug) => '/api/v1/student/coaches/$slug/booking';
 
 /// The booking screen of coach [slug] at [minutes] (null: the API's 1 h).
+/// wanted: starts the person couldn't have, joined with commas, which the
+/// suggested ones are near.
 final bookingScreenProvider = FutureProvider.autoDispose
-    .family<BookingScreen, ({String slug, int? minutes})>(
+    .family<BookingScreen, ({String slug, int? minutes, String? wanted})>(
       retry: (_, _) => null,
       (ref, key) async => BookingScreen.fromJson(
         await ref
             .watch(apiClientProvider)
             .get(
               bookingPath(key.slug),
-              query: {'length': ?key.minutes?.toString()},
+              query: {
+                'length': ?key.minutes?.toString(),
+                'wanted[]': ?key.wanted?.split(','),
+              },
             ),
       ),
     );

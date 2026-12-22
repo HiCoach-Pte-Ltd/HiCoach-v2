@@ -714,8 +714,13 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: '/my/coaches/:slug/book',
-        builder: (_, state) =>
-            StudentBookingScreen(slug: state.pathParameters['slug']!),
+        // A notice, or a declined lesson's page, adds the time asked for:
+        // "?length=60&wanted=2026-12-16T19:00:00+08:00".
+        builder: (_, state) => StudentBookingScreen(
+          slug: state.pathParameters['slug']!,
+          minutes: int.tryParse(state.uri.queryParameters['length'] ?? ''),
+          wanted: state.uri.queryParameters['wanted'],
+        ),
       ),
       GoRoute(
         path: '/my/coaches/:slug/packages',
