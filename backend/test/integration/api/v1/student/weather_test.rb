@@ -173,6 +173,20 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_not_includes lesson_screen["lines"].join(" "), "charged in full"
   end
 
+  test "Daniel stopping the lesson after saying no to Lisa's report: her lesson says what stopped it" do
+    travel_to t("2026-12-12 11:12")
+    report("2026-12-12T11:10:00+08:00")
+    travel_to t("2026-12-12 11:15")
+    post "/api/v1/coach/lessons/#{lesson.id}/weather_report/decline", headers: auth(:daniel), as: :json
+    assert_response :ok
+
+    travel_to t("2026-12-12 11:35")
+    post "/api/v1/coach/lessons/#{lesson.id}/weather_report", params: { stopped_at: "2026-12-12T11:30:00+08:00" }, headers: auth(:daniel), as: :json
+    assert_response :created
+    assert_includes lesson_screen["lines"], "Weather stopped play at 11:30 am: 30 min played. 30 min of credit comes back to book with Daniel again."
+    assert_not_includes body["lines"].join(" "), "charged in full"
+  end
+
   test "Daniel saying no before the lesson starts says on Lisa's lesson that it goes ahead as booked" do
     travel_to t("2026-12-12 10:00")
     report
