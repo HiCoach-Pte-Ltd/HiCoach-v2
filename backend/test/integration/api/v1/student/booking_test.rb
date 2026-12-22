@@ -93,7 +93,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "", "Me" ], [ learners(:chloe).id, "Chloe" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
     assert_equal [ "Custom time", "Repeat every week", FREE, "Ask Daniel", 12, 300 ],
                  [ screen["custom_label"], screen["repeat_label"], screen["money_line"], screen["button"], screen["max_times"], screen.dig("note", "max") ]
-    assert_equal({ "place" => "Place", "court" => "Court booking", "note" => "Note" }, screen["rows"])
+    assert_equal({ "place" => "Place", "court" => "Court booking", "note" => "Title and note" }, screen["rows"])
 
     longer = ask(params: { length: 90 })
     assert_equal [ "1 h 30 min, S$120" ], longer["length_price_lines"]
@@ -147,8 +147,10 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, Lesson.where(payer: lisa, created_via: "student_booking").count
     assert_equal 1, Notification.where(kind: "booking_requested").count
 
-    send_it(params.merge(note: "Forehand"))
-    assert_refused :conflict, "book_asked_already"
+    [ { note: "Forehand" }, { title: "Match play" } ].each do |other|
+      send_it(params.merge(other))
+      assert_refused :conflict, "book_asked_already"
+    end
   end
 
   test "a note or place with a NUL character is kept without it, and a note that isn't text is no note" do

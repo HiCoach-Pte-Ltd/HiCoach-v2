@@ -796,6 +796,8 @@ class ClassJoinStep {
   ClassJoinStep.fromJson(Map<String, dynamic> j)
     : apiPath = jsonString(j, 'api_path'),
       lines = jsonStrings(j, 'lines'),
+      oneWeek = j['one_week'] == null ? const [] : jsonStrings(j, 'one_week'),
+      oneWeekClass = jsonOptString(j, 'one_week_class'),
       button = jsonString(j, 'button'),
       blocked = switch (jsonOptMap(j, 'blocked')) {
         final b? => (
@@ -827,6 +829,14 @@ class ClassJoinStep {
 
   /// What is held on the card and when; what the waiting list means.
   final List<String> lines;
+
+  /// The learners [lines] say this week of a weekly class only for. Sent back
+  /// as `one_week`, so joining never gives, or costs, more than was read.
+  final List<String> oneWeek;
+
+  /// The class [lines] speak of, sent back with [oneWeek]: once it has started,
+  /// the join is refused rather than made for the week after.
+  final String? oneWeekClass;
 
   /// "Add to the class", "Join the waiting list".
   final String button;

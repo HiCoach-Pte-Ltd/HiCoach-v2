@@ -40,7 +40,8 @@ module Api
         # POST /api/v1/student/coaches/:slug/booking: the website's form, as JSON.
         def create
           result = book(learner_id: params[:learner_id], child_name: text_param(:child_name), child_birth_year: params[:child_birth_year],
-                        location_name: text_param(:location_name), court_booker: text_param(:court_booker), note: text_param(:note),
+                        location_name: text_param(:location_name), court_booker: text_param(:court_booker),
+                        title: text_param(:title), note: text_param(:note),
                         place_session: params[:place_session], location_detail: text_param(:location_detail), again: true).call
           render json: ::Student::App::Booking.sent(result, @coach, current_user, now: Time.current)
         end

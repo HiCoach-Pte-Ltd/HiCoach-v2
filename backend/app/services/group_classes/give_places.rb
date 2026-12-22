@@ -67,7 +67,7 @@ module GroupClasses
       return miss(wait, "owed") if Payments.on? && UnpaidCharge.owing_by?(wait.payer)
       return give(wait) unless Payments::ClassHold.due?(@class, @now)
 
-      @class.places.find_or_initialize_by(learner: wait.learner).update!(payer: wait.payer, status: "giving", updated_at: @now)
+      @class.place_for(wait.learner, wait.payer).update!(payer: wait.payer, status: "giving", updated_at: @now)
       wait
     end
 

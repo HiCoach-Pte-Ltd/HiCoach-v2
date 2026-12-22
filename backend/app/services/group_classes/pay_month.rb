@@ -94,9 +94,8 @@ module GroupClasses
       give(month.group_class_series, month.learner, month.payer, now: now) if month.joining
       month.shares.includes(:group_class).find_each do |share|
         # Away that week, so they have no place in it; it is paid for all the same.
-        place = share.group_class.places.find_or_create_by!(learner_id: month.learner_id) do |made|
-          made.assign_attributes(payer: month.payer, status: "cancelled", cancelled_at: now, monthly: true)
-        end
+        place = share.group_class.place_for(month.learner, month.payer)
+        place.update!(payer: month.payer, status: "cancelled", cancelled_at: now, monthly: true) if place.new_record?
         share.update!(group_class_place: place)
       end
       month

@@ -9,7 +9,8 @@ module GroupClasses
   # - A class the coach cancelled goes back to the student's card.
   # - A month that was still to be paid is dropped, with nothing taken.
   # - From then on the student keeps the place and pays for each class, like everyone else: a place
-  #   that no paid month covers is held and charged as any other (to_per_class).
+  #   that no paid month covers is held and charged as any other (to_per_class). The payer is told once,
+  #   3 days before the first of those holds (tell_before_first_hold).
   # - Someone who cancelled the entire series leaves after the last day paid for.
   #
   # What Airwallex can't be reached for is left for the next run.
@@ -17,6 +18,9 @@ module GroupClasses
   # shortcut: runs out what existed at the change, delete with the class_months tables once no paid
   # month has a class to come and no share waits to go back.
   class Subscriptions
+    # How long before the first hold its payer is told: time to give the class up before anything is held.
+    TOLD_BEFORE_HOLD = 3.days
+
     # Marks the shares of cancelled classes as the students' again: all but for weather, which is
     # their own risk. Returns { payer id => cents } for what they have paid. Run it inside the coach's lock.
     def self.give_back(classes, reason:, now:)
@@ -64,7 +68,64 @@ module GroupClasses
       send_back
     end
 
+    # Tells whoever pays for a weekly class, once for each student in it, that a class comes which the month
+    # paid for doesn't cover: what is held for it, and when (class_month_ending; spec, "Small choices Joshua
+    # left to Claude", 17). ClassPaymentsJob runs it before it places the holds, so the notice is first even
+    # when the job is late.
+    def tell_before_first_hold
+      # Someone who left after that month and joined again joined as anyone does (cancelled_at stays).
+      paid = ClassMonth.paid.where("class_months.group_class_series_id = group_class_members.group_class_series_id " \
+                                   "AND class_months.learner_id = group_class_members.learner_id " \
+                                   "AND class_months.paid_at > COALESCE(group_class_members.cancelled_at, '-infinity')")
+      GroupClassMember.confirmed.where(paid.arel.exists).includes(:payer, group_class_series: { coach_profile: :user }).find_each do |member|
+        next if first_to_hold(member).nil? || told_of_hold?(member)
+        next if member.payer.airwallex_customer_id.nil? || Identity::Access.refused_now?(member.payer)
+
+        CoachLock.with(member.group_class_series.coach_profile) do
+          place = first_to_hold(member.reload)
+          tell_of_hold(member, place) if place && !told_of_hold?(member)
+        end
+      end
+    end
+
     private
+
+    # The next place no paid month covers, once its hold is TOLD_BEFORE_HOLD away or less, that isn't held.
+    # Only one the payer of the weekly class pays for: a week the other parent added isn't theirs. None once
+    # they have paid for a class singly since that month, or have one held: they pay for each class already.
+    def first_to_hold(member)
+      return if pays_for_each?(member)
+
+      last = @now + Lessons::Payment::HOLD_DAYS_BEFORE.days + TOLD_BEFORE_HOLD
+      GroupClassPlace.confirmed.where(monthly: false, learner_id: member.learner_id, payer_id: member.payer_id)
+                     .where.not(id: CardPayment.where(status: "held").for_classes.select(:group_class_place_id)).joins(:group_class)
+                     .where(group_classes: { group_class_series_id: member.group_class_series_id, status: "open", starts_at: @now..last })
+                     .order("group_classes.starts_at").first
+    end
+
+    def pays_for_each?(member)
+      paid_at = ClassMonth.paid.where(group_class_series_id: member.group_class_series_id, learner_id: member.learner_id).maximum(:paid_at)
+      CardPayment.where(payer_id: member.payer_id, status: %w[held charged]).where("card_payments.created_at > ?", paid_at)
+                 .joins(group_class_place: :group_class)
+                 .exists?(group_class_places: { learner_id: member.learner_id }, group_classes: { group_class_series_id: member.group_class_series_id })
+    end
+
+    def told_of_hold?(member)
+      Notification.where(user_id: member.payer_id, kind: "class_month_ending")
+                  .where("data->>'group_class_series_id' = ? AND data->>'learner_id' = ?", member.group_class_series_id, member.learner_id).exists?
+    end
+
+    # hold_on: the day it is held, or nil when that is now.
+    def tell_of_hold(member, place)
+      group_class = place.group_class
+      hold_at = (group_class.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days unless Payments::ClassHold.due?(group_class, @now))
+      Notify.record(user: member.payer, kind: "class_month_ending",
+                    data: GroupClasses.place_data(place).merge(
+                      group_class_series_id: member.group_class_series_id, learner_id: member.learner_id,
+                      coach_name: group_class.coach_profile.user.name, amount_cents: Price.most_cents(group_class),
+                      hold_on: hold_at&.in_time_zone&.to_date&.iso8601
+                    ))
+    end
 
     def end_stopped
       GroupClassMember.confirmed.where(leaves_on: ...@today).find_each { _1.update!(status: "cancelled", cancelled_at: @now) }

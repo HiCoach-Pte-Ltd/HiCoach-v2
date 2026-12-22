@@ -782,6 +782,42 @@ void main() {
       semantics.dispose();
     });
 
+    testPhone('sends back who the page said this week only for', (t) async {
+      const line =
+          'Joining gives you a place in the class every week. Adding Chloe '
+          'back is for Wed 16 Dec only: you pay for that class, and Lisa '
+          'still pays for the other weeks.';
+      final page = _page(
+        _class({
+          'join': step({
+            'one_week': ['chloe-id'],
+            'one_week_class': 'class-16-dec',
+            'lines': [line],
+          }),
+        }),
+      );
+      final sent = answering(
+        joinPath,
+        () => jsonReply(200, {
+          'notice': null,
+          'group_class': _class({'join': null}),
+        }),
+      );
+      final app = await _open(t, _app(reply: (o) => sent(o) ?? page(o)));
+      await openSheet(t);
+      expect(inSheet(find.text(line)), findsOneWidget);
+      await _tap(t, inSheet(find.text('Me, Lisa Moh')));
+      await _tap(t, inSheet(find.text('Chloe')));
+      await _tap(t, send);
+      expect(_sent(app, 'join'), {
+        'myself': false,
+        'child_names': ['Chloe'],
+        'child_birth_years': [null],
+        'one_week': ['chloe-id'],
+        'one_week_class': 'class-16-dec',
+      });
+    });
+
     testWidgets('one with a place fits a 390x844 phone at 200% text', (
       t,
     ) async {

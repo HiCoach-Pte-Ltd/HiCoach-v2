@@ -39,7 +39,7 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     rows = css_select("details.web-pick summary").map { |summary| summary.css("span").map(&:text) }
-    assert_equal [ [ "Place", "Agree with Daniel" ], [ "Court booking", "Not sure yet" ], [ "Note", "Add" ] ], rows
+    assert_equal [ [ "Place", "Agree with Daniel" ], [ "Court booking", "Not sure yet" ], [ "Title and note", "Add" ] ], rows
     assert_equal "Needed for a class", css_select('[data-book-row="place"]').sole["data-needed"]
     [ %(name="location_name"), %(name="location_detail"), %(name="court_booker" value="coach"), %(name="note" rows="3" maxlength="300") ]
       .each { assert_includes response.body, _1 }

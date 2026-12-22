@@ -336,14 +336,26 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(lisa, "class_late_charge", data: about.merge(place_id: place.id, learner_name: "Chloe", amount_cents: 5000)))
     assert_equal [ "Class place taken", "Someone else took Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am, so you pay nothing for it.", "/my/home", false ],
                  said(words(lisa, "class_place_taken", data: about.merge(place_id: place.id, learner_name: "Chloe")))
+    assert_equal "Tom took back Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am, so you pay nothing for it.",
+                 words(lisa, "class_place_taken", data: about.merge(place_id: place.id, learner_name: "Chloe", back_by: "Tom Lee")).body
     assert_equal [ "Waiting list closed", "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled, so its waiting list has ended.", "/my/home", false ],
                  said(words(lisa, "class_wait_ended", data: about.merge(every_week: false, learner_names: [ "Chloe" ])))
+
+    ending = about.merge(starts_at: "2027-01-06T08:00:00+08:00", learner_name: "Chloe", amount_cents: 6000, hold_on: "2026-12-31")
+    rest = "When the class ends you pay the price for the number of students in it, and the rest goes back to your card."
+    assert_equal [ "You pay for each class from Wed 6 Jan",
+                   "The month paid for doesn't cover Beginners' clinic on Wed 6 Jan, 8:00 am. Chloe keeps the place, and each class from then on is " \
+                   "paid for on its own. We hold S$60 on your card on Thu 31 Dec. #{rest}", family, false ],
+                 said(words(lisa, "class_month_ending", data: ending))
+    assert_equal "The month paid for doesn't cover Beginners' clinic on Wed 6 Jan, 8:00 am. You keep your place, and each class from then on is " \
+                 "paid for on its own. We hold S$60 on your card now. #{rest}",
+                 words(marcus, "class_month_ending", data: ending.merge(learner_name: marcus.name, hold_on: nil)).body
 
     assert_nil words(marcus, "class_weather_stopped", data: about.merge(place_id: place.id)), "weather didn't stop it, nothing to push"
     group_class.update!(weather_stopped_at: t("2026-12-16 08:20"), weather_played_minutes: 30)
     message = words(marcus, "class_weather_stopped", data: about.merge(place_id: place.id))
     assert_equal [ "Weather stopped your class", family, false ], [ message.title, message.address, message.alarm ]
-    assert_equal "Beginners' clinic on Wed 16 Dec: #{GroupClasses::WeatherStop.student_line(group_class, [ place ])}", message.body
+    assert_equal "Beginners' clinic on Wed 16 Dec: #{GroupClasses::WeatherStop.student_line(group_class, [ place ], marcus)}", message.body
   end
 
   test "money: the price email's words, a payment disputed, a withdrawal, a distance charge, packages and credit" do

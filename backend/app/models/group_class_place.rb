@@ -13,10 +13,17 @@
 # - late_charge_cents: what it costs, for the whole class. nil when it was given up in time.
 # - still_counts: whether the coach chose that the student still counts towards the class size, which
 #   sets what the others pay. nil until the coach chooses; the student counts meanwhile.
+# It stays so while the place is asked for again (paying, giving), and ends only when the student is in the class.
+#
+# A student can have more than one row in a class, though never more than one confirmed: when a child's other parent
+# asks for the place, the try has a row of its own (GroupClass#place_for), so a row never changes payer.
 #
 # monthly: a month the student paid before monthly payments were taken out covers it
 # (GroupClasses::Monthly). It is never held or charged for, and giving it up never costs more. A
 # place no paid month covers is paid for as any other.
+#
+# one_week: joining (paying) asked for this week of a weekly class only, because the student was booked every week
+# (GroupClasses::Join). It stays so if the weekly place ends before the payment is through.
 #
 # free_until: a place from the waiting list can be given up free until then, however close the class is.
 class GroupClassPlace < ApplicationRecord
@@ -36,18 +43,24 @@ class GroupClassPlace < ApplicationRecord
 
   validates :status, inclusion: { in: STATUSES }
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
-  validates :learner_id, uniqueness: { scope: :group_class_id }
+  validates :learner_id, uniqueness: { scope: :group_class_id, conditions: -> { confirmed } }, if: -> { status == "confirmed" }
 
   scope :confirmed, -> { where(status: "confirmed") }
   scope :paying, -> { where(status: "paying") }
   scope :giving, -> { where(status: "giving") }
-  scope :late, -> { where(status: "cancelled").where.not(late_charge_cents: nil) }
+  scope :late, -> { where.not(status: "confirmed").where.not(late_charge_cents: nil) }
   # The places that are paid for, and those that set the class size (GroupClasses::Price).
   scope :paid_for, -> { confirmed.or(late) }
   scope :counted, -> { confirmed.or(late.where(still_counts: [ true, nil ])) }
 
   # The money for it is held on the payer's card.
-  def held? = card_payments.exists?(status: "held")
+  def held? = card_payments.exists?(status: "held", payer_id: payer_id)
+
+  # Who paid the month that covers it (monthly): not always the payer, since the other parent can take the
+  # place back in a week the student gave up.
+  def month_payer
+    ClassMonthShare.of_paid_months.includes(class_month: :payer).find_by(group_class_id: group_class_id, class_months: { learner_id: learner_id })&.class_month&.payer
+  end
 
   # The place of the student who started the class.
   def starter? = learner_id == group_class.started_by_id
@@ -60,7 +73,7 @@ class GroupClassPlace < ApplicationRecord
     group_class.status == "open" && (status == "confirmed" || late?)
   end
 
-  def late? = status == "cancelled" && !late_charge_cents.nil?
+  def late? = status != "confirmed" && !late_charge_cents.nil?
   def counts? = status == "confirmed" || (late? && still_counts != false)
 
   # The class's history (LessonEvent): a student joined, or left.
