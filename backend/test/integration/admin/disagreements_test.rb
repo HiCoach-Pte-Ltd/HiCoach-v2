@@ -43,6 +43,15 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_includes page, "We finished at 12."
   end
 
+  test "a lesson moved from the old app says it was paid there, not that nothing was charged" do
+    sign_in_staff
+    disagreement
+    lesson.update!(paid_in_old_app: true)
+    text = page
+    assert_includes text, "paid in the old app"
+    assert_not_includes text, "nothing charged to a card"
+  end
+
   test "a lesson cancelled because the coach didn't show up doesn't say its credit was used: it went back" do
     sign_in_staff
     lesson.update_columns(reserved_credit_minutes: 60)
@@ -133,6 +142,8 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_includes text, "S$955 to Lisa Moh's card, for a payment for a package with Daniel Reyes that didn't become a purchase. " \
                           "No credit was given for it."
     assert_not_includes text, "who was removed"
+    failed.update!(paynow: true)
+    assert_includes Nokogiri::HTML(page).text.squish, "S$955 to Lisa Moh's bank account, for a payment for a package with Daniel Reyes"
     post refund_again_admin_coach_removal_path(daniel, refund.id)
     assert_equal "starting", refund.reload.status
   end

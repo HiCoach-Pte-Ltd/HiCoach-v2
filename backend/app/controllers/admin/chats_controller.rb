@@ -40,12 +40,11 @@ module Admin
 
     def with_people(scope) = scope.includes(:person, coach_profile: :user)
 
-    # Chats whose coach or student has the words in their name or email.
+    # Chats whose coach or student has the words in their name, email or WhatsApp number.
     def searched(scope)
       return scope if @query.empty?
 
-      like = "%#{Conversation.sanitize_sql_like(@query)}%"
-      people = User.where("name ILIKE :q OR email ILIKE :q", q: like).select(:id)
+      people = People.search(@query).select(:id)
       scope.where(person_id: people).or(scope.where(coach_profile_id: CoachProfile.where(user_id: people).select(:id)))
     end
   end

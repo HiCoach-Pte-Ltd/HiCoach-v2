@@ -10,6 +10,7 @@
 # the day. A way to unlock that only an account holder could use would show which emails have accounts.
 module EmailCodeLimits
   extend ActiveSupport::Concern
+  include RequestConnection
 
   ASKS_AN_EMAIL_A_DAY = 5
   ASKS_A_CONNECTION_AN_HOUR = 20
@@ -41,14 +42,5 @@ module EmailCodeLimits
     raise ActionController::ParameterMissing, name unless value.nil? || value.is_a?(String)
 
     value.to_s
-  end
-
-  # Who is counted as one connection: an IPv4 address, or an IPv6 /64. A home or a phone is handed a
-  # whole /64, so counting each IPv6 address apart would let one person ask without end.
-  def connection
-    ip = IPAddr.new(request.remote_ip).native
-    ip.ipv6? ? ip.mask(64).to_s : ip.to_s
-  rescue IPAddr::Error
-    request.remote_ip.to_s
   end
 end

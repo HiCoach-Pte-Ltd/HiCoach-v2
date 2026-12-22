@@ -180,7 +180,7 @@
             <tr>
               <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
               <td><%= lesson.learner.name %>, <%= lesson.sport.name.downcase %></td>
-              <td><%= lesson.coach_profile.user.name %></td>
+              <td><%= person_link lesson.coach_profile.user %></td>
               <td><%= lesson.location_name %></td>
               <td><%= lesson.status.tr("_", " ").capitalize %><% if lesson.cancellation %>: <%= lesson.cancellation.reason.tr("_", " ") %><% end %></td>
               <td><%= @page.paid_line(lesson) %></td>
@@ -193,7 +193,7 @@
       </table>
       </div>
       <% if title == "Past lessons" && lessons.size == Admin::Students::PAST_SHOWN %>
-        <p class="admin-hint">The last <%= Admin::Students::PAST_SHOWN %> are shown.</p>
+        <p class="admin-hint">The last <%= Admin::Students::PAST_SHOWN %> are shown. <%= link_to "Find an older one", admin_lessons_path(q: user.email) %></p>
       <% end %>
     <% else %>
       <p class="admin-muted"><%= none %></p>
