@@ -354,7 +354,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     group_class.update!(weather_stopped_at: t("2026-12-16 08:20"), weather_played_minutes: 30)
     message = words(marcus, "class_weather_stopped", data: about.merge(place_id: place.id))
     assert_equal [ "Weather stopped your class", family, false ], [ message.title, message.address, message.alarm ]
-    assert_equal "Beginners' clinic on Wed 16 Dec: #{GroupClasses::WeatherStop.student_line(group_class, [ place ])}", message.body
+    assert_equal "Beginners' clinic on Wed 16 Dec: #{GroupClasses::WeatherStop.student_line(group_class, [ place ], marcus)}", message.body
   end
 
   test "money: the price email's words, a payment disputed, a withdrawal, a distance charge, packages and credit" do

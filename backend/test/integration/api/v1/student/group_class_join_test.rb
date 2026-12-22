@@ -475,6 +475,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       series = group_class.group_class_series
       later = GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes.where.not(id: group_class.id))
       assert_equal [ lisa.id, [ lisa.id ], 3 ], [ series.members.confirmed.sole.payer_id, later.pluck(:payer_id).uniq, later.count ]
+      ClassPaymentsJob.perform_now # lets Lisa's hold go
       place = group_class.places.confirmed.find_by!(learner: chloe)
       assert_equal [ tom.id, tom.id ], [ place.payer_id, place.card_payments.open.sole.payer_id ]
       assert_equal [ place.card_payments.open.sole.intent_id ], fake.held.map(&:first)
@@ -492,17 +493,17 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       headers = tom_headers
       give_card(tom)
       get path(group_class), headers: headers
-      assert_equal [ chloe.id ], body.dig("join", "one_week")
+      assert_equal [ [ chloe.id ], group_class.id ], body["join"].values_at("one_week", "one_week_class")
 
       week = group_class.group_class_series.group_classes.order(:starts_at).second
       GroupClasses::Leave.new(week, lisa, learner_id: chloe.id, scope: "every_week", now: Time.current).call
-      send_join(group_class, { child_names: [ "Chloe" ], one_week: [ chloe.id ] }, headers: headers)
+      send_join(group_class, { child_names: [ "Chloe" ], one_week: [ chloe.id ], one_week_class: group_class.id }, headers: headers)
       assert_response :not_found
       assert_equal "That class isn't in your schedule.", error["message"]
       assert_equal [ 0, [] ], [ GroupClassPlace.confirmed.count, fake.held.reject { |id, _| CardPayment.find_by(intent_id: id).payer == lisa } ]
 
       GroupClasses::Join.new(group_class, tom, now: Time.current, child_names: [ "Max" ], child_birth_years: [ 2018 ]).call
-      send_join(group_class, { child_names: [ "Chloe" ], one_week: [ chloe.id ] }, headers: headers)
+      send_join(group_class, { child_names: [ "Chloe" ], one_week: [ chloe.id ], one_week_class: group_class.id }, headers: headers)
       assert_response :ok
       assert_equal [ [ group_class.id, tom.id ] ], GroupClassPlace.confirmed.where(learner: chloe).pluck(:group_class_id, :payer_id)
       assert_equal %w[Max], group_class.group_class_series.members.confirmed.map { _1.learner.name }

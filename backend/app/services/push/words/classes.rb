@@ -92,7 +92,7 @@ module Push
       # WeatherStop.student_line: "Weather stopped the class at 9:20 am. 30 min counts as played, so you pay S$25."
       def class_weather_stopped
         place = GroupClassPlace.find_by(id: @data["place_id"]) or return
-        line = GroupClasses::WeatherStop.student_line(place.group_class, [ place ]) or return
+        line = GroupClasses::WeatherStop.student_line(place.group_class, [ place ], @notification.user) or return
         [ "Weather stopped #{named(place.learner.name)} class", "#{class_title} on #{Copy.day(class_starts)}: #{line}",
           "/my/classes/#{place.group_class_id}" ]
       end

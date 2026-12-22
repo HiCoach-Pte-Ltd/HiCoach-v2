@@ -22,13 +22,18 @@ module GroupClasses
       said(group_class, "each student who pays for each class pays", "nobody is charged for it") + " Students who pay monthly get nothing back."
     end
 
-    # The same for an account with these places in it: "... so you pay S$25.", or for one that pays
-    # monthly "Weather stopped the class at 8:20 am. You pay monthly, so nothing comes back for it."
-    def self.student_line(group_class, places)
+    # The same for an account with these places in it: "... so you pay S$25.", or in a week a paid month covers
+    # "Weather stopped the class at 8:20 am. You pay monthly, so nothing comes back for it.", naming the other
+    # parent when that is who paid the month.
+    def self.student_line(group_class, places, user)
       each = places.reject(&:monthly).size
       return said(group_class, each > 1 ? "for each place you pay" : "you pay", "you aren't charged") if each.positive?
 
-      "#{stopped_line(group_class)} You pay monthly, so nothing comes back for it." if group_class.weather_stopped_at
+      return unless group_class.weather_stopped_at
+
+      payer = places.first.month_payer
+      pays = payer.nil? || payer == user ? "You pay" : "#{Copy.first_name(payer.name)} pays"
+      "#{stopped_line(group_class)} #{pays} monthly, so nothing comes back for it."
     end
 
     def self.stopped_line(group_class) = "Weather stopped the class at #{Copy.time(group_class.weather_stopped_at)}."
@@ -128,12 +133,12 @@ module GroupClasses
 
     def tell
       @class.places.paid_for.includes(:learner, :payer).order(:created_at, :id).each do |place|
-        Notify.record(user: place.payer, kind: "class_weather_stopped",
-                      data: GroupClasses.place_data(place).merge(
-                        coach_name: @class.coach_profile.user.name, stopped_at: @class.weather_stopped_at.in_time_zone.iso8601,
-                        played_minutes: @class.weather_played_minutes, pays_monthly: place.monthly,
-                        amount_cents: (Price.place_cents(place) unless place.monthly)
-                      ))
+        data = GroupClasses.place_data(place).merge(
+          coach_name: @class.coach_profile.user.name, stopped_at: @class.weather_stopped_at.in_time_zone.iso8601,
+          played_minutes: @class.weather_played_minutes, pays_monthly: place.monthly,
+          amount_cents: (Price.place_cents(place) unless place.monthly)
+        )
+        [ place.payer, (place.month_payer if place.monthly) ].compact.uniq.each { Notify.record(user: _1, kind: "class_weather_stopped", data: data) }
       end
     end
   end

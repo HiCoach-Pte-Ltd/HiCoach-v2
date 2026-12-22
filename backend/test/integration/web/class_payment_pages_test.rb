@@ -229,6 +229,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
       series = @class.group_class_series
       later = GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes.where.not(id: @class.id))
       assert_equal [ lisa.id, [ lisa.id ], 3 ], [ series.members.confirmed.sole.payer_id, later.pluck(:payer_id).uniq, later.count ]
+      travel_to(now + 5.minutes) { ClassPaymentsJob.perform_now } # lets Lisa's hold go
       place = @class.places.confirmed.find_by!(learner: chloe)
       assert_equal [ tom.id, tom.id ], [ place.payer_id, place.card_payments.open.sole.payer_id ]
       assert_equal [ place.card_payments.open.sole.intent_id ], fake.held.map(&:first)
@@ -251,10 +252,11 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         promised = css_select("form[action$='/join'] input[name='one_week[]']").map { _1["value"] }
         assert_equal [ chloe.id ], promised
+        assert_select "form[action$='/join'] input[name=one_week_class][value='#{@class.id}']"
 
         week = @class.group_class_series.group_classes.order(:starts_at).second
         GroupClasses::Leave.new(week, lisa, learner_id: chloe.id, scope: "every_week", now: now).call
-        post "#{path}/join", params: { child_names: [ "Chloe" ], one_week: promised }
+        post "#{path}/join", params: { child_names: [ "Chloe" ], one_week: promised, one_week_class: @class.id }
       end
       assert_equal [ [ @class.id, tom.id ] ], GroupClassPlace.confirmed.where(learner: chloe).pluck(:group_class_id, :payer_id)
       assert_empty @class.group_class_series.members.confirmed

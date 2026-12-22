@@ -161,7 +161,7 @@ module GroupClasses
     end
 
     # What weather stopping the class partway means for this account's places, or nil.
-    def weather_line = (WeatherStop.student_line(@group_class, my_places) if my_places.any?)
+    def weather_line = (WeatherStop.student_line(@group_class, my_places, @user) if my_places.any?)
 
     def details? = %i[open joined waiting full].include?(state)
 
@@ -668,7 +668,7 @@ module GroupClasses
     # card. ", or for weather "The month you paid isn't refunded for weather. "
     def month_back_line
       return unless @user
-      return ("The month you paid isn't refunded for weather. " if my_places.any?(&:monthly)) if @group_class.cancelled_reason == "weather"
+      return ("The month you paid isn't refunded for weather. " if my_places.any? { _1.monthly && _1.month_payer == @user }) if @group_class.cancelled_reason == "weather"
 
       cents = ClassMonthShare.of_paid_months.where(status: "back", group_class: @group_class, class_months: { payer_id: @user.id }).sum(:cents)
       "#{Copy.money(cents)} of the month you paid goes back to your card. " if cents.positive?

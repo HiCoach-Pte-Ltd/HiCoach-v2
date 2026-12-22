@@ -791,6 +791,7 @@ void main() {
         _class({
           'join': step({
             'one_week': ['chloe-id'],
+            'one_week_class': 'class-16-dec',
             'lines': [line],
           }),
         }),
@@ -813,6 +814,7 @@ void main() {
         'child_names': ['Chloe'],
         'child_birth_years': [null],
         'one_week': ['chloe-id'],
+        'one_week_class': 'class-16-dec',
       });
     });
 

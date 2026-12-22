@@ -62,8 +62,9 @@ module GroupClasses
     end
 
     # child_birth_years: the birth year typed beside each name, in the same order. one_week: the ids of the
-    # learners the page said this week only for (Page#one_week_ids).
-    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [], one_week: [])
+    # learners the page said this week only for (Page#one_week_ids), one_week_class: the id of that week's class.
+    # Once it has started the next class is another week, which they never asked for: class_closed.
+    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [], one_week: [], one_week_class: nil)
       @class = group_class
       @user = user
       @now = now
@@ -75,6 +76,7 @@ module GroupClasses
       @coach = group_class.coach_profile
       @series = group_class.group_class_series
       @one_week = Array(one_week).map(&:to_s)
+      @one_week_class = one_week_class
     end
 
     # Result status :joined (learners: those who took a place now), :taken, or :needs_approval
@@ -168,6 +170,7 @@ module GroupClasses
 
     def check
       refuse("class_closed") unless Page.open?(@class, @now)
+      refuse("class_closed") if @one_week.any? && @one_week_class != @class.id
       refuse("class_own") if @class.coach_profile.user_id == @user.id
       refuse("class_gone") if Hiding.hidden_from?(@class, @user, now: @now)
       refuse("coach_off") unless Identity::Access.bookable?(@class.coach_profile)

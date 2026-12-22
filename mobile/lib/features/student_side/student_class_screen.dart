@@ -504,7 +504,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
         for (final _ in _children) null,
         for (final c in typed) c.year,
       ],
-      if (widget.step.oneWeek.isNotEmpty) 'one_week': widget.step.oneWeek,
+      if (widget.step.oneWeek.isNotEmpty) ...{
+        'one_week': widget.step.oneWeek,
+        'one_week_class': widget.step.oneWeekClass,
+      },
     };
   }
 

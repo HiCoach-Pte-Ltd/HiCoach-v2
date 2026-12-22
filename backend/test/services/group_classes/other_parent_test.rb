@@ -65,6 +65,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
 
       assert_equal({ "16 Dec" => "Tom", "23 Dec" => "Lisa", "30 Dec" => "Lisa", "6 Jan" => "Lisa" }, payers)
       assert_equal [ lisa, "confirmed" ], [ member.payer, member.status ]
+      run_job(now + 5.minutes)                         # lets Lisa's hold for the week she gave up go
       assert_equal [ [ "Tom", "16 Dec" ] ], holds
       assert_equal 1, fake.held.size
 
@@ -112,6 +113,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       add_chloe(@tom)
       give_up(@tom)
       add_chloe(lisa)
+      run_job(now + 5.minutes)
       assert_equal %w[Lisa], payers.values.uniq
       assert_equal [ [ "Lisa", "16 Dec" ] ], holds
 
@@ -179,6 +181,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
         fake.approve(intent)
         approval.finish(intent)
       end
+      run_job(now + 5.minutes)
       assert_equal [ [ "Tom", "16 Dec" ] ], holds
       assert_equal({ "16 Dec" => "Tom", "23 Dec" => "Lisa", "30 Dec" => "Lisa", "6 Jan" => "Lisa" }, payers)
       assert_equal lisa, member.payer
@@ -278,7 +281,8 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       # Sent twice, as a double tap is.
       2.times do
         travel_to(now + 2.minutes) do
-          GroupClasses::Join.new(@first, @tom, now: Time.current, child_names: [ "Chloe", "Max" ], child_birth_years: [ nil, 2018 ], one_week: [ chloe.id ]).call
+          GroupClasses::Join.new(@first, @tom, now: Time.current, child_names: [ "Chloe", "Max" ], child_birth_years: [ nil, 2018 ],
+                                 one_week: [ chloe.id ], one_week_class: @first.id).call
         end
       end
       assert_equal 1, Notification.where(kind: "class_joined").count - told_before
@@ -291,7 +295,7 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
 
   test "asking for one week is only for a student the other parent booked every week" do
     travel_to(now) do
-      GroupClasses::Join.new(@first, @tom, now: now, child_names: [ "Chloe" ], one_week: [ chloe.id ]).call
+      GroupClasses::Join.new(@first, @tom, now: now, child_names: [ "Chloe" ], one_week: [ chloe.id ], one_week_class: @first.id).call
     end
     assert_equal %w[Tom], payers.values.uniq
     assert_equal 4, payers.size
@@ -413,6 +417,129 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       travel_to(now + 2.hours) { StudentHolidays::Change.new(holiday, by: @tom, now: Time.current).call }
       assert_equal [ week("2026-12-23").id ], told_of_removal(lisa).sole.data["back_classes"].map { _1["group_class_id"] }
       assert_equal %w[Tom Lisa], payers.values_at("16 Dec", "23 Dec")
+    end
+  end
+
+  # The one whose card is charged is the one the place is written down for.
+  def charged = CardPayment.where(status: "charged").map { [ _1.payer.name, _1.group_class_place.payer.name, _1.charged_cents ] }
+
+  test "Lisa joins the weekly class anew while Tom has one week of it: that week stays his, on his card" do
+    with_payments do |fake|
+      add_chloe(lisa)
+      give_up(lisa)
+      fake.needs_action = true
+      place = add_chloe(@tom).place
+      give_up(lisa, week("2026-12-23"), at: now + 1.minute, scope: "every_week")
+      travel_to(now + 2.minutes) do
+        approval = Payments::ClassApproval.new(place, @tom, now: Time.current)
+        intent = approval.start[:intent_id]
+        fake.approve(intent)
+        approval.finish(intent)
+      end
+      fake.needs_action = false
+      assert_equal({ "16 Dec" => "Tom" }, payers)
+
+      add_chloe(lisa, at: now + 1.hour)
+      assert_equal({ "16 Dec" => "Tom", "23 Dec" => "Lisa", "30 Dec" => "Lisa", "6 Jan" => "Lisa" }, payers)
+      assert_equal lisa, member.payer
+      run_job(now + 2.hours)
+      assert_equal [ [ "Tom", "16 Dec" ] ], holds
+      run_job(t("2026-12-16 09:05"))
+      assert_equal [ [ "Tom Lee", "Tom Lee", 6000 ] ], charged
+    end
+  end
+
+  test "a week Tom has from the waiting list stays his when Lisa joins the weekly class" do
+    with_payments do
+      travel_to(now) { CoachLock.with(coach) { GroupClasses::TakePlaces.call([ chloe ], payer: @tom, classes: [ @first ], now: now) } }
+      run_job(now + 5.minutes)
+      add_chloe(lisa, at: now + 1.hour)
+      assert_equal({ "16 Dec" => "Tom", "23 Dec" => "Lisa", "30 Dec" => "Lisa", "6 Jan" => "Lisa" }, payers)
+      run_job(t("2026-12-16 09:05"))
+      assert_equal [ [ "Tom Lee", "Tom Lee", 6000 ] ], charged
+    end
+  end
+
+  test "Tom's card is declined for a week Lisa's holiday gave up: when she removes the holiday the week is hers again" do
+    with_payments do |fake|
+      add_chloe(lisa)
+      travel_to(now + 1.hour) do
+        StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 16), now: Time.current).call
+      end
+      fake.decline_with = "issuer_declined"
+      assert_raises(Requests::Refused) { add_chloe(@tom, at: now + 2.hours) }
+      fake.decline_with = nil
+      travel_to(now + 3.hours) { StudentHolidays::Change.new(StudentHoliday.where(learner: chloe).sole, by: lisa, now: Time.current).call }
+      assert_equal %w[Lisa], payers.values.uniq
+      assert_empty told_of_removal(@tom)
+      run_job(now + 4.hours)
+      assert_equal [ [ "Lisa", "16 Dec" ] ], holds
+      run_job(t("2026-12-16 09:05"))
+      assert_equal [ [ lisa.name, lisa.name, 6000 ] ], charged
+    end
+  end
+
+  test "Tom never gets the place on Lisa's hold, when the job runs while his card is asked" do
+    with_payments do |fake|
+      add_chloe(lisa)
+      give_up(lisa, at: now + 1.minute)
+      travel_to(now + 2.minutes) do
+        fake.define_singleton_method(:confirm_hold) do |*args, **options|
+          ClassPaymentsJob.perform_now unless @ran.tap { @ran = true }
+          super(*args, **options)
+        end
+        assert_equal :joined, GroupClasses::Join.new(@first, @tom, now: Time.current, child_names: [ "Chloe" ]).call.status
+      end
+      run_job(now + 10.minutes)
+      assert_equal [ [ "Tom", "16 Dec" ] ], holds
+      run_job(t("2026-12-16 09:05"))
+      assert_equal [ [ "Tom Lee", "Tom Lee", 6000 ] ], charged
+    end
+  end
+
+  test "the page said Wed 16 Dec only: sent after that class started, it is refused, not made for the week after" do
+    with_payments do
+      add_chloe(lisa)
+      [ @first, week("2026-12-23") ].each { give_up(lisa, _1) }
+      promised = GroupClasses::Page.new(@first.reload, @tom, now: t("2026-12-16 07:58")).one_week_ids
+      assert_equal [ chloe.id ], promised
+      at = t("2026-12-16 08:01")
+      refused = assert_raises(Requests::Refused) do
+        travel_to(at) do
+          GroupClasses::Join.new(@series.reload.class_to_show(at), @tom, now: at, child_names: [ "Chloe" ], one_week: promised, one_week_class: @first.id).call
+        end
+      end
+      assert_equal "class_closed", refused.code
+      assert_equal %w[Lisa], payers.values.uniq
+      assert_nil payers["23 Dec"]
+    end
+  end
+
+  test "Tom joins afresh after Lisa's paid month: he isn't told of a month that wasn't his" do
+    with_payments do
+      travel_to(now) { give_month(@series, learner: chloe, payer: lisa, now: now) }
+      give_up(lisa, at: now + 1.hour, scope: "every_week")
+      assert_equal Date.new(2026, 12, 31), member.leaves_on
+      travel_to(t("2026-12-20 03:23")) { ExtendWeeklyClassesJob.perform_now }
+      add_chloe(@tom, to: week("2027-01-06"), at: t("2026-12-30 09:00"))
+      assert_equal [ @tom, "Tom" ], [ member.payer, payers["6 Jan"] ]
+      run_job(t("2026-12-30 09:05"))
+      assert_empty Notification.where(kind: "class_month_ending")
+    end
+  end
+
+  test "weather stops a week Lisa's month covers and Tom took back: both are told whose month it is" do
+    with_payments do
+      travel_to(now) { give_month(@series, learner: chloe, payer: lisa, now: now) }
+      give_up(lisa)
+      add_chloe(@tom)
+      at = t("2026-12-16 08:25")
+      stop = travel_to(at) { GroupClasses::WeatherStop.new(@first.reload, now: at).then { |s| s.report(stopped_at: s.options[:stop_times].first[:stopped_at]) } }
+      assert stop
+      told = Notification.where(kind: "class_weather_stopped").to_h { [ _1.user, _1.body ] }
+      assert_equal [ lisa, @tom ].to_set, told.keys.to_set
+      assert told[lisa].end_with?("You pay monthly, so nothing comes back for it."), told[lisa]
+      assert told[@tom].end_with?("Lisa pays monthly, so nothing comes back for it."), told[@tom]
     end
   end
 end

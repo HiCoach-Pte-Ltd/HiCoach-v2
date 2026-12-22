@@ -37,10 +37,12 @@ module GroupClasses
           .update_all(status: "cancelled", updated_at: Time.current)
     end
 
-    # first: the first class they get a place in. Someone whose last day (leaves_on) is before it joins anew.
+    # first: the first class they get a place in. Someone whose last day (leaves_on) is before it joins anew, as
+    # after leaving: a month paid before isn't theirs to be told about (Subscriptions.tell_before_first_hold).
     def self.join_series(series, learner, payer, monthly, first)
       member = series.members.find_or_initialize_by(learner: learner)
       there = member.persisted? && member.status == "confirmed" && member.there_on?(first.starts_at.in_time_zone.to_date)
+      member.cancelled_at = Time.current if !there && member.leaves_on
       member.assign_attributes(pays_monthly: false, leaves_on: nil) unless there
       member.pays_monthly = true if monthly
       member.update!(payer: payer, status: "confirmed")
@@ -49,6 +51,8 @@ module GroupClasses
 
     def self.take(group_class, learner, payer, free_until)
       place = group_class.place_for(learner, payer)
+      # A week the other parent has them in stays with that parent, whose card is held for it.
+      return if place.status == "confirmed" && place.payer_id && place.payer_id != payer.id
       return unless (place.persisted? && place.status == "confirmed") || group_class.joined < group_class.capacity
 
       place.update!(payer: payer, status: "confirmed", free_until: free_until)
