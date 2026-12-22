@@ -21,24 +21,16 @@ module GroupClasses
     # The names of the people whose request a weekly class not made yet would decline, for the form to
     # say first. starts: its first weeks that are free; those past the 4 weeks made at once don't count
     # yet, except the first (ExtendWeekly). A weekly request with room before the class stays, as in call.
-    # shortcut: a request offering several times is left out, since it is only declined when none of
-    # them is left; count it when coaches are surprised by one.
     def self.asking(coach, starts, length, now:)
-      made_until = now.in_time_zone.to_date + ExtendWeekly::AHEAD_DAYS
-      starts = starts.select { _1 == starts.first || _1.in_time_zone.to_date < made_until }
       return [] if starts.empty?
 
-      meets = ->(from, to) { starts.any? { Overlap.overlaps?(_1, _1 + length, from, to) } }
-      bookings = Coach::Requests.waiting_bookings(coach).where.not(id: BookingTime.select(:lesson_id)).includes(:payer)
-                                .select { meets.(_1.starts_at, _1.ends_at) }
-      weekly = Coach::Requests.waiting_series(coach).includes(:payer, :series_periods, :series_weeks).select do |series|
-        weeks = Series::Occurrences.new(series)
-        starts.any? { Series::Clash.week_at(weeks, _1, _1 + length) } &&
-          weeks.between(now, starts.first).count { _1.status != "skipped" } < Series::Clash::MIN_WEEKS_BEFORE
+      made_until = now.in_time_zone.to_date + ExtendWeekly::AHEAD_DAYS
+      keep = Coach::Requests.waiting_series(coach).includes(:series_periods, :series_weeks).select do |request|
+        weeks = Series::Occurrences.new(request).between(now, starts.first)
+        weeks.count { _1.status != "skipped" } >= Series::Clash::MIN_WEEKS_BEFORE
       end
-      moves = Coach::Requests.waiting_reschedules(coach).includes(:reschedule_request_times, lesson: :payer)
-                             .select { |move| !move.several_times? && move.times.any? { meets.(_1.starts_at, _1.ends_at) } }
-      [ *bookings, *weekly, *moves.map(&:lesson) ].map { _1.payer.name }.uniq
+      starts.select { _1 == starts.first || _1.in_time_zone.to_date < made_until }
+            .flat_map { Requests::DeclineCompeting.asking(coach, starts_at: _1, ends_at: _1 + length, except: keep) }.uniq
     end
   end
 end

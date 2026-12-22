@@ -321,6 +321,27 @@ module Lessons
                    offer)
     end
 
+    # The people the sheet names are the ones told their time is taken once the lesson is booked.
+    test "the offer names everyone whose request booking the lesson declines, and nobody else" do
+      credit(120)
+      create_request(learner: :marcus, starts_at: t("2026-12-16 08:30"), ends_at: t("2026-12-16 09:30"))
+      create_request(learner: :priya, starts_at: t("2026-12-16 09:00"), ends_at: t("2026-12-16 10:00"))   # right after it
+      assert_declines "Marcus Tan asked for a time this lesson takes. Booking it declines that request and says the time is taken.", [ "Marcus Tan" ]
+    end
+
+    test "the offer names a weekly request too, which a single lesson declines whole" do
+      credit(120)
+      assert_declines "Sarah Koh asked for a time this lesson takes. Booking it declines that request and says the time is taken.", [ "Sarah Koh" ],
+                      starts_at: "2026-12-23T19:00:00+08:00"
+    end
+
+    def assert_declines(line, names, **overrides)
+      assert_equal line, offer(**overrides)[:lines].last
+      before = Notification.ids
+      book(**overrides)
+      assert_equal names, Notification.where.not(id: before).where(kind: "time_taken").includes(:user).map { _1.user.name }
+    end
+
     test "the offer: why it goes out as a lesson link, said only for a student with credit" do
       assert_nil offer
       assert_nil offer(student: { learner_id: learners(:marcus).id, payer_id: users(:marcus).id })

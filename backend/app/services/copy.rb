@@ -558,6 +558,16 @@ module Copy
     WEEKDAY_NAMES.fetch(weekday - 1).first(3)
   end
 
+  # What a form says before it takes a time others asked for (Requests::DeclineCompeting.asking):
+  # "James Wu and Priya Lim asked for a time this class takes. Creating the class declines those
+  # requests and says the time is taken." nil when nobody did.
+  def self.declines(names, noun, doing)
+    return if names.empty?
+
+    "#{names.to_sentence(last_word_connector: ' and ')} asked for a time this #{noun} takes. #{doing} declines " \
+      "#{names.one? ? 'that request' : 'those requests'} and says the time is taken."
+  end
+
   # How a line that names several people says each one: by first name, or by full name for people who
   # share a first name (spec, 7 Dec 2026): { "Sarah Koh" => "Sarah Koh", "Sarah Chen" => "Sarah Chen",
   # "Lisa Moh" => "Lisa" }.
