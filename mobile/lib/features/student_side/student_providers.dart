@@ -68,7 +68,8 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
   /// Sends a change to the lesson (`/cancel`, `/move`, `/take_back`,
   /// `/requests/:id/accept`...) and shows its answer: the API's notice and the
   /// lesson as it now is. Home and Lessons are read again. Throws the API's
-  /// refusal; the lesson stays as it was. [put] sends a PUT (adding files to
+  /// refusal; the lesson stays as it was ([readAgain] says how it stands
+  /// after one). [put] sends a PUT (adding files to
   /// a disagreement).
   Future<void> change(
     String path, {
@@ -81,6 +82,23 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
         : await api.post('$_path/$path', body: body);
     final lesson = _changed(json);
     if (!ref.mounted) return;
+    _show(lesson);
+  }
+
+  /// The lesson as it stands after a change that wasn't answered, or was
+  /// refused: a lost answer may have been a yes. Null when it can't be read;
+  /// the page then keeps what it had.
+  Future<StudentLesson?> readAgain() async {
+    try {
+      final lesson = _read(await ref.read(apiClientProvider).get(_path));
+      if (ref.mounted) _show(lesson);
+      return lesson;
+    } on Object {
+      return null;
+    }
+  }
+
+  void _show(StudentLesson lesson) {
     state = AsyncData(lesson);
     ref
       ..invalidate(studentHomeProvider)
@@ -500,6 +518,33 @@ class FavouriteHearts extends Notifier<Map<String, ({bool on, String label})>> {
   }
 }
 
+/// The reports sent to HiCoach in this sign-in, by the address they were
+/// posted to, each with the line that stands in place of its button: the
+/// booking screen and all reviews then agree without being read again.
+final sentReportsProvider = NotifierProvider<SentReports, Map<String, String>>(
+  SentReports.new,
+);
+
+class SentReports extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() {
+    // A new sign-in starts from nothing.
+    ref.watch(sessionControllerProvider);
+    return const {};
+  }
+
+  /// Sends [reason] to [path] and answers the server's line for it. Sent
+  /// twice, the server keeps the first. Throws its refusal.
+  Future<String> send(String path, String reason) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(path, body: {'reason': reason});
+    final reported = jsonString(json, 'reported_line');
+    if (ref.mounted) state = {...state, path: reported};
+    return jsonString(json, 'line');
+  }
+}
+
 final pastLessonsProvider =
     AsyncNotifierProvider.autoDispose<PastLessonsController, PastLessons>(
       PastLessonsController.new,
@@ -632,9 +677,12 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages> {
     await ref.watch(apiClientProvider).get('/api/v1/student/packages'),
   );
 
-  /// Posts the package's `api_path`.
-  Future<String> send(String apiPath) async {
-    final json = await ref.read(apiClientProvider).post(apiPath);
+  /// Posts the package's `api_path`, with the price its button named when it
+  /// buys the next package ([PackageEntry.shownCents]).
+  Future<String> send(String apiPath, {int? shownCents}) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(apiPath, body: {'shown_cents': ?shownCents});
     final notice = jsonString(json, 'notice');
     final screen = StudentPackages.fromJson(jsonMap(json, 'screen'));
     if (!ref.mounted) return notice;

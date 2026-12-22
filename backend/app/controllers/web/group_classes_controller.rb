@@ -14,6 +14,7 @@ module Web
     # GET /g/:code
     def show
       @page = GroupClasses::Page.new(@group_class, current_user, now: Time.current, one_week: @week.present?)
+      @other_week_line = other_week_line
       # A student in the class opening it after it was cancelled is when they saw it (LessonEvent).
       LessonEvent.seen!(@group_class, current_user) if current_user && @group_class.places.exists?(payer: current_user)
     end
@@ -135,6 +136,18 @@ module Web
 
       series = @group_class.group_class_series
       @week = @group_class if series && @group_class != series.class_to_show(now)
+    end
+
+    # Said when ?week= names a week they have no place in (an email's link, once the place was given up), as the page
+    # then shows another class. Not after giving that place up just now, which is said already.
+    def other_week_line
+      return if flash[:left_notice] || params[:week].blank? || !current_user || !@group_class.weekly?
+
+      week = Date.iso8601(params[:week].to_s)
+      shown = @group_class.starts_at.in_time_zone.to_date
+      "You don't have a place on #{Copy.day(week)}, so this page shows the class on #{Copy.day(shown)}." unless week == shown
+    rescue Date::Error
+      nil
     end
 
     def page_path = @week ? GroupClasses::Page.week_path(@week) : "/g/#{@group_class.shared_code}"

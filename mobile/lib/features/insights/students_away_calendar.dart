@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/focus_ring.dart';
 import 'students_away_models.dart';
 
 /// What is picked in the calendar: a day, or the week that starts on [date].
@@ -286,19 +287,22 @@ class _Cell extends StatelessWidget {
       label: label,
       onTap: onTap,
       excludeSemantics: true,
-      child: Material(
-        color: fill,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(7),
-          side: ring ? BorderSide(color: c.ink, width: 2) : BorderSide.none,
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 48,
-            child: Center(
-              child: FittedBox(fit: BoxFit.scaleDown, child: child),
+      child: HcFocusRing(
+        radius: BorderRadius.circular(7),
+        child: Material(
+          color: fill,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(7),
+            side: ring ? BorderSide(color: c.ink, width: 2) : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 48,
+              child: Center(
+                child: FittedBox(fit: BoxFit.scaleDown, child: child),
+              ),
             ),
           ),
         ),

@@ -758,7 +758,7 @@ Off until this is done. Nothing about it has been tried with Airwallex: the paym
    - a code left until it runs out can be replaced with "Get a new code";
    - a refund of part of the payment goes through.
 
-The live site needs step 1 again in the real Airwallex account.
+The live site needs step 1 again in the real Airwallex account, and `AIRWALLEX_PAYNOW=1` on the live backend after it.
 
 ## Afterwards
 

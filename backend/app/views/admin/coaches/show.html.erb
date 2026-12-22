@@ -1,7 +1,7 @@
 <% user = @coach.user %>
 <% points = @coach.penalty_points_now(@now) %>
 <% content_for :title, user.name %>
-<p class="admin-back"><%= link_to "← Coaches", admin_coaches_path %></p>
+<p class="admin-back"><%= link_to "← Coaches", admin_coaches_path(list_as_left("coaches")) %></p>
 <h1 class="admin-title"><%= user.name %>
   <% if @coach.removed_at %><span class="admin-pill admin-pill-danger">Removed</span>
   <% elsif Identity::Access.closed?(user) %><span class="admin-pill admin-pill-danger">Closed</span>
@@ -13,7 +13,8 @@
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
   <%# The address is hicoach.app plus the coach's checked name (CoachProfile::SLUG_FORMAT). %>
   <a href="<%= WebAddress.url(@coach.slug) %>" target="_blank" rel="noopener">Booking page</a> ·
-  <%= link_to "Their lessons", admin_lessons_path(q: user.email) %> · Joined <%= sg_time(@coach.created_at) %></p>
+  <%= link_to "Their lessons", admin_lessons_path(q: user.email) %> ·
+  <%= link_to "Their chats", admin_chats_path(view: "all", q: user.email) %> · Joined <%= sg_time(@coach.created_at) %></p>
 <% bank_account = @coach.bank_accounts.current.first %>
 <p class="admin-hint">Payouts go to: <%= bank_account ? "#{bank_account.line} (added #{sg_time(bank_account.created_at)})" : "no bank account yet" %>.
   The account number is with Airwallex only.</p>
@@ -190,7 +191,7 @@
       <thead><tr><th>Review</th><th>State</th><th>Actions</th></tr></thead>
       <tbody>
         <% @reviews.each do |review| %>
-          <% report = review.reports.find { _1.handled_at.nil? } %>
+          <% reports = review.reports.select { _1.handled_at.nil? }.sort_by(&:created_at) %>
           <tr id="review-<%= review.id %>">
             <td class="admin-review"><%= render "admin/reviews/review", review: review %></td>
             <td>
@@ -200,8 +201,8 @@
               <% else %>
                 <span class="admin-pill">Shown</span>
               <% end %>
-              <% if report %>
-                <p class="admin-review-state">Reported <%= sg_time(report.created_at) %>: <span class="admin-text"><%= report.reason || "No reason given" %></span></p>
+              <% reports.each do |report| %>
+                <p class="admin-review-state">Reported <%= sg_time(report.created_at) %> by <%= render "admin/shared/person", user: report.reporter %>: <span class="admin-text"><%= report.reason || "No reason given" %></span></p>
               <% end %>
               <%# The record, once it says more than the hiding in force above. %>
               <% if review.moderations.size > (review.hidden? ? 1 : 0) %>
@@ -218,8 +219,8 @@
               <% else %>
                 <%= render "admin/reviews/hide_form", review: review, from: "coach" %>
               <% end %>
-              <% if report %>
-                <%= button_to "Leave it", leave_admin_review_report_path(report), method: :post, params: { from: "coach" }, class: "admin-link-button" %>
+              <% if reports.any? %>
+                <%= button_to "Leave it", leave_admin_review_report_path(reports.first), method: :post, params: { from: "coach" }, class: "admin-link-button" %>
               <% end %>
             </td>
           </tr>

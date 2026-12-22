@@ -415,6 +415,29 @@ void main() {
     expect(find.text('Nothing booked'), findsOneWidget);
   });
 
+  testPhone('coming back from a history lesson reads the page again, and the '
+      'rows from Show more stay', (t) async {
+    final json = pageJson();
+    final history = json['history'] as Map<String, dynamic>;
+    history['next_page'] = 2;
+    final app = await openChloe(t, json: json);
+    await t.tap(find.text('Show more'));
+    await t.pumpAndSettle();
+    expect(find.text('Cancelled by you'), findsOneWidget);
+    await t.ensureVisible(find.text('Rained off'));
+    await t.tap(find.text('Rained off'));
+    await t.pumpAndSettle();
+    expect(path(app), startsWith('/lessons/'));
+    for (final row in history['lessons'] as List) {
+      if ((row as Map)['outcome'] == 'Rained off') row['outcome'] = 'Waived';
+    }
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(find.text('Rained off'), findsNothing);
+    expect(find.text('Waived'), findsOneWidget);
+    expect(find.text('Cancelled by you'), findsOneWidget);
+  });
+
   testPhone('coming back from New lesson reads the page again', (t) async {
     final json = pageJson();
     final app = await openChloe(t, json: json);

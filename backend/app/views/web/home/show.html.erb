@@ -113,10 +113,18 @@
                 <% if renewal.post %>
                   <%= form_with url: renewal.path, method: :post do %>
                     <%= hidden_field_tag :shown_cents, renewal.now_cents, id: nil if renewal.now_cents %>
-                    <button type="submit" class="web-link-button"><%= renewal.now_cents ? "#{renewal.button} and pay #{Copy.money(renewal.now_cents)}" : renewal.button %></button>
+                    <button type="submit" class="web-link-button"><%= renewal.button_line %></button>
                   <% end %>
                 <% else %>
                   <a class="web-change-link" href="<%= renewal.path %>"><%= renewal.button %></a>
+                <% end %>
+              </div>
+            <% end %>
+            <% coach.not_renewed.each do |stopped| %>
+              <div class="web-renewal">
+                <p class="web-person-line"><%= stopped.line %></p>
+                <% if stopped.button %>
+                  <a class="web-change-link" href="<%= stopped.path %>"><%= stopped.button %></a>
                 <% end %>
               </div>
             <% end %>

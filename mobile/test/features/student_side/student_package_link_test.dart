@@ -170,8 +170,8 @@ void main() {
       'Use it by',
       '11 Dec 2027',
       "It pays for your tennis lessons with Daniel, of any length, until it is "
-          "used up. Credit you haven't used by 11 Dec 2027 is lost, and it "
-          "can't be refunded.",
+          "used up. It can't be used for group classes. Credit you haven't used "
+          "by 11 Dec 2027 is lost, and it can't be refunded.",
       'Renew automatically',
       _hint,
       r'S$955 is taken from your card now.',
@@ -1364,5 +1364,41 @@ void main() {
       expect(t.takeException(), isNull);
       expect(t.getSize(approve).height, greaterThanOrEqualTo(48));
     });
+  });
+
+  testPhone('Pay whose answer was lost is read again: bought, not asked for '
+      'once more', (t) async {
+    var paid = false;
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) {
+          if (o.method == 'POST' && o.path == _buyPath) {
+            paid = true;
+            return offline(o);
+          }
+          return paid ? _page(_bought)(o) : null;
+        },
+      ),
+    );
+    final home = app.requestsTo('GET', _packagesPath).length;
+    await _tap(t, _pay);
+    expect(find.text('Your package is bought'), findsOneWidget);
+    expect(_pay, findsNothing);
+    expect(find.textContaining('Could not reach HiCoach'), findsNothing);
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _packagesPath).length, greaterThan(home));
+  });
+
+  testPhone('Pay with no connection at all says so, and can be pressed again', (
+    t,
+  ) async {
+    var down = false;
+    await _open(t, _app(reply: (o) => down ? offline(o) : null));
+    down = true;
+    await _tap(t, _pay);
+    expect(find.textContaining('Could not reach HiCoach'), findsOneWidget);
+    expect(t.widget<FilledButton>(_pay).onPressed, isNotNull);
   });
 }

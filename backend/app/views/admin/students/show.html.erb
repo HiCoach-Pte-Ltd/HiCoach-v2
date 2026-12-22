@@ -1,6 +1,6 @@
 <% user = @page.user %>
 <% content_for :title, user.name %>
-<p class="admin-back"><%= link_to "← Students", admin_students_path %></p>
+<p class="admin-back"><%= link_to "← Students", admin_students_path(list_as_left("students")) %></p>
 <h1 class="admin-title"><%= user.name %>
   <% if Identity::Access.closed?(user) %><span class="admin-pill admin-pill-danger">Closed</span>
   <% elsif user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
@@ -55,9 +55,9 @@
     <ul>
       <% @page.owed.each do |charge| %>
         <% if charge.for_package? %>
-          <li><%= Copy.money(charge.amount_cents) %> for credit used from the package bought on <%= sg_time(charge.package_purchase.paid_at) %> (<%= charge.reason.tr("_", " ") %>).</li>
+          <li><%= Copy.money(charge.amount_cents) %> for credit used from the package bought on <%= sg_time(charge.package_purchase.paid_at) %> (<%= Admin::Reasons.unpaid(charge) %>).</li>
         <% else %>
-          <li><%= Copy.money(charge.amount_cents) %> for the <%= charge.noun %> on <%= sg_time(charge.occasion.starts_at) %> (<%= charge.reason.tr("_", " ") %>).</li>
+          <li><%= Copy.money(charge.amount_cents) %> for the <%= charge.noun %> on <%= sg_time(charge.occasion.starts_at) %> (<%= Admin::Reasons.unpaid(charge) %>).</li>
         <% end %>
       <% end %>
     </ul>
@@ -182,7 +182,7 @@
               <td><%= lesson.learner.name %>, <%= lesson.sport.name.downcase %></td>
               <td><%= person_link lesson.coach_profile.user %></td>
               <td><%= lesson.location_name %></td>
-              <td><%= lesson.status.tr("_", " ").capitalize %><% if lesson.cancellation %>: <%= lesson.cancellation.reason.tr("_", " ") %><% end %></td>
+              <td><%= Admin::Reasons.state(lesson) %><% if lesson.cancellation %>: <%= Admin::Reasons.cancelled(lesson.cancellation.reason) %><% end %></td>
               <td><%= @page.paid_line(lesson) %></td>
               <% if upcoming %>
                 <td><% if lesson.status == "confirmed" %><%= link_to "Change", new_admin_lesson_change_path(lesson) %><% end %></td>

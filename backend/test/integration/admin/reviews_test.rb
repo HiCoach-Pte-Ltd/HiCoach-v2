@@ -39,10 +39,26 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_includes first.text, "Last changed Fri 11 Dec 2026"
     assert_includes first.text, "Mon 14 Dec 2026, 5:00 am"
     assert_includes first.text, "Not my student."
+    assert_includes first.text.squish, "5:00 am, by Daniel Reyes"
     assert_includes second.text, "Ben Ong"
     assert_includes second.text, "No reason given"
     assert_not_includes response.body, "Cara Goh"
     assert_select "nav.admin-nav a[href='/admin/reviews']", "Reviews (2)"
+  end
+
+  test "the coach's page shows every open report of a review with who sent it, and Leave it closes them all" do
+    review = make_review(daniel, words: "Rude.")
+    report(review, reason: "Not true.", at: NOW - 2.hours)
+    lisas = ReviewReport.create!(review: review, reporter: users(:lisa), reason: "Bad words.", created_at: NOW - 1.hour)
+
+    get "/admin/coaches/#{daniel.id}"
+    states = css_select("#review-#{review.id} .admin-review-state").map { _1.text.squish }
+    assert_equal [ "Reported Mon 14 Dec 2026, 8:00 am by Daniel Reyes: Not true.",
+                   "Reported Mon 14 Dec 2026, 9:00 am by #{users(:lisa).name}: Bad words." ], states
+    assert_select "#review-#{review.id} a[href='/admin/students/#{users(:lisa).id}']"
+
+    post "/admin/review_reports/#{lisas.id}/leave", params: { from: "coach" }
+    assert_equal 0, ReviewReport.open.count
   end
 
   test "staff see who wrote an anonymous review, marked, in the reported list and on the coach's page" do
@@ -147,7 +163,7 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     first, second = css_select(section, "tbody tr")
     assert_includes first.text, "Ana Lim"
     assert_select first, ".admin-pill", "Shown"
-    assert_includes first.text, "Reported Mon 14 Dec 2026, 9:00 am: Never met them."
+    assert_includes first.text, "Reported Mon 14 Dec 2026, 9:00 am by Daniel Reyes: Never met them."
     assert_select first, "button", text: "Leave it"
     assert_select first, "input[name=reason]"
     assert_includes second.text, "Ben Ong"

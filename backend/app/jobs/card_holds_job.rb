@@ -15,7 +15,9 @@
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
 #   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
-#   once and then daily at 10 am, and the coach sees "card missing" (Payments::CardGrace).
+#   once and then daily at 10 am, and the coach sees "card missing" (Payments::CardGrace). A lesson
+#   that came over as booked for the 24 hours after the move is never cancelled for its card: its payer is asked
+#   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once).
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
 #   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).
 # - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and
@@ -94,11 +96,14 @@ class CardHoldsJob < ApplicationJob
       next unless lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?
 
       lost = LostHold.payment_for(lesson)
-      payment = try_hold(lesson, now, lost)
+      at_once = Payments::CardGrace.paid_at_once?(lesson)
+      payment = try_hold(lesson, now, lost, at_once: at_once)
       next if payment&.held?
 
       if lost
         Payments::AskCoach.new(lesson, lost).call
+      elsif at_once
+        payment&.status == "needs_action" ? ask_to_approve(lesson, payment, at_once: true) : Payments::CardGrace.ask(lesson, now)
       elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
         Payments::HoldFailed.new(lesson, now: now).call
       elsif payment&.status == "needs_action"
@@ -110,32 +115,34 @@ class CardHoldsJob < ApplicationJob
   end
 
   # The bank wants to approve the hold with the student, who isn't there: they are told once, with
-  # the time to approve it by (lesson_needs_approval; Payments::Approval is where they do it).
-  def ask_to_approve(lesson, payment)
+  # the time to approve it by (lesson_needs_approval; Payments::Approval is where they do it). A lesson that
+  # goes ahead whatever happens (at_once) has no such time.
+  def ask_to_approve(lesson, payment, at_once: false)
     return if Notification.exists?(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval")
 
     Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
                   data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                           amount_cents: payment.amount_cents, coach_name: lesson.coach_profile.user.name,
-                          approve_by: Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 })
+                          approve_by: (Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 unless at_once) })
   end
 
   # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached (PlaceHold
   # records why).
-  def try_hold(lesson, now, lost)
-    return if lost && !worth_trying?(lesson, lost, now)
+  def try_hold(lesson, now, lost, at_once:)
+    return if (lost || at_once) && !worth_trying?(lesson, now, since: lost&.settled_at)
 
     Payments::PlaceHold.new(lesson, now: now).call
   rescue Payments::Unavailable
     nil
   end
 
-  # After a hold is lost, each card is tried until it is declined. A payment still waiting on a card
+  # After a hold is lost (since), or for a lesson that isn't cancelled for its card, each card is tried until it is
+  # declined. A payment still waiting on a card
   # the payer has replaced is let go first, so the new card is the one tried.
-  def worth_trying?(lesson, lost, now)
+  def worth_trying?(lesson, now, since:)
     card = lesson.payer.payment_cards.active.first
     lesson.card_payments.open.where.not(payment_card_id: card&.id).find_each { Payments::ReleaseHold.new(_1, now: now).call }
-    lesson.card_payments.where(status: "failed", payment_card: card, created_at: lost.settled_at..).none?
+    lesson.card_payments.where(status: "failed", payment_card: card, created_at: since..).none?
   end
 
   # A question the coach needn't answer any more: the money is held again, the lesson was moved or

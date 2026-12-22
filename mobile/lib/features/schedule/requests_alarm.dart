@@ -43,6 +43,27 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     with WidgetsBindingObserver {
   Timer? _tick;
 
+  /// The alarm is up, and what the keyboard was on when it came up.
+  bool _shown = false;
+  FocusNode? _before;
+
+  /// Under the alarm the app gives up the keyboard. When the alarm goes, what
+  /// had it gets it back, so the next Tab carries on in the app instead of
+  /// leaving the page (and coming back to it, which opens the alarm again).
+  void _keepFocus(bool show) {
+    if (show == _shown) return;
+    _shown = show;
+    if (show) {
+      _before = FocusManager.instance.primaryFocus;
+      return;
+    }
+    final before = _before;
+    _before = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_shown) before?.requestFocus();
+    });
+  }
+
   bool get _on {
     if (!widget.active || !ref.read(requestsAlarmProvider)) return false;
     final session = ref.read(sessionControllerProvider);
@@ -99,6 +120,7 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
           (snoozed == null || !now.isBefore(snoozed)) &&
           (closed == null || requests.any((r) => !closed.contains(r.id)));
     }
+    _keepFocus(show);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -201,6 +223,8 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
         bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
         child: Focus(
           autofocus: true,
+          // Holds the keyboard for Escape; Tab goes past it to the buttons.
+          skipTraversal: true,
           child: Stack(
             children: [
               // A tap on the dimmed app beside the pop-up closes it. Screen
@@ -308,14 +332,18 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
                         // Inside the whole pop-up's scroll, at large text, the
                         // list takes its own height.
                         flex: large ? 0 : 1,
-                        child: SingleChildScrollView(
-                          primary: false,
-                          physics: large
-                              ? const NeverScrollableScrollPhysics()
-                              : null,
-                          child: RequestCardList(
-                            requests: requests,
-                            openLessons: false,
+                        // Its own Tab group: every request comes before
+                        // Snooze, also those scrolled out of sight under it.
+                        child: FocusTraversalGroup(
+                          child: SingleChildScrollView(
+                            primary: false,
+                            physics: large
+                                ? const NeverScrollableScrollPhysics()
+                                : null,
+                            child: RequestCardList(
+                              requests: requests,
+                              openLessons: false,
+                            ),
                           ),
                         ),
                       ),

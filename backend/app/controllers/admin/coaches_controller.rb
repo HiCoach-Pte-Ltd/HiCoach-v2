@@ -10,6 +10,8 @@ module Admin
     # The coach's page shows this many of the latest earnings.
     EARNINGS_SHOWN = 5
 
+    before_action :keep_list, only: :index
+
     # GET /coaches?view=all|hidden|verified&q=
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "all"
@@ -36,7 +38,7 @@ module Admin
       @verifications = @coach.verifications.includes(:staff).order(created_at: :desc)
       @wallet = Coach::Wallet.new(@coach, now: @now).call
       @other_sports = Sport.order(Arel.sql("lower(name)"))
-      reviews = @coach.reviews.includes({ author: :coach_profile }, :hidden_by, :reports, moderations: :staff).order(updated_at: :desc, id: :desc)
+      reviews = @coach.reviews.includes({ author: :coach_profile }, :hidden_by, { reports: { reporter: :coach_profile } }, moderations: :staff).order(updated_at: :desc, id: :desc)
       @reviews_count = @coach.reviews.count
       @all_reviews = params[:reviews] == "all"
       @reviews = @all_reviews ? reviews : reviews.limit(REVIEWS_SHOWN)

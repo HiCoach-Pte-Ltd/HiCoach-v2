@@ -26,7 +26,18 @@ class BookingScreen {
       messageLabel = jsonMap(j, 'coach').containsKey('message_label')
           ? jsonString(jsonMap(j, 'coach'), 'message_label')
           : null,
+      replyLine = jsonMap(j, 'coach').containsKey('reply_line')
+          ? jsonOptString(jsonMap(j, 'coach'), 'reply_line')
+          : null,
       reviews = BookingReviews.of(j),
+      reportReview = reportWords(j, 'review'),
+      reportCoach = reportWords(j, 'profile'),
+      coachReportedLine = j.containsKey('report')
+          ? switch (jsonOptMap(jsonMap(j, 'report'), 'profile')) {
+              final p? => jsonOptString(p, 'reported_line'),
+              null => null,
+            }
+          : null,
       priceLines = jsonStrings(j, 'price_lines'),
       classes = _classes(j),
       state = jsonString(j, 'state'),
@@ -100,7 +111,10 @@ class BookingScreen {
           : PromoRow.fromJson(jsonMap(j, 'promo')),
       moneyLine = jsonString(j, 'money_line'),
       cardLine = j['card_line'] as String?,
-      button = jsonString(j, 'button');
+      button = jsonString(j, 'button'),
+      sendingLabel = j.containsKey('sending_label')
+          ? jsonString(j, 'sending_label')
+          : jsonString(j, 'button');
 
   final String coachName;
   final String? coachPhotoUrl;
@@ -133,9 +147,21 @@ class BookingScreen {
   /// server older than 23 Dec 2026.
   final String? messageLabel;
 
+  /// "Usually replies within 1 hour"; null until the coach has answered
+  /// enough messages to say, and from a server older than 23 Dec 2026.
+  final String? replyLine;
+
   /// The coach's rating and newest reviews; null from a server older than
   /// slice 11's piece 6a.
   final BookingReviews? reviews;
+
+  /// The words for reporting a review and the coach's profile to HiCoach.
+  final ReportWords? reportReview;
+  final ReportWords? reportCoach;
+
+  /// "You reported this coach. HiCoach will look at it.", while the person's
+  /// report is open.
+  final String? coachReportedLine;
 
   static ({String url, String label})? _video(Map<String, dynamic> coach) {
     if (!coach.containsKey('video_url')) return null;
@@ -268,8 +294,9 @@ class BookingScreen {
   /// card, or while payments are off.
   final String? cardLine;
 
-  /// "Book now".
+  /// "Book now", and "Sending your booking" while it is on its way.
   final String button;
+  final String sendingLabel;
 }
 
 /// The rating under the coach's name, and the newest 5 reviews after the

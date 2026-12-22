@@ -143,7 +143,7 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
     sign_in_approver
     body = page(admin_unpaid_lessons_path)
     [ "Unpaid (1)", "Credit used from 10 hours of tennis, bought Tue 1 Dec 2026, 10:00 am", sarah.name, sarah.email, "Daniel Reyes",
-      "S$366.04", "package disputed", "Paid to HiCoach",
+      "S$366.04", "the bank took back the payment for the package", "Paid to HiCoach",
       "confirm('Mark Sarah Koh\\'s S\\$366.04 as paid to HiCoach? Daniel Reyes was paid already.')" ].each { assert_includes body, _1 }
     assert_not_includes body, "Paid the coach directly</button>"
     assert_not_includes body, "HiCoach pays the coach</button>"
@@ -173,7 +173,7 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
   test "the student's page in the admin panel says what she owes and why, and counts the bank's money as not spent" do
     sign_in_staff
     body = page(admin_student_path(sarah))
-    assert_includes body, "S$366.04 for credit used from the package bought on Tue 1 Dec 2026, 10:00 am (package disputed)."
+    assert_includes body, "S$366.04 for credit used from the package bought on Tue 1 Dec 2026, 10:00 am (the bank took back the payment for the package)."
     assert_equal 0, Admin::Students::Page.new(sarah, now: now).spent_cents
   end
 

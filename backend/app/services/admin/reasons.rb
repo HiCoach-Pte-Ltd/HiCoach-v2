@@ -1,0 +1,45 @@
+module Admin
+  # The records' own words for a reason or a state ("no_answer_from_coach"), as HiCoach's staff read them.
+  module Reasons
+    # Why a lesson or class was cancelled (Cancellation::REASONS, GroupClass::CANCEL_REASONS), after "Cancelled".
+    # student: the student cancelled, or the coach did because the student asked (Cancellations::Rules).
+    CANCELLED = {
+      "student" => "at the student's request", "coach" => "by the coach", "weather" => "for weather",
+      "coach_no_show" => "the coach didn't show up",
+      "no_answer_from_coach" => "the coach didn't answer in time", "no_answer_from_student" => "the student didn't answer in time",
+      "failed_hold" => "the money couldn't be held on the card", "series_cancelled" => "the weekly lesson ended, as its card kept failing",
+      "student_holiday" => "the student's holiday", "coach_holiday" => "the coach's holiday", "holiday" => "the coach's holiday",
+      "another_booking_accepted" => "another booking took the time", "week_skipped" => "that week was skipped",
+      "request_withdrawn" => "the student took the request back", "link_declined" => "the student declined the lesson link",
+      "account_switched_off" => "an account was switched off",
+      "too_few" => "too few students", "starter" => "the student who started it cancelled"
+    }.freeze
+
+    # How a lesson came to be (Lesson::CREATED_VIA), after "Lesson made".
+    MADE = {
+      "student_booking" => "booked by the student", "chat_card" => "from a card in the chat", "payment_link" => "from a lesson link",
+      "series" => "a week of the weekly lesson", "skipped_week" => "in place of a skipped week", "coach_confirmed" => "booked by the coach"
+    }.freeze
+
+    # The states a lesson or class has that don't read as they are.
+    STATES = { "class_made" => "Became a group class", "taken" => "Another booking took the time" }.freeze
+
+    # "at the student's request: Feeling unwell"; "" for a class from before reasons were kept.
+    def self.cancelled(reason, detail = nil)
+      [ CANCELLED[reason], Copy.cancel_detail(reason, detail) ].compact.join(": ")
+    end
+
+    # "Waiting for coach", "Cancelled"
+    def self.state(record) = STATES.fetch(record.status) { record.status.tr("_", " ").capitalize }
+
+    # Why a charge isn't paid: the payer's own words for it (UnpaidCharge#why), and for a card that was
+    # declined Airwallex's word too, which staff can look up there.
+    def self.unpaid(charge)
+      return "not charged while the account was switched off" if charge.reason == SwitchedOff::REASON
+
+      words = charge.why.sub(/\Ayour /, "the ")
+      declined = charge.why == UnpaidCharge::DECLINED && charge.reason != "declined"
+      declined ? "#{words}, Airwallex says: #{charge.reason.tr('_', ' ')}" : words
+    end
+  end
+end

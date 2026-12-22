@@ -1,10 +1,20 @@
 <%# One review as others see it (Reviews::Shown::Item): who wrote it ("Lisa M."), the day it was last
     changed, the stars and the words. The stars are piece 4's: filled up to the review's and outlined after,
-    so the count is told by shape and not only by colour; a screen reader hears "4 out of 5 stars". %>
+    so the count is told by shape and not only by colour; a screen reader hears "4 out of 5 stars". Under it,
+    where the page has reports (Student::Reports) with coach_slug and return_to: "Report", or that this person
+    has reported it. %>
 <li class="web-review-item">
   <p class="web-review-top"><span class="web-review-author"><%= review.author %></span><span class="web-review-changed"><%= review.changed %></span></p>
   <p class="web-review-stars"><span class="web-sr"><%= review.stars_spoken %></span><% Review::STARS.each do |star| %><%= icon(star <= review.stars ? :star_fill : :star) %><% end %></p>
   <% if review.words %>
     <p class="web-review-words"><%= review.words %></p>
+  <% end %>
+  <% if (reports = local_assigns[:reports]) %>
+    <% case reports.review_state(review.id) %>
+    <% when :open %>
+      <a class="web-report-link" rel="nofollow" href="/<%= coach_slug %>/report?<%= { review: review.id, return_to: return_to }.to_query %>"><%= Student::Reports::LABEL %><span class="web-sr"> the review by <%= review.author %></span></a>
+    <% when :reported %>
+      <p class="web-hint"><%= Student::Reports::REVIEW_REPORTED %></p>
+    <% end %>
   <% end %>
 </li>

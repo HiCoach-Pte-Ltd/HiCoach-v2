@@ -13,6 +13,7 @@ import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/why_picker.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
+import '../students/students_controller.dart';
 import 'cancellation_preview.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
@@ -45,7 +46,8 @@ const _detailLabels = {
 /// reasons the API offers for this lesson and [scope] (`details.cancel`:
 /// Weather only for one lesson, from 2 hours before it starts), what each
 /// would do in the API's own lines, then "Cancel lesson" (destructive) and
-/// "Keep the lesson". The student asked, and the coach not able to make it,
+/// "Keep the lesson" ("Cancel weekly lesson" and "Keep the weekly lesson" for
+/// this and all future lessons). The student asked, and the coach not able to make it,
 /// offer an optional why ("Feeling unwell", "Sick"...), which the student and
 /// HiCoach see. A lesson link the student has not accepted has no reasons: the
 /// sheet asks "Cancel this lesson link?" and takes it back. [scope] is
@@ -88,6 +90,9 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
   /// A lesson link the student has not accepted: no reason to pick.
   late final bool _withdraw = widget.details.cancel?.withdraw ?? false;
 
+  /// This and all future lessons: the weekly lesson itself stops.
+  bool get _weekly => widget.scope == SeriesScope.allLater;
+
   /// The reasons offered, in the API's order. A lesson read before the API
   /// said which (no `cancel`) is offered them all; the API still checks.
   late final List<String> _offered = [
@@ -124,7 +129,6 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     if (_sending) return;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final container = ProviderScope.containerOf(context);
     try {
       final json = await container
@@ -143,15 +147,15 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       container
         ..invalidate(scheduleProvider)
         ..invalidate(requestsProvider)
-        ..invalidate(homeControllerProvider);
-      navigator.pop(details);
+        ..invalidate(homeControllerProvider)
+        ..invalidate(studentsOverviewProvider);
+      if (mounted) closeLessonSheet(context, details);
     } on ApiError catch (e) {
       if (e.status == 401) return;
-      _failed(messenger, navigator, container, e.message);
+      _failed(messenger, container, e.message);
     } on FormatException {
       _failed(
         messenger,
-        navigator,
         container,
         'The server sent something the app does not understand.',
       );
@@ -162,7 +166,6 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
   /// cancelled or have started. The sheet's question is stale, so it closes.
   void _failed(
     ScaffoldMessengerState messenger,
-    NavigatorState navigator,
     ProviderContainer container,
     String message,
   ) {
@@ -170,7 +173,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
     container.invalidate(lessonDetailsProvider(_id));
-    navigator.pop();
+    if (mounted) closeLessonSheet<LessonDetails>(context);
   }
 
   @override
@@ -211,7 +214,8 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                       ),
                     ),
                     Text(
-                      '${card.learnerName} · ${SgFormat.day(start)}, '
+                      '${card.learnerName} · ${_weekly ? 'from ' : ''}'
+                      '${SgFormat.day(start)}, '
                       '${SgFormat.time(start)}',
                       style: HiCoachText.bodyText.copyWith(color: c.grey),
                     ),
@@ -263,25 +267,40 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                 // The outcome is shown above the button before it is tapped.
                 OutlinedButton(
                   onPressed: ready && !_sending ? _cancel : null,
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: c.paper,
-                    foregroundColor: c.danger,
-                    disabledForegroundColor: c.grey,
-                    disabledBackgroundColor: c.paper2,
-                    side: BorderSide(
-                      color: ready && !_sending ? c.danger : c.line,
-                      width: 1.5,
-                    ),
-                  ),
+                  style:
+                      OutlinedButton.styleFrom(
+                        backgroundColor: c.paper,
+                        foregroundColor: c.danger,
+                        disabledForegroundColor: c.grey,
+                        disabledBackgroundColor: c.paper2,
+                      ).copyWith(
+                        side: hcButtonSide(
+                          c,
+                          rest: BorderSide(
+                            color: ready && !_sending ? c.danger : c.line,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
                   child: Text(
-                    _withdraw ? 'Cancel lesson link' : 'Cancel lesson',
+                    _withdraw
+                        ? 'Cancel lesson link'
+                        : _weekly
+                        ? 'Cancel weekly lesson'
+                        : 'Cancel lesson',
                   ),
                 ),
                 TextButton(
                   onPressed: _sending
                       ? null
                       : () => Navigator.of(context).pop(),
-                  child: Text(_withdraw ? 'Keep the link' : 'Keep the lesson'),
+                  child: Text(
+                    _withdraw
+                        ? 'Keep the link'
+                        : _weekly
+                        ? 'Keep the weekly lesson'
+                        : 'Keep the lesson',
+                  ),
                 ),
               ],
             ),

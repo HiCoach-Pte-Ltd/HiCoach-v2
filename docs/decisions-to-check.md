@@ -309,6 +309,37 @@ questions are in `docs/roadmap.md`.
   more than 30 days old is left alone, so nobody is charged months later. The other choice is to let such a
   cancellation go free.
 
+### Booking, paying and cancelling as a student (the 22 Dec sweep)
+
+You asked for many agents on the booking and payment steps. These are the choices they made about money. PayNow is
+built but switched off, so nothing under M108 happens to anyone yet.
+
+- **M103. What cancelling costs changed while the page was open.** Lisa opens "Cancel lesson" when it is still free
+  and presses the button after the free time has ended. Built: nothing is cancelled. The page shows the new cost and
+  she presses again. The same happens when the credit for the lesson passes its last day in between. An older version
+  of the app cancels at once, as before. The other choice is to cancel and charge at once.
+- **M104. A late cancellation of a lesson whose payment was never held.** Built: the saved card is charged, if the
+  student had saved it before cancelling and cancelled in the last 30 days. If the card says no, the money stays owed
+  and stops them booking. Your 7 Dec rule dropped such a charge at the end of the day and your later rule for unpaid
+  lessons keeps it owed; the later one is built. With no saved card, nothing is charged.
+- **M105. A held payment smaller than the price at the end.** S$80 is held, the coach sets a far place during the
+  lesson, and the price is now S$110. Built: the S$80 is let go and S$110 is asked for. If the card says no, all S$110
+  is owed. The other choice is to take the S$80 and leave S$30 owed, which needs more building.
+- **M106. A place with a distance charge, for a lesson paid with credit.** Built: the coach or staff can't pick it
+  while the payer has no saved card, because the S$30 is always paid by card. They are told to ask the parent to add
+  one. The other choice is to allow it and leave the S$30 owed.
+- **M107. Turning on "Renew automatically" when the credit is used up.** That buys the next package at once. Built:
+  the button says "Turn on and pay S$955", and nothing is bought unless the page or app sends back that same price. So
+  an older version of the app can't buy a package this way. The other choice is to let it.
+- **M108. PayNow for packages.** Built: a promo code works with a card only. If the coach pauses the package or
+  cancels the link while a code is open and the student then pays, they still get the credit. If Airwallex won't
+  cancel an open code, no other payment is taken through that link, and the student is asked to try again in 10
+  minutes. A renewal is charged to the saved card, even when the first purchase was by PayNow, and the page says so.
+- **M109. The line shown when a lesson is booked too late to cancel free.** Built: "This lesson is less than 24 hours
+  away: once Daniel accepts, you pay for it even if you cancel." Another line also about money, on the cancel page:
+  "Nothing is charged. Your 1 h of credit comes back, and still expires on 31 Dec." The other parent isn't told the
+  credit's last day, because it isn't theirs.
+
 ### A coach's promo code on a package
 
 The full questions, with the S$955 example, are in `docs/roadmap.md` under "Questions for Joshua", and every
@@ -328,8 +359,8 @@ because M36 to M46 were taken by other work while this was built, and M70 to M83
   renewal costs the full price, S$955 today."
 - **M35. When a use counts.** Built: when the student presses the button, not when the card has paid. A
   declined card gives the use back at once. A bank form that is never finished can hold the use for up to 2
-  days, so someone who never pays can hold the last use of a limited code that long. Nothing is built for
-  PayNow, because a package can't be paid by PayNow in v2 yet: its use must be decided when PayNow is built.
+  days, so someone who never pays can hold the last use of a limited code that long. PayNow takes no
+  code (M108).
 - **M47. Money given back follows what was charged, not the full price.** Built: a coach who is removed pays
   back unused credit at what the student paid for it, and a bank that takes a package payment back takes from
   the coach only what was charged. For S$955 with S$40 off, the card paid S$915 and the coach received
@@ -448,6 +479,11 @@ Nothing is waiting here now.
   money on a card from abroad, which HiCoach doesn't accept. Airwallex won't cancel a payment it has taken, so
   neither the student paying again nor staff marking the lesson paid works, and only the server's log says so.
   Nothing is charged twice. Recommended: send that money back too, and let the student pay with another card.
+- **M200. Which month a lesson that ends at midnight counts in.** Daniel teaches from 11:00 pm to midnight on 31 December.
+  The card is charged just after midnight, so today the money counts in January. The spec says two things: the day it
+  was earned, and the month the lesson was taught. Recommended: the month of the lesson, for money taken at a lesson's
+  end. A cancellation charge, a refund and a disputed payment keep the day they happen. Only the monthly figures and
+  the yearly statement would change, never what is paid. Reply "M200: month of the lesson" or "M200: month it was earned".
 
 ## Privacy and legal: yours alone, nothing decided for you
 
@@ -465,7 +501,17 @@ Nothing is waiting here now.
 - **P3. The retention policy** had three rows changed after your 21 and 22 Dec answers, in pull request 532, which
   you merge. The "Close your account" screen gets one new sentence, Claude's words: "Reports and blocks in your chats are deleted 2
   years after your account closes."
-- **P4. Crash reports and Firebase Analytics** need your accounts and a line in the privacy policy.
+- **P4. Crash reports and Firebase Analytics.** Crash reports are built and switched off (S200). Before they go on, the
+  privacy policy needs a sentence about them, in your words; Claude can draft it for you. Recommended: keep them in
+  Sentry's EU storage, on the free plan. Firebase Analytics isn't built. Recommended: leave it until after launch.
+- **P20. A parent added by a parent who was removed.** Lisa adds Tom, and Tom adds Mei. Lisa then removes Tom. Mei stays,
+  and Lisa has no button to remove Mei. Nothing is changed. Recommended: yes, Lisa can remove Mei too. Nobody is removed
+  without Lisa pressing it. Reply "P20: yes" or "P20: no".
+- **P21. Names in the admin panel's web addresses.** When staff search, the name, email or phone number they type is in
+  the page's address, so it stays in the browser's history and the server's log. Recommended: keep them out. Reply
+  "P21: keep them out" or "P21: leave it".
+- **P22. Who can switch off someone who approves payouts.** Today any staff member can. Recommended: only another
+  person who approves payouts. Reply "P22: only approvers" or "P22: any staff".
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
@@ -805,10 +851,91 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   the card is saved, with no second "Ask Daniel". In the app you press "Add a card"
   yourself, because Airwallex's form would cover what is held. A request that can't go out is refused before a card is asked for. No
   price, hold or fee changes.
+- **S80. "Pay with Google Pay"** on the button, and "Google Pay (Visa ending 4242)" for a saved one, as for Apple Pay. It
+  is under Apple Pay and above the card boxes. Built and switched off.
+- **S81. The PayNow button** is the green one and the card button is the plain one under it. While the code is open the
+  rest of the box is put away until "Not now". Switched off with PayNow.
+- **S82. Changing the lesson's length** no longer opens the page again. So it no longer counts as one more view of the
+  coach's page, and view numbers in Stats may read a little lower than before.
+- **S83. A time already asked for** says "You asked for this" on hicoach.app. Tapping it says where to find the request.
+  The app crosses the time out.
+- **S84. "Custom time"** keeps everything filled in on the booking page, apart from the times ticked.
+- **S85. After a declined card,** the student adds another and presses "Book now" again themselves. Nothing is sent by
+  itself.
+- **S86. Home's boxes** come in this order: money owed, payments to approve, an expired card.
+- **S87. The card form** gets 15 seconds to open. Then the page says it is taking too long and gives HiCoach's WhatsApp
+  number.
+- **S88. Home's package lines.** When it last renewed and for how much, that the last hour is next, ahead of time when
+  it wouldn't renew, and for 4 weeks when it didn't.
+- **S89. Moving a lesson.** The times near the lesson come first under "Suggested", then three days, with the rest
+  behind a button. With no free times the main button in the app is "Message Daniel". In the app, Back goes
+  one step back.
+- **S90. A weekly lesson moved to another day** says the first new lesson's own date: "From Sun 13 Dec, every Sun". You had
+  confirmed "From Sat 12 Dec, every Sun", which named a day with no lesson on it.
+- **S91. A link opened after a cancellation** says "This lesson is cancelled" or "This weekly lesson has ended". Someone
+  it isn't for reads "This link has closed".
+- **S92. Pressing twice** never sends twice. The button shows it is working, and a second send is answered like the first.
+- **S93. A lost connection while paying** says the form is finished but HiCoach couldn't be reached, with "Check again".
+  A page that is out of date sends nothing and says so.
+- **S94. A failed pull to refresh** in the student app shows a short message. The coach's screens show "Last updated".
+- **S95. Booking in the app.** A declined card has "Change your card" right there. With no free time at the length picked,
+  the app says so and lets the student pick the day. "Your card" closes by itself after a card is saved, unless money
+  is owed.
 - **S70. The sign-in box on hicoach.app** (23 Dec 2026). You asked for it centred, with a better Google button. The
   choices made for you: Google and Apple are a pair of the same size and shape, email sits under "or" with no box of its
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
+
+The next ones (S200 to S229) come from 23 Dec 2026, when many agents worked at once.
+
+- **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
+  (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
+  words or who the person is, and the app sends at most 20 in one run.
+- **S201. What the server's log leaves out** (#689): names, birth years, phone numbers, places, messages, notes, reviews
+  and reasons. It keeps the ids, so a problem can still be traced.
+- **S202. Too many tries at signing in** (#686). 10 tries in 15 minutes for one email from one connection, and 100 an hour
+  from one connection. A coach can send 30 messages and 30 uploads a minute.
+- **S203. A new password closes that person's chats on their other phones** (#736).
+- **S204. Connecting Google Calendar** (#733). Only the person who pressed Connect can finish it. In a browser they come
+  back to the app's own screen. An older build of the app is told to update.
+- **S205. What a coach or student types to search** (#706) no longer goes in the web address, where logs keep it. Older
+  builds of the app still work.
+- **S206. A parent who is removed** (#677) still sees a child they paid for but can't book, move or cancel for them. A
+  parent link they made and nobody used stops working.
+- **S207. "Your children" in the app** (#731). When the server refuses something about a child, the screen is read again,
+  so a child the other parent removed goes.
+- **S208. Signing out** (#734). "How will you use HiCoach?" has a "Sign out". Every "Sign out" says "Signing out…" and
+  takes no second tap.
+- **S209. A sign-in page left open too long** (#711) loads again and says why. Someone whose Google email already has a
+  password types it once. Spaces in an emailed code don't count.
+- **S210. A parent's invitation that can't be used** (#712) says what went wrong and what to do.
+- **S211. Changing your WhatsApp number on hicoach.app** (#710) has a page of its own.
+- **S212. Text size on hicoach.app** (#700). A sentence of its own is 14px. Only short help is 12px.
+- **S213. Dates on a student's lesson card in the app** (#761). A date or a time is never split over two lines.
+- **S214. Admin: pressing a button twice** (#675) does the thing once. The first person's name and reason stay. The last
+  person who approves payouts can't be taken off.
+- **S215. Admin: finding things** (#684, #751). Search by WhatsApp number and by day. Names open the person's page. A list
+  that is cut off says so. The search is kept across tabs and the way back, and a coach's page links to their chats.
+- **S216. Admin: a form that is refused** (#720) keeps what was typed. Making credit last longer and sending a refund
+  again ask first.
+- **S217. Admin: reasons in words** (#751). "Airwallex says: …" comes before Airwallex's own words. In the evidence for a
+  bank, a class reads "Class not cancelled", "Class cancelled" or "Another booking took the class's time". It never says
+  the class was held, because HiCoach has no record of who came.
+- **S218. Admin on a phone** (#744). The links open from "Menu", with the number of things waiting.
+- **S219. The wallet** (#727) has one sentence for each thing a payout can be waiting for. It says the wallet is empty
+  only when nothing is on its way either.
+- **S220. A new coach** (#728) is told what is missing before students can book, their hours first.
+- **S221. Coach settings** (#730) say "weekly lessons", not "recurring classes", and show where trips start. An address
+  HiCoach keeps for itself is refused with "HiCoach uses that address itself. Try another."
+- **S222. Leaving New lesson before the link is ready** (#752). The coach is told where they are now: "Your lesson link is
+  ready. Open the lesson on Schedule to share it."
+- **S223. Cancelling all future lessons** (#754). It says the weekly lesson stops and the coach can give the time to
+  someone else. The buttons are "Cancel weekly lesson" and "Keep the weekly lesson".
+- **S224. The number of requests** (#753) on Home and Schedule always matches the list.
+- **S225. The coach app with a keyboard** (#759). Tab goes through the screen and then the side menu. On dark parts the
+  ring round what is picked is the lighter green, which is easier to see.
+- **S226. Late cancellations that credit paid for** (#755). The job that charges cards no longer looks at them every 5
+  minutes. If the credit goes back, the card is charged as before. No amount changes.
 
 ## Design findings waiting for your pick
 
