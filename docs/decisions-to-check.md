@@ -607,7 +607,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S40. A group class's page, for someone who has already joined.** hicoach.app offered "Me, Priya" as a switch again,
   as if she could join twice. It now says "Has a place", as the app does. On both, once free cancelling had ended, she
   read "if you join and then cancel, you pay for your place". She now reads "It's less than 24 hours before the class,
-  so a place cancelled now is still paid for." Who pays, and how much, has not changed.
+  so a place cancelled now is still paid for." Who pays, and how much, has not changed. When hicoach.app refuses the
+  form (a child's birth year is missing, say), it now comes back as it was sent. Before, the children's names were
+  lost and "Me" was ticked again, so a parent joining only for a child could have booked a place for themselves too.
+  With nobody chosen it says "Choose who is joining, or type a child's name."
 
 ## Design findings waiting for your pick
 

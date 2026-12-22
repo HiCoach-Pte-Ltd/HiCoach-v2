@@ -226,7 +226,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     join_chloe(group_class)
     send_join(group_class, {})
     assert_response :unprocessable_entity
-    assert_equal [ "class_who", "Tick yourself, or type a child's name." ], error.values_at("code", "message")
+    assert_equal [ "class_who", "Choose who is joining, or type a child's name." ], error.values_at("code", "message")
     send_join(group_class, { myself: true, child_names: [ "Mia" ], child_birth_years: [ "2018" ] })
     assert_response :conflict
     assert_equal [ "class_full", "There aren't enough places left for everyone you added." ], error.values_at("code", "message")

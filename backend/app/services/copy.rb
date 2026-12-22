@@ -118,7 +118,7 @@ module Copy
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
     "class_not_in_line" => "That place in line isn't there any more.",
-    "class_who" => "Tick yourself, or type a child's name.",
+    "class_who" => "Choose who is joining, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
     "class_card_needed" => "Add a card before you join.",
     "class_wait_card_needed" => "Add a card to join automatically, or pick \"Tell me when there's a place\".",
