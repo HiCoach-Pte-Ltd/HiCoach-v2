@@ -4,20 +4,11 @@ module Api
       # The coach's Google Calendar (spec, "Google Calendar sync", 9 Dec 2026): connecting it, the
       # calendars whose busy times block lesson times, and disconnecting.
       class CalendarsController < CoachController
+        include ConnectsGoogleCalendar
+
         # GET /api/v1/coach/calendar
         def show
           render json: page
-        end
-
-        # POST /api/v1/coach/calendar/connect {from} -> {url}: Google's page, where the coach says yes.
-        # Google then sends them to /calendar/google/return (Web::GoogleCalendarsController). from
-        # "phone": they are in the phone app, and are brought back to it.
-        def connect
-          unless GoogleCalendar.on?
-            return render_error(:service_unavailable, "calendar_off", Copy.refusal("calendar_off"))
-          end
-
-          render json: { url: GoogleCalendar.connect_url(current_user, phone: params[:from] == "phone") }
         end
 
         # PATCH /api/v1/coach/calendar {blocking_ids}: the calendars whose busy times block lesson

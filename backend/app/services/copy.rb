@@ -170,6 +170,7 @@ module Copy
     "bank_account_unavailable" => "Your bank account couldn't be saved just now. Try again in a minute.",
     # Google Calendar (slice 9)
     "calendar_off" => "Google Calendar can't be connected here yet.",
+    "calendar_update" => "Update HiCoach to connect Google Calendar. In a browser, refresh the page.",
     "calendar_not_connected" => "Connect your Google Calendar first.",
     "calendar_pick" => "Pick calendars from your list.",
     "card_needed" => "Add a card before you confirm.",
