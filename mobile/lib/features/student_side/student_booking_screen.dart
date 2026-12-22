@@ -1345,7 +1345,7 @@ class _AskFooter extends StatelessWidget {
         if (onChangeCard case final change?)
           OutlinedButton(
             onPressed: change,
-            child: const Text('Change your card'),
+            child: const Text('Change your card', textAlign: TextAlign.center),
           ),
         FilledButton(
           onPressed: onAsk,

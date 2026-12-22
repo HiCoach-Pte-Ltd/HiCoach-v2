@@ -200,7 +200,10 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
                   OutlinedButton(
                     onPressed: () => _open(url),
                     style: OutlinedButton.styleFrom(backgroundColor: c.paper),
-                    child: Text(fixButtonFor(url, code: refusal.code)),
+                    child: Text(
+                      fixButtonFor(url, code: refusal.code),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
               ],
               if (link.question case final question?)
@@ -450,6 +453,16 @@ class _AskBox extends StatelessWidget {
                   if (acceptLabel case final label?)
                     FilledButton(
                       onPressed: onAccept,
+                      // The spinner takes the room at the sides, so the word
+                      // never breaks on its half of a small phone.
+                      style: sending
+                          ? FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: HiCoachShape.space4,
+                                vertical: 14,
+                              ),
+                            )
+                          : null,
                       child: sending
                           ? StudentSending(label: label)
                           : Text(label, textAlign: TextAlign.center),

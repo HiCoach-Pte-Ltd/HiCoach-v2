@@ -322,6 +322,7 @@ void main() {
         ),
       );
       app.adapter.hold = gate.future;
+      final size = t.getSize(_accept);
       await t.tap(_accept);
       await t.pump();
       // On its way: a second tap sends nothing, and Decline waits too.
@@ -330,6 +331,8 @@ void main() {
       expect(t.widget<FilledButton>(_accept).onPressed, isNull);
       expect(t.widget<OutlinedButton>(_decline).onPressed, isNull);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      // The spinner doesn't push the word onto a second line.
+      expect(t.getSize(_accept), size);
       app.adapter.hold = null;
       gate.complete();
       await t.pumpAndSettle();
