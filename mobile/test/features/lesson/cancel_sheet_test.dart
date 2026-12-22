@@ -431,8 +431,12 @@ void main() {
           .queryParameters['scope'],
       'all_later',
     );
+    // The question and its buttons are about the weekly lesson, not one day.
+    expect(find.textContaining('Chloe · from Sat 12 Dec'), findsOneWidget);
+    expect(find.text('Keep the weekly lesson'), findsOneWidget);
+    expect(find.text('Cancel lesson'), findsNothing);
     await typeReason(t);
-    await t.tap(find.text('Cancel lesson'));
+    await t.tap(find.text('Cancel weekly lesson'));
     await t.pumpAndSettle();
     expect(
       app
