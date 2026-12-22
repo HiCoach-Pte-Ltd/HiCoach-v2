@@ -35,12 +35,7 @@ module Student
     end
 
     # "Chloe's weekly lesson with Daniel starts again on Sat 9 Jan."
-    def resume_lines
-      @plan.resumes.map do |resume|
-        whose = own?(resume.learner) ? "Your" : "#{Copy.first_name(resume.learner.name)}'s"
-        "#{whose} weekly lesson#{with_coach(resume.coach)} starts again on #{Copy.day(resume.date)}."
-      end
-    end
+    def resume_lines = resumes("lesson", @plan.resumes) + resumes("class", @plan.class_resumes)
 
     # "Daniel is told." Nil when the holiday changes nothing.
     def told_line
@@ -69,6 +64,13 @@ module Student
       "#{Copy.day_time(starts_at)}#{with_coach(coach)}#{", for #{learner.name}" unless own?(learner)}"
     end
 
+    def resumes(what, list)
+      list.map do |resume|
+        whose = own?(resume.learner) ? "Your" : "#{Copy.first_name(resume.learner.name)}'s"
+        "#{whose} weekly #{what}#{with_coach(resume.coach)} starts again on #{Copy.day(resume.date)}."
+      end
+    end
+
     # [time, line] pairs, so everything sorts together.
     def lesson_lines
       @plan.items.map do |item|
@@ -95,8 +97,11 @@ module Student
         whose = own?(place.learner) ? "Your" : "#{Copy.first_name(place.learner.name)}'s"
         cents = GroupClasses::LateCancel.cost_cents(place, now: @now) unless @plan.coach
         given_up = place.starter? ? "#{whose == 'Your' ? 'You' : Copy.first_name(place.learner.name)} started this class, so it is cancelled for everyone." : "#{whose} place is given up."
-        detail = [ given_up, (GroupClasses::LateCancel.cost_line(place, cents, @user) if cents),
-                   ("It isn't refunded, because the month is paid for." if place.monthly) ].compact.join(" ")
+        cost = if cents then GroupClasses::LateCancel.cost_line(place, cents, @user)
+        elsif place.monthly then "It isn't refunded, because the month is paid for."
+        else "Nothing is charged."
+        end
+        detail = "#{given_up} #{cost}"
         [ group_class.starts_at, Line.new(title: "#{group_class.shown_title}, #{Copy.day_time(group_class.starts_at)}",
                                           detail: detail, charged: !cents.nil?) ]
       end

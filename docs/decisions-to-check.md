@@ -638,6 +638,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   classes don't. That rule is not new, but the app never said it: the page only said the coach's hours are open again.
   It now says "2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. To run them, make them again.",
   before and after, and that penalty points stay.
+- **S46. A student's holiday over a group class.** The page that asks before setting it said "Mira's place is given up."
+  and not what that costs, while a lesson's line says "Nothing is charged." It now says "Mira's place is given up.
+  Nothing is charged." when it's free, and what is paid when it's late, as before. It also says "Mira's weekly class
+  with James starts again on Wed 13 Jan.", as it does for a weekly lesson. The coach's page for one student's holiday
+  says the same. What a holiday costs has not changed.
 
 ## Design findings waiting for your pick
 
