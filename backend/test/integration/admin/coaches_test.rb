@@ -27,10 +27,10 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
 
   test "a coach who took themselves out of Find a coach says so on their page" do
     at_sample_time { get "/admin/coaches/#{coach.id}" }
-    assert_select ".admin-pill", text: "Took themselves out of Find a coach", count: 0
+    assert_select ".admin-pill", text: "Not in Find a coach", count: 0
     coach.update!(in_find_a_coach: false)
     at_sample_time { get "/admin/coaches/#{coach.id}" }
-    assert_select ".admin-pill", text: "Took themselves out of Find a coach", count: 1
+    assert_select ".admin-pill", text: "Not in Find a coach", count: 1
   end
 
   test "a coach with no earnings says so" do

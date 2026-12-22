@@ -14,10 +14,19 @@ module Chat
       slug = slug.to_s
       coach = CoachProfile.find_by(slug: slug) || CoachProfileOldSlug.find_by(slug: slug)&.coach_profile
       return unless coach
-      return coach if Identity::Access.bookable?(coach)
 
-      coach if reader && Identity::Access.chat_kept?(coach) && coach.conversations.where(person: reader).where.not(last_message_at: nil).exists?
+      coach if open?(coach, reader)
     end
+
+    # Whether this person can open a chat with the coach. A page shows "Message Daniel" only while they can.
+    def self.open?(coach, person)
+      return true if Identity::Access.bookable?(coach)
+
+      person.present? && Identity::Access.chat_kept?(coach) && coach.conversations.where(person: person).where.not(last_message_at: nil).exists?
+    end
+
+    # The chat's address for a page's Message button, or nil when they can't open it.
+    def self.path(coach, person) = ("/chat/#{coach.slug}" if open?(coach, person))
 
     # Signed in, and not the coach themself (a coach answers in the coach app).
     def self.person?(coach, user) = user.present? && user.id != coach.user_id

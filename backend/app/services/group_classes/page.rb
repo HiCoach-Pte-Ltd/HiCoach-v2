@@ -82,7 +82,7 @@ module GroupClasses
     # The tile under the page that opens the chat with the coach, as on a lesson's page.
     def booking_page_button = "Go to #{coach_first_name}'s booking page"
     def message_label = "Message #{coach_first_name}"
-    def chat_path = "/chat/#{@coach.slug}"
+    def chat_path = Chat::StudentChat.path(@coach, @user)
 
     # The fields for children in the join and waiting list forms open from this.
     CHILD_BUTTON = "Add a child".freeze
@@ -435,7 +435,14 @@ module GroupClasses
     # JoinWaitingList), so the form doesn't offer it again.
     def myself_in?(service) = service.in_ids(@group_class).include?(Learner.find_by(user: @user)&.id)
 
-    # The same on the waiting list form: not when they are in the class or in line already.
+    # The account's children, for the forms: name, and in when they have a place already by the
+    # rule of the service the form is sent to.
+    def children(service)
+      placed = service.in_ids(@group_class)
+      Children.of(@user).map { { name: _1.name, in: placed.include?(_1.id) } }
+    end
+
+    # Whether the login is ticked on the waiting list form: not when they are in the class or in line already.
     def myself_waits? = ((@series ? my_members : my_places) + my_waits).none? { own?(_1) }
 
     def child_fields = can_join? ? [ spaces_left, CHILD_FIELDS ].min : CHILD_FIELDS
@@ -773,21 +780,28 @@ module GroupClasses
         ([ "Until", "#{Copy.day(@series.ends_on)} #{@series.ends_on.year}" ] if @series.ends_on) ].compact
     end
 
-    # "Lisa Moh is in Beginners' clinic on Wed 16 Dec, 8:00 am."; for a weekly class, those who come
-    # every week. nil when nobody does.
+    # "You're in Beginners' clinic on Wed 16 Dec, 8:00 am.", "You and Chloe are in ..."; for a weekly class,
+    # those who come every week. nil when nobody does.
     def joined_line
-      names = @series ? my_members.map { _1.learner.name } : my_names
-      "#{names.to_sentence} #{names.one? ? 'is' : 'are'} in #{@group_class.shown_title} #{joined_when}." if names.any?
+      learners = (@series ? my_members : my_places).map(&:learner)
+      return if learners.empty?
+
+      who = learners.map(&:user_id) == [ @user.id ] ? "You're" : "#{names_to_reader(learners)} #{learners.one? ? 'is' : 'are'}"
+      "#{who} in #{@group_class.shown_title} #{joined_when}."
     end
+
+    # "You and Chloe" for the account and its child, "Chloe" for the child alone.
+    def names_to_reader(learners) = learners.map { _1.user_id == @user.id ? "You" : _1.name }.to_sentence
 
     # Those with this week's place only, from the waiting list.
     def guest_line
       return unless @series
 
-      names = (my_places.map(&:learner) - my_members.map(&:learner)).map(&:name)
-      return if names.empty?
+      guests = my_places.map(&:learner) - my_members.map(&:learner)
+      return if guests.empty?
 
-      "#{names.to_sentence} #{names.one? ? 'has' : 'have'} a place in #{@group_class.shown_title} on " \
+      has = guests.one? && guests.first.user_id != @user.id
+      "#{names_to_reader(guests)} #{has ? 'has' : 'have'} a place in #{@group_class.shown_title} on " \
         "#{Copy.day_time(@group_class.starts_at)}, for that week only."
     end
 

@@ -47,7 +47,7 @@ module Student
           waits: @page.my_wait_rows.map { wait_row(_1) },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button,
-                     message: (@page.message_label unless coach.user_id == @user.id),
+                     message: (@page.message_label if @page.chat_path && coach.user_id != @user.id),
                      booking_page: (@page.booking_page_button if @page.state == :taken) },
           invite: invite,
           join: (join_step if @page.can_join?), wait: (wait_step if wait_button),
@@ -139,9 +139,8 @@ module Student
       # has a place already, by the rule of the service the form is sent to (Join or JoinWaitingList), so the app doesn't
       # send them again.
       def who(label, myself, service)
-        placed = service.in_ids(@class)
         { label: label, myself: { label: "Me, #{@user.name}", ticked: myself, in: @page.myself_in?(service) },
-          children: Children.of(@user).map { { name: _1.name, in: placed.include?(_1.id) } },
+          children: @page.children(service),
           new_child: { button: GroupClasses::Page::CHILD_BUTTON, name_label: "A child's name", birth_year_label: "That child's birth year",
                        birth_year_hint: "Needed for a child you haven't added before.", years: @page.birth_years,
                        max_length: GroupClasses::Join::NAME_MAX },
