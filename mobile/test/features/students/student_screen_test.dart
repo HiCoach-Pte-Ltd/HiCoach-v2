@@ -342,6 +342,43 @@ void main() {
       expect(path(app), Routes.wallet);
     });
 
+    testWidgets('on a computer the menu asks too', (t) async {
+      t.view.physicalSize = const Size(1280, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = await typed(t);
+      await t.tap(find.text('Schedule'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Wallet'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(path(app), Routes.wallet);
+    });
+
+    testWidgets('a window that changes size asks nothing and keeps the '
+        'words', (t) async {
+      t.view.physicalSize = const Size(390, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = await typed(t);
+      for (final width in [1280.0, 390.0]) {
+        t.view.physicalSize = Size(width, 800);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(find.text(question), findsNothing);
+        expect(find.text('Serve is better'), findsOneWidget);
+      }
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(path(app), '/students');
+    });
+
     testPhone('with nothing typed, a notice that opens one screen over '
         'another opens both', (t) async {
       final app = await openChloe(t);

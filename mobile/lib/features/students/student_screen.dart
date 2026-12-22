@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -185,6 +186,13 @@ void _back(BuildContext context) =>
 /// stay. Answers at once when there is nothing to ask: a move that waits a turn
 /// is lost to a `push` right after it.
 FutureOr<bool> mayLeaveStudent(BuildContext context, String learnerId) {
+  // In the middle of a build nobody is leaving: the window changed size, or
+  // the computer layout went from a tab to a page, and AppFrame's new router
+  // sets the same screens again. The context can't be used then either.
+  if (SchedulerBinding.instance.schedulerPhase ==
+      SchedulerPhase.persistentCallbacks) {
+    return true;
+  }
   final container = ProviderScope.containerOf(context);
   final session = container.read(sessionControllerProvider);
   if (session is! SignedIn ||
