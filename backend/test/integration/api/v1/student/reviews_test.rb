@@ -151,7 +151,7 @@ class StudentReviewsApiTest < ActionDispatch::IntegrationTest
 
   test "a coach who isn't there, or whose account is switched off, is not found; a review of them can still be deleted" do
     get "/api/v1/student/coaches/nobody-here/review", headers: auth(:lisa)
-    assert_refused 404, "not_found", Copy.refusal("not_found")
+    assert_refused 404, "not_found", Copy.refusal("coach_not_found")
     put_review({ stars: 4 })
     users(:daniel).update_columns(switched_off_at: Time.current)
 
