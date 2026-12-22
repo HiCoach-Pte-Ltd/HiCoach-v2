@@ -109,7 +109,7 @@ module Student
       assert_equal [ "3 h of credit until 1 Oct 2027" ], home(:lisa).coaches.sole.credit_lines
     end
 
-    # Joshua, 21 Dec 2026: hicoach.app gets the student app's shorter words.
+    # Spec, small choice 2 of 21 Dec 2026: hicoach.app gets the student app's shorter words.
     test "Home on hicoach.app says what the app's Home says" do
       travel_to now do
         lisa = home(:lisa)

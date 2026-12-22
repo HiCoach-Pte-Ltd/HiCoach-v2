@@ -3,7 +3,7 @@ module Student
   # lesson, what waits for them, what waits for their coach, the lessons and group classes of the
   # next 4 weeks, and their coaches (Agenda). The view shows every sentence as given. The cards are the
   # app's (App::Cards), each with the page it opens here, so a lesson is worded the same on Home, on the
-  # Lessons tab and in the app (Joshua, 21 Dec 2026).
+  # Lessons tab and in the app (spec, small choice 2 of 21 Dec 2026).
   class Home
     # Someone with nothing booked, nothing waiting and no coach yet; and a home with nothing booked soon.
     NEW_TITLE = "No lessons yet".freeze

@@ -442,6 +442,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   start until 48 hours after its end, and "Undo no-show" takes it back. No money moves. The student is never told by
   HiCoach, but the record is on the page of evidence that staff can send to a bank in a card dispute, so a student
   could read it there. Group classes have no such button. A missed lesson still counts in "Hours taught".
+- **S15. The shorter words on hicoach.app** (small choice 2 of 21 Dec 2026). A student's Home, Lesson history and
+  lesson page now read as they do in the app. History shows "S$80" or "Cancelled, S$80" at the right, and whose card
+  paid is one tap away on the lesson's page. Home no longer says who asked to move a lesson, or why a week was
+  skipped. The page behind the card does. The app now also shows the promo code on a lesson that is over.
 
 ## Design findings waiting for your pick
 
