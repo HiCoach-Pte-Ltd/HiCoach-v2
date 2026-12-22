@@ -19,6 +19,57 @@ money decision, and moves on. Nothing goes live from this: the live deploy, the 
 stay with Joshua. Legal text, privacy text and anything that needs Joshua's accounts are still never decided
 for him.
 
+## Start here: what needs your answer
+
+The rest of this file can wait. These can't be settled without you. Each has more under its number further down.
+You can answer several in one message, for example "Q4 yes, M42 yes, P22 only approvers". "All as recommended" also
+works, for the ones that have a recommendation.
+
+**Can go live today**
+
+| Number | The question | Recommended |
+|---|---|---|
+| #670 | Publish the website fixes to the live hicoach.app? | Yes |
+
+**Before anyone uses the new HiCoach**
+
+| Number | The question | Recommended |
+|---|---|---|
+| Q4 | Email a student whose coach cancels, when no notice reached their phone? | Yes |
+| M42 | Send money back when Airwallex took it and HiCoach only meant to hold it? | Yes |
+| Q7 | A late cancellation whose card is declined: is it owed? | Yes, as built |
+| M113 | A week charged because of a late holiday: does another time for it cost the full price again? | None: your money rule |
+| P20 | Can a parent remove someone added by a parent they removed? | Yes |
+| P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
+| P21 | Keep the names staff search for out of web addresses? | Yes |
+
+**Before the move from the old app**
+
+| Number | The question | Recommended |
+|---|---|---|
+| M110 | In the old app, does "No Credits" mean that the student lost that hour? | None: only you know |
+| M116 | Keep moved lessons in the first 48 hours, not only 24, when there is no card? | Yes |
+| M111 | Can a coach give credit in the new app for a lesson paid for in the old one? | Yes, for 2 weeks, as built |
+| M114, M115 | A lesson under way at the move, and one whose payment can't be told | Staff settle the few by hand |
+
+**Before the apps go to Apple and Google**
+
+| Number | The question | Recommended |
+|---|---|---|
+| Q1 | Block a list of offensive words? | Yes |
+| Q2 | The youngest age for having your own sign-in? | None: ask your lawyer |
+| Q3 | Only standard encryption, as you told Apple for the old app? | None: only you can confirm it |
+| Q8 | Say "reports" in general in the retention list and on the closing screen? | Yes |
+| Q9 | Add Apple's code to the retention list, so that the key can be set? | Yes |
+
+**Any time**
+
+| Number | The question | Recommended |
+|---|---|---|
+| M200 | A lesson that ends at midnight counts in the month of the lesson? | Yes |
+| Q5 | Count a small class in a coach's expected earnings once it can't be cancelled any more? | Yes |
+| Q6 | Email a receipt for each payment? | None: your choice |
+
 ## Money decisions, built and merged
 
 Each is built as the "Built" line says and can be changed.
@@ -567,7 +618,6 @@ Nothing is waiting here now.
 - **Q5. A coach's "expected" earnings and a small group class.** A class with fewer students than its minimum isn't
   counted, even after the time when it could still be cancelled for that has passed, so the figure is a little low.
   Shall it count from then? Yes: the figure rises to what the coach will get. No: it stays cautious.
-
 - **Q6. Receipts by email.** On 6 Dec you listed receipts among the emails HiCoach sends. Your list of 9 Dec, of what is
   emailed, has none, and none is built. The student sees what was paid on the lesson's page and in their history. Shall
   each payment also send a receipt by email? Yes: it is built, and you approve the words. No: it stays as it is.
