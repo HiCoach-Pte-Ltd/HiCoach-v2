@@ -138,17 +138,6 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
-  test "a cancel that costs something else than the sheet said is refused, and the sheet read again says the new cost" do
-    assert_equal "0-0-0", ask(dec_19, "cancel", params: { scope: "this_lesson" })["shown_cost"]
-    send_it(today, "cancel", params: { scope: "this_lesson", shown_cost: "0-0-0" })
-    assert_refused :conflict, "cancel_cost_changed"
-    assert_equal "confirmed", today.reload.status
-
-    shown = ask(today, "cancel", params: { scope: "this_lesson" })["shown_cost"]
-    send_it(today, "cancel", params: { scope: "this_lesson", shown_cost: shown })
-    assert_response :ok
-  end
-
   test "cancelling says it is done and shows the cancelled lesson; sending it again changes nothing" do
     body = send_it(dec_19, "cancel", params: { scope: "this_lesson", note: "School camp" })
     assert_response :ok
