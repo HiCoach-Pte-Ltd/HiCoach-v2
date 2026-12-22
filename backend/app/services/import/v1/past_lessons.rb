@@ -11,8 +11,14 @@ module Import
     # Whether v1 was paid for it (Joshua, 21 Dec 2026: "yes"; lessons.paid_in_old_app, said by
     # Copy.old_app_paid and never used to charge or pay anyone). The reading is Claude's choice, 21 Dec 2026:
     #   - paid: v1 holds a charge that went through for it (payment_transactions, "captured" and
-    #     "succeeded"), or it was booked with package credit (payment_type other than "card"); a cancelled one
-    #     booked with credit only when the student cancelled late, as v1 gave the credit back for the others
+    #     "succeeded"), or it was finished and booked with package credit (payment_type other than "card")
+    #   - paid: a cancelled lesson booked with credit whose refund_amount says "No Credits". This reads v1's text as
+    #     "no credit was given back". The findings list the text and not its meaning, so JOSHUA STILL CONFIRMS IT.
+    #     Hours or minutes there mean the credit was given back; empty or anything else says nothing. The report
+    #     counts each group (CREDIT_TEXTS)
+    #   - a card lesson is read from the charge alone. refund_amount "$x" proves nothing (findings, money fault 5), and
+    #     is_full_capture, v1's flag for a late cancellation charged in full, is no proof on its own that the money
+    #     came: the report counts those with no charge that went through (full_charge_flag_with_no_charge)
     #   - not paid: a finished lesson with neither
     #   - nothing said: a cancelled lesson that cost nothing, and any lesson v1 refunded or still owed
     #     a refund on (is_refund, wait_refund): the v1 copy is the record for those
@@ -29,7 +35,7 @@ module Import
     #   - otherwise by who cancelled, the coach or the student; one cancelled by neither (HiCoach staff) goes
     #     under "coach" with a note, not late
     #   - late (inside_window) when it came inside v1's window before the start and, for the student's own,
-    #     v1 was paid for it: v2 reads a student's late cancellation as charged, tells the student so and lets
+    #     v1 was paid for it, read as above: v2 reads a student's late cancellation as charged, tells the student so and lets
     #     the coach give the lesson back as credit
     #
     # Left out, with the reason code the report counts:
@@ -43,12 +49,16 @@ module Import
     # each lesson. Left out: no_longer_counted, coach_not_moved, not_a_coach_point; joined:
     # second_point_for_one_lesson.
     class PastLessons
+      # What v1's refund_amount says on a cancelled lesson booked with credit => the note that counts it.
+      CREDIT_TEXTS = { /\Ano credits\z/i => "cancelled_on_credit_no_credits", /hour|minute/i => "cancelled_on_credit_given_back",
+                       /\A\z/ => "cancelled_on_credit_no_text", // => "cancelled_on_credit_other_text" }.freeze
+
       BOOKINGS = <<~SQL.freeze
         SELECT b.id, b.coach_id, b.student_id, b.status, b.sub_total::text AS sub_total, b.created_at, b.updated_at, b.start_at,
                b.cancelled_at, b.cancelled_user_id, b.cancellation_reason_id, b.wait_refund, c.user_id AS coach_user, s.user_id AS student_user,
                coalesce(b.due_to_weather, false) OR coalesce(cr.due_to_weather, false) OR cr.reason_type = 'due_to_weather' AS weather,
                coalesce(cr.reason_type = 'failed_card', false) AS card_failed, coalesce(i.minutes, 0) AS minutes, loc.name AS place,
-               coalesce(b.is_refund, false) AS refunded, b.payment_type <> 'card' AS by_credit,
+               coalesce(b.is_refund, false) AS refunded, btrim(coalesce(b.refund_amount, '')) AS refund_text, b.is_full_capture, b.payment_type <> 'card' AS by_credit,
                EXISTS (SELECT 1 FROM payment_transactions p WHERE p.payable_type = 'Booking' AND p.payable_id = b.id
                        AND p.transaction_type = 'captured' AND p.status = 'succeeded') AS charged
         FROM bookings b
@@ -95,7 +105,9 @@ module Import
         kept = bookings.reject { skipped.key?(_1["id"]) }
         lessons = kept.to_h { [ _1["id"], lesson(_1) ] }
         attach_weeks(lessons)
-        cancellations = kept.select { _1["status"] == "cancelled" }.map { cancellation(_1, lessons[_1["id"]]) }
+        cancelled = kept.select { _1["status"] == "cancelled" }
+        count_cancelled(cancelled)
+        cancellations = cancelled.map { cancellation(_1, lessons[_1["id"]]) }
         Lesson.insert_all!(lessons.values) if lessons.any?
         Cancellation.insert_all!(cancellations) if cancellations.any?
         events = lessons.values.map { event(_1[:id], "made", _1[:created_at], _1[:payer_id], status: "confirmed", created_via: _1[:created_via]) } +
@@ -134,7 +146,17 @@ module Import
         if truthy?(row["refunded"]) || truthy?(row["wait_refund"]) then nil
         elsif truthy?(row["charged"]) then true
         elsif row["status"] == "completed" then truthy?(row["by_credit"])
-        elsif truthy?(row["by_credit"]) && by_student?(row) && late?(row) && !truthy?(row["weather"]) && !truthy?(row["card_failed"]) then true
+        elsif truthy?(row["by_credit"]) && credit_text(row) == "cancelled_on_credit_no_credits" then true
+        end
+      end
+
+      def credit_text(row) = CREDIT_TEXTS.find { |text, _| text.match?(row["refund_text"]) }.last
+
+      # Counts of what paid read, so a rehearsal shows them.
+      def count_cancelled(rows)
+        rows.each do |row|
+          @notes[credit_text(row)] += 1 if truthy?(row["by_credit"])
+          @notes["full_charge_flag_with_no_charge"] += 1 if truthy?(row["is_full_capture"]) && !truthy?(row["charged"])
         end
       end
 
