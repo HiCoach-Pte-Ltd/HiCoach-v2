@@ -331,6 +331,13 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     refute conversation.reload.blocked?, "reporting doesn't block"
   end
 
+  test "a page on its way after a form was sent doesn't reload itself for the signal its own block sends" do
+    chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    sign_in_as(:lisa)
+    get PATH
+    assert_select "script", text: /addEventListener\("submit", function \(\) \{ leaving = true.*if \(leaving\) return;/m, count: 1
+  end
+
   test "Block stops both sides until the one who blocked unblocks" do
     conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
     at_sample_time do
