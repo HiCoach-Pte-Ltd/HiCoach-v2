@@ -1,6 +1,8 @@
 ENV["RAILS_ENV"] ||= "test"
 require_relative "../config/environment"
 require "rails/test_help"
+# The schedule tests read config/recurring.yml with Solid Queue's own parser, which loads only when a queue runs.
+require "fugit"
 
 module ActiveSupport
   class TestCase
