@@ -226,7 +226,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       end
     end
     assert_includes response.body, 'methods: ["applepay", "card"]'
-    assert_includes response.body, '"totalPriceType":"final"}, autoCapture: false'
+    assert_includes response.body, '"totalPriceType":"final","buttonType":"pay"}, autoCapture: false'
   ensure
     ENV.delete("AIRWALLEX_APPLE_PAY")
   end
