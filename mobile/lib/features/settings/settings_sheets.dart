@@ -340,8 +340,8 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
             ),
             Text(
               'An extra charge for lessons further from where your trips '
-              'start, once for each trip. For example, +S\$30 at 5 km and '
-              '+S\$40 at 10 km.',
+              'start, once for each lesson, however long it is. For example, '
+              '+S\$30 at 5 km and +S\$40 at 10 km.',
               style: HiCoachText.bodyText.copyWith(color: c.ink),
             ),
             if (s != null)
