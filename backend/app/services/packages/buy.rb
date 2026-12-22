@@ -244,8 +244,11 @@ module Packages
     # The money was taken on an earlier try whose answer never arrived: the purchase is paid and its credit
     # given. Unless someone else bought through the link while the answer was missing (a link nobody was named
     # for can be bought by any login): a link is bought once, so this try fails and its money goes back.
+    # PayNow money goes back too when the coach was switched off or removed while its code was open: a card's
+    # hold is let go then (take), and here Airwallex has the money before HiCoach hears of it.
     def self.taken(purchase, now)
-      return grant(purchase, charged_cents: purchase.due_cents, now: now) unless purchase.package_link&.reload&.bought?
+      coach_gone = purchase.paynow? && Identity::Access.refused_now?(purchase.coach_profile.user)
+      return grant(purchase, charged_cents: purchase.due_cents, now: now) unless coach_gone || purchase.package_link&.reload&.bought?
 
       purchase.update!(status: "failed", failure_code: LINK_CLOSED)
       send_back(purchase)

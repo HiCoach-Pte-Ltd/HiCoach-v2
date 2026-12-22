@@ -265,7 +265,7 @@ module Copy
     "paynow_promo_code" => "PayNow can't be used with a promo code. Pay by card, or take the code out.",
     "paynow_still_open" => "Your last PayNow code is still open. If you've paid it, your package shows here in a few minutes. " \
                            "If you haven't, try again in 10 minutes.",
-    "paynow_not_in" => "Your payment hasn't reached us yet. If you've paid, don't pay again: your package shows here as soon as it does.",
+    "paynow_not_in" => "Your payment hasn't reached us yet. If you've paid, don't pay again: refresh this page in a few minutes to see your package.",
     "paynow_sent_back" => "This package can't be bought through this link any more. Your money is going back to the bank account you paid from."
   }.freeze
 

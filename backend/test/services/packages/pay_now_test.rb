@@ -178,6 +178,24 @@ module Packages
       end
     end
 
+    # As a card's hold is let go then (Buy.take): the student has all of it back, HiCoach's fee too.
+    test "the coach was switched off or removed while the code was open: no credit, and all of it goes back once" do
+      with_paynow do |fake|
+        purchase = open_code
+        daniel.user.update!(switched_off_at: now)
+        pay_paynow(fake, purchase.intent_id)
+        2.times { Buy.settle(PackagePurchase.find(purchase.id), now: Time.current) }
+        daniel.update!(removed_at: now)
+        PayBack.sweep(now: Time.current)
+        perform_enqueued_jobs(only: CardRefundsJob)
+        assert_equal "failed", purchase.reload.status
+        assert_empty credit
+        assert_empty CoachEarning.where(package_purchase: purchase)
+        assert_equal [ [ purchase.intent_id, 95_500 ] ], sent_back(fake)
+        refused("paynow_sent_back") { by_card.finish(purchase.intent_id) }
+      end
+    end
+
     test "a removed coach's unused credit goes back to the bank account it was paid from, and the student is told so" do
       with_paynow do |fake|
         purchase = open_code
