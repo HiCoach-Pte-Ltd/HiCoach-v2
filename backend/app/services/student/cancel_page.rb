@@ -120,7 +120,7 @@ module Student
       end
     end
 
-    # What a late cancellation takes: the card, the credit reserved for the lesson, or both.
+    # What a late cancellation takes: the card, the credit reserved for the lesson, both, or nothing (a promo code paid).
     def pay_clause(lesson)
       payment = Lessons::Payment.new(lesson, now: @now)
       credit = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
@@ -129,7 +129,7 @@ module Student
 
       if credit && card then "your #{credit} for the lesson is used and you pay #{card}"
       elsif credit then "your #{credit} for the lesson is used and doesn't come back"
-      else "you pay #{card} and get no credit"
+      else "you pay #{card || "nothing"} and get no credit"
       end
     end
 
@@ -137,7 +137,7 @@ module Student
     def other_pays_clause(credit, card)
       if credit && card then "#{@payer_name}'s #{credit} for the lesson is used and #{@payer_name} pays #{card}"
       elsif credit then "#{@payer_name}'s #{credit} for the lesson is used and doesn't come back"
-      else "#{@payer_name} pays #{card} and gets no credit"
+      else "#{@payer_name} pays #{card || "nothing"} and gets no credit"
       end
     end
 
