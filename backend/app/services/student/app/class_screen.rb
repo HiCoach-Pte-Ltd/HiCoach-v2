@@ -43,7 +43,7 @@ module Student
         coach = @page.coach
         { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.day_time(@class.starts_at),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
-          lines: [ @page.intro, @page.weather_line, *@page.given_lines, *@page.late_lines ].compact,
+          lines: [ class_line, @page.intro, @page.weather_line, *@page.given_lines, *@page.late_lines ].compact,
           waits: @page.my_wait_rows.map { wait_row(_1) },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button,
@@ -57,6 +57,9 @@ module Student
       private
 
       def details? = @page.details?
+
+      # Which class it is, where neither the title nor the sentences under it say ("This class is full").
+      def class_line = ("#{@class.shown_title} with #{@page.coach_name}." unless %i[open joined].include?(@page.state))
 
       # A payment for a place the bank wants approved: hicoach.app's page for it, which the app opens as its own
       # approval screen (piece A5).

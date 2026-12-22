@@ -398,14 +398,15 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       GroupClasses::JoinWaitingList.new(group_class, lisa, way: "automatic", now: Time.current, child_names: [ "Chloe" ]).call
       headers = tom_headers
       get path(group_class), headers: headers
-      assert_equal [ "Chloe is in the class as soon as a place opens and it's their turn, and it's charged like any class." ], body["lines"]
+      assert_equal [ "Beginners' clinic with Daniel Reyes.",
+                     "Chloe is in the class as soon as a place opens and it's their turn, and it's charged like any class." ], body["lines"]
 
       answers = Array.new(2) do
         send_way(group_class, chloe, "tell", headers: headers)
         assert_response :ok
         body
       end
-      assert_equal [ "You're told when a place opens." ], body.dig("group_class", "lines")
+      assert_equal [ "Beginners' clinic with Daniel Reyes.", "You're told when a place opens." ], body.dig("group_class", "lines")
       assert_equal answers.first, answers.last
       assert_equal [ "We'll tell you when there's a place. You won't join automatically.", "We'll tell you when there's a place for Chloe." ],
                    [ body["notice"], body.dig("group_class", "waits").sole["line"] ]
