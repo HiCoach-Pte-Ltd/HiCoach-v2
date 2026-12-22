@@ -1,9 +1,11 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/app/theme/hicoach_theme.dart';
+import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
@@ -12,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 
 // Home, Lessons and a lesson's page for a student or parent, on the API's
 // example answers (docs/api/examples/student_*.json).
@@ -155,7 +158,10 @@ void main() {
           lessThan(_top(t, find.text(names[i]))),
         );
       }
-      expect(find.text('Move to Mon 14 Dec, 5:00 pm?'), findsOneWidget);
+      expect(
+        find.text(SgFormat.wholeDates('Move to Mon 14 Dec, 5:00 pm?')),
+        findsOneWidget,
+      );
       expect(find.text('Accept this lesson?'), findsOneWidget);
       expect(_blockOf(t, _cardOn('Sat 19 Dec')), _colors.amberSoft);
       // The section's name already says who it waits for.
@@ -239,9 +245,13 @@ void main() {
       t,
     ) async {
       var up = false;
+      var down = false;
       final app = _app(
-        reply: (o) =>
-            o.path == _homePath && !up ? errorReply(503, 'server_error') : null,
+        reply: (o) => switch (o.path) {
+          _homePath when down => offline(o),
+          _homePath when !up => errorReply(503, 'server_error'),
+          _ => null,
+        },
       );
       await app.pump(t);
       expect(find.text('Hi Mei'), findsOneWidget);
@@ -256,6 +266,20 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('GET', _homePath), hasLength(3));
       expect(find.text('Daniel Reyes'), findsOneWidget);
+      // What stays looks current, so the failure is said.
+      expect(
+        find.text("Couldn't refresh this page. Try again in a minute."),
+        findsOneWidget,
+      );
+      down = true;
+      await t.fling(find.text('Next lesson'), const Offset(0, 500), 1500);
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          "Couldn't refresh this page. Check your connection and try again.",
+        ),
+        findsOneWidget,
+      );
     });
 
     testPhone('keeps the clock readable once the dark band has scrolled away', (
@@ -336,7 +360,10 @@ void main() {
       expect(_blockOf(t, _cardOn('Sat 2 Jan')), _colors.emerald50);
       expect(find.text('Waiting for Daniel'), findsOneWidget);
       expect(find.text('No lesson'), findsOneWidget);
-      expect(find.text('Pick another time by Sat 23 Jan.'), findsOneWidget);
+      expect(
+        find.text(SgFormat.wholeDates('Pick another time by Sat 23 Jan.')),
+        findsOneWidget,
+      );
     });
 
     testPhone('has no extra names when nothing needs an answer', (t) async {
@@ -663,6 +690,26 @@ void main() {
       expect(find.byType(FilledButton), findsOneWidget);
     });
 
+    testPhone("gone when it is pulled down says so, not to try again", (
+      t,
+    ) async {
+      var gone = false;
+      final app = _app(
+        reply: (o) => o.path != '$_lessonsPath/left'
+            ? null
+            : gone
+            ? errorReply(404, 'not_found')
+            : jsonReply(200, _example('lesson')),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('left'));
+      gone = true;
+      await t.fling(find.text('Place'), const Offset(0, 500), 1500);
+      await t.pumpAndSettle();
+      expect(find.text('test message for not_found'), findsOneWidget);
+      expect(find.textContaining('Try again in a minute'), findsNothing);
+    });
+
     testPhone('that is not theirs shows no lesson', (t) async {
       final app = _app(
         reply: (o) => o.path == '$_lessonsPath/other'
@@ -695,6 +742,67 @@ void main() {
     await _open(t, app, Routes.studentLesson('x'));
     expect(t.takeException(), isNull);
   });
+
+  // In the app's own fonts: the widest date there is, on both phone widths, up
+  // to the largest text that keeps the time beside the lesson, and past it.
+  for (final width in [320.0, 390.0]) {
+    for (final scale in [1.0, 1.2, 1.3, 2.0]) {
+      testWidgets('a card breaks no date or time on ${width.toInt()}px at '
+          '${scale}x text', (t) async {
+        await t.runAsync(loadAppFonts);
+        t.view.physicalSize = Size(width, 1600);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        t.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+        const day = 'Wed 26 May';
+        const lines = [
+          'Pick another time by $day.',
+          'Asked to move to $day, 10:00 pm.',
+          'Instead of $day.',
+        ];
+        final app = _app(
+          reply: _only(_lessonsPath, {
+            'lessons': [
+              for (final (i, line) in lines.indexed)
+                _card({
+                  'id': '$i',
+                  'day': day,
+                  'time': '10:00 pm',
+                  'line': line,
+                }),
+            ],
+          }),
+        );
+        await app.pump(t);
+        await _open(t, app, Routes.studentLessons);
+        var checked = 0;
+        for (final text in t.renderObjectList<RenderParagraph>(
+          find.descendant(
+            of: find.byType(AgendaCardView),
+            matching: find.byType(RichText),
+          ),
+        )) {
+          final words = text.text.toPlainText();
+          for (final part in RegExp(
+            r'Wed\s26\sMay|10:00\spm',
+          ).allMatches(words)) {
+            final boxes = text.getBoxesForSelection(
+              TextSelection(baseOffset: part.start, extentOffset: part.end),
+            );
+            expect(
+              {for (final box in boxes) box.top},
+              hasLength(1),
+              reason: words,
+            );
+            checked++;
+          }
+        }
+        // The day and time of each card, and the four in the sentences.
+        expect(checked, 10);
+      });
+    }
+  }
 
   test('a state the app does not know is refused, not guessed', () {
     expect(

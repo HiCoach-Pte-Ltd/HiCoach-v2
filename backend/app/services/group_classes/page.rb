@@ -305,9 +305,10 @@ module GroupClasses
     end
 
     def price_note
-      return "Each week you pay the price for the number of students in that week's class." if @series
-
-      "You pay the price for the number of students in the class when it starts."
+      note = if @series then "Each week you pay the price for the number of students in that week's class."
+      else "You pay the price for the number of students in the class when it starts."
+      end
+      [ note, Price.least_line(@group_class) ].compact.join(" ")
     end
 
     # "This class needs at least 3 students. If fewer have joined by 8 pm the night before, it is
@@ -612,13 +613,13 @@ module GroupClasses
           [ "Cancel #{whose} place in this class?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif place
           [ "Do you want to cancel just this class, or the entire series?",
-            "Just this class is #{day}. The entire series is every #{@series.weekday_name} from then on.",
+            "Just this class is #{day}. The entire series is every #{@series.weekday_name} from #{series_from(learner)}.",
             [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ]
         else
-          [ "Cancel the entire series?", "#{own ? 'You have' : "#{Copy.first_name(learner.name)} has"} already cancelled #{day}.",
+          [ "Cancel the entire series?", "#{own ? 'You have' : "#{Copy.first_name(learner.name)} has"} already cancelled #{day}.#{" The entire series starts on #{series_from(learner)}." if earlier_places(learner).any?}",
             [ [ "every_week", "Yes, cancel the entire series" ] ] ]
         end
-      MyLearner.new(id: learner.id, name: learner.name, button: "Cancel #{whose} place", question: question, note: note, cost: cost(place),
+      MyLearner.new(id: learner.id, name: learner.name, button: "Cancel #{whose} place", question: question, note: note, cost: cost(place, learner),
                     choices: choices, monthly: false)
     end
 
@@ -630,12 +631,12 @@ module GroupClasses
           [ "Cancel this class?", "You started it, so it's cancelled for everyone.", [ [ "this_class", "Yes, cancel the class" ] ] ]
         elsif place
           [ "Do you want to cancel just this class, or the entire series?",
-            "You started it, so it's cancelled for everyone. Just this class is #{day}. The entire series is every #{@series.weekday_name} from then on.",
+            "You started it, so it's cancelled for everyone. Just this class is #{day}. The entire series is every #{@series.weekday_name} from #{series_from(learner)}.",
             [ [ "this_class", "Just this class" ], [ "every_week", "The entire series" ] ] ]
         else
           [ "Cancel the entire series?", "You started it, so it's cancelled for everyone.", [ [ "every_week", "Yes, cancel the entire series" ] ] ]
         end
-      MyLearner.new(id: learner.id, name: learner.name, button: "Cancel the class", question: question, note: note, cost: cost(place),
+      MyLearner.new(id: learner.id, name: learner.name, button: "Cancel the class", question: question, note: note, cost: cost(place, learner),
                     choices: choices, monthly: false, starter: true)
     end
 
@@ -673,10 +674,30 @@ module GroupClasses
       "If you cancel the entire series, #{whose} place is kept until #{Copy.day(month.end_of_month)}, which is paid for, and you aren't charged again."
     end
 
-    def cost(place)
+    # What cancelling costs, or nil. From a later week's page only the entire series can: it takes a nearer week too.
+    def cost(place, learner)
       cents = LateCancel.cost_cents(place, now: @now) if place
-      LateCancel.cost_line(place, cents, @user) if cents
+      return LateCancel.cost_line(place, cents, @user) if cents
+
+      line = earlier_places(learner).filter_map { |it| LateCancel.cost_cents(it, now: @now)&.then { LateCancel.cost_line(it, _1, @user) } }.first
+      return line if line.nil? || place.nil?
+
+      "Cancelling just this class is free. The entire series isn't: #{line.sub(/\A./, &:downcase)}"
     end
+
+    # The learner's places in the weeks before the one on the page, soonest first. The entire series gives them up too,
+    # whichever week the page shows (Leave#places_to_give_up).
+    def earlier_places(learner)
+      return [] unless @series
+
+      (@earlier_places ||= {})[learner.id] ||=
+        GroupClassPlace.confirmed.where(id: Family.places(@user).select(:id), learner_id: learner.id)
+                       .where(group_class: @series.group_classes.where(status: "open").where("starts_at > ? AND starts_at < ?", @now, @group_class.starts_at))
+                       .includes(:payer, :group_class).sort_by { _1.group_class.starts_at }
+    end
+
+    # "then on", or the nearer week the entire series starts with.
+    def series_from(learner) = earlier_places(learner).first&.then { Copy.day(_1.group_class.starts_at) } || "then on"
 
     # "24 hours before", or "8 pm the night before": when free cancellation ends in a weekly class.
     def window_line

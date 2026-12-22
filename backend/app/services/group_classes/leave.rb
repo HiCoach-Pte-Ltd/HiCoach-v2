@@ -43,7 +43,7 @@ module GroupClasses
 
         GiveUp.call(places, now: @now, whole: (@series if @scope == "every_week" && @learner_id == @series.started_by_id))
         member&.update!(status: "cancelled", cancelled_at: @now)
-        tell_coach(places.first || member, places.filter_map(&:late_charge_cents).sum)
+        tell_coach(places.first || member, places.filter_map(&:late_charge_cents).sum, about: first_class(places))
         places
       end
     end
@@ -103,14 +103,18 @@ module GroupClasses
                      .where(id: Family.places(@user).select(:id)).includes(:learner, :payer).to_a
     end
 
+    # The class the coach is told about: for the entire series the nearest week given up, whichever week the student
+    # did it from.
+    def first_class(places) = places.map(&:group_class).min_by(&:starts_at) || @class
+
     # given: the place or the membership given up, which names the learner and who pays.
     # for_everyone: the student who started the class gave up their place, so there is no class.
     # last_day: until when someone with a paid month who cancelled the entire series keeps their place.
-    def tell_coach(given, late_cents, last_day: nil)
+    def tell_coach(given, late_cents, about: @class, last_day: nil)
       Notify.record(user: @coach.user, kind: "class_left",
-                    data: { group_class_id: @class.id, title: @class.shown_title, starts_at: @class.starts_at.in_time_zone.iso8601,
+                    data: { group_class_id: about.id, title: about.shown_title, starts_at: about.starts_at.in_time_zone.iso8601,
                             learner_name: given.learner.name, payer_name: given.payer.name, every_week: @scope == "every_week",
-                            joined: @class.joined, capacity: @class.capacity,
+                            joined: about.joined, capacity: about.capacity,
                             for_everyone: (true if given.learner_id == @class.started_by_id),
                             late_charge_cents: (late_cents if late_cents.positive?), last_day: last_day&.iso8601 })
     end

@@ -10,14 +10,14 @@ module GroupClasses
     # Label and value pairs for the student's page while the coach hasn't answered.
     def self.student_rows(request, coach_first_name)
       [ [ "Class", "Up to #{request.capacity} students. You get a link to send your friends once #{coach_first_name} accepts." ],
-        [ "Price", [ price_line(request), distance_line(request, "#{coach_first_name}'s") ].compact.join(" ") ] ]
+        [ "Price", [ price_line(request), distance_line(request, "#{coach_first_name}'s"), Price.least_line(request) ].compact.join(" ") ] ]
     end
 
     # For the coach, before they answer.
     def self.coach_lines(request)
       name = Copy.first_name(request.learner.name)
       [ "#{size(request)}. Once you accept, #{name} shares its link, and whoever opens it can join without asking you.",
-        [ price_line(request), distance_line(request, "your") ].compact.join(" "), earn_line(request) ]
+        [ price_line(request), distance_line(request, "your"), Price.least_line(request) ].compact.join(" "), earn_line(request) ]
     end
 
     # "That includes your S$20 distance charge, split among the students.", or nil when there is none.

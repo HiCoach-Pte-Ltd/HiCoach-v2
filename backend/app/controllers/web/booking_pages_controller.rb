@@ -60,7 +60,7 @@ module Web
     # GET /:slug/reviews?page=2 (spec, "Find a coach, 14 Dec 2026"): every review of the coach that shows,
     # 20 a page. A page past the last goes back to the first.
     def reviews
-      @page = ::Student::ReviewsPage.new(@coach, page: params[:page], now: Time.current)
+      @page = ::Student::ReviewsPage.new(@coach, current_user, page: params[:page], now: Time.current)
       redirect_to(@page.path) if @page.past_the_end?
     end
 

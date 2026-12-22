@@ -55,6 +55,13 @@ module Api
           render json: { group_class: ::GroupClasses::Details.call(group_class) }
         end
 
+        # PATCH /api/v1/coach/group_classes/:id/words {scope, title, description}: what the class is called and what it
+        # covers, for "this_class" (the default) or "all_later" of a weekly class. Answers the class as it is now.
+        def words
+          edited = ::GroupClasses::EditWords.new(group_class, params, now: Time.current).call
+          render json: { group_class: ::GroupClasses::Details.call(edited) }
+        end
+
         # GET /api/v1/coach/group_classes/:id/hiding: the coach's students, and which of them the class is
         # hidden from.
         def hiding

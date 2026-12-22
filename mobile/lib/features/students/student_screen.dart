@@ -125,6 +125,13 @@ class StudentScreen extends ConsumerWidget {
   ) {
     final c = context.colors;
     final empty = HiCoachText.label.copyWith(color: c.grey);
+    // The lesson may be changed there (moved, cancelled, its charge waived),
+    // so the page is read again on the way back.
+    Future<void> open(String lessonId) async {
+      await context.push(Routes.lesson(lessonId));
+      if (context.mounted) ref.invalidate(studentPageProvider(learnerId));
+    }
+
     return [
       StudentCard(student: page.student, packagesOnOffer: page.packagesOnOffer),
       const SizedBox(height: HiCoachShape.space24),
@@ -146,17 +153,7 @@ class StudentScreen extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: HiCoachShape.space12),
-          child: HcLessonCard(
-            lesson: lesson,
-            // The lesson may be moved or cancelled there, so the page is read
-            // again on the way back.
-            onTap: () async {
-              await context.push(Routes.lesson(lesson.id));
-              if (context.mounted) {
-                ref.invalidate(studentPageProvider(learnerId));
-              }
-            },
-          ),
+          child: HcLessonCard(lesson: lesson, onTap: () => open(lesson.id)),
         ),
       ],
       const SizedBox(height: HiCoachShape.space12),
@@ -165,7 +162,7 @@ class StudentScreen extends ConsumerWidget {
       if (page.history.isEmpty)
         Text('No lessons yet', style: empty)
       else
-        _History(rows: page.history, thisYear: thisYear),
+        _History(rows: page.history, thisYear: thisYear, onOpen: open),
       if (page.nextPage != null) ...[
         const SizedBox(height: HiCoachShape.space12),
         _ShowMore(learnerId: learnerId),
@@ -286,10 +283,15 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
 /// The finished lessons in one card, a row each: when and where on the left,
 /// what happened on the right. Tapping a row opens the lesson.
 class _History extends StatelessWidget {
-  const _History({required this.rows, required this.thisYear});
+  const _History({
+    required this.rows,
+    required this.thisYear,
+    required this.onOpen,
+  });
 
   final List<HistoryRow> rows;
   final int thisYear;
+  final void Function(String lessonId) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -306,7 +308,11 @@ class _History extends StatelessWidget {
         children: [
           for (final (i, row) in rows.indexed) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
-            _HistoryRowTile(row: row, thisYear: thisYear),
+            _HistoryRowTile(
+              row: row,
+              thisYear: thisYear,
+              onTap: () => onOpen(row.id),
+            ),
           ],
         ],
       ),
@@ -315,9 +321,14 @@ class _History extends StatelessWidget {
 }
 
 class _HistoryRowTile extends StatelessWidget {
-  const _HistoryRowTile({required this.row, required this.thisYear});
+  const _HistoryRowTile({
+    required this.row,
+    required this.thisYear,
+    required this.onTap,
+  });
 
   final HistoryRow row;
+  final VoidCallback onTap;
 
   /// The year now: a lesson in another year says its year ("Mon 8 Dec 2025").
   final int thisYear;
@@ -339,7 +350,7 @@ class _HistoryRowTile extends StatelessWidget {
     final end = SgFormat.toSingapore(row.endsAt);
     final place = row.locationName;
     return HcPressable(
-      onTap: () => context.push(Routes.lesson(row.id)),
+      onTap: onTap,
       builder: (context, pressed) => Container(
         color: pressed ? c.emerald50 : null,
         padding: const EdgeInsets.symmetric(
