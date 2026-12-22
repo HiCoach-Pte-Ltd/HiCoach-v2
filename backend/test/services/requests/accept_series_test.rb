@@ -155,8 +155,11 @@ module Requests
         end
         count = 0
         counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
-        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
-          AcceptSeries.new(coach, sarah_koh, now: now).send(:held_weeks!)
+        # Without the query cache: which reads it answers depends on the order the rows happen to come in.
+        ActiveRecord::Base.uncached do
+          ActiveSupport::Notifications.subscribed(counter, "sql.active_record") do
+            AcceptSeries.new(coach, sarah_koh, now: now).send(:held_weeks!)
+          end
         end
         count
       end

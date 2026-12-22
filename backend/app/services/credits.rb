@@ -24,7 +24,11 @@ module Credits
   end
 
   def self.balance(payer_id:, coach_profile_id:, sport_id:, now:)
-    batches = open_batches(payer_id: payer_id, coach_profile_id: coach_profile_id, sport_id: sport_id, now: now)
+    balance_of(open_batches(payer_id: payer_id, coach_profile_id: coach_profile_id, sport_id: sport_id, now: now))
+  end
+
+  # The balance of batches already read, as open_batches gives them.
+  def self.balance_of(batches)
     first_day = batches.first&.expires_on
     Balance.new(minutes: batches.sum(&:left_minutes), expires_on: first_day,
                 expiring_minutes: batches.select { _1.expires_on == first_day }.sum(&:left_minutes))

@@ -2814,7 +2814,7 @@ Details (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
 On hicoach.app (built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 
-- The page is one page, as before: "Length" as four buttons, then the days, then the day's starts, then the form. Changing the length opens the page again at that length, which clears the starts picked.
+- The page is one page, as before: "Length" as four buttons, then the days, then the day's starts, then the form. Changing the length changes the price and the times on the page and clears the starts picked; until 22 Dec 2026 it opened the page again.
 - The days are the next 4 weeks. Since 12 Dec 2026 (the student pages' look, piece 4) the days with a free start are listed one under another, each with its name over its starts, as on the move page: the first three show and the rest open in place under "Show 19 more days". A day with no free start isn't listed. This replaces the row of seven days to tap. Changed 23 Dec 2026, see the end of this section.
 - The starts are under "Morning" (before 12 pm), "Afternoon" (12 to 5 pm) and "Evening" (from 5 pm), the parts "Lost to weather, by time of day" uses. The drawing has only Morning and Evening because Daniel's sample hours have no afternoon.
 - The starts picked are listed in a "Picked" box just above the money line ("Wed 16 Dec, 7:30 to 8:30 pm"); until 12 Dec 2026 they were under the starts.
@@ -2829,7 +2829,7 @@ Pick a day, then a time, and ask without scrolling (Decided, Joshua, 23 Dec 2026
 Details of the two (Recommended: Claude's choice, 23 Dec 2026):
 
 - The page opens on the first day with a free time. On a phone the days are one row to swipe; on a wider screen, rows of seven. Times picked on several days are all kept and all listed.
-- Changing the length shows as picked at once, while the page opens again, and it stays on the same day when that day still has a free time.
+- Changing the length changes the page at once, without loading it again, and it stays on the same day when that day still has a free time. Who the lesson is for, the promo code and everything typed stay, the address says the length, and the back button goes to the length before. The times are asked for again behind the change, so one that has gone since goes from the page too. Looking at another length no longer counts as another profile view. Without JavaScript the page opens again at that length. Recommended: Claude's choice, 22 Dec 2026.
 - The part that stays says who the lesson is for ("Picked for Chloe"), because "Who is it for?" is further down and may not have been seen. On a very short screen, such as a phone turned sideways, it sits at the end of the form instead.
 - A custom time has the same part at the foot. (Recommended: Claude's choice, 23 Dec 2026, as are the next five.)
 - "Book now" turns off at the first press and says "Sending your booking", as "Your card" does.
