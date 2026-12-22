@@ -53,7 +53,7 @@ module Web
     # Only the coach's own pages: they are the ones that show the line.
     def back_path
       back = safe_return_path(params[:return_to]).to_s
-      back.match?(%r{\A/#{@coach.slug}(/reviews)?(\?|\z)}) ? back : "/#{@coach.slug}"
+      [ "/#{@coach.slug}", "/#{@coach.slug}/reviews" ].include?(back.split("?").first) ? back : "/#{@coach.slug}"
     end
 
     def form_path = "/#{@coach.slug}/report?#{{ review: params[:review].presence, return_to: back_path }.compact.to_query}"
