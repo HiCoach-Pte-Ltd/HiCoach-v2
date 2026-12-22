@@ -318,10 +318,11 @@ module Disagreements
         assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card", choices["charged"]
         decide("charged", at: "2026-12-16 10:00")
         assert_nil lesson.reload.cancellation
+        assert_includes line("coach"), "You're paid once Sarah's payment goes through."
         CardChargesJob.perform_now
         assert_equal [ "completed", [ 8000 ], before + 7612 ], [ lesson.reload.status, fake.captured.map(&:last), wallet_cents ]
         assert_equal "HiCoach looked into it and decided the lesson went ahead, so it is charged in full.", line("student")
-        assert_includes line("coach"), "You're paid once Sarah's payment goes through."
+        assert_equal line("student"), line("coach"), "paid: Daniel waits for nothing"
       end
     end
 
@@ -332,6 +333,7 @@ module Disagreements
         decide("charged", at: "2026-12-16 10:00")
         CardChargesJob.perform_now
         assert_equal [ "completed", 8000 ], [ lesson.reload.status, lesson.unpaid_charge.amount_cents ]
+        assert_includes line("coach"), "You're paid once Sarah's payment goes through."
       end
     end
 
