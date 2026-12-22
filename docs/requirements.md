@@ -2147,7 +2147,7 @@ What it means:
 
 Saving a card, the first piece built (Recommended details, 8 Dec 2026):
 
-- A student or parent adds their card on "Your card", `hicoach.app/account/card`. A lesson link page sends them there before they can confirm, when part of the lesson is paid by card, and brings them back afterwards.
+- A student or parent adds their card on "Your card", `hicoach.app/account/card`. A lesson link page sends them there before they can confirm, when part of the lesson is paid by card, and brings them back afterwards. The way back at the top names where it goes: "Back to the class" from a group class, "Back to the package" from a package link, "Home", or "Back to your booking" (Recommended: Claude's choice, 23 Dec 2026).
 - The card number is typed into Airwallex's own form on that page and goes straight to Airwallex. HiCoach's servers never receive it. HiCoach keeps the card's brand, last 4 digits and expiry, to show "Visa ending 4242", and Airwallex's permission to charge the card later.
 - Adding a card takes nothing from it: Airwallex checks the card with a zero-amount check, and the bank's 3-D Secure step runs then if the bank asks for it.
 - One card per login. Adding another replaces it, and HiCoach's permission to charge the old card is ended with Airwallex. A card can be replaced but not removed, so a booked lesson always has a card behind it.
@@ -2346,8 +2346,12 @@ Details of cancelling (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 - Before anything is cancelled, a page says what it costs, in the wording of the plan review: "Cancel Sat 19 Dec, 10:00 am? Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit." For "this and all future lessons" each lesson is listed with its own line, because one already inside the cancellation window is still charged (see "Series cancellations and holidays").
   - The page and the app send back what they said it costs. When that has changed since, because the free time ran out while the page was open, nothing is cancelled: the page opens again with the new cost, the note kept, and "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again." (Recommended: Claude's choice, 22 Dec 2026.)
 - The coach is told, with the note. A student who ends a series is told too, as "Recurring lessons" says.
+  - A free cancellation of a lesson paid with credit says what happens to the credit (Recommended: Claude's choice, 23 Dec 2026), in the app and when a family's holiday cancels lessons too: "Nothing is charged. Your 1 h of credit comes back, and still expires on 31 Dec." For a lesson paid partly with credit it is the credit's part. Credit of two packages: "Your 1 h of credit comes back, and 15 min of it still expires on 31 Dec."
+    - Credit that has passed its last day can't be booked with again, so the page says that before the lesson is cancelled: "Nothing is charged, but your 1 h of credit for the lesson doesn't come back: it expired on 14 Dec." A page left open past that last day asks again, as when the free time runs out.
+    - The other parent of the child, whose credit it isn't, reads "Lisa's 1 h of credit comes back." without its last day.
+    - Credit of a package whose payment the bank took back isn't mentioned, because it is taken as it comes free.
 - A cancelled lesson's page says who cancelled it and whether it was charged.
-  - Also when no person cancelled that one lesson (Recommended: Claude's choice, 23 Dec 2026): "This lesson was cancelled for Daniel's holiday, Fri 18 – Sun 20 Dec. Nothing is charged.", "Daniel skipped this week. Nothing is charged.", "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.", "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times. Nothing is charged.", "Someone else was confirmed for this time first. Nothing is charged." and, for a lesson link, "Nobody accepted this lesson before it ended. Nothing is charged."
+  - Also when no person cancelled that one lesson (Recommended: Claude's choice, 23 Dec 2026): "This lesson was cancelled for Daniel's holiday, Fri 18 – Sun 20 Dec. Nothing is charged.", "Daniel skipped this week. Nothing is charged.", "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.", "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times. Nothing is charged.", "Someone else was confirmed for this time first. Nothing is charged." and, for a lesson link, "Nobody accepted this lesson before it ended. Nothing is charged." A request turned down because the time went to someone else says that sentence too, not "Daniel couldn't take this time."
 - A request the student sent that the coach hasn't answered (a booking) is taken back with piece 3b: see "Holding the card at booking, and taking a booking back".
 
 Details of answering the coach's request (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
@@ -2366,7 +2370,7 @@ Details of asking to move one lesson (Confirmed by Joshua, 11 Dec 2026; were Cla
 
 Details of asking to move a weekly lesson (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
-- "Move lesson" on a lesson of a weekly series first asks "What do you want to move?": "This lesson only", "Until a date" or "This and all later lessons", each with a line saying what it means. "Until a date" then asks for the last lesson to move, from the series' next 26 weeks.
+- "Move lesson" on a lesson of a weekly series first asks "What do you want to move?": "This lesson only", "Until a date" or "This and all future lessons", each with a line saying what it means. "Until a date" then asks for the last lesson to move, from the series' next 26 weeks.
 - A change to the weekly lesson offers one new time (as for the coach), picked from the coach's free times within 6 days of that week's usual day, because a change moves every week by the same amount and by less than a week.
 - A later week in which the coach isn't free at the new time doesn't stop the change. The student sees it under the time before sending ("No lesson on Sun 3 Jan: Daniel isn't free then."), and that week has no lesson if the coach accepts. Unlike the coach, the student can't pick another time for such a week; they can ask to move that one lesson afterwards.
 - The coach answers it on the Requests tab, where a student's series change was already shown.
@@ -2769,7 +2773,7 @@ How it was built where the points above are silent (Recommended: Claude's choice
 - The price of one lesson of the length shows under "Length" ("1 h 30 min, S$120"; one line for each sport when the coach teaches several). No total is shown for several lessons.
 - A request sent with no length is for 1 h, as the page opens on 1 h. The same start sent twice is one lesson.
 - A group class asked for on the booking page takes the length picked too.
-- Moving a weekly lesson ("Until a date" and "This and all later lessons") also gets half-hour starts. The coach's own pickers stay on the hour.
+- Moving a weekly lesson ("Until a date" and "This and all future lessons") also gets half-hour starts. The coach's own pickers stay on the hour.
 
 ### A custom time, 11 Dec 2026
 

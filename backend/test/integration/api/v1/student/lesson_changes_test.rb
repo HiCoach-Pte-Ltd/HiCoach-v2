@@ -114,7 +114,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
 
     sheet = ask(dec_19, "cancel", params: { scope: "this_lesson" })
     assert_matches_example "student_cancel.json", sheet
-    assert_equal [ "Cancel Sat 19 Dec, 11:00 am?", [ "Nothing is charged.", "Free to cancel until Fri 18 Dec, 11:00 am." ],
+    assert_equal [ "Cancel Sat 19 Dec, 11:00 am?", [ "Nothing is charged. Your 1 h of credit comes back.", "Free to cancel until Fri 18 Dec, 11:00 am." ],
                    "Tell Daniel why (optional)", "Cancel lesson", "Keep the lesson" ],
                  sheet.values_at("question", "intro_lines", "note_label", "button", "keep_label")
 
@@ -124,7 +124,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
 
     all = ask(dec_19, "cancel", params: { scope: "all_later" })
     assert_equal "Cancel every lesson from Sat 19 Dec?", all["question"]
-    assert_equal [ "Sat 19 Dec, 11:00 am", "Nothing is charged.", false ], all["lines"].first.values_at("when", "cost", "charged")
+    assert_equal [ "Sat 19 Dec, 11:00 am", "Nothing is charged. Your 1 h of credit comes back.", false ], all["lines"].first.values_at("when", "cost", "charged")
   end
 
   test "a cancel that costs something else than the sheet said is refused, and the sheet read again says the new cost" do

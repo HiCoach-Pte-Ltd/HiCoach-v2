@@ -7,6 +7,19 @@ module Student
     TITLE = "Your card".freeze
     # After a card was added and nothing was owed.
     SAVED = "Your card is saved.".freeze
+
+    # The way back at the top, by the page that sent the person here (return_to): a class's or a package's link, the
+    # Home, or a booking (a coach's booking page, a lesson link, a week to pick another time for).
+    def self.back_label(return_to)
+      case return_to
+      when nil then "Account"
+      when %r{\A/g/} then "Back to the class"
+      when %r{\A/p/} then "Back to the package"
+      when "/home" then "Home"
+      else "Back to your booking"
+      end
+    end
+
     # The link beside an owed line whose payment the bank wants to approve with the person.
     APPROVE = "Approve it with your bank".freeze
     # The add button while Airwallex's card form opens.
@@ -27,7 +40,6 @@ module Student
 
     # Whether the page that sent the person here is a package's, hicoach.app/p/CODE.
     def self.package?(path) = path.to_s.start_with?("/p/")
-    def self.back_label(path) = package?(path) ? "Back to the package" : "Back to your booking"
 
     # What Pay now, or a new card, did about what was owed. approve: the lesson or class place whose payment the
     # bank wants to approve with the person, on its own page; notice: paid_line; refusal: the code of the sentence
