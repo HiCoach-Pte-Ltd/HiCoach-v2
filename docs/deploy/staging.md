@@ -653,15 +653,25 @@ certificate in Apple's developer account) and isn't part of this.
 1. **Joshua: get the file (done 22 Dec 2026).** In the Airwallex sandbox (`https://www.sandbox.airwallex.com`),
    open **Payments → Settings → Payment methods → Apple Pay** and press **Add domain**. Press **Download** and
    send the file to Claude. Stop there: adding the domain fails until step 2 is done.
-2. **Claude: put it up.** Save it unchanged as `backend/config/apple_pay_domain_file` and merge. After the
+2. **Claude: put it up (done 22 Dec 2026).** Save it unchanged as `backend/config/apple_pay_domain_file` and merge. After the
    Staging run, `/.well-known/apple-developer-merchantid-domain-association` on the test backend answers with it.
-3. **Joshua: register the address.** Press **Add domain** again, type
+3. **Joshua: register the address (done 22 Dec 2026).** Press **Add domain** again, type
    `hicoach-backend-staging-139369729295.asia-southeast1.run.app` (the page puts in the `https://`) and press
    **Add**. It then shows under **Web domains**.
-4. **Claude: switch it on.** Set `AIRWALLEX_APPLE_PAY` to `"1"` in `.github/workflows/staging.yml` and merge.
-5. **Joshua: try it.** On an iPhone, in Safari, open the test site's **Your card** page and press **Add a
-   card**. Apple Pay shows above the card boxes. Then book a lesson less than 6 days away and check in Airwallex
-   (**Payments → Payment activity**) that the lesson's payment is held and not taken.
+4. **Claude: switch it on (done 22 Dec 2026).** Set `AIRWALLEX_APPLE_PAY` to `"1"` in `.github/workflows/staging.yml` and merge.
+5. **Joshua: try it, on an iPhone with a Singapore card in its Wallet.** Airwallex tests Apple Pay with a real card
+   and HiCoach's test keys; it doesn't support Apple's own test cards
+   ([Airwallex's page](https://www.airwallex.com/docs/payments/test-and-go-live/test-card-numbers)). The test keys
+   can't move real money. This is the one exception to step 7's "Never type a real card on the test site": the card
+   is picked in Apple Pay and never typed.
+   1. In Safari, open `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/card` and sign
+      in as lisa.moh@example.sg.
+   2. Press **Add a card** (**Use a different card** if Lisa has one). Press the Apple Pay button above the card
+      boxes and approve it. The page then shows "Apple Pay (Visa ending ...)", or the card's own brand.
+   3. Open `/daniel-reyes` on the same address. Choose **30 min** and a time less than 6 days away, and send the
+      request. S$40 is held at once.
+   4. In the Airwallex sandbox, open **Payments → Payment activity** and the newest payment, for S$40. It must be
+      waiting to be captured (held), not paid.
 
 The live site needs steps 1 to 4 again for `hicoach.app`, in the real Airwallex account, whose file may be a
 different one. Airwallex's page also says the address must be in the business information it holds for HiCoach.
