@@ -115,7 +115,7 @@ module Api
         # Another coach's class, or an id that is no class, is not found.
         def find_group_class
           @group_class = coach_profile.group_classes.find_by(id: params[:id])
-          render_error(:not_found, "not_found", Copy.refusal("not_found")) unless group_class
+          render_error(:not_found, "not_found", Copy.refusal("group_class_not_found")) unless group_class
         end
       end
     end

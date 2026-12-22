@@ -47,7 +47,7 @@ module Api
 
         def find_link
           @link = LessonLink.find_by_code(params[:code].to_s)
-          not_found unless @link
+          not_found("link_not_found") unless @link
         end
 
         def page = @page ||= ::LessonLinks::Page.new(@link.reload, current_user, now: Time.current)

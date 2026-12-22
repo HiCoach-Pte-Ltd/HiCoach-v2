@@ -633,8 +633,12 @@ void main() {
       );
       await app.pump(t);
       await _open(t, app, Routes.studentLesson('other'));
-      expect(find.text("Couldn't load this lesson."), findsOneWidget);
+      expect(find.text('test message for not_found'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
       expect(find.byTooltip('Back'), findsOneWidget);
+      await t.tap(find.text('Go to your lessons'));
+      await t.pumpAndSettle();
+      expect(find.text('History'), findsOneWidget);
     });
   });
 

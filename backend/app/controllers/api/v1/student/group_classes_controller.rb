@@ -98,8 +98,6 @@ module Api
           not_found("class_gone") if ::GroupClasses::Hiding.hidden_from?(@group_class, current_user, now: now)
         end
 
-        def not_found(sentence) = render_error(:not_found, "not_found", Copy.refusal(sentence))
-
         # The class hicoach.app's page for this id joins (Web::GroupClassesController#find_class): a weekly class's next
         # class, or another week of it the family has a place in, whose page is its ?week= one.
         def class_to_join = @class_to_join ||= week? || !series ? @group_class : series.class_to_show(Time.current)

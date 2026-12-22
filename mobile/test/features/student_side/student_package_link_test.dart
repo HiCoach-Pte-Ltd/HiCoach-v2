@@ -5,8 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/student_side/card_form.dart';
-import 'package:hi_coach/features/student_side/student_package_link_screen.dart'
-    show packageLinkNotFound;
 import 'package:hi_coach/features/student_side/student_page.dart'
     show openOnTheWebsite;
 import 'package:material_ui/material_ui.dart';
@@ -476,7 +474,7 @@ void main() {
         ),
       );
       await _tap(t, _pay);
-      expect(find.text(packageLinkNotFound), findsOneWidget);
+      expect(find.text('test message for not_found'), findsOneWidget);
       expect(find.text('Renew automatically'), findsNothing);
     });
 
@@ -863,8 +861,9 @@ void main() {
       t,
       _app(reply: (o) => o.path == _path ? errorReply(404, 'not_found') : null),
     );
-    expect(find.text(packageLinkNotFound), findsOneWidget);
+    expect(find.text('test message for not_found'), findsOneWidget);
     expect(find.text('Try again'), findsNothing);
+    expect(find.text('Go to your lessons'), findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
   });
 

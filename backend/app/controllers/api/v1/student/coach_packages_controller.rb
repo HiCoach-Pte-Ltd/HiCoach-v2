@@ -25,7 +25,7 @@ module Api
 
         def find_coach
           @coach = CoachProfile.find_by(slug: params[:coach_slug]) || CoachProfileOldSlug.find_by(slug: params[:coach_slug])&.coach_profile
-          not_found if @coach.nil? || @coach.user_id == current_user.id || !::Identity::Access.bookable?(@coach)
+          not_found("coach_not_found") if @coach.nil? || @coach.user_id == current_user.id || !::Identity::Access.bookable?(@coach)
         end
 
         def offered = @offered ||= ::PackageLinks::Offered.new(@coach, current_user, now: Time.current)

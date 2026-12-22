@@ -14,7 +14,7 @@ module Api
           ::Favourites::Add.call(user: current_user, coach: @coach)
           render json: state(true)
         rescue ::Favourites::Add::Gone
-          not_found
+          not_found("coach_not_found")
         end
 
         # DELETE /api/v1/student/coaches/:slug/favourite: takes the coach out (Favourites::Remove). Works for any
@@ -31,7 +31,7 @@ module Api
 
         def find_coach
           @coach = CoachProfile.includes(:user).find_by(slug: params[:coach_slug].to_s)
-          not_found unless @coach
+          not_found("coach_not_found") unless @coach
         end
       end
     end

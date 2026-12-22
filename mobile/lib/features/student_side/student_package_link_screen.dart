@@ -21,10 +21,6 @@ import 'student_lesson_screen.dart' show StudentFact, StudentPageBand;
 import 'student_page.dart';
 import 'student_providers.dart';
 
-/// The app's words for a link this login can't open (`404`): the API's
-/// sentence is about a lesson.
-const packageLinkNotFound = "This package link isn't found.";
-
 /// A package the coach sent (spec, "Buying a package"; hicoach.app/p/CODE),
 /// in every state the API gives, in its words and order: the coach, the
 /// package's rows and what the credit is for, then buying it with the saved
@@ -272,23 +268,11 @@ class _StudentPackageLinkScreenState
       ),
       children: page == null
           ? [
-              if (gone && !state.isLoading)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: HiCoachShape.space40,
-                  ),
-                  child: Text(
-                    packageLinkNotFound,
-                    textAlign: TextAlign.center,
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                  ),
-                )
-              else
-                StudentNotLoaded(
-                  state: state,
-                  failed: "Couldn't load this package.",
-                  onRetry: () => ref.invalidate(_provider),
-                ),
+              StudentNotLoaded(
+                state: state,
+                failed: "Couldn't load this package.",
+                onRetry: () => ref.invalidate(_provider),
+              ),
             ]
           : [
               // One about the promo code is under its box, while there is one.

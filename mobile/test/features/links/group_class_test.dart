@@ -993,7 +993,7 @@ void main() {
         t,
         classApp(
           reply: (o) => fail && o.path == '$classesPath/$classId'
-              ? errorReply(404, 'not_found')
+              ? errorReply(500, 'server_error')
               : null,
         ),
         Routes.groupClass(classId),
@@ -1002,6 +1002,25 @@ void main() {
       fail = false;
       await tapText(t, 'Try again');
       expect(find.text("Beginners' clinic"), findsOneWidget);
+    });
+
+    testPhone("a class that isn't the coach's leads to the schedule", (
+      t,
+    ) async {
+      await open(
+        t,
+        classApp(
+          reply: (o) => o.path == '$classesPath/$classId'
+              ? errorReply(404, 'not_found')
+              : null,
+        ),
+        Routes.groupClass(classId),
+      );
+      expect(find.text('test message for not_found'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      await tapText(t, 'Go to your schedule');
+      expect(find.text('test message for not_found'), findsNothing);
+      expect(find.text('Schedule'), findsWidgets);
     });
 
     testPhone('asks what the others pay when a student cancels late', (
