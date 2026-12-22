@@ -7,6 +7,7 @@ class PaymentCard < ApplicationRecord
   BRANDS = { "visa" => "Visa", "mastercard" => "Mastercard", "american express" => "American Express",
              "amex" => "American Express", "union pay" => "UnionPay", "unionpay" => "UnionPay", "jcb" => "JCB",
              "diners" => "Diners Club", "discover" => "Discover" }.freeze
+  WALLETS = { "apple_pay" => "Apple Pay", "google_pay" => "Google Pay" }.freeze
 
   belongs_to :user
 
@@ -23,9 +24,10 @@ class PaymentCard < ApplicationRecord
 
   # "Visa ending 4242"; "Card ending 4242" for a brand HiCoach doesn't know. Through Apple Pay, "Apple Pay (Visa
   # ending 4242)": Apple gives the phone its own number for the card, so the digits can differ from the ones printed.
+  # Google Pay's reads the same way, for the same reason.
   def label
     card = "#{BRANDS.fetch(brand.to_s.downcase, 'Card')} ending #{last4}"
-    wallet == "apple_pay" ? "Apple Pay (#{card})" : card
+    WALLETS[wallet] ? "#{WALLETS[wallet]} (#{card})" : card
   end
 
   # "12/30"

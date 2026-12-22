@@ -104,6 +104,19 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal "SG", @gateway.intent("int_1").issuer_country
   end
 
+  test "a card behind Google Pay is read as a card is, its country too" do
+    card = { brand: "visa", last4: "4242", expiry_month: "12", expiry_year: "2030", issuer_country_code: "MY" }
+    google_pay = { id: "mtd_1", type: "googlepay", googlepay: { payment_data_type: "encrypted_payment_token", tokenized_card: card } }
+    @replies.push(signed_in,
+                  reply(200, id: "cst_1", status: "VERIFIED", customer_id: "cus_1", next_triggered_by: "merchant", payment_method: google_pay),
+                  reply(200, id: "int_1", status: "REQUIRES_CAPTURE", customer_id: "cus_1", amount: 80,
+                             latest_payment_attempt: { payment_method: google_pay }))
+    consent = @gateway.consent("cst_1")
+    assert_equal [ "google_pay", "visa", "4242", 12, 2030, "MY" ],
+                 [ consent.wallet, consent.brand, consent.last4, consent.expiry_month, consent.expiry_year, consent.issuer_country ]
+    assert_equal "MY", @gateway.intent("int_1").issuer_country
+  end
+
   test "ending a card's permission" do
     @replies.push(signed_in, reply(200, id: "cst_1", status: "DISABLED"))
     assert_nil @gateway.disable_consent("cst_1")
