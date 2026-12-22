@@ -1,0 +1,18 @@
+<%# One start (Student::BookingPage::Start), on its day or among the suggested ones; a suggested start is on its
+    day too, and _starts_script keeps the two ticked alike. Locals: start, pick, kept, as _day has them. %>
+<% if !start.free %>
+  <button type="button" class="web-time web-time-taken" data-taken="<%= start.taken_line %>"
+          aria-label="<%= start.label %>, not free"><s><%= start.label %></s></button>
+<% elsif pick %>
+  <label class="web-time<%= " web-time-busy" if start.busy %>">
+    <input type="checkbox" name="times[]" value="<%= start.value %>" data-from="<%= start.from %>" data-to="<%= start.to %>"
+           data-span="<%= start.span %>"<%= " checked" if kept.include?(start.value) %>>
+    <%= icon(:check) %>
+    <span class="web-time-words">
+      <span><%= start.label %></span>
+      <% if start.busy %><span class="web-time-note"><%= Student::BookingPage::BUSY_WORDS %></span><% end %>
+    </span>
+  </label>
+<% else %>
+  <span class="web-time web-time-shown"><%= start.label %></span>
+<% end %>

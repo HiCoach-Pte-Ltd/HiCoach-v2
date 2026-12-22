@@ -53,9 +53,19 @@ enum _Step { times, custom, details }
 /// the money line the API works out as the request changes. Every word and
 /// amount is the API's.
 class StudentBookingScreen extends ConsumerStatefulWidget {
-  const StudentBookingScreen({super.key, required this.slug});
+  const StudentBookingScreen({
+    super.key,
+    required this.slug,
+    this.minutes,
+    this.wanted,
+  });
 
   final String slug;
+
+  /// The length and the start of a request that came to nothing, which the
+  /// suggested starts are near.
+  final int? minutes;
+  final String? wanted;
 
   @override
   ConsumerState<StudentBookingScreen> createState() => _BookingState();
@@ -63,7 +73,10 @@ class StudentBookingScreen extends ConsumerStatefulWidget {
 
 class _BookingState extends ConsumerState<StudentBookingScreen> {
   /// The length asked for; null opens on the API's 1 h.
-  int? _minutes;
+  late int? _minutes = widget.minutes;
+
+  /// The starts the person couldn't have, joined with commas.
+  late String? _wanted = widget.wanted;
   _Step _step = _Step.times;
 
   /// The day shown, an index into the screen's days.
@@ -105,8 +118,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
 
   late final AppLifecycleListener _resumed;
 
-  ({String slug, int? minutes}) get _key =>
-      (slug: widget.slug, minutes: _minutes);
+  ({String slug, int? minutes, String? wanted}) get _key =>
+      (slug: widget.slug, minutes: _minutes, wanted: _wanted);
 
   @override
   void initState() {
@@ -478,8 +491,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
               : BookingAt.send,
         );
         if (code == 'slot_not_offered') {
-          // A start went meanwhile: the times are read again.
+          // A start went meanwhile: the times are read again, with others
+          // near it.
           _step = _Step.times;
+          _wanted = [for (final p in _picked) p.startsAt].join(',');
           _picked = const [];
           ref.invalidate(bookingScreenProvider(_key));
         }
@@ -779,6 +794,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
           ),
         ],
       ),
+      if (screen.suggested case (:final name, :final starts)?)
+        _group(screen, name, starts, dated: true),
       if (screen.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
       // Seven days to a row, starting today, as on hicoach.app. A short last
@@ -846,7 +863,14 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     );
   }
 
-  List<Widget> _starts(BookingScreen screen, BookingDay day) {
+  /// Starts under their heading: a part of the day, or the suggested ones
+  /// ([dated]: each says its day, so it needs more room).
+  Widget _group(
+    BookingScreen screen,
+    String name,
+    List<BookingStart> starts, {
+    bool dated = false,
+  }) {
     final c = context.colors;
     final full = _picked.length >= screen.maxTimes;
     SlotChipState stateOf(BookingStart s) {
@@ -858,66 +882,70 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       return SlotChipState.free;
     }
 
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space8,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            name,
+            style: HiCoachText.labelStrong.copyWith(color: c.grey),
+          ),
+        ),
+        LayoutBuilder(
+          builder: (context, box) {
+            const gap = HiCoachShape.space8;
+            // Room for "Chosen" or "Busy for you" under a time: three
+            // to a row on a phone, as on the move screen (the drawing
+            // has four), fewer with larger text.
+            final least = MediaQuery.textScalerOf(context)
+                .scale(dated ? 152 : 96);
+            final columns = ((box.maxWidth + gap) / (least + gap))
+                .floor()
+                .clamp(1, 4);
+            final width = (box.maxWidth - gap * (columns - 1)) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final s in starts)
+                  SizedBox(
+                    width: width,
+                    child: HcSlotChip(
+                      time: s.label,
+                      state: stateOf(s),
+                      freeNote: s.busy ? screen.busyLabel : null,
+                      semanticLabel: switch (stateOf(s)) {
+                        SlotChipState.blocked => '${s.label}, not free',
+                        SlotChipState.chosen => '${s.span}, chosen',
+                        _ when s.busy => '${s.span}, ${screen.busyLabel}',
+                        _ => s.span,
+                      },
+                      onTap: _sending ? null : () => _tapStart(s),
+                      onTapBlocked: s.takenLine == null
+                          ? null
+                          : () => setState(() => _said = s.takenLine),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _starts(BookingScreen screen, BookingDay day) {
     return [
       for (final part in day.parts)
-        if (part.starts.isNotEmpty)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: HiCoachShape.space8,
-            children: [
-              Semantics(
-                header: true,
-                child: Text(
-                  part.name,
-                  style: HiCoachText.labelStrong.copyWith(color: c.grey),
-                ),
-              ),
-              LayoutBuilder(
-                builder: (context, box) {
-                  const gap = HiCoachShape.space8;
-                  // Room for "Chosen" or "Busy for you" under a time: three
-                  // to a row on a phone, as on the move screen (the drawing
-                  // has four), fewer with larger text.
-                  final least = MediaQuery.textScalerOf(context).scale(96);
-                  final columns = ((box.maxWidth + gap) / (least + gap))
-                      .floor()
-                      .clamp(1, 4);
-                  final width = (box.maxWidth - gap * (columns - 1)) / columns;
-                  return Wrap(
-                    spacing: gap,
-                    runSpacing: gap,
-                    children: [
-                      for (final s in part.starts)
-                        SizedBox(
-                          width: width,
-                          child: HcSlotChip(
-                            time: s.label,
-                            state: stateOf(s),
-                            freeNote: s.busy ? screen.busyLabel : null,
-                            semanticLabel: switch (stateOf(s)) {
-                              SlotChipState.blocked => '${s.label}, not free',
-                              SlotChipState.chosen => '${s.span}, chosen',
-                              _ when s.busy => '${s.span}, ${screen.busyLabel}',
-                              _ => s.span,
-                            },
-                            onTap: _sending ? null : () => _tapStart(s),
-                            onTapBlocked: s.takenLine == null
-                                ? null
-                                : () => setState(() => _said = s.takenLine),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
+        if (part.starts.isNotEmpty) _group(screen, part.name, part.starts),
       if (_said case final said?)
         Semantics(
           liveRegion: true,
           child: Text(
             said,
-            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
           ),
         ),
     ];

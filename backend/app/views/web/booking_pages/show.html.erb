@@ -90,6 +90,14 @@
           </fieldset>
         <% end %>
         <% unless @custom %>
+          <% if (suggested = @page.suggested).any? %>
+            <fieldset class="web-day web-book-day" data-book-day>
+              <legend class="web-book-day-name"><%= Student::BookingPage::SUGGESTED_LABEL %></legend>
+              <div class="web-times web-times-wide">
+                <%= render partial: "web/booking_pages/start", collection: suggested, as: :start, locals: { pick: true, kept: Array(kept["times"]) } %>
+              </div>
+            </fieldset>
+          <% end %>
           <%= render "starts", page: @page, pick: true, kept: Array(kept["times"]) %>
           <%= render "custom_button", page: @page %>
         <% end %>

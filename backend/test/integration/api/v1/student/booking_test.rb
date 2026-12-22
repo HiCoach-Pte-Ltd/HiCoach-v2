@@ -42,6 +42,31 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     bearer(response.parsed_body.fetch("token"))
   end
 
+  test "wanted times bring suggested starts the screen has on their days too; the declined lesson's screen opens it" do
+    assert_nil ask["suggested"]
+    screen = ask(params: { length: 60, wanted: [ SUNDAY, WEDNESDAY ] })
+    starts = screen["days"].flat_map { _1["parts"] }.flat_map { _1["starts"] }
+    assert_equal "Suggested", screen.dig("suggested", "label")
+    assert screen.dig("suggested", "starts").any?
+    screen.dig("suggested", "starts").each do |start|
+      assert_equal start.except("label"), starts.find { _1["starts_at"] == start["starts_at"] }.except("label")
+      assert start["free"]
+      assert_match(/\A\w{3} \d+ \w{3}, /, start["label"])
+      assert_not_includes [ SUNDAY, WEDNESDAY ], start["starts_at"]
+    end
+
+    asked = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 07:00"), ends_at: t("2026-12-16 08:00"))
+    get "/api/v1/student/lessons/#{asked.id}", headers: auth(:lisa)
+    assert_nil response.parsed_body["other_times"]
+    asked.update!(status: "declined")
+    get "/api/v1/student/lessons/#{asked.id}", headers: auth(:lisa)
+    assert_equal({ "label" => "Pick another time", "address" => "/my/coaches/daniel-reyes/book?length=60&wanted=2026-12-16T07%3A00%3A00%2B08%3A00" },
+                 response.parsed_body["other_times"])
+    CoachSport.where(coach_profile: daniel).delete_all
+    get "/api/v1/student/lessons/#{asked.id}", headers: auth(:lisa)
+    assert_nil response.parsed_body["other_times"], "the coach takes no bookings"
+  end
+
   test "the booking screen: the coach, the lengths with their price, the days and starts, and the form's words" do
     key = "coaches/#{daniel.id}/video/rally.mp4"
     daniel.update!(verified_at: t("2026-12-01 10:00"), id_checked_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)

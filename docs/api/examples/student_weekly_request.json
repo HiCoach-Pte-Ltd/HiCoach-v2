@@ -22,6 +22,7 @@
     { "label": "Court", "value": "You book the court", "maps_url": null },
     { "label": "Price", "value": "S$80 a lesson", "maps_url": null }
   ],
+  "other_times": null,
   "notes": [
     { "label": "From you", "text": "Before school" }
   ],

@@ -18,6 +18,7 @@ module Student
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
           length_price_lines: page.length_price_lines,
+          suggested: page.suggested.presence&.then { |starts| { label: BookingPage::SUGGESTED_LABEL, starts: starts.map { start(_1) } } },
           days: page.days.map { day(_1) }, none_line: (page.none_line unless page.any_free?),
           busy_label: BookingPage::BUSY_WORDS, busy_line: (page.busy_line if page.my_calendar?),
           custom_label: (page.custom_label if page.custom_times?), max_times: page.max_times,
@@ -160,11 +161,13 @@ module Student
       def self.day(day)
         { date: day.id.delete_prefix("day-"), name: day.name, number: day.number, label: day.label, free: day.free,
           parts: day.parts.map do |part|
-            { name: part.name, starts: part.starts.map do |start|
-              { label: start.label, starts_at: start.value, ends_at: Time.zone.at(start.to).iso8601, free: start.free,
-                span: start.span, taken_line: start.taken_line, busy: start.busy }
-            end }
+            { name: part.name, starts: part.starts.map { start(_1) } }
           end }
+      end
+
+      def self.start(start)
+        { label: start.label, starts_at: start.value, ends_at: Time.zone.at(start.to).iso8601, free: start.free,
+          span: start.span, taken_line: start.taken_line, busy: start.busy }
       end
 
       # "Make this a weekly lesson?", naming each time and how to cancel (spec, "Student screens in the
@@ -176,7 +179,7 @@ module Student
                    "Each lesson is free to cancel until #{page.window_line}." ],
           yes_label: REPEAT_LABEL, no_label: one ? "Just this lesson" : "Just these lessons" }
       end
-      private_class_method :coach, :state, :promo, :day, :weekly
+      private_class_method :coach, :state, :promo, :day, :start, :weekly
     end
   end
 end

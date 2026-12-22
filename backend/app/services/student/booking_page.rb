@@ -24,12 +24,27 @@ module Student
     attr_reader :coach, :length
 
     # length: the minutes asked for in the address; the page opens on 1 h, and on 1 h for anything
-    # that isn't one of the lengths.
-    def initialize(coach_profile, user, now:, length: nil)
+    # that isn't one of the lengths. wanted: the times someone couldn't have (a request the coach declined or
+    # didn't answer, or a start taken meanwhile), which the suggested ones are near.
+    def initialize(coach_profile, user, now:, length: nil, wanted: [])
       @coach = coach_profile
       @user = user
       @now = now
       @length = Requests::Book::LENGTHS.find { _1.to_s == length.to_s } || Requests::Book::DEFAULT_LENGTH
+      @wanted = wanted
+    end
+
+    # The end of this page's address that suggests times near the one wanted: "length=60&wanted=2026-12-16T19%3A00..."
+    # A length that can't be picked here (a custom time's 75 minutes) is left out.
+    def self.wanted_query(starts_at, minutes)
+      { length: minutes.presence_in(Requests::Book::LENGTHS), wanted: starts_at.in_time_zone.iso8601 }.compact.to_query
+    end
+
+    OTHER_TIMES_LABEL = "Pick another time".freeze
+
+    # The end of that address from the page of a request that came to nothing, or nil while the coach takes no bookings.
+    def self.other_times_query(coach_profile, starts_at, minutes)
+      wanted_query(starts_at, minutes) if Identity::Access.bookable?(coach_profile) && Requests::Book.open?(coach_profile)
     end
 
     def coach_name = @coach.user.name
@@ -180,7 +195,8 @@ module Student
     # The four lengths, each a link to the page with that length (a new length starts afresh, so the
     # starts picked are cleared).
     def lengths
-      Requests::Book::LENGTHS.map { Length.new(label: Copy.duration(_1), path: "#{path}?length=#{_1}", current: _1 == @length) }
+      wanted = { wanted: @wanted.map(&:iso8601) } if @wanted.any?
+      Requests::Book::LENGTHS.map { Length.new(label: Copy.duration(_1), path: "#{path}?#{{ length: _1, **wanted.to_h }.to_query}", current: _1 == @length) }
     end
 
     # What one lesson of the length costs: "1 h 30 min, S$120"; with several sports, "Tennis: 1 h 30 min, S$120" for each.
@@ -215,6 +231,24 @@ module Student
 
     # The days with a start that can be picked, which the page lists, as the move page does.
     def free_days = days.select(&:free)
+
+    SUGGESTED_LABEL = "Suggested".freeze
+
+    # Free starts near the time someone couldn't have, shown before the days (spec, "Suggesting another time",
+    # 6 Dec 2026): the nearest on the same day, then the same time on other days, as many as
+    # Suggestions::OtherTimes gives for a skipped week. From the page's own starts, so each can be picked, and
+    # never the time wanted. Several wanted: near the first that is no longer free. Each says its day.
+    def suggested
+      return [] if @wanted.empty?
+
+      free = days.flat_map(&:parts).flat_map(&:starts).select(&:free).to_h { [ Time.zone.at(_1.from), _1 ] }
+      wanted = (@wanted.find { !free.key?(_1) } || @wanted.first).in_time_zone
+      same_day, other_days = free.except(*@wanted).partition { |at, _| at.to_date == wanted.to_date }
+      nearest = same_day.sort_by { |at, _| [ (at - wanted).abs, at ] }.first(Suggestions::OtherTimes::SAME_DAY)
+      same_time = other_days.select { |at, _| at.seconds_since_midnight == wanted.seconds_since_midnight }
+                            .sort_by { |at, _| [ (at.to_date - wanted.to_date).abs, at ] }.first(Suggestions::OtherTimes::SAME_TIME)
+      (nearest + same_time).map { |at, start| start.with(label: Copy.day_time(at)) }
+    end
 
     # The switch that asks for a weekly lesson, in the app's words.
     def repeat_label = App::Booking::REPEAT_LABEL

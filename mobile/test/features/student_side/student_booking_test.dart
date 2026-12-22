@@ -1108,6 +1108,58 @@ void main() {
       expect(_requests(app, 'GET', _booking), hasLength(2));
     });
 
+    testPhone("a declined lesson's button opens the times near it, and a gone "
+        'start asks for others near that one', (t) async {
+      const wanted = '2026-12-13T17:30:00+08:00';
+      const address =
+          '/my/coaches/daniel-reyes/book?length=60'
+          '&wanted=2026-12-13T17%3A30%3A00%2B08%3A00';
+      final near = {
+        ..._start('5:00 pm', '17:00', '18:00'),
+        'label': 'Sun 13 Dec, 5:00 pm',
+      };
+      final app = _app(
+        screen: _screen(
+          changes: {
+            'suggested': {
+              'label': 'Suggested',
+              'starts': [near],
+            },
+          },
+        ),
+        reply: (o) => switch ((o.method, o.path)) {
+          ('GET', '/api/v1/student/lessons/$_lessonId') => jsonReply(200, {
+            ..._example('lesson'),
+            'other_times': {'label': 'Pick another time', 'address': address},
+          }),
+          ('POST', _booking) => errorReply(422, 'slot_not_offered'),
+          _ => null,
+        },
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go('/my/lessons/$_lessonId');
+      await t.pumpAndSettle();
+      await _tap(t, find.widgetWithText(FilledButton, 'Pick another time'));
+
+      final asked = _requests(app, 'GET', _booking).single.queryParameters;
+      expect(asked['length'], '60');
+      expect(asked['wanted[]'], [wanted]);
+      expect(
+        t.getTopLeft(find.text('Suggested')).dy,
+        lessThan(t.getTopLeft(find.text('Morning')).dy),
+      );
+      // The suggested start and the same one on its day are one pick.
+      await _tapText(t, 'Sun 13 Dec, 5:00 pm');
+      expect(find.text('Chosen'), findsNWidgets(2));
+      await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+      await _ask(t);
+      expect(_lastBody(app)['times'], [near['starts_at']]);
+      expect(_requests(app, 'GET', _booking).last.queryParameters['wanted[]'], [
+        near['starts_at'],
+      ]);
+      expect(find.text('Chosen'), findsNothing);
+    });
+
     testPhone("a new child's refusal is said under the child", (t) async {
       await _book(
         t,

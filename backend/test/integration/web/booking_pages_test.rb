@@ -49,6 +49,65 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(<p class="web-book-price">1 h, S$80</p>), "a length that isn't offered opens on 1 h"
   end
 
+  # Spec, "Suggesting another time", 6 Dec 2026.
+  def suggested = css_select("fieldset.web-book-day").find { _1.at_css("legend").text == "Suggested" }&.css("input")&.map { _1["data-span"] }
+
+  test "a declined request's page opens the booking page, which suggests the nearest times that day, then the same time on other days" do
+    asked = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 17:30"), ends_at: t("2026-12-16 19:00"))
+    at_sample_time do
+      sign_in_as_lisa
+      Requests::DeclineBooking.new(coach, asked, now: Time.current).call
+      get "/home/lessons/#{asked.id}"
+      link = css_select("a.web-button").find { _1.text == "Pick another time" }["href"]
+      assert_equal "/daniel-reyes?length=90&wanted=2026-12-16T17%3A30%3A00%2B08%3A00", link
+
+      get link
+      free = css_select("fieldset[id^=day-] input").map { [ Time.zone.iso8601(_1["value"]), _1["data-span"] ] }
+      wanted = t("2026-12-16 17:30")
+      near = free.select { |at, _| at.to_date == wanted.to_date && at != wanted }.sort_by { |at, _| [ (at - wanted).abs, at ] }.first(3)
+      same = free.select { |at, _| at.to_date != wanted.to_date && at.hour == 17 && at.min == 30 }.sort_by { |at, _| [ (at.to_date - wanted.to_date).abs, at ] }.first(6)
+      assert_equal 3, near.size
+      assert_equal 6, same.size
+      assert_equal (near + same).map(&:last), suggested
+      assert_select "a.web-switch-item[href=?]", "/daniel-reyes?length=60&wanted%5B%5D=2026-12-16T17%3A30%3A00%2B08%3A00#book"
+
+      get PAGE
+      assert_nil suggested, "nothing wanted, nothing suggested"
+      get "#{PAGE}?wanted=soon"
+      assert_response :ok
+      assert_nil suggested
+    end
+  end
+
+  test "a request nobody answered says so and offers other times; one the student took back doesn't" do
+    asked = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 15:00"), ends_at: t("2026-12-16 16:00"))
+    at_sample_time { sign_in_as_lisa }
+    travel_to(t("2026-12-16 14:30")) do
+      Requests::Lapse.new(now: Time.current).call
+      get "/home/lessons/#{asked.id}"
+      assert_select ".web-lines p", "Daniel didn't answer in time. Nothing is charged."
+      assert_select "a.web-button", "Pick another time"
+      asked.cancellation.update!(reason: "request_withdrawn")
+      get "/home/lessons/#{asked.id}"
+      assert_select "a.web-button", text: "Pick another time", count: 0
+    end
+  end
+
+  test "a start taken meanwhile brings the page back with times near it, and one sent twice is one request" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-13T10:00:00+08:00", "2026-12-16T17:00:00+08:00" ] }
+      follow_redirect!
+      assert_select ".web-error", Copy.refusal("slot_not_offered")
+      assert suggested.first.start_with?("Sun 13 Dec, "), "near the one that is gone, not the one still free: #{suggested.inspect}"
+      assert_empty suggested.grep(/Wed 16 Dec, 5:00/)
+
+      assert_difference -> { Lesson.waiting_for_coach.where(payer: lisa).count }, 1 do
+        post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-16T17:00:00+08:00" ] * 13 }
+      end
+    end
+  end
+
   test "with no free start for the length, the page says so and offers another length" do
     CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2026, 12, 12), ends_on: Date.new(2027, 1, 9), set_at: t("2026-12-12 08:00"))
     at_sample_time { get "#{PAGE}?length=120" }
@@ -312,7 +371,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_as_lisa
       post "#{PAGE}/book", params: { times: [ "2026-12-13T08:00:00+08:00" ] }
-      assert_redirected_to PAGE
+      assert_redirected_to "#{PAGE}?#{{ wanted: [ "2026-12-13T08:00:00+08:00" ] }.to_query}"
       follow_redirect!
       assert_includes response.body, %(role="alert")
       post "#{PAGE}/book", params: { times: [ "not a time" ] }

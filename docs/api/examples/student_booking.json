@@ -38,6 +38,7 @@
     { "minutes": 120, "label": "2 h", "current": false }
   ],
   "length_price_lines": ["1 h, S$80"],
+  "suggested": null,
   "days": [
     {
       "date": "2026-12-13",
