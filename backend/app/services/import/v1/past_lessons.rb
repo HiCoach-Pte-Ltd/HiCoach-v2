@@ -204,8 +204,10 @@ module Import
             next [ row["id"], (same[row["id"]] = with_lesson[lesson_id]) && nil ]
           end
 
-          written[row["id"]] = { id: (with_lesson[lesson_id || row["id"]] = SecureRandom.uuid), coach_profile_id: @profiles[row["owner_id"]], lesson_id:, given_at: row["created_at"],
-                                 reason: lesson_id ? POINT_REASONS.fetch(row["reason"], "added_by_staff") : "added_by_staff",
+          # A staff point is for no lesson in v2 (PenaltyPoint), even where v1 tied one to a booking.
+          reason = (POINT_REASONS[row["reason"]] if lesson_id) || "added_by_staff"
+          written[row["id"]] = { id: (with_lesson[lesson_id || row["id"]] = SecureRandom.uuid), coach_profile_id: @profiles[row["owner_id"]],
+                                 lesson_id: (lesson_id unless reason == "added_by_staff"), given_at: row["created_at"], reason:,
                                  note: "From the old app.", created_at: @now, updated_at: @now }
           [ row["id"], nil ]
         end.compact

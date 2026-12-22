@@ -13,9 +13,10 @@ module Explore
     AREA_HINT = "The coaches nearest your area come first.".freeze
     COACHES = "Coaches".freeze
     MORE = "Show more coaches".freeze
-    NO_MATCH = "No coaches match. Try fewer tags or another area.".freeze
+    NO_MATCH = "No coaches match. Try fewer tags.".freeze
     CLEAR_TAGS = "Clear the tags".freeze
     CLASSES = "Group classes".freeze
+    SEE_CLASSES = "See group classes".freeze
     NO_CLASSES = "No group classes to join yet.".freeze
     NONE_YET = "No coaches are in Find a coach yet. If you have a coach, open the link to their booking page.".freeze
   end

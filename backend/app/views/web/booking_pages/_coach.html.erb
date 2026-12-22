@@ -46,10 +46,13 @@
 <% end %>
 <%# Message, and beside it "Buy a package" while the coach has one on offer that this visitor could buy (Joshua,
     21 Dec 2026): both secondary, so asking for a time stays the page's one Emerald button. %>
-<div class="web-book-ways">
-  <a class="web-button web-button-secondary web-book-message" href="<%= page.chat_path %>"><%= icon(:messages) %><span><%= page.message_label %></span></a>
-  <% if (packages_label = page.packages_label) %>
-    <a class="web-button web-button-secondary web-book-packages" href="<%= page.packages_path %>"><%= packages_label %></a>
-  <% end %>
-</div>
+<%# The coach's own page has neither: their students' messages are in the coach app (Page#own_line). %>
+<% unless page.state == :own %>
+  <div class="web-book-ways">
+    <a class="web-button web-button-secondary web-book-message" href="<%= page.chat_path %>"><%= icon(:messages) %><span><%= page.message_label %></span></a>
+    <% if (packages_label = page.packages_label) %>
+      <a class="web-button web-button-secondary web-book-packages" href="<%= page.packages_path %>"><%= packages_label %></a>
+    <% end %>
+  </div>
+<% end %>
 <%= render "coach_script" if page.badge || video_url %>
