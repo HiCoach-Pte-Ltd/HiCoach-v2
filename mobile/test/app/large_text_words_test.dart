@@ -24,7 +24,7 @@ const _phone = Size(390, 844);
 /// as one, and an address too long for the line has nowhere else to go.
 List<String> _brokenWords(WidgetTester t) => [
   for (final split in splitWords(t))
-    if (!RegExp(r'^"[^"]*[-@/]').hasMatch(split)) split,
+    if (!RegExp(r'^"[^"]*(\w-\w|@|/)').hasMatch(split)) split,
 ];
 
 /// Schedule with a group class today and one over earlier in the week, and a
@@ -95,7 +95,13 @@ void main() {
         await _scrollTo(t, find.text("Beginners' clinic"));
       },
     ),
-    ('Students away', (t) => links.open(t, earningsApp(), Routes.studentsAway)),
+    (
+      'Students away',
+      (t) async {
+        await links.open(t, earningsApp(), Routes.studentsAwayIn('2027-01'));
+        expect(find.text(r'-S$685.08'), findsOneWidget);
+      },
+    ),
     ('Your holidays', (t) => links.open(t, changeApp(), Routes.holidays)),
     ('Weekly hours', (t) => setup.open(t, setup.setupApp(), Routes.setupHours)),
     (
