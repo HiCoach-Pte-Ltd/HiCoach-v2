@@ -270,7 +270,12 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal [ "holiday", "holiday" ], [ series.group_classes.find_by!(starts_at: t("2026-12-30 08:00")), empty.reload ].map(&:cancelled_reason)
     told = Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data
     assert_equal [ "holiday", [ "2026-12-30T08:00:00+08:00" ] ], told.values_at("reason", "starts_at")
-    assert_includes page(empty, nil).intro, "Daniel is away then."
+    assert_equal "Daniel is away then. Nobody is charged. Ask Daniel if another class is coming up.", page(empty, nil).intro
+    week = series.group_classes.find_by!(starts_at: t("2026-12-30 08:00"))
+    assert_equal "Daniel is away then. Nobody is charged. The class is back on Wed 6 Jan, 8:00 am.", page(week, :marcus).intro
+    # The weekly class has ended since: nothing comes after that week.
+    series.group_classes.where("starts_at > ?", week.starts_at).update_all(status: "cancelled", cancelled_reason: "coach")
+    assert_equal "Daniel is away then. Nobody is charged. Ask Daniel if another class is coming up.", page(week, :marcus).intro
   end
 
   test "a holiday set less than 24 hours before a class with a student in it gets one point for it" do
