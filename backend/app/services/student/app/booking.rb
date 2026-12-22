@@ -38,7 +38,7 @@ module Student
                    choices: page.court_choices.map { |value, label| { value: value, label: label } } },
           title: { label: page.title_label, hint: page.title_hint, max: page.title_max },
           note: { unset: page.note_unset, label: page.note_label, max: page.note_max },
-          promo: promo(page), money_line: page.money_line, card_line: page.card_line, button: page.button }
+          promo: promo(page), money_line: page.money_line, card_line: page.card_line, button: page.button, sending_label: page.asking_sending }
       end
 
       # The coach's packages on offer (PackageLinks::Offered), which the screen's "Buy a package" opens, as

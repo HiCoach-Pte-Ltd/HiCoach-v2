@@ -365,6 +365,17 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the way back names the place it goes to" do
+    with_payments do
+      sign_in_lisa
+      { "/g/K7QM4-XP2RD" => "Back to the class", "/g/K7QM4-XP2RD?week=2026-12-16" => "Back to the class",
+        "/p/K7QM4-XP2RD" => "Back to the package", "/home" => "Home", "/daniel-reyes?length=60" => "Back to your booking" }.each do |path, label|
+        get "/account/card", params: { return_to: path }
+        assert_select ".web-head-back[href=?]", path, text: label
+      end
+    end
+  end
+
   test "someone who came from a package reads about the package, and once what they owe is paid goes back to it" do
     owed = owed_lesson
     package = "/p/K7QM4-XP2RD?auto_renew=0"

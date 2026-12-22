@@ -202,14 +202,16 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       end
       assert_includes response.body, "Your card was declined, so the lesson isn&#39;t booked."
       assert_equal "waiting_for_student", @link.lesson.reload.status
-      assert_equal "failed", @link.lesson.card_payments.sole.status
+      declined = @link.lesson.card_payments.sole
+      assert_equal "failed", declined.status
       assert_empty fake.held
 
       # A card that works confirms it afterwards.
       fake.decline_with = nil
       at_sample_time { post "#{path}/confirm" }
       assert_equal "confirmed", @link.lesson.reload.status
-      assert_equal %w[failed held], @link.lesson.card_payments.order(:created_at).map(&:status)
+      assert_equal "failed", declined.reload.status
+      assert_equal "held", @link.lesson.card_payments.where.not(id: declined.id).sole.status
     end
   end
 

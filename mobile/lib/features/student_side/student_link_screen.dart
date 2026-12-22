@@ -47,7 +47,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
 
   /// Why the last answer was refused, and the hicoach.app page that fixes
   /// it (a card, the bank's approval) when there is one.
-  ({String message, String? webUrl})? _refusal;
+  ({String message, String? code, String? webUrl})? _refusal;
 
   final _name = TextEditingController();
   int? _year;
@@ -131,7 +131,11 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
       }
       setState(() {
         _sending = false;
-        _refusal = (message: refusalMessage(e), webUrl: webUrl);
+        _refusal = (
+          message: refusalMessage(e),
+          code: e is ApiError ? e.code : null,
+          webUrl: webUrl,
+        );
       });
     }
   }
@@ -163,7 +167,9 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
     if (!mounted) return;
     setState(() {
       _asking = false;
-      _refusal = refusal == null ? null : (message: refusal, webUrl: null);
+      _refusal = refusal == null
+          ? null
+          : (message: refusal, code: null, webUrl: null);
     });
   }
 
@@ -190,9 +196,14 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
               if (_refusal case final refusal?) ...[
                 StudentRefusal(refusal.message),
                 if (refusal.webUrl case final url?)
-                  FilledButton(
+                  // Accept stays the one Emerald button.
+                  OutlinedButton(
                     onPressed: () => _open(url),
-                    child: Text(fixButtonFor(url)),
+                    style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+                    child: Text(
+                      fixButtonFor(url, code: refusal.code),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
               ],
               if (link.question case final question?)
@@ -207,7 +218,8 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
                 HcList(
                   children: [for (final row in link.rows) StudentFact(row)],
                 ),
-              if (link.paymentLine case final line?)
+              // Above Accept in the box while it can be pressed.
+              if (link.paymentLine case final line? when !_canAccept(link))
                 Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
               if (link.notes.isNotEmpty)
                 HcList(
@@ -230,6 +242,9 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
             ],
     );
   }
+
+  bool _canAccept(LessonLinkPage link) =>
+      link.accept != null && link.accept?.blocked == null;
 
   /// The question, with the inputs Accept needs, or what stops it.
   Widget _askBox(LessonLinkPage link, String question) {
@@ -254,7 +269,9 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
       inputs: accept == null || blocked != null
           ? const []
           : _inputs(accept, place!),
+      paymentLine: _canAccept(link) ? link.paymentLine : null,
       acceptLabel: label,
+      sending: _sending,
       declineLabel: link.decline?.button,
       onAccept: onAccept,
       onDecline: _sending ? null : () => _decline(link),
@@ -359,7 +376,9 @@ class _AskBox extends StatelessWidget {
     required this.question,
     required this.lines,
     required this.inputs,
+    required this.paymentLine,
     required this.acceptLabel,
+    required this.sending,
     required this.declineLabel,
     required this.onAccept,
     required this.onDecline,
@@ -371,9 +390,15 @@ class _AskBox extends StatelessWidget {
   /// What Accept asks for first, between the lines and the buttons.
   final List<Widget> inputs;
 
+  /// What accepting holds on the card, right above it (spec, "the new amount
+  /// above Accept").
+  final String? paymentLine;
+
   /// Accept, or the button to hicoach.app that unblocks it; null for none.
-  /// The callbacks are null while an answer is on its way.
+  /// The callbacks are null while an answer is on its way, and [sending] is
+  /// true while that answer is Accept.
   final String? acceptLabel;
+  final bool sending;
   final String? declineLabel;
   final VoidCallback? onAccept;
   final VoidCallback? onDecline;
@@ -420,13 +445,27 @@ class _AskBox extends StatelessWidget {
             for (final line in lines)
               Text(line, style: HiCoachText.label.copyWith(color: c.amberDeep)),
             ...inputs,
+            if (paymentLine case final line?)
+              Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
             LayoutBuilder(
               builder: (context, box) {
                 final buttons = [
                   if (acceptLabel case final label?)
                     FilledButton(
                       onPressed: onAccept,
-                      child: Text(label, textAlign: TextAlign.center),
+                      // The spinner takes the room at the sides, so the word
+                      // never breaks on its half of a small phone.
+                      style: sending
+                          ? FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: HiCoachShape.space4,
+                                vertical: 14,
+                              ),
+                            )
+                          : null,
+                      child: sending
+                          ? StudentSending(label: label)
+                          : Text(label, textAlign: TextAlign.center),
                     ),
                   if (declineLabel case final label?)
                     OutlinedButton(
