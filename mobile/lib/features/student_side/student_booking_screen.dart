@@ -1124,6 +1124,13 @@ class _Band extends StatelessWidget {
                         CoachBadgeButton(badge: badge),
                       if (screen.coachTags.isNotEmpty)
                         CoachTagChips(tags: screen.coachTags),
+                      if (screen.replyLine case final line?)
+                        Text(
+                          line,
+                          style: HiCoachText.label.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
                     ],
                   ),
                 ),

@@ -140,7 +140,7 @@ module Student
           video_url: video_url, video_label: (page.video_label if video_url),
           verified: page.verified?, badge: page.badge&.to_h, tags: page.tag_labels,
           favourite: page.favourite?, heart_label: Favourites.heart_label(page.coach_name, page.favourite?), heart: page.heart?,
-          message_label: page.message_label }
+          message_label: page.message_label, reply_line: page.reply_time_line }
       end
 
       # The coach's rating and the newest reviews that show, as on the booking page (slice 11, piece 5; the
