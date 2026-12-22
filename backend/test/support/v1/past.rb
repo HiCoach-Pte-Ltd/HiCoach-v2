@@ -13,9 +13,10 @@ module V1Database
                   sub_total: minutes * 80 / 60, start_at: starts_at, created_at: starts_at - 3.days, updated_at: starts_at - 3.days }.merge(more)
     slots.call(name, minutes, starts_at - 3.days) if minutes.positive?
   end
-  # The slots of two finished weeks booked in weekly.rb.
+  # The slots of three past weeks booked in weekly.rb, the last one cancelled.
   slots.call(:daniel_lisa_first, 120, Time.utc(2027, 1, 3))
   slots.call(:daniel_priya_first, 60, Time.utc(2026, 10, 1))
+  slots.call(:declined_first, 60, Time.utc(2027, 2, 24))
 
   add "cancellation_reasons", [
     { id: id("reason-standard"), name: "Change of plans", reason_type: "standard", created_at: Time.utc(2025, 1, 1), updated_at: Time.utc(2025, 1, 1) },

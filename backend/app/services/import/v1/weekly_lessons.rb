@@ -11,6 +11,11 @@ module Import
     # unless set), at the student's default address. A weekly lesson with no week booked for over 3 weeks
     # moves like the others (Joshua, 18 Dec 2026, findings 9.18).
     #
+    # One whose only booking came to nothing (cancelled, refunded, never paid for or deleted) moves too,
+    # waiting for the coach (Joshua, 22 Dec 2026, "Move both to v2"; findings 9.8). It counts as asked on the
+    # day of the import, with its first lesson ASKED_AGAIN_DAYS or more ahead: on v1's own dates
+    # Requests::Lapse would cancel it within a minute of going live.
+    #
     # Left out, with the reason code the report counts:
     #   deleted_in_v1, not_running_in_v1     v1 shows it stopped; its bookings come over with the past lessons
     #   coach_not_moved, student_not_moved   piece 3 or 4 left one side out
@@ -20,7 +25,6 @@ module Import
     #   next_time_in_the_past                v1 stopped booking it (fault 2)
     #   crosses_8am_singapore                its slots cross midnight UTC, which v1 can't rebook (fault 1)
     #   slots_not_back_to_back
-    #   first_booking_never_accepted         and no later week was booked (findings 9.8)
     #   latest_booking_off_pattern           a different Singapore weekday, or over 30 minutes from the usual start
     class WeeklyLessons
       WEEKLY = <<~SQL.freeze
@@ -43,6 +47,7 @@ module Import
         ORDER BY locationable_id, is_default DESC NULLS LAST, created_at, id
       SQL
       LATE_POLICY = "SELECT value FROM platform_settings WHERE key = 'late_policy' ORDER BY updated_at DESC LIMIT 1".freeze
+      ASKED_AGAIN_DAYS = 7
       NOT_TAKEN = %w[cancelled refunded booked].freeze
 
       def call(report)
@@ -60,6 +65,7 @@ module Import
         rates = CoachSport.where(coach_profile_id: profiles.values, sport_id: tennis).pluck(:coach_profile_id, :hourly_rate_cents).to_h
 
         written = {}
+        asked_again = 0
         skipped = rows.to_h do |row|
           coach = coaches[profiles[row["coach_id"]]]
           learner = learners[row["student_id"]]
@@ -76,12 +82,14 @@ module Import
           next [ row["id"], reason ] if reason
 
           weekday, hour, min = row["usual"].split.map(&:to_i)
+          unanswered = never_taken?(booked)
+          asked_again += 1 if unanswered
           written[row["id"]] = {
             id: SecureRandom.uuid, coach_profile_id: coach.id, sport_id: tennis, learner_id: learner, payer_id: payers[learner],
-            weekday:, start_minute: hour * 60 + min, duration_minutes: slots.sum { _2 - _1 }, starts_on: row["starts_on"],
-            status: waiting?(booked) ? "waiting_for_coach" : "active", repeats: "weekly", court_booker: "student",
+            weekday:, start_minute: hour * 60 + min, duration_minutes: slots.sum { _2 - _1 }, starts_on: unanswered ? next_start(weekday) : row["starts_on"],
+            status: unanswered || waiting?(booked) ? "waiting_for_coach" : "active", repeats: "weekly", court_booker: "student",
             rate_cents: rates[coach.id], **coach.booked_settings, cancellation_window_hours: window, cancellation_night_before_minute: nil,
-            location_name: addresses[row["student_id"]], created_at: row["created_at"], updated_at: @now
+            location_name: addresses[row["student_id"]], created_at: unanswered ? @now : row["created_at"], updated_at: @now
           }
           [ row["id"], nil ]
         end.compact
@@ -91,7 +99,8 @@ module Import
                   skipped.map { |v1_id, reason| { v1_table: "recurring_lessons", v1_id:, v2_table: nil, v2_id: nil, skip_reason: reason, created_at: @now } }
         V1Import.insert_all!(records) if records.any?
         report.add("recurring_lessons", in_v1: rows.size, written: written.size, skipped: skipped.values.tally,
-                                        notes: { "waiting_for_coach" => written.values.count { _1[:status] == "waiting_for_coach" } }.reject { |_, n| n.zero? })
+                                        notes: { "waiting_for_coach" => written.values.count { _1[:status] == "waiting_for_coach" },
+                                                 "asked_again_with_a_new_first_date" => asked_again }.reject { |_, n| n.zero? })
       end
 
       private
@@ -110,7 +119,6 @@ module Import
         taken = booked.reject { _1["deleted_at"] || NOT_TAKEN.include?(_1["status"]) }
         if slots.empty? || slots.any? { |from, to| to <= from } || slots.any? { _1.first < slots.first.first } then "crosses_8am_singapore"
         elsif slots.each_cons(2).any? { |(_, to), (from, _)| from != to } then "slots_not_back_to_back"
-        elsif booked.size == 1 && taken.empty? then "first_booking_never_accepted"
         elsif (latest = taken.last) && off_pattern?(latest["starts"], weekday, hour * 60 + min) then "latest_booking_off_pattern"
         end
       end
@@ -118,6 +126,15 @@ module Import
       def off_pattern?(starts, weekday, start_minute)
         day, hour, min = starts.split.map(&:to_i)
         day != weekday || (hour * 60 + min - start_minute).abs > 30
+      end
+
+      # Only the first booking, and it came to nothing.
+      def never_taken?(booked) = booked.size == 1 && (booked.first["deleted_at"].present? || NOT_TAKEN.include?(booked.first["status"]))
+
+      # The first of the weekday that leaves the coach ASKED_AGAIN_DAYS to answer.
+      def next_start(weekday)
+        from = @now.in_time_zone.to_date + ASKED_AGAIN_DAYS
+        from + ((weekday - from.cwday) % 7)
       end
 
       # Only the first booking, still waiting for the coach's answer.

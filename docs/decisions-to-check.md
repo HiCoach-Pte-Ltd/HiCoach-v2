@@ -453,6 +453,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 
 - **A1. How a card saved with Apple Pay reads.** "Apple Pay (Visa ending 4242)", since the digits Apple gives the
   phone can differ from the ones printed on the card. Apple Pay shows above the card boxes in the form.
+- **V1. The 2 weekly lessons moved from v1 as new requests** (you said "Move both to v2", 22 Dec 2026). The coach
+  sees each as asked on the day of the move, with its first lesson on the first of its weekdays at least 7 days
+  later. If the coach doesn't answer in time it lapses and the student is told, as for any request. The rate is
+  the coach's rate on that day.
 - **S1. The promo code field in the student app's booking screen** (8 choices; "The code field in the student
   app's booking screen").
 - **S2. The admin panel's "App versions" page** (6 choices; "Update required"). Any staff member sets the
