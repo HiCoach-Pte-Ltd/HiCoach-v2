@@ -43,6 +43,29 @@ class CancellingWordsMatchMoneyTest < ActiveSupport::TestCase
     end
   end
 
+  test "once it is cancelled, the coach's lesson says the credit that can be booked with again" do
+    now = t("2026-12-15 12:00")
+    said = PAID.keys.to_h do |paid|
+      line = nil
+      ActiveRecord::Base.transaction(requires_new: true) do
+        with_payments do
+          book(**PAID[paid])
+          travel_to(now) { Lessons::CancelByStudent.new(sarah, lesson, scope: "this_lesson", now: now).call }
+          settle(@lesson.ends_at)
+          line = Coach::LessonDetails.new(coach, lesson, now: now).call[:payment][:line]
+          assert_equal outcome([ @lesson ], now)[:minutes], minutes(line.to_s[/([\dhmin ]+)of credit back/].to_s), "#{paid}: #{line}"
+        end
+        raise ActiveRecord::Rollback
+      end
+      @sarah = nil
+      [ paid, line ]
+    end
+    assert_equal [ "1 h of credit back in Sarah's package", "Sarah's 1 h of credit has expired",
+                   "30 min of credit back in Sarah's package, the other 30 min has expired",
+                   "30 min of credit back in Sarah's package, nothing charged to the card" ],
+                 said.values_at("credit", "expired credit", "part expired credit", "part credit")
+  end
+
   test "the coach cancels for the weather: the words say what is charged and what comes back" do
     act = ->(now) { coach_cancels("weather", now) }
     wrong = PAID.keys.filter_map { |paid| compare(paid, t("2026-12-17 09:00"), act) }
