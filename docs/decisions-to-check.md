@@ -69,6 +69,7 @@ works, for the ones that have a recommendation.
 | M200 | A lesson that ends at midnight counts in the month of the lesson? | Yes |
 | Q5 | Count a small class in a coach's expected earnings once it can't be cancelled any more? | Yes |
 | Q6 | Email a receipt for each payment? | None: your choice |
+| Q10 | Another time for a skipped week keeps the price that the student was shown? | Yes, as built |
 
 ## Money decisions, built and merged
 
@@ -627,6 +628,11 @@ Nothing is waiting here now.
   of the day and the coach gets nothing for it. It can only happen with a coach whose free cancellation is longer
   than 6 days, or with a moved lesson in the first day (M117).
 
+- **Q10. Another time for a skipped week, offered as several times.** The price asked is the one of the earliest time. If the
+  coach accepts a later one, and the coach's new rate has started by then, the old price stays. Is that right? Yes:
+  nothing changes, and the student pays what they were shown. No: the later time takes the new rate, and the page has
+  to show both prices. Recommended: yes.
+
 ## Choices on screens: no reply needed unless you want a change
 
 Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
@@ -952,6 +958,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S125. Names on a locked phone** (#790). The request alarm and the daily briefing show first names until the phone is
   unlocked. Two students with the same first name keep their whole names, so that the coach can tell them apart.
 - **S126. "Busy for you"** (#786) also shows when a student moves a lesson or picks another time for a skipped week.
+- **S127. What the screens promise about money** (#788, #789, #799, #800, #805, #808, #811, #817). Every sentence that says
+  what will be charged or given back was checked against what happens, and these were corrected. No sum has changed.
+  Two examples: booking the last credit of a package that renews now names what the card will pay for the next one,
+  and cancelling says when credit that comes back has already expired.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
