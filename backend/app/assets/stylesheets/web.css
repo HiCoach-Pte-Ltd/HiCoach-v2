@@ -164,37 +164,48 @@ p.web-label { margin: 0; }
 .web-button-secondary { background: var(--paper-2); border: 1px solid var(--line); }
 .web-button-secondary:active { background: var(--line); }
 
-/* Signing in (web/shared/_sign_in): a Paper box. Google, Apple and the email row are the three ways in, one
-   under the other at Google's width, as the choices are drawn in design/student (Welcome); the email row has
-   the Grey edge of a control and opens the form under it. */
+/* Signing in (web/shared/_sign_in): a Paper box with everything in one centred column. Google and Apple are a
+   pair, the same height, shape and lettering (Google outlined, Apple Ink); the email row is quieter, under
+   "or", and opens the form, whose Sign in is the box's one Emerald button. */
 .web-sign-in {
-  display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-5) var(--space-4);
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-8) var(--space-4) var(--space-5);
   background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg);
 }
-.web-sign-in > .web-hint { font-size: 14px; line-height: 20px; }
-.web-provider { display: flex; justify-content: center; min-height: 44px; }
-.web-apple {
-  align-items: center; gap: var(--space-2); width: 100%; max-width: 320px; margin: 0 auto; border: 0; border-radius: 4px;
-  background: var(--ink); color: var(--paper); font: 500 15px var(--font-body); cursor: pointer;
-}
+.web-sign-in > * { width: 100%; max-width: 360px; }
+.web-sign-in > .web-box-title { text-align: center; }
+.web-sign-in > .web-hint { margin-bottom: var(--space-2); font-size: 14px; line-height: 20px; text-align: center; text-wrap: balance; }
+.web-provider { min-height: 48px; border-radius: var(--radius-md); font: 600 16px/24px var(--font-body); }
+.web-apple, .web-google-face { display: flex; align-items: center; justify-content: center; gap: var(--space-3); }
+.web-provider svg { flex: none; width: 20px; height: 20px; }
+.web-apple { padding: 0 var(--space-4); border: 0; background: var(--ink); color: var(--paper); }
 .web-apple:hover { background: var(--ink-2); }
-.web-apple svg { width: 15px; height: 18px; }
-.web-email { width: 100%; max-width: 320px; margin: 0 auto; }
+.web-apple:active { background: var(--emerald-950); }
+/* Ours to look at, Google's to press: its button is laid over the face, see-through, and stretched past
+   every edge so no part of the face misses it. */
+.web-google { position: relative; overflow: hidden; }
+.web-google[hidden] { display: none; }
+.web-google-face {
+  min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: inherit;
+  background: var(--paper); color: var(--ink);
+}
+.web-google:hover .web-google-face { background: var(--paper-2); }
+.web-google:focus-within, .web-google-focus { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+.web-google-real { position: absolute; top: 50%; left: 50%; width: 400px; height: 44px; opacity: 0; transform: translate(-50%, -50%) scaleY(1.5); }
+.web-or { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 0; color: var(--grey); font-size: 14px; line-height: 20px; }
+.web-or::before, .web-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .web-email > summary {
-  display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 48px; padding: var(--space-2) var(--space-4);
-  border: 1px solid var(--grey); border-radius: var(--radius-md); background: var(--paper); color: var(--ink);
-  font: 600 15px/20px var(--font-body); text-align: center; list-style: none;
+  display: flex; align-items: center; justify-content: center; gap: var(--space-1); min-height: 48px; padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md); color: var(--ink); font: 600 16px/24px var(--font-body); text-align: center; list-style: none;
 }
 .web-email > summary::-webkit-details-marker { display: none; }
 .web-email > summary:hover { background: var(--paper-2); }
+.web-email > summary:active { background: var(--line); }
 .web-email > summary .web-icon { width: 20px; height: 20px; }
 .web-email[open] > summary .web-icon { transform: rotate(180deg); }
-.web-email .web-form { margin-top: var(--space-5); }
-/* Wider than Google's button, the ways in keep the heading's left edge rather than floating in the middle. */
-@media (min-width: 720px) {
-  .web-provider.g_id_signin { justify-content: flex-start; }
-  .web-apple, .web-email { margin: 0; }
-}
+.web-email .web-form { margin-top: var(--space-4); }
+/* A saved email or password keeps the box's own look instead of the browser's blue fill. */
+.web-sign-in input:autofill { box-shadow: inset 0 0 0 48px var(--paper); -webkit-text-fill-color: var(--ink); }
+.web-sign-in input:autofill:focus { box-shadow: inset 0 0 0 48px var(--paper), 0 0 0 3px var(--emerald-100); }
 /* "Forgot password?" under the email sign-in form. */
 .web-forgot { align-self: center; min-height: 44px; display: inline-flex; align-items: center; padding: 0 var(--space-2); font-size: 14px; font-weight: 600; color: var(--emerald-700); }
 .web-forgot:hover, .web-forgot:active { color: var(--emerald-800); }
@@ -225,7 +236,6 @@ p.web-label { margin: 0; }
 /* The sign-in pop-up ("Sign in to accept", "Sign in to book"): the sign-in box is the pop-up's own box. */
 .web-sign-in-pop { max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
 .web-sign-in-pop .web-sign-in { padding: 0; border: 0; }
-.web-sign-in-pop .web-email, .web-sign-in-pop .web-apple { max-width: none; }
 .web-popover-title { margin: 0 0 var(--space-3); font: 700 20px/26px var(--font-display); letter-spacing: -0.01em; }
 .web-popover .web-form { margin-top: var(--space-4); }
 .web-popover .web-popover-close { display: block; width: 100%; margin-top: var(--space-2); padding-left: var(--space-2); color: var(--emerald-700); text-align: center; }
