@@ -16,7 +16,7 @@ module Web
     class_attribute :tab, default: :home
 
     before_action :keep_private
-    helper_method :current_user, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
+    helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
                   :unread_messages
 
     # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs:
@@ -70,7 +70,10 @@ module Web
     def sign_in(user, way:)
       ::Identity::Access.check!(user)
       SecurityEvent.signed_in(user, way: way, place: "web")
+      find_from = session[:find_from]
       reset_session
+      # The way back to Find a coach from a coach's page (BookingPagesController), found before signing in.
+      session[:find_from] = find_from if find_from
       session[:user_id] = user.id
       session[:password_stamp] = user.authenticatable_salt
       session[:access_stamp] = ::Identity::Access.stamp(user)
@@ -103,8 +106,9 @@ module Web
       render "web/shared/slow_down", status: :too_many_requests
     end
 
-    def not_found
-      render "web/shared/not_found", status: :not_found
+    # words: other words than a coach's link's (web/shared/not_found).
+    def not_found(**words)
+      render "web/shared/not_found", status: :not_found, locals: words
     end
 
     # The Google web client id (one of GOOGLE_CLIENT_IDS) and the Apple Services ID (one of
@@ -123,6 +127,13 @@ module Web
     # Where a page goes back to: the return address it was given, or else the student's Home. Not "/",
     # which is the website on hicoach.app and isn't there at all on the test site (found 12 Dec 2026).
     def return_path_or_home = safe_return_path(params[:return_to]) || student_home_page_path
+
+    # A page only its own person sees, opened signed out (a lesson's link in an email or a calendar): Home has the
+    # sign-in buttons and goes on to the page. A line for them (a wrong password, an account switched off) goes along.
+    def go_sign_in
+      flash.keep
+      redirect_to(request.get? || request.head? ? student_home_page_path(return_to: request.fullpath) : student_home_page_path)
+    end
 
     # Only an address on this site: "/l/K7QM4-XP2RD", never "//elsewhere" or "https://...". It may keep an
     # encoded query, as Find a coach's filters are ("/explore?sport=tennis&tags=kid_friendly"; slice 11,

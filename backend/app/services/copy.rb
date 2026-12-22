@@ -134,6 +134,7 @@ module Copy
     "edit_scope" => "That isn't one of the ways to change this lesson.",
     # Changing the booking page address
     "address_format" => "Use 3 to 30 lowercase letters, numbers and single hyphens, starting and ending with a letter or number.",
+    "address_ours" => "HiCoach uses that address itself. Try another.",
     "address_taken" => "That address is taken. Try another.",
     # Chat
     "message_empty" => "Type a message.",
@@ -185,7 +186,7 @@ module Copy
     "book_custom_time" => "Pick a custom time in 15-minute steps, 30 minutes to 2 hours long, for one lesson.",
     "book_class_size" => "Pick a class size this coach has for the sport.",
     "book_class_place" => "Pick the place for a group class, so your friends know where to go.",
-    "book_asked_already" => "You've already asked for that time. It is under \"Waiting for your coach\" on Your lessons.",
+    "book_asked_already" => "You've already asked for that time. It is on Home, under \"Waiting for your coach\".",
     "book_card_needed" => "Add a card before you book.",
     "child_name" => "Type your child's name, up to 80 characters.",
     "parent_remove" => "You can only remove a parent you added.",
@@ -224,7 +225,7 @@ module Copy
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "places_sign_in" => "Sign in again to search for a place.",
     "price_applies_to" => "Pick who the new price is for.",
-    "price_series" => "Pick the recurring classes the new price is for.",
+    "price_series" => "Pick the weekly lessons the new price is for.",
     "not_planned" => "That rise has already started or been called off.",
     # Packages (slice 5)
     "package_sport" => "Pick one of the sports you teach.",
@@ -417,6 +418,13 @@ module Copy
     when :no_route then "Google Maps finds no route to this place, so no distance charge is added."
     else "The distance couldn't be measured just now, so no distance charge is added. Try again in a minute to include it."
     end
+  end
+
+  # Why a lesson that credit pays for can't move to a place with a distance charge (Lessons::EditDetails).
+  def self.distance_needs_card(lesson, cents)
+    payer = first_name(lesson.payer.name)
+    "This place has a #{money(cents)} distance charge, which is always paid by card, and #{payer} has no saved card. " \
+      "Ask #{payer} to add a card in HiCoach, then change the place."
   end
 
   # Under the place picked on the coach's booking page: "Daniel adds a S$30 distance charge to each

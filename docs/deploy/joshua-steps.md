@@ -1,4 +1,4 @@
-# What only Joshua can do, in the shortest order (16 Dec 2026, brought up to date 21 Dec 2026)
+# What only Joshua can do, in the shortest order (16 Dec 2026, brought up to date 23 Dec 2026)
 
 Claude can't sign in to Google Cloud, Firebase, Apple's developer account, App Store Connect or Airwallex, so
 these steps are Joshua's. Everything else on the roadmap's "Things only Joshua can do" list is either done or
@@ -121,6 +121,8 @@ its button doesn't show (22 Dec 2026). Add the address there too, then try it: `
    identity**: Yes; **used for tracking**: No. Press **Save**.
 5. Press **Publish** at the top right. It is the busy times the iPhone app sends HiCoach from Apple
    Calendar (slice 9).
+
+This is one row of what Apple has to be told. The whole list is "The data table" in section O: do them together.
 
 ### G. Google Play: the full-screen notice form (5 minutes, only if Play asks)
 
@@ -266,8 +268,10 @@ Before you start:
 
 - The privacy policy doesn't mention crash reports yet, and its words are yours. Don't do items 6 and 7 until
   the sentence is on `hicoach.app/privacy`.
-- Ask Claude to add the lines items 6 and 7 need, in `.github/workflows/staging.yml` and
-  `codemagic.yaml`. Without them the address goes nowhere and nothing is sent.
+- Ask Claude to add the lines item 6 needs, in `.github/workflows/staging.yml`. Without them the server's
+  address goes nowhere and nothing is sent. The phone builds (item 7) are ready for theirs.
+- When you do item 7, tell Claude: the app's own privacy file then has to list crash reports too
+  (`mobile/ios/Runner/PrivacyInfo.xcprivacy`).
 
 1. Open `https://sentry.io/signup/` and sign up with the HiCoach Google account (`hicoachpteltd@gmail.com`).
 2. It asks for an organization. Name: `HiCoach`. **Data Storage Location**: choose **European Union**
@@ -305,6 +309,127 @@ Before you start:
 
 To switch it off: delete the GitHub variable and run the Staging workflow again; for the app, delete the
 Codemagic variable and make a new build.
+
+### O. The store release of v2 (about 1 hour of forms, then the stores' reviews)
+
+Do this once the live v2 server is up, before cutover night: the plan is to send v2 to both stores early and
+hold its release until that night (`docs/requirements.md`, "Cutover plan"). Apple's rules were read on Apple's
+own site on 23 Dec 2026. App Store Connect and Play Console need a sign-in, and Google's help pages are blocked
+from Claude's machine, so **no button or page name in this section was checked on the screen**. If one isn't
+there, send Claude a screenshot.
+
+What has to be true first. Each is Claude's to build or yours to decide, not a form:
+
+- The build you send talks to the **live** server: `API_BASE_URL` in Codemagic's group `hicoach_app_config` is
+  the live address, not the test site's. The Google, Apple and Firebase values there must be the live ones too.
+- The live server stays on during the review. Apple's reviewer signs in to it.
+- Two sign-ins for the reviewers exist on the live server (item 3).
+- A, "A test build on your phones", went well, with the new app icon and name showing.
+
+**The order**
+
+1. Codemagic: start a build (A, steps 1 to 3).
+2. The build number needs nothing from you: Codemagic takes the higher of the two stores' latest numbers and
+   adds 1. The version is 2.0.0, above v1's 1.1.3. If a 2.0.0 was ever released to the public, ask Claude to
+   raise it first: the App Store doesn't take the same version twice.
+3. **The reviewers' sign-ins.** Both stores need an email and password that work, because a person can't see the
+   app without signing in, and new people can only join with Google or Apple. One is a coach with a few lessons
+   and a package on sale; the other is a student with a lesson and a chat with that coach. HiCoach can't make
+   these yet: tell Claude when the live server is up. Never put the passwords in a chat or in the code; type them
+   only into the two store pages:
+   - App Store Connect → HiCoach → the 2.0.0 version → **App Review Information**: tick **Sign-in required**,
+     type the student's email and password, and put the coach's in **Notes**.
+   - Play Console → HiCoach → **Policy → App content → App access**: "All or some functionality is restricted",
+     then add both sign-ins.
+   Text for the notes, if you agree with it: "HiCoach is for tennis lessons in Singapore, given in person on a
+   court. Students pay by card for these lessons, which take place outside the app. Use the first sign-in for the
+   student side and the second for the coach side."
+4. **App Privacy** (App Store Connect → HiCoach → **App Privacy → Data Types → Edit**): make the ticks match "The
+   data table" below. The answers there today are v1's.
+5. **Data safety** (Play Console → **Policy → App content → Data safety → Manage**): the same table. It also asks:
+   - Is data encrypted while it is sent? The app only talks to the server over https.
+   - Can people ask for their data to be deleted? Yes, by closing the account.
+   - A web address where people can delete their account: `https://hicoach.app/account/close` once v2 is live on
+     hicoach.app. Signed out, it opens the Account page with the sign-in buttons. Before v2 is live the address
+     doesn't work, so don't save it earlier.
+   In the app it is at the bottom of **Settings** (coach) and of **Account** (student): "Close your account".
+6. **Age rating**: App Store Connect → HiCoach → **App Information → Age Rating → Edit**, and Play Console →
+   **Policy → App content → Content ratings** and **Target audience and content**. Use "Facts for the age forms"
+   below.
+7. **Encryption** (App Store Connect may show "Missing compliance" beside a build, in **TestFlight**): press
+   **Manage** and answer. It is a declaration to Apple, so it is yours. The facts: HiCoach has no encryption of its
+   own making. It uses https, and the phone's own locked storage for the sign-in. The card screens are
+   Airwallex's. If you answered this for v1 the same facts applied. Tell Claude the answer and it can go into the
+   app, so Apple stops asking for each build.
+8. **Pictures and words.** The store pictures are still v1's. They have to show v2, so take new ones on the test
+   build: an iPhone set, an iPad set (the app also runs on iPads) and an Android set. Claude can take them in a
+   browser at the sizes the stores name; tell it which sizes the page asks for.
+9. **Send both, and hold the release.**
+   - App Store Connect → HiCoach: press **+** beside **iOS App** and type `2.0.0` (if it isn't there from item 3).
+     Under **Build**, choose the build from item 1. Under **App Store Version Release**, choose **Manually release
+     this version**. Then **Add for Review** and **Submit**.
+   - Play Console → HiCoach: first turn on **Managed publishing** (on **Publishing overview**), so nothing goes out
+     by itself. Then **Testing → Internal testing** → the release → **Promote release → Production**, and send it
+     for review. If it complains about the advertising ID permission, press **Release without permission**
+     (section 7 below says why).
+10. **Cutover night**, only after "Go" (`docs/deploy/cutover.md`, step 9): App Store Connect → the version →
+    **Release This Version**; Play Console → **Publishing overview → Publish changes**. A release can take some
+    hours to reach every phone.
+11. Then section 7 below: the advertising ID and location answers.
+
+**The data table**
+
+What the app sends to HiCoach, read from the code on 23 Dec 2026. These are facts, not legal text. For every row:
+it is linked to the person, it is used to make the app work, it isn't used for tracking or advertising, and it is
+kept on the server. The Google names are from memory: pick the nearest on the page.
+
+| What, in HiCoach | Apple's name | Google's name |
+| --- | --- | --- |
+| Name on the account; a child's name | Name | Name |
+| Email | Email Address | Email address |
+| WhatsApp number | Phone Number | Phone number |
+| The place of a lesson and where a coach's trips start, picked by name or address | Physical Address | Address |
+| HiCoach's number for the account; Google's or Apple's sign-in ID | User ID | User IDs |
+| A coach's bank account: the number goes through HiCoach to Airwallex, and HiCoach keeps the bank and the last 4 digits. A card: typed into Airwallex's screen, and HiCoach keeps its kind, last 4 digits and expiry | Payment Info | User payment info |
+| Lessons, packages, payments and refunds | Purchase History | Purchase history |
+| Chat messages between a student and a coach | Emails or Text Messages | Other in-app messages |
+| A coach's profile photo and showcase video; a photo sent with a disagreement | Photos or Videos | Photos, Videos |
+| A PDF sent with a disagreement | Other User Content | Files and docs |
+| Reviews, notes, reports, a coach's profile | Other User Content | Other user-generated content |
+| Busy times from Apple Calendar: start and end only, iPhone only | Other Data Types | (the Android app doesn't read the calendar) |
+| A child's year of birth | Other Data Types | Other info |
+| When the person last used HiCoach | Product Interaction | App interactions |
+| The phone's address for notices (Firebase's token), its kind and the app's version | Device ID | Device or other IDs |
+| Crash reports, only once N item 7 is done; not linked to the person | Crash Data | Crash logs |
+
+Not collected: the phone's location (the app never asks for it), contacts, sound recordings, what calendar events
+are called, web browsing, an advertising ID. The app has no ads and no analytics library.
+
+Who else gets some of it: Airwallex (cards, bank accounts, payments), Google (notices through Firebase, looking up
+places and travel distance, Google Calendar for people who connect it, storage), Apple (notices). A coach's
+profile and reviews can be seen by anyone, and a student's name and WhatsApp number by the coaches they have a
+lesson or a chat with. Google's form asks what is "shared" and leaves out companies that only work for you;
+whether each of these counts is yours to answer.
+
+Not checked: what Airwallex's and Google's own parts of the app collect for themselves. Both publish a page with
+their answers for these forms. Copy theirs as well.
+
+**Facts for the age forms**
+
+| Asked about | In HiCoach |
+| --- | --- |
+| Chat between people | Yes: a student or parent with a coach, one to one, text only. HiCoach staff can read it |
+| Things people write that others see | Yes: coaches' profiles, photos and videos, and reviews of coaches |
+| Reporting and blocking | A chat can be reported and the other person blocked, by a coach or a student. A coach can report a review. A student can't report a review or a coach's profile in the app |
+| A filter that stops bad words | None |
+| Sharing where you are | No live location. A lesson's place is shown to the coach and the student |
+| Ads | None from other companies. HiCoach's own banner can show at the top of Find a coach |
+| Open web browsing | No |
+| Gambling, contests, loot boxes, violence, sex, drugs, medical advice | None made by HiCoach |
+| Parental controls, checking a person's age | None. A parent books and pays for a child, and gives the child's year of birth |
+
+The terms and the app name no lowest age for having a sign-in of your own. Google's form asks which ages the app is
+for, so decide that first.
 
 ## The older list (16 Dec 2026)
 
@@ -469,10 +594,9 @@ Verification centre (Claude writes the reasons and the video script; ask).
 The roadmap's "Things only Joshua can do" lists the tries: notifications with the app closed, Apple Calendar
 as Daniel and as Lisa, and the links that open the app. Each needs a real phone in your hand.
 
-## 7. Before the first App Store release with v2
+## 7. Before and after the first store release with v2
 
-- App Store Connect → the app → App Privacy: add "calendar busy times, linked to the user, for app
-  functionality, not tracking".
+- The forms, the reviewers' sign-ins and holding the release are in section O above.
 - Play Console → App content: the full-screen notice declaration (HiCoach isn't a calling or alarm app).
 - Once v2 has replaced v1 in production on Google Play: Play Console → App content → **Advertising ID**:
   change the answer to **No**. The "Yes" saved on 26 Sep 2025 is v1's; v2 asks for no advertising ID
@@ -491,5 +615,5 @@ as Daniel and as Lisa, and the links that open the app. Each needs a real phone 
   16 Dec 2026. #395 is ready; merging it publishes hicoach.app.
 - The rehearsal copy: Google Cloud side done 12 Dec. The AWS side is Claude's, on the "HiCoach Testing"
   environment, but on 16 Dec AWS refused its login ("the security token is invalid": the key is inactive or
-  deleted). See step 0 below.
+  deleted). See section 0 above.
 - The OpenWeather secret: unused; it can stay or be deleted (`docs/deploy/staging.md`, step 6).

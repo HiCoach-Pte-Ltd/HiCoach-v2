@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Hi Coach</string>
+	<string>HiCoach</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>hi_coach</string>
+	<string>HiCoach</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -58,7 +58,7 @@
 	<key>NSCalendarsUsageDescription</key>
 	<string>HiCoach adds your lessons to a calendar called HiCoach and checks when you're busy, so lessons aren't booked over your plans. Only the times you're busy leave your iPhone.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>To add your photo and showcase video to your coach profile.</string>
+	<string>To add a photo or video you choose: a coach's profile photo and showcase video, or a photo about a lesson you disagree about.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

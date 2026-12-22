@@ -84,7 +84,7 @@ class WebFavouritePagesTest < ActionDispatch::IntegrationTest
     get "/explore"
     assert_equal [ "Ada Low" ], favourites_names
     assert_select "ul[data-more-coaches-target=list]", 0, "not in the list under it"
-    assert_select ".web-explore-favourites a.web-explore-link[href='/ada-low']"
+    assert_select ".web-explore-favourites a.web-explore-link[href=?]", "/ada-low?from=%2Fexplore"
 
     get "/ada-low"
     assert_response :ok

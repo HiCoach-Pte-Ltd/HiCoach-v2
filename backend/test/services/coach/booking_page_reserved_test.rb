@@ -28,7 +28,8 @@ class CoachBookingPageReservedTest < ActiveSupport::TestCase
     page = Coach::BookingPage.new(coach_profiles(:daniel))
     %w[get investors roadmap auth calendar emails webhooks].each do |name|
       error = assert_raises(Requests::Refused, name) { page.change!(name) }
-      assert_equal "address_format", error.code
+      # Spelt as the rules ask, so the refusal isn't about the spelling.
+      assert_equal [ "address_format", "HiCoach uses that address itself. Try another." ], [ error.code, error.message ]
     end
   end
 end

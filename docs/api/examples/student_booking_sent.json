@@ -25,7 +25,7 @@
       { "label": "Price", "value": "S$80", "maps_url": null }
     ],
     "notes": [{ "label": "From you", "text": "Backhand" }],
-    "buttons": { "move": null, "cancel": null, "take_back": "Take back request", "no_moves_line": null },
+    "buttons": { "message": "Message", "move": null, "cancel": null, "take_back": "Take back request", "no_moves_line": null },
     "coach_request": null,
     "own_request": null,
     "other_times": null,

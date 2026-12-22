@@ -10,16 +10,21 @@ module Push
       def class_title = @data.fetch("title")
       def class_starts = Time.zone.parse(Array(@data.fetch("starts_at")).first)
 
-      # The coach's: "Chloe joined Saturday beginners on Sat 19 Dec, 9:00 am. 3 of 4 places taken."
+      # The coach's: "Chloe joined Saturday beginners on Sat 19 Dec, 9:00 am. 3 of 4 places taken.", or for a
+      # weekly class "Chloe joined Saturday beginners every week from Sat 19 Dec, 9:00 am. ..."
       def class_joined
         names = Array(@data.fetch("learner_names")).map { Copy.first_name(_1) }.to_sentence
         how = if @data["waiting_list"] then "got a place in #{class_title} on #{Copy.day_time(class_starts)} from the waiting list"
         elsif @data["pays_monthly"] then "joined #{class_title}, paying monthly, from #{Copy.day(class_starts)}"
+        elsif @data["every_week"] then "joined #{class_title} every week from #{Copy.day_time(class_starts)}"
         else "joined #{class_title} on #{Copy.day_time(class_starts)}"
         end
-        [ "Class joined", "#{names} #{how}. #{@data.fetch('joined')} of #{@data.fetch('capacity')} places taken.",
+        [ "Class joined", "#{names} #{how}. #{places_taken}",
           "/classes/#{@data.fetch('group_class_id')}" ]
       end
+
+      # "3 of 4 places taken."
+      def places_taken = "#{@data.fetch('joined')} of #{@data.fetch('capacity')} places taken."
 
       # The class page's "Someone booked this time with Daniel before anyone joined the class.", for the coach.
       def class_taken
@@ -28,7 +33,8 @@ module Push
       end
 
       # A place given up, with what a late one costs (LateCancel's "Chloe cancelled late, and Lisa pays
-      # S$50."), which the coach is then asked about on the class's screen.
+      # S$50."), which the coach is then asked about on the class's screen, and how full the class now is (spec:
+      # "The coach is told who left and how full the class now is"), unless the place is kept until a later day.
       def class_left
         name = Copy.first_name(@data.fetch("learner_name"))
         line =
@@ -43,6 +49,7 @@ module Push
           payer_name = Copy.first_name(@data.fetch("payer_name"))
           line += payer_name == name ? " #{name} cancelled late and pays #{Copy.money(cents)}." : " #{name} cancelled late, and #{payer_name} pays #{Copy.money(cents)}."
         end
+        line += " #{places_taken}" if @data["joined"] && !@data["last_day"]
         [ "Class place cancelled", line, "/classes/#{@data.fetch('group_class_id')}" ]
       end
 
