@@ -90,9 +90,14 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
     from: _from,
   );
 
-  void _leave() => context.canPop()
-      ? context.pop()
-      : context.go(Routes.lesson(widget.lessonId));
+  void _leave() {
+    // Already sliding away: Close was tapped just as the answer landed, and
+    // leaving again would close the lesson under it too.
+    if (ModalRoute.of(context)?.isActive == false) return;
+    context.canPop()
+        ? context.pop()
+        : context.go(Routes.lesson(widget.lessonId));
+  }
 
   // Another page shows other days, so the time chosen on this one goes.
   void _openPage(DateTime first, {DateTime? day}) => setState(() {

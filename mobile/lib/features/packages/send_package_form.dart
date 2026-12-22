@@ -151,6 +151,8 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       _sending = true;
       _error = null;
     });
+    // For a coach who leaves before the answer: they are told where they are.
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final sent = await ref
           .read(packagesProvider.notifier)
@@ -159,7 +161,17 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
             learnerId: chosen?.learnerId,
             payerId: chosen?.payerId,
           );
-      if (!mounted) return;
+      if (!mounted) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Your package link is ready. Open it under Links sent, in '
+              'Packages, to share it.',
+            ),
+          ),
+        );
+        return;
+      }
       final share = sent.share;
       if (share != null) {
         await showShareLinkSheet(
@@ -175,16 +187,24 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       });
       widget.onSent?.call();
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      _failed(
+        messenger,
+        'The server sent something the app does not understand.',
+      );
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  /// Says what went wrong: over the button, or in a snackbar once the coach
+  /// has left the form.
+  void _failed(ScaffoldMessengerState messenger, String message) {
+    if (mounted) {
+      setState(() => _error = message);
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
     }
   }
 

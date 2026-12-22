@@ -611,6 +611,51 @@ void main() {
     }
   });
 
+  testPhone('the button tapped says Sending, and no other', (t) async {
+    final reply = Completer<ResponseBody>();
+    final app = scheduleApp(
+      requests: notAsking(),
+      answerReply: (_) => reply.future,
+    );
+    await openRequests(t, app);
+    final accepts = find.widgetWithText(OutlinedButton, 'Accept');
+    final before = t.widgetList(accepts).length;
+    await t.tap(accepts.first);
+    await t.pump(const Duration(milliseconds: 10));
+    expect(find.widgetWithText(OutlinedButton, 'Sending…'), findsOneWidget);
+    expect(accepts, findsNWidgets(before - 1));
+    expect(find.widgetWithText(OutlinedButton, 'Decline'), findsNWidgets(3));
+    // Tapping it again, or another, sends nothing more.
+    await t.tap(find.text('Sending…'));
+    await t.tap(find.widgetWithText(OutlinedButton, 'Decline').last);
+    await t.pump();
+    expect(app.adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
+    reply.complete(answered({james}));
+    await t.pumpAndSettle();
+    expect(find.text('Sending…'), findsNothing);
+  });
+
+  testPhone('Decline says Sending too', (t) async {
+    final reply = Completer<ResponseBody>();
+    final app = scheduleApp(answerReply: (_) => reply.future);
+    await openRequests(t, app);
+    await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
+    await t.pump(const Duration(milliseconds: 10));
+    expect(find.widgetWithText(OutlinedButton, 'Sending…'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Decline'), findsNWidgets(2));
+    reply.complete(answered({james}));
+    await t.pumpAndSettle();
+  });
+
+  testPhone('nothing says Sending while the coach is still being asked', (
+    t,
+  ) async {
+    await openRequests(t, scheduleApp());
+    await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
+    await t.pumpAndSettle();
+    expect(find.text('Sending…'), findsNothing);
+  });
+
   testPhone('tapping a button does not open the lesson', (t) async {
     final app = scheduleApp(answerReply: (_) => answered({james}));
     await openRequests(t, app);
