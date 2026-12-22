@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/avatar.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/price_advice.dart';
@@ -796,6 +797,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 : (widget.chatId != null && chosen.forChild
                       ? chosen.learnerAge
                       : chosen.detail),
+            face: widget.chatId != null && (chosen?.forChild ?? false)
+                ? chosen!.learnerName
+                : chosen?.name,
             selected: true,
             trailing: TextButton(
               onPressed: () {
@@ -864,6 +868,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
             _ChoiceTile(
               title: chatId != null && s.forChild ? s.learnerName : s.name,
               subtitle: chatId != null && s.forChild ? s.learnerAge : s.detail,
+              face: chatId != null && s.forChild ? s.learnerName : s.name,
               selected: false,
               onTap: () {
                 setState(() {
@@ -891,7 +896,6 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   List<Widget> _when(BuildContext context) {
     final c = context.colors;
-    final endLabel = clock(_start + _length);
     return [
       LinkFieldButton(
         label: 'Date',
@@ -924,7 +928,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ],
       ),
       Text(
-        '${clock(_start)} to $endLabel',
+        clockTimes(_start, _length),
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
       SwitchListTile(
@@ -1144,6 +1148,7 @@ class _ChoiceTile extends StatelessWidget {
     this.onTap,
     this.trailing,
     this.icon = Symbols.person_rounded,
+    this.face,
   });
 
   final String title;
@@ -1152,6 +1157,10 @@ class _ChoiceTile extends StatelessWidget {
   final VoidCallback? onTap;
   final Widget? trailing;
   final IconData icon;
+
+  /// Whose initial stands in for the icon, as on Students. The API sends no
+  /// photo here.
+  final String? face;
 
   @override
   Widget build(BuildContext context) {
@@ -1173,7 +1182,10 @@ class _ChoiceTile extends StatelessWidget {
           child: Row(
             spacing: HiCoachShape.space12,
             children: [
-              Icon(icon, color: selected ? c.emerald800 : c.grey),
+              if (face case final name?)
+                HcAvatar(name: name, photoUrl: null)
+              else
+                Icon(icon, color: selected ? c.emerald800 : c.grey),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
