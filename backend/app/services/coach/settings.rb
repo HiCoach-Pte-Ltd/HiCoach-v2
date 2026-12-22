@@ -215,12 +215,12 @@ module Coach
     # What the distance charges do, and what is still missing before they do anything.
     def surcharges_line
       c = @coach
-      if c.surcharge_tiers.empty? then "Added to the price of a lesson whose place you pick, once for each lesson. You have set none."
+      if c.surcharge_tiers.empty? then "You have set none, so no distance charge is added."
       elsif c.trips_start_place.nil?
         "No distance charge is added yet: pick where your trips start from the suggestions, so the distance can be measured."
       else
-        "Added to the price of a new lesson whose place you pick, by the driving distance on Google Maps from where " \
-          "your trips start. Lessons already booked keep the charge they were booked with."
+        "Added to the price of a new lesson, whether you or the student picks the place, by the driving distance on " \
+          "Google Maps from where your trips start. Lessons already booked keep the charge they were booked with."
       end
     end
 
