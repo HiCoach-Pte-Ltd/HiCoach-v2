@@ -472,7 +472,8 @@ class _Fact extends StatelessWidget {
   }
 }
 
-/// How the class is filling, on Emerald 50, with "Share the link".
+/// How the class is filling, or that it has ended, on Emerald 50, with "Share
+/// the link" while someone can still join through it.
 class _Joined extends StatelessWidget {
   const _Joined({required this.details, required this.onShare});
 
@@ -509,12 +510,14 @@ class _Joined extends StatelessWidget {
               details.lines.join(' '),
               style: HiCoachText.label.copyWith(color: c.emerald800),
             ),
-          const SizedBox(height: HiCoachShape.space4),
-          FilledButton.icon(
-            onPressed: onShare,
-            icon: const Icon(Symbols.ios_share_rounded, size: 18),
-            label: const Text('Share the link'),
-          ),
+          if (details.canShare) ...[
+            const SizedBox(height: HiCoachShape.space4),
+            FilledButton.icon(
+              onPressed: onShare,
+              icon: const Icon(Symbols.ios_share_rounded, size: 18),
+              label: const Text('Share the link'),
+            ),
+          ],
         ],
       ),
     );

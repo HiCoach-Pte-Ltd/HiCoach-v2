@@ -250,6 +250,7 @@ class GroupClassDetails {
     this.calendarFileUrl,
     this.lateCancels = const [],
     this.canReportWeather = false,
+    this.canShare = true,
     this.weatherLine,
     this.rain,
   });
@@ -336,6 +337,9 @@ class GroupClassDetails {
 
   bool get open => status == 'open';
 
+  /// False once nobody can join through its link any more.
+  final bool canShare;
+
   /// The coach can still cancel it: open and not started.
   bool get canCancel => cancelChoices.isNotEmpty;
 
@@ -394,6 +398,8 @@ class GroupClassDetails {
       canReportWeather:
           j.containsKey('can_report_weather') &&
           jsonBool(j, 'can_report_weather'),
+      // Not sent by a server from before a class that is over said so.
+      canShare: !j.containsKey('can_share') || jsonBool(j, 'can_share'),
       weatherLine: j.containsKey('weather_line')
           ? _text(j, 'weather_line')
           : null,

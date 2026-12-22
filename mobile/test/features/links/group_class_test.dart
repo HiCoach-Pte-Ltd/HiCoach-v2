@@ -757,6 +757,23 @@ void main() {
       );
     });
 
+    testPhone('a class that has ended says so and has no link to share', (
+      t,
+    ) async {
+      final ended = classExample();
+      (ended['group_class'] as Map<String, dynamic>)
+        ..['can_share'] = false
+        ..['joined_line'] = '2 of 4 joined'
+        ..['lines'] = [r'This class has ended. Each student pays S$50.'];
+      await open(t, classApp(details: ended), Routes.groupClass(classId));
+      expect(find.text('2 of 4 joined'), findsOneWidget);
+      expect(
+        find.text(r'This class has ended. Each student pays S$50.'),
+        findsOneWidget,
+      );
+      expect(find.text('Share the link'), findsNothing);
+    });
+
     testPhone('a class whose time was booked first has no link to share', (
       t,
     ) async {
