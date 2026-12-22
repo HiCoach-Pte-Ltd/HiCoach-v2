@@ -41,6 +41,7 @@ class StudentRow {
     required this.lastLesson,
     required this.nextLesson,
     required this.credit,
+    required this.shutLine,
   });
 
   final String learnerId;
@@ -73,6 +74,10 @@ class StudentRow {
 
   final List<StudentCredit> credit;
 
+  /// "Max is no longer on HiCoach.": why nothing new can be sent to them, or
+  /// null when it can.
+  final String? shutLine;
+
   /// Whether a search finds this student: by their name or who pays.
   bool matches(String query) {
     final q = query.trim().toLowerCase();
@@ -93,6 +98,10 @@ class StudentRow {
     lastLesson: jsonOptString(json, 'last_lesson'),
     nextLesson: jsonOptString(json, 'next_lesson'),
     credit: jsonList(json, 'credit', StudentCredit.fromJson),
+    // A server from before 23 Dec 2026 doesn't send it.
+    shutLine: json.containsKey('shut_line')
+        ? jsonOptString(json, 'shut_line')
+        : null,
   );
 }
 

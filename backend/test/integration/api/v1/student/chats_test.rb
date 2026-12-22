@@ -273,6 +273,12 @@ class StudentChatsApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, chat_of(lisa).messages.count
   end
 
+  test "an empty chat nobody can write in asks for nothing" do
+    Conversation.create!(coach_profile: coach, person: lisa, blocked_by_coach_at: Time.current)
+    get CHAT, headers: auth(:lisa)
+    assert_equal [ "No messages yet.", false ], body.values_at("empty_line", "can_write")
+  end
+
   test "a lesson's page offers Message only while the chat with its coach can be opened" do
     message = lambda do
       get "/api/v1/student/lessons/#{lessons(:chloe_dec_19).id}", headers: auth(:lisa)
