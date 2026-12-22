@@ -682,6 +682,43 @@ void main() {
       expect(body['starts_at'], '2026-12-13T09:00:00+08:00');
     });
 
+    testPhone('a class made too late to be checked says it runs with however '
+        'many join', (t) async {
+      String? check;
+      await openClassForm(
+        t,
+        classApp(
+          defaults: {...lastClass, 'min_students': 2},
+          reply: (o) => o.path == '$classesPath/check'
+              ? jsonReply(200, {
+                  'refusal': null,
+                  'warnings': <String>[],
+                  'too_few_check': check,
+                })
+              : null,
+        ),
+      );
+      expect(
+        find.text(
+          "It's too late to check for too few students, so this class runs "
+          'with however many join.',
+        ),
+        findsOneWidget,
+      );
+
+      check = '2 hours before it starts';
+      await tapText(t, 'Repeats');
+      expect(find.textContaining('too late'), findsNothing);
+      await tapText(t, 'Repeats');
+      expect(
+        find.text(
+          'If fewer than 2 have joined by 2 hours before it starts, the class '
+          'is cancelled and nobody is charged.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     // Spec, "Paying": a group class is paid per class, never by the month.
     testPhone('a weekly class asks for no monthly price', (t) async {
       final app = await openClassForm(t, classApp());
