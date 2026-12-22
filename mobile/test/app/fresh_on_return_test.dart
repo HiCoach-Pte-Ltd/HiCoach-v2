@@ -14,6 +14,7 @@ import '../support/parse_example.dart';
 
 const _request = '00000000-0000-4000-8000-000000000002';
 const _requestPath = '/api/v1/student/weekly_requests/$_request';
+const _childrenPath = '/api/v1/student/children';
 const _coachLesson = 'e769b1b0-38b3-5c6a-81a2-fb6e9e7d4885';
 const _coachLessonPath = '/api/v1/coach/lessons/$_coachLesson';
 
@@ -39,6 +40,7 @@ void main() {
         'status': status,
       }),
       ('GET', _coachLessonPath) => jsonReply(200, readExample('coach_lesson')),
+      ('GET', _childrenPath) => jsonReply(200, readExample('student_children')),
       ('GET', '/api/v1/student/home') => jsonReply(
         200,
         readExample('student_home'),
@@ -123,6 +125,14 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('Booked'), findsOneWidget);
+  });
+
+  testWidgets('"Your children" is read again', (t) async {
+    final a = app('student');
+    await open(t, a, Routes.studentChildren);
+    expect(asked(a, _childrenPath), 1);
+    await awayAndBack(t);
+    expect(asked(a, _childrenPath), 2);
   });
 
   testWidgets("the coach's lesson is read again", (t) async {

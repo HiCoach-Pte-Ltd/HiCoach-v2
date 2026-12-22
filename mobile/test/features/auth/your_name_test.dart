@@ -56,6 +56,26 @@ void main() {
     expect(find.text('Your WhatsApp number'), findsOneWidget);
   });
 
+  testPhone('a coach who has a number already goes on to Home', (t) async {
+    final app = TestApp(
+      token: 'tok',
+      now: _saturdayMorning,
+      reply: (o) => switch ((o.method, o.path)) {
+        ('GET', '/api/v1/me') => jsonReply(200, {
+          'user': userJson(nameNeeded: true),
+        }),
+        ('PATCH', '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    await app.pump(t);
+    await t.enterText(find.byType(TextField), 'Mei Tan');
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(find.text('Your name'), findsNothing);
+    expect(app.container.read(routerProvider).state.uri.path, Routes.home);
+  });
+
   testPhone('nothing typed is not sent; a refusal shows the message', (
     t,
   ) async {

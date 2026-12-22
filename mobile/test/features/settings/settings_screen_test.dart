@@ -547,6 +547,52 @@ void main() {
     expect((settings.hiddenLine, settings.tripsStartLine), (null, null));
   });
 
+  testPhone('"Where your trips start", which Earnings and New lesson send the '
+      'coach to, has its own row and opens its box', (t) async {
+    await openSettings(t, settingsApp());
+    final row = find.byKey(const ValueKey('rule-trips-start'));
+    expect(
+      find.descendant(of: row, matching: find.text('Not picked yet')),
+      findsOneWidget,
+    );
+    await t.ensureVisible(row);
+    await t.tap(row);
+    await t.pumpAndSettle();
+    expect(
+      t.getTopLeft(find.byKey(const ValueKey('surcharge-start'))).dy,
+      lessThan(t.getTopLeft(find.byKey(const ValueKey('tier-0-km'))).dy),
+    );
+  });
+
+  testPhone('the row "Where your trips start" shows the place picked', (
+    t,
+  ) async {
+    await openSettings(
+      t,
+      settingsApp(
+        replies: {
+          ('GET', '/api/v1/coach/settings'): (_) => jsonReply(
+            200,
+            settingsWith(
+              settings: {
+                'trips_start_from': 'Kallang Tennis Centre',
+                'trips_start_place_id': 'place-1',
+                'trips_start_address': '52 Stadium Rd, Singapore',
+              },
+            ),
+          ),
+        },
+      ),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('rule-trips-start')),
+        matching: find.text('Kallang Tennis Centre'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testPhone('distance surcharges are saved together', (t) async {
     final app = settingsApp(
       replies: {

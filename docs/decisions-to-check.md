@@ -410,6 +410,33 @@ use 10 hours of tennis at S$955.
   they should be, and in what words. If their bank also gives the money back in a dispute they have it twice, so
   staff must answer that dispute at Airwallex; only the server's log says so. The other choice is to keep the money and give the package.
 
+### Lessons moved from the old app
+
+- **M110. A lesson the student cancelled late in the old app.** Built (#687): it counts as charged only where the
+  old app's own record says so. For a card, that is a payment that went through. For package credit, it is the note
+  "No Credits". Any other lesson says nothing was charged, and the coach can't give credit back for it. Please
+  confirm: does "No Credits" mean the student lost that hour? If it means something else, tell me before the move,
+  because a coach could then give back an hour the old app had already returned.
+- **M111. Giving credit in the new app for a lesson paid for in the old one.** Built as before: for 2 weeks after such
+  a lesson the coach can make an exception and give it back as credit. The student gets, say, 1 hour with that coach,
+  and the coach's earnings don't change. The other choice is to switch this off for moved lessons.
+- **M112. A moved lesson the old app was never paid for.** Built (#703): the coach can't give credit back for it, as for
+  an unpaid lesson in the new app. The other choice is to allow it, which gives an hour nobody paid for.
+- **M116. A moved lesson that starts just over 24 hours after the move,** with no card saved. Your rule of 21 Dec keeps
+  one that starts within 24 hours. One that starts, say, 25 hours after gets an hour to add a card, perhaps at
+  night, and is then cancelled free. The other choice is to keep those too, for example any lesson in the first 48 hours.
+- **M114. A lesson under way at the moment of the move.** As it stands, it ends with nothing charged and the coach unpaid.
+  The move is planned for the night, so there may be none. The other choice is that staff settle it by hand.
+- **M115. A moved lesson whose payment can't be told,** for example one the old app refunded. As it stands, the coach
+  can still give credit back for it. The other choice is to refuse it.
+
+### A weekly lesson cancelled late by a holiday
+
+- **M113. Another time for a week that was charged.** A student's holiday cancels a weekly lesson late, so it is
+  charged, say S$80. HiCoach still offers "Pick another time" for that week, and the new time costs S$80 again: S$160
+  for one week, unless the coach waives the first charge. That matches a late cancellation followed by a new booking.
+  The other choices are to stop offering another time for a charged week, or to make the new time free.
+
 ## Money decisions in work that is not merged yet
 
 Nothing is waiting here now.
@@ -448,6 +475,19 @@ Nothing is waiting here now.
 - **P7. The sign-in log.** Each sign-in and new password is kept for 1 year, as the retention policy says, without
   internet addresses, devices or failed tries. The privacy policy doesn't mention the log yet
   (`docs/roadmap.md`, "Questions for Joshua").
+- **Website words that don't match how HiCoach works** (found 23 Dec 2026, not changed). The terms and the home page
+  say wallets are "held by Airwallex"; the spec says the money sits in HiCoach's own Airwallex account. The privacy
+  policy doesn't mention closed accounts, the closing of accounts nobody has used for 3 years, or how long names
+  (7 years) and chats (2 years) are kept. The support page doesn't say how to close an account.
+
+## For the app stores: your answers
+
+- **Q1. Offensive words.** Apple asks apps where people write to each other for a filter on what they post. HiCoach has
+  none and relies on reports and staff. Shall we block a list of offensive words in chats, reviews and profiles? Yes: it
+  is built and you approve the list. No: it is a risk when Apple reviews the app.
+- **Q2. The youngest age for having your own sign-in.** The terms and the app name none. Google's form is expected to ask.
+- **Q3. Encryption.** Apple asks for each build. If HiCoach uses only standard encryption, as you answered for the old
+  app, that answer can go in the app once and Apple stops asking.
 
 ## Choices on screens: no reply needed unless you want a change
 
@@ -459,6 +499,14 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   sees each as asked on the day of the move, with its first lesson on the first of its weekdays at least 7 days
   later. If the coach doesn't answer in time it lapses and the student is told, as for any request. The rate is
   the coach's rate on that day.
+- **V2. Coaches hidden from search in the old app.** The old app hid 34 of its 58 coaches. At least 6 of those still
+  have an account. Built (#705): they stay hidden after the move, with "Show me in Find a coach" switched off, until they
+  switch it on themselves. The other choice is to show every coach who can be booked.
+- **V3. Reviews moved from the old app** (#679). Where one student reviewed a coach several times, only the latest is
+  kept, as the new app has one review for each pair. Words over 600 characters are cut. A coach's reviews of
+  themselves are left out. A reviewer with no name shows as "A student" until they give one.
+- **V4. Weekly lessons whose times can't be read** are set aside for a person to look at, and no longer stop the
+  move (#674). A coach's odd travel gap is rounded up to the next choice the new app has, 30 minutes at most.
 - **S1. The promo code field in the student app's booking screen** (8 choices; "The code field in the student
   app's booking screen").
 - **S2. The admin panel's "App versions" page** (6 choices; "Update required"). Any staff member sets the
@@ -696,7 +744,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S67. A lesson you send to a student who has credit (23 Dec 2026).** While it waited for the student, the coach read
   "S$80 on Priya's card" and "You earn S$76.12", though it would use Priya's credit. The coach now reads "Uses 1 h of
   credit once Priya confirms". What is charged and paid is the same as before. Only the words were wrong.
-- **S70. A group class that is over (23 Dec 2026).** Your page for a finished class still had "Share the link" as its
+- **S112. A group class that is over (23 Dec 2026).** Your page for a finished class still had "Share the link" as its
   main button, though nobody can join it. It now says "This class has ended. Each student pays S$50." and the button is
   gone. A weekly class keeps the button, because its link opens the weeks to come. The student's page for it said "Your
   place is booked". It now says "This class has ended" and what they paid, for example "S$50 charged to your card." On
@@ -705,6 +753,33 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   week's class is too near to cancel free, the page now adds "It's less than 24 hours before the class on Wed 16 Dec, so
   if you join and then cancel that one, you pay for it." The join form adds "For each week after this one, we hold it 6
   days before the class." No charge changed.
+- **S100. Ways to Find a coach** (#671, #682, #692). Home offers "Find a coach" to a person with no coach yet, and
+  Account and a wrong link offer it to everyone. A coach link that isn't open leads there too, where the app used to
+  open an empty lessons list. With no results the page says "No coaches match. Try fewer tags."
+- **S101. "Message Daniel" on a coach's page in the app** (#682) shows on every coach's page, also while the coach takes
+  no bookings. Who may write to a coach hasn't changed.
+- **S102. The phone apps' icon, name and opening screen** (#718). The iPhone and Android apps still had the blue icon
+  of Flutter, the tool the app is made with. They now have the HiCoach icon the web app has, the name "HiCoach" under
+  it, and the logo on the opening screen. The first real check is the next Codemagic build.
+- **S103. Reports, weather and holidays** (#678, #699, #719). After a coach says no to a report, the student reads "If you
+  disagree, you can report it for 48 hours after the lesson." A holiday's notice says which late cancellations are
+  charged. Before a lesson starts, the coach's weather sheet is titled "Weather cancellation". No rule changed.
+- **S104. Group classes in History** (#704) open the class, and a weekly class opens the week that was tapped.
+- **S105. Links sent on WhatsApp** (#673). A coach's page shows the coach's name, sport and photo in the preview. A
+  private link (a lesson, a package, a parent's invitation) names nobody, where it used to show a child's name.
+- **S106. Opening the app with no signal** (#713). A coach gets in and sees the lessons kept on the phone. A student
+  doesn't, because the student's screens keep no copy.
+- **S107. Someone who closed their account and tries to sign in** reads "Email or password is not right.", and "Forgot
+  password?" sends nothing. The spec says they should read "This account has been closed." The other choice is an email
+  to that address saying so. Saying it on the page would let anyone find out who had an account.
+- **S108. Reviews: deleting asks first** (#709), as it can't be undone. A coach page's back link goes to where the person
+  came from.
+- **S109. A new phone asks for a new sign-in** (#729). The Android app no longer copies the sign-in to Google's backup, so
+  nobody else can get it from there.
+- **S110. What Apple is told the app collects** (#729): the list is in the app's privacy file and in the table in
+  `docs/deploy/joshua-steps.md`, section O. It was written from the code. Please read it before the store forms.
+- **S111. Reporting a review or a coach's profile.** Being built: students can report both, as they can a chat, because
+  Apple asks for it. Staff decide what happens.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that

@@ -22,7 +22,7 @@ module Web
     def connect
       return redirect_to("#{PATH}?calendar=unavailable") unless GoogleCalendar.on?
 
-      redirect_to GoogleCalendar.connect_url(current_user), allow_other_host: true
+      redirect_to GoogleCalendar.connect_url(current_user, web: true), allow_other_host: true
     end
 
     # POST /account/calendar/disconnect

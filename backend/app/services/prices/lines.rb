@@ -7,12 +7,13 @@ module Prices
       "#{Copy.money(cents)} an hour"
     end
 
-    # "Saturdays at 11:00 am".
+    # "Saturdays at 11:00 am"; the new day and time once the weekly lesson has moved for good.
     def self.series_when(series)
-      "#{Copy.weekday_plural(series.weekday)} at #{Copy.time(series.first_starts_at)}"
+      at = Series::Occurrences.new(series).lasting_start
+      "#{Copy.weekday_plural(at.to_date.cwday)} at #{Copy.time(at)}"
     end
 
-    # What the new rate does to one recurring class.
+    # What the new rate does to one weekly lesson.
     def self.series_line(kind, plan)
       case kind
       when "rise" then "Goes up to #{rate(plan.rate_cents)} from #{Copy.day(plan.rises_from)}."
@@ -34,11 +35,11 @@ module Prices
       told ? "#{text} Their students are told the new rate is for new bookings." : text
     end
 
-    # "2 recurring classes aren't changed. Their students have been told."
+    # "2 weekly lessons aren't changed. Their students have been told."
     def self.kept(count)
       return if count.zero?
 
-      count == 1 ? "1 recurring class isn't changed. Its student has been told." : "#{count} recurring classes aren't changed. Their students have been told."
+      count == 1 ? "1 weekly lesson isn't changed. Its student has been told." : "#{count} weekly lessons aren't changed. Their students have been told."
     end
 
     # The packages priced as a discount off the rate, which follow it: [] or one line.
@@ -48,7 +49,7 @@ module Prices
       [ count == 1 ? "Your package priced as a discount off your rate follows it." : "Your #{count} packages priced as a discount off your rate follow it." ]
     end
 
-    # What a change did, for the coach. counts: how many recurring classes each kind reached.
+    # What a change did, for the coach. counts: how many weekly lessons each kind reached.
     def self.done(sport_name, rate_cents, counts:, rises_from:, one_offs:, kept:, told:)
       [ "#{sport_name} is now #{rate(rate_cents)} for new bookings.",
         (classes_line(counts["rise"], "go up", "goes up", rate_cents) + " from #{Copy.day(rises_from)}. Their students have been told." if counts["rise"].positive?),
@@ -56,9 +57,9 @@ module Prices
         kept(kept), one_offs_keep(one_offs, told: told) ].compact
     end
 
-    # "2 recurring classes go up to S$90 an hour".
+    # "2 weekly lessons go up to S$90 an hour".
     def self.classes_line(count, plural_verb, singular_verb, rate_cents)
-      count == 1 ? "1 recurring class #{singular_verb} to #{rate(rate_cents)}" : "#{count} recurring classes #{plural_verb} to #{rate(rate_cents)}"
+      count == 1 ? "1 weekly lesson #{singular_verb} to #{rate(rate_cents)}" : "#{count} weekly lessons #{plural_verb} to #{rate(rate_cents)}"
     end
     private_class_method :classes_line
   end

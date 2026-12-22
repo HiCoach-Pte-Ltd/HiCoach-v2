@@ -1133,6 +1133,26 @@ void main() {
       expect(find.text('Weekly hours'), findsOneWidget);
       expect(find.text('Skip'), findsOneWidget);
     });
+
+    testPhone('with hours but no rate, Today asks for the rate: students '
+        "can't book yet", (t) async {
+      final summary = dayOne();
+      summary['setup'] = {
+        ...summary['setup'] as Map<String, dynamic>,
+        'to_book': {
+          'step': 'rate',
+          'title': 'Set your rate so students can book',
+          'line':
+              "Students can't book on this page yet. Still to add: your rate.",
+        },
+      };
+      await appWith(summary).pump(t);
+      expect(find.text('Set your rate so students can book'), findsOneWidget);
+      expect(find.text('Fill your week'), findsNothing);
+      await t.tap(find.text('Set your rate'));
+      await t.pumpAndSettle();
+      expect(find.text('Your rate'), findsOneWidget);
+    });
   });
 
   group('tabs', () {

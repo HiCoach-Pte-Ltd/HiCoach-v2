@@ -138,9 +138,9 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
     final p = _preview;
     if (p == null) return null;
     if (p.series.isEmpty) return null;
-    if (_appliesTo == null) return 'Choose which classes the new rate reaches.';
+    if (_appliesTo == null) return 'Choose which lessons the new rate reaches.';
     if (_appliesTo == 'some_series' && _picked.isEmpty) {
-      return 'Tick the classes the new rate reaches.';
+      return 'Tick the lessons the new rate reaches.';
     }
     return null;
   }
@@ -207,7 +207,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
       line: sport.rateLabel == null
           ? null
           : 'Now ${sport.rateLabel}. A new rate is for new bookings at once; '
-                'you choose whether it reaches your recurring classes too.',
+                'you choose whether it reaches your weekly lessons too.',
       action: p == null
           ? FilledButton(
               onPressed: _checking ? null : () => _check(sport),
@@ -277,10 +277,10 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
   List<Widget> _seriesPart(PricePreview p) {
     final c = context.colors;
     return [
-      const HcSectionLabel('Your recurring classes'),
+      const HcSectionLabel('Your weekly lessons'),
       const SizedBox(height: HiCoachShape.space8),
       HcRadioList(
-        label: 'Which classes the new rate reaches',
+        label: 'Which lessons the new rate reaches',
         children: [
           for (final choice in p.choices)
             HcRadioRow(
