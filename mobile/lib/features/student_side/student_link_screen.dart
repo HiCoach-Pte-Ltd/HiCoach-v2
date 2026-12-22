@@ -12,7 +12,8 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
-import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../lesson/series_scope_sheet.dart'
+    show SheetGrabber, closeLessonSheet, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../places/place_field.dart';
 import '../places/place_models.dart';
@@ -490,12 +491,11 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
       _refusal = null;
     });
     final provider = lessonLinkProvider(widget.code);
-    final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     try {
       final notice = await ref.read(provider.notifier).decline();
-      navigator.pop();
+      if (mounted) closeLessonSheet<String>(context);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(notice)));
@@ -507,7 +507,7 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
       }
       if (e is ApiError && e.status == 409) {
         ref.invalidate(provider);
-        navigator.pop(e.message);
+        closeLessonSheet(context, e.message);
         return;
       }
       setState(() {

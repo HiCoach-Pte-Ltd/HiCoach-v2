@@ -712,6 +712,31 @@ void main() {
     expect(find.text('Accept this lesson?'), findsNothing);
   });
 
+  testPhone('declining goes back one page when the sheet was closed before a '
+      'slow answer', (t) async {
+    final gate = Completer<void>();
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == '$_path/decline'
+            ? jsonReply(200, {'notice': _notice, 'lesson_link': _declined})
+            : null,
+      ),
+    );
+    await _askToDecline(t);
+    app.adapter.hold = gate.future;
+    await _confirmDecline(t);
+    // The sheet closed by hand while the answer is on its way.
+    await t.tapAt(const Offset(195, 20));
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    app.adapter.hold = null;
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(find.text(_notice), findsOneWidget);
+    expect(_at(app), Routes.studentHome);
+  });
+
   testPhone('declining from Lessons goes back to Lessons, read again', (
     t,
   ) async {
