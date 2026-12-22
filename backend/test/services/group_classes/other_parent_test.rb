@@ -56,6 +56,65 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
     end.sort
   end
 
+  # What each parent was told about places given up: [[ kind, words ], ...].
+  def told(user) = Notification.where(user: user, kind: %w[class_left_by_parent class_late_charge]).order(:created_at, :id).pluck(:kind, :body)
+
+  test "Tom gives up a place Lisa pays for: she is told once, and nobody is told of their own" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(@tom)
+      assert_equal [ [ "class_left_by_parent", "Tom cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. Nothing is charged." ] ], told(lisa)
+      assert_empty told(@tom)
+      assert_no_difference -> { Notification.where(user: lisa).count } do
+        assert_raises(Requests::Refused) { give_up(@tom) }
+        give_up(lisa, week("2026-12-23"))
+      end
+      assert_equal [ nil, nil ], Notification.where(user: lisa, kind: "class_left_by_parent").sole.values_at(:emailed_at, :sent_at)
+      assert_empty told(@tom), "the other parent isn't told when the one who pays changes it"
+    end
+  end
+
+  test "given up late, the one who pays is told who did it and what it costs, once" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(@tom, at: t("2026-12-15 12:00"))
+      assert_equal [ [ "class_late_charge", "Tom cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am after free cancellation ended, " \
+                                            "so you pay S$60 for it. If someone else takes it, you pay nothing." ] ], told(lisa)
+      assert_empty told(@tom)
+    end
+  end
+
+  test "the entire series: Lisa hears of the weekly class she booked, and of the late week's cost; Tom's own week isn't news to him" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(lisa, week("2026-12-23"))
+      add_chloe(@tom, to: week("2026-12-23"))
+      give_up(@tom, at: t("2026-12-15 12:00"), scope: "every_week")
+      assert_equal [ "Tom cancelled Chloe's place in Beginners' clinic from Wed 16 Dec on.",
+                     "Tom cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am after free cancellation ended, so you pay S$60 for it. " \
+                     "If someone else takes it, you pay nothing." ], told(lisa).map(&:last).sort_by(&:size)
+      assert_empty told(@tom)
+    end
+  end
+
+  test "Lisa ends the entire series: Tom hears only of the week he pays for" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(lisa, week("2026-12-23"))
+      add_chloe(@tom, to: week("2026-12-23"))
+      give_up(lisa, scope: "every_week")
+      assert_equal [ [ "class_left_by_parent", "Lisa cancelled Chloe's place in Beginners' clinic on Wed 23 Dec, 8:00 am. Nothing is charged." ] ], told(@tom)
+      assert_empty told(lisa)
+    end
+  end
+
+  test "a holiday Tom sets tells Lisa in its own notice only" do
+    add_chloe(lisa)
+    travel_to(now) { StudentHolidays::Set.new(@tom, learners: [ chloe ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 16), now: now).call }
+    assert_empty told(lisa)
+    assert_equal 1, Notification.where(user: lisa, kind: "student_holiday_set").count
+  end
+
   test "Tom adds Chloe back for one week: he pays for that week only, and the weekly class and its later weeks stay Lisa's" do
     with_payments do |fake|
       add_chloe(lisa)

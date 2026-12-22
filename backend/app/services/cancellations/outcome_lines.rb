@@ -21,6 +21,21 @@ module Cancellations
         .map { Copy.sentences(_1) }
     end
 
+    # What the charge uses: "Priya is charged S$80", "Lisa's 1 h of credit for the lesson is used",
+    # "Priya's 1 h of credit for the lesson is used and the card is charged S$40", or, when it comes to S$0,
+    # "Priya isn't charged" (the rules may still give credit back, which the caller adds). The card's
+    # amount is what a cancellation takes: the distance charge is in it only when the coach still
+    # charges it with no trip (Lessons::Payment#no_trip_card_cents).
+    def charge_clause
+      credits = "#{@payer}'s #{Copy.credits(@payment.credit_minutes)} for the lesson is used" if @payment.credit_minutes.positive?
+      card = Copy.money(@payment.no_trip_card_cents) if @payment.no_trip_card_cents.positive?
+      if credits && card then "#{credits} and the card is charged #{card}"
+      elsif credits then credits
+      elsif card then "#{@payer} is charged #{card}"
+      else "#{@payer} isn't charged"
+      end
+    end
+
     private
 
     def money_line
@@ -37,21 +52,6 @@ module Cancellations
         end
       else
         "#{charge_clause}."
-      end
-    end
-
-    # What the charge uses: "Priya is charged S$80", "Lisa's 1 h of credit for the lesson is used",
-    # "Priya's 1 h of credit for the lesson is used and the card is charged S$40", or, when it comes to S$0,
-    # "Priya isn't charged" (the rules may still give credit back, which the caller adds). The card's
-    # amount is what a cancellation takes: the distance charge is in it only when the coach still
-    # charges it with no trip (Lessons::Payment#no_trip_card_cents).
-    def charge_clause
-      credits = "#{@payer}'s #{Copy.credits(@payment.credit_minutes)} for the lesson is used" if @payment.credit_minutes.positive?
-      card = Copy.money(@payment.no_trip_card_cents) if @payment.no_trip_card_cents.positive?
-      if credits && card then "#{credits} and the card is charged #{card}"
-      elsif credits then credits
-      elsif card then "#{@payer} is charged #{card}"
-      else "#{@payer} isn't charged"
       end
     end
 
@@ -78,9 +78,7 @@ module Cancellations
       if @payment.card_cents.positive?
         parts << (@payment.hold_placed? ? "The #{Copy.money(@payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.")
       end
-      if @payment.credit_minutes.positive?
-        parts << "#{Copy.credits(@payment.credit_minutes)} goes back to #{@payer}'s credits."
-      end
+      parts += Credits.back_clauses(@payment.back_minutes, @payment.expired_minutes, @payer).map { "#{_1.upcase_first}." }
       parts.join(" ")
     end
 

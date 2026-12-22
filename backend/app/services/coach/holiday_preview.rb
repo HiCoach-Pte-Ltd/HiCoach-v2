@@ -219,10 +219,11 @@ module Coach
 
     def made = items.select(&:lesson)
 
-    # Every hold the lines ask about, read at once (Lessons::Payment#hold_placed? reads one lesson's).
+    # Every hold and credit the lines ask about, read at once (Lessons::Payment#hold_placed? and #freed read one lesson's).
     def read_holds
       by_card = made.select { _1.payment.card_cents.positive? }.map(&:lesson)
       ActiveRecord::Associations::Preloader.new(records: by_card, associations: :card_payments).call
+      ActiveRecord::Associations::Preloader.new(records: made.map(&:lesson), associations: { credit_uses: Credits::FREED_READS }).call
     end
 
     # Lessons on both sides of the 24-hour line.

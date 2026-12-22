@@ -16,6 +16,7 @@ import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import '../rain/rain.dart';
 import 'schedule_models.dart';
 import 'week_view.dart';
@@ -288,14 +289,17 @@ class _Strip extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(
+                          // Whole, drawn smaller at large text, not "1 / 4".
+                          HcWholeText(
                             name,
+                            alignment: Alignment.center,
                             style: HiCoachText.caption.copyWith(
                               color: isSelected && !pressed ? c.ink : c.grey,
                             ),
                           ),
-                          Text(
+                          HcWholeText(
                             '${d.day}',
+                            alignment: Alignment.center,
                             style: HiCoachText.price.copyWith(color: c.ink),
                           ),
                         ],

@@ -110,7 +110,9 @@ the person's list at Apple.
    pay at once.
 9. **Go, as soon as the check passes.** Start the jobs soon after the import and well before the time in that
    note, so students have time to add a card. The person running the cutover turns v2's job workers and scheduler on, then v2 is
-   released in the stores. **No-go:** v2 is not released, v1's database is made writable again and its
+   released in the stores. If a store may still review the app, make the reviewers' two sign-ins again
+   (`bin/rails reviewers:reset`; `docs/deploy/joshua-steps.md`, O, item 3), after the check above so its
+   counts stay v1's. **No-go:** v2 is not released, v1's database is made writable again and its
    API and jobs are turned back on, and v2 is emptied (step 5) before the next try.
 
 Files (photos and videos) and saved cards are pieces 10 and 11 of the import plan. Neither is built:

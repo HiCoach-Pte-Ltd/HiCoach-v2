@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/pressable.dart';
 import 'setup_models.dart';
 
@@ -152,6 +153,7 @@ class _StepRow extends StatelessWidget {
     final c = context.colors;
     final route = setupStepRoute(step.key);
     final done = step.done;
+    final large = HcLayout.largeTextOf(context);
     final mark = Container(
       width: 28,
       height: 28,
@@ -226,10 +228,17 @@ class _StepRow extends StatelessWidget {
                       step.line,
                       style: HiCoachText.label.copyWith(color: c.grey),
                     ),
+                  // Under the step with large text: beside it, "Next" left too
+                  // little room for "showcase".
+                  if (large && state != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: HiCoachShape.space4),
+                      child: state,
+                    ),
                 ],
               ),
             ),
-            ?state,
+            if (!large) ?state,
             if (route != null && !done)
               Icon(Symbols.chevron_right_rounded, size: 20, color: c.grey),
           ],

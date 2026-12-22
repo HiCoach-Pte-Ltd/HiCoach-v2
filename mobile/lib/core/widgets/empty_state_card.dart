@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../layout/wide_layout.dart';
 
 /// Fills an empty section with a calm line, never a zero
 /// (design/system/project/components/EmptyStateCard). Emerald 50 fill, radius
@@ -80,7 +81,9 @@ class HcEmptyStateCard extends StatelessWidget {
           border: Border.all(color: c.emerald100),
           borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
         ),
-        child: row
+        // With large text the action goes under the words: beside it they had
+        // too little room for "S$380.60".
+        child: row && !HcLayout.largeTextOf(context)
             ? Row(
                 children: [
                   Expanded(child: words),
