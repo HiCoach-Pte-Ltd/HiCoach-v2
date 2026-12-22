@@ -442,6 +442,49 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Custom time'), findsOne);
     });
 
+    testPhone("the coach's group classes are over the times, one until "
+        'the rest are asked for, and each opens in the app', (t) async {
+      final row = (_screen()['classes'] as List).single as Map<String, dynamic>;
+      final app = await _book(
+        t,
+        _app(
+          screen: _screen(
+            changes: {
+              'classes': [
+                for (var n = 1; n < 5; n++) {...row, 'title': 'Clinic $n'},
+              ],
+              'more_classes_label': 'Show 3 more classes',
+            },
+          ),
+        ),
+      );
+      expect(find.text('Group classes'), findsOneWidget);
+      expect(find.text('Clinic 2'), findsNothing);
+      expect(
+        t.getTopLeft(find.text('Clinic 1')).dy,
+        lessThan(t.getTopLeft(find.text('Length')).dy),
+      );
+
+      await _tapText(t, 'Show 3 more classes');
+      expect(find.text('Show 3 more classes'), findsNothing);
+      await _tapText(t, 'Clinic 4');
+      expect(_path(app), Routes.studentClassLink('K7QM4XP2RD'));
+    });
+
+    testPhone('no "Group classes" without any, or from an older server', (
+      t,
+    ) async {
+      final old = _screen()..removeWhere((key, _) => key.contains('classes'));
+      await _book(t, _app(screen: old));
+      expect(find.text('7:00 am'), findsOneWidget);
+      expect(find.text('Group classes'), findsNothing);
+      expect(
+        BookingScreen.fromJson(_screen(changes: {'classes': <Object?>[]}))
+            .classes,
+        isNull,
+      );
+    });
+
     testPhone('no "Custom time" when the coach has custom times off', (
       t,
     ) async {
@@ -1866,6 +1909,25 @@ void main() {
         'line': line,
       });
       expect(old.seal, isTrue);
+    });
+
+    testPhone('Message Daniel opens the chat, also while he takes no '
+        'bookings; none from an older server', (t) async {
+      final message = find.widgetWithText(OutlinedButton, 'Message Daniel');
+      final app = await _book(
+        t,
+        _app(screen: {...coach({}), 'state': 'closed', 'state_line': 'Closed'}),
+      );
+      expect(t.getSize(message).height, greaterThanOrEqualTo(48));
+      await _tap(t, message);
+      expect(
+        app.requestsTo('GET', '/api/v1/student/chats/daniel-reyes'),
+        isNotEmpty,
+      );
+
+      final older = coach({});
+      (older['coach'] as Map).remove('message_label');
+      expect(BookingScreen.fromJson(older).messageLabel, isNull);
     });
 
     testPhone('a coach without them shows none of them', (t) async {

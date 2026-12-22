@@ -4,6 +4,8 @@ module Api
       # The coach's photo and showcase video (Coach::Media): a link to upload a file straight to the
       # bucket, then attaching it, or taking it down.
       class MediaController < CoachController
+        limit_sends only: :uploads
+
         rescue_from ::Requests::Refused do |e|
           status = e.code == "media_unavailable" ? :service_unavailable : e.http_status
           render_error(status, e.code, e.message)

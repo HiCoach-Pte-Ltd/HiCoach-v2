@@ -112,7 +112,11 @@
             <td><%= Copy.duration(batch.left_minutes) %></td>
             <td><%= batch.expires_on.strftime("%a %-d %b %Y") %></td>
             <td>
-              <%= form_with url: admin_credit_batch_extension_path(batch), method: :post, class: "admin-row-form" do %>
+              <% extend_to = [ j("Make #{user.name}'s #{batch.sport.name.downcase} credit with #{batch.coach_profile.user.name} last until "),
+                               j("? #{user.name} is told, and it can't be made shorter again.") ] %>
+              <%= form_with url: admin_credit_batch_extension_path(batch), method: :post, class: "admin-row-form",
+                            html: { onsubmit: "return confirm('#{extend_to.first}' + this.expires_on.valueAsDate.toLocaleDateString('en-GB', " \
+                                              "{ timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }) + '#{extend_to.last}')" } do %>
                 <label class="admin-field">
                   <span class="admin-label">New last day</span>
                   <input type="date" name="expires_on" required min="<%= (batch.expires_on + 1).iso8601 %>" max="<%= @page.extend_until.iso8601 %>">
@@ -149,7 +153,7 @@
       <tbody>
         <% @page.cards.each do |card| %>
           <tr>
-            <td><%= card.brand.to_s.capitalize.presence || "Card" %> ending <%= card.last4 %></td>
+            <td><%= card.label %></td>
             <td><%= format("%02d/%d", card.expiry_month, card.expiry_year) %></td>
             <td><%= { "active" => "In use", "replaced" => "Replaced", "disabled" => "Removed" }.fetch(card.status, card.status) %></td>
             <td><%= sg_time(card.created_at) %></td>
@@ -176,7 +180,7 @@
             <tr>
               <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
               <td><%= lesson.learner.name %>, <%= lesson.sport.name.downcase %></td>
-              <td><%= lesson.coach_profile.user.name %></td>
+              <td><%= person_link lesson.coach_profile.user %></td>
               <td><%= lesson.location_name %></td>
               <td><%= lesson.status.tr("_", " ").capitalize %><% if lesson.cancellation %>: <%= lesson.cancellation.reason.tr("_", " ") %><% end %></td>
               <td><%= @page.paid_line(lesson) %></td>
@@ -189,7 +193,7 @@
       </table>
       </div>
       <% if title == "Past lessons" && lessons.size == Admin::Students::PAST_SHOWN %>
-        <p class="admin-hint">The last <%= Admin::Students::PAST_SHOWN %> are shown.</p>
+        <p class="admin-hint">The last <%= Admin::Students::PAST_SHOWN %> are shown. <%= link_to "Find an older one", admin_lessons_path(q: user.email) %></p>
       <% end %>
     <% else %>
       <p class="admin-muted"><%= none %></p>

@@ -13,7 +13,12 @@ module Payouts
       raise Admin::Refused, "Type why this payout is held back." if reason.blank?
       raise Admin::Refused, "Keep the reason to #{Withdrawal::HELD_REASON_MAX} characters." if reason.length > Withdrawal::HELD_REASON_MAX
 
-      change { @withdrawal.update!(held_at: @now, held_by: @by, held_reason: reason) }
+      change do
+        # The first hold's name and reason stay.
+        raise Admin::Refused, "That payout is held back already." if @withdrawal.held?
+
+        @withdrawal.update!(held_at: @now, held_by: @by, held_reason: reason)
+      end
     end
 
     def release!

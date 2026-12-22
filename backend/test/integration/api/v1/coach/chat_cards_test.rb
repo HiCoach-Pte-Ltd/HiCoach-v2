@@ -87,6 +87,19 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "closed", "Declined" ], chat_at.dig("messages", 0, "card").values_at("status", "status_line")
   end
 
+  test "an open chat is told when its card is confirmed, declined or withdrawn, so the card changes on both sides" do
+    stream = ChatChannel.broadcasting_for(@chat)
+    post_at("/lesson_card", **lesson_form)
+    assert_broadcast_on(stream, { event: "card" }) do
+      LessonLinks::Confirm.new(LessonLink.sole, users(:lisa), now: t(NOW)).call
+    end
+
+    [ "2026-12-17T08:00:00+08:00", "2026-12-18T08:00:00+08:00" ].zip(%w[link_declined link_withdrawn]).each do |starts_at, kind|
+      id = post_at("/lesson_card", **lesson_form(starts_at: starts_at)).dig("message", "card", "lesson_id")
+      assert_broadcast_on(stream, { event: "card" }) { LessonLinks::Close.call(Lesson.find(id), kind: kind, now: t(NOW)) }
+    end
+  end
+
   test "a card whose lesson was deleted stays, closed" do
     post_at("/lesson_card", **lesson_form)
     @chat.messages.sole.update_columns(lesson_link_id: nil)

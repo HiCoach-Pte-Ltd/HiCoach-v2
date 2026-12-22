@@ -18,7 +18,8 @@ module Web
       LessonEvent.seen!(@group_class, current_user) if current_user && @group_class.places.exists?(payer: current_user)
     end
 
-    # POST /g/:code/join {myself, child_names: [], child_birth_years: []}. A page from before monthly
+    # POST /g/:code/join {myself, children: [], child_names: [], child_birth_years: []}: children are the names
+    # ticked, child_names those typed in. A page from before monthly
     # payments were taken out can still send pay "monthly": it is refused, so nobody who chose a month
     # is joined paying for each class.
     def join
@@ -26,7 +27,7 @@ module Web
       raise Requests::Refused.new("class_not_monthly", Copy.refusal("class_not_monthly")) if params[:pay] == "monthly"
 
       result = GroupClasses::Join.new(@group_class, current_user, now: Time.current, myself: params[:myself],
-                                                                  child_names: params[:child_names],
+                                                                  child_names: child_names,
                                                                   child_birth_years: params[:child_birth_years],
                                                                   one_week: params[:one_week], one_week_class: params[:one_week_class]).call
       joined(result)
@@ -51,14 +52,13 @@ module Web
       redirect_to page_path
     end
 
-    # POST /g/:code/wait {way, myself, child_names: [], child_birth_years: []}: joins the waiting list,
-    # way "automatic" or "tell". What is open already is given at once, or told of.
+    # POST /g/:code/wait {way, and who as for join}: joins the waiting list, way "automatic" or "tell". What is open already is given at once, or told of.
     def wait
       return redirect_to(page_path) unless current_user
 
       now = Time.current
       GroupClasses::JoinWaitingList.new(@group_class, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
-                                                                    child_names: params[:child_names],
+                                                                    child_names: child_names,
                                                                     child_birth_years: params[:child_birth_years]).call
       GroupClasses::GivePlaces.new(@group_class, now: now).call
       redirect_to page_path
@@ -97,6 +97,9 @@ module Web
 
     private
 
+    # The children typed in, whose birth years are sent in the same order, then those ticked.
+    def child_names = Array(params[:child_names]) + Array(params[:children])
+
     # Who a refused form was for, so the page shows it as it was sent: most of all that the login wasn't
     # ticked, or sending it again would book them a place too. Cut to what the form has room for: it is
     # kept in the session's cookie.
@@ -104,7 +107,8 @@ module Web
       names, years = [ params[:child_names], params[:child_birth_years] ].map do |sent|
         Array(sent).first(GroupClasses::Page::CHILD_FIELDS).map { _1.to_s.first(GroupClasses::Join::NAME_MAX) }
       end
-      flash[:who_sent] = { "myself" => params[:myself].present?, "names" => names, "years" => years }
+      ticked = Children.of(current_user).map(&:name) & Array(params[:children])
+      flash[:who_sent] = { "myself" => params[:myself].present?, "children" => ticked, "names" => names, "years" => years }
     end
 
     # The bank wants to approve the payment with the student: that page, which then finishes joining.

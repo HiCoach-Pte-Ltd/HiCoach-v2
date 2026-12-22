@@ -97,9 +97,19 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
     get "/home"
     assert_select ".web-band-title", "Hi Tom"
     assert_select ".web-empty-title", Student::Home::NEW_TITLE
-    assert_select ".web-empty-text", Student::Home::NEW_LINE
+    assert_select ".web-empty-text", Student::Home::FIND_LINE
+    assert_select ".web-empty a.web-button[href='/explore']", "Find a coach"
     assert_select ".web-agenda", 0
     assert_select ".web-coach-card", 0
+  end
+
+  test "Home for someone who came through a coach that closed asks for a coach's link, not to find another" do
+    CoachStudent.create!(coach_profile: coach, learner: Learner.create!(user: newcomer, name: "Tom"), payer: newcomer, joined_on: Date.new(2026, 12, 1))
+    coach.user.update!(switched_off_at: t("2026-12-10 09:00"))
+    sign_in(newcomer)
+    get "/home"
+    assert_select ".web-empty-text", Student::Home::NEW_LINE
+    assert_select ".web-empty a", 0
   end
 
   test "Lessons: coming up, and the history of past ones" do
@@ -158,7 +168,8 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
       assert_select "a.web-row-link[href='/account/children'] .web-row-name", "Your children"
       assert_select "a.web-row-link[href='/account/children'] .web-row-value", "Chloe"
       assert_select "a.web-row-link[href='/account/holidays'] .web-row-name", "Holidays"
-      assert_select ".web-row-link .web-row-name", "WhatsApp"
+      assert_select "a.web-row-link[href='/explore'] .web-row-name", "Find a coach"
+      assert_select "a.web-row-link[href='/account/whatsapp'] .web-row-name", "WhatsApp"
       assert_select "a.web-row-link[href='/account/calendar']", 0
       assert_select "form.web-account-signout button", "Sign out"
 

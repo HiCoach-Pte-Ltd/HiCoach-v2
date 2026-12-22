@@ -97,6 +97,9 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   app's boxes have the same Grey edge and Grey example text (coach screens audit, finding 5,
   fixed 20 Dec 2026), and a switch that is off is a Paper 2 track with a Grey edge and a Grey
   thumb, as on hicoach.app (finding 4).
+- **Small text on the student pages** (audit 001, finding 14; Recommended: Claude's choice, 23 Dec 2026).
+  A sentence that stands on its own, such as what a card pays or what cancelling costs, is `label` size,
+  14/20. The 12px `caption` is for the short help inside a field, times and dates.
 - **The student pages look like the student side of the app** (Joshua, 12 Dec 2026: "The student
   page looks very ugly, and there is no navigation bars, everything looks messy and blotchy. I
   needs to follow the aesthetics and design principles of what we have been doing. It needs to be

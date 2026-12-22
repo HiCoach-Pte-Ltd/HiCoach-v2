@@ -19,7 +19,7 @@ module Admin
         @chats = with_people(Conversation.not_answered(@now)).order(:waiting_since).limit(LIST_SIZE)
         @requests = Lesson.request_not_answered(@now).includes(:payer, coach_profile: :user).order(:created_at).limit(LIST_SIZE)
       when "reported", "dealt_with"
-        reports = @view == "reported" ? ChatReport.not_dealt_with.order(created_at: :desc) : ChatReport.dealt_with.order(dealt_with_at: :desc)
+        reports = @view == "reported" ? ChatReport.not_dealt_with.order(:created_at, :id) : ChatReport.dealt_with.order(dealt_with_at: :desc, id: :desc)
         @reports = reports.includes(:reporter, :dealt_with_by, conversation: [ :person, { coach_profile: :user } ]).limit(LIST_SIZE)
       else
         @chats = with_people(searched(Conversation.where.not(last_message_at: nil)))
@@ -40,12 +40,11 @@ module Admin
 
     def with_people(scope) = scope.includes(:person, coach_profile: :user)
 
-    # Chats whose coach or student has the words in their name or email.
+    # Chats whose coach or student has the words in their name, email or WhatsApp number.
     def searched(scope)
       return scope if @query.empty?
 
-      like = "%#{Conversation.sanitize_sql_like(@query)}%"
-      people = User.where("name ILIKE :q OR email ILIKE :q", q: like).select(:id)
+      people = People.search(@query).select(:id)
       scope.where(person_id: people).or(scope.where(coach_profile_id: CoachProfile.where(user_id: people).select(:id)))
     end
   end

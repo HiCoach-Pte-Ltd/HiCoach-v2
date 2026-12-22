@@ -18,6 +18,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -29,6 +30,7 @@ import 'booking_models.dart';
 import 'booking_steps.dart';
 import 'calendar_offer_card.dart';
 import 'card_models.dart' show AskingCard;
+import 'class_row.dart';
 import 'coach_video_screen.dart';
 import 'review_widgets.dart';
 import 'student_page.dart';
@@ -101,6 +103,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   bool _customLoading = false;
   Object? _customError;
   int _customAsked = 0;
+
+  /// "Show 2 more classes" was tapped.
+  bool _allClasses = false;
 
   /// The details are for the custom time, not the starts picked.
   bool _byCustom = false;
@@ -639,13 +644,21 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                     failed: state.error is ApiError
                                         ? refusalMessage(state.error!)
                                         : "Couldn't load the times.",
+                                    // A coach who isn't there: another one,
+                                    // as on hicoach.app.
+                                    wayOnLabel: 'Find a coach',
+                                    wayOn: Routes.studentFind,
                                     onRetry: () => ref.invalidate(
                                       bookingScreenProvider(_key),
                                     ),
                                   ),
                                 ]
                               : !screen.open
-                              ? [..._shut(screen), ..._reviews(screen)]
+                              ? [
+                                  ..._shut(screen),
+                                  ..._classes(screen),
+                                  ..._reviews(screen),
+                                ]
                               : _step == _Step.custom
                               ? _customStep()
                               : _step == _Step.details
@@ -680,7 +693,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                       ),
                                     ),
                                 ]
-                              : [..._times(screen), ..._reviews(screen)],
+                              : [
+                                  ..._classes(screen),
+                                  ..._times(screen),
+                                  ..._reviews(screen),
+                                ],
                         ],
                       ),
                     ),
@@ -745,6 +762,31 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     if ((screen.webLabel, screen.webUrl) case (final label?, final url?))
       FilledButton(onPressed: () => _open(url), child: Text(label)),
   ];
+
+  /// The coach's group classes over the times, as on hicoach.app: the first
+  /// few, and the rest once "Show 2 more classes" is tapped.
+  List<Widget> _classes(BookingScreen screen) {
+    final classes = screen.classes;
+    if (classes == null) return const [];
+    final more = _allClasses ? null : classes.moreLabel;
+    return [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          HcSectionLabel(classes.heading),
+          for (final row
+              in more == null ? classes.rows : classes.rows.take(classes.shown))
+            ClassRowView(row),
+          if (more != null)
+            TextButton(
+              onPressed: () => setState(() => _allClasses = true),
+              child: Text(more),
+            ),
+        ],
+      ),
+    ];
+  }
 
   /// The newest reviews after the times, so they don't push booking down,
   /// with "Show all reviews" while more show in all. With none there is no
@@ -1046,6 +1088,9 @@ class _Band extends StatelessWidget {
             )
           else if (screen != null)
             Row(
+              // The photo and the heart stay by the name when a badge and
+              // tags make the words tall, as on hicoach.app.
+              crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space12,
               children: [
                 HcAvatar(
@@ -1092,7 +1137,9 @@ class _Band extends StatelessWidget {
               ],
             ),
           if (title == null &&
-              (screen?.coachVideo != null || screen?.packages != null))
+              (screen?.coachVideo != null ||
+                  screen?.messageLabel != null ||
+                  screen?.packages != null))
             Wrap(
               spacing: HiCoachShape.space8,
               runSpacing: HiCoachShape.space8,
@@ -1104,6 +1151,15 @@ class _Band extends StatelessWidget {
                     onPressed: () => openCoachVideo(context, url: video.url),
                     icon: const Icon(Symbols.play_arrow_rounded, size: 20),
                     label: Text(video.label),
+                  ),
+                // The lines for no free times and for a coach who isn't
+                // taking bookings say to message them: this is where.
+                if (screen?.messageLabel case final label?)
+                  OutlinedButton.icon(
+                    style: inkFocusRing(c, rest: BorderSide(color: c.line)),
+                    onPressed: () => context.push(Routes.studentChat(slug)),
+                    icon: const Icon(Symbols.chat_bubble_rounded, size: 20),
+                    label: Text(label),
                   ),
                 // Its own way in beside booking (Joshua, 21 Dec 2026): the
                 // coach's packages on offer. Booking below stays as it is.

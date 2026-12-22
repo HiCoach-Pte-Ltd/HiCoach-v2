@@ -1,12 +1,12 @@
 module Admin
   # Marking a reported chat as dealt with (spec, Decided 9 Dec 2026): who and when are recorded, and
-  # the report leaves the Reported list for "Dealt with".
+  # the report leaves the Reported list for "Dealt with". A second staff member who presses it changes nothing.
   class ChatReportsController < BaseController
     # POST /chat_reports/:id/dealt_with
     def dealt_with
       report = ChatReport.find(params[:id])
-      report.update!(dealt_with_at: Time.current, dealt_with_by: current_staff) unless report.dealt_with_at
-      redirect_back_or_to admin_chats_path(view: "reported"), notice: "Marked as dealt with."
+      marked = report.deal_with!(current_staff, now: Time.current)
+      redirect_back_or_to admin_chats_path(view: "reported"), notice: marked ? "Marked as dealt with." : "Already dealt with."
     end
   end
 end

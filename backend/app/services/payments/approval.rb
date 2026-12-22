@@ -19,6 +19,14 @@ module Payments
 
     attr_reader :lesson
 
+    # The Approvals for what this login has booked, or asked for, whose hold their bank wants to approve now,
+    # soonest first. A lesson link isn't one: it is approved on the way to confirming it.
+    def self.waiting(user, now:)
+      Lesson.where(payer: user, status: %w[waiting_for_coach confirmed], id: CardPayment.where(status: "needs_action").select(:lesson_id))
+            .includes(:sport, :learner, coach_profile: :user).order(:starts_at)
+            .map { new(_1, user, now: now) }.select(&:reason)
+    end
+
     def initialize(lesson, user, now:)
       @lesson = lesson
       @user = user
@@ -77,6 +85,30 @@ module Payments
       return unless approve_by
 
       "Approve it by #{Copy.day_time(approve_by)}, or the #{noun == "class" ? "place is given up" : "lesson is cancelled"}."
+    end
+
+    # For Home: which payment waits for the bank, and until when.
+    def home_line
+      money = "Your bank wants to approve the payment for your #{noun} on #{when_line}."
+      return "#{money} #{deadline_line}" if deadline_line
+      return "#{money} Approve it now, so the lesson can go ahead when #{Copy.first_name(coach_name)} accepts." if reason == :booking
+
+      "#{money} Approve it now."
+    end
+
+    # What was taken for a lesson or class still unpaid, nil when the amount is only held. payment: what finish
+    # returned.
+    def paid_cents(payment) = (payment.reload.charged_cents if @lesson.unpaid_charge&.reload&.paid?)
+
+    # After the bank approved a hold: "Payment for Sun 27 Dec, 9:00 am approved. S$80 is held on your card, not taken."
+    def approved_line(payment)
+      "Payment for #{when_line} approved. #{Copy.money(payment.amount_cents)} is held on your card, not taken."
+    end
+
+    # Another lesson of theirs the bank wants to approve as well: lessons asked for together each have a payment
+    # of their own. Nil after a lesson link's, which goes back to be confirmed.
+    def next_lesson
+      self.class.waiting(@user, now: @now).first&.lesson if %w[waiting_for_coach confirmed].include?(@lesson.status)
     end
 
     # What Airwallex's form in the browser needs. An earlier payment for the lesson that is still

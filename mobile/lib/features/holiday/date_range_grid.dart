@@ -178,10 +178,10 @@ class _Cell extends StatelessWidget {
   String get _label {
     final date = SgFormat.day(day);
     if (reason != null) return '$date, $reason';
-    if (isFrom && isTo) return '$date, first and last day of your holiday';
-    if (isFrom) return '$date, first day of your holiday';
-    if (isTo) return '$date, last day of your holiday';
-    if (inRange) return '$date, in your holiday';
+    if (isFrom && isTo) return '$date, first and last day of the holiday';
+    if (isFrom) return '$date, first day of the holiday';
+    if (isTo) return '$date, last day of the holiday';
+    if (inRange) return '$date, in the holiday';
     if (today) return '$date, today';
     return date;
   }
