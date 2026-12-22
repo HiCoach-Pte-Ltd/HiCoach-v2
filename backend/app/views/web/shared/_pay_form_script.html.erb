@@ -147,6 +147,10 @@
     }
 
     button.addEventListener("click", function () { open(true); });
+    // The browser's Back brings this page back as it was left, still saving: it is asked for again.
+    window.addEventListener("pageshow", function (event) {
+      if (event.persisted && button.disabled && !ask) window.location.reload();
+    });
     // A booking that waits for its card opens the form by itself, and what is asked for and held stays in sight.
     if (ask) open(false);
   })();

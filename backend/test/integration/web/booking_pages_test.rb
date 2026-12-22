@@ -704,19 +704,24 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a custom time whose card is declined has the way to change it too, and comes back to that time" do
+  test "a custom time whose card is declined has the way to change it too, and comes back to that time and what was picked" do
     coach.update!(custom_times: true)
     with_payments do |fake|
       at_sample_time do
         sign_in_as_lisa
         give_card(lisa)
         fake.decline_with = "card_declined"
-        post "#{PAGE}/book", params: { day: "2026-12-16", starts: "07:15", minutes: "75" }
+        post "#{PAGE}/book", params: { day: "2026-12-16", starts: "07:15", minutes: "75", learner_id: learners(:chloe).id, note: "Bring balls" }
         back = URI(response.location).request_uri
         follow_redirect!
         assert_select "a.web-button[href=?]", "/account/card?return_to=#{CGI.escape(back)}", text: "Change your card"
         get css_select("a.web-button").find { _1.text == "Change your card" }["href"]
         assert_select ".web-head-back[href=?]", back
+
+        get back
+        get "#{PAGE}?day=2026-12-16&starts=07:15&minutes=75"
+        assert_select "textarea[name=note]", text: "Bring balls"
+        assert_select "input[name=learner_id][value='#{learners(:chloe).id}'][checked]"
       end
     end
   end

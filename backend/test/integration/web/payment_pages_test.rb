@@ -373,6 +373,15 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
                                           "Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled."
         assert_select ".web-ask p", text: /payment for your class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./
         assert_select ".web-ask a[href='/account/pay/class/#{place.id}?return_to=%2Fhome']"
+
+        # Back on Home after the class's approval, it says what is held for the place: the most it can cost.
+        post "/account/pay/class/#{place.id}/setup", as: :json
+        intent = response.parsed_body["intent_id"]
+        fake.approve(intent)
+        post "/account/pay/class/#{place.id}", params: { intent_id: intent }, as: :json
+        get "/home"
+        assert_select "#home-approve", "1 payment to approve"
+        assert_select ".web-notice[role=status]", "Payment for Wed 16 Dec, 8:00 am approved. S$60 is held on your card, not taken."
       end
     end
     at_sample_time { get "/home" }

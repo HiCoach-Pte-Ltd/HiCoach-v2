@@ -50,14 +50,14 @@ module Web
 
     private
 
-    # What the next page says: what was owed is paid ("Your card"), or a booked lesson's amount is held (its own
-    # page, or the next approval). A class's page says itself what became of the place.
+    # What the next page says: what was owed is paid ("Your card"), or the amount is held (Home, the lesson's page
+    # or the next approval). A class's own page says itself what became of the place.
     def tell(payment)
       return if params[:month_id]
 
       paid = @approval.paid_cents(payment)
       if paid then flash[:card_paid] = ::Student::CardPage.paid_line(paid)
-      elsif lesson? then flash[:notice] = @approval.approved_line(payment)
+      else flash[:notice] = @approval.approved_line(payment)
       end
     end
 
