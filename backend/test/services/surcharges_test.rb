@@ -198,10 +198,10 @@ class SurchargesTest < ActiveSupport::TestCase
     assert_includes Student::LessonPage.new(priya, users(:priya), now: now).rows, [ "Distance charge", "S$30" ]
 
     lines = -> { Coach::Settings.new(coach.reload).call[:lines][:surcharges] }
-    assert_equal "Added to the price of a lesson whose place you pick, once for each lesson. You have set none.", lines.()
+    assert_equal "You have set none, so no distance charge is added.", lines.()
     coach.update!(surcharge_tiers: TIERS)
     assert_match(/\ANo distance charge is added yet: pick where your trips start/, lines.())
     set_up_charges
-    assert_match(/\AAdded to the price of a new lesson whose place you pick, by the driving distance on Google Maps/, lines.())
+    assert_match(/\AAdded to the price of a new lesson, whether you or the student picks the place, by the driving distance on Google Maps/, lines.())
   end
 end
