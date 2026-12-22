@@ -14,7 +14,7 @@
       var link = event.target.closest && event.target.closest('a[href="#sign-in"]');
       if (!link) return;
       event.preventDefault();
-      pop.showPopover();
+      pop.showPopover({ source: link }); // so Shift+Tab goes back to the link, not to the page behind
     });
     if (<%= flash[:sign_in_error] ? "true" : "false" %>) pop.showPopover();
   })();

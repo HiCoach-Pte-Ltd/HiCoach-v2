@@ -336,6 +336,17 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a declined card books nothing and gives the card page to change it" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.decline_with = "card_declined"
+      send_it(times: [ SUNDAY ])
+      assert_refused :conflict, "card_declined"
+      assert_equal "https://hicoach.app/account/card?return_to=/daniel-reyes", response.parsed_body.dig("error", "web_url")
+      assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
+    end
+  end
+
   test "who may book: signed in, not on their own page, for their own children; Tom books for Chloe too" do
     get BOOKING
     assert_refused :unauthorized, "unauthorized"

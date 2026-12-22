@@ -56,5 +56,12 @@ module Student
       lesson.cancellation.update_columns(reason: "another_booking_accepted")
       assert_equal "Someone else was confirmed for this time first. Nothing is charged.", said
     end
+
+    test "a booking turned down because someone else's was accepted says so" do
+      asked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), status: "waiting_for_coach")
+      Requests::DeclineCompeting.call(daniel, starts_at: asked.starts_at, ends_at: asked.ends_at, except: nil, now: now)
+      assert_equal "declined", asked.reload.status
+      assert_equal "Someone else was confirmed for this time first. Nothing is charged.", LessonPage.new(asked, asked.payer, now: now).intro
+    end
   end
 end

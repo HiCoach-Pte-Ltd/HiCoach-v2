@@ -21,6 +21,7 @@ const _id = '00000000-0000-4000-8000-000000000501';
 const _off = '$_path/$_id/auto_renew_off';
 const _on = '$_path/$_id/auto_renew_on';
 const _cardPage = 'https://hicoach.app/account/card?return_to=%2Fhome';
+const _pay = 'Turn on and pay S\$955';
 const _buysNow =
     'Turning this on buys the next package now: S\$955 from your card.';
 
@@ -54,8 +55,12 @@ Map<String, dynamic> get _offPackage => {
 
 Map<String, dynamic> get _isOff => _with(_offPackage);
 
-Map<String, dynamic> get _usedUp =>
-    _with({..._offPackage, 'renew_now_line': _buysNow});
+Map<String, dynamic> get _usedUp => _with({
+  ..._offPackage,
+  'button': 'Turn on and pay S\$955',
+  'renew_now_line': _buysNow,
+  'shown_cents': 95500,
+});
 
 Map<String, dynamic> get _noCard => _with({
   ..._offPackage,
@@ -237,6 +242,7 @@ void main() {
     await t.pump();
     await t.tap(_button('Turn off'), warnIfMissed: false);
     await t.pump();
+    expect(find.bySemanticsLabel(RegExp('^Sending')), findsOneWidget);
     answer.complete();
     app.adapter.hold = null;
     await t.pumpAndSettle();
@@ -265,28 +271,108 @@ void main() {
     );
   });
 
-  testPhone('a package used up says it buys the next one now, and Turn on '
-      'asks first in those words; Keep it sends nothing', (t) async {
+  testPhone('a package used up names the price on its button, asks first, and '
+      'sends that price; Not now sends nothing', (t) async {
     final app = await _onPackages(t, _app(screen: () => _usedUp));
     expect(find.text(_buysNow), findsOneWidget);
 
-    await _tap(t, _button('Turn on'));
-    expect(_inSheet(find.text('Turn on?')), findsOneWidget);
+    await _tap(t, _button(_pay));
+    expect(_inSheet(find.text('$_pay?')), findsOneWidget);
     expect(_inSheet(find.text(_buysNow)), findsOneWidget);
-    await _tap(t, _inSheet(find.text('Keep it')));
+    expect(find.text('Keep it'), findsNothing);
+    await _tap(t, _inSheet(find.text('Not now')));
     expect(_sheet, findsNothing);
     expect(app.requestsTo('POST', _on), isEmpty);
 
-    await _tap(t, _button('Turn on'));
-    final sure = _inSheet(_button('Turn on'));
+    await _tap(t, _button(_pay));
+    final sure = _inSheet(_button(_pay));
     await t.tap(sure);
     await t.tap(sure, warnIfMissed: false);
     await t.pumpAndSettle();
-    expect(app.requestsTo('POST', _on), hasLength(1));
+    expect(app.requestsTo('POST', _on).single.data, {'shown_cents': 95500});
     expect(
       find.text('Your 10 hours of tennis renews automatically.'),
       findsWidgets,
     );
+  });
+
+  testPhone('credit used up since the screen was read buys nothing: the price '
+      'is said, then asked', (t) async {
+    var usedUp = false;
+    final app = await _onPackages(
+      t,
+      _app(
+        screen: () => usedUp ? _usedUp : _isOff,
+        reply: (o) {
+          if (o.method != 'POST') return null;
+          usedUp = true;
+          return errorReply(409, 'renew_price_not_shown');
+        },
+      ),
+    );
+    await _tap(t, _button('Turn on'));
+    expect(app.requestsTo('POST', _on).single.data, isEmpty);
+    expect(find.text('test message for renew_price_not_shown'), findsOneWidget);
+    expect(find.text(_buysNow), findsOneWidget);
+    expect(_button(_pay), findsOneWidget);
+  });
+
+  testPhone('the package bought by turning it on is read a little later', (
+    t,
+  ) async {
+    var bought = false;
+    final coach = (_screen['coaches'] as List).first as Map<String, dynamic>;
+    await _onPackages(
+      t,
+      _app(
+        screen: () => bought
+            ? {
+                ..._screen,
+                'coaches': [
+                  {
+                    ...coach,
+                    'credit_lines': ['20 h of tennis credit'],
+                  },
+                ],
+              }
+            : _usedUp,
+      ),
+    );
+    await _tap(t, _button(_pay));
+    await _tap(t, _inSheet(_button(_pay)));
+    bought = true;
+    expect(find.text('20 h of tennis credit'), findsNothing);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(find.text('20 h of tennis credit'), findsOneWidget);
+  });
+
+  testPhone('a lost answer to Turn off is read again: it is off, and nothing '
+      'is refused', (t) async {
+    var off = false;
+    await _onPackages(
+      t,
+      _app(
+        screen: () => off ? _isOff : _screen,
+        reply: (o) {
+          if (o.method != 'POST') return null;
+          off = true;
+          return offline(o);
+        },
+      ),
+    );
+    await _tap(t, _button('Turn off'));
+    expect(_button('Turn on'), findsOneWidget);
+    expect(find.textContaining('Could not reach HiCoach'), findsNothing);
+  });
+
+  testPhone('with no connection at all, Turn off says so and stays', (t) async {
+    var down = false;
+    await _onPackages(t, _app(reply: (o) => down ? offline(o) : null));
+    down = true;
+    await _tap(t, _button('Turn off'));
+    expect(find.textContaining('Could not reach HiCoach'), findsOneWidget);
+    expect(_button('Turn off'), findsOneWidget);
   });
 
   testPhone('without a card, the button opens "Your card" in the app', (
@@ -388,15 +474,15 @@ void main() {
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     final app = await _onPackages(t, _app(screen: () => _usedUp));
     expect(t.takeException(), isNull);
-    await _tap(t, _button('Turn on'));
+    await _tap(t, _button(_pay));
     expect(t.takeException(), isNull);
-    await _tap(t, _inSheet(_button('Turn on')));
+    await _tap(t, _inSheet(_button(_pay)));
     expect(app.requestsTo('POST', _on), hasLength(1));
     expect(t.takeException(), isNull);
   });
 
   testPhone('buttons are at least 48px tall', (t) async {
     await _onPackages(t, _app(screen: () => _usedUp));
-    expect(t.getSize(_button('Turn on')).height, greaterThanOrEqualTo(48));
+    expect(t.getSize(_button(_pay)).height, greaterThanOrEqualTo(48));
   });
 }

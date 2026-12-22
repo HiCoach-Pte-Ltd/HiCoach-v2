@@ -57,12 +57,12 @@ module Api
         # The booked page's sentence, or why the time was taken meanwhile.
         def answered = render(json: { notice: page.state == :confirmed ? page.confirmed_line : page.intro, lesson_link: screen })
 
-        # The card to add and the bank's approval carry hicoach.app's page for them as web_url, which comes back to this
+        # The card to add or change and the bank's approval carry hicoach.app's page for them as web_url, which comes back to this
         # link's; the app opens its own "Your card" and "Approve your payment" for them (piece A5).
         def refused(error)
           return_to = "/l/#{@link.display_code}"
           web_url = case error.code
-          when "card_needed", "payment_owed" then WebAddress.url("account/card?#{{ return_to: return_to }.to_query}")
+          when "card_needed", "card_declined", "payment_owed" then WebAddress.url("account/card?#{{ return_to: return_to }.to_query}")
           when "card_needs_approval" then WebAddress.url("account/pay/#{@link.first_lesson.id}?#{{ return_to: return_to }.to_query}")
           end
           render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status

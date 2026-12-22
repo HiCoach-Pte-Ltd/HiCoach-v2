@@ -52,12 +52,13 @@ module Student
         picking = !page.ask_scope? && !page.ask_until?
         days = picking ? page.days : []
         { scope: page.scope, until_on: page.until_on&.iso8601, title: page.title, keep_label: page.keep_label,
+          coach_slug: page.lesson.coach_profile.slug,
           scope_choices: page.ask_scope? ? page.scope_choices.map { |scope, label, hint| { scope: scope, label: label, hint: hint } } : [],
           until_hint: (page.until_hint if page.ask_until?), until_label: (page.until_label if page.ask_until?),
           until_choices: page.ask_until? ? page.until_choices.map { |value, label| { value: value, label: label } } : [],
           continue_label: (page.continue_label if page.ask_until?),
           intro_lines: picking && days.any? ? page.intro_lines : [], one_time: page.one_time?,
-          suggested: (day(page.suggested) if picking && page.suggested), days: days.map { day(_1) },
+          suggested: (day(page.suggested) if picking && page.suggested), days: days.map { day(_1) }, fold: MovePage.fold(days),
           none_line: (page.none_line if picking && days.empty?), message_label: (page.message_label if picking && days.empty?),
           note_label: (page.note_label if picking && days.any?), note_max: page.note_max, button: (page.button if picking && days.any?) }
       end

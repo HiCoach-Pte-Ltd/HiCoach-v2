@@ -758,9 +758,14 @@ class LessonDetails {
     required this.actions,
     this.learner,
     this.calendarFileUrl,
+    this.cardMissingLine,
   });
 
   final LessonCard card;
+
+  /// Under "Card missing": what the coach can do and what happens to the
+  /// lesson. Null when no card is missing, and from a backend that sends none.
+  final String? cardMissingLine;
 
   /// The picked place behind the card's words, and the "Court or meeting
   /// point" line.
@@ -878,6 +883,9 @@ class LessonDetails {
           ? null
           : (id: jsonString(learner, 'id'), name: jsonString(learner, 'name')),
       card: LessonCard.fromJson(jsonMap(json, 'lesson')),
+      cardMissingLine: json.containsKey('card_missing_line')
+          ? jsonOptString(json, 'card_missing_line')
+          : null,
       place: LessonPlace.fromJson(jsonOptMap(json, 'place')),
       title: jsonString(json, 'title'),
       sportName: jsonString(json, 'sport_name'),

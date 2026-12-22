@@ -162,7 +162,7 @@ class _StudentPackageLinkScreenState
           );
         });
       } else {
-        _refused(e);
+        await _refused(e);
       }
     }
   }
@@ -171,8 +171,27 @@ class _StudentPackageLinkScreenState
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(notice)));
 
-  /// The buying box again, with why above it.
-  void _refused(Object e) {
+  /// The buying box again, with why above it. A lost answer may have been a
+  /// yes: the page is read again, and one that now reads as bought says so.
+  Future<void> _refused(Object e) async {
+    if (answerLost(e)) {
+      PackageLinkPage? now;
+      try {
+        now = await ref.refresh(_provider.future);
+      } on Object {
+        // Still no connection: what was refused is said over the page it had.
+      }
+      if (!mounted) return;
+      if (now != null && now.bookButton != null) {
+        ref
+          ..invalidate(studentHomeProvider)
+          ..invalidate(studentPackagesProvider);
+        return setState(() {
+          _sending = false;
+          _approval = null;
+        });
+      }
+    }
     final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
     final promo = e is ApiError && e.code == 'promo_code';
     // Closed meanwhile, no longer this login's, the price changed, or the
