@@ -257,11 +257,6 @@ jobs:
           for n in $(seq 1 12); do
             curl -s -o /dev/null -m 60 -w "$(date +%T) total %{time_total}s, server %header{x-runtime}s, %{http_code}\n" "$API_URL/up" || true
           done
-          gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" \
-            --format 'yaml(spec.template.metadata.annotations, spec.template.spec.containerConcurrency, spec.traffic, status.traffic)' || true
-          echo "--- starts and stops, newest first"
-          gcloud logging read "resource.type=cloud_run_revision AND resource.labels.service_name=$SERVICE AND (textPayload=~\"gone away|puma shutdown|Listening on|FATAL|Memory limit|too many|remaining connection|terminated|Exiting|Error\" OR logName:varlog)" \
-            --project "$PROJECT" --freshness 10m --limit 60 --format 'value(timestamp, severity, textPayload)' 2>&1 | cut -c1-300 || true
         env:
           API_URL: ${{ steps.api.outputs.url }}
 
