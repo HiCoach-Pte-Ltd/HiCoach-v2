@@ -329,6 +329,19 @@ void main() {
       expect(find.text('Serve is better'), findsOneWidget);
     });
 
+    testPhone('another place tapped while it asks: one question, and Leave '
+        'goes to the last place', (t) async {
+      final app = await typed(t);
+      app.container.read(routerProvider).go(Routes.schedule);
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).go(Routes.wallet);
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(path(app), Routes.wallet);
+    });
+
     testPhone('with nothing typed, a notice that opens one screen over '
         'another opens both', (t) async {
       final app = await openChloe(t);

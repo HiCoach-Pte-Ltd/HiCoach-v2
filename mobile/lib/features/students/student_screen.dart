@@ -192,8 +192,16 @@ FutureOr<bool> mayLeaveStudent(BuildContext context, String learnerId) {
       !container.read(studentPageProvider(learnerId).notifier).noteUnsaved) {
     return true;
   }
+  // The menu on a computer can be tapped beside the question: the last place
+  // tapped is asked about, in place of the one before.
+  const question = 'leave-note';
+  Navigator.of(
+    context,
+    rootNavigator: true,
+  ).popUntil((route) => route.settings.name != question);
   return showDialog<bool>(
     context: context,
+    routeSettings: const RouteSettings(name: question),
     builder: (context) => AlertDialog(
       title: const Text('Leave without saving?'),
       content: const Text("What you typed in your note isn't saved yet."),
