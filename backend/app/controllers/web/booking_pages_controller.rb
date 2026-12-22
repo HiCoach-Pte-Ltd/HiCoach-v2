@@ -109,7 +109,7 @@ module Web
 
     # POST /:slug/book {length (minutes), times: [ISO 8601 start], sport_id, repeat,
     # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
-    # court_booker, note, promo_code}; for a custom time {day, starts, minutes} in place of length and times.
+    # court_booker, title, note, promo_code}; for a custom time {day, starts, minutes} in place of length and times.
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
@@ -119,7 +119,7 @@ module Web
                                                           repeat: params[:repeat], learner_id: params[:learner_id],
                                                           child_name: text_param(:child_name), child_birth_year: params[:child_birth_year],
                                                           location_name: text_param(:location_name), court_booker: text_param(:court_booker),
-                                                          note: text_param(:note), place_ticket: params[:place_ticket],
+                                                          title: text_param(:title), note: text_param(:note), place_ticket: params[:place_ticket],
                                                           place_charge_cents: params[:place_charge_cents],
                                                           place_session: params[:place_session],
                                                           location_detail: text_param(:location_detail),
@@ -149,9 +149,9 @@ module Web
     # What the form sent that the page puts back after a refusal: the starts ticked, who it is for, the
     # switch, the place, the court and the note.
     KEPT = %w[sport_id repeat learner_id child_name child_birth_year class_size court_booker location_name location_detail
-              place_ticket place_charge_cents place_session note promo_code].freeze
+              place_ticket place_charge_cents place_session title note promo_code].freeze
     # The typed words, left out when keeping them would make the session cookie too big.
-    KEPT_TYPED = %w[child_name location_name location_detail place_ticket place_charge_cents place_session note].freeze
+    KEPT_TYPED = %w[child_name location_name location_detail place_ticket place_charge_cents place_session title note].freeze
     KEPT_BYTES = 1500
 
     # shortcut: kept in the session cookie, so long typed words (over KEPT_BYTES) are dropped rather than

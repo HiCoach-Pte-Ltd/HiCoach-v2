@@ -50,6 +50,7 @@ class BookingForm {
   /// The place picked from the suggestions, with its charge.
   PickedPlace? picked;
   String court = '';
+  final title = TextEditingController();
   final note = TextEditingController();
 
   /// The promo code as typed; the server reads it and says what it does.
@@ -88,6 +89,7 @@ class BookingForm {
   /// never [weekly].
   Map<String, Object> body({bool weekly = true}) {
     final childName = this.childName.text.trim();
+    final title = this.title.text.trim();
     final note = this.note.text.trim();
     return {
       'sport_id': ?sport,
@@ -106,6 +108,7 @@ class BookingForm {
       if (place.detailText.isNotEmpty) 'location_detail': place.detailText,
       if (classSize.isNotEmpty) 'class_size': classSize,
       if (court.isNotEmpty) 'court_booker': court,
+      if (title.isNotEmpty) 'title': title,
       if (note.isNotEmpty) 'note': note,
       if (_promoCode.isNotEmpty) 'promo_code': _promoCode,
     };
@@ -114,6 +117,7 @@ class BookingForm {
   void dispose() {
     childName.dispose();
     place.dispose();
+    title.dispose();
     note.dispose();
     promo.dispose();
   }
@@ -265,6 +269,7 @@ class BookingDetailsStep extends StatelessWidget {
       listenable: Listenable.merge([
         form.place,
         form.place.text,
+        form.title,
         form.note,
         form.promo,
       ]),
@@ -273,7 +278,10 @@ class BookingDetailsStep extends StatelessWidget {
         final court = screen.courtChoices
             .where((choice) => choice.value == form.court)
             .firstOrNull;
-        final note = form.note.text.trim();
+        final note = [
+          form.title.text.trim(),
+          form.note.text.trim(),
+        ].where((words) => words.isNotEmpty).join(', ');
         final promo = form._promoCode;
         final rows = [
           (
@@ -415,6 +423,19 @@ class BookingDetailsStep extends StatelessWidget {
   ];
 
   List<Widget> _noteBody(BuildContext context) => [
+    if (screen.title case final title?) ...[
+      HcTextField(
+        label: title.label,
+        controller: form.title,
+        enabled: enabled,
+        maxLength: title.max,
+        textCapitalization: TextCapitalization.sentences,
+      ),
+      Text(
+        title.hint,
+        style: HiCoachText.label.copyWith(color: context.colors.grey),
+      ),
+    ],
     HcTextField(
       label: screen.noteLabel,
       controller: form.note,

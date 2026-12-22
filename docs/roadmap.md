@@ -153,11 +153,9 @@ Smaller, found while building:
   signed in now sits beside the logo and the links have one line under it (121px). On a phone the Banners page's
   file picker ran 34px past the edge; it now stays inside.
 - Fixed 16 Dec: the app's sheet for joining a group class marks who has a place already. `join.who` says it for the login (`myself.in`) and each child (`children[].in`), by the rule joining uses; the sheet shows them ticked, not changeable, with "Has a place", and doesn't send them again. Found 16 Dec (the review of the app's join sheet).
-- When Lisa has booked Chloe into a weekly class, gives up one week, and Tom adds Chloe back for that week, Tom
-  becomes the payer of the weekly membership and of every later week Lisa booked (`GroupClasses::TakePlaces`, on
-  hicoach.app and in the app alike). Lisa's hold is let go and Tom's taken, so nothing is held twice, but Lisa is
-  not told and her page still reads "Your place is booked". This is a money rule, so it waits on Joshua (see
-  "Questions for Joshua"). Found 16 Dec (the review of joining a class in the app).
+- Fixed 22 Dec, as Joshua answered on 21 Dec: when Tom adds Chloe back for one week of a class Lisa booked, only
+  that week is Tom's. Before, Tom became the payer of every later week too. Found 16 Dec (the review of joining a
+  class in the app).
 - Fixed 14 Dec: the daily job that reads coaches' trip-start positions again (slice 11, piece 1) read them in
   no set order, so one of its tests passed or failed by chance and failed on `main` after piece 2's merge.
   It now reads the place that has waited longest first, which is also the right order when Google stops a
@@ -597,6 +595,14 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- Two parents and one child in a weekly class (built 22 Dec 2026). Two things are open:
+  1. Lisa books Chloe into the class every week and gives up Wed 16 Dec, and Tom adds Chloe back for that day.
+     Then Lisa cancels the entire series. Today Tom's week goes too: nothing is charged, and he isn't told. If
+     she cancels while his bank is still approving, he keeps it. Reply "keep" for Tom to keep his week either
+     way, or "cancel and tell him". Recommended: keep, because he booked and pays for that week himself.
+  2. Lisa cancels the entire series, then Tom books Chloe in every week, while Lisa's card is still held for one
+     week. Built: that week stays Lisa's, and Tom pays for all the others. Reply "yes" to keep it, or "Tom" for
+     him to take over that week too. Recommended: yes.
 - Anonymous reviews (built 22 Dec 2026) need a sentence in the terms and one in the privacy policy before
   launch, as you decided on 21 Dec. Neither page has been changed. Reply "yes" to use these, or send your own:
   1. Terms: "You can post a review of a coach anonymously. Your name is then hidden from the coach and from

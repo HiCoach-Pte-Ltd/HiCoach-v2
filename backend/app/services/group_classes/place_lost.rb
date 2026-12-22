@@ -5,7 +5,8 @@ module GroupClasses
   # in it carry on. Nothing is charged.
   #
   # In a weekly class it is that week's place only, and the student keeps the later weeks; the third
-  # time, they leave the weekly class, as a weekly lesson stops after 3 (Payments::HoldFailed).
+  # time, they leave the weekly class, as a weekly lesson stops after 3 (Payments::HoldFailed). Only the
+  # weeks of the parent who pays for the weekly class count: a week the other parent added is their own.
   #
   # The payer and the coach are each told (class_place_lost).
   class PlaceLost
@@ -37,7 +38,7 @@ module GroupClasses
 
     # Since they last joined the weekly class: the member's row changes only then.
     def times_lost
-      GroupClassPlace.where(learner_id: @place.learner_id, cancelled_reason: "card", cancelled_at: member.updated_at..)
+      GroupClassPlace.where(learner_id: @place.learner_id, payer_id: member.payer_id, cancelled_reason: "card", cancelled_at: member.updated_at..)
                      .joins(:group_class).where(group_classes: { group_class_series_id: member.group_class_series_id }).count
     end
 

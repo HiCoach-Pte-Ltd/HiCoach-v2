@@ -11,7 +11,8 @@
 # - A student who approved their payment while joining, and left before the page finished, joins now.
 #   One who didn't finish within 15 minutes is let go.
 # - Months paid before monthly payments were taken out run to their end (GroupClasses::Subscriptions):
-#   a place a paid month covers is never held or charged for, and every other place is.
+#   a place a paid month covers is never held or charged for, and every other place is. The payer is
+#   told before the first of those holds (class_month_ending), so that goes before the holds here.
 # - Holds left on places given up in time, and on classes that aren't happening, are let go.
 #
 # What Airwallex can't be reached for is left for the next run.
@@ -24,9 +25,11 @@ class ClassPaymentsJob < ApplicationJob
     now = Time.current
     charge(now)
     finish_late_payments(now)
+    subscriptions = GroupClasses::Subscriptions.new(now: now)
+    subscriptions.tell_before_first_hold
     hold(now)
     finish_joining(now)
-    GroupClasses::Subscriptions.new(now: now).call
+    subscriptions.call
     release(now)
   end
 

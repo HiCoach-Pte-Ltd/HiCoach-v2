@@ -604,7 +604,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_260000) do
     t.boolean "still_counts"
     t.datetime "free_until"
     t.boolean "monthly", default: false, null: false
-    t.index ["group_class_id", "learner_id"], name: "index_group_class_places_on_group_class_id_and_learner_id", unique: true
+    t.boolean "one_week", default: false, null: false
+    t.index ["group_class_id", "learner_id"], name: "index_group_class_places_on_learner_in_class", unique: true, where: "((status)::text = 'confirmed'::text)"
     t.index ["group_class_id"], name: "index_group_class_places_on_group_class_id"
     t.index ["learner_id"], name: "index_group_class_places_on_learner_id"
     t.index ["payer_id"], name: "index_group_class_places_on_payer_id"
