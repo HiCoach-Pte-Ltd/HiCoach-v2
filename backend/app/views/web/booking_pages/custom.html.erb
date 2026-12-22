@@ -6,9 +6,7 @@
 <%= render "web/shared/head", back_path: @custom.back_path, back_label: @custom.back_label, title: @custom.title, line: @custom.with_line %>
 
 <div class="web-detail">
-  <% if flash[:book_error] %>
-    <p class="web-error" role="alert"><%= flash[:book_error] %></p>
-  <% end %>
+  <%= render "refused" %>
 
   <form class="web-sheet web-custom" action="<%= @custom.booking_path %>#book" method="get"
         data-custom-form data-check="<%= @custom.check_path %>">
