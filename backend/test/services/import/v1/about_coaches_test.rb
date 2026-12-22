@@ -23,6 +23,15 @@ class Import::V1::AboutCoachesTest < ActiveSupport::TestCase
     assert_nil Review.find_by!(author: moved(:lisa), coach_profile: moved(:maya).coach_profile).words
   end
 
+  test "a review by someone v1 had no name for doesn't show the start of their email" do
+    import
+
+    by_tom = -> { Reviews::Shown.list(moved(:daniel).coach_profile, now: NOW, limit: 5).last.author }
+    assert_equal "A student", by_tom.call
+    moved(:tom).update!(name: "Tom Lee", name_needed: false)
+    assert_equal "Tom L.", by_tom.call
+  end
+
   test "one author's two reviews of a coach become the last one, which they can change" do
     import
 
