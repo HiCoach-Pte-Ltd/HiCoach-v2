@@ -198,17 +198,18 @@ Smaller, found while building:
 - Fixed 22 Dec: a late cancellation whose hold had been let go just before it was cancelled (a hold being
   renewed, for one) was never charged. The saved card is now charged within 5 minutes, or the lesson is
   recorded as unpaid. Found 12 Dec 2026.
-- The "Not cancelled yet" line on the "Account" section doesn't count months of a class not paid yet,
-  weekly-class memberships, waiting-list places or packages that still renew by themselves when one of
-  those is all that is left. Found 12 Dec.
+- Fixed 22 Dec: the "Not cancelled yet" line on the "Account" section now also counts weekly-class memberships,
+  weekly classes, waiting-list places and packages that still renew by themselves, so it no longer disappears
+  while one of those is left. Found 12 Dec.
 - Fixed 22 Dec: a coach who gave credit back and then lowered the amount read the new, lower amount on the
   lesson, though the credit stayed as it was when a booked lesson had already reserved it. The student was
   told the lower amount too. Amounts below what is already used are no longer offered, and are refused. Found
   12 Dec.
-- When credit that arrives can't be given to the booked lessons because of a fault, the fault is
-  reported and it is not tried again: those lessons use the credit at their end, and until then show
-  the card. A purchase that was paid for still gives its credit. A step that tries again would close
-  this. Found 12 Dec.
+- Fixed 22 Dec: when credit that arrives can't be given to the booked lessons because of a fault, it is
+  reported and now tried again, 5 times over a few minutes (`TopUpCreditJob`). Until then those lessons
+  showed the card and used the credit only at their end. Found 12 Dec.
+- Fixed 22 Dec: someone who pressed a pay or card button too many times in a minute read "Cards can't be added
+  right now", also on a page for paying a lesson. It now says "That's a lot at once. Wait a minute, then try again."
 - A late cancellation that credit paid in full stays in the list the charging job looks at every
   5 minutes, and each run finds nothing to take for it. Found 12 Dec.
 - Fixed 22 Dec: a lesson that was taught, whose hold Airwallex dropped and said so (a lesson waiting more than
@@ -216,10 +217,13 @@ Smaller, found while building:
   then, was marked completed without being recorded as unpaid. The coach was not paid and nobody was told. It is
   now recorded as unpaid, as a late cancellation in the same spot is. Found 12 Dec 2026.
 - When a month of a class is dropped and letting its payment go at Airwallex fails, nothing tries again:
-  the hold stays until the bank drops it. Found 12 Dec.
+  the hold stays until the bank drops it. Found 12 Dec. Left as it is (22 Dec), with the month payment let go
+  under the coach's lock above: no month has been sold since monthly payments were taken out, v2 has never been
+  live with them, and `GroupClasses::PayMonth` is to be deleted.
 - The database has no limit on how long a request or job waits for a coach's lock (`lock_timeout`), so a
   lock held for long delays the every-minute job that closes what switched-off accounts still have.
-  Found 12 Dec.
+  Found 12 Dec. Left as it is (22 Dec): a limit would also stop a payment half way, after the card is charged
+  and before HiCoach has written it down, which is worse than a wait.
 - Fixed 12 Dec: a lesson whose hold had run out at Airwallex, with Airwallex's message never arriving, could
   never be charged. Every run failed, the lesson stayed confirmed and the coach was never paid. This could
   happen to a lesson that waited on a no-show report, or on an account that was switched off. When the money

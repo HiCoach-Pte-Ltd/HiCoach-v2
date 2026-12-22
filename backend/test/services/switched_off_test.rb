@@ -693,6 +693,30 @@ class SwitchedOffTest < ActiveJob::TestCase
     end
   end
 
+  test "the line staff read counts what is left when no lesson, place or class is" do
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    mei = coach_profiles(:mei)
+    left = -> { SwitchedOff::Booked.new(sarah, now: Time.current).left_line }
+    give_card(sarah)
+    # What the sample data books for Sarah is closed first.
+    only_mark_off(sarah)
+    run_jobs
+    sarah.update_columns(switched_off_at: nil)
+    with_payments do
+      assert_nil left.call
+      GroupClassWait.create!(group_class: make_class(by: mei, starts_at: "2026-12-22T08:00:00+08:00"), learner: learners(:sarah_koh), payer: sarah)
+      assert_equal "Not cancelled yet: 1 waiting list place. HiCoach keeps trying; look again in a few minutes.", left.call
+
+      Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), sarah, now: Time.current, auto_renew: true).call
+      assert_equal "Not cancelled yet: 1 waiting list place and 1 package that still renews by itself. " \
+                   "HiCoach keeps trying; look again in a few minutes.", left.call
+      only_mark_off(sarah)
+      run_jobs
+      assert_nil left.call
+      SwitchedOff::Booked.new(sarah, now: Time.current).then { assert_equal "Nothing is booked, so nothing is cancelled.", _1.line }
+    end
+  end
+
   test "a lesson that can't be closed doesn't go ahead: from 24 hours before, it is cancelled all the same, credit goes back and the coach is told" do
     give_card(sarah)
     batch = give_credit(sarah, 30)

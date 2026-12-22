@@ -100,7 +100,8 @@ module SwitchedOff
     # 1 upcoming lesson and 1 class place. HiCoach keeps trying; look again in a few minutes." Nil
     # when nothing is left.
     def left_line
-      "Not cancelled yet: #{parts.map(&:last).to_sentence}. HiCoach keeps trying; look again in a few minutes." if parts.any?
+      left = parts.map(&:last) + quiet_parts
+      "Not cancelled yet: #{left.to_sentence}. HiCoach keeps trying; look again in a few minutes." if left.any?
     end
 
     private
@@ -113,6 +114,15 @@ module SwitchedOff
           [ "closes", waiting, n[:waiting] ], [ "gives up", some(n[:places], "class place"), n[:places] ],
           [ "cancels", some(n[:classes], "group class"), n[:classes] ] ].select { _1.last.positive? }.map { _1.first(2) }
       end
+    end
+
+    # What switching off also ends, but line doesn't list before staff confirm: with nothing else left it
+    # would read as if all was closed.
+    def quiet_parts
+      renews = renewing.count
+      [ [ members.count, "weekly class membership" ], [ waits.count, "waiting list place" ], [ class_series.count, "weekly class" ] ]
+        .filter_map { |count, word| some(count, word) if count.positive? } +
+        [ ("#{renews} #{renews == 1 ? 'package that still renews by itself' : 'packages that still renew by themselves'}" if renews.positive?) ].compact
     end
 
     def some(count, word) = "#{count} #{word.pluralize(count)}"

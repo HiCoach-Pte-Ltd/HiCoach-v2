@@ -30,13 +30,13 @@ module Credits
     end
 
     # The same from inside a save that must not fail with it, such as a purchase whose card is already
-    # charged: the pass runs on a savepoint, so one that fails is undone alone and reported.
-    # shortcut: a pass that fails is reported and not tried again; those lessons then use the credit
-    # at their end, as before. Run it from a job that retries if this is ever reported.
+    # charged: the pass runs on a savepoint, so one that fails is undone alone and reported, and
+    # TopUpCreditJob tries it again.
     def self.attempt(whose)
       ApplicationRecord.transaction(requires_new: true) { call(whose) }
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { credit_not_topped_up: "#{whose.class.name} #{whose.id}" })
+      ActiveRecord.after_all_transactions_commit { TopUpCreditJob.perform_later(whose) }
     end
 
     # The same once whatever freed the credit is saved, so it sees the lessons as that leaves them,

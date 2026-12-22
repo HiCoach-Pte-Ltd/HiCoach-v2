@@ -13,7 +13,7 @@ module Api
 
         # Each start opens a payment with Airwallex, so they are limited as the website limits them, for each login.
         rate_limit to: ::Web::PaymentsController::STARTS_A_MINUTE, within: 1.minute, by: -> { current_user.id }, name: "pay",
-                   with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("card_unavailable")) }, store: Rails.cache,
+                   with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("slow_down")) }, store: Rails.cache,
                    only: %i[setup create]
 
         before_action :find_approval
