@@ -525,7 +525,8 @@ class _Failed extends StatelessWidget {
                 child: const Text('Try again'),
               ),
             TextButton(
-              onPressed: () => context.pop(),
+              onPressed: () =>
+                  context.canPop() ? context.pop() : context.go(Routes.holiday),
               child: const Text('Change dates'),
             ),
           ],
