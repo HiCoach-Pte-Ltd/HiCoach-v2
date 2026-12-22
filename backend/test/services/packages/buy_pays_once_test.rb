@@ -26,7 +26,7 @@ module Packages
 
     def buy(typed = nil, user: sarah, link: @link, **more) = Buy.new(link.reload, user, now: Time.current, promo_code: typed, **more)
     def tries(user = sarah) = PackagePurchase.where(payer: user).order(:created_at, :id)
-    # Each try's status and why it failed, in the order of the words (the tries are made in the same frozen second).
+    # Each try's status and why it failed (or, while it is still "starting", why it is being given up), in the order of the words (the tries are made in the same frozen second).
     def states = tries.pluck(:status, :failure_code).sort_by { _1.join(" ") }
     def credit(user = sarah) = CreditBatch.where(payer: user, coach_profile: daniel)
     def uses = @code.uses.counted.count
@@ -285,7 +285,7 @@ module Packages
         end
 
         refused("card_hold_unavailable") { buy.call }
-        assert_equal [ [ "starting", nil ] ], states
+        assert_equal [ %w[starting replaced] ], states
         assert_equal [ [ first.intent_id, 95_500 ] ], fake.captured
         assert_empty fake.released
 
@@ -302,7 +302,7 @@ module Packages
 
         assert_raises(Payments::Unavailable) { buy.start }
         refused("card_hold_unavailable") { buy.call }
-        assert_equal [ [ "starting", nil ] ], states
+        assert_equal [ %w[starting replaced] ], states
         assert_empty fake.held
 
         fake.define_singleton_method(:release, cancel)
@@ -318,7 +318,7 @@ module Packages
         cancel = fake.method(:release)
         fake.define_singleton_method(:release) { |_id| raise Payments::Unavailable, "timed out" }
         refused("card_hold_unavailable") { buy.call }
-        assert_equal [ [ "starting", nil ] ], states
+        assert_equal [ %w[starting needs_approval] ], states
 
         fake.define_singleton_method(:release, cancel)
         refused("package_needs_approval") { buy.call }
@@ -392,7 +392,7 @@ module Packages
         fake.define_singleton_method(:release) { |_id| raise Payments::Unavailable, "timed out" }
 
         Buy.sweep(now: now + 49.hours)
-        assert_equal [ [ "starting", nil ] ], states
+        assert_equal [ %w[starting abandoned] ], states
       end
     end
 

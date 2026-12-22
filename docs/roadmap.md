@@ -596,6 +596,14 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- A package payment is taken once (built 22 Dec 2026). Two things are open:
+  1. Money that goes back by itself (the late payment of a try that was given up, or the first of two people
+     buying through one link). The student isn't told. Reply "tell them", with the words if you have any, or
+     "no". Recommended: tell them, by email: "S$955 is going back to your card. It was for a package payment
+     that didn't go through."
+  2. A student paid, Airwallex's answer was lost, and the coach was switched off or removed before HiCoach heard
+     of it. The student now gets the credit, which nobody can book with, as they would had the answer arrived
+     in time. Reply "refund" to send the money back at once instead, or "keep". Recommended: refund.
 - A coach closing their own account (built 22 Dec 2026). Each is built on the cautious side, which moves no
   money and deletes nothing extra, until you answer:
   1. The wallet. "Paid on the next Sunday as usual" is built as HiCoach asking for the withdrawal in the

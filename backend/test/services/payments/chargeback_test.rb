@@ -219,4 +219,19 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       assert_nil wallet[:owed_line]
     end
   end
+
+  test "a dispute of a package payment that never became a purchase is written to the log for staff, and moves no money" do
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    failed = PackagePurchase.create!(package: package, coach_profile: daniel, sport: sports(:tennis), payer: sarah, hours: 10, price_cents: 95_500,
+                                     expiry_weeks: 52, payout: "per_lesson", status: "failed", failure_code: "abandoned", intent_id: "int_failed")
+    logged = []
+    with_payments do |fake|
+      Rails.logger.stub(:error, ->(line) { logged << line }) do
+        assert_nil dispute(fake, failed, "CHARGEBACK", "REQUIRES_RESPONSE")
+      end
+    end
+    assert_match(/dst_1 is of package purchase #{failed.id}, which failed \(abandoned\).*Staff must answer it at Airwallex/, logged.sole)
+    assert_empty CardDispute.all
+  end
 end

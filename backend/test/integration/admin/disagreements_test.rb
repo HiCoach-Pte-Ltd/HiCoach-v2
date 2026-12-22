@@ -106,6 +106,21 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_equal "starting", refund.reload.status
   end
 
+  test "a refund that failed for a package payment that never became a purchase says so, and is sent again" do
+    daniel = coach_profiles(:daniel)
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    failed = PackagePurchase.create!(package: package, coach_profile: daniel, sport: sports(:tennis), payer: users(:lisa), hours: 10,
+                                     price_cents: 95_500, expiry_weeks: 52, payout: "per_lesson", status: "failed", intent_id: "int_failed")
+    refund = failed.card_refunds.create!(amount_cents: 95_500, status: "failed", failure_reason: "Card closed")
+    sign_in_approver
+    text = ActionController::Base.helpers.strip_tags(page).squish
+    assert_includes text, "S$955 to Lisa Moh's card, for a payment for a package with Daniel Reyes that didn't become a purchase. " \
+                          "No credit was given for it."
+    assert_not_includes text, "who was removed"
+    post refund_again_admin_coach_removal_path(daniel, refund.id)
+    assert_equal "starting", refund.reload.status
+  end
+
   test "staff open the photos and PDFs each side sent" do
     MediaStore.current = MediaStore::Fake.new
     files = Disagreements::Files.new(lesson, user: users(:lisa), side: "student", now: t("2026-12-12 12:30"))

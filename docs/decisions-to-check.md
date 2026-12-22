@@ -271,11 +271,12 @@ use 10 hours of tennis at S$955.
   other choices: charge the new price without asking, or take a lower price without asking and stop only a
   higher one.
 - **M57. An earlier try that turns out to have been paid.** Built: before a new try, HiCoach asks Airwallex
-  what became of the login's earlier try through the link. If the bank had approved it, it is taken; if its
-  money was already taken, it is recorded. The package is bought with that first payment, at the amount that
-  try was pressed for, and the card is asked for nothing more. So a student whose first press at S$955 lost
-  its answer, and who presses again after the coach lowered the price to S$900, has paid S$955: the money had
-  already left the card. The other choice is to send the first payment back and charge the new press.
+  what became of the login's earlier try through the link. If its money was already taken, the package is
+  bought with that payment and the card is asked for nothing more. So a student whose first press at S$955
+  lost its answer, and who presses again after the coach lowered the price to S$900, has paid S$955: the money
+  had already left the card. If the money was only held, it is taken when it is the amount the new button
+  showed, and let go when it isn't, so the same student pays S$900. The package renews automatically or not as
+  the newest press said. The other choice is to send a first payment that was taken back and charge the new press.
 - **M58. When Airwallex can't say what became of an earlier try.** Built: the new press is refused with "Your
   card couldn't be checked right now. Try again in a minute." and nothing is charged. A try is recorded as
   given up only after Airwallex has cancelled its payment, here and in the hourly check that gives up a
@@ -285,8 +286,10 @@ use 10 hours of tennis at S$955.
   and no credit is given. This covers money Airwallex reports for a try HiCoach had already given up or that
   had failed (HiCoach itself never takes it, so someone took it by hand in Airwallex's pages), and a payment
   whose answer was lost when another login bought through the same link before HiCoach heard of it. It is what
-  a month of a weekly class already does. Staff see it as an error line in the server's log and a refund in
-  Airwallex; there is no admin list for it yet. The other choice is to keep the money and give the package.
+  a month of a weekly class already does. The server's log has an error line, and a refund that fails is on
+  the Disagreements page with "Send it again". The student isn't told that money is on its way back; tell me if
+  they should be, and in what words. If their bank also gives the money back in a dispute they have it twice, so
+  staff must answer that dispute at Airwallex; only the server's log says so. The other choice is to keep the money and give the package.
 
 ## Money decisions in work that is not merged yet
 
