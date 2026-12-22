@@ -154,13 +154,18 @@
             <td><%= listing.sport.name %></td>
             <td><%= listing.hourly_rate_cents ? Copy.money(listing.hourly_rate_cents) : "Not set yet" %></td>
             <td>
-              <%= form_with url: admin_coach_sport_path(@coach, listing.sport), method: :patch, class: "admin-row-form" do %>
-                <select name="to_sport_id" aria-label="Move <%= listing.sport.name %> to">
-                  <% @other_sports.reject { _1.id == listing.sport_id }.each do |sport| %>
-                    <option value="<%= sport.id %>"><%= sport.name %></option>
-                  <% end %>
-                </select>
-                <button type="submit" class="admin-link-button">Move</button>
+              <% to = @other_sports.reject { _1.id == listing.sport_id } %>
+              <% if to.empty? %>
+                HiCoach has no other sport yet.
+              <% else %>
+                <%= form_with url: admin_coach_sport_path(@coach, listing.sport), method: :patch, class: "admin-row-form" do %>
+                  <select name="to_sport_id" aria-label="Move <%= listing.sport.name %> to">
+                    <% to.each do |sport| %>
+                      <option value="<%= sport.id %>"><%= sport.name %></option>
+                    <% end %>
+                  </select>
+                  <button type="submit" class="admin-link-button">Move</button>
+                <% end %>
               <% end %>
             </td>
           </tr>

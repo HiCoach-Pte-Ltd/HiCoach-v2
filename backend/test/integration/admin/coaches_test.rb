@@ -182,6 +182,18 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     MediaStore.current = MediaStore::Fake.new
   end
 
+  test "a listing can be moved only when there is another sport to move it to" do
+    CoachSport.find_or_create_by!(coach_profile: coach, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    get "/admin/coaches/#{coach.id}"
+    assert_select "#sports td", text: "HiCoach has no other sport yet."
+    assert_select "#sports button", 0
+
+    Sport.create!(name: "Padel")
+    get "/admin/coaches/#{coach.id}"
+    assert_select "#sports option", text: "Padel", count: 1
+    assert_select "#sports button", text: "Move"
+  end
+
   test "moving a coach's listing takes their lessons for that sport with it" do
     paddle = Sport.create!(name: "Paddle")
     padel = Sport.create!(name: "Padel")
