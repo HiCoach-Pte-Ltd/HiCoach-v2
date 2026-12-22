@@ -29,12 +29,17 @@ module GroupClasses
     end
 
     # Gives up the place, and tells the payer when it costs them (class_late_charge): another parent,
-    # or a holiday, may have given it up. free: never charged. Run it inside the coach's lock.
-    def self.give_up(place, now:, free: false)
+    # or a holiday, may have given it up. free: never charged. by: the login that gave it up, named in the
+    # notice when someone else pays; nil for a holiday, whose own notice says who set it. Run it inside the
+    # coach's lock.
+    def self.give_up(place, now:, free: false, by: nil)
       cents = cost_cents(place, now: now) unless free
       place.update!(status: "cancelled", cancelled_at: now, late_charge_cents: cents)
       # The student who started the class takes it with them, so nobody else can take the place.
-      tell(place, "class_late_charge", amount_cents: cents, for_everyone: (true if place.starter?)) if cents
+      return unless cents
+
+      tell(place, "class_late_charge", amount_cents: cents, for_everyone: (true if place.starter?),
+                                       parent_name: (by.name if by && by.id != place.payer_id))
     end
 
     # Someone has joined: when the class would now be over its capacity with those who cancelled

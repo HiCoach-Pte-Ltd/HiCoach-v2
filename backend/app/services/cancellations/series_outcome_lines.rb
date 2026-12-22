@@ -92,13 +92,12 @@ module Cancellations
     def not_charged_sentence(group, subject = "#{@payer} isn't charged")
       held = payments(group).select(&:hold_placed?).sum(&:held_cents)
       card = payments(group).sum(&:card_cents)
-      credit_minutes = payments(group).sum(&:credit_minutes)
       parts = []
       if held.positive? then parts << "the #{Copy.money(held)} hold on the card is released"
       elsif card.positive? then parts << "nothing is taken from the card"
       end
-      parts << "#{Copy.credits(credit_minutes)} goes back to #{@payer}'s credits" if credit_minutes.positive?
-      parts.empty? ? "#{subject}." : "#{subject}; #{parts.join(' and ')}."
+      parts += Credits.back_clauses(payments(group).sum(&:back_minutes), payments(group).sum(&:expired_minutes), @payer)
+      parts.empty? ? "#{subject}." : "#{subject}; #{parts.to_sentence}."
     end
 
     def penalty_line

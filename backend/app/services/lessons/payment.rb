@@ -22,6 +22,12 @@ module Lessons
       [ lesson.reserved_credit_minutes + credit_on_confirming, lesson.duration_minutes ].min
     end
 
+    # What becomes of that credit if the lesson is cancelled free: some of it can have passed its last day. Kept once
+    # read, so a line written after the lesson is cancelled says the same.
+    def freed = @freed ||= Credits.freed_by_cancelling(lesson, now: @now)
+    def back_minutes = freed.back.minutes
+    def expired_minutes = freed.expired_minutes
+
     # What the card would be charged: the price of the minutes credits don't cover and the distance
     # charge, raised to the lowest card payment of the lesson's own fee; 0 when credits cover the whole
     # lesson and it has no distance charge.

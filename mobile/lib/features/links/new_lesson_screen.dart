@@ -10,6 +10,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/focus_ring.dart';
@@ -1187,10 +1188,12 @@ class _ChoiceTile extends StatelessWidget {
                         subtitle!,
                         style: HiCoachText.caption.copyWith(color: c.grey),
                       ),
+                    // Under the words with large text, which need its room.
+                    if (HcLayout.largeTextOf(context)) ?trailing,
                   ],
                 ),
               ),
-              ?trailing,
+              if (!HcLayout.largeTextOf(context)) ?trailing,
             ],
           ),
         ),

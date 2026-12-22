@@ -14,16 +14,15 @@ module Coach
 
     # What a lesson's cancellation does for its payer (a Lessons::Payment): credit alone goes back
     # (within 24 hours it reads as the lesson given back as credit); a card is never charged, its hold
-    # is released or nothing was taken; credit with a card goes back too.
+    # is released or nothing was taken; credit with a card goes back too. Credit past its last day doesn't.
     def self.money(payment, within_24_hours:)
       payer = payment.payer_first_name
       card = payment.card_cents.positive?
-      credit = payment.credit_minutes.positive?
-      return credit_only(payment, within_24_hours) if credit && !card
+      return credit_only(payment, within_24_hours) if payment.back_minutes.positive? && payment.expired_minutes.zero? && !card
 
       lines = [ "#{payer} isn't charged." ]
       lines << (payment.hold_placed? ? "The #{Copy.money(payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.") if card
-      lines << "#{Copy.credits(payment.credit_minutes)} goes back to #{payer}'s package." if credit
+      lines += Credits.back_clauses(payment.back_minutes, payment.expired_minutes, payer, to: "package").map { "#{_1.upcase_first}." }
       Copy.sentences(lines.join(" "))
     end
 
@@ -169,8 +168,8 @@ module Coach
     # clause: "Sarah Koh and Sarah Chen aren't charged".
     def self.payers(lessons)
       by_payer = lessons.group_by { _1[1] }.transform_values { |group| group.map(&:last) }
-      with_credit = by_payer.select { |_, payments| payments.any? { _1.credit_minutes.positive? } }.keys
-      credit_only = with_credit.select { |payer| by_payer[payer].none? { _1.card_cents.positive? } }
+      with_credit = by_payer.select { |_, payments| payments.any? { _1.back_minutes.positive? } }.keys
+      credit_only = with_credit.select { |payer| by_payer[payer].all? { _1.card_cents.zero? && _1.expired_minutes.zero? } }
       not_charged = by_payer.keys - credit_only
       [ ("#{not_charged.to_sentence} #{not_charged.size == 1 ? "isn't" : "aren't"} charged" if not_charged.any?),
         *with_credit.map { "#{_1}'s credit is back in the package" } ].compact.join("; ")

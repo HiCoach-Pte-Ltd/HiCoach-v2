@@ -5,6 +5,7 @@ import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/students/students_screen_test.dart' show loadAppFonts;
 import '../../support/pump.dart';
 
 LessonCard lesson(Map<String, dynamic> o) => LessonCard.fromJson({
@@ -372,9 +373,62 @@ void main() {
     );
   });
 
-  Color blockOf(WidgetTester t) => t
-      .widget<Container>(find.byKey(const ValueKey('lesson-time-block')))
-      .color!;
+  /// How the card's time block is drawn.
+  BoxDecoration blockBox(WidgetTester t) =>
+      t
+              .widget<DecoratedBox>(
+                find
+                    .descendant(
+                      of: find.byKey(const ValueKey('lesson-time-block')),
+                      matching: find.byType(DecoratedBox),
+                    )
+                    .first,
+              )
+              .decoration
+          as BoxDecoration;
+
+  Color blockOf(WidgetTester t) => blockBox(t).color!;
+
+  // Coach screens audit, finding 12: the block grew with its hour, so the
+  // names down a day started at different places.
+  testWidgets('the time block is as wide at 9:00 am as at 10:00 pm', (t) async {
+    await t.runAsync(loadAppFonts);
+    final widths = <double>{};
+    for (final (start, end) in [
+      ('09:00', '10:00'),
+      ('10:00', '11:30'),
+      ('22:00', '23:00'),
+    ]) {
+      await t.pumpWidget(
+        wrap(
+          HcLessonCard(
+            lesson: lesson({
+              'starts_at': '2026-12-12T$start:00+08:00',
+              'ends_at': '2026-12-12T$end:00+08:00',
+            }),
+          ),
+        ),
+      );
+      widths.add(
+        t.getSize(find.byKey(const ValueKey('lesson-time-block'))).width,
+      );
+    }
+    expect(widths, hasLength(1));
+  });
+
+  testWidgets('a grey block has a line of its own, a green one none', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      wrap(HcLessonCard(lesson: lesson({'status': 'cancelled'}))),
+    );
+    expect(
+      (blockBox(t).border! as Border).right.color,
+      HiCoachColors.brand.line,
+    );
+    await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}))));
+    expect((blockBox(t).border! as Border).right, BorderSide.none);
+  });
 
   testWidgets('the next lesson has a solid Emerald 500 time block', (t) async {
     await t.pumpWidget(wrap(HcLessonCard(lesson: lesson({}), next: true)));

@@ -329,7 +329,7 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
 - The build you send talks to the **live** server: `API_BASE_URL` in Codemagic's group `hicoach_app_config` is
   the live address, not the test site's. The Google, Apple and Firebase values there must be the live ones too.
 - The live server stays on during the review. Apple's reviewer signs in to it.
-- Two sign-ins for the reviewers exist on the live server (item 3).
+- The two sign-ins for the reviewers are on the live server (item 3).
 - A, "A test build on your phones", went well, with the new app icon and name showing.
 
 **The order**
@@ -340,16 +340,29 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
    raise it first: the App Store doesn't take the same version twice.
 3. **The reviewers' sign-ins.** Both stores need an email and password that work, because a person can't see the
    app without signing in, and new people can only join with Google or Apple. One is a coach with a few lessons
-   and a package on sale; the other is a student with a lesson and a chat with that coach. HiCoach can't make
-   these yet: tell Claude when the live server is up. Never put the passwords in a chat or in the code; type them
-   only into the two store pages:
+   and a package on sale; the other is a student with those lessons and a chat with that coach. A command makes
+   both (`bin/rails reviewers:reset`, built 23 Dec 2026). It has run only on Claude's own machine, never on a server.
+   - Think of two different passwords, 8 characters or more, used nowhere else, and keep them where you keep
+     HiCoach's other passwords. Never put them in a chat or in the code.
+   - Tell Claude when the live server is up. The command reads the passwords from Google Cloud's Secret Manager
+     (`REVIEW_COACH_PASSWORD` and `REVIEW_STUDENT_PASSWORD`), and the names there depend on how the live server is
+     set up, so Claude gives you the paste for that then, as for the test site's keys.
+   - The sign-ins it makes are `coach@app-review.example` (Coach Sample) and `student@app-review.example` (Student
+     Sample). Nobody can own an address that ends in `.example`, and HiCoach never emails these two. The coach isn't
+     in Find a coach; someone who has the address of the coach's page can still open it.
+   - Run it again before each review: it puts both back as new, with lessons around that day. It must run again after
+     the move on cutover night, because the move starts from an empty v2 (`docs/deploy/cutover.md`, step 9).
+   - It stops and changes nothing if a real card or payment, or another person, is on either sign-in.
+   Then type them into the two store pages:
    - App Store Connect → HiCoach → the 2.0.0 version → **App Review Information**: tick **Sign-in required**,
      type the student's email and password, and put the coach's in **Notes**.
    - Play Console → HiCoach → **Policy → App content → App access**: "All or some functionality is restricted",
      then add both sign-ins.
    Text for the notes, if you agree with it: "HiCoach is for tennis lessons in Singapore, given in person on a
    court. Students pay by card for these lessons, which take place outside the app. Use the first sign-in for the
-   student side and the second for the coach side."
+   student side and the second for the coach side. Booking a new lesson asks for a card first; the student already has
+   lessons to look at. An account with lessons or credit still open can't be closed until they are used or cancelled:
+   to try closing one, make a new account with Sign in with Apple or Google."
 4. **App Privacy** (App Store Connect → HiCoach → **App Privacy → Data Types → Edit**): make the ticks match "The
    data table" below. The answers there today are v1's.
 5. **Data safety** (Play Console → **Policy → App content → Data safety → Manage**): the same table. It also asks:
