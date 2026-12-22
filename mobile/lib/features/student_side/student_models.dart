@@ -1165,6 +1165,7 @@ class MoveSheet {
       ),
       introLines = jsonStrings(j, 'intro_lines'),
       oneTime = jsonBool(j, 'one_time'),
+      busyLine = _busyWords(j, 'busy_line'),
       suggested = switch (jsonOptMap(j, 'suggested')) {
         final day? => moveDay(day),
         null => null,
@@ -1198,6 +1199,9 @@ class MoveSheet {
   /// Only one time can be picked; else several, up to the coach's limit.
   final bool oneTime;
 
+  /// What "Busy for you" means, while a time is marked so.
+  final String? busyLine;
+
   /// "Suggested", the times near the lesson: shown first. They are on their
   /// own day as well.
   final MoveDay? suggested;
@@ -1220,11 +1224,16 @@ class MoveSheet {
 }
 
 /// A day of the move sheet: "Sun 13 Dec", and its free times. A time's
-/// `note` names the weeks a change to the weekly lesson leaves out.
+/// `note` names the weeks a change to the weekly lesson leaves out; its `busy`
+/// is "Busy for you" when the login's own calendar has something then.
 typedef MoveDay = ({
   String label,
-  List<({String label, String value, String? note})> slots,
+  List<({String label, String value, String? note, String? busy})> slots,
 });
+
+/// Null from a server from before the words were sent (23 Dec 2026).
+String? _busyWords(Map<String, dynamic> j, String key) =>
+    j.containsKey(key) ? jsonOptString(j, key) : null;
 
 MoveDay moveDay(Map<String, dynamic> d) => (
   label: jsonString(d, 'label'),
@@ -1235,6 +1244,7 @@ MoveDay moveDay(Map<String, dynamic> d) => (
       label: jsonString(s, 'label'),
       value: jsonString(s, 'value'),
       note: jsonOptString(s, 'note'),
+      busy: _busyWords(s, 'busy_label'),
     ),
   ),
 );
@@ -1267,6 +1277,7 @@ class SkippedWeekScreen {
       introLines = jsonStrings(j, 'intro_lines'),
       oneTime = jsonBool(j, 'one_time'),
       maxTimes = jsonInt(j, 'max_times'),
+      busyLine = _busyWords(j, 'busy_line'),
       suggested = switch (jsonOptMap(j, 'suggested')) {
         final day? => moveDay(day),
         null => null,
@@ -1296,6 +1307,9 @@ class SkippedWeekScreen {
   /// Only one time can be picked; else up to [maxTimes].
   final bool oneTime;
   final int maxTimes;
+
+  /// What "Busy for you" means, while a time is marked so.
+  final String? busyLine;
 
   /// "Suggested": shown first. Its times may be on their own day as well.
   final MoveDay? suggested;

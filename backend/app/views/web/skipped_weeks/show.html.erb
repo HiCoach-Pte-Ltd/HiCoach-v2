@@ -18,6 +18,9 @@
   <% if @page.days.empty? %>
     <a class="web-button" href="<%= @page.chat_path %>"><%= @page.message_label %></a>
   <% else %>
+    <% if @page.busy_line %>
+      <p class="web-hint"><%= @page.busy_line %></p>
+    <% end %>
     <% type = @page.one_time? ? "radio" : "checkbox" %>
     <%= form_with url: @page.path, method: :post, class: "web-sheet" do %>
       <% if @page.suggestions.any? %>

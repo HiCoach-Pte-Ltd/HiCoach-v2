@@ -43,6 +43,9 @@
         <p><%= line %></p>
       <% end %>
     </div>
+    <% if @move.busy_line %>
+      <p class="web-hint"><%= @move.busy_line %></p>
+    <% end %>
     <%= form_with url: @move.move_path, method: :post, class: "web-sheet" do %>
       <%= hidden_field_tag :scope, @move.scope, id: nil %>
       <% if @move.until_on %>
