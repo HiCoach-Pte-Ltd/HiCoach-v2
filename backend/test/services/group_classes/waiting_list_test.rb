@@ -126,6 +126,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_equal 5000, GroupClasses::LateCancel.cost_cents(mine, now: t("2026-12-16 06:01"))
       page = GroupClasses::Page.new(group_class.reload, users(:lisa), now: t("2026-12-16 05:30"))
       assert_equal [ "Your place came from the waiting list, so you can cancel it for free until Wed 16 Dec, 6:00 am." ], page.given_lines
+      assert_nil page.cancel_line
     end
   end
 

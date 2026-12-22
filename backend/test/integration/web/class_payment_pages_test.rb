@@ -318,6 +318,8 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "It's less than 24 hours before the class, so you pay S$60 for the place."
         assert_not_includes shown, "You aren't charged for cancelling."
+        assert_includes shown, "It's less than 24 hours before the class, so a place cancelled now is still paid for."
+        assert_not_includes shown, "if you join and then cancel"
         post "#{path}/leave", params: { learner_id: Learner.find_by!(user: lisa).id, scope: "this_class" }
         follow_redirect!
         assert_includes shown, "The place is cancelled. Daniel has been told."
