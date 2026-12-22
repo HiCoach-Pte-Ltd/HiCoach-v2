@@ -115,7 +115,7 @@
             <td><%= sg_time(point.given_at) %></td>
             <td>
               <% if point.added_by_staff? %>
-                Added by <%= point.added_by&.name %>: <span class="admin-text"><%= point.note %></span>
+                <% if point.added_by %>Added by <%= point.added_by.name %>: <% end %><span class="admin-text"><%= point.note %></span>
               <% elsif point.lesson %>
                 <%= point.reason == "holiday_within_24_hours" ? "Holiday set" : "Cancelled" %> less than 24 hours before the lesson on <%= sg_time(point.lesson.starts_at) %>
               <% elsif point.group_class %>

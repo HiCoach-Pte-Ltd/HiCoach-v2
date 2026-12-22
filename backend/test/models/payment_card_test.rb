@@ -7,6 +7,7 @@ class PaymentCardTest < ActiveSupport::TestCase
     assert_equal "Card ending 0005", PaymentCard.new(brand: "something new", last4: "0005").label
     assert_equal "Card ending 0005", PaymentCard.new(brand: nil, last4: "0005").label
     assert_equal "Apple Pay (Visa ending 4242)", PaymentCard.new(brand: "visa", last4: "4242", wallet: "apple_pay").label
+    assert_equal "Google Pay (Visa ending 4242)", PaymentCard.new(brand: "visa", last4: "4242", wallet: "google_pay").label
   end
 
   test "a card works until the end of its expiry month" do

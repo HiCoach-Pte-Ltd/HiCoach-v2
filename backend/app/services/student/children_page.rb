@@ -45,13 +45,14 @@ module Student
 
     def children
       @children ||= Children.of(@user).map do |child|
+        mine = acting_for.include?(child)
         path = "#{PATH}/#{child.id}"
         full = ParentLinks.full?(child)
-        parents = ParentLinks.parents(child).reject { _1.id == @user.id }.map { Parent.new(id: _1.id, name: _1.name) }
+        parents = (mine ? ParentLinks.parents(child) : []).reject { _1.id == @user.id }.map { Parent.new(id: _1.id, name: _1.name) }
         Child.new(id: child.id, name: child.name, birth_year: child.birth_year, age_line: self.class.age_line(child, @now),
                   years: (years | [ child.birth_year ].compact).sort.reverse, removable: Children.removable?(@user, child),
-                  path: path, parents: parents, parents_line: parents_line(parents), others: others(child, path), invite: invite(child),
-                  invite_path: ("#{path}/parent_link" unless full), full_line: (Copy.parent_limit(child.name) if full))
+                  path: path, parents: parents, parents_line: parents_line(parents), others: (mine ? others(child, path) : []), invite: (invite(child) if mine),
+                  invite_path: ("#{path}/parent_link" if mine && !full), full_line: mine ? (Copy.parent_limit(child.name) if full) : Copy.not_parent(child.name))
       end
     end
 
@@ -97,6 +98,9 @@ module Student
     def self.parent_removed_notice(parent, child) = "#{parent.name} is no longer a parent of #{child.name}."
 
     private
+
+    # The rest are only on the list: another parent removed this login as their parent.
+    def acting_for = @acting_for ||= Children.acting_for(@user)
 
     # "Parents: you and Tom Lee." when someone else is a parent too.
     def parents_line(parents)
