@@ -353,10 +353,17 @@ class ReviewController extends AsyncNotifier<ReviewScreen> {
 
   /// [stars] is null until one is picked: the API says what to pick. Sent
   /// twice, the API keeps one review.
-  Future<String> save(int? stars, String words) async {
+  Future<String> save(
+    int? stars,
+    String words, {
+    required bool anonymous,
+  }) async {
     final json = await ref
         .read(apiClientProvider)
-        .put(reviewPath(slug), body: {'stars': stars, 'words': words});
+        .put(
+          reviewPath(slug),
+          body: {'stars': stars, 'words': words, 'anonymous': anonymous},
+        );
     return _answer(json).notice;
   }
 

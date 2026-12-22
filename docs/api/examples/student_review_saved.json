@@ -13,6 +13,7 @@
     "review": {
       "stars": 5,
       "words": "Patient with Chloe.",
+      "anonymous": false,
       "written_line": "You rated Daniel 5 stars. Last changed Sat 12 Dec."
     },
     "stars_legend": "Your rating",
@@ -26,6 +27,8 @@
     "words_label": "A few words, if you like",
     "words_hint": "Up to 600 characters.",
     "words_max": 600,
+    "anonymous_label": "Post anonymously",
+    "anonymous_hint": "Daniel and everyone else see \"A student\" in place of your name. HiCoach staff can still see who wrote it. Daniel may already have seen your name on this review.",
     "save_label": "Save review",
     "delete_label": "Delete review"
   }

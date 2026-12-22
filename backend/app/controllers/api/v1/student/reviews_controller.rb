@@ -13,11 +13,12 @@ module Api
           render json: screen
         end
 
-        # PUT /api/v1/student/coaches/:slug/review {stars, words}: makes or changes the review (Reviews::Write).
-        # The same request twice keeps one review. 409 review_not_allowed before a lesson has been taught; 422
-        # review_stars and review_words.
+        # PUT /api/v1/student/coaches/:slug/review {stars, words, anonymous}: makes or changes the review
+        # (Reviews::Write); anonymous left out keeps it as it was. The same request twice keeps one review. 409
+        # review_not_allowed before a lesson has been taught; 422 review_stars and review_words.
         def update
-          written = ::Reviews::Write.call(author: current_user, coach: @coach, stars: params[:stars], words: params[:words], now: Time.current)
+          written = ::Reviews::Write.call(author: current_user, coach: @coach, stars: params[:stars], words: params[:words],
+                                          anonymous: params[:anonymous], now: Time.current)
           render json: { notice: ::Student::ReviewPage.saved_notice(written, @coach), screen: screen }
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

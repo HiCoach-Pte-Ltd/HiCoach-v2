@@ -35,6 +35,7 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
   /// The stars picked; null until one is.
   int? _stars;
   final _words = TextEditingController();
+  bool _anonymous = false;
 
   /// The form shows the review as last read once, then what is picked and
   /// typed.
@@ -55,6 +56,7 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
   void _fill(ReviewScreen screen) {
     _stars = screen.review?.stars;
     _words.text = screen.review?.words ?? '';
+    _anonymous = screen.review?.anonymous ?? false;
   }
 
   Future<void> _send(
@@ -85,7 +87,10 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
   }
 
   Future<void> _save() => _send(
-    (c) async => (notice: await c.save(_stars, _words.text), gone: false),
+    (c) async => (
+      notice: await c.save(_stars, _words.text, anonymous: _anonymous),
+      gone: false,
+    ),
   );
 
   Future<void> _delete() => _send((c) => c.delete());
@@ -201,6 +206,31 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
                     style: HiCoachText.caption.copyWith(color: c.grey),
                   ),
                 ],
+              ),
+              // Its own Material: a ListTile can't draw its ink through the
+              // box's colour. Merged, so the words and the tick are read as
+              // one.
+              MergeSemantics(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: CheckboxListTile(
+                    value: _anonymous,
+                    onChanged: _sending
+                        ? null
+                        : (on) => setState(() => _anonymous = on == true),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    contentPadding: EdgeInsets.zero,
+                    activeColor: c.emerald700,
+                    title: Text(
+                      screen.anonymousLabel,
+                      style: HiCoachText.label.copyWith(color: c.ink),
+                    ),
+                    subtitle: Text(
+                      screen.anonymousHint,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_240000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_260000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1332,6 +1332,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_240000) do
     t.text "hidden_reason"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "anonymous", default: false, null: false
     t.index ["author_id"], name: "index_reviews_on_author_id"
     t.index ["coach_profile_id", "author_id"], name: "index_reviews_on_coach_profile_id_and_author_id", unique: true
     t.check_constraint "char_length(words) <= 600", name: "reviews_words"

@@ -125,4 +125,25 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     get admin_coach_path(coach)
     assert_select "ul#not-paid-back li", /Lisa Moh: 1 h 30 min of tennis credit,\s+from a package with no payment on record\./
   end
+
+  test "what is left in a removed coach's wallet is on their page, and an earlier payout says on the Payouts page what it waits for" do
+    left = Coach::Wallet.available_cents(coach, Time.current) - 91_512
+    asked = Coach::Withdraw.new(coach, now: Time.current).call
+    sign_in_approver
+    get admin_coach_path(coach)
+    assert_includes page, "What is left in the wallet is paid out 14 days later, once no student has a dispute open."
+    post path, params: { reason: "Left" }
+    assert_equal left, asked.reload.amount_cents
+
+    get admin_coach_path(coach)
+    assert_select "p#removal-left", text: /#{Regexp.escape(Copy.money(left))} is left in the wallet for Daniel Reyes\..*Waits until 26 Dec 2026, 14 days after the removal\./m
+    get admin_payouts_path
+    assert_select "section#coming td", text: /Waits until 26 Dec 2026, 14 days after the removal/
+
+    travel_to t("2026-12-13 10:00")
+    get admin_payouts_path
+    assert_select "section#approve td", text: /Waits until 26 Dec 2026, 14 days after the removal/
+    assert_select "section#approve td", text: /Ready/, count: 0
+    assert_select "section#approve form[action='#{approve_admin_payouts_path}']", count: 0
+  end
 end
