@@ -100,6 +100,15 @@ module Student
       assert_equal [ 60, 180 ], CreditBatch.where(payer: sarah).map(&:left_minutes).sort, "nothing is given up or paid back"
     end
 
+    # Closing cancels the request, which gives the hour back to an account nobody can book with.
+    test "credit kept for a request the coach hasn't answered stops closing too" do
+      give_credit(sarah, 60)
+      asked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), status: "waiting_for_coach")
+      assert_equal 60, asked.reload.reserved_credit_minutes
+      assert_equal "You still have 1 h of credit with Daniel Reyes.", item("my_credit").first
+      assert_not_closed
+    end
+
     test "credit with no price, given back by a coach or by HiCoach, stops closing the same way" do
       give_credit(sarah, 60, source: "weather")
       assert_equal "You still have 1 h of credit with Daniel Reyes.", item("my_credit").first

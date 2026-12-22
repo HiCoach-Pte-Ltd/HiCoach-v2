@@ -64,15 +64,15 @@ module Student
       unused(CreditBatch.where(payer_id: Identity::Access.closed.select(:id)), now).group_by(&:payer)
     end
 
-    # The batches with credit that can still be booked with.
-    def self.unused(batches, now)
+    # The batches with credit that can still be booked with. kept: { batch id => minutes } to count as left too.
+    def self.unused(batches, now, kept: {})
       batches.bookable(Credits.today(now)).where("minutes > paid_back_minutes")
-             .includes(:credit_uses, payer: :coach_profile, coach_profile: :user).select { _1.left_minutes.positive? }
+             .includes(:credit_uses, payer: :coach_profile, coach_profile: :user).select { (_1.left_minutes + kept.fetch(_1.id, 0)).positive? }
     end
 
     # "3 h of credit with Daniel Reyes and 1 h of credit with Mei Tan", at most three coaches by name.
-    def self.with_coaches(batches)
-      coaches = batches.group_by { _1.coach_profile.user.name }.sort.map { |name, theirs| "#{Copy.credits(theirs.sum(&:left_minutes))} with #{name}" }
+    def self.with_coaches(batches, kept: {})
+      coaches = batches.group_by { _1.coach_profile.user.name }.sort.map { |name, theirs| "#{Copy.credits(theirs.sum { _1.left_minutes + kept.fetch(_1.id, 0) })} with #{name}" }
       (coaches.first(3) + (coaches.size > 3 ? [ "credit with #{coaches.size - 3} more" ] : [])).to_sentence
     end
 
@@ -144,12 +144,16 @@ module Student
     def theirs(records) = records.where(payer_id: @user.id).or(records.where(learner_id: own_learners))
     def own_learners = @own_learners ||= Learner.where(user_id: @user.id).ids
 
-    # Credit of every kind: bought in a package, or given back by a coach or by HiCoach with no price.
+    # Credit of every kind: bought in a package, or given back by a coach or by HiCoach with no price. Also what is
+    # kept for a request the coach hasn't answered: closing cancels the request, and the credit would come back to an
+    # account nobody can book with.
     def credit
-      batches = self.class.unused(CreditBatch.where(payer_id: @user.id), @now)
+      kept = CreditUse.where(status: "reserved").joins(:lesson).where(lessons: { payer_id: @user.id, status: "waiting_for_coach" })
+                      .group(:credit_batch_id).sum(:minutes)
+      batches = self.class.unused(CreditBatch.where(payer_id: @user.id), @now, kept: kept)
       return if batches.empty?
 
-      Item.new("my_credit", "You still have #{self.class.with_coaches(batches)}.",
+      Item.new("my_credit", "You still have #{self.class.with_coaches(batches, kept: kept)}.",
                "Use it first, or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back.")
     end
 
