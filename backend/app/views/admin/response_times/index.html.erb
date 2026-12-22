@@ -38,9 +38,9 @@
     <table class="admin-table">
       <thead><tr><th>Coach</th><% labels.each_value do |label| %><th><%= label %>: typical (how many)</th><% end %></tr></thead>
       <tbody>
-        <% @by_coach.each do |name, figures| %>
+        <% @by_coach.each do |coach, figures| %>
           <tr>
-            <td><%= name %></td>
+            <td><%= person_link coach %></td>
             <% figures.each_value do |figure| %>
               <td><%= words.(figure.typical) %> (<%= figure.count %>)</td>
             <% end %>

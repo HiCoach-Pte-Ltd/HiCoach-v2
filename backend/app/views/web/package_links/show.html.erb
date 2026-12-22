@@ -106,6 +106,21 @@
         <% end %>
         <button type="submit" class="web-button<%= " web-button-secondary" if @page.paynow? %>" id="buy-pay" data-busy="<%= @page.buying_label %>"><%= @page.by_card_button %></button>
       <% end %>
+      <%# Paying takes some seconds: from the press on, the button is switched off and says so. Coming back to the
+          page with the browser's back button finds it as it was. %>
+      <script>
+        (function () {
+          var button = document.getElementById("buy-pay");
+          var label = button.textContent;
+          function busy(on) {
+            button.disabled = on;
+            button.textContent = on ? button.getAttribute("data-busy") : label;
+            if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
+          }
+          button.form.addEventListener("submit", function (event) { if (event.submitter === button) busy(true); });
+          window.addEventListener("pageshow", function (event) { if (event.persisted) busy(false); });
+        })();
+      </script>
     <% end %>
   <% end %>
 

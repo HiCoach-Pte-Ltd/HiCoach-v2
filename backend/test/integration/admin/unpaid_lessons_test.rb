@@ -33,6 +33,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     [ lisa.name, lisa.email, learners(:chloe).name, "Daniel Reyes", "S$80", "issuer declined", "Thu 10 Dec 2026, 10:00 am" ].each do |text|
       assert_includes response.body, text
     end
+    assert_select "table[class=admin-table] th", "Owed by"
     # Each name and the lesson open their own page.
     [ admin_lesson_path(owed.lesson), admin_student_path(lisa), admin_coach_path(coach_profiles(:daniel)) ].each { assert_select "tbody a[href=?]", _1 }
     assert_not_includes response.body, "Nothing is owed."
@@ -48,6 +49,21 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     owed.update!(paid_to: UnpaidCharge::CREDIT)
     get admin_unpaid_lessons_path
     assert_includes response.body, "With credit from a renewed package"
+  end
+
+  test "the page says how many were paid when it doesn't show them all, and opens them all" do
+    sign_in_staff
+    owed_lesson.update!(paid_at: t("2026-12-12 09:00"))
+    lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-09 10:00"), ends_at: t("2026-12-09 11:00"))
+    UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "declined", paid_at: t("2026-12-11 09:00"))
+    assert_not_includes page, "are shown."
+    stub_const(Admin::UnpaidLessonsController, :PAID_SHOWN, 1) do
+      assert_includes page, "The last 1 are shown."
+      assert_select "[aria-label='Paid since'] tbody tr", 1
+      get css_select("a").find { _1.text == "All 2 paid" }["href"]
+      assert_select "[aria-label='Paid since'] tbody tr", 2
+      assert_not_includes response.body, "are shown."
+    end
   end
 
   def page
@@ -109,7 +125,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
 
     sign_in_approver
     body = page
-    [ "Unpaid (2)", "Credit used from 10 hours of tennis", "S$366.04", "package disputed",
+    [ "Unpaid (2)", "Credit used from 10 hours of tennis", "S$366.04", "the bank took back the payment for the package",
       "confirm('Mark Sarah Koh\\'s S\\$366.04 as paid to HiCoach? Daniel Reyes was paid already.')",
       "confirm('Mark #{lisa.name}\\'s S\\$80 as paid to HiCoach? Daniel Reyes is paid S\\$76.12 as usual.')",
       "Pay Daniel Reyes S\\$76.12 from HiCoach for this lesson?" ].each { assert_includes body, _1 }
