@@ -46,13 +46,14 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  # The sample data already keeps 3 h of Lisa's credit for lessons to come; each test books 2 h more.
   test "a package that pays for lessons already booked says how much of it went there" do
     at_sample_time do
       2.times { |week| chloes_lesson(t("2026-12-16 16:00") + week.weeks) }
       sign_in
       post "#{path}/buy"
       get path
-      assert_includes response.body, "You now have 8 h of tennis credit, expires 11 Dec 2027. Another 2 h is kept for your coming lessons."
+      assert_includes response.body, "You now have 8 h of tennis credit, expires 11 Dec 2027. Another 5 h is kept for your coming lessons."
     end
   end
 
@@ -63,10 +64,10 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       sign_in
       post "#{path}/buy"
       get path
-      assert_includes response.body, "Daniel has been told. 2 h of tennis credit is kept for your coming lessons."
+      assert_includes response.body, "Daniel has been told. 5 h of tennis credit is kept for your coming lessons."
       assert_not_includes response.body, "has been used"
     end
-    travel_to(t("2026-12-24 08:00")) do
+    travel_to(t("2027-02-01 08:00")) do
       get path
       assert_includes response.body, "All of its credit has been used."
     end
