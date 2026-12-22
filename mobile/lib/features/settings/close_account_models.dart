@@ -76,16 +76,22 @@ class ClosureItem {
     required this.code,
     required this.line,
     required this.where,
+    required this.address,
   });
 
   final String code;
   final String line;
   final String where;
 
+  /// The app's screen where it is finished, as a notice's address; null when
+  /// no screen does it, and the row is plain text.
+  final String? address;
+
   factory ClosureItem.fromJson(Map<String, dynamic> json) => ClosureItem(
     code: jsonString(json, 'code'),
     line: jsonString(json, 'line'),
     where: jsonString(json, 'where'),
+    address: jsonOptString(json, 'address'),
   );
 }
 
