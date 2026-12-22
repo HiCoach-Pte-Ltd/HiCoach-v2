@@ -298,7 +298,8 @@ module Push
     # The coach's side of the urgent kinds a coach is told of too.
 
     def lesson_hold_failed
-      line = "#{payer}'s payment couldn't be held, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
+      why = @data["no_card"] && !@data["card_failed"] ? "#{payer} has no card saved" : "#{payer}'s payment couldn't be held"
+      line = "#{why}, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
              "is cancelled. Nothing was charged."
       line += " It was the third time, so the weekly lessons have stopped too." if @data["series_ended"]
       [ "Lesson cancelled", line, "/lessons/#{@lesson.id}" ]

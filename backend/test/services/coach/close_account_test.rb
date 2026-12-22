@@ -84,6 +84,21 @@ module Coach
       end
     end
 
+    test "a withdrawal still to be paid is said, never that nothing is paid out" do
+      earn(20_000, ended: "2026-12-05 10:00")
+      Withdrawal.create!(coach_profile: ben, amount_cents: 20_000, requested_at: t("2026-12-11 10:00"), paid_on: Date.new(2026, 12, 13))
+      assert_equal "S$200 is to be paid on Sun 13 Dec.", screen.dig(:does, :lines, 2)
+
+      earn(7612, ended: "2026-12-09 19:00")
+      assert_equal "The S$76.12 in your wallet is paid on Sun 13 Dec, as usual. S$200 is to be paid on Sun 13 Dec.", screen.dig(:does, :lines, 2)
+    end
+
+    test "money still pending is not called an empty wallet" do
+      earn(7612, ended: "2026-12-11 19:00")
+      assert_no_match(/empty/, screen.dig(:does, :lines).join(" "))
+      assert_equal "S$76.12 from your latest lessons is still pending.", item("pending").first
+    end
+
     # --- What stops a coach closing: decided ----------------------------------------------------
 
     test "decided: unused credit a student holds with the coach stops closing, and names the students" do

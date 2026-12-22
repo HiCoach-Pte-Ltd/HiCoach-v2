@@ -38,6 +38,14 @@ module Chat
     # by has blocked or unblocked the other: the box to write in goes or comes back.
     def self.blocked(conversation, by:) = signal(conversation, event: "block", by: by)
 
+    # A lesson card was answered or has closed: "Confirm" and "Waiting for Lisa to confirm" go, on both
+    # sides. Nothing for a lesson link that was never sent in a chat.
+    def self.card(link)
+      Conversation.where(id: Message.where(lesson_link: link).select(:conversation_id)).find_each do |conversation|
+        signal(conversation, event: "card")
+      end
+    end
+
     # Sent once everything around it is saved (a lesson card is made in one go with its lesson), so
     # the screen that asks for the chat finds it. A signal that can't be sent loses nothing: the
     # message is saved, and the screen shows it the next time it asks.

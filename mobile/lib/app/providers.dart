@@ -49,6 +49,12 @@ final lastScheduleStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_last_schedule'),
 );
 
+/// Who was signed in, as the server last said it, so a coach's app opens with
+/// no signal too ([SessionController.restore]). Signing out deletes it.
+final lastLoginStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_last_login'),
+);
+
 final socialSignInProvider = Provider<SocialSignIn>(
   (_) => PluginSocialSignIn(),
 );
