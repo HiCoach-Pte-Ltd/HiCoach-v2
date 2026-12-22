@@ -306,7 +306,7 @@
                   })
                   .then(function (answer) {
                     if (input.value !== suggestion.name) return; // they typed again meanwhile
-                    if (answer.status !== 200) { search.say((answer.body.error && answer.body.error.message) || unchecked); return; }
+                    if (answer.status !== 200) { search.say((answer.body.error && (answer.body.error.message || answer.body.error)) || unchecked); return; }
                     search.say("");
                     ticket.value = suggestion.ticket;
                     cents.value = answer.body.charge_cents;
@@ -320,6 +320,8 @@
               }
             });
 
+            // A form that starts clean has no place either: the hidden fields aren't emptied by the browser.
+            input.form.addEventListener("reset", unpick);
             // Enter in the search box doesn't send the form.
             input.addEventListener("keydown", function (event) { if (event.key === "Enter") event.preventDefault(); });
             // Text that was typed but not picked isn't a place yet.

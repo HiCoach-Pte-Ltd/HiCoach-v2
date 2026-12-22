@@ -307,9 +307,10 @@ module GroupClasses
     end
 
     def price_note
-      return "Each week you pay the price for the number of students in that week's class." if @series
-
-      "You pay the price for the number of students in the class when it starts."
+      note = if @series then "Each week you pay the price for the number of students in that week's class."
+      else "You pay the price for the number of students in the class when it starts."
+      end
+      [ note, Price.least_line(@group_class) ].compact.join(" ")
     end
 
     # "This class needs at least 3 students. If fewer have joined by 8 pm the night before, it is

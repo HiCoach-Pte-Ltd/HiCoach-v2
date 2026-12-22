@@ -66,6 +66,20 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     assert_nil response.parsed_body.fetch("to_pay")
   end
 
+  test "Home says the card has expired, only while something booked is still to be held on it" do
+    give_card(lisa, expiry_month: 11, expiry_year: 2026)
+    Lesson.where(payer: lisa).update_all(status: "completed")
+    with_payments do
+      get "/api/v1/student/home", headers: auth(:lisa)
+      assert_nil body.fetch("expired_card")
+
+      create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2027-01-06 10:00"), ends_at: t("2027-01-06 11:00"))
+      get "/api/v1/student/home", headers: auth(:lisa)
+      assert_equal({ "title" => "Your card has expired", "line" => "Add a new one, or your booked lessons may be cancelled.",
+                     "button" => "Change your card" }, body["expired_card"])
+    end
+  end
+
   test "signed out is 401 for the screen and for everything it can do" do
     with_payments do
       get CARD

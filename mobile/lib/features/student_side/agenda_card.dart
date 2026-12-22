@@ -6,11 +6,13 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/status_chip.dart';
+import '../../core/widgets/whole_text.dart';
 import 'student_models.dart';
 
 /// A lesson on the student's Home and Lessons (design/student, Home and
@@ -44,7 +46,11 @@ class AgendaCardView extends StatelessWidget {
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
     final large = HcLayout.largeTextOf(context);
     final when = [
-      Text(card.day, style: HiCoachText.labelStrong.copyWith(color: ink)),
+      // The widest date, "Wed 26 May", is a hair too wide for the block.
+      HcWholeText(
+        card.day,
+        style: HiCoachText.labelStrong.copyWith(color: ink),
+      ),
       Text(card.time, style: HiCoachText.startTime.copyWith(color: ink)),
       Text(card.length, style: HiCoachText.caption.copyWith(color: soft)),
     ];
@@ -148,7 +154,7 @@ class AgendaCardView extends StatelessWidget {
                               top: HiCoachShape.space4,
                             ),
                             child: Text(
-                              line,
+                              SgFormat.wholeDates(line),
                               style: HiCoachText.label.copyWith(
                                 color: asks ? c.ink : c.grey,
                               ),

@@ -10,6 +10,12 @@ module Payments
     NOT_NOW = "Not now".freeze
     # The button once the form is finished, until the next page opens.
     CHECKING = "Checking with your bank".freeze
+    # When HiCoach can't be reached: as the form opens, and once it is finished, with the button that asks again.
+    LOST = "HiCoach couldn't be reached. Check your connection, then try again.".freeze
+    UNCHECKED = "The form is finished, but HiCoach couldn't be reached to check it. Check your connection, then press Check again.".freeze
+    CHECK_AGAIN = "Check again".freeze
+    # In place of the button on hicoach.app without JavaScript, which Airwallex's form needs.
+    NO_SCRIPT = "To approve this payment, turn on JavaScript in your browser.".freeze
     # When Airwallex's form, for a card or a payment, hasn't appeared after 15 seconds.
     SLOW = "This is taking too long to open. Check your connection, then try again. If it keeps happening, message HiCoach " \
            "on WhatsApp at #{WhatsappNumber.hicoach}.".freeze

@@ -40,6 +40,7 @@ class Import::V1::UpcomingLessonsTest < ActiveSupport::TestCase
     lisa = series(:daniel_lisa)
     assert_equal lisa, week.recurring_series
     assert_equal t("2027-03-02 10:00"), week.series_usual_starts_at
+    assert_equal week.starts_at, V1Import.find_by!(v2_table: "lessons", v2_id: week.id).booked_for
     # 15 minutes late for the coach's travel time, and priced at S$140 for 105 minutes: still the usual week, at S$80 an hour.
     assert_equal [ t("2027-03-02 10:15"), t("2027-03-02 12:00"), 8000, 0 ], [ week.starts_at, week.ends_at, week.rate_cents, week.times_rescheduled ]
     assert_equal "series", week.created_via
@@ -54,6 +55,7 @@ class Import::V1::UpcomingLessonsTest < ActiveSupport::TestCase
 
     first = lesson(:chloe_waiting_first)
     assert_equal "waiting_for_coach", first.status
+    assert_nil V1Import.find_by!(v2_table: "lessons", v2_id: first.id).booked_for
     assert_equal series(:chloe_waiting), first.recurring_series
     assert_equal t("2027-03-04 18:30"), first.series_usual_starts_at
     # v1 priced the credit lesson at nothing: it takes the coach's rate.

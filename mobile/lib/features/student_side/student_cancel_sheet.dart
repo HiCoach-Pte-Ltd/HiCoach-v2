@@ -67,6 +67,19 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) return _gone(e.message);
+      // A lost answer may have been a yes, and a second tap is then refused:
+      // the lesson's page says how it stands.
+      if (answerLost(e) || (e is ApiError && e.status == 409)) {
+        final now = await ref
+            .read(studentLessonProvider(widget.id).notifier)
+            .readAgain();
+        if (!mounted) return;
+        if (now != null && now.buttons.cancel == null) {
+          // Still booked, so not cancelled: it has started, say.
+          if (now.booked) sayRefusal(context, e);
+          return Navigator.of(context).pop();
+        }
+      }
       setState(() {
         _sending = false;
         _refusal = refusalMessage(e);
@@ -214,7 +227,9 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
             OutlinedButton(
               onPressed: ready ? () => _cancel(sheet) : null,
               style: dangerButtonStyle(c, ready: ready),
-              child: Text(button),
+              child: _sending
+                  ? StudentSending(label: button)
+                  : Text(button, textAlign: TextAlign.center),
             ),
         ],
       ),

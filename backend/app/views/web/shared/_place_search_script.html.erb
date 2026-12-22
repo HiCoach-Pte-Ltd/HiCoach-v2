@@ -71,7 +71,7 @@
           if (mine !== asked || off) return;
           if (answer.status === 200) { show(answer.body.suggestions); return; }
           clear();
-          say((answer.body.error && answer.body.error.message) || failed);
+          say((answer.body.error && (answer.body.error.message || answer.body.error)) || failed);
           if (answer.status === 503) { off = true; if (options.onOff) options.onOff(); }
         })
         .catch(function () { if (mine === asked && !off) { clear(); say(failed); } });

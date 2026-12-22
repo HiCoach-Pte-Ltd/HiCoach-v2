@@ -16,6 +16,7 @@ import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
+import 'card_models.dart' show closeOnceSaved;
 
 /// The button under a refusal that hicoach.app fixes (a package's bank
 /// approval), whose answer names no button.
@@ -23,25 +24,28 @@ const openOnTheWebsite = 'Open hicoach.app';
 
 /// The button under a refusal whose page (`web_url`) is the card or a
 /// payment's approval, which the app shows itself (piece A5); else
-/// [openOnTheWebsite].
-String fixButtonFor(String url) =>
+/// [openOnTheWebsite]. [code] is the refusal's: a declined card's sentence
+/// says "Change your card", and so does its button.
+String fixButtonFor(String url, {String? code}) =>
     switch (cardScreenFor(Uri.tryParse(url) ?? Uri())) {
-      Routes.studentCard => 'Your card',
+      Routes.studentCard =>
+        code == 'card_declined' ? 'Change your card' : 'Your card',
       _? => 'Approve the payment',
       null => openOnTheWebsite,
     };
 
 /// Opens the page a refusal names (`web_url`): the app's own "Your card" or
 /// "Approve your payment" (web_links.dart's [cardScreenFor]), finishing when
-/// it closes, or else hicoach.app. The caller then reads its page again.
-Future<void> openFix(GoRouter router, Sharing sharing, String url) async {
+/// it closes, or else hicoach.app. "Your card" closes by itself once a card
+/// is saved, which is true here. The caller then reads its page again.
+Future<bool> openFix(GoRouter router, Sharing sharing, String url) async {
   final uri = Uri.tryParse(url);
-  if (uri == null) return;
+  if (uri == null) return false;
   if (cardScreenFor(uri) case final route?) {
-    await router.push(route);
-  } else {
-    await sharing.open(uri);
+    return await router.push<bool>(route, extra: closeOnceSaved) ?? false;
   }
+  await sharing.open(uri);
+  return false;
 }
 
 /// Opens the API's address of a page: the app's screen for it over this one
@@ -78,6 +82,19 @@ String refusalMessage(Object error) => error is ApiError
     ? error.message
     : 'The server sent something the app does not understand.';
 
+/// Says a refusal over the page that is left on the screen, when what was
+/// refused can't be tried again.
+void sayRefusal(BuildContext context, Object error) =>
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(refusalMessage(error))));
+
+/// Whether the server gave no answer to [error]'s request, or one that can't be
+/// read: what was asked may have been done all the same, so the page is read
+/// again.
+bool answerLost(Object error) =>
+    error is! ApiError || error.status == 0 || error.status >= 500;
+
 /// The look of a button that can't be undone (Cancel, Decline): Danger words
 /// and edge on Paper, Grey while it is off, and the focus ring in Emerald 700.
 ButtonStyle dangerButtonStyle(HiCoachColors c, {required bool ready}) =>
@@ -99,7 +116,7 @@ typedef StudentRefusal = HcRefusal;
 
 /// Asked once before a change that can't be undone: "[label]?" (or [title]),
 /// [line] under it when there is one, [label] as the Danger button, and
-/// "Keep it". Pops true for the button. With [danger] false the button is
+/// [keepLabel]. Pops true for the button. With [danger] false the button is
 /// the primary one, for a change that is wanted but costs (a package bought).
 class SureSheet extends StatelessWidget {
   const SureSheet({
@@ -108,12 +125,14 @@ class SureSheet extends StatelessWidget {
     this.title,
     this.line,
     this.danger = true,
+    this.keepLabel = 'Keep it',
   });
 
   final String label;
   final String? title;
   final String? line;
   final bool danger;
+  final String keepLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -157,7 +176,7 @@ class SureSheet extends StatelessWidget {
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
               style: TextButton.styleFrom(foregroundColor: c.ink),
-              child: const Text('Keep it'),
+              child: Text(keepLabel),
             ),
           ],
         ),
@@ -246,7 +265,8 @@ class StudentTabBar extends ConsumerWidget {
   );
 }
 
-/// A list that is read again when it is pulled down.
+/// A list that is read again when it is pulled down. When that fails it says
+/// so, as what it had stays on the screen looking current.
 class StudentList extends StatelessWidget {
   const StudentList({
     super.key,
@@ -264,10 +284,24 @@ class StudentList extends StatelessWidget {
     color: context.colors.emerald700,
     backgroundColor: context.colors.paper,
     onRefresh: () async {
+      final messenger = ScaffoldMessenger.of(context);
       try {
         await onRefresh();
-      } on Object {
-        // The screen shows the failure, or keeps what it had.
+      } on Object catch (e) {
+        // A 401 is a sign-out the session is already acting on.
+        if (e is ApiError && e.status == 401) return;
+        final said = switch (e) {
+          ApiError(status: 0) =>
+            "Couldn't refresh this page. Check your connection and try again.",
+          // Gone, say: trying again won't bring it back, and the API says why.
+          ApiError(:final status, :final message)
+              when status >= 400 && status < 500 =>
+            message,
+          _ => "Couldn't refresh this page. Try again in a minute.",
+        };
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(said)));
       }
     },
     child: ListView(

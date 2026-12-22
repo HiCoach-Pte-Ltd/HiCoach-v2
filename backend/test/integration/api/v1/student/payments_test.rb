@@ -64,6 +64,38 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, CardPayment.count
   end
 
+  test "Home lists what the bank wants to approve, a lesson and a class place, to its payer only and with payments on" do
+    give_card(lisa)
+    lesson = chloes_lesson
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(
+      starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang", capacity: 4, min_students: 2, title: "Drills",
+      rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5000 } ]
+    ), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    home = lambda do |headers|
+      get "/api/v1/student/home", headers: headers
+      body.fetch("to_approve")
+    end
+    with_payments do |fake|
+      fake.needs_action = true
+      CardHoldsJob.perform_now
+      ClassPaymentsJob.perform_now
+
+      waiting = home.call(auth(:lisa))
+      assert_equal "2 payments to approve", waiting["title"]
+      assert_equal "Your bank wants to approve the payment for your lesson on Tue 15 Dec, 10:00 am. " \
+                   "Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled.", waiting["payments"].first["line"]
+      assert_match(/payment for your class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./, waiting["payments"].last["line"])
+      assert_equal [ path(lesson), place_path(place) ], waiting["payments"].map { _1["approve"]["api_path"] }
+      assert_equal [ "Approve the payment" ], waiting["payments"].map { _1["approve"]["label"] }.uniq
+      get place_path(place), headers: auth(:lisa)
+      assert_response :ok
+      assert_nil home.call(tom_headers)
+    end
+    assert_nil home.call(auth(:lisa))
+  end
+
   test "only whoever pays has it: a stranger, the coach and the other parent get not found, and so does an id that is no lesson" do
     give_card(lisa)
     lesson = chloes_lesson

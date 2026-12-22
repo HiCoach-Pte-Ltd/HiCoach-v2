@@ -33,6 +33,7 @@
   <% end %>
 
   <% [ [ @page.approve_line, Student::LessonPage::APPROVE_LABEL ], [ @page.lost_hold_line, Student::LessonPage::FIX_LABEL ],
+       [ @page.add_card_line, nil ],
        [ @page.approve_booking_line, (Student::LessonPage::APPROVE_LABEL unless @page.other_payer) ] ].each do |line, label| %>
     <% next unless line %>
     <div class="web-alert">

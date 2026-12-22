@@ -41,7 +41,8 @@ Future<bool?> showBookConfirmedSheet(BuildContext context, ConfirmOffer offer) {
               spacing: HiCoachShape.space12,
               children: [
                 FilledButton(
-                  onPressed: () => Navigator.of(context).pop(true),
+                  // A double tap must not close New lesson under it.
+                  onPressed: () => closeLessonSheet(context, true),
                   child: Text(offer.button ?? ''),
                 ),
                 TextButton(

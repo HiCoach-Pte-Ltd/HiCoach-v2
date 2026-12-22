@@ -114,7 +114,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
 
     sheet = ask(dec_19, "cancel", params: { scope: "this_lesson" })
     assert_matches_example "student_cancel.json", sheet
-    assert_equal [ "Cancel Sat 19 Dec, 11:00 am?", [ "Nothing is charged.", "Free to cancel until Fri 18 Dec, 11:00 am." ],
+    assert_equal [ "Cancel Sat 19 Dec, 11:00 am?", [ "Nothing is charged. Your 1 h of credit comes back.", "Free to cancel until Fri 18 Dec, 11:00 am." ],
                    "Tell Daniel why (optional)", "Cancel lesson", "Keep the lesson" ],
                  sheet.values_at("question", "intro_lines", "note_label", "button", "keep_label")
 
@@ -124,7 +124,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
 
     all = ask(dec_19, "cancel", params: { scope: "all_later" })
     assert_equal "Cancel every lesson from Sat 19 Dec?", all["question"]
-    assert_equal [ "Sat 19 Dec, 11:00 am", "Nothing is charged.", false ], all["lines"].first.values_at("when", "cost", "charged")
+    assert_equal [ "Sat 19 Dec, 11:00 am", "Nothing is charged. Your 1 h of credit comes back.", false ], all["lines"].first.values_at("when", "cost", "charged")
   end
 
   test "a cancel that costs something else than the sheet said is refused, and the sheet read again says the new cost" do
@@ -136,6 +136,42 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     shown = ask(today, "cancel", params: { scope: "this_lesson" })["shown_cost"]
     send_it(today, "cancel", params: { scope: "this_lesson", shown_cost: shown })
     assert_response :ok
+  end
+
+  test "cancelling a lesson paid with credit in good time says the credit goes back, before and after" do
+    CreditBatch.create!(payer: users(:lisa), coach_profile: daniel, sport: sports(:tennis), source: "moved", minutes: 60,
+                        added_at: Time.current, expires_on: Date.new(2026, 12, 20))
+    lesson = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    get lesson_path(lesson, "cancel"), params: { scope: "this_lesson" }, headers: tom_headers
+    assert_equal "Nothing is charged. Lisa's 1 h of credit comes back.", response.parsed_body["intro_lines"].first
+    assert_equal "Nothing is charged. Your 1 h of credit comes back, and still expires on 20 Dec.", ask(lesson, "cancel")["intro_lines"].first
+
+    body = send_it(lesson, "cancel")
+    assert_response :ok
+    assert_includes body.dig("lesson", "lines"),
+                    "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 h of credit went back to your credits."
+    assert_equal 60, CreditBatch.sole.left_minutes
+  end
+
+  test "credit that can't be booked with again isn't said to go back" do
+    batch = CreditBatch.create!(payer: users(:lisa), coach_profile: daniel, sport: sports(:tennis), source: "moved", minutes: 60,
+                                added_at: Time.current, expires_on: Date.new(2026, 12, 20))
+    lesson = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+    batch.update!(expires_on: Date.new(2026, 12, 11))
+    assert_equal "Nothing is charged, but your 1 h of credit for the lesson doesn't come back: it expired on 11 Dec.",
+                 ask(lesson, "cancel")["intro_lines"].first
+    assert_includes send_it(lesson, "cancel").dig("lesson", "lines"), "You cancelled this lesson on Sat 12 Dec. Nothing is charged."
+  end
+
+  test "credit whose package payment the bank has taken back isn't said to go back" do
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    purchase = Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), users(:lisa), now: Time.current).call
+    lesson = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+    assert_equal "Nothing is charged. Your 1 h of credit comes back, and still expires on 11 Dec 2027.", ask(lesson, "cancel")["intro_lines"].first
+    CardDispute.create!(package_purchase: purchase, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                        amount_cents: 95_500, opened_at: Time.current)
+    assert_equal "Nothing is charged.", ask(lesson, "cancel")["intro_lines"].first
   end
 
   test "cancelling says it is done and shows the cancelled lesson; sending it again changes nothing" do
@@ -185,12 +221,22 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Move Sat 19 Dec, 11:00 am", false, "Ask Daniel", "Keep the lesson as it is" ],
                  sheet.values_at("title", "one_time", "button", "keep_label")
     assert_includes sheet["intro_lines"], "Pick one or more times that suit you. Daniel accepts one of them, or declines."
+    # The first 3 days show, and one button opens the rest, as on hicoach.app.
+    assert_equal({ "first_days" => 3, "more_label" => "Show #{sheet['days'].size - 3} more days", "fewer_label" => "Show fewer days" }, sheet["fold"])
     values = sheet["days"].flat_map { |day| day["slots"].map { _1["value"] } }
     assert_includes values, "2026-12-13T09:00:00+08:00"
     assert_not_includes values, "2026-12-13T08:00:00+08:00"
     # On the hour and the half hour (spec, "The length of a booked lesson, 11 Dec 2026").
     assert_equal %w[2026-12-16T07:00:00+08:00 2026-12-16T07:30:00+08:00 2026-12-16T08:00:00+08:00],
                  sheet["days"].find { _1["label"] == "Wed 16 Dec" }["slots"].map { _1["value"] }.first(3)
+  end
+
+  test "with no free time the move sheet says so, with the button to Daniel's chat" do
+    daniel.weekly_availabilities.delete_all
+    sheet = ask(dec_19, "move", params: { scope: "this_lesson" })
+    assert_response :ok
+    assert_equal [ [], nil, nil, "Message Daniel", "daniel-reyes" ], sheet.values_at("days", "fold", "button", "message_label", "coach_slug")
+    assert_match(/Message Daniel to find a time\.\z/, sheet["none_line"])
   end
 
   test "asking to move sends Daniel the request once; Lisa can take it back once" do
