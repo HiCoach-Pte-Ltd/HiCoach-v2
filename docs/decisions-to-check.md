@@ -471,14 +471,13 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   later. If the coach doesn't answer in time it lapses and the student is told, as for any request. The rate is
   the coach's rate on that day.
 - **V2. Coaches hidden from search in the old app.** The old app hid 34 of its 58 coaches. At least 6 of those still
-  have an account. Built: once they can be booked, they show in Find a coach like any other coach. The other choice
-  is to keep them hidden until they choose to show.
+  have an account. Being built: they stay hidden after the move, with "Show me in Find a coach" switched off, until they
+  switch it on themselves. The other choice is to show every coach who can be booked.
 - **V3. Reviews moved from the old app** (#679). Where one student reviewed a coach several times, only the latest is
   kept, as the new app has one review for each pair. Words over 600 characters are cut. A coach's reviews of
   themselves are left out. A reviewer with no name shows as "A student" until they give one.
 - **V4. Weekly lessons whose times can't be read** are set aside for a person to look at, and no longer stop the
   move (#674). A coach's odd travel gap is rounded up to the next choice the new app has, 30 minutes at most.
-
 - **S1. The promo code field in the student app's booking screen** (8 choices; "The code field in the student
   app's booking screen").
 - **S2. The admin panel's "App versions" page** (6 choices; "Update required"). Any staff member sets the
@@ -725,6 +724,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   week's class is too near to cancel free, the page now adds "It's less than 24 hours before the class on Wed 16 Dec, so
   if you join and then cancel that one, you pay for it." The join form adds "For each week after this one, we hold it 6
   days before the class." No charge changed.
+- **S100. Ways to Find a coach** (#671, #682, #692). Home offers "Find a coach" to a person with no coach yet, and
+  Account and a wrong link offer it to everyone. A coach link that isn't open leads there too, where the app used to
+  open an empty lessons list. With no results the page says "No coaches match. Try fewer tags."
+- **S101. "Message Daniel" on a coach's page in the app** (#682) shows on every coach's page, also while the coach takes
+  no bookings. Who may write to a coach hasn't changed.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
