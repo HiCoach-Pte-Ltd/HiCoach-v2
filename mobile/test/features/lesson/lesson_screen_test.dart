@@ -76,8 +76,8 @@ void main() {
       },
     );
     expect(find.text('Times you offered'), findsOneWidget);
-    expect(find.textContaining('Sun 13 Dec, 9:00 am'), findsWidgets);
-    expect(find.textContaining('Wed 16 Dec, 7:00 am'), findsWidgets);
+    expect(find.textContaining('Sun 13 Dec, 9:00 to 10:00 am'), findsWidgets);
+    expect(find.textContaining('Wed 16 Dec, 7:00 to 8:00 am'), findsWidgets);
   });
 
   testPhone('a lesson link for a new student says "The student", not "New"', (
@@ -560,7 +560,7 @@ void main() {
     expect(find.text('Tennis lesson'), findsOneWidget);
     expect(find.text('Cancelled late'), findsOneWidget);
     expect(find.text('James Wong'), findsOneWidget);
-    expect(find.text('Sat 12 Dec, 4:00 pm to 5:00 pm'), findsOneWidget);
+    expect(find.text('Sat 12 Dec, 4:00 to 5:00 pm'), findsOneWidget);
     expect(find.text('James cancelled at 8:30 am today'), findsOneWidget);
     expect(
       find.text('Inside your 24-hour cancellation window'),

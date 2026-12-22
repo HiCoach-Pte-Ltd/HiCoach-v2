@@ -346,7 +346,7 @@ void main() {
 
     await tap(t, find.text('Pie'));
     expect(pie, findsOneWidget);
-    expect(paleFills(t, find.byType(TopStudentsCard)), isEmpty);
+    expect(paleFills(t, find.byType(TopStudentsCard), tallest: 10), isEmpty);
     expect(find.text('30%'), findsOneWidget);
     expect(find.text('Everyone else'), findsOneWidget);
     expect(find.text(r'S$318'), findsNothing);
