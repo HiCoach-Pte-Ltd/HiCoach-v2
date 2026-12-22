@@ -5,8 +5,8 @@ module Coach
   # paid back (Packages::PayBack.sweep tries every minute): for "Paid upfront" credit that money is in this wallet.
   #
   # A payout the coach asked for before the removal waits the same way: Payouts::List, Payouts::Approve and
-  # Payouts::Send ask waits_for. The coach can't sign in to ask for the rest, so sweep asks for it (Coach::Withdraw), and staff approve
-  # it with the Sunday payouts like any other.
+  # Payouts::Send ask waits_for. The coach can't sign in to ask for the rest, so sweep asks for it (Coach::Withdraw),
+  # and staff approve it with the Sunday payouts like any other.
   #
   # A coach who closed their own account is paid on the next Sunday, also when staff removed them later to pay a
   # student back (Coach::CloseAccount, Joshua, 21 Dec 2026).
