@@ -324,10 +324,13 @@ Future<void> _showHolidayActions(
                 Navigator.of(sheet).pop();
                 context.push(Routes.studentHolidayReview);
               },
-              style: OutlinedButton.styleFrom(
-                foregroundColor: c.danger,
-                side: BorderSide(color: c.danger, width: 1.5),
-              ),
+              style: OutlinedButton.styleFrom(foregroundColor: c.danger)
+                  .copyWith(
+                    side: hcButtonSide(
+                      c,
+                      rest: BorderSide(color: c.danger, width: 1.5),
+                    ),
+                  ),
               child: const Text('Remove holiday'),
             ),
           ],
@@ -535,14 +538,19 @@ class _StudentHolidayReviewScreenState
                       // Cancelling lessons is the destructive way.
                       ? OutlinedButton(
                           onPressed: _sending ? null : _send,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: c.danger,
-                            disabledForegroundColor: c.grey,
-                            side: BorderSide(
-                              color: _sending ? c.line : c.danger,
-                              width: 1.5,
-                            ),
-                          ),
+                          style:
+                              OutlinedButton.styleFrom(
+                                foregroundColor: c.danger,
+                                disabledForegroundColor: c.grey,
+                              ).copyWith(
+                                side: hcButtonSide(
+                                  c,
+                                  rest: BorderSide(
+                                    color: _sending ? c.line : c.danger,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
                           child: Text(value.button),
                         )
                       : FilledButton(

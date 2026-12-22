@@ -155,16 +155,21 @@ class _Footer extends StatelessWidget {
             ? FilledButton(onPressed: onSet, child: const Text('Set holiday'))
             : OutlinedButton(
                 onPressed: onSet,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: c.paper,
-                  foregroundColor: c.danger,
-                  disabledForegroundColor: c.grey,
-                  disabledBackgroundColor: c.paper2,
-                  side: BorderSide(
-                    color: onSet == null ? c.line : c.danger,
-                    width: 1.5,
-                  ),
-                ),
+                style:
+                    OutlinedButton.styleFrom(
+                      backgroundColor: c.paper,
+                      foregroundColor: c.danger,
+                      disabledForegroundColor: c.grey,
+                      disabledBackgroundColor: c.paper2,
+                    ).copyWith(
+                      side: hcButtonSide(
+                        c,
+                        rest: BorderSide(
+                          color: onSet == null ? c.line : c.danger,
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
                 child: Text('Set holiday and cancel $what'),
               ),
       ),

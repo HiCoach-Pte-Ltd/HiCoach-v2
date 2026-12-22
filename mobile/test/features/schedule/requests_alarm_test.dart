@@ -5,6 +5,7 @@ import 'package:hi_coach/app/providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/focus_ring.dart';
 import 'schedule_support.dart';
 
 const snoozePath = '/api/v1/coach/requests/snooze';
@@ -269,5 +270,57 @@ void main() {
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pumpAndSettle();
     expect(alarm, findsOneWidget);
+  });
+
+  // Coach screens audit, finding 8.
+  testWidgets('Tab goes through every request before Snooze, each stop in '
+      'sight with the ring', (t) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await alarmApp(requests: () => waiting(4)).pump(t);
+    await t.pumpAndSettle();
+
+    final panel = t.getRect(alarm);
+    final seen = <String>[];
+    FocusNode? first;
+    for (var i = 0; i < 40; i++) {
+      final focused = await pressTab(t);
+      if (focused == first) break;
+      first ??= focused;
+      final words = focusedWords();
+      seen.add(words);
+      expect(
+        panel.contains(focused.rect.center),
+        isTrue,
+        reason: '"$words" is out of sight at ${focused.rect}',
+      );
+      expect(await wearsFocusRing(t), isTrue, reason: 'no ring on "$words"');
+    }
+    expect(seen.last, 'Snooze for 30 minutes');
+    expect(
+      seen.where((words) => words.startsWith('Accept')).length,
+      greaterThan(1),
+      reason: '$seen',
+    );
+  });
+
+  testWidgets('after Escape the next Tab carries on in the app', (t) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await alarmApp(requests: () => waiting(4)).pump(t);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(alarm, findsNothing);
+    // Something in the app has the keyboard, so a browser leaves Tab to it
+    // rather than go to its own buttons.
+    expect(
+      FocusManager.instance.primaryFocus,
+      isNot(FocusManager.instance.rootScope),
+    );
+    await pressTab(t);
+    expect(FocusManager.instance.primaryFocus!.rect.isEmpty, isFalse);
+    expect(await wearsFocusRing(t), isTrue);
   });
 }

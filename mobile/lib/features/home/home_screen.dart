@@ -15,6 +15,7 @@ import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
@@ -202,17 +203,21 @@ class _Header extends StatelessWidget {
       message: 'Your profile and settings',
       child: Semantics(
         button: true,
-        child: InkResponse(
-          key: const ValueKey('home-profile'),
-          onTap: () => context.push(Routes.settings),
-          radius: 26,
-          child: SizedBox.square(
-            dimension: 48,
-            child: Center(
-              child: HcAvatar(
-                name: s?.firstName,
-                photoUrl: s?.photoUrl,
-                onDark: true,
+        child: HcFocusRing(
+          radius: BorderRadius.circular(HiCoachShape.radiusPill),
+          onDark: true,
+          child: InkResponse(
+            key: const ValueKey('home-profile'),
+            onTap: () => context.push(Routes.settings),
+            radius: 26,
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: HcAvatar(
+                  name: s?.firstName,
+                  photoUrl: s?.photoUrl,
+                  onDark: true,
+                ),
               ),
             ),
           ),
@@ -300,6 +305,8 @@ class _InvitePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return HcPressable(
+      onDark: true,
+      radius: BorderRadius.circular(HiCoachShape.radiusPill),
       onTap: () => context.go(Routes.inviteFrom(0)),
       builder: (context, pressed) => Semantics(
         button: true,
@@ -680,6 +687,7 @@ class _RequestsState extends ConsumerState<_Requests> {
             excludeSemantics: true,
             onTap: () => setState(() => _open = !_open),
             child: HcPressable(
+              radius: BorderRadius.circular(HiCoachShape.radiusLg),
               onTap: () => setState(() => _open = !_open),
               builder: (context, pressed) => Container(
                 key: const ValueKey('home-requests-row'),
@@ -1460,7 +1468,7 @@ class _MoneyBand extends StatelessWidget {
                     ),
                     minimumSize: const Size(44, 44),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
+                  ).copyWith(side: hcButtonSide(c, onDark: true)),
                   child: const Text('Withdraw'),
                 ),
               ),

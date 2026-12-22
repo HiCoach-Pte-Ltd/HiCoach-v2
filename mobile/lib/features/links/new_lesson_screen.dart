@@ -12,6 +12,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
@@ -1134,7 +1135,7 @@ class _ChoiceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Material(
+    final tile = Material(
       color: selected ? c.emerald50 : c.paper,
       shape: RoundedRectangleBorder(
         side: BorderSide(color: selected ? c.emerald700 : c.line),
@@ -1175,5 +1176,12 @@ class _ChoiceTile extends StatelessWidget {
         ),
       ),
     );
+    // A tile that takes no tap may hold a button, which has a ring of its own.
+    return onTap == null
+        ? tile
+        : HcFocusRing(
+            radius: BorderRadius.circular(HiCoachShape.radiusMd),
+            child: tile,
+          );
   }
 }

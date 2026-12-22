@@ -5,6 +5,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/pressable.dart';
 import '../../core/widgets/whole_text.dart';
 
 const _months = [
@@ -197,10 +198,10 @@ class _Cell extends StatelessWidget {
       label: _label,
       excludeSemantics: true,
       onTap: off ? null : onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
+      child: HcPressable(
         onTap: off ? null : onTap,
-        child: Container(
+        radius: BorderRadius.circular(HiCoachShape.radiusSm),
+        builder: (context, _) => Container(
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.only(top: HiCoachShape.space4),
           color: inRange ? c.paper2 : null,
