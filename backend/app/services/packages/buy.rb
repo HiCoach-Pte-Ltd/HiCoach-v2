@@ -131,16 +131,23 @@ module Packages
     end
 
     # Brings a purchase in line with what Airwallex says about its payment. Returns the purchase.
-    # pressed_cents: what the button of a newer press said, when there was one; a hold for any other amount is
-    # left for that press to let go (give_up). Raises Payments::Unavailable when Airwallex can't be asked.
+    # pressed_cents: what the button of a newer press said, when there is one; a hold for any other amount is
+    # left for that press to let go (give_up), and is let go here when that press couldn't. Raises
+    # Payments::Unavailable when Airwallex can't be asked.
     def self.settle(purchase, now:, pressed_cents: nil)
       return purchase unless purchase.intent_id.present? && %w[starting failed].include?(purchase.status)
 
-      intent = Payments.gateway.intent(purchase.intent_id)
+      intent = ask(purchase)
       CoachLock.with(purchase.coach_profile) do
         purchase.lock!
         case [ purchase.status, intent.status ]
-        when %w[starting REQUIRES_CAPTURE] then take(purchase, intent, now) if [ nil, purchase.due_cents.to_s ].include?(pressed_cents)
+        when %w[starting REQUIRES_CAPTURE]
+          if pressed_cents ? pressed_cents == purchase.due_cents.to_s : purchase.failure_code != "replaced"
+            take(purchase, intent, now)
+          elsif pressed_cents.nil?
+            Payments.gateway.release(purchase.intent_id)
+            purchase.update!(status: "failed")
+          end
         when %w[starting SUCCEEDED] then taken(purchase, now)
         when %w[starting CANCELLED] then purchase.update!(status: "failed", failure_code: purchase.failure_code || "cancelled")
         # A payment that went further after its try had failed or was given up. HiCoach never takes from such
@@ -171,9 +178,9 @@ module Packages
       at_airwallex = purchase.intent_id.present?
       begin
         settle(purchase, now: now, pressed_cents: pressed_cents)
-      rescue Payments::Unavailable => e
-        raise unless e.status == 404
-
+      rescue NoSuchPayment => e
+        Rails.logger.error("Package purchase #{purchase.id}: Airwallex says it has no payment #{purchase.intent_id} (#{e.message}). " \
+                           "The try is given up.")
         at_airwallex = false
       end
       # Why, written before Airwallex is told: when its answer to the cancel is lost, settle later finds the
@@ -187,6 +194,18 @@ module Packages
         purchase.update!(status: "failed", failure_code: code)
         purchase
       end
+    end
+
+    # Airwallex's own word that it has no such payment, in answer to being asked about it. A 404 without that
+    # word, or in answer to anything else, says nothing about whether money was taken.
+    class NoSuchPayment < Payments::Unavailable; end
+
+    def self.ask(purchase)
+      Payments.gateway.intent(purchase.intent_id)
+    rescue Payments::Unavailable => e
+      raise unless e.status == 404 && e.code.to_s.end_with?("not_found")
+
+      raise NoSuchPayment.new(e.message, code: e.code, status: e.status)
     end
 
     # Every hour: payments left unfinished are asked about again, and given up after 2 days.
@@ -306,7 +325,7 @@ module Packages
       purchase
     end
 
-    private_class_method :take, :card_taken?, :taken, :send_back
+    private_class_method :ask, :take, :card_taken?, :taken, :send_back
 
     private
 
@@ -346,12 +365,15 @@ module Packages
     # asked what became of its payment, and cancels it), so one login never has two payments open for one link.
     # One that turned out paid is the answer: the link is bought, and nothing more is asked of the card. It
     # renews as this press says, the last thing the student chose; that is written first, because a small
-    # package can be used up, and renew, the moment it is paid. When Airwallex can't say, Payments::Unavailable
-    # is raised and nothing is charged.
+    # package can be used up, and renew, the moment it is paid. A hold is only taken when it is for what this
+    # press showed: the same amount, for credit that lasts as long. A press that sends no amount (an older app)
+    # lets it go and pays today's price. When Airwallex can't say, Payments::Unavailable is raised and nothing
+    # is charged.
     def give_up_earlier
       earlier_tries.each do |purchase|
         purchase.update!(auto_renew: @auto_renew)
-        self.class.give_up(purchase, "replaced", now: @now, pressed_cents: @shown)
+        pressed = @shown if purchase.expiry_weeks == @link.package.expiry_weeks
+        self.class.give_up(purchase, "replaced", now: @now, pressed_cents: pressed || "none")
       end
       @link.reload
     end

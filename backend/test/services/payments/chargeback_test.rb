@@ -231,6 +231,9 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
         assert_nil dispute(fake, failed, "CHARGEBACK", "REQUIRES_RESPONSE")
       end
     end
+    # One still being settled is not a failed one: nothing has been sent back.
+    failed.update!(status: "starting")
+    with_payments { |fake| Rails.logger.stub(:error, ->(line) { logged << line }) { dispute(fake, failed, "CHARGEBACK", "REQUIRES_RESPONSE") } }
     assert_match(/dst_1 is of package purchase #{failed.id}, which failed \(abandoned\).*Staff must answer it at Airwallex/, logged.sole)
     assert_empty CardDispute.all
   end
