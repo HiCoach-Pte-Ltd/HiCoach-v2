@@ -48,6 +48,7 @@ module Student
       @week = week
       @user = user
       @now = now
+      @busy = BusyTimes.new(user, now: now)
       @series = week.series
       @coach = @series.coach_profile
     end
@@ -62,7 +63,7 @@ module Student
       [ "#{whose} weekly lesson with #{coach_first_name} has no lesson on #{Copy.day(@week.starts_at)} at " \
         "#{Copy.time(@week.starts_at)}: #{self.class.reason(@week, @user)}",
         pick_line,
-        "The lesson costs #{Copy.money(price_cents)}, as the weekly lesson does. You can pick until #{Copy.day(@week.pick_by)}." ]
+        "The lesson costs #{price}, as the weekly lesson does. You can pick until #{Copy.day(@week.pick_by)}." ]
     end
 
     # One time only: the form shows round buttons instead of tick boxes.
@@ -73,7 +74,7 @@ module Student
       @suggestions ||= Suggestions::OtherTimes.new(@coach, starts_at: @week.starts_at, ends_at: @week.ends_at, dates: dates,
                                                            now: @now, diary: diary, travel_minutes: @coach.travel_minutes).call
                                               .select { _1.starts_at >= earliest }
-                                              .map { Slot.new(label: Copy.day_time(_1.starts_at), value: _1.starts_at.in_time_zone.iso8601, note: nil) }
+                                              .map { slot(Copy.day_time(_1.starts_at), _1.starts_at) }
     end
 
     SUGGESTED_LABEL = "Suggested".freeze
@@ -87,9 +88,11 @@ module Student
         times = slots.select { _1[:state] == "free" }.map { Time.iso8601(_1[:starts_at]).in_time_zone }.select { _1 >= earliest }
         next if times.empty?
 
-        Day.new(label: Copy.day(date), slots: times.map { Slot.new(label: Copy.time(_1), value: _1.iso8601, note: nil) })
+        Day.new(label: Copy.day(date), slots: times.map { slot(Copy.time(_1), _1) })
       end
     end
+
+    def busy_line = MovePage.busy_line(days, @busy)
 
     def none_line
       "#{coach_first_name} has no free times before #{Copy.day(dates.last + 1)}. Message #{coach_first_name} to find a time."
@@ -107,11 +110,23 @@ module Student
 
     private
 
+    def slot(label, time)
+      Slot.new(label: label, value: time.in_time_zone.iso8601, note: nil, busy: @busy.at?(time, time + @series.duration_minutes.minutes))
+    end
+
     def earliest = SkippedWeeks::Ask.earliest(@coach, @now)
     def dates = @now.in_time_zone.to_date..SkippedWeeks::Ask.last_date(@now)
     def diary = @diary ||= Coach::FreeSlots::Diary.new(@coach, from: dates.first, to: dates.last)
 
-    def price_cents = PromoCodes::Price.week_cents(@series, @week.usual_starts_at, @series.duration_minutes, rate_at: @week.starts_at)
+    # "S$80"; "S$80, or S$90 for a time from Fri 1 Jan" when a price rise starts among the times offered (the lesson
+    # takes the rate of its own time: SkippedWeeks::Ask); "S$80 plus a S$10 distance charge".
+    def price
+      now, later = [ earliest, dates.last.end_of_day ].map { price_cents(_1) }
+      [ Copy.money(now), (", or #{Copy.money(later)} for a time from #{Copy.day(@series.next_rate_from)}," if later != now),
+        (" plus a #{Copy.money(@series.surcharge_cents)} distance charge" if @series.surcharge_cents.positive?) ].join.chomp(",")
+    end
+
+    def price_cents(starts_at) = PromoCodes::Price.week_cents(@series, @week.usual_starts_at, @series.duration_minutes, rate_at: starts_at)
 
     def pick_line
       if one_time? then "Pick a time that suits you. #{coach_first_name} accepts it, or declines."

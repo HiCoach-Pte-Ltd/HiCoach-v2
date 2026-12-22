@@ -185,6 +185,11 @@ module Coach
                      [ "Priya Lim", "Last lesson 2 Nov", "message" ], [ "Alex Tan", "Last lesson 2 Nov 2025", "message" ] ],
                    stats[:contacts].map { _1.values_at(:name, :line, :action) }
       assert_equal [ learners(:marcus).id, users(:marcus).id ], stats[:contacts].second.values_at(:learner_id, :payer_id)
+
+      # Nothing can be sent to someone who has left, so they are nobody to get in touch with.
+      users(:priya).update_columns(closed_at: now)
+      users(:ravi_nair).update_columns(switched_off_at: now)
+      assert_equal [ "Marcus Tan", "Alex Tan" ], stats[:contacts].map { _1[:name] }
     end
   end
 end

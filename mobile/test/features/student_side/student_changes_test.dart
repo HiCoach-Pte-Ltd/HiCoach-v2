@@ -1029,6 +1029,39 @@ void main() {
       ]);
     });
 
+    testPhone('a time the login is busy at says so, and can be picked', (
+      t,
+    ) async {
+      const line =
+          'Busy for you: your Google Calendar has something then. '
+          'You can still book it.';
+      final busy = _example('move')..['busy_line'] = line;
+      (((busy['days'] as List).first as Map)['slots'] as List)
+              .first['busy_label'] =
+          'Busy for you';
+      final app = await _openLesson(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', '$_lessonPath/move') => jsonReply(200, busy),
+            ('POST', '$_lessonPath/move') => jsonReply(
+              200,
+              _example('lesson_change'),
+            ),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, find.text('Move lesson'));
+      expect(find.text(line), findsOneWidget);
+      expect(find.text('Busy for you'), findsOneWidget);
+      await _tap(t, find.bySemanticsLabel('Sun 13 Dec, 7:00 am, Busy for you'));
+      await _tap(t, _button<FilledButton>('Ask Daniel'));
+      expect((_posts(app, 'move').single.data as Map)['times'], [
+        '2026-12-13T07:00:00+08:00',
+      ]);
+    });
+
     testPhone('when one of the times has gone, the others and the note stay', (
       t,
     ) async {

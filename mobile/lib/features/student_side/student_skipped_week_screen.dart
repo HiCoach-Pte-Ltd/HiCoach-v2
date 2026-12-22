@@ -272,6 +272,8 @@ class _StudentSkippedWeekScreenState
         Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
       if (screen.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+      if (screen.busyLine case final line?)
+        Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
       if (screen.suggested case final day?)
         MoveTimesDay(
           day: day,

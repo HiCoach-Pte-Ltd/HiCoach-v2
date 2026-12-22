@@ -17,7 +17,8 @@
         "line": "Lisa has 3 h of tennis credit left, expires 30 Nov 2027",
         "package_used": 0.7
       }
-    ]
+    ],
+    "shut_line": null
   },
   "packages_on_offer": true,
   "note": {

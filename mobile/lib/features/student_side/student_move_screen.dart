@@ -279,6 +279,8 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
         Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
       if (sheet.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+      if (sheet.busyLine case final line?)
+        Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
       if (sheet.suggested case final suggested?)
         MoveTimesDay(
           day: suggested,
@@ -470,7 +472,8 @@ class MoveTimesDay extends StatelessWidget {
         LayoutBuilder(
           builder: (context, box) {
             const gap = HiCoachShape.space8;
-            // Room for "Chosen" under a time: three to a row on a phone.
+            // Room for "Chosen" or "Busy for you" under a time: three to a
+            // row on a phone.
             final least = MediaQuery.textScalerOf(context).scale(96);
             final columns = ((box.maxWidth + gap) / (least + gap))
                 .floor()
@@ -490,9 +493,15 @@ class MoveTimesDay extends StatelessWidget {
                           : full
                           ? SlotChipState.off
                           : SlotChipState.free,
-                      semanticLabel: picked.contains(slot.value)
-                          ? '${day.label}, ${slot.label}, chosen'
-                          : '${day.label}, ${slot.label}',
+                      freeNote: slot.busy,
+                      semanticLabel: [
+                        day.label,
+                        slot.label,
+                        if (picked.contains(slot.value))
+                          'chosen'
+                        else
+                          ?slot.busy,
+                      ].join(', '),
                       onTap: onPick == null ? null : () => onPick!(slot.value),
                     ),
                   ),
