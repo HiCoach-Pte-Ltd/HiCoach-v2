@@ -66,8 +66,10 @@ module Web
     end
 
     # Nobody is signed in to an account that can't be used, whichever way in led here.
-    def sign_in(user)
+    # way: how, for the security log (SecurityEvent::WAYS).
+    def sign_in(user, way:)
       ::Identity::Access.check!(user)
+      SecurityEvent.signed_in(user, way: way, place: "web")
       reset_session
       session[:user_id] = user.id
       session[:password_stamp] = user.authenticatable_salt

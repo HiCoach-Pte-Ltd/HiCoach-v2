@@ -23,7 +23,7 @@ module Web
 
     # POST /auth/confirm {code, return_to}
     def finish
-      sign_in ::Identity::SignInCode.finish(@sign_in, code: text(:code))
+      sign_in ::Identity::SignInCode.finish(@sign_in, code: text(:code)), way: @sign_in.provider
       redirect_to return_path, status: :see_other
     rescue ::Identity::SignInCode::Refused => e
       e.code == "sign_in_again" ? start_again(e.message) : refuse(e.message)

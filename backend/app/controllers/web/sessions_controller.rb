@@ -11,7 +11,7 @@ module Web
     def create
       user = Identity::PasswordLogin.call(email: params[:email], password: params[:password])
       if user
-        sign_in(user)
+        sign_in(user, way: "password")
       else
         flash[:sign_in_error] = "Email or password is not right."
         # The form shows the email again, so only the password is typed twice.
@@ -23,14 +23,14 @@ module Web
     # POST /auth/google {credential}: the ID token from Sign in with Google.
     def google
       token = params.require(:credential)
-      social_sign_in { Identity::SocialLogin.google(Identity::GoogleToken.verify(token)) }
+      social_sign_in("google") { Identity::SocialLogin.google(Identity::GoogleToken.verify(token)) }
     end
 
     # POST /auth/apple {id_token, name}: the token from Sign in with Apple, and the name Apple gives
     # on the first sign-in only.
     def apple
       token = params.require(:id_token)
-      social_sign_in { Identity::SocialLogin.apple(Identity::AppleToken.verify(token), name: params[:name]) }
+      social_sign_in("apple") { Identity::SocialLogin.apple(Identity::AppleToken.verify(token), name: params[:name]) }
     end
 
     # GET /auth/apple: the return address Apple needs registered; the popup answers the page itself.
@@ -51,8 +51,8 @@ module Web
     # Signs in whoever the block finds and tells the page to reload, or says why not. A moved account
     # under another email is not signed in: the sign-in waits in the session cookie and the page goes
     # on to ask for a code (SignInCodesController).
-    def social_sign_in
-      sign_in(yield)
+    def social_sign_in(way)
+      sign_in(yield, way: way)
       render json: { ok: true }
     rescue Identity::SignInCode::Needed => e
       session[:sign_in_confirmation] = e.confirmation

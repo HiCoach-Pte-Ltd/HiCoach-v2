@@ -32,6 +32,7 @@ class WebPackageLinkBuyLocksTest < ActionDispatch::IntegrationTest
     @link.delete
     @package.delete
     PaymentCard.where(user_id: @user.id).delete_all
+    SecurityEvent.where(user_id: @user.id).delete_all
     @user.delete
   end
 
