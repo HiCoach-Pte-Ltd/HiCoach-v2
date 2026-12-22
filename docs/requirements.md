@@ -2805,6 +2805,12 @@ Details of the two (Recommended: Claude's choice, 23 Dec 2026):
 - The page opens on the first day with a free time. On a phone the days are one row to swipe; on a wider screen, rows of seven. Times picked on several days are all kept and all listed.
 - Changing the length shows as picked at once, while the page opens again, and it stays on the same day when that day still has a free time.
 - The part that stays says who the lesson is for ("Picked for Chloe"), because "Who is it for?" is further down and may not have been seen. On a very short screen, such as a phone turned sideways, it sits at the end of the form instead.
+- A custom time has the same part at the foot. (Recommended: Claude's choice, 23 Dec 2026, as are the next five.)
+- "Book now" turns off at the first press and says "Sending your booking", as "Your card" does.
+- With "Repeat every week" on, the times read "Every week from Wed 30 Dec, 5:00 to 6:00 pm" and hicoach.app's money line starts with "S$80 a lesson.", the distance charge for the place picked counted in, unless the promo code's sentence has the price or it is a group class.
+- A time the student has already asked for, still waiting for the coach, can't be picked and isn't suggested. A day with nothing else to pick is left out. On hicoach.app it says "You asked for this". The app crosses it out. Tapping it says "You've already asked for that time. It is on Home, under "Waiting for your coach"."
+- Signed out, tapping a time opens the sign-in. Signing in comes back to the same day and length with that time picked.
+- A refusal about one field (the new child's name or birth year, the place, the promo code) opens hicoach.app's page at that field with the reason under it. With a custom time, only a refusal about the time goes back to "Custom time". "Custom time", "Change the time" and the way back from "Your card" keep who the lesson is for and the rest of the form.
 - Without JavaScript the days are listed one under another, as before. The pages for moving a lesson and for a skipped week keep their list of days.
 
 Steps, "Book now" and a finish (Decided, Joshua, 23 Dec 2026):
@@ -2838,10 +2844,11 @@ The money line where the points above are silent (Recommended: Claude's choice, 
 
 - Several lessons: the line adds up what is held when asking, "S$160 is held on your card, not taken." A lesson more than 6 days away isn't counted; it is held 6 days before, as any lesson is.
 - Part covered by credit: credit pays for the earliest lesson first, as booking takes it, and the line names what the card holds for the rest ("S$40 is held on your card, not taken."). When credit covers all of it, the line is "Paid with your credit. Free to cancel until 24 hours before." (22 Dec 2026, Recommended: Claude's choice; until then only the cancelling was said, under the price in dollars). A weekly request doesn't say it, because the card may pay for later weeks.
-- Weekly: nothing is held when asking (the first lessons are held once Daniel accepts), so the line is only "Free to cancel until 24 hours before." The weekly drawing shows the card part behind its sheet.
+- Weekly: nothing is held when asking (the first lessons are held once Daniel accepts), so the line is only "Free to cancel until 24 hours before.", after what each lesson costs on hicoach.app. The weekly drawing shows the card part behind its sheet.
 - A group class names the most a place can cost, which is what is held; credit doesn't pay for classes. A distance charge shown for the place picked is part of the amount.
 - Before a start is picked, or without JavaScript: "The price of a lesson in the next 6 days is held on your card, not taken. Free to cancel until 24 hours before." While payments are off (the test site) nothing is held, so the line is only the cancelling.
 - A coach whose free cancelling ends the night before: "Free to cancel until 8 pm the night before."
+- A lesson already past its free cancelling says so instead: "This lesson is less than 24 hours away: once Daniel accepts, you pay for it even if you cancel." With later lessons too, or weekly: "The first lesson is less than 24 hours away: (the same). Later ones are free to cancel until 24 hours before." It isn't said of a lesson that costs nothing, and the app's weekly question says it too. (Recommended: Claude's choice, 23 Dec 2026; the rule is the settled one.)
 - With a group class picked, "Place" says "Needed for a class" until a place is set, and opens.
 
 The phone app's booking (the server's part built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):

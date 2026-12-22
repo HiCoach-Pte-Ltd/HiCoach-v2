@@ -376,6 +376,12 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_nil ask["custom_label"]
   end
 
+  test "a time already asked for can't be picked again, and says where the request is" do
+    send_it(times: [ WEDNESDAY ])
+    start = ask["days"].flat_map { _1["parts"] }.flat_map { _1["starts"] }.find { _1["starts_at"] == WEDNESDAY }
+    assert_equal [ false, "You've already asked for that time. It is on Home, under \"Waiting for your coach\"." ], start.values_at("free", "taken_line")
+  end
+
   test "the details step: the money line, the heading, and the weekly question while Repeat every week is off" do
     with_payments do
       give_card(lisa)
@@ -396,6 +402,12 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       weekly = ask("/details", params: { times: [ WEDNESDAY ], repeat: true })
       assert_equal [ FREE, nil ], weekly.values_at("money_line", "weekly")
       assert_nil ask("/details", params: { day: "2026-12-16", starts: "07:00", minutes: "75" })["weekly"], "a custom time is never weekly"
+
+      # Tonight is less than 24 hours away.
+      late = "lesson is less than 24 hours away: once Daniel accepts, you pay for it even if you cancel."
+      tonight = ask("/details", params: { times: [ "2026-12-12T17:00:00+08:00" ] })
+      assert_equal "S$80 is held on your card, not taken. This #{late}", tonight["money_line"]
+      assert_equal "The first #{late} Later ones are free to cancel until 24 hours before.", tonight.dig("weekly", "lines").last
 
       nothing = ask("/details")
       assert_equal [ "The price of a lesson in the next 6 days is held on your card, not taken. #{FREE}", nil, nil ],
