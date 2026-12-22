@@ -127,6 +127,7 @@ module Packages
       return purchase if purchase.paid?
 
       refuse_switched_off(purchase)
+      refuse(purchase.card_refunds.any? ? "paynow_sent_back" : "paynow_not_in") if purchase.paynow?
       refuse([ NOT_SINGAPORE, LINK_CLOSED ].include?(purchase.failure_code) ? purchase.failure_code : "payment_not_approved")
     end
 
@@ -257,7 +258,7 @@ module Packages
       return if purchase.card_refunds.any?
 
       Rails.logger.error("Package purchase #{purchase.id}: Airwallex took its payment #{purchase.intent_id}, and the try had failed " \
-                         "(#{purchase.failure_code}). #{purchase.due_cents} cents are going back to the card.")
+                         "(#{purchase.failure_code}). #{purchase.due_cents} cents are going back.")
       purchase.card_refunds.create!(amount_cents: purchase.due_cents)
       CardRefundsJob.perform_later
     end
@@ -368,12 +369,17 @@ module Packages
     # package can be used up, and renew, the moment it is paid. A hold is only taken when it is for what this
     # press showed: the same amount, for credit that lasts as long. A press that sends no amount (an older app)
     # lets it go and pays today's price. When Airwallex can't say, Payments::Unavailable is raised and nothing
-    # is charged.
+    # is charged. A PayNow code Airwallex won't cancel can still be paid until it runs out, so they are told that.
     def give_up_earlier
       earlier_tries.each do |purchase|
         purchase.update!(auto_renew: @auto_renew)
         pressed = @shown if purchase.expiry_weeks == @link.package.expiry_weeks
-        self.class.give_up(purchase, "replaced", now: @now, pressed_cents: pressed || "none")
+        Buy.give_up(purchase, "replaced", now: @now, pressed_cents: pressed || "none")
+      rescue Payments::Unavailable => e
+        raise unless purchase.paynow?
+
+        Rails.logger.warn("Package purchase #{purchase.id}, by PayNow: #{e.message}")
+        refuse("paynow_still_open")
       end
       @link.reload
     end

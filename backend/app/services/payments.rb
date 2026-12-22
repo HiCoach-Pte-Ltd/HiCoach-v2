@@ -134,6 +134,11 @@ module Payments
   # address with Apple (docs/deploy/staging.md, "Apple Pay"): before that the button shows and every try fails.
   def self.apple_pay? = on? && ENV["AIRWALLEX_APPLE_PAY"] == "1"
 
+  # Whether a package can be paid for by PayNow (Packages::PayNow). Off until PayNow is active on the Airwallex
+  # account and has been tried there (docs/deploy/staging.md, "PayNow"). A payment already open is still
+  # finished after it is switched off.
+  def self.paynow? = on? && ENV["AIRWALLEX_PAYNOW"] == "1"
+
   def self.build
     client_id = ENV["AIRWALLEX_CLIENT_ID"].presence
     api_key = ENV["AIRWALLEX_API_KEY"].presence
