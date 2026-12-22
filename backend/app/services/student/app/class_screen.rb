@@ -59,7 +59,7 @@ module Student
       def details? = @page.details?
 
       # Which class it is, where neither the title nor the sentences under it say ("This class is full").
-      def class_line = ("#{@class.shown_title} with #{@page.coach_name}." unless %i[open joined].include?(@page.state))
+      def class_line = ("#{@class.shown_title} with #{@page.coach_name}." if @page.attended? || %i[open joined].exclude?(@page.state))
 
       # A payment for a place the bank wants approved: hicoach.app's page for it, which the app opens as its own
       # approval screen (piece A5).
