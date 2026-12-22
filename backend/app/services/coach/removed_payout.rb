@@ -1,10 +1,11 @@
 module Coach
   # What is left in a removed coach's wallet is paid 14 days after the removal, once no student's dispute is open
   # (spec, "Small choices Joshua left to Claude", 18). A dispute is one with a student's bank (CardDispute) or a
-  # disagreement HiCoach hasn't decided (Disagreement).
+  # disagreement HiCoach hasn't decided (Disagreement). It also waits while a student's unused credit is still to be
+  # paid back (Packages::PayBack.sweep tries every minute): for "Paid upfront" credit that money is in this wallet.
   #
-  # A payout the coach asked for before the removal waits the same way: Payouts::List and Payouts::Approve ask
-  # waits_for. The coach can't sign in to ask for the rest, so sweep asks for it (Coach::Withdraw), and staff approve
+  # A payout the coach asked for before the removal waits the same way: Payouts::List, Payouts::Approve and
+  # Payouts::Send ask waits_for. The coach can't sign in to ask for the rest, so sweep asks for it (Coach::Withdraw), and staff approve
   # it with the Sunday payouts like any other.
   #
   # A coach who closed their own account is paid on the next Sunday, also when staff removed them later to pay a
@@ -40,7 +41,9 @@ module Coach
       return if @coach.removed_at.nil? || Identity::Access.closed?(@coach.user)
       return "Waits until #{Copy.day_year(from.to_date)}, 14 days after the removal" if @now < from
 
-      "Waits until a student's dispute is settled" if dispute_open?
+      return "Waits until a student's dispute is settled" if dispute_open?
+
+      "Waits until a student's unused credit is paid back" if ::Packages::PayBack.preview(@coach, now: @now).any?
     end
 
     # What the wallet still holds for the coach, with payouts asked for and not sent.
@@ -51,8 +54,8 @@ module Coach
     def ask
       CoachLock.with(@coach) do
         @coach.reload
-        # Switched on again meanwhile, or a student's credit is still to be paid back from this wallet (PayBack.sweep).
-        next if @coach.removed_at.nil? || waits_for || ::Packages::PayBack.preview(@coach, now: @now).any?
+        # Switched on again meanwhile, or something holds it.
+        next if @coach.removed_at.nil? || waits_for
         next if Wallet.bank_account_needed?(@coach) || !Wallet.available_cents(@coach, @now).positive?
 
         Withdraw.new(@coach, now: @now).call

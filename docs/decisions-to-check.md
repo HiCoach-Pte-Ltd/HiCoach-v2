@@ -244,16 +244,21 @@ What is left in the wallet after the students are paid back (small choice 18 of 
   next Sunday with the others, once staff approve it. Removed on Sat 12 Dec, asked for on Sat 26 Dec, paid on
   Sun 27 Dec.
 - **M85. A payout the coach asked for before the removal.** Built: it waits the 14 days too, unless Airwallex
-  already has it. The other choice is to send it on its Sunday as usual.
+  already has it. The other choice is to send it on its Sunday as usual. One you approved that never reached
+  Airwallex isn't sent after the removal either.
 - **M86. What holds it.** Built: a payment disputed with the student's bank that isn't over, or a disagreement
   you haven't decided. One of either holds the whole wallet, not only that lesson's money. A bank dispute can
-  take months.
+  take months. A dispute that nobody at HiCoach answered in time counts as over, so it doesn't hold the wallet. If
+  the bank then takes the money after all, HiCoach carries it. Staff can press "Hold back" on that payout.
 - **M87. A coach who closed their own account** is paid on the next Sunday, as you decided, also when staff
   remove them later to pay a student back.
 - **M88. Credit that isn't paid back.** Built: hours a coach or HiCoach gave for free are not paid back, and the
   student isn't told by the app. Staff see each one on the coach's page. One thing needs your answer: hours
   bought in the old app have no payment on record in v2, so they aren't paid back either, though the student
   paid for them (`docs/roadmap.md`, "Questions for Joshua").
+- **M89. A package dispute won after the credit's last day.** As built before: the coach gets the money, although the
+  student couldn't use the hours while the dispute ran. This now also pays a coach HiCoach has removed. Your answer is
+  needed (`docs/roadmap.md`, "Questions for Joshua").
 
 ### A coach's promo code on a package
 

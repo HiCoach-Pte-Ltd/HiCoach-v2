@@ -616,6 +616,12 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   payment on record" on the coach's page and settle it by hand. Should HiCoach pay the student what the hours were
   worth, for example by PayNow, and should it come off the coach's wallet? Reply "pay by hand", with who bears it, or
   "no". Recommended: pay by hand, from the coach's wallet first, as for hours bought in v2.
+- A package dispute that HiCoach wins after the credit's last day. While a student's bank has a package's money the
+  student can't use the credit. If HiCoach wins after the credit has expired, the coach gets the money, because
+  expired credit is the coach's. For example, Sarah pays S$955 for 10 hours, her bank takes it back, the hours
+  expire on 12 Jan and HiCoach wins on 10 Feb: the coach gets S$915.12 for hours Sarah couldn't use, also when
+  HiCoach has removed that coach meanwhile. Reply "coach", "student" (the money goes back to Sarah) or "extend" (she
+  gets the days back that the dispute took). Recommended: "extend", and "student" if the coach is removed.
 - "Verified" on coaches who move from the old app. The old app marks some coaches "verified", and the import
   gives them the badge. Your rule of 21 Dec says "Verified" needs an ID and a coaching certificate checked. Did
   HiCoach check both for them? Reply "keep" if so, "ID only" if only the ID was checked, or "take away" to have
@@ -673,7 +679,7 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
       given back after a disagreement, or a package dispute HiCoach wins after closing, which gives the
       student's credit back) is not paid back by itself. The coach's wallet is not paid out while
       package credit is unused, the admin panel's Payouts page lists the coach at its top under "Closed
-      accounts that need you", and staff pay the student back by removing the coach from the coach's page.
+      and removed accounts that need you", and staff pay the student back by removing the coach from the coach's page.
       Reply "yes" to keep it, or "pay back at once" to have it go back without staff.
   15. If Google can't be reached when a coach closes, HiCoach forgets its calendar tokens at once all the
       same, as the retention policy asks, and its access stays listed in the coach's Google account until they

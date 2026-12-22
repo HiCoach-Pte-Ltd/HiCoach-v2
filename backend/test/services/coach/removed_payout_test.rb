@@ -85,6 +85,96 @@ module Coach
       assert_equal 1, ready("2026-12-27 10:00").size
     end
 
+    # A package of S$955 paid upfront: S$915.12 of it is in Daniel's wallet, for 10 hours Sarah hasn't used.
+    def sarah_buys_upfront
+      travel_to(t("2026-12-01 10:00")) do
+        package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "upfront")
+        run = ::Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), users(:sarah_koh), now: Time.current)
+        intent_id = run.start[:intent_id]
+        @fake.approve(intent_id)
+        run.finish(intent_id)
+      end
+      PackagePurchase.paid.find_by!(payer: users(:sarah_koh), price_cents: 95_500)
+    end
+
+    test "a payout approved before the removal that Airwallex never got isn't sent: the student's part comes off it and it waits" do
+      sarah_buys_upfront
+      asked = travel_to(now) { Withdraw.new(daniel, now: now).call }
+      before = asked.amount_cents
+      payout = travel_to(t("2026-12-13 10:00")) { Payouts::Approve.new(staff: nina, now: Time.current).call.sole }
+      @fake.down = true
+      travel_to(t("2026-12-13 10:00")) { SendPayoutJob.perform_now(payout.id) }
+      @fake.down = false
+      travel_to(t("2026-12-13 11:00")) { Admin::CoachRemovals.remove(daniel, reason: "Left", by: nina, now: Time.current) }
+
+      travel_to(t("2026-12-13 11:05")) { PayoutsJob.perform_now }
+      assert_empty @fake.payouts
+      assert_equal [ "failed", "HiCoach removed the coach before this was sent" ], payout.reload.values_at(:status, :failure_reason)
+      assert_equal [ "requested", before - 91_512 ], asked.reload.values_at(:status, :amount_cents)
+      assert_equal 0, Wallet.available_cents(daniel, t("2026-12-13 11:05"))
+      assert_empty Notification.where(user: daniel.user, kind: "payout_failed")
+
+      assert_equal [ [ "Waits", "Waits until 27 Dec 2026, 14 days after the removal" ] ], waits("2026-12-20 10:00")
+      assert_includes ready("2027-01-03 10:00"), before - 91_512
+    end
+
+    test "one Airwallex already has is not stopped, also when its answer was lost" do
+      travel_to(now) { Withdraw.new(daniel, now: now).call }
+      payout = travel_to(t("2026-12-13 10:00")) { Payouts::Approve.new(staff: nina, now: Time.current).call.sole }
+      @fake.lose_answer = true
+      travel_to(t("2026-12-13 10:00")) { SendPayoutJob.perform_now(payout.id) }
+      @fake.lose_answer = false
+      travel_to(t("2026-12-13 11:00")) { Admin::CoachRemovals.remove(daniel, reason: "Left", by: nina, now: Time.current) }
+      travel_to(t("2026-12-13 11:05")) { PayoutsJob.perform_now }
+      assert_equal "sent", payout.reload.status
+    end
+
+    test "while a student's credit couldn't be paid back the wallet waits, also for a payout asked for before" do
+      sarah_buys_upfront
+      asked = travel_to(now) { Withdraw.new(daniel, now: now).call }
+      ::Packages::PayBack.stub(:call, []) do
+        remove
+        run_at "2026-12-26 09:00"
+        assert_equal [ [ "Waits", "Waits until a student's unused credit is paid back" ] ], waits("2026-12-27 10:00")
+        assert_equal [ asked ], asked_for.to_a
+      end
+      travel_to(t("2026-12-27 10:01")) { ::Packages::PayBack.sweep(now: Time.current) }
+      assert_includes ready("2026-12-27 10:02"), asked.reload.amount_cents
+      assert_equal 0, Wallet.available_cents(daniel, t("2026-12-27 10:02"))
+    end
+
+    test "a dispute of a package's payment holds it too" do
+      purchase = sarah_buys_upfront
+      remove
+      run_at "2026-12-26 09:00"
+      dispute = CardDispute.create!(package_purchase: purchase, airwallex_id: "dst_package", stage: "RFI", status: "REQUIRES_RESPONSE",
+                                    amount_cents: 95_500, opened_at: now)
+      assert_equal [ [ "Waits", "Waits until a student's dispute is settled" ] ], waits("2026-12-27 10:00")
+      dispute.update!(status: "WON")
+      assert_equal 1, ready("2026-12-27 10:00").size
+    end
+
+    test "a coach who closed their own account is paid on the next Sunday, also when staff remove them later" do
+      asked = travel_to(now) { Withdraw.new(daniel, now: now).call }
+      daniel.user.update_columns(closed_at: now)
+      daniel.update_columns(removed_at: now + 1.hour)
+      assert_equal [ asked.amount_cents ], ready("2026-12-13 10:00")
+      assert_empty RemovedPayout.removed
+    end
+
+    test "one coach's failure is reported and the next is still asked for" do
+      remove
+      travel_to(now) { Admin::CoachRemovals.remove(coach_profiles(:mei), reason: "Left", by: nina, now: now) }
+      first = RemovedPayout.removed.order(:id).first
+      real = RemovedPayout.method(:new)
+      broken = ->(coach, now:) { coach.id == first.id ? raise("no answer") : real.call(coach, now: now) }
+      asked = 0
+      RemovedPayout.stub(:new, ->(coach, now:) { broken.call(coach, now: now).tap { asked += 1 } }) do
+        assert_error_reported(RuntimeError) { RemovedPayout.sweep(now: t("2026-12-26 09:00")) }
+      end
+      assert_equal 1, asked
+    end
+
     test "a coach switched on again is paid as any coach is: nothing is asked for them, and nothing waits" do
       asked = travel_to(now) { Withdraw.new(daniel, now: now).call }
       remove
