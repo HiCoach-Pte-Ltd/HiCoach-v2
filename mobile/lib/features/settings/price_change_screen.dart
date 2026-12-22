@@ -15,6 +15,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/refusal.dart';
 import '../links/link_models.dart';
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
@@ -264,7 +265,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
             Text(missing, style: HiCoachText.label.copyWith(color: c.grey)),
           if (_error != null) ...[
             const SizedBox(height: HiCoachShape.space8),
-            Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+            HcRefusal(_error!),
           ],
         ],
       ],

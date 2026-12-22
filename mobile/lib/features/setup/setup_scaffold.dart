@@ -93,31 +93,34 @@ class SetupStepScaffold extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: ListView(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
                   HiCoachShape.space20,
                   HiCoachShape.space16,
                   HiCoachShape.space20,
                   HiCoachShape.space24,
                 ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: HiCoachText.title1.copyWith(color: c.ink),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: HiCoachText.title1.copyWith(color: c.ink),
+                      ),
                     ),
-                  ),
-                  if (line != null) ...[
-                    const SizedBox(height: HiCoachShape.space8),
-                    Text(
-                      line!,
-                      style: HiCoachText.bodyText.copyWith(color: c.grey),
-                    ),
+                    if (line != null) ...[
+                      const SizedBox(height: HiCoachShape.space8),
+                      Text(
+                        line!,
+                        style: HiCoachText.bodyText.copyWith(color: c.grey),
+                      ),
+                    ],
+                    const SizedBox(height: HiCoachShape.space20),
+                    ...children,
                   ],
-                  const SizedBox(height: HiCoachShape.space20),
-                  ...children,
-                ],
+                ),
               ),
             ),
             if (action != null)

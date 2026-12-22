@@ -12,6 +12,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/refusal.dart';
 import '../links/link_form_widgets.dart';
 import '../links/link_models.dart';
 import '../links/share_link_sheet.dart';
@@ -262,8 +263,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
             ),
           ],
         ),
-        if (_error != null)
-          Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+        if (_error != null) HcRefusal(_error!),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space8,

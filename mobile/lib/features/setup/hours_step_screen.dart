@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/refusal.dart';
 import '../lesson/series_scope_sheet.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
@@ -125,10 +126,7 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
               ],
               if (_error != null) ...[
                 const SizedBox(height: HiCoachShape.space12),
-                Text(
-                  _error!,
-                  style: HiCoachText.label.copyWith(color: c.danger),
-                ),
+                HcRefusal(_error!),
               ],
             ],
     );

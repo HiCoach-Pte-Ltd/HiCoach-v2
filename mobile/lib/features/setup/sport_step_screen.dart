@@ -5,11 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
-import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/refusal.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
 import 'setup_scaffold.dart';
@@ -121,10 +121,7 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: HiCoachShape.space8),
-                  Text(
-                    _error!,
-                    style: HiCoachText.label.copyWith(color: c.danger),
-                  ),
+                  HcRefusal(_error!),
                 ],
                 const SizedBox(height: HiCoachShape.space24),
               ],

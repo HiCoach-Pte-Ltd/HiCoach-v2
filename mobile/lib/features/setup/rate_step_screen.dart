@@ -12,6 +12,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/price_advice.dart';
+import '../../core/widgets/refusal.dart';
 import '../links/link_models.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
@@ -155,10 +156,7 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
               ],
               if (_error != null) ...[
                 const SizedBox(height: HiCoachShape.space8),
-                Text(
-                  _error!,
-                  style: HiCoachText.label.copyWith(color: c.danger),
-                ),
+                HcRefusal(_error!),
               ],
               if (sports.sports.isNotEmpty) ...[
                 const SizedBox(height: HiCoachShape.space24),

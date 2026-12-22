@@ -10,6 +10,7 @@ import '../../core/auth/session_controller.dart' show Side;
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
 import 'close_account_controller.dart';
 import 'close_account_models.dart';
@@ -201,17 +202,7 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
         ],
         if (_error != null) ...[
           const SizedBox(height: HiCoachShape.space16),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              _error!,
-              key: const ValueKey('close-account-error'),
-              style: HiCoachText.label.copyWith(
-                color: c.danger,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
+          HcRefusal(_error!, key: const ValueKey('close-account-error')),
         ],
       ],
     );

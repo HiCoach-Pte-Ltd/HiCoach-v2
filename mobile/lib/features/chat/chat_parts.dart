@@ -12,6 +12,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/refusal.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'chat_models.dart';
 
@@ -521,13 +522,7 @@ class ChatBlockedNotice extends StatelessWidget {
           if (error case final error?)
             Padding(
               padding: const EdgeInsets.only(bottom: HiCoachShape.space8),
-              child: Text(
-                error,
-                style: HiCoachText.caption.copyWith(
-                  color: c.danger,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              child: HcRefusal(error),
             ),
           Row(
             children: [
@@ -742,8 +737,7 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
           maxLines: 4,
           textCapitalization: TextCapitalization.sentences,
         ),
-        if (_error case final error?)
-          Text(error, style: HiCoachText.label.copyWith(color: c.danger)),
+        if (_error case final error?) HcRefusal(error),
         FilledButton(
           onPressed: _sending ? null : _send,
           child: Text(_sending ? 'Sending…' : 'Send to HiCoach'),

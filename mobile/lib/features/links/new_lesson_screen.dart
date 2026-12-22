@@ -14,6 +14,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/price_advice.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
@@ -705,8 +706,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           title: 'Price',
           children: [..._rateBox(context), _price(context, check)],
         ),
-        if (_error != null)
-          Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+        if (_error != null) HcRefusal(_error!),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space8,

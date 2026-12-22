@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
@@ -166,7 +167,7 @@ class _AddSportState extends ConsumerState<AddSport> {
         ),
         if (_error != null) ...[
           const SizedBox(height: HiCoachShape.space8),
-          Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+          HcRefusal(_error!),
         ],
       ],
     );
