@@ -222,7 +222,9 @@ Accounts moved from v1 (spec, "Google and Apple for accounts moved from v1"). Fo
 
 ### POST /api/v1/sessions/apple
 
-Body: `{"identity_token": "<Apple identity token>", "name": "optional"}`
+Body: `{"identity_token": "<Apple identity token>", "name": "optional", "authorization_code": "optional", "redirect_uri": "optional"}`
+
+`authorization_code` is Apple's one-time code from the same sign-in, and `redirect_uri` the return address it was asked for with (Android's web sign-in only; leave it out on an iPhone). HiCoach uses them only to end the sign-in at Apple when the account closes (`Identity::AppleLinks`), after the answer is sent: a wrong or missing code never changes the answer.
 
 Same as Google, the answers for accounts moved from v1 included (`email_code_needed`, `sign_in_another_way`). Apple only gives the app the person's name and email on the first sign-in, so send `name` then. A first sign-in without an email is refused (`401 invalid_token`), unless a moved account holds that Apple id: then it is `email_code_needed` as above.
 
@@ -1863,6 +1865,7 @@ Sign in as `daniel@example.sg` (the coach) or `lisa.moh@example.sg` (a parent, f
 | `GOOGLE_CLIENT_IDS` | Comma-separated Google OAuth client ids a Google token may be issued for |
 | `APPLE_CLIENT_IDS` | Comma-separated Apple client ids. It must hold both the app bundle id `com.app.hiCoach` (the audience of iOS tokens) and the Services ID (the audience of Android's web sign-in tokens) |
 | `GOOGLE_WEB_CLIENT_ID` | The Google web client id the student pages' "Continue with Google" button uses (also in `GOOGLE_CLIENT_IDS`). Unset: no Google button |
+| `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_KEY` | Apple's team id, and the id and text of a Sign in with Apple key (.p8; Secret Manager in production). They end a person's Sign in with Apple when their account closes (`docs/deploy/joshua-steps.md`, P). Any unset: nothing is asked of Apple and nothing is kept |
 | `APPLE_WEB_CLIENT_ID` | The Apple Services ID the student pages' "Continue with Apple" button uses (also in `APPLE_CLIENT_IDS`); its return URL is `WEB_BASE_URL/auth/apple`. Unset: no Apple button |
 | `WEB_BASE_URL` | Where the student pages live, for links and booking page addresses, for example `https://staging.hicoach.app`. Unset: `https://hicoach.app` |
 | `MEDIA_BUCKET` | The private Cloud Storage bucket for coaches' photos and videos. Unset: development and tests keep them in memory; production answers `503 media_unavailable` |

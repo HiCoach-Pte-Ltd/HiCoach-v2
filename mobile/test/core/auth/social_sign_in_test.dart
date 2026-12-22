@@ -64,6 +64,8 @@ void main() {
         expect(seen?.redirectUri, Uri.parse(_uri));
         expect(result?.identityToken, 'idt');
         expect(result?.name, 'Mei Tan');
+        expect(result?.authorizationCode, 'code');
+        expect(result?.redirectUri, _uri);
       },
     );
 
@@ -80,9 +82,11 @@ void main() {
           return _credential();
         },
       );
-      await social.apple();
+      final result = await social.apple();
       expect(called, isTrue);
       expect(seen, isNull);
+      expect(result?.authorizationCode, 'code');
+      expect(result?.redirectUri, isNull);
     });
 
     test('cancelling returns null', () async {
