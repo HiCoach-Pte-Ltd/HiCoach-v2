@@ -17,6 +17,7 @@ import '../links/link_models.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
 import 'setup_scaffold.dart';
+import 'setup_steps_card.dart' show setupStepAction;
 
 /// Step 4, "Rate and packages": the hourly rate for each sport, and a row
 /// that opens the coach's packages. A sport that already has a rate shows
@@ -101,7 +102,15 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
     return SetupStepScaffold(
       title: 'Your rate',
       line: 'What one hour of a private lesson costs.',
-      action: sports == null || unrated.isEmpty
+      action: sports == null
+          ? null
+          : sports.sports.isEmpty
+          // Over this step: once the sport is added, Back brings the rate.
+          ? FilledButton(
+              onPressed: () => context.push(Routes.setupSport),
+              child: Text(setupStepAction('sport')),
+            )
+          : unrated.isEmpty
           ? null
           : FilledButton(
               onPressed: _sending ? null : () => _save(unrated),
