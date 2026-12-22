@@ -292,6 +292,13 @@ questions are in `docs/roadmap.md`.
 - **M100. A class with a waiting list.** If the free hour passes with the place given up, neither parent pays. That
   was so before and hasn't changed.
 
+### A charge that went missing
+
+- **M102. A late cancellation while the hold was being replaced.** Sarah cancels a S$80 lesson late, and the app says
+  it is charged. In that moment HiCoach had let the old hold go and not placed the new one. Until now nothing was
+  charged and the coach got nothing. Built: Sarah's saved card is charged S$80 within 5 minutes, or the lesson is
+  unpaid when the card says no. The other choice is to let such a cancellation go free.
+
 ### A coach's promo code on a package
 
 The full questions, with the S$955 example, are in `docs/roadmap.md` under "Questions for Joshua", and every

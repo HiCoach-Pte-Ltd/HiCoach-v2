@@ -66,10 +66,11 @@ class CardChargesJob < ApplicationJob
   end
 
   # Records what a charge that didn't go through leaves owed. With no card left to try (payment is
-  # nil), only a lesson whose hold was lost, or that HiCoach decided is charged after all, is owed for: any
+  # nil), only a lesson that once had a hold, or that HiCoach decided is charged after all, is owed for: any
   # other was booked before payments were on.
   def owe(lesson, payment, now)
-    return if payment&.status == "charged" || (payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged?)
+    return if payment&.status == "charged"
+    return if payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged? && !lesson.card_payments.where.not(held_at: nil).exists?
 
     Payments::Unpaid.record(lesson, payment, now: now)
   end

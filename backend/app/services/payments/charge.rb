@@ -34,18 +34,19 @@ module Payments
     # - a hold or payment of theirs is open;
     # - a hold of theirs was let go at or after the cancellation: it turned out to be gone at
     #   Airwallex, and the fresh one was never finished or never begun;
+    # - it once had a hold that was let go before it was cancelled, with no new one yet (an old hold being
+    #   replaced, say);
     # - the hold was lost close to the lesson's time (LostHold).
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
-    # card is never tried again by itself (Payments::Unpaid). One whose hold was let go before it was
-    # cancelled, with no new hold yet (a hold being renewed, say), is left out too: nothing charges it
-    # (docs/roadmap.md, "To fix").
+    # card is never tried again by itself (Payments::Unpaid).
     # shortcut: one whose hold was let go because credit paid it in full stays in this list, and each
     # run finds nothing to take for it (two small queries). Mark them settled if they become many.
     def self.cancellations_owed
       payments = CardPayment.for_lessons
-      let_go_since = payments.where(status: "released").joins(lesson: :cancellation).where("card_payments.settled_at >= cancellations.cancelled_at")
+      let_go = payments.where(status: "released").joins(lesson: :cancellation)
+                       .where("card_payments.held_at IS NOT NULL OR card_payments.settled_at >= cancellations.cancelled_at")
       owed = Lesson.where(id: payments.where(status: CardPayment::OPEN_STATUSES).select(:lesson_id))
-                   .or(Lesson.where(id: let_go_since.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
+                   .or(Lesson.where(id: let_go.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
       Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
             .where(id: owed.select(:id))

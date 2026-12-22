@@ -274,26 +274,64 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
-  # A gap that is left open (docs/roadmap.md, "To fix"): nothing charges this one. It must not be
-  # charged by this job months later, when nobody expects it.
-  test "a late cancellation whose hold had been let go just before it was cancelled is not charged by a later run" do
+  # Sarah's hold is let go, as it is while an old hold is being replaced, and Sarah cancels before the new one is placed.
+  def late_cancellation_between_holds(inside_window: true)
+    lesson.tap do |late|
+      Payments::PlaceHold.new(late, now: booked_at).call
+      Payments::ReleaseHold.new(late.card_payments.sole, now: t("2026-12-14 11:58")).call
+      Cancellation.create!(lesson: late, reason: "student", inside_window: inside_window, cancelled_at: t("2026-12-14 12:00"))
+      late.update!(status: "cancelled")
+    end
+  end
+
+  test "a late cancellation whose hold had been let go just before it was cancelled is charged on the saved card, once" do
     give_card(sarah)
     with_payments do |fake|
-      late = lesson
-      Payments::PlaceHold.new(late, now: booked_at).call
-      # The hold is let go, as it is for a lesson being moved, and Sarah cancels before a new one is placed.
-      Payments::ReleaseHold.new(late.card_payments.sole, now: t("2026-12-14 11:58")).call
-      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: t("2026-12-14 12:00"))
-      late.update!(status: "cancelled")
-      held = fake.held.size
-
-      run_at("2026-12-14 12:05")
-      run_at("2027-03-01 09:00")
+      late = late_cancellation_between_holds
+      2.times { |n| run_at("2026-12-14 12:0#{5 + n}") }
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal %w[charged released], late.card_payments.pluck(:status).sort
+      assert_equal 1, CoachEarning.where(lesson: late, source: "cancellation_charge").count
       assert_empty Payments::Charge.cancellations_owed
-      assert_equal %w[released], late.card_payments.pluck(:status)
+    end
+  end
+
+  test "and with no card left to try it is recorded as unpaid" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = late_cancellation_between_holds
+      sarah.payment_cards.update_all(status: "removed")
+      2.times { |n| run_at("2026-12-14 12:0#{5 + n}") }
+      assert_equal [ 8000 ], UnpaidCharge.where(lesson: late).pluck(:amount_cents)
       assert_empty fake.captured
-      assert_equal held, fake.held.size
-      assert_empty UnpaidCharge.where(lesson: late)
+      assert_empty Payments::Charge.cancellations_owed
+    end
+  end
+
+  test "a free cancellation whose hold had been let go is still free" do
+    give_card(sarah)
+    with_payments do |fake|
+      early = late_cancellation_between_holds(inside_window: false)
+      run_at("2026-12-14 12:05")
+      assert_empty fake.captured
+      assert_empty UnpaidCharge.where(lesson: early)
+    end
+  end
+
+  test "a taught lesson whose hold Airwallex dropped, and said so, is recorded as unpaid when no card is left to try" do
+    give_card(sarah)
+    with_payments do |fake|
+      taught = lesson
+      hold = Payments::PlaceHold.new(taught, now: booked_at).call
+      fake.intent_becomes(hold.intent_id, "CANCELLED")
+      Payments::Sync.new(hold, now: t("2026-12-15 09:55")).call
+      sarah.payment_cards.update_all(status: "removed")
+
+      2.times { |n| run_at("2026-12-15 11:0#{5 + n}") }
+      assert_equal "completed", taught.reload.status
+      assert_equal [ 8000 ], UnpaidCharge.where(lesson: taught).pluck(:amount_cents)
+      assert_equal 1, Notification.where(user: sarah, kind: "lesson_unpaid").count
+      assert_empty CoachEarning.where(lesson: taught)
     end
   end
 
