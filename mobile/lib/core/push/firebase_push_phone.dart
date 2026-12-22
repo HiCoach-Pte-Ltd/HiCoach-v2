@@ -9,8 +9,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import 'push_phone.dart';
 
-/// The notice icon: the launcher icon, as Firebase's own notices use.
-const _icon = '@mipmap/ic_launcher';
+/// The notice icon: the mark alone, as Firebase's own notices use (the
+/// manifest names it too, which keeps it in a shrunk release build).
+const _icon = 'ic_notice';
 
 /// Asks Android whether full-screen notices are allowed (MainActivity.kt):
 /// flutter_local_notifications 22 can only open the setting, not read it.
