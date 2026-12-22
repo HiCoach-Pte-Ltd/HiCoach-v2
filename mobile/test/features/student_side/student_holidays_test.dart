@@ -539,7 +539,7 @@ void main() {
     expect(_at(app), Routes.studentHolidayChange(_id));
     // The holiday's own dates, picked.
     _expectDays('Sat 19 Dec', 'Sat 9 Jan');
-    await _pickDays(t, 'Sat 19 Dec, first day of your holiday', 'Sat 26 Dec');
+    await _pickDays(t, 'Sat 19 Dec, first day of the holiday', 'Sat 26 Dec');
     _expectDays('Sat 19 Dec', 'Sat 26 Dec');
     await _tap(t, _see);
     expect(
@@ -598,7 +598,7 @@ void main() {
       ),
     );
     await _tap(t, _inCard(find.text('Change dates')));
-    await _pickDays(t, 'Sat 19 Dec, first day of your holiday', 'Sun 27 Dec');
+    await _pickDays(t, 'Sat 19 Dec, first day of the holiday', 'Sun 27 Dec');
     await _tap(t, _see);
     expect(_sheet, findsNothing);
     expect(find.text(started), findsOneWidget);
@@ -628,7 +628,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await _tap(t, _day('Sat 26 Dec, in your holiday'));
+    await _tap(t, _day('Sat 26 Dec, in the holiday'));
     _expectDays('Thu 10 Dec', 'Sat 26 Dec');
     await _tap(t, _see);
     expect(

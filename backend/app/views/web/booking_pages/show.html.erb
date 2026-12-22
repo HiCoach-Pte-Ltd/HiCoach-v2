@@ -27,9 +27,7 @@
   <% if flash[:class_gone] %>
     <p class="web-notice" role="status"><%= flash[:class_gone] %></p>
   <% end %>
-  <% if flash[:book_error] %>
-    <p class="web-error" role="alert"><%= flash[:book_error] %></p>
-  <% end %>
+  <%= render "refused" %>
 
   <% if @page.classes.any? %>
     <section class="web-section web-classes" aria-labelledby="book-classes">

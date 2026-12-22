@@ -260,7 +260,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
 
       post "#{CARD}/pay", headers: headers
       assert_response :ok
-      assert_equal [ "Paid. Thank you.", nil, nil ], [ body["notice"], body["approve"], body.dig("screen", "owed") ]
+      assert_equal [ "S$80 paid. Thank you.", nil, nil ], [ body["notice"], body["approve"], body.dig("screen", "owed") ]
       assert_equal "Nothing is taken when you add a card. #{SAFE}", body.dig("screen", "facts_line")
       assert_equal t("2026-12-12 08:45"), owed.reload.paid_at
       assert_equal [ 8000 ], fake.captured.map(&:last)

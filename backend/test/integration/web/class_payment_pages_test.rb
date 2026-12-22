@@ -55,6 +55,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         get path
         assert_includes shown, "This class has ended"
+        assert_select "a.web-head-back[href='/home/history']", "Lesson history"
         assert_includes shown, "S$60 charged to your card."
         assert_select ".web-chip", text: "Booked", count: 0
       end
@@ -305,6 +306,22 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         get "/account/pay/class/#{place.id}"
         assert_response :not_found
+      end
+    end
+  end
+
+  test "an expired card with only a place in a class still to be held says the place may be given up" do
+    give_card(lisa, expiry_month: 11, expiry_year: 2026)
+    Lesson.where(payer: lisa).update_all(status: "completed")
+    place = @class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    with_payments do
+      travel_to(now) do
+        sign_in_lisa
+        get "/home"
+        assert_select "section[aria-labelledby=home-card-expired] p", "Add a new one, or your places in group classes may be given up."
+        place.update!(status: "cancelled")
+        get "/home"
+        assert_select "#home-card-expired", count: 0
       end
     end
   end

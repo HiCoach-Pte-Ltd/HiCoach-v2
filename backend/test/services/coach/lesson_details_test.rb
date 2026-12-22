@@ -130,6 +130,21 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_empty d[:actions]
   end
 
+  test "a lesson a holiday cancelled says whose holiday it was, its dates and who pays" do
+    lesson = lessons(:chloe_today)
+    dates = { starts_on: "2026-12-12", ends_on: "2026-12-14" }
+    away = StudentHoliday.create!(learner: lesson.learner, set_by: users(:lisa), **dates)
+    lesson.update_columns(status: "cancelled")
+    cancellation = Cancellation.create!(lesson: lesson, reason: "student_holiday", student_holiday: away, cancelled_by: users(:lisa),
+                                        inside_window: true, cancelled_at: now)
+    line = -> { details(Lesson.find(lesson.id))[:cancellation][:reason_line] }
+    assert_equal "For Chloe's holiday, Sat 12 – Mon 14 Dec. Counts as Lisa's late cancellation.", line.call
+    cancellation.update!(inside_window: false, student_holiday: nil)
+    assert_equal "For Chloe's holiday. Lisa isn't charged.", line.call
+    cancellation.update!(reason: "coach_holiday", cancelled_by: users(:daniel), coach_holiday: CoachHoliday.create!(coach_profile: coach, set_at: now, **dates))
+    assert_equal "For your holiday, Sat 12 – Mon 14 Dec. Lisa isn't charged.", line.call
+  end
+
   def cancelled_by_coach(reason, inside_window:, detail: nil, note: nil)
     lesson = lessons(:priya_next_sunday)
     lesson.update!(status: "cancelled")

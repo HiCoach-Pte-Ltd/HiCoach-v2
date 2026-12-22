@@ -27,6 +27,7 @@
     { "label": "From you", "text": "Before school" }
   ],
   "buttons": {
+    "message": "Message",
     "take_back": "Take back request"
   }
 }
