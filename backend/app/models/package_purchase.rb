@@ -54,6 +54,9 @@ class PackagePurchase < ApplicationRecord
   validates :hours, :price_cents, :expiry_weeks, numericality: { only_integer: true, greater_than: 0 }
 
   scope :paid, -> { where(status: "paid") }
+  # The package links somebody has bought through. A renewal has no link, and one empty id in a "not in"
+  # list would match nothing.
+  def self.linked = paid.where.not(package_link_id: nil).select(:package_link_id)
 
   # A payment that failed or was given up gives the use of its promo code back.
   after_save -> { PromoCodes::Uses.settle_purchase(self) }, if: :saved_change_to_status?

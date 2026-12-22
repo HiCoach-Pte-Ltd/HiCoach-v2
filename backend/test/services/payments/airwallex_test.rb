@@ -98,6 +98,15 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert sent(1)["request_id"].present?
   end
 
+  test "a card's permission that has ended already counts as ended; one that hasn't is still an error" do
+    refused = -> { reply(400, code: "invalid_status_for_operation", message: "no") }
+    @replies.push(signed_in, refused.call, reply(200, id: "cst_1", status: "DISABLED"))
+    assert_nil @gateway.disable_consent("cst_1")
+
+    @replies.push(refused.call, reply(200, id: "cst_1", status: "VERIFIED"))
+    assert_raises(Payments::Unavailable) { @gateway.disable_consent("cst_1") }
+  end
+
   test "a refused card payment says Airwallex's code and its sentence; a refused payout never its sentence" do
     @replies.push(signed_in, reply(400, code: "validation_error", message: "card must be provided
  when type is card"))

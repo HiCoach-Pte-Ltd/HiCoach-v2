@@ -17,6 +17,9 @@ class PaymentCard < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
 
   scope :active, -> { where(status: "active") }
+  # Those whose permission may still be open at Airwallex: ending a replaced card's can have failed
+  # (Payments::SaveCard). HiCoach never charges a replaced one.
+  scope :permitted, -> { where(status: %w[active replaced]) }
 
   # "Visa ending 4242"; "Card ending 4242" for a brand HiCoach doesn't know.
   def label = "#{BRANDS.fetch(brand.to_s.downcase, 'Card')} ending #{last4}"

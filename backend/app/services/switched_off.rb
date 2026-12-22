@@ -148,7 +148,7 @@ module SwitchedOff
   end
 
   # What follows shutting an account, once the shutting itself is saved (Admin::AccountSwitches.off,
-  # Coach::CloseAccount). An app that has a chat open is cut off now; everything else is refused at
+  # Identity::CloseAccount). An app that has a chat open is cut off now; everything else is refused at
   # its next request. If that can't be done it is reported, and the closing still runs: what the
   # account has booked is closed, each record on its own. What can't be closed, or is booked in
   # this very moment, is closed by the sweep that runs every minute.
@@ -404,6 +404,18 @@ module SwitchedOff
     end
     rows += places.map { { starts_at: _1.group_class.starts_at, what: "Group class", cents: GroupClasses::Price.place_cents(_1), subject: _1 } }
     rows.select { _1[:cents].positive? }.sort_by { _1[:starts_at] }
+  end
+
+  # Those of these logins that not_charged may list something for, so a page about many accounts asks
+  # about few.
+  def self.not_charged_payers(users, now:)
+    return User.none unless Payments.on?
+
+    theirs = { payer_id: users.select(:id) }
+    ended = GroupClass.where(status: "open", settled_at: nil, ends_at: ..now)
+    users.where(id: Lesson.where(status: "confirmed", ends_at: ..now, **theirs).select(:payer_id))
+         .or(users.where(id: Payments::Charge.cancellations_owed.where(**theirs).select(:payer_id)))
+         .or(users.where(id: GroupClassPlace.paid_for.where(monthly: false, group_class_id: ended.select(:id), **theirs).select(:payer_id)))
   end
 
   # Staff named to approve payouts have HiCoach pay the coach now for something not_charged lists: a

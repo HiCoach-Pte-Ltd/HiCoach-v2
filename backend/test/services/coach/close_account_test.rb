@@ -27,11 +27,13 @@ module Coach
     end
     teardown { MediaStore.current = MediaStore::Fake.new }
 
-    def screen = CloseAccount.new(ben.reload, now: Time.current).call
+    # The closing is the login's (Identity::CloseAccount); these tests are of the coach's side of it.
+    def closing(coach, now: Time.current) = Identity::CloseAccount.new(coach.user, now: now)
+    def screen = closing(ben.reload).call
     def items = screen[:outstanding]&.fetch(:items) || []
     def codes = items.map { _1[:code] }
     def item(code) = items.find { _1[:code] == code }&.values_at(:line, :where)
-    def close(word = "CLOSE") = CloseAccount.new(ben.reload, now: Time.current).close!(word)
+    def close(word = "CLOSE") = closing(ben.reload).close!(word)
 
     # The coach is told the same when they try: nothing is closed.
     def assert_not_closed
@@ -130,12 +132,7 @@ module Coach
 
     # --- What stops a coach closing: Recommended, Claude's choice, 22 Dec 2026 ---------------------
 
-    test "choice: a login that also has student screens can't be closed in the app" do
-      user.update!(roles: %w[coach student])
-      assert_equal [ "This account also has student screens, for lessons you booked for yourself or your child.",
-                     "An account like that can't be closed in the app yet. Write to HiCoach." ], item("student_side")
-      assert_not_closed
-    end
+    # A login that also has student screens: test/services/identity/close_account_test.rb.
 
     test "choice: a request waiting for the coach's answer stops closing" do
       create_request(learner: :sarah_koh, coach_profile: ben, starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
@@ -370,11 +367,11 @@ module Coach
 
     test "a photo the coach changed while closing was on its way is the one deleted, not left in the bucket with nothing pointing at it" do
       ben.update!(photo_key: "coaches/#{ben.id}/photo/old.jpg")
-      closing = CloseAccount.new(ben, now: Time.current)
+      loaded = closing(ben)
       @store.put("coaches/#{ben.id}/photo/new.jpg", byte_size: 10, content_type: "image/jpeg")
       CoachProfile.find(ben.id).update!(photo_key: "coaches/#{ben.id}/photo/new.jpg")
 
-      closing.close!("CLOSE")
+      loaded.close!("CLOSE")
 
       assert_nil @store.info("coaches/#{ben.id}/photo/new.jpg")
       assert_nil ben.reload.photo_key
@@ -494,7 +491,7 @@ module Coach
     test "a closed coach whose withdrawal breaks is reported, and the next closed coach is still paid" do
       amy = make_coach("Amy Goh")
       close
-      CloseAccount.new(amy, now: now).close!("CLOSE")
+      closing(amy, now: now).close!("CLOSE")
       earn(7612, ended: "2026-12-01 19:00", source: "chargeback_returned")
       taught = create_confirmed(learner: :sarah_koh, coach_profile: amy, starts_at: t("2026-12-01 10:00"), ends_at: t("2026-12-01 11:00"), status: "completed")
       CoachEarning.create!(coach_profile: amy, lesson: taught, source: "lesson_charge", amount_cents: 5000, earned_at: t("2026-12-01 11:00"))
@@ -636,7 +633,7 @@ module Coach
       shown = -> { [ Explore::Listed.coaches(now: now), Favourites::For.coaches(sarah), Student::Agenda.new(sarah, now: now).coaches ].map { _1.include?(amy) } }
       assert_equal [ true, true, true ], shown.call
 
-      CloseAccount.new(amy, now: now).close!("CLOSE")
+      closing(amy, now: now).close!("CLOSE")
 
       assert_equal [ false, false, false ], shown.call
       assert_raises(::Requests::Refused) { Identity::Access.check_coach!(amy.reload) }
