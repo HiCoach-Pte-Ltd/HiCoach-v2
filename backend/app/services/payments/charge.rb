@@ -17,6 +17,15 @@ module Payments
     # How long after a late cancellation its missing charge is still made (cancellations_owed).
     LATE_CHARGE_FOR = 30.days
 
+    # A cancelled lesson for which Lessons::Payment#card_cents is 0 because credit covers all of it: its
+    # reserved credit is as long as the lesson, it has no distance charge that is due without a trip, and
+    # it doesn't ask for a group class (credit doesn't pay for those).
+    PAID_BY_CREDIT = <<~SQL.squish.freeze
+      lessons.class_rates = '{}'
+      AND lessons.reserved_credit_minutes * 60 >= EXTRACT(EPOCH FROM lessons.ends_at - lessons.starts_at)
+      AND (NOT lessons.surcharge_when_no_trip OR lessons.surcharge_cents = 0)
+    SQL
+
     # The charge for a lesson, or for a student's place in a group class.
     def self.for(subject, now:) = (subject.is_a?(GroupClassPlace) ? ClassCharge : self).new(subject, now: now)
 
@@ -47,9 +56,9 @@ module Payments
     # - it never had one, because it came from the old app less than a day before its start (CardGrace.paid_at_once).
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
     # card is never tried again by itself (Payments::Unpaid).
-    # shortcut: one that credit paid in full is in this list too, and each run
-    # finds nothing to take for it (a few small queries). Mark them settled if they become many. Whoever asks
-    # whether money is still to be taken asks still_to_charge.
+    # One that credit pays for in full is left out: a card pays nothing for it (PAID_BY_CREDIT). It is worked
+    # out from the lesson each time, so one whose credit goes back is in the list again. Whoever asks whether
+    # money is still to be taken asks still_to_charge.
     def self.cancellations_owed
       payments = CardPayment.for_lessons
       let_go = payments.where(status: "released").joins(lesson: :cancellation)
@@ -66,6 +75,7 @@ module Payments
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
             .where(id: owed.select(:id))
             .where.not(id: payments.where(status: "charged").select(:lesson_id))
+            .where.not(PAID_BY_CREDIT)
     end
 
     # Those of cancellations_owed, narrowed by a where, that a card really still pays something for.
