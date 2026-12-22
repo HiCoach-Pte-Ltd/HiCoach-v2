@@ -72,14 +72,15 @@ module Student
       # why it can't be used (null with no code, or no time picked).
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
-        return { money_line: page.money_line(book.held_cents), promo_line: book.promo_line, title: nil, line: nil, weekly: nil } unless asked
+        money_line = page.money_line(book.held_cents, credit: book.credit_pays?)
+        return { money_line: money_line, promo_line: book.promo_line, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
         minutes = ((runs.first.last - runs.first.first) / 60).round
         size = Requests::Book.class_sizes(asked.coach_sport).find { _1.to_s == class_size.to_s }
         price = Copy.money(Requests::Book.price_cents(asked.coach_sport, minutes)) unless size
         what = "#{Copy.duration(minutes)} of #{asked.coach_sport.sport.name.downcase} with #{page.coach_first_name}"
-        { money_line: page.money_line(book.held_cents), promo_line: book.promo_line,
+        { money_line: money_line, promo_line: book.promo_line,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
           weekly: (weekly(page, runs, price, book.promo_line_if_weekly) unless repeat || custom) }

@@ -386,9 +386,11 @@ module Student
     # 11 Dec 2026). held_cents: what asking holds on the card at once (Requests::Book#held_cents),
     # or nil while that isn't known (nothing picked yet, or no JavaScript to ask): then the line
     # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
-    # hours before." only when something is held at booking; else only the cancelling.
-    def money_line(held_cents = nil)
+    # hours before." only when something is held at booking; else only the cancelling. credit: credit pays for
+    # all of it (Requests::Book#credit_pays?).
+    def money_line(held_cents = nil, credit: false)
       free = "Free to cancel until #{window_line}."
+      return "Paid with your credit. #{free}" if credit
       return free if held_cents&.zero? || !Payments.on?
       return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
 

@@ -204,6 +204,16 @@ module Requests
       nil
     end
 
+    # Credit pays for every lesson asked for, and the card for none of it, for the money line. Not said of a
+    # weekly request, whose later lessons the card may pay for, or beside a promo code: promo_line says it.
+    def credit_pays?
+      return false if @repeat || @promo
+
+      planned.all? { _1.reserved_credit_minutes.positive? && Lessons::Payment.new(_1, now: @now).card_cents.zero? }
+    rescue Refused
+      false
+    end
+
     # What the promo code typed would do, for the booking page, before anything is sent: a sentence with the
     # price after it, "S$40 (S$40 off with SUMMER10)", or why it can't be used. nil with no code typed, or
     # while the request itself would be refused (no start picked yet). Nothing is saved or counted.
