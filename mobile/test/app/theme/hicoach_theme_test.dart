@@ -32,6 +32,25 @@ void main() {
     expect(style.minimumSize!.resolve({})!.height, greaterThanOrEqualTo(44));
   });
 
+  // docs/brand.md: buttons have radiusMd. A text button's shape shows under the
+  // pointer, while pressed and on focus.
+  test('every kind of button has the same corners', () {
+    final theme = buildHiCoachTheme();
+    final shapes = [
+      theme.filledButtonTheme.style,
+      theme.outlinedButtonTheme.style,
+      theme.textButtonTheme.style,
+    ].map((style) => style!.shape!.resolve({}));
+    expect(
+      shapes,
+      everyElement(
+        RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+        ),
+      ),
+    );
+  });
+
   test('text pairings used in the app pass WCAG AA (4.5:1)', () {
     final pairs = <String, double>{
       'ink on emerald500 (primary button)': contrast(c.ink, c.emerald500),
