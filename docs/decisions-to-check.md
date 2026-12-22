@@ -590,6 +590,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S35. A student's Home says when they owe money.** A student with an unpaid lesson can't book, but Home still showed
   only "Book". It now has an amber box at the top, in the app and on hicoach.app: "S$80 to pay. You can't book another
   lesson until this is paid." The button, "See what's owed", opens Your card.
+- **S36. The two staff buttons that send money to coaches ask first.** "Approve and send" and "Send again now" acted on
+  one tap. Each now asks with the amount, for example "Send S$1,171.20 again, to Daniel Reyes's DBS / POSB account
+  ending 6789?" If the amount changed after the page was opened, nothing is sent.
 
 ## Design findings waiting for your pick
 

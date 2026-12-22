@@ -24,10 +24,11 @@ module Admin
       end
     end
 
-    # POST /payouts/:id/send_again: one failed payout, sent again now.
+    # POST /payouts/:id/send_again {total_cents}: one failed payout, sent again now, if it is still the amount the
+    # page asked about.
     def send_again
       act do
-        Payouts::Approve.new(staff: current_staff, now: Time.current, only: withdrawal).call
+        Payouts::Approve.new(staff: current_staff, now: Time.current, only: withdrawal).call(count: 1, total_cents: params[:total_cents])
         "#{coach_name}'s #{Copy.money(withdrawal.amount_cents)} is being sent again."
       end
     end

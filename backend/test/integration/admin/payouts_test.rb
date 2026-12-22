@@ -184,7 +184,15 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         put "/api/v1/coach/bank_account", params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" },
                                           headers: auth(:daniel), as: :json
         assert_response :ok
-        post send_again_admin_payout_path(withdrawal)
+        # It asks first, with the amount and the account, and sends only the amount it asked about.
+        page
+        again = css_select("form[action='#{send_again_admin_payout_path(withdrawal)}']").sole
+        assert_includes again["onsubmit"].delete("\\"), "Send S$1,399.56 again, to Daniel Reyes's UOB account ending 7890? This can't be taken back"
+        assert_includes css_select("#approve form[action='#{approve_admin_payouts_path}']").sole["onsubmit"].delete("\\"), "Send S$1,399.56 in 1 payout?"
+        post send_again_admin_payout_path(withdrawal), params: { total_cents: 100_000 }
+        assert_includes back_on_the_page, "The list changed while you were looking at it."
+        assert_equal 1, withdrawal.payouts.count
+        post send_again_admin_payout_path(withdrawal), params: { total_cents: again.at_css("input[name=total_cents]")["value"] }
         assert_includes back_on_the_page, "Daniel Reyes&#39;s S$1,399.56 is being sent again."
         perform_enqueued_jobs
 

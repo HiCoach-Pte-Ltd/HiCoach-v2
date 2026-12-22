@@ -1,5 +1,6 @@
 <% content_for :title, "Payouts" %>
 <% ready = @list.ready %>
+<% no_way_back = "This can't be taken back once Airwallex has sent the money." %>
 <h1 class="admin-title">Payouts</h1>
 <p class="admin-hint">Coaches withdraw from their wallet by Saturday 11:59 pm and are paid on Sunday. Approving the
   list tells Airwallex to send each payout from HiCoach's balance to the coach's bank account. A payout that fails
@@ -95,7 +96,10 @@
                 <% end %>
               <% else %>
                 <% if withdrawal.status == "failed" && row.ready? && Payments.on? && @approver %>
-                  <%= form_with url: send_again_admin_payout_path(withdrawal), method: :post, class: "admin-row-form" do %>
+                  <% again = "Send #{Copy.money(withdrawal.amount_cents)} again, to #{withdrawal.coach_profile.user.name}'s #{row.bank_account.line}? #{no_way_back}" %>
+                  <%= form_with url: send_again_admin_payout_path(withdrawal), method: :post, class: "admin-row-form",
+                                html: { onsubmit: "return confirm('#{j again}')" } do %>
+                    <input type="hidden" name="total_cents" value="<%= withdrawal.amount_cents %>">
                     <button type="submit" class="admin-link-button">Send again now</button>
                   <% end %>
                 <% end %>
@@ -115,12 +119,13 @@
   <% if ready.any? && !@approver %>
     <p class="admin-note">Only staff named to approve payouts can send this list. The <%= link_to "Staff page", admin_staff_index_path %> shows who they are.</p>
   <% elsif Payments.on? && ready.any? && !@list.balance_cents.nil? && !@list.short? %>
-    <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form" do %>
+    <% send_list = "Send #{Copy.money(@list.total_cents)} in #{pluralize(ready.size, "payout")}? #{no_way_back}" %>
+    <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form", html: { onsubmit: "return confirm('#{j send_list}')" } do %>
       <input type="hidden" name="count" value="<%= ready.size %>">
       <input type="hidden" name="total_cents" value="<%= @list.total_cents %>">
       <button type="submit" class="admin-button">Approve and send <%= Copy.money(@list.total_cents) %> in <%= pluralize(ready.size, "payout") %></button>
     <% end %>
-    <p class="admin-hint">This can't be taken back once Airwallex has sent the money.</p>
+    <p class="admin-hint"><%= no_way_back %></p>
   <% end %>
 </section>
 
