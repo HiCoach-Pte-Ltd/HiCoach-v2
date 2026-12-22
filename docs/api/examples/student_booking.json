@@ -98,6 +98,7 @@
     "needed": "Needed for a class",
     "label": "Where?",
     "hint": "Leave it empty to agree the place with Daniel.",
+    "class_hint": "A group class needs a place, so your friends know where to go.",
     "search": true,
     "placeholder": "Search for a court, condo or address",
     "charge_hint": null,

@@ -404,6 +404,9 @@ class PlaceRow {
       needed = jsonString(j, 'needed'),
       label = jsonString(j, 'label'),
       hint = jsonString(j, 'hint'),
+      classHint = j.containsKey('class_hint')
+          ? jsonString(j, 'class_hint')
+          : null,
       search = jsonBool(j, 'search'),
       chargeHint = jsonOptString(j, 'charge_hint'),
       max = jsonInt(j, 'max'),
@@ -417,6 +420,10 @@ class PlaceRow {
   final String needed;
   final String label;
   final String hint;
+
+  /// In place of [hint] while a group class is picked; null from a server
+  /// older than 23 Dec 2026.
+  final String? classHint;
 
   /// Picked from Google's suggestions; otherwise typed as `location_name`.
   final bool search;

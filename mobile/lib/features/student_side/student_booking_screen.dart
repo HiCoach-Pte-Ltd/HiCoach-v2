@@ -387,7 +387,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
 
   Future<void> _ask(BookingScreen screen) async {
     if (_sending || _detailsLoading) return;
-    if (_details?.weekly case final weekly? when !form.repeat) {
+    // A class with no place yet is refused first, so the weekly question
+    // isn't asked for nothing.
+    if (_details?.weekly case final weekly?
+        when !form.repeat && !form.needsPlace) {
       final yes = await _askWeekly(weekly);
       // Closed without an answer: nothing is sent.
       if (yes == null || !mounted) return;
