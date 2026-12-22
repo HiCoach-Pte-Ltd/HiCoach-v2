@@ -121,9 +121,9 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Pick a first and last day that are today or later, with the last day not before the first."
       assert_includes response.body, %(value="2026-12-20")
       get "#{PATH}/review", params: { starts_on: "next week", ends_on: "" }
-      assert_redirected_to PATH
+      assert_redirected_to "#{PATH}#add-holiday"
       post PATH, params: { starts_on: "2026-12-01", ends_on: "2026-12-19" }
-      assert_redirected_to PATH
+      assert_redirected_to "#{PATH}#add-holiday"
       assert_equal 0, StudentHoliday.count
     end
   end
