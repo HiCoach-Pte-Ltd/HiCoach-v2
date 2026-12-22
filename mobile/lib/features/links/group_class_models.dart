@@ -256,6 +256,7 @@ class GroupClassDetails {
     this.listed,
     this.hiddenFrom = const [],
     this.cancelChoices = const [],
+    this.editChoices = const [],
     this.cancelLine,
     this.cancelledLine,
     this.calendarFileUrl,
@@ -321,6 +322,10 @@ class GroupClassDetails {
   /// What "Cancel class" asks: one choice for a one-off class, two for a week
   /// of a weekly class; empty when the class can't be cancelled any more.
   final List<CancelChoice> cancelChoices;
+
+  /// Which classes a new title or description can be for: one for a one-off
+  /// class, two for a week of a weekly class; empty once it is over.
+  final List<({String scope, String label})> editChoices;
 
   /// Under the choices: "Its 3 students are told, and nobody is charged."
   final String? cancelLine;
@@ -393,6 +398,17 @@ class GroupClassDetails {
           : const [],
       cancelChoices: j.containsKey('cancel_choices')
           ? jsonList(j, 'cancel_choices', CancelChoice.fromJson)
+          : const [],
+      // Not sent by a server from before a class's words could be changed.
+      editChoices: j.containsKey('edit_choices')
+          ? jsonList(
+              j,
+              'edit_choices',
+              (c) => (
+                scope: jsonString(c, 'scope'),
+                label: jsonString(c, 'label'),
+              ),
+            )
           : const [],
       cancelLine: j.containsKey('cancel_line') ? _text(j, 'cancel_line') : null,
       cancelledLine: j.containsKey('cancelled_line')
