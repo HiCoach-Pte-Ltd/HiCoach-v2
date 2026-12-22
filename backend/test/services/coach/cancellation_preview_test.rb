@@ -2,6 +2,9 @@ require "test_helper"
 
 module Coach
   class CancellationPreviewTest < ActiveSupport::TestCase
+    CHLOE_STOPS = "Chloe's weekly lesson on Saturdays at 11:00 am stops, and you can give the time to someone else."
+    SARAH_STOPS = "Sarah's weekly lesson on Thursdays at 6:00 pm stops, and you can give the time to someone else."
+
     # Sat 12 Dec 2026 8:45 am. Priya: Sun 13 Dec 8:00 am, S$80 on card (held). Chloe's Saturdays: Lisa's
     # credits, Sat 12 Dec 11:00 am (less than 24 hours away), 19 Dec and 2 Jan (26 Dec is Daniel's holiday).
     def now = t("2026-12-12 08:45")
@@ -61,36 +64,48 @@ module Coach
     test "all later on Chloe's series, Other: the lines are summed" do
       p = preview(:chloe_today, "other", scope: "all_later")
       assert_equal [ "all_later", 3 ], p.values_at(:scope, :lessons_count)
-      assert_equal [ "3 lessons are cancelled. Lisa isn't charged; 3 h of credit goes back to Lisa's credits.",
+      assert_equal [ CHLOE_STOPS,
+                     "3 lessons are cancelled. Lisa isn't charged; 3 h of credit goes back to Lisa's credits.",
                      "You get 1 penalty point, for the lesson less than 24 hours away.",
                      "The lessons leave your Google Calendar and Lisa's." ], p[:outcome]
     end
 
+    test "all later, a weekly lesson moved for good: the day and time that stop are the new ones" do
+      SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), offset_minutes: 28 * 60)
+      lessons(:chloe_today).move_to!(t("2026-12-13 15:00"), t("2026-12-13 16:00"))
+      assert_equal "Chloe's weekly lesson on Sundays at 3:00 pm stops, and you can give the time to someone else.",
+                   outcome(:chloe_today, "other", scope: "all_later").first
+    end
+
     test "all later, with two lessons less than 24 hours away" do
       lessons(:chloe_dec_19).move_to!(t("2026-12-13 07:00"), t("2026-12-13 08:00"))
-      assert_equal "You get 2 penalty points, for the 2 lessons less than 24 hours away.", outcome(:chloe_today, "other", scope: "all_later")[1]
+      assert_equal "You get 2 penalty points, for the 2 lessons less than 24 hours away.", outcome(:chloe_today, "other", scope: "all_later")[2]
     end
 
     test "all later with nothing less than 24 hours away has no penalty line" do
-      assert_equal [ "2 lessons are cancelled. Lisa isn't charged; 2 h of credit goes back to Lisa's credits.",
+      assert_equal [ CHLOE_STOPS,
+                     "2 lessons are cancelled. Lisa isn't charged; 2 h of credit goes back to Lisa's credits.",
                      "The lessons leave your Google Calendar and Lisa's." ], outcome(:chloe_dec_19, "other", scope: "all_later")
     end
 
     test "all later on a card series: one hold released, the later lessons not held yet" do
       CalendarConnection.where(user: users(:daniel)).delete_all
-      assert_equal [ "2 lessons are cancelled. Sarah isn't charged; the S$80 hold on the card is released.",
+      assert_equal [ SARAH_STOPS,
+                     "2 lessons are cancelled. Sarah isn't charged; the S$80 hold on the card is released.",
                      "The lessons leave Sarah's Google Calendar." ], outcome(:sarah_chen_dec_17, "other", scope: "all_later")
-      assert_equal [ "1 lesson is cancelled. Sarah isn't charged; nothing is taken from the card.",
+      assert_equal [ SARAH_STOPS,
+                     "1 lesson is cancelled. Sarah isn't charged; nothing is taken from the card.",
                      "The lesson leaves Sarah's Google Calendar." ], outcome(:sarah_chen_dec_31, "other", scope: "all_later")
     end
 
     test "all later, the student asked: the lesson inside the window is charged and can be waived, the ones before it are free" do
-      assert_equal [ "3 lessons are cancelled. Lisa's 1 h of credit for the lesson is used: the Sat 12 Dec lesson is inside your 24-hour " \
+      assert_equal [ CHLOE_STOPS,
+                     "3 lessons are cancelled. Lisa's 1 h of credit for the lesson is used: the Sat 12 Dec lesson is inside your 24-hour " \
                      "cancellation window. You can waive some or all of that lesson afterwards. The other 2 lessons aren't charged; " \
                      "2 h of credit goes back to Lisa's credits.",
                      "The lessons leave your Google Calendar and Lisa's." ], outcome(:chloe_today, "student_asked", scope: "all_later")
       assert_equal "2 lessons are cancelled. Lisa isn't charged; 2 h of credit goes back to Lisa's credits.",
-                   outcome(:chloe_dec_19, "student_asked", scope: "all_later").first
+                   outcome(:chloe_dec_19, "student_asked", scope: "all_later").second
     end
 
     test "all later, the student asked, a card series: the inside lesson is named by its Singapore date" do
@@ -98,7 +113,7 @@ module Coach
       l.update!(starts_at: t("2026-12-18 00:30"), ends_at: t("2026-12-18 01:30"))
       assert_equal "2 lessons are cancelled. Sarah is charged S$80: the Fri 18 Dec lesson is inside your 24-hour cancellation window. " \
                    "You can waive some or all of that lesson afterwards. The other lesson isn't charged; nothing is taken from the card.",
-                   outcome(l, "student_asked", scope: "all_later", now: t("2026-12-17 08:00")).first
+                   outcome(l, "student_asked", scope: "all_later", now: t("2026-12-17 08:00")).second
     end
 
     test "refusals: a lesson that can't be cancelled, an unknown reason or scope" do

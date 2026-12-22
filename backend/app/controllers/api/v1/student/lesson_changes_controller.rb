@@ -19,9 +19,10 @@ module Api
           render json: ::Student::App::Changes.cancel_sheet(page)
         end
 
-        # POST /api/v1/student/lessons/:id/cancel {scope, note}
+        # POST /api/v1/student/lessons/:id/cancel {scope, note, shown_cost}: the last is the sheet's, as it came.
         def cancel
-          lessons = ::Lessons::CancelByStudent.new(current_user, @lesson, scope: params[:scope], note: text_param(:note), now: Time.current).call
+          lessons = ::Lessons::CancelByStudent.new(current_user, @lesson, scope: params[:scope], note: text_param(:note),
+                                                          shown_cost: text_param(:shown_cost), now: Time.current).call
           done ::Student::CancelPage.done_notice(lessons, Copy.first_name(@lesson.coach_profile.user.name))
         end
 

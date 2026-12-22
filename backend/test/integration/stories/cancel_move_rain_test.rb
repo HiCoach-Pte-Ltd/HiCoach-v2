@@ -229,7 +229,9 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
           perform_enqueued_jobs { post "/home/lessons/#{lesson.id}/requests/#{request_id}/accept" }
           assert_redirected_to "/home/lessons/#{lesson.id}"
           follow_redirect!
-          assert_includes css_select("[role=alert]").map(&:text), "That request isn't waiting for an answer any more."
+          # A second tap on the page reads as the first; the app's second answer is refused. Neither changes anything.
+          assert_empty css_select("[role=alert]")
+          assert_includes response.body, "The lesson is now Thu 17 Dec, 5:00 pm. Daniel has been told."
           [ "accept", "decline" ].each do |answer|
             perform_enqueued_jobs { post "/api/v1/student/lessons/#{lesson.id}/requests/#{request_id}/#{answer}", headers: lisa_headers }
             assert_response :conflict, "a second answer (#{answer}) was not refused"

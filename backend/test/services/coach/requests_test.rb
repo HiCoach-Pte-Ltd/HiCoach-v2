@@ -154,7 +154,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
 
   test "a student's series change says what it changes (review 3)" do
     lisa_change
-    assert_equal({ scope: "all_later", until_on: nil, line: "From Sat 19 Dec, every Sun at 9:00 am." }, entry("Chloe")[:change])
+    assert_equal({ scope: "all_later", until_on: nil, line: "From Sun 20 Dec, every Sun at 9:00 am." }, entry("Chloe")[:change])
     assert_nil entry("James Wu")[:change]
     assert_nil entry("Alex Tan")[:change]   # this lesson only
     lessons(:chloe_dec_19).reschedule_requests.delete_all
@@ -337,7 +337,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     count_queries = lambda do
       count = 0
       counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
+      # Without the query cache: which reads it answers depends on the order the rows happen to come in.
+      ActiveRecord::Base.uncached { ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests } }
       count
     end
     before = count_queries.call

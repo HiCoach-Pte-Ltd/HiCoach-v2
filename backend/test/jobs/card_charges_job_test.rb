@@ -542,6 +542,53 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  # A late cancellation whose hold was let go before it: the job looks at it until a card has paid.
+  def late_with(starts_at:, **attributes)
+    lesson(starts_at: starts_at, **attributes).tap do |late|
+      Payments::PlaceHold.new(late, now: booked_at).call
+      Payments::ReleaseHold.new(late.card_payments.sole, now: t("2026-12-14 11:58")).call
+      Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_at: t("2026-12-14 12:00"))
+      late.update!(status: "cancelled")
+    end
+  end
+
+  test "a late cancellation leaves the job's list when credit pays for all of it, and only then" do
+    give_card(sarah)
+    with_payments do
+      hour = ->(clock) { t("2026-12-15 #{clock}") }
+      late = { whole: late_with(starts_at: hour.("07:00")), half: late_with(starts_at: hour.("09:00")),
+               distance: late_with(starts_at: hour.("11:00"), surcharge_cents: 1000, surcharge_when_no_trip: true),
+               no_trip: late_with(starts_at: hour.("13:00"), surcharge_cents: 1000),
+               class_asked: late_with(starts_at: hour.("15:00"), class_rates: { "1" => 9000, "2" => 6000 }) }
+      late.each { |name, one| one.update_columns(reserved_credit_minutes: name == :half ? 30 : 60) }
+
+      listed = -> { Payments::Charge.cancellations_owed.to_a }
+      still_to_pay = late.values.select { Lessons::Payment.new(_1, now: booked_at).card_cents.positive? }
+      assert_equal late.values_at(:half, :distance, :class_asked), still_to_pay
+      assert_equal still_to_pay.to_set, listed.call.to_set
+
+      # Its credit goes back: a card pays again, so the job takes it up.
+      late[:whole].update_columns(reserved_credit_minutes: 0)
+      assert_includes listed.call, late[:whole]
+    end
+  end
+
+  test "late cancellations credit paid for cost the job no queries of their own" do
+    give_card(sarah)
+    with_payments do
+      queries = -> do
+        count = 0
+        counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
+        ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { run_at("2026-12-14 12:05") }
+        count
+      end
+      queries.call   # what is read once for the process is read here
+      none = queries.call
+      3.times { |n| late_with(starts_at: t("2026-12-15 07:00") + (n * 2).hours).update_columns(reserved_credit_minutes: 60) }
+      assert_equal none, queries.call
+    end
+  end
+
   test "runs every 5 minutes in development and production" do
     config = YAML.load_file(Rails.root.join("config/recurring.yml"))
     %w[development production].each do |env|

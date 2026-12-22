@@ -38,13 +38,13 @@ module Admin
     # { measure => Figure } for everyone.
     def overall = MEASURES.index_with { figure(samples(_1)) }
 
-    # [[coach name, { measure => Figure }]], busiest coach first.
+    # [[the coach (User), { measure => Figure }]], busiest coach first.
     def by_coach
       grouped = MEASURES.index_with { samples(_1).group_by(&:first) }
       ids = grouped.values.flat_map(&:keys).uniq
-      names = CoachProfile.where(id: ids).includes(:user).to_h { [ _1.id, _1.user.name ] }
-      rows = ids.map { |id| [ names[id], MEASURES.index_with { figure(grouped[_1][id] || []) } ] }
-      rows.sort_by { |name, figures| [ -figures.values.sum(&:count), name.to_s ] }
+      coaches = CoachProfile.where(id: ids).includes(user: :coach_profile).to_h { [ _1.id, _1.user ] }
+      rows = ids.map { |id| [ coaches[id], MEASURES.index_with { figure(grouped[_1][id] || []) } ] }
+      rows.sort_by { |coach, figures| [ -figures.values.sum(&:count), coach.name.to_s ] }
     end
 
     private

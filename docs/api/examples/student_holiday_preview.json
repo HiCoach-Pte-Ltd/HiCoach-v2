@@ -3,8 +3,8 @@
   "away_line": "Away: Chloe.",
   "warning": null,
   "lines": [
-    { "title": "Sat 19 Dec, 11:00 am with Daniel, for Chloe", "detail": "Cancelled. Nothing is charged.", "charged": false },
-    { "title": "Sat 2 Jan, 11:00 am with Daniel, for Chloe", "detail": "Cancelled. Nothing is charged.", "charged": false },
+    { "title": "Sat 19 Dec, 11:00 am with Daniel, for Chloe", "detail": "Cancelled. Nothing is charged. Your 1 h of credit comes back.", "charged": false },
+    { "title": "Sat 2 Jan, 11:00 am with Daniel, for Chloe", "detail": "Cancelled. Nothing is charged. Your 1 h of credit comes back.", "charged": false },
     { "title": "Sat 9 Jan, 11:00 am with Daniel, for Chloe", "detail": "No lesson that week.", "charged": false }
   ],
   "nothing_line": null,

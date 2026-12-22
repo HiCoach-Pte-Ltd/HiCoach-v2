@@ -131,7 +131,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
   test "a lesson that can't be cancelled any more goes back to its page with the reason" do
     at_sample_time do
       sign_in_as_lisa
-      post "/home/lessons/#{dec_19.id}/cancel", params: { scope: "this_lesson" }
+      Lessons::CancelByCoach.new(coach_profiles(:daniel), dec_19, reason: "other", scope: "this_lesson", note: "Away", now: Time.current).call
       get "/home/lessons/#{dec_19.id}/cancel"
       assert_redirected_to "/home/lessons/#{dec_19.id}"
       post "/home/lessons/#{dec_19.id}/cancel", params: { scope: "this_lesson" }
@@ -139,6 +139,104 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
     end
     assert_includes response.body, "That lesson can&#39;t be cancelled: it has started, or it isn&#39;t booked."
     assert_equal 1, Cancellation.where(lesson: dec_19).count
+  end
+
+  test "a second tap on Cancel gets the first one's answer, and Daniel is told once" do
+    at_sample_time do
+      sign_in_as_lisa
+      2.times { post "/home/lessons/#{dec_19.id}/cancel", params: { scope: "this_lesson", shown_cost: "0-0-0" } }
+      follow_redirect!
+      assert_includes response.body, "The lesson is cancelled. Daniel has been told."
+      assert_select ".web-error", 0
+    end
+    travel_to(t("2026-12-12 08:50")) do
+      2.times { post "/home/lessons/#{today.id}/cancel", params: { scope: "all_later" } }
+      follow_redirect!
+      assert_includes response.body, "2 lessons are cancelled, and the weekly lesson has stopped. Daniel has been told."
+      assert_select ".web-error", 0
+    end
+    assert_equal 2, Notification.where(kind: "lesson_cancelled_by_student").count
+  end
+
+  test "when the free time ran out while the page was open, nothing is cancelled and the page says the new cost" do
+    %w[this_lesson all_later].each do |scope|
+      sent = nil
+      travel_to(t("2026-12-18 10:59")) do
+        sign_in_as_lisa
+        get "/home/lessons/#{dec_19.id}/cancel", params: { scope: scope }
+        assert_includes response.body, "Nothing is charged."
+        sent = css_select("input[name=shown_cost]").first["value"]
+      end
+      travel_to(t("2026-12-18 11:01")) do
+        assert_no_difference([ "Cancellation.count", "Notification.count" ]) do
+          post "/home/lessons/#{dec_19.id}/cancel", params: { scope: scope, note: "Exam that day", shown_cost: sent }
+        end
+        assert_redirected_to "/home/lessons/#{dec_19.id}/cancel?scope=#{scope}"
+        follow_redirect!
+        assert_select ".web-error", "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again."
+        assert_includes response.body, "It&#39;s less than 24 hours before the lesson, so your 1 h of credit for the lesson is used"
+        assert_select "textarea[name=note]", "Exam that day"
+        sent = css_select("input[name=shown_cost]").first["value"]
+      end
+      next unless scope == "all_later"
+
+      travel_to(t("2026-12-18 11:02")) { post "/home/lessons/#{dec_19.id}/cancel", params: { scope: scope, shown_cost: sent } }
+      assert dec_19.reload.cancellation.charged?
+    end
+  end
+
+  test "a late cancel takes from the card what the page said, once, however often Cancel is pressed" do
+    lisa = users(:lisa)
+    give_card(lisa)
+    costs = [ [ {}, 8000 ], [ { surcharge_cents: 3000, surcharge_km: 5 }, 8000 ],
+              [ { surcharge_cents: 3000, surcharge_km: 5, surcharge_when_no_trip: true }, 11_000 ] ]
+    with_payments do |fake|
+      costs.each.with_index(1) do |(distance, cents), nth|
+        starts_at = t("2026-12-14 10:00") + nth.days
+        booked = create_confirmed(learner: :chloe, payer: lisa, starts_at: starts_at, ends_at: starts_at + 1.hour, **distance)
+        Payments::PlaceHold.new(booked, now: t("2026-12-12 08:45")).call
+        travel_to(starts_at - 2.hours) do
+          sign_in_as_lisa
+          get "/home/lessons/#{booked.id}/cancel"
+          assert_includes response.body, "so you pay #{Copy.money(cents)} and get no credit."
+          sent = css_select("input[name=shown_cost]").first["value"]
+          2.times { post "/home/lessons/#{booked.id}/cancel", params: { scope: "this_lesson", shown_cost: sent } }
+          assert_nil flash[:error]
+        end
+        2.times { |minutes| travel_to(booked.ends_at + minutes.minutes) { CardChargesJob.perform_now } }
+        assert_equal [ "charged", cents ], [ booked.card_payments.sole.status, booked.card_payments.sole.charged_cents ]
+        assert_equal nth, fake.captured.size
+      end
+    end
+  end
+
+  test "a late cancel of a lesson a promo code paid for in full says they pay nothing" do
+    lisa = users(:lisa)
+    give_card(lisa)
+    code = PromoCode.create!(code: "FREE100", coach_profile: coach_profiles(:daniel), percent_off: 100)
+    starts_at = t("2026-12-15 10:00")
+    booked = create_confirmed(learner: :chloe, payer: lisa, starts_at: starts_at, ends_at: starts_at + 1.hour, promo_code: code)
+    with_payments do
+      travel_to(starts_at - 2.hours) do
+        sign_in_as_lisa
+        get "/home/lessons/#{booked.id}/cancel"
+        assert_includes response.body, "so you pay nothing and get no credit."
+      end
+    end
+  end
+
+  test "once a weekly lesson has moved to another day for good, its page and the page that ends it say the new day" do
+    at_sample_time do
+      request = Reschedules::Propose.new(coach_profiles(:daniel), dec_19, starts_at: t("2026-12-17 19:00"), scope: "all_later", now: Time.current).call
+      Reschedules::Answer.new(request, by: users(:lisa), accept: true, now: Time.current).call
+      sign_in_as_lisa
+      get "/home/lessons/#{dec_19.id}"
+      assert_select "h1", /Thu 17 Dec, 7:00 pm/
+      assert_includes response.body, "Every Thursday"
+      assert_not_includes response.body, "Every Saturday"
+      get "/home/lessons/#{dec_19.id}/cancel", params: { scope: "all_later" }
+      assert_includes response.body, "Your Thursday 7:00 pm lessons with Daniel stop"
+    end
   end
 
   test "someone else's lesson isn't found, and signed out goes to the home" do

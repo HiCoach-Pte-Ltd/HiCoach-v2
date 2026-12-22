@@ -49,7 +49,7 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
   def apply_in_browser(typed, untick: false)
     get path
     fields = form_fields.merge(promo_box => typed).merge(untick ? { "auto_renew" => "0" } : {})
-    post css_select("#buy button[formaction]").sole["formaction"], params: fields
+    post css_select("#buy button[formaction='#{path}/promo']").sole["formaction"], params: fields
     follow_redirect!
   end
 
@@ -93,6 +93,26 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       get path
       assert_select "#package-promo", count: 0
     end
+  end
+
+  # "Change" beside the card: the page comes back as she left it, with no yes to future charges she had said no to.
+  test "changing the card keeps the code and the unticked box" do
+    code
+    with_payments do
+      sign_in
+      get "#{path}?auto_renew=0&promo_code=SUMMER"
+      assert_select "#buy button[formaction='#{path}/card']", text: "Change"
+      post "#{path}/card", params: form_fields
+      assert_redirected_to "/account/card?#{{ return_to: "#{path}?auto_renew=0&promo_code=SUMMER" }.to_query}"
+      follow_redirect!
+      back = css_select(".web-head-back").sole["href"]
+      assert_equal [ back, "Back to the package" ], [ css_select("#card-start").sole["data-return"], css_select(".web-head-back").text.strip ]
+
+      get back
+      assert_select "#buy-pay[data-busy='Paying S$915']", text: "Pay S$915"
+      assert_select "#buy input[type=checkbox][name=auto_renew]:not([checked])"
+    end
+    assert_not @link.reload.bought?
   end
 
   test "Apply shows what the code takes off before paying, keeps the box as it was, and Pay takes the discounted price" do

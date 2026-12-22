@@ -153,10 +153,10 @@ module Emails
     def whose = Emails.whose(@lesson.learner, @notification.user)
 
     def needs_approval
-      by = Time.zone.parse(@data.fetch("approve_by"))
+      by = @data["approve_by"] && Time.zone.parse(@data["approve_by"])
       Message.new(subject: "Approve the payment for #{whose} lesson on #{day}",
                   lines: [ "Your bank wants to approve the payment for #{whose} lesson with #{coach} on #{day_time}.",
-                           "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." ],
+                           by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead." ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
     end
 
@@ -192,12 +192,24 @@ module Emails
 
     # Payments::CardGrace: a card that didn't move from the old app.
     def card_missing
+      return pay_now if @data["pay_now"]
+
       by = Time.zone.parse(@data.fetch("add_by"))
       Message.new(subject: "Add your card to keep #{whose} lesson on #{day}",
                   lines: [ "Your card didn't move over from the old HiCoach app, so the payment for #{whose} lesson " \
                            "with #{coach} on #{day_time} can't be held yet.",
                            "Add your card by #{Copy.day_time(by)}, or the lesson is cancelled." ],
                   button: "Add your card", url: WebAddress.url("account/card"))
+    end
+
+    # The same, for a lesson too close to the move to be cancelled for its card (Payments::CardGrace.paid_at_once).
+    def pay_now
+      why, card, button = @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
+                                              [ "Your card didn't move over from the old HiCoach app", "your card", "Add your card" ]
+      Message.new(subject: "Add #{card} to pay for #{whose} lesson on #{day}",
+                  lines: [ "#{why}, so #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
+                           "The lesson goes ahead. Add #{card} now, and #{Copy.money(@data.fetch('amount_cents'))} is taken when it ends." ],
+                  button: button, url: WebAddress.url("account/card"))
     end
   end
 end

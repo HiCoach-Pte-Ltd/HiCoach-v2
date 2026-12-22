@@ -42,7 +42,7 @@ module Admin
       charge = @lesson.unpaid_charge
       return unless charge
 
-      cents = "#{Copy.money(charge.amount_cents)} (#{charge.reason.tr('_', ' ')})"
+      cents = "#{Copy.money(charge.amount_cents)} (#{Reasons.unpaid(charge)})"
       if !charge.paid?
         Line.new("Owed", charge.covered? ? "#{cents}, HiCoach paid the coach meanwhile" : cents)
       elsif SETTLED.key?(charge.paid_to)
