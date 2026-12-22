@@ -466,7 +466,7 @@ void main() {
         'question': 'Book this lesson as confirmed?',
         'lines': [
           "Only do this if Lisa has agreed to it. Lisa isn't asked to accept.",
-          "It is paid with 1 h of Lisa's tennis credit. No card is charged.",
+          "It is paid with 1 h of Lisa's tennis credit. No card is charged for the lesson.",
           'Lisa is told now and can cancel free for 24 hours. After that, '
               'your usual cancellation rules apply.',
         ],

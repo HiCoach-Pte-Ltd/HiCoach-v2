@@ -461,7 +461,12 @@ module Student
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), book.least_line ].compact.join(" ")
+      [ money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), renewal_line(book), book.least_line ].compact.join(" ")
+    end
+
+    def renewal_line(book)
+      cents = book.renewal_cents or return
+      "This uses the last of your package's credit, so it renews once #{coach_first_name} accepts: #{Copy.money(cents)} is then taken from your card."
     end
 
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to

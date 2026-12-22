@@ -85,6 +85,21 @@ module Packages
       package.price_cents if Payments.on? && renewable?(batch) && batch.left_minutes <= NOTICE_MINUTES && why_not.nil?
     end
 
+    # What the card pays once a request that takes `minutes` of the credit in `batches` (Credits.open_batches, taken in
+    # that order) is accepted, in cents: the price of each package it uses up that would renew. nil when none would.
+    def self.cents_after(batches, minutes, now:)
+      return unless Payments.on?
+
+      used_up = batches.take_while { |batch| (minutes -= batch.left_minutes) >= 0 }.filter_map(&:package_purchase)
+      used_up.filter_map { new(_1, now: now).price_when_used_up_cents }.sum.then { _1 if _1.positive? }
+    end
+
+    def price_when_used_up_cents
+      return unless @purchase.paid? && @purchase.auto_renew && @purchase.renewed_at.nil?
+
+      package.price_cents if renewable?(@purchase.credit_batch) && why_not.nil?
+    end
+
     # What turning auto-renew on would take from the card at once, in cents: the package's price when its
     # credit is used up (no request waiting for the coach holds the last of it) and it would renew as it is
     # (renewable?, why_not), with payments on; else nil, also once it has been renewed. The student is told before they turn it on (Student::App::PackagesScreen).
