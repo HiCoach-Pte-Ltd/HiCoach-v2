@@ -8,6 +8,7 @@ module Student
     STARS_LEGEND = "Your rating".freeze
     WORDS_LABEL = "A few words, if you like".freeze
     WORDS_HINT = "Up to #{Review::WORDS_MAX} characters.".freeze
+    ANONYMOUS_LABEL = "Post anonymously".freeze
     SAVE_LABEL = "Save review".freeze
     DELETE_LABEL = "Delete review".freeze
     CHANGE_LABEL = "Change your review".freeze
@@ -70,6 +71,13 @@ module Student
       return unless review
 
       "You rated #{coach_first_name} #{Reviews.stars(review.stars)}. Last changed #{Copy.day(review.updated_at)}."
+    end
+
+    # Under "Post anonymously": who still sees the name. On a review that shows it now, that the coach may have
+    # read it already, since hiding it can't undo that.
+    def anonymous_hint
+      line = "#{coach_first_name} and everyone else see \"#{Reviews::Shown::ANONYMOUS}\" in place of your name. HiCoach staff can still see who wrote it."
+      review && !review.anonymous? ? "#{line} #{coach_first_name} may already have seen your name on this review." : line
     end
 
     # The five choices, as each reads to a screen reader: [1, "1 star"] to [5, "5 stars"].

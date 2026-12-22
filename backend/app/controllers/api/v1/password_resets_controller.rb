@@ -19,7 +19,8 @@ module Api
 
       # POST /api/v1/password_resets/finish {email, code, password}. Answers as a sign-in does.
       def finish
-        render_signed_in Identity::PasswordReset.finish(email: text(:email), code: text(:code), password: text(:password))
+        user = Identity::PasswordReset.finish(email: text(:email), code: text(:code), password: text(:password), place: "app")
+        render_signed_in user, way: "password_reset"
       end
 
       private

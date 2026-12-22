@@ -115,7 +115,8 @@ module Push
       # notice's data, so it says what happened even after the review is changed or deleted. It opens the
       # coach's Reviews screen (piece 6b); an app older than that opens Home for an address it doesn't know.
       def review_left
-        [ "New review", "#{Copy.first_name(@data.fetch('author_name'))} rated you #{Reviews.stars(@data.fetch('stars'))}.", "/settings/reviews" ]
+        writer = @data["author_name"] ? Copy.first_name(@data["author_name"]) : Reviews::Shown::ANONYMOUS
+        [ "New review", "#{writer} rated you #{Reviews.stars(@data.fetch('stars'))}.", "/settings/reviews" ]
       end
     end
   end

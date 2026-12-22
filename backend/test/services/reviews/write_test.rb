@@ -9,8 +9,8 @@ class Reviews::WriteTest < ActiveSupport::TestCase
   def daniel = coach_profiles(:daniel)
   def now = t("2026-12-12 12:30")
 
-  def write(stars: 5, words: "Patient with Chloe.", author: lisa, at: now)
-    Reviews::Write.call(author: author, coach: daniel, stars: stars, words: words, now: at)
+  def write(stars: 5, words: "Patient with Chloe.", author: lisa, at: now, anonymous: nil)
+    Reviews::Write.call(author: author, coach: daniel, stars: stars, words: words, now: at, anonymous: anonymous)
   end
 
   def refused(code, &)
@@ -167,6 +167,69 @@ class Reviews::WriteTest < ActiveSupport::TestCase
     assert_equal [ "Lisa M." ], shown_authors
     assert_equal "4.0 (1 review)", Reviews::Rating.for(daniel).line
     assert_equal [ written.id, written.id ], ReviewModeration.order(:created_at).pluck(:review_id)
+  end
+
+  # Anonymous reviews (Joshua, 21 Dec 2026): nothing the coach is sent, or that is kept as sent to them, says who.
+  def assert_nameless(notice)
+    row = notice.reload.attributes.except("user_id").to_json
+    [ lisa.id, lisa.email, "Lisa", "Moh", "Chloe" ].each { assert_not_includes row, _1 }
+  end
+
+  def listed = NoticeList.new(users(:daniel), now: Time.current).call[:notifications].select { _1[:title] == "New review" }.pluck(:body)
+
+  test "an anonymous review: Daniel is told a student rated him, by push too, with nothing that says who" do
+    give_phone(users(:daniel))
+    with_push do |push|
+      review = perform_enqueued_jobs { write(anonymous: "1") }.review.reload
+      assert review.anonymous?
+      assert_equal lisa, review.author, "HiCoach still knows who wrote it"
+      assert_equal [ "A student rated you 5 stars." ], push.sent.map { _1.last.body }
+      assert_equal [ "A student rated you 5 stars." ], listed
+      assert_nameless notices.sole
+    end
+  end
+
+  test "a review that turns anonymous takes the name out of the notice Daniel already has" do
+    write
+    others = Notify.record(user: users(:daniel), kind: "review_left", data: { review_id: "x", author_id: users(:priya).id, author_name: "Priya Nair", stars: 2 })
+    assert_equal [ "Lisa rated you 5 stars.", "Priya rated you 2 stars." ], listed.sort
+
+    write(anonymous: true)
+    assert_equal [ "A student rated you 5 stars.", "Priya rated you 2 stars." ], listed.sort
+    assert_nameless notices.where.not(id: others.id).sole
+  end
+
+  test "a named review deleted and written again anonymously takes the name out too, even with the notice turned off or the review hidden" do
+    [ -> { }, -> { daniel.update!(review_notices: false) }, -> { hide(Review.sole) } ].each do |before|
+      Review.delete_all
+      Notification.delete_all
+      daniel.update!(review_notices: true)
+      write
+      before.call
+      delete
+      write(anonymous: true)
+      assert_nameless notices.sole
+    end
+  end
+
+  test "an anonymous review deleted and written again, by name or not, doesn't tell Daniel again" do
+    write(anonymous: true)
+    [ true, false ].each do |anonymous|
+      delete
+      assert write(anonymous: anonymous).made
+      assert_equal [ "A student rated you 5 stars." ], listed
+    end
+    travel_to now + 1.minute
+    lessons(:chloe_today).update_columns(payer_id: users(:priya).id)
+    write(author: users(:priya), anonymous: true)
+    assert_equal 2, notices.count, "another anonymous writer is told of on their own"
+  end
+
+  test "an app that doesn't send the choice keeps it: an anonymous review stays anonymous, a new one shows the name" do
+    refute write.review.reload.anonymous?
+    write(anonymous: true)
+    assert write(stars: 3).review.reload.anonymous?
+    refute write(anonymous: "0").review.reload.anonymous?
   end
 
   test "line breaks count once, as the box counts them, and a null character is dropped" do

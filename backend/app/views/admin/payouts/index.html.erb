@@ -5,11 +5,11 @@
   list tells Airwallex to send each payout from HiCoach's balance to the coach's bank account. A payout that fails
   comes back onto this list to send again; its money doesn't go back into the coach's wallet.</p>
 
-<%# People who closed their own account and left something the hourly run can't settle
-    (Coach::CloseAccount.for_staff, Student::CloseAccount.for_staff). Shown only when there is one. %>
+<%# People who closed their own account, and coaches HiCoach removed, who left something the hourly run can't settle
+    (Coach::CloseAccount.for_staff, Coach::RemovedPayout.for_staff, Student::CloseAccount.for_staff). Shown only when there is one. %>
 <% if @closed.values.any?(&:any?) || @closed_students.any? %>
   <section class="admin-note" id="closed-coaches" aria-labelledby="closed-coaches-title">
-    <h2 class="admin-subtitle" id="closed-coaches-title">Closed accounts that need you</h2>
+    <h2 class="admin-subtitle" id="closed-coaches-title">Closed and removed accounts that need you</h2>
     <% if @closed[:credit].any? %>
       <p>A student holds unused credit with a coach who closed their account. The student can't book with it, and
         nothing is paid out to the coach meanwhile. Open the coach's page and remove the coach: that pays the student back.</p>
@@ -20,7 +20,7 @@
       </ul>
     <% end %>
     <% if @closed[:unpaid].any? %>
-      <p>A coach who closed their account has money that can't be paid out.</p>
+      <p>A coach who closed their account, or whom HiCoach removed, has money that can't be paid out.</p>
       <ul class="admin-list" id="closed-unpaid">
         <% @closed[:unpaid].each do |row| %>
           <li><%= link_to row.coach.user.name, admin_coach_path(row.coach) %>: <%= Copy.money(row.cents) %>. <%= row.line %></li>
@@ -83,9 +83,10 @@
                 <%= sg_time(last.failed_at) %>, to the <%= last.bank_line %>: <span class="admin-text"><%= last.failure_reason %></span>
               <% elsif row.problem == "No bank account" %>
                 Waiting for the coach to add a bank account
-              <% elsif !withdrawal.held? %>
+              <% elsif row.ready? %>
                 Ready
               <% end %>
+              <% if row.waits_for %><%= row.waits_for %><% end %>
             </td>
             <td class="admin-actions">
               <% if withdrawal.held? %>
@@ -164,7 +165,8 @@
             <td><%= link_to withdrawal.coach_profile.user.name, admin_coach_path(withdrawal.coach_profile) %></td>
             <td><%= Copy.money(withdrawal.amount_cents) %></td>
             <td><%= row.bank_account ? row.bank_account.line : "None yet" %></td>
-            <td><%= Copy.day(withdrawal.paid_on) %><% if withdrawal.held? %> · <span class="admin-pill admin-pill-danger">On hold</span> <span class="admin-text"><%= withdrawal.held_reason %></span><% end %></td>
+            <td><%= Copy.day(withdrawal.paid_on) %><% if withdrawal.held? %> · <span class="admin-pill admin-pill-danger">On hold</span> <span class="admin-text"><%= withdrawal.held_reason %></span><% end %>
+              <% if row.waits_for %><br><%= row.waits_for %><% end %></td>
             <td class="admin-actions">
               <% if withdrawal.held? %>
                 <%= form_with url: hold_admin_payout_path(withdrawal), method: :delete, class: "admin-row-form" do %>

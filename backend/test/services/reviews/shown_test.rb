@@ -21,6 +21,16 @@ class Reviews::ShownTest < ActiveSupport::TestCase
     assert_no_match(/Moh|Chloe Moh|@|photo/, item.to_h.except(:words).to_s)
   end
 
+  test "an anonymous review shows as A student, with nothing of its author, also once they close their account" do
+    lisa = users(:lisa)
+    Review.create!(coach_profile: daniel, author: lisa, stars: 4, words: "Clear drills.", anonymous: true)
+    2.times do
+      assert_equal [ "A student", 4, "Clear drills." ], list.sole.to_h.values_at(:author, :stars, :words)
+      assert_no_match(/Lisa|Moh|#{lisa.id}|anonymous/i, list.sole.to_h.to_json)
+      lisa.update_columns(closed_at: Time.current)
+    end
+  end
+
   test "a name of one word stays as it is, and of three words is the first and the last's letter" do
     assert_equal [ "Lisa M.", "Mary T.", "Priya", "" ], [ "Lisa Moh", "Mary Ann Tan", " Priya ", "" ].map { Reviews::Shown.author(_1) }
   end

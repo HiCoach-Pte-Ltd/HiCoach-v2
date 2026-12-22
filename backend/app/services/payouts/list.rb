@@ -4,8 +4,9 @@ module Payouts
   class List
     FINISHED_SHOWN = 30
 
-    # problem: why this one isn't sent with the list ("On hold", "No bank account"), or nil.
-    Row = Data.define(:withdrawal, :bank_account, :problem) do
+    # problem: why this one isn't sent with the list ("On hold", "Waits", "No bank account"), or nil. waits_for: what a
+    # removed coach's payout waits for (Coach::RemovedPayout), or nil.
+    Row = Data.define(:withdrawal, :bank_account, :problem, :waits_for) do
       def ready? = problem.nil?
     end
 
@@ -58,10 +59,12 @@ module Payouts
       loaded = withdrawals.includes(:payouts, :held_by, coach_profile: %i[user bank_accounts]).to_a
       loaded.sort_by { [ _1.coach_profile.user.name.downcase, _1.requested_at ] }.map do |withdrawal|
         account = withdrawal.coach_profile.bank_accounts.find { _1.replaced_at.nil? }
+        waits_for = Coach::RemovedPayout.new(withdrawal.coach_profile, now: @now).waits_for
         problem = if withdrawal.held? then "On hold"
+        elsif waits_for then "Waits"
         elsif account.nil? then "No bank account"
         end
-        Row.new(withdrawal: withdrawal, bank_account: account, problem: problem)
+        Row.new(withdrawal: withdrawal, bank_account: account, problem: problem, waits_for: waits_for)
       end
     end
   end

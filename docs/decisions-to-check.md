@@ -117,7 +117,7 @@ The full questions are in `docs/roadmap.md` under "Questions for Joshua", number
 - **M45. Credit that reaches a student after the coach closed** (a package paid for as the coach closed,
   credit given back after a disagreement, or a package dispute won after closing). Built: the student keeps
   the credit they paid for, the coach's wallet is not paid out while package credit is unused, and staff see
-  the coach at the top of the admin panel's Payouts page, under "Closed accounts that need you", with what
+  the coach at the top of the admin panel's Payouts page, under "Closed and removed accounts that need you", with what
   would go back. Staff pay the student back by removing the coach from the coach's page. The other choice is
   to pay it back without staff.
 - **M46. That credit, if nobody removes the coach.** Built: nothing new. The credit reaches its last day a
@@ -162,7 +162,7 @@ are in `docs/requirements.md`, "A student or parent who leaves".
   meanwhile, and the Payouts page lists the person until it is done. Payment records stay.
 - **M67. Credit that reaches a closed student later** (for example a package whose payment the bank took as
   they closed). Built: nothing pays it back by itself. HiCoach is told every hour and the Payouts page lists
-  the person under "Closed accounts that need you", for staff to settle by hand. If nobody does, it runs to
+  the person under "Closed and removed accounts that need you", for staff to settle by hand. If nobody does, it runs to
   its last day like any other credit. The other choice is to refund it to the card.
 - **M68. A login that is both a coach and a student or parent.** Built: one close of the login, from either
   app's screen, and both sides must be clear. The other choice is two closings, one for each side.
@@ -235,6 +235,30 @@ under "Changing the fee, what the five answers left open".
 - **M83. The 14 days and one change at a time.** Built: the 14 days are counted in Singapore time and the fee
   starts at midnight at the start of the day chosen. One change can be coming at a time. Four numbers that
   are the fee already are refused.
+
+### A coach HiCoach removes
+
+What is left in the wallet after the students are paid back (small choice 18 of 21 Dec 2026).
+
+- **M84. When it is paid.** Built: HiCoach asks for the payout 14 days after the removal, and it is paid on the
+  next Sunday with the others, once staff approve it. Removed on Sat 12 Dec, asked for on Sat 26 Dec, paid on
+  Sun 27 Dec.
+- **M85. A payout the coach asked for before the removal.** Built: it waits the 14 days too, unless Airwallex
+  already has it. The other choice is to send it on its Sunday as usual. One you approved that never reached
+  Airwallex isn't sent after the removal either.
+- **M86. What holds it.** Built: a payment disputed with the student's bank that isn't over, or a disagreement
+  you haven't decided. One of either holds the whole wallet, not only that lesson's money. A bank dispute can
+  take months. A dispute that nobody at HiCoach answered in time counts as over, so it doesn't hold the wallet. If
+  the bank then takes the money after all, HiCoach carries it. Staff can press "Hold back" on that payout.
+- **M87. A coach who closed their own account** is paid on the next Sunday, as you decided, also when staff
+  remove them later to pay a student back.
+- **M88. Credit that isn't paid back.** Built: hours a coach or HiCoach gave for free are not paid back, and the
+  student isn't told by the app. Staff see each one on the coach's page. One thing needs your answer: hours
+  bought in the old app have no payment on record in v2, so they aren't paid back either, though the student
+  paid for them (`docs/roadmap.md`, "Questions for Joshua").
+- **M89. A package dispute won after the credit's last day.** As built before: the coach gets the money, although the
+  student couldn't use the hours while the dispute ran. This now also pays a coach HiCoach has removed. Your answer is
+  needed (`docs/roadmap.md`, "Questions for Joshua").
 
 ### A coach's promo code on a package
 
@@ -370,6 +394,9 @@ Nothing is waiting here now.
   whether the terms should promise them is yours. The website states the fee by hand, "3.6% + $1 per
   payment", in the menu of all 10 pages and in four places on the home page. Nothing changes those words when
   the fee changes: they are changed by hand on the start day (`docs/deploy/joshua-steps.md`, section M).
+- **P7. The sign-in log.** Each sign-in and new password is kept for 1 year, as the retention policy says, without
+  internet addresses, devices or failed tries. The privacy policy doesn't mention the log yet
+  (`docs/roadmap.md`, "Questions for Joshua").
 
 ## Choices on screens: no reply needed unless you want a change
 
@@ -418,7 +445,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   Home page says "Your HiCoach account is closed." above the sign-in box, in the quiet notice style (the coach
   app's sign-in screen says it in red). A coach's chat with a closed student has no "Block" and no WhatsApp
   link. A closed student's review reads "A former student". The admin panel's student page shows "Closed",
-  and the Payouts page's "Closed accounts that need you" also lists closed students who hold credit or whose
+  and the Payouts page's "Closed and removed accounts that need you" also lists closed students who hold credit or whose
   card isn't removed yet.
 - **S10. Accounts nobody has signed in to for 3 years** (5 choices; "Accounts nobody signs in to"). The rule is
   your retention policy's: an email, then closed 30 days later. Chosen: anything outstanding leaves the account
@@ -446,6 +473,13 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   lesson page now read as they do in the app. History shows "S$80" or "Cancelled, S$80" at the right, and whose card
   paid is one tap away on the lesson's page. Home no longer says who asked to move a lesson, or why a week was
   skipped. The page behind the card does. The app now also shows the promo code on a lesson that is over.
+- **S16. Anonymous reviews** (9 choices; "Decisions of 21 Dec 2026"). A tick box, "Post anonymously", under the
+  words of a review on hicoach.app and in the app. The review and the coach's notice then read "A student", also
+  after the writer closes their account. A review that turns anonymous takes the name out of the notice the coach
+  already has, but a push already on the phone stays, and the page says the coach may have seen the name. Staff
+  see the real name, marked "Anonymous: only staff see the name". A coach with one student can still tell who
+  wrote it. The sentences for the terms and the privacy policy wait on you (`docs/roadmap.md`, "Questions for
+  Joshua") and are needed before launch.
 - **S17. Search engines and the "Turn on" button** (22 Dec 2026). Google can list Find a coach and the booking page of
   each coach who is in Find a coach. A coach who took themselves out of it is kept out of Google too, and so is the
   test site. On hicoach.app, turning on auto-renew for a used-up package now says "Turn on and pay S$955". Before, it

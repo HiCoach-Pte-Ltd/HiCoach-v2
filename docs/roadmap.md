@@ -597,6 +597,13 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- Anonymous reviews (built 22 Dec 2026) need a sentence in the terms and one in the privacy policy before
+  launch, as you decided on 21 Dec. Neither page has been changed. Reply "yes" to use these, or send your own:
+  1. Terms: "You can post a review of a coach anonymously. Your name is then hidden from the coach and from
+     everyone else who uses HiCoach, but HiCoach's staff can still see who wrote it."
+  2. Privacy policy: "If you post a review anonymously, we hide your name from the coach and from everyone else
+     who uses HiCoach. We still keep a record of who wrote it, and HiCoach's staff can see it. A coach may still
+     be able to guess from what you write or when you post it."
 - A package payment is taken once (built 22 Dec 2026). Two things are open:
   1. Money that goes back by itself (the late payment of a try that was given up, or the first of two people
      buying through one link). The student isn't told. Reply "tell them", with the words if you have any, or
@@ -605,6 +612,23 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   2. A student paid, Airwallex's answer was lost, and the coach was switched off or removed before HiCoach heard
      of it. The student now gets the credit, which nobody can book with, as they would had the answer arrived
      in time. Reply "refund" to send the money back at once instead, or "keep". Recommended: refund.
+- The sign-in log (built 22 Dec 2026). Two things are open:
+  1. The privacy policy doesn't say that HiCoach keeps a record of sign-ins for 1 year. Your retention policy does.
+     Reply "add it" to have a sentence written for you to read, or "leave it". Recommended: add it before launch.
+  2. The log says who, when, how and where, and nothing else. An internet address and failed tries would help
+     staff look into a stolen account, but they are more personal data. Reply "add addresses", "add failed tries",
+     "both" or "no". Recommended: no for now.
+- Removing a coach whose students bought hours in the old app. The import has no card payment for those hours, so
+  the money can't go back to a card by itself, and today nothing goes back: staff see "from a package with no
+  payment on record" on the coach's page and settle it by hand. Should HiCoach pay the student what the hours were
+  worth, for example by PayNow, and should it come off the coach's wallet? Reply "pay by hand", with who bears it, or
+  "no". Recommended: pay by hand, from the coach's wallet first, as for hours bought in v2.
+- A package dispute that HiCoach wins after the credit's last day. While a student's bank has a package's money the
+  student can't use the credit. If HiCoach wins after the credit has expired, the coach gets the money, because
+  expired credit is the coach's. For example, Sarah pays S$955 for 10 hours, her bank takes it back, the hours
+  expire on 12 Jan and HiCoach wins on 10 Feb: the coach gets S$915.12 for hours Sarah couldn't use, also when
+  HiCoach has removed that coach meanwhile. Reply "coach", "student" (the money goes back to Sarah) or "extend" (she
+  gets the days back that the dispute took). Recommended: "extend", and "student" if the coach is removed.
 - "Verified" on coaches who move from the old app. The old app marks some coaches "verified", and the import
   gives them the badge. Your rule of 21 Dec says "Verified" needs an ID and a coaching certificate checked. Did
   HiCoach check both for them? Reply "keep" if so, "ID only" if only the ID was checked, or "take away" to have
@@ -630,7 +654,8 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
      closing. Reply "yes" to keep it, or "allow" and staff settle it after. Recommended: yes.
   5. Credit that didn't come from a package payment (given back for weather, by the coach or by HiCoach) stops
      a coach closing, and removing the coach doesn't pay it back either, so that coach can only leave once staff
-     have settled it by hand. What should happen to that credit?
+     have settled it by hand. Settled for removing a coach (small choice 18, 21 Dec 2026): it isn't paid back.
+     Still open: should it stop a coach closing?
   6. A card payment a student has disputed with their bank, and a late charge a student hasn't paid, do not
      stop a coach closing. Should either?
   7. Privacy: closing deletes the photo, the showcase video, the password, the sign-in tokens and the calendar
@@ -661,7 +686,7 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
       given back after a disagreement, or a package dispute HiCoach wins after closing, which gives the
       student's credit back) is not paid back by itself. The coach's wallet is not paid out while
       package credit is unused, the admin panel's Payouts page lists the coach at its top under "Closed
-      accounts that need you", and staff pay the student back by removing the coach from the coach's page.
+      and removed accounts that need you", and staff pay the student back by removing the coach from the coach's page.
       Reply "yes" to keep it, or "pay back at once" to have it go back without staff.
   15. If Google can't be reached when a coach closes, HiCoach forgets its calendar tokens at once all the
       same, as the retention policy asks, and its access stays listed in the coach's Google account until they

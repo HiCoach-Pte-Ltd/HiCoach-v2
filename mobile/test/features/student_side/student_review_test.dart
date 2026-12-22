@@ -37,6 +37,7 @@ Map<String, dynamic> _example(String name) =>
 Map<String, dynamic> _written({
   int stars = 4,
   String? words = 'Clear drills.',
+  bool anonymous = false,
 }) {
   final screen = _example('review_saved')['screen'] as Map<String, dynamic>;
   return {
@@ -44,6 +45,7 @@ Map<String, dynamic> _written({
     'review': {
       'stars': stars,
       'words': words,
+      'anonymous': anonymous,
       'written_line': 'You rated Daniel $stars stars. Last changed Sat 12 Dec.',
     },
   };
@@ -248,7 +250,11 @@ void main() {
       await _tap(t, find.widgetWithText(FilledButton, 'Save review'));
 
       final sent = app.requestsTo('PUT', _review).single.data;
-      expect(sent, {'stars': 5, 'words': 'Patient with Chloe.'});
+      expect(sent, {
+        'stars': 5,
+        'words': 'Patient with Chloe.',
+        'anonymous': false,
+      });
       expect(
         find.text('Thanks. Your review of Daniel is saved.'),
         findsOneWidget,
@@ -279,9 +285,56 @@ void main() {
       expect(app.requestsTo('PUT', _review).single.data, {
         'stars': null,
         'words': 'No stars picked.',
+        'anonymous': false,
       });
       expect(find.text('Pick 1 to 5 stars.'), findsOneWidget);
       expect(find.text('No stars picked.'), findsOneWidget);
+    });
+
+    testPhone('Post anonymously: sent with the review, shown ticked on an '
+        'anonymous one, and cleared to show the name again', (t) async {
+      final semantics = t.ensureSemantics();
+      final app = _app(
+        reply: (o) => o.method == 'PUT'
+            ? jsonReply(200, {
+                'notice': 'Your review is changed.',
+                'screen': _written(
+                  anonymous:
+                      (o.data as Map<String, dynamic>)['anonymous'] as bool,
+                ),
+              })
+            : null,
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentReview('daniel-reyes'));
+      final box = find.bySemanticsLabel(RegExp('^Post anonymously'));
+      expect(
+        t.getSemantics(box),
+        isSemantics(
+          hasCheckedState: true,
+          isChecked: false,
+          label:
+              'Post anonymously\nDaniel and everyone else see "A student" in '
+              'place of your name. HiCoach staff can still see who wrote it.',
+        ),
+      );
+      expect(t.getSize(find.byType(CheckboxListTile)).height, greaterThan(47));
+
+      await _tap(t, find.text('Post anonymously'));
+      await _tap(t, _star(4));
+      await _tap(t, find.widgetWithText(FilledButton, 'Save review'));
+      expect(t.getSemantics(box), isSemantics(isChecked: true));
+      await _tap(t, find.text('Post anonymously'));
+      await _tap(t, find.widgetWithText(FilledButton, 'Save review'));
+      expect(t.getSemantics(box), isSemantics(isChecked: false));
+      expect(
+        [
+          for (final r in app.requestsTo('PUT', _review))
+            (r.data as Map<String, dynamic>)['anonymous'],
+        ],
+        [true, false],
+      );
+      semantics.dispose();
     });
 
     testPhone('an existing review: shown as written, changed, then deleted '
@@ -318,6 +371,7 @@ void main() {
       expect(app.requestsTo('PUT', _review).single.data, {
         'stars': 2,
         'words': 'Clear drills.',
+        'anonymous': false,
       });
       expect(find.text('Your review is changed.'), findsOneWidget);
       expect(

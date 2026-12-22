@@ -1,7 +1,9 @@
-<%# A review as its author wrote it: staff see the author's full name, linked to their admin page. %>
+<%# A review as its author wrote it: staff see the author's full name, linked to their admin page, also on an
+    anonymous one, which says so: nobody else may be told who wrote it. %>
 <% author = review.author %>
 <p class="admin-review-head">
   <%= link_to author.name, author.coach_profile ? admin_coach_path(author.coach_profile) : admin_student_path(author), class: "admin-review-author" %>
+  <% if review.anonymous? %><span class="admin-pill">Anonymous: only staff see the name</span><% end %>
   <span><%= Reviews.stars(review.stars) %></span>
   <span class="admin-muted">Last changed <%= sg_day(review.updated_at) %></span>
 </p>

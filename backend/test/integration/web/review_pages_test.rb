@@ -106,6 +106,35 @@ class WebReviewPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Lisa posts anonymously, the box says so when she comes back, and Daniel's pages read A student" do
+    as_lisa("2026-12-12 12:30") do
+      get PAGE
+      assert_select "input[type=checkbox][name=anonymous][aria-describedby=review-anonymous-hint]:not([checked])"
+      assert_select ".web-check", "Post anonymously"
+      assert_select "#review-anonymous-hint", "Daniel and everyone else see \"A student\" in place of your name. HiCoach staff can still see who wrote it."
+
+      post PAGE, params: { anonymous: "1", words: "No stars picked." }
+      assert_response :unprocessable_entity
+      assert_select "input[type=checkbox][name=anonymous][checked]"
+
+      post PAGE, params: { stars: "4", anonymous: "1" }
+      get PAGE
+      assert_select "input[type=checkbox][name=anonymous][checked]"
+      [ "/daniel-reyes", "/daniel-reyes/reviews" ].each do |path|
+        get path
+        assert_equal [ "A student" ], css_select(".web-review-author").map(&:text)
+        assert_not_includes css_select(".web-review-item").to_s, "Lisa"
+      end
+
+      # The box cleared: the form sends its hidden "0".
+      get PAGE
+      assert_select "form input[type=hidden][name=anonymous][value='0']"
+      patch PAGE, params: { stars: "4", anonymous: "0" }
+      get "/daniel-reyes/reviews"
+      assert_equal [ "Lisa M." ], css_select(".web-review-author").map(&:text)
+    end
+  end
+
   test "a refused save shows the reason with what was picked and typed, and saves nothing" do
     as_lisa("2026-12-12 12:30") do
       post PAGE, params: { words: "No stars picked." }

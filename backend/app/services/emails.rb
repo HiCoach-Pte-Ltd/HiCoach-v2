@@ -1,7 +1,8 @@
 # Email from HiCoach (spec, "Notifications", 9 Dec 2026). Email is used for password changes, for the
 # few reminders a student loses a lesson without (Emails::Urgent), for a coach's price rises
 # (Emails::PriceChange), for a change to HiCoach's fee, to every coach (Fees::Told; spec, "Changing the
-# fee"), and to a person whose account closes because they haven't signed in for 3 years
+# fee"), to a student or parent whose unused credit is paid back because HiCoach removed the coach
+# (Packages::PayBack), and to a person whose account closes because they haven't signed in for 3 years
 # (Identity::Inactive); nothing else is emailed.
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set

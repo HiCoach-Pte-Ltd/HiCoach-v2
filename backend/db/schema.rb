@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_250100) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_260000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1333,6 +1333,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_250100) do
     t.text "hidden_reason"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.boolean "anonymous", default: false, null: false
     t.index ["author_id"], name: "index_reviews_on_author_id"
     t.index ["coach_profile_id", "author_id"], name: "index_reviews_on_coach_profile_id_and_author_id", unique: true
     t.check_constraint "char_length(words) <= 600", name: "reviews_words"
@@ -1343,6 +1344,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_250100) do
     t.date "month", null: false
     t.integer "requests", default: 0, null: false
     t.index ["month"], name: "index_route_request_counts_on_month", unique: true
+  end
+
+  create_table "security_events", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "kind", null: false
+    t.string "way", null: false
+    t.string "place", null: false
+    t.datetime "created_at", null: false
+    t.index ["created_at"], name: "index_security_events_on_created_at"
+    t.index ["user_id", "created_at"], name: "index_security_events_on_user_id_and_created_at"
   end
 
   create_table "series_periods", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1772,6 +1783,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_250100) do
   add_foreign_key "reviews", "coach_profiles"
   add_foreign_key "reviews", "users", column: "author_id"
   add_foreign_key "reviews", "users", column: "hidden_by_id"
+  add_foreign_key "security_events", "users"
   add_foreign_key "series_periods", "recurring_series"
   add_foreign_key "series_periods", "reschedule_requests"
   add_foreign_key "series_weeks", "coach_holidays"
