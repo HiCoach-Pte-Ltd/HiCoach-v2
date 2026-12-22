@@ -3,9 +3,13 @@ module Web
   # an account that already has an email and password can sign in with them. The page sends the
   # Google or Apple token here and reloads; the email form posts and comes back.
   class SessionsController < BaseController
+    include PasswordTryLimits
+
     WRONG_LOGIN = "Email or password is not right.".freeze
 
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create google apple]
+    # Google's sign-in tries a password only when one is sent, to link an account.
+    limit_password_tries only: %i[create google], unless: -> { action_name == "google" && params[:password].blank? }
     # A sign-in that was waiting for an emailed code (SignInCodesController) ends when another starts.
     before_action -> { session.delete(:sign_in_confirmation) }, only: %i[create google apple]
 
@@ -15,30 +19,28 @@ module Web
     rescue_from ActionController::InvalidAuthenticityToken do |e|
       raise e if action_name == "destroy"
 
-      unless current_user
-        flash[:sign_in_error] = "This page was open too long. Sign in again."
-        keep_email
-      end
+      keep_for_form("This page was open too long. Sign in again.") unless current_user
       request.format.json? ? render(json: { reload: true }) : redirect_to(return_path, status: :see_other)
+    end
+
+    # Read before the action too, for the limit on password tries.
+    rescue_from Identity::InvalidToken, Identity::ProviderUnavailable do
+      refused "That sign-in didn't work. Try again."
     end
 
     # POST /auth/password {email, password, return_to}
     def create
       user = Identity::PasswordLogin.call(email: params[:email], password: params[:password])
-      if user
-        sign_in(user, way: "password")
-      else
-        flash[:sign_in_error] = WRONG_LOGIN
-        keep_email
-      end
+      return not_signed_in(WRONG_LOGIN) unless user
+
+      sign_in(user, way: "password")
       redirect_to return_path
     end
 
     # POST /auth/google {credential, password}: the ID token from Sign in with Google, and the account's
     # password when the page was told it is needed once (password_for).
     def google
-      token = params.require(:credential)
-      social_sign_in("google") { Identity::SocialLogin.google(Identity::GoogleToken.verify(token), password: params[:password]) }
+      social_sign_in("google") { Identity::SocialLogin.google(google_claims, password: params[:password]) }
     end
 
     # POST /auth/apple {id_token, name}: the token from Sign in with Apple, and the name Apple gives
@@ -63,9 +65,25 @@ module Web
 
     def return_path = return_path_or_home
 
-    # The form shows the email again, so only the password is typed twice.
-    def keep_email
+    # Back to the page the form was on, with why. The form shows the email again, so only the password
+    # is typed twice.
+    def not_signed_in(message)
+      keep_for_form(message)
+      redirect_to return_path
+    end
+
+    def keep_for_form(message)
+      flash[:sign_in_error] = message
       flash[:sign_in_email] = params[:email].first(254) if params[:email].is_a?(String)
+    end
+
+    def google_claims = @google_claims ||= Identity::GoogleToken.verify(params.require(:credential))
+
+    # Whose password it is (PasswordTryLimits): with Google, the email Google gives.
+    def password_email = action_name == "google" ? google_claims[:email] : super
+
+    def too_many_tries(message)
+      action_name == "google" ? refused(message, status: :too_many_requests) : not_signed_in(message)
     end
 
     # Signs in whoever the block finds and tells the page to reload, or says why not. A moved account
@@ -83,12 +101,10 @@ module Web
       refused WRONG_LOGIN
     rescue Identity::SocialLogin::SignInAnotherWay, Identity::Access::Refused => e
       refused e.message
-    rescue Identity::InvalidToken, Identity::ProviderUnavailable
-      refused "That sign-in didn't work. Try again."
     end
 
-    def refused(message, **more)
-      render json: { error: message, **more }, status: :unprocessable_entity
+    def refused(message, status: :unprocessable_entity, **more)
+      render json: { error: message, **more }, status: status
     end
   end
 end

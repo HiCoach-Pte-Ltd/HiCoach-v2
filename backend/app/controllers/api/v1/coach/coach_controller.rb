@@ -3,6 +3,12 @@ module Api
     module Coach
       # Base for the coach endpoints: coach role required, and a coach login with no profile yet gets 404.
       class CoachController < BaseController
+        # Starts of uploads and messages to students: as many a minute from one login as a student's.
+        def self.limit_sends(only:)
+          rate_limit to: ::Web::BaseController::REQUESTS_A_MINUTE, within: 1.minute, by: -> { current_user.id },
+                     with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("slow_down")) }, only: only
+        end
+
         before_action :authenticate_user!
         before_action -> { require_role!("coach") }
         before_action :require_coach_profile!

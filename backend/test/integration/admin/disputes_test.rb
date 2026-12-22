@@ -37,6 +37,7 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
       "Needs HiCoach&#39;s answer", "Tue 8 Dec 2026, 10:00 am", "Sun 20 Dec 2026, 10:00 am", "dst_1" ].each do |text|
       assert_includes response.body, text
     end
+    [ admin_student_path(sarah), admin_coach_path(coach_profiles(:daniel)) ].each { assert_select "tbody a[href=?]", _1 }
     assert_not_includes response.body, "No open disputes."
 
     dispute.update!(status: "CHALLENGED")

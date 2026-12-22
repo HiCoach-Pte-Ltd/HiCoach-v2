@@ -32,6 +32,21 @@ module ActiveSupport
       Payments.gateway = nil
     end
 
+    # with_payments, with PayNow offered for packages.
+    def with_paynow(&)
+      was = ENV["AIRWALLEX_PAYNOW"]
+      ENV["AIRWALLEX_PAYNOW"] = "1"
+      with_payments(&)
+    ensure
+      ENV["AIRWALLEX_PAYNOW"] = was
+    end
+
+    # The student pays the PayNow code in their bank's app: Airwallex has the money at once.
+    def pay_paynow(fake, intent_id)
+      fake.approve(intent_id)
+      fake.capture(intent_id, fake.intent(intent_id).amount_cents)
+    end
+
     # Turns place search on for the block, with Places::Fake standing in for Google.
     def with_places
       fake = Places::Fake.new

@@ -639,6 +639,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                     failed: state.error is ApiError
                                         ? refusalMessage(state.error!)
                                         : "Couldn't load the times.",
+                                    // A coach who isn't there: another one,
+                                    // as on hicoach.app.
+                                    wayOnLabel: 'Find a coach',
+                                    wayOn: Routes.studentFind,
                                     onRetry: () => ref.invalidate(
                                       bookingScreenProvider(_key),
                                     ),

@@ -8,6 +8,13 @@ module Payments
   # - :hold   a place they have, within 6 days of the class, that has no hold yet;
   # - :unpaid a class that went ahead and is still unpaid, which the approval pays.
   class ClassApproval < Approval
+    # The places in classes they have; one still being joined is approved on the way to joining (next_place).
+    def self.waiting(user, now:)
+      places = GroupClassPlace.confirmed.where(payer: user, id: CardPayment.where(status: "needs_action").select(:group_class_place_id))
+      places.includes(:learner, group_class: { coach_profile: :user }).map { new(_1, user, now: now) }
+            .select(&:reason).sort_by { _1.occasion.starts_at }
+    end
+
     def noun = "class"
     def occasion = @lesson.group_class
     def learner_name = @lesson.learner.name
