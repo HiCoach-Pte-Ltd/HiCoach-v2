@@ -732,10 +732,12 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "You took this request back on Sat 12 Dec. Nothing is charged."
       assert_not_includes response.body, %(action="#{page}/take_back")
 
+      # A second tap: the same answer, and no red box.
       post "#{page}/take_back"
-      assert_redirected_to page
+      assert_redirected_to "/home"
       follow_redirect!
-      assert_includes response.body, "That request isn&#39;t waiting for an answer any more."
+      assert_includes response.body, "You took your request back. Nothing is charged."
+      assert_select ".web-error", 0
 
       # A booked lesson has nothing to take back.
       get "/home/lessons/#{lessons(:chloe_today).id}"

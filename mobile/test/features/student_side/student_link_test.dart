@@ -581,7 +581,7 @@ void main() {
 
     testPhone('a weekly lesson is accepted as a whole', (t) async {
       const notice =
-          'Daniel has been told. Your lessons are every Tuesdays at '
+          'Daniel has been told. Your lessons are on Tuesdays at '
           '6:00 pm, from Tue 22 Dec.';
       final app = await _open(
         t,
