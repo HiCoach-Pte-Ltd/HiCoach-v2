@@ -109,5 +109,6 @@
     "max": 40
   },
   "money_line": "Free to cancel until 24 hours before.",
+  "card_line": null,
   "button": "Ask Daniel"
 }

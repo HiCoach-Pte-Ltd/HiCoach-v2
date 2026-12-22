@@ -92,6 +92,7 @@ class BookingScreen {
           ? null
           : PromoRow.fromJson(jsonMap(j, 'promo')),
       moneyLine = jsonString(j, 'money_line'),
+      cardLine = j['card_line'] as String?,
       button = jsonString(j, 'button');
 
   final String coachName;
@@ -228,6 +229,10 @@ class BookingScreen {
 
   /// The general one, before a start is picked.
   final String moneyLine;
+
+  /// "You add a card next. Nothing is taken when you add it."; null with a
+  /// card, or while payments are off.
+  final String? cardLine;
 
   /// "Ask Daniel".
   final String button;

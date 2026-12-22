@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/calendar/phone_calendar.dart';
+import '../../core/models/json_fields.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
@@ -26,6 +27,7 @@ import 'booking_custom.dart';
 import 'booking_details.dart';
 import 'booking_models.dart';
 import 'calendar_offer_card.dart';
+import 'card_models.dart' show AskingCard;
 import 'coach_video_screen.dart';
 import 'review_widgets.dart';
 import 'student_page.dart';
@@ -512,11 +514,17 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
         // The code stays in its row, opened to fix it or take it out.
         if (_promoRefusals.contains(code)) form.open = BookingRow.promo;
       });
-      // "Your card", to add a card or pay what is owed; back here, the
-      // person sends the booking again.
-      if (e is ApiError && _cardRefusals.contains(code)) {
-        context.push(Routes.studentCard);
-      }
+      if (e is! ApiError || !_cardRefusals.contains(code)) return;
+      // "Your card", to add a card or pay what is owed. A card saved there
+      // sends this same booking (Joshua, 22 Dec 2026: "Pick time first");
+      // back without one, or after paying, the person sends it again.
+      final saved = await context.push<bool>(
+        Routes.studentCard,
+        extra: e.details['asking'] == null
+            ? null
+            : AskingCard.fromJson(jsonMap(e.details, 'asking')),
+      );
+      if (saved == true && mounted) await _send(screen);
     }
   }
 
@@ -653,6 +661,13 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                   failed: _detailsFailed,
                                   onRetry: () => _readDetails(screen),
                                 ),
+                                if (screen.cardLine case final line?)
+                                  Text(
+                                    line,
+                                    style: HiCoachText.label.copyWith(
+                                      color: context.colors.grey,
+                                    ),
+                                  ),
                               ]
                             : [..._times(screen), ..._reviews(screen)],
                       ),

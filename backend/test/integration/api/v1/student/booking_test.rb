@@ -287,11 +287,18 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
   test "with no card, Lisa sees the times and the details; sending the request leads to hicoach.app's card page" do
     with_payments do
       screen = ask
-      assert_equal [ "open", nil, nil, nil ], screen.values_at("state", "state_line", "web_label", "web_url")
+      assert_equal [ "open", nil, nil, nil, "You add a card next. Nothing is taken when you add it." ],
+                   screen.values_at("state", "state_line", "web_label", "web_url", "card_line")
 
       send_it(times: [ SUNDAY ])
       assert_refused :conflict, "card_needed"
       assert_equal "https://hicoach.app/account/card?return_to=/daniel-reyes", response.parsed_body.dig("error", "web_url")
+      assert_equal({ "line" => "Add a card and your request goes to Daniel.", "times" => [ "Sun 13 Dec, 9:00 to 10:00 am" ],
+                     "money_line" => "S$80 is held on your card, not taken. Free to cancel until 24 hours before." },
+                   response.parsed_body.dig("error", "asking"))
+      give_card(lisa)
+      assert_nil ask["card_line"]
+      lisa.payment_cards.delete_all
       ask("/details", params: { times: [ SUNDAY ] })
       assert_response :ok
       assert_empty Lesson.where(payer: lisa, created_via: "student_booking")

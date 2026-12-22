@@ -39,11 +39,11 @@ module Api
 
         # POST /api/v1/student/coaches/:slug/booking: the website's form, as JSON.
         def create
-          result = book(learner_id: params[:learner_id], child_name: text_param(:child_name), child_birth_year: params[:child_birth_year],
+          @asked = book(learner_id: params[:learner_id], child_name: text_param(:child_name), child_birth_year: params[:child_birth_year],
                         location_name: text_param(:location_name), court_booker: text_param(:court_booker),
                         title: text_param(:title), note: text_param(:note),
-                        place_session: params[:place_session], location_detail: text_param(:location_detail), again: true).call
-          render json: ::Student::App::Booking.sent(result, @coach, current_user, now: Time.current)
+                        place_session: params[:place_session], location_detail: text_param(:location_detail), again: true)
+          render json: ::Student::App::Booking.sent(@asked.call, @coach, current_user, now: Time.current)
         end
 
         private
@@ -86,7 +86,8 @@ module Api
         # A card is needed first, or a lesson is unpaid: web_url is hicoach.app's card page; the app opens "Your card".
         def refused(error)
           web_url = (::Student::App::Booking.card_url(@coach) if %w[card_needed payment_owed].include?(error.code))
-          render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status
+          asking = ::Student::App::Booking.asking(page, @asked, weekly: book_repeat?) if error.code == "card_needed"
+          render json: { error: { code: error.code, message: error.message, web_url: web_url, asking: asking }.compact }, status: error.http_status
         end
       end
     end
