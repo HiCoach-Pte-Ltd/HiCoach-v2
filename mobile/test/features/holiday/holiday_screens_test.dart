@@ -312,7 +312,9 @@ void main() {
       'Review your holiday',
       'Thu 24 – Sun 27 Dec',
       '· 4 days',
+      'Thu 24 Dec',
       'Sarah Chen',
+      'Sat 26 Dec',
       'Chloe (Lisa Moh)',
       "Sarah isn't charged. Nothing is taken from the card.",
       "1 h of credit goes back to Lisa's package.",
@@ -398,7 +400,7 @@ void main() {
     body['lessons'] = [...lessons, week];
     await openReview(t, previewReply: (_) => jsonReply(200, body));
     expect(find.text('Skipped. Nothing is charged.'), findsOneWidget);
-    expect(find.text('Thu 31 Dec'), findsNothing); // the card shows its time
+    expect(find.text('Thu 31 Dec'), findsOneWidget);
     final cards = t
         .widgetList<HcLessonCard>(find.byType(HcLessonCard))
         .toList();
@@ -432,6 +434,40 @@ void main() {
       findsOneWidget,
     );
     expect(find.widgetWithText(FilledButton, 'Set holiday'), findsOneWidget);
+  });
+
+  testPhone('only classes in the dates: they are counted, each with its day', (
+    t,
+  ) async {
+    Map<String, dynamic> weekly(int day, {required bool soon}) => {
+      'id': 'k$day',
+      'title': 'Weekly rally',
+      'starts_at': '2026-12-${day}T09:00:00+08:00',
+      'ends_at': '2026-12-${day}T10:00:00+08:00',
+      'location_name': 'Bishan Park court 2',
+      'capacity': 2,
+      'joined': 1,
+      'joined_line': '1 of 2 joined',
+      'weekly': true,
+      'outcome': 'Cancelled. Its student is told, and nobody is charged.',
+      'within_24_hours': soon,
+    };
+    final body = example('coach_holiday_preview')
+      ..['lessons'] = []
+      ..['students'] = []
+      ..['classes'] = [weekly(24, soon: true), weekly(27, soon: false)];
+    await openDates(t, previewReply: (_) => jsonReply(200, body));
+    await pickDays(t, 'Thu 24 Dec', 'Sun 27 Dec');
+    expect(find.text('2 classes fall in these dates'), findsOneWidget);
+
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('No lessons'), findsNothing);
+    expect(find.text('Classes to cancel · 2'), findsOneWidget);
+    expect(find.text('Thu 24 Dec'), findsOneWidget);
+    expect(find.text('Sun 27 Dec'), findsOneWidget);
+    expect(find.text('Within 24 hours'), findsOneWidget);
+    expect(setButton('Set holiday and cancel 2 classes'), findsOneWidget);
   });
 
   testPhone('a group class in the dates is listed as cancelled', (t) async {
