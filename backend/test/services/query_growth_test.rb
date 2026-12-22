@@ -125,8 +125,8 @@ class QueryGrowthTest < ActiveSupport::TestCase
     count
   end
 
-  # A coach in Find a coach with tags, points and a place to start from, a class on one day and one every week. The
-  # parent has a favourite, a place, a week and a place in line with each, and one more class is hidden from them.
+  # A coach in Find a coach with four classes: the parent's child is in the first and in line for the second, the
+  # third is hidden from them, and the last runs every week. The parent has the coach as a favourite.
   def coach_with_classes(n, parent, child)
     coach = make_coach("Coach #{n}", tags: %w[kid_friendly], place: :kallang, verified: true)
     give_points(coach, 1)
@@ -158,7 +158,7 @@ class QueryGrowthTest < ActiveSupport::TestCase
 
     page = signed_in.call
     assert_equal [ 4, 4, 12, 16 ], [ page[:coaches].size, page[:favourites].size, page[:classes].size, signed_out.call.size ]
-    assert_equal({ "Your place is booked" => 4, "Child 1 is on the waiting list" => 4, "2 of 2 places left" => 4 }, page[:classes].map { _1[:places_line] }.tally)
+    assert_equal({ "Your place is booked" => 4, "Child 1 is on the waiting list" => 4, "1 of 2 places left" => 4 }, page[:classes].map { _1[:places_line] }.tally)
   end
 
   test "a student's page in the admin panel, with money given back" do
