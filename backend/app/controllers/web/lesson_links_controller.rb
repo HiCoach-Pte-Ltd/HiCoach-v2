@@ -42,6 +42,9 @@ module Web
       end
       redirect_to page_path
     rescue Requests::Refused => e
+      # Sent again by the one it is booked for (a double tap): the page says it is booked, as the first time.
+      return redirect_to(page_path) if e.code == "link_closed" && page_now.state == :confirmed
+
       flash[:confirm_error] = e.message
       keep_typed
       # The bank wants to approve the hold with the student: that page, then back here to confirm.
@@ -64,7 +67,7 @@ module Web
       LessonLinks::Decline.new(@link, current_user, now: Time.current).call
       redirect_to page_path
     rescue Requests::Refused => e
-      flash[:confirm_error] = e.message
+      flash[:confirm_error] = e.message unless e.code == "link_closed" && page_now.declined_by_viewer?
       redirect_to page_path
     end
 
@@ -75,6 +78,7 @@ module Web
       not_found unless @link
     end
 
+    def page_now = LessonLinks::Page.new(@link.reload, current_user, now: Time.current)
     def page_path = "/l/#{@link.display_code}"
 
     # What was typed in the confirm form, for the page shown next.

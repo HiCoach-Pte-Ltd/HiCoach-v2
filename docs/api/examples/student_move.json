@@ -13,6 +13,21 @@
     "Until Daniel accepts, the lesson stays at Sat 19 Dec, 11:00 am. Moving a lesson is free."
   ],
   "one_time": false,
+  "suggested": {
+    "label": "Suggested",
+    "slots": [
+      {
+        "label": "Sun 13 Dec, 9:00 am",
+        "value": "2026-12-13T09:00:00+08:00",
+        "note": null
+      },
+      {
+        "label": "Wed 16 Dec, 8:00 am",
+        "value": "2026-12-16T08:00:00+08:00",
+        "note": null
+      }
+    ]
+  },
   "days": [
     {
       "label": "Sun 13 Dec",

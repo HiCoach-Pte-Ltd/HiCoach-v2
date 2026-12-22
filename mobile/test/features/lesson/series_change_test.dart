@@ -25,7 +25,7 @@ ResponseBody allLaterOptions(RequestOptions _) {
   for (final day in body['days'] as List) {
     for (final s in (day as Map)['slots'] as List) {
       if ((s as Map)['state'] == 'free') {
-        s['scope_line'] = 'From Sat 12 Dec, every Sun at 9:00 am.';
+        s['scope_line'] = 'From Sun 13 Dec, every Sun at 9:00 am.';
       }
     }
   }
@@ -361,7 +361,7 @@ void main() {
   });
 
   testPhone(
-    '"This and all future lessons" shows "From Sat 12 Dec, every Sun at '
+    '"This and all future lessons" shows "From Sun 13 Dec, every Sun at '
     '9:00 am."',
     (t) async {
       final app = await openSeriesPicker(
@@ -379,7 +379,7 @@ void main() {
       await t.pumpAndSettle();
       expect(
         find.textContaining(
-          'From Sat 12 Dec, every Sun at 9:00 am.',
+          'From Sun 13 Dec, every Sun at 9:00 am.',
           findRichText: true,
         ),
         findsOneWidget,

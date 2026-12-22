@@ -2339,6 +2339,7 @@ Details of cancelling (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
 - A booked lesson that hasn't started shows "Cancel lesson" on its page. For a lesson of a weekly series the student first picks "Just this lesson" or "This and all future lessons"; the second ends the series.
 - Before anything is cancelled, a page says what it costs, in the wording of the plan review: "Cancel Sat 19 Dec, 10:00 am? Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit." For "this and all future lessons" each lesson is listed with its own line, because one already inside the cancellation window is still charged (see "Series cancellations and holidays").
+  - The page and the app send back what they said it costs. When that has changed since, because the free time ran out while the page was open, nothing is cancelled: the page opens again with the new cost, the note kept, and "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again." (Recommended: Claude's choice, 22 Dec 2026.)
 - The coach is told, with the note. A student who ends a series is told too, as "Recurring lessons" says.
 - A cancelled lesson's page says who cancelled it and whether it was charged.
   - Also when no person cancelled that one lesson (Recommended: Claude's choice, 23 Dec 2026): "This lesson was cancelled for Daniel's holiday, Fri 18 – Sun 20 Dec. Nothing is charged.", "Daniel skipped this week. Nothing is charged.", "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.", "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times. Nothing is charged.", "Someone else was confirmed for this time first. Nothing is charged." and, for a lesson link, "Nobody accepted this lesson before it ended. Nothing is charged."
@@ -2348,12 +2349,13 @@ Details of answering the coach's request (Confirmed by Joshua, 11 Dec 2026; were
 
 - A lesson the coach has asked to move shows the request at the top of its page: "Daniel asks to move this lesson", the new time, until when the student can answer and that the lesson stays as booked otherwise, and "Moving a lesson is free." with Accept and Decline.
 - When the coach offered several times, each has its own button ("Accept Sun 13 Dec, 9:00 am"); one that has been taken since shows "No longer free".
-- A change to the weekly lesson reads "Daniel asks to change the weekly lesson", with the coach app's own sentence for it ("From Sat 12 Dec, every Sun at 9:00 am.") and one line for each week the coach isn't free at the new time: no lesson that week, or the other time the coach picked for it.
+- A change to the weekly lesson reads "Daniel asks to change the weekly lesson", with the coach app's own sentence for it ("From Sun 13 Dec, every Sun at 9:00 am.", from the first lesson at the new time) and one line for each week the coach isn't free at the new time: no lesson that week, or the other time the coach picked for it.
 
 Details of asking to move one lesson (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
 - A booked lesson that hasn't started shows "Move lesson" beside "Cancel lesson", unless a request is already waiting on it. For a coach who set "no reschedules" the page says instead: "Daniel doesn't take requests to move a lesson. Message Daniel, or cancel the lesson."
 - The move page lists the coach's free times, as long as the lesson, day by day for the next 5 weeks (the same days the coach's own picker shows), leaving out times sooner than the coach's minimum notice. The student ticks one or more, up to the coach's limit, can add a note for the coach of up to 300 characters, and presses "Ask Daniel".
+  - The times near the lesson come first, under "Suggested", as for a skipped week. On hicoach.app the days around the lesson show at once, with the ones before them behind "Show 3 earlier days", and once a time is picked "Ask Daniel" stays at the foot of the screen. With none picked it says "Pick a time first."; after a refusal the note and the times still free stay. (Recommended: Claude's choice, 22 Dec 2026.)
 - The coach finds the request on the Requests tab, as before. While it waits, the lesson's page shows the times offered and "Take back request".
 - A request that was taken back is not shown to the coach anywhere, and the coach gets no message about it.
 
