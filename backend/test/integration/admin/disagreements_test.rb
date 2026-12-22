@@ -43,6 +43,15 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_includes page, "We finished at 12."
   end
 
+  test "a lesson moved from the old app says it was paid there, not that nothing was charged" do
+    sign_in_staff
+    disagreement
+    lesson.update!(paid_in_old_app: true)
+    text = page
+    assert_includes text, "paid in the old app"
+    assert_not_includes text, "nothing charged to a card"
+  end
+
   test "someone who approves payouts decides, and it moves to the decided ones" do
     sign_in_approver
     disagreement

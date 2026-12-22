@@ -27,10 +27,16 @@ module Admin
 
     # Lines in the order staff read them; empty when no money is recorded for the lesson.
     def lines
-      [ *owed, *waiting, *held, *charged, *credit, *refunds, *credit_back, *earnings ]
+      [ *old_app, *owed, *waiting, *held, *charged, *credit, *refunds, *credit_back, *earnings ]
     end
 
     private
+
+    # A lesson moved from the old app has no payment records here: whether the old app was paid for it.
+    def old_app
+      paid = Copy.old_app_paid(@lesson)
+      Line.new("Payment", paid) if paid
+    end
 
     def owed
       charge = @lesson.unpaid_charge
