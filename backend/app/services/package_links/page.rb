@@ -164,11 +164,11 @@ module PackageLinks
     def paying_with = "Paying with #{card.label}"
 
     # Under "Renew automatically" (Packages::Renew). A promo code comes off this purchase only, so the hint
-    # says what a renewal costs before the student pays.
-    def auto_renew_hint
+    # says what a renewal costs before the student pays. turn_off: where the button is, which the app has on a screen of its own.
+    def auto_renew_hint(turn_off: "on your home page")
       [ "When your last hour is booked, we buy this package again at #{coach_first_name}'s price then.",
         ("#{quote.code.code} comes off this purchase only, so a renewal costs the full price, #{Copy.money(quote.price_cents)} today." if quote.code),
-        "We tell you when you have 1 hour left. You can turn this off on your home page." ].compact.join(" ")
+        "We tell you when you have 1 hour left. You can turn this off #{turn_off}." ].compact.join(" ")
     end
 
     # The "Promo code" row, only while this coach has a code running that works on packages (HiCoach's own

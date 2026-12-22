@@ -33,7 +33,7 @@ const _cardUrl = 'https://hicoach.app/account/card?return_to=/p/K7QM4-XP2RD';
 const _hint =
     "When your last hour is booked, we buy this package again at Daniel's "
     'price then. We tell you when you have 1 hour left. You can turn this off '
-    'on your home page.';
+    'in Your packages.';
 
 Map<String, dynamic> _example(String name) =>
     readExample('student_$name')! as Map<String, dynamic>;
@@ -540,7 +540,7 @@ void main() {
         "When your last hour is booked, we buy this package again at Daniel's "
         'price then. SUMMER comes off this purchase only, so a renewal costs '
         r'the full price, S$955 today. We tell you when you have 1 hour left. '
-        'You can turn this off on your home page.';
+        'You can turn this off in Your packages.';
     const lessonsOnly = 'SUMMER10 is for lessons, not packages.';
     const used = 'SUMMER has been used as many times as it allows.';
     final rowKey = find.byKey(const ValueKey('package-promo-row'));
