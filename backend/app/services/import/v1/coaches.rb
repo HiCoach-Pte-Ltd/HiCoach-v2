@@ -18,12 +18,16 @@ module Import
     # the same blocks on all seven days. Every v1 row of hours is recorded against the coach's profile, as
     # one v1 row can become seven v2 rows.
     #
+    # A coach v1 hid from its search comes in with "Show me in Find a coach" off, and stays out until they
+    # turn it on. Where v1 has no such yes-or-no column every coach comes in with it on, as v2 starts them, and
+    # the report counts them (hidden_from_search_v1_columns_not_as_expected); it doesn't stop the import.
+    #
     # Blocked dates become one-day holidays, neighbouring days joined. v1 reads a blocked date in the zone
     # written beside it and shows it on the day that midnight falls in the viewer's zone
     # (Schedule#blocked_calendar_dates_in_time_zone); the same is done here for Singapore.
     class Coaches
       COACHES = <<~SQL.freeze
-        SELECT id, user_id, bio, verified, deleted_at, created_at, updated_at,
+        SELECT id, user_id, bio, verified, %<hidden>s AS hidden, deleted_at, created_at, updated_at,
                round(hourly_rate * 100)::integer AS rate_cents, hourly_rate IS NOT NULL AND hourly_rate <> round(hourly_rate) AS rate_has_cents
         FROM coaches ORDER BY created_at, id
       SQL
@@ -41,11 +45,17 @@ module Import
       WEEKDAYS = %w[monday tuesday wednesday thursday friday saturday sunday].freeze
       DAY = WeeklyAvailability::MINUTES_IN_DAY
 
+      # hidden: what a test puts in place of the real name of v1's column.
+      def initialize(hidden: "hidden_from_search")
+        @hidden = hidden
+      end
+
       def call(report)
         @now = Time.current
         @report = report
         @records = []
-        coaches = Source.rows(COACHES)
+        @hidden_known = Source.columns("coaches")[@hidden] == "boolean"
+        coaches = Source.rows(format(COACHES, hidden: @hidden_known ? @hidden : "false"))
         profiles = coach_profiles(coaches)
         schedules = schedules(profiles)
         hours(schedules)
@@ -79,7 +89,7 @@ module Import
           slug = CoachProfile.free_slug(names[user_id], taken:).tap { taken << _1 }
           # v1 keeps no day for "verified": the last day the coach row changed is the nearest it has.
           { id: SecureRandom.uuid, user_id:, slug:, bio: coach["bio"].presence,
-            verified_at: (coach["updated_at"] if truthy?(coach["verified"])),
+            verified_at: (coach["updated_at"] if truthy?(coach["verified"])), in_find_a_coach: !truthy?(coach["hidden"]),
             created_at: coach["created_at"], updated_at: coach["updated_at"] }
         end
         CoachProfile.insert_all!(rows) if rows.any?
@@ -92,6 +102,8 @@ module Import
         @report.add("coaches", in_v1: coaches.size, written: written.size, skipped: skipped.values.tally,
                                notes: { "no_rate" => kept.count { rate(_1).nil? },
                                         "rate_had_cents" => kept.count { truthy?(_1["rate_has_cents"]) },
+                                        "stays_out_of_find_a_coach" => rows.count { !_1[:in_find_a_coach] },
+                                        "hidden_from_search_v1_columns_not_as_expected" => @hidden_known ? 0 : rows.size,
                                         "verified_dated_from_last_change" => rows.count { _1[:verified_at] } }.reject { |_, n| n.zero? })
         written
       end

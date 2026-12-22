@@ -24,10 +24,10 @@
         <% earning = Copy.money(charge.fee.coach_receives_cents(charge.amount_cents)) unless charge.for_package? %>
         <tr>
           <td><%= render "what", charge: charge %></td>
-          <td><%= charge.payer.name %><br><%= charge.payer.email %></td>
+          <td><%= person_link charge.payer %><br><%= charge.payer.email %></td>
           <td><%= charge.learner&.name %></td>
           <td>
-            <%= coach %>
+            <%= person_link charge.coach_profile.user %>
             <% if charge.covered? %><br>Paid by HiCoach (<%= earning %>): <%= charge.covered_by&.name %>, <%= sg_time(charge.covered_at) %><% end %>
           </td>
           <td><%= owed %></td>
@@ -65,8 +65,8 @@
       <% @paid.each do |charge| %>
         <tr>
           <td><%= render "what", charge: charge %></td>
-          <td><%= charge.payer.name %></td>
-          <td><%= charge.coach_profile.user.name %></td>
+          <td><%= person_link charge.payer %></td>
+          <td><%= person_link charge.coach_profile.user %></td>
           <td><%= Copy.money(charge.amount_cents) %></td>
           <td><%= sg_time(charge.paid_at) %></td>
           <td>

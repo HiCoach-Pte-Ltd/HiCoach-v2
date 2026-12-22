@@ -39,6 +39,22 @@ class Import::V1::CoachesTest < ActiveSupport::TestCase
     assert_nil profile(:maya).verified_at
   end
 
+  test "a coach v1 hid from its search stays out of Find a coach, and the others are in it" do
+    report = import
+
+    assert_not profile(:ben).in_find_a_coach
+    assert profile(:daniel).in_find_a_coach
+    assert_equal 1, report.tables["coaches"].notes["stays_out_of_find_a_coach"]
+  end
+
+  test "with no such column in v1 the coaches are imported in Find a coach, and counted" do
+    report = import(steps: [ Import::V1::People.new, Import::V1::Coaches.new(hidden: "not_in_search") ])
+
+    assert profile(:ben).in_find_a_coach
+    assert_equal 5, report.tables["coaches"].notes["hidden_from_search_v1_columns_not_as_expected"]
+    assert_nil report.tables["coaches"].notes["stays_out_of_find_a_coach"]
+  end
+
   test "a rate in cents stays exact, and no rate or a zero rate leaves Tennis without one" do
     import
 
@@ -165,7 +181,7 @@ class Import::V1::CoachesTest < ActiveSupport::TestCase
                  report.tables.keys
     assert_equal 9, report.tables["coaches"].in_v1
     assert_equal 5, report.tables["coaches"].written
-    assert_equal({ "no_rate" => 2, "rate_had_cents" => 1, "verified_dated_from_last_change" => 1 }, report.tables["coaches"].notes)
+    assert_equal({ "no_rate" => 2, "rate_had_cents" => 1, "stays_out_of_find_a_coach" => 1, "verified_dated_from_last_change" => 1 }, report.tables["coaches"].notes)
     assert_not_includes report.to_s, "Bishan"
   end
 end

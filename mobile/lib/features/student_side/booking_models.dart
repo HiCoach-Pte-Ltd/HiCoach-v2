@@ -22,6 +22,9 @@ class BookingScreen {
           ? jsonStrings(jsonMap(j, 'coach'), 'tags')
           : const [],
       coachHeart = _heart(jsonMap(j, 'coach')),
+      messageLabel = jsonMap(j, 'coach').containsKey('message_label')
+          ? jsonString(jsonMap(j, 'coach'), 'message_label')
+          : null,
       reviews = BookingReviews.of(j),
       priceLines = jsonStrings(j, 'price_lines'),
       state = jsonString(j, 'state'),
@@ -123,6 +126,10 @@ class BookingScreen {
           label: jsonString(coach, 'heart_label'),
         )
       : null;
+
+  /// "Message Daniel", which opens the chat with the coach; null from a
+  /// server older than 23 Dec 2026.
+  final String? messageLabel;
 
   /// The coach's rating and newest reviews; null from a server older than
   /// slice 11's piece 6a.
