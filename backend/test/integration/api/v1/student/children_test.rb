@@ -51,7 +51,7 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "name" => "Name", "birth_year" => "Birth year", "year_prompt" => "Choose a year", "save" => "Save",
                    "add_title" => "Add a child", "new_name" => "Child's name", "add" => "Add child" }, body["words"])
     assert_equal({ "id" => chloe.id, "name" => "Chloe", "birth_year" => 2017, "age_line" => "9 this year", "years" => (2009..2026).to_a.reverse,
-                   "removable" => false, "remove_label" => nil,
+                   "removable" => false, "remove_label" => nil, "remove_line" => nil,
                    "kept_line" => "Chloe has had a lesson or class booked, so Chloe stays on your list.", "parents_line" => nil, "parents" => [],
                    "add_parent" => { "label" => "Add another parent",
                                      "hint" => "Makes a link to send to the other parent. They sign in, and can then book for Chloe and see and " \
@@ -168,9 +168,10 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     tom_joins
     get CHILDREN, headers: tom_headers
     chloe_row = screen_child("Chloe")
-    assert_equal [ "Parents: you and Lisa Moh.", [ { "id" => lisa.id, "name" => "Lisa Moh", "removable" => false, "remove_label" => nil } ] ],
+    assert_equal [ "Parents: you and Lisa Moh.", [ { "id" => lisa.id, "name" => "Lisa Moh", "removable" => false, "remove_label" => nil, "remove_line" => nil } ] ],
                  chloe_row.values_at("parents_line", "parents")
-    assert_equal [ true, "Remove Chloe" ], chloe_row.values_at("removable", "remove_label")
+    assert_equal [ true, "Remove Chloe", "Chloe comes off your list and stays on Lisa Moh's." ],
+                 chloe_row.values_at("removable", "remove_label", "remove_line")
 
     delete "#{CHILDREN}/#{chloe.id}/parents/#{lisa.id}", headers: tom_headers
     assert_response :conflict
@@ -187,7 +188,9 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
   test "Lisa removes Tom, who joined through her link; then Chloe is not found for him" do
     tom_joins
     get CHILDREN, headers: auth(:lisa)
-    assert_equal [ { "id" => tom.id, "name" => "Tom Lee", "removable" => true, "remove_label" => "Remove Tom Lee as a parent" } ],
+    assert_equal [ { "id" => tom.id, "name" => "Tom Lee", "removable" => true, "remove_label" => "Remove Tom Lee as a parent",
+                     "remove_line" => "Tom Lee can no longer book for Chloe or see Chloe's lessons. Lessons Tom booked stay on " \
+                                      "Tom's card. Tom is told." } ],
                  screen_child("Chloe")["parents"]
 
     delete "#{CHILDREN}/#{chloe.id}/parents/#{tom.id}", headers: auth(:lisa)

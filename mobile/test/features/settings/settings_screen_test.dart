@@ -127,6 +127,23 @@ void main() {
     expect(selectedLabel(night.cancellation), '8 pm the night before');
   });
 
+  testPhone('once a start is picked, the row gives only the charges', (
+    t,
+  ) async {
+    await openSettings(
+      t,
+      settingsApp(
+        replies: {
+          ('GET', '/api/v1/coach/settings'): (_) => jsonReply(
+            200,
+            settingsWith(settings: {'trips_start_place_id': 'place-1'}),
+          ),
+        },
+      ),
+    );
+    expect(find.text('5 km: +S\$30, 10 km: +S\$40'), findsOneWidget);
+  });
+
   testPhone('the photo on Home opens Your profile and settings', (t) async {
     final app = settingsApp();
     await openSettings(t, app);
@@ -142,7 +159,13 @@ void main() {
     }
     expect(find.text('24 hours before'), findsOneWidget);
     expect(find.text('No limit'), findsOneWidget);
-    expect(find.text('5 km: +S\$30, 10 km: +S\$40'), findsOneWidget);
+    expect(
+      find.text(
+        '5 km: +S\$30, 10 km: +S\$40. '
+        'Not charged until you pick where your trips start',
+      ),
+      findsOneWidget,
+    );
     final ticked = [
       for (final tile in t.widgetList<CheckboxListTile>(
         find.byType(CheckboxListTile),
