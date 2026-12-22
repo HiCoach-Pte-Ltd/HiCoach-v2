@@ -1390,9 +1390,11 @@ class _MoneyBand extends StatelessWidget {
                         const SizedBox(height: HiCoachShape.space16),
                         _MonthBar(
                           title: '${summary.monthName} to date',
-                          sub:
-                              '${SgFormat.money(earned)} of your best month, '
-                              '${SgFormat.money(best)}',
+                          sub: earned > best
+                              ? 'Your best month so far. The best before it '
+                                    'was ${SgFormat.money(best)}'
+                              : '${SgFormat.money(earned)} of your best month, '
+                                    '${SgFormat.money(best)}',
                           progress: earned / best,
                         ),
                       ],
