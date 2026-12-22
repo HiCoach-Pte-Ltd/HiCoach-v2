@@ -1623,7 +1623,7 @@ Leaving and cancelling a class (8 Dec 2026):
   - A class nobody is in at a check is cancelled too, even when it needs only 1 student (Recommended).
   - A class made after a check has passed isn't given that check (Recommended).
   - The class's screen and its link page say when a second check comes ("It is checked again 2 hours before it starts.").
-- A cancelled class's page says why: the coach cancelled it (with the why, as "Daniel's reason: Sick", when the coach picked one, or "for the weather"), the coach is away then, or fewer students than it needed were in it at one of the checks. For a weekly class the page moves on to the next week's class.
+- A cancelled class's page says why: the coach cancelled it (with the why, as "Daniel's reason: Sick", when the coach picked one, or "for the weather"), the coach is away then, or fewer students than it needed were in it at one of the checks. For a weekly class the page moves on to the next week's class. The page of a cancelled week, which the notice opens, and the notice itself say when the class is back: "The class is back on Wed 6 Jan, 9:00 am." (Recommended: Claude's choice, 22 Dec 2026).
 
 Classes in Schedule and Home (Decided, Joshua, 8 Dec 2026):
 
