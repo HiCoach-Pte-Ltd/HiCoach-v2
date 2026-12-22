@@ -57,12 +57,18 @@ class HcTabBar extends StatelessWidget {
               messagesIndex => unreadMessages,
               _ => 0,
             },
-            badgeNoun: i == scheduleIndex ? 'requests waiting' : 'unread',
+            badgeNoun: i == scheduleIndex
+                ? waitingNoun(requestsWaiting)
+                : 'unread',
             onTap: () => onSelected(i),
           ),
       ],
     );
   }
+
+  /// What a screen reader says after the number on Schedule.
+  static String waitingNoun(int count) =>
+      count == 1 ? 'request waiting' : 'requests waiting';
 }
 
 /// The student side's main navigation: Home, Lessons, Messages and Account,

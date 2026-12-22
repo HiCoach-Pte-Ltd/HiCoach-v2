@@ -562,6 +562,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   bought 10 hours and read "You now have 7 h of tennis credit". It now goes on: "Another 3 h is kept for your coming
   lessons." When the booked lessons took all of it, the page said "All of its credit has been used", which was wrong.
 
+- **S27. A weekly class that turns requests away** (22 Dec 2026). Making a weekly class declines the students who asked
+  for its first weeks. The form now names them first. The coach can still go ahead without a second question. The other
+  choice is a question to confirm, as when accepting one of two students who asked for the same time.
+
 ## Design findings waiting for your pick
 
 - The student pages' other 17 findings.

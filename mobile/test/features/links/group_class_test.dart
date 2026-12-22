@@ -671,7 +671,11 @@ void main() {
       await t.tap(find.text('OK'));
       await t.pumpAndSettle();
       await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      // The class declines the requests for its time.
+      final requestsRead = await holdRequests(t, app);
+      final before = requestsRead();
       await tapText(t, 'Create class link');
+      expect(requestsRead(), before + 1);
       final body = sentBody(app, 'POST', classesPath);
       expect(body['repeats'], isTrue);
       expect(body['ends_on'], '2027-03-07');
