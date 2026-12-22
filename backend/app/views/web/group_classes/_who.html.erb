@@ -1,12 +1,20 @@
 <%# Who is joining, or going on the waiting list: the login itself as the app's switch (a tick box underneath,
-    so it works without JavaScript), and children by name in a part that opens, open already when the login
-    isn't ticked (they are in the class, so this adds someone else) or joining was refused. %>
+    so it works without JavaScript), or "Has a place" with nothing to switch once it is in the class, and children
+    by name in a part that opens, open already when the login isn't ticked (this adds someone else) or joining
+    was refused. %>
 <fieldset class="web-who">
   <legend class="web-label"><%= label %></legend>
-  <label class="web-toggle">
-    <span>Me, <%= current_user.name %></span>
-    <input type="checkbox" name="myself" value="1" <%= "checked" if myself %>>
-  </label>
+  <% if placed %>
+    <div class="web-toggle">
+      <span>Me, <%= current_user.name %></span>
+      <span class="web-hint">Has a place</span>
+    </div>
+  <% else %>
+    <label class="web-toggle">
+      <span>Me, <%= current_user.name %></span>
+      <input type="checkbox" name="myself" value="1" <%= "checked" if myself %>>
+    </label>
+  <% end %>
   <details class="web-who-children" <%= "open" if !myself || flash[:join_error] %>>
     <summary><span><%= GroupClasses::Page::CHILD_BUTTON %></span><%= icon(:expand) %></summary>
     <div class="web-who-fields">

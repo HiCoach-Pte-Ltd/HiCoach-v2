@@ -604,6 +604,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   picked 30 minutes to 2 hours since 12 Dec. It now says "Students book lessons inside these times." Once hours are
   saved, the "Weekly hours" row names the days ("Mon, Wed, Sat", or "Every day"), as Sport and Rate show theirs. The
   Students tab and a student's page have the same 20 px side margin as the other tabs. They had 16.
+- **S40. A group class's page, for someone who has already joined.** hicoach.app offered "Me, Priya" as a switch again,
+  as if she could join twice. It now says "Has a place", as the app does. On both, once free cancelling had ended, she
+  read "if you join and then cancel, you pay for your place". She now reads "It's less than 24 hours before the class,
+  so a place cancelled now is still paid for." Who pays, and how much, has not changed.
 
 ## Design findings waiting for your pick
 

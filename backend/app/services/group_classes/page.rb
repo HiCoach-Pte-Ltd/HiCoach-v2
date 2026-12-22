@@ -130,8 +130,8 @@ module GroupClasses
     end
 
     # Under the prices while the class can be joined or left: until when cancelling is free, or that
-    # it no longer is. Nil while payments are off, and once it is late in a full class: a place from
-    # the waiting list is free to cancel for an hour even then (wait_lines).
+    # it no longer is. Nil while payments are off, and once it is late in a full class for someone not in it:
+    # a place from the waiting list is free to cancel for an hour even then (wait_lines).
     def cancel_line
       return unless Payments.on? && self.class.open?(@group_class, @now)
       if @series
@@ -140,7 +140,10 @@ module GroupClasses
 
       closes_at = @group_class.cancellation_window_closes_at
       return "Free to cancel until #{Copy.day_time(closes_at)}. After that you pay for your place." if @now <= closes_at
-      return unless can_join? || state == :joined
+      # Someone in the class: whoever booked the place pays, and a place from the waiting list can still be free
+      # to cancel (given_lines says so).
+      return "#{LateCancel.why(@group_class)}, so a place cancelled now is still paid for." if state == :joined && given_lines.empty?
+      return unless can_join?
 
       "#{LateCancel.why(@group_class)}, so if you join and then cancel, you pay for your place."
     end
@@ -395,6 +398,10 @@ module GroupClasses
 
     # Ticked to start with, unless the account's own learner is already in.
     def myself_ticked? = (my_places + my_members).none? { _1.learner.user_id == @user&.id }
+
+    # The account's own learner has a place already, by the rule of the service its form is sent to (Join or
+    # JoinWaitingList), so the form doesn't offer it again.
+    def myself_in?(service) = service.in_ids(@group_class).include?(Learner.find_by(user: @user)&.id)
 
     # The same on the waiting list form: not when they are in the class or in line already.
     def myself_waits? = ((@series ? my_members : my_places) + my_waits).none? { own?(_1) }

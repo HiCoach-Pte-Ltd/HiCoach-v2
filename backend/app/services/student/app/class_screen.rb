@@ -136,8 +136,7 @@ module Student
       # send them again.
       def who(label, myself, service)
         placed = service.in_ids(@class)
-        own = Learner.find_by(user: @user)
-        { label: label, myself: { label: "Me, #{@user.name}", ticked: myself, in: placed.include?(own&.id) },
+        { label: label, myself: { label: "Me, #{@user.name}", ticked: myself, in: @page.myself_in?(service) },
           children: Children.of(@user).map { { name: _1.name, in: placed.include?(_1.id) } },
           new_child: { button: GroupClasses::Page::CHILD_BUTTON, name_label: "A child's name", birth_year_label: "That child's birth year",
                        birth_year_hint: "Needed for a child you haven't added before.", years: @page.birth_years,

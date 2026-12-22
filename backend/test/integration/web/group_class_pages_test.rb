@@ -108,6 +108,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Lisa Moh and Chloe are in Beginners&#39; clinic on Wed 16 Dec, 8:00 am."
     assert_includes response.body, "2 of 4 taken"
     assert_includes response.body, "Add to the class"
+    # She has a place, so only someone else can be added.
+    assert_select "form.web-box .web-toggle", text: /Me, Lisa Moh\s+Has a place/
+    assert_select "input[name=myself]", false
 
     places = @class.places.confirmed.includes(:learner)
     assert_equal [ users(:lisa).id ], places.map(&:payer_id).uniq
