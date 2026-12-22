@@ -117,7 +117,7 @@ The full questions are in `docs/roadmap.md` under "Questions for Joshua", number
 - **M45. Credit that reaches a student after the coach closed** (a package paid for as the coach closed,
   credit given back after a disagreement, or a package dispute won after closing). Built: the student keeps
   the credit they paid for, the coach's wallet is not paid out while package credit is unused, and staff see
-  the coach at the top of the admin panel's Payouts page, under "Closed accounts that need you", with what
+  the coach at the top of the admin panel's Payouts page, under "Closed and removed accounts that need you", with what
   would go back. Staff pay the student back by removing the coach from the coach's page. The other choice is
   to pay it back without staff.
 - **M46. That credit, if nobody removes the coach.** Built: nothing new. The credit reaches its last day a
@@ -162,7 +162,7 @@ are in `docs/requirements.md`, "A student or parent who leaves".
   meanwhile, and the Payouts page lists the person until it is done. Payment records stay.
 - **M67. Credit that reaches a closed student later** (for example a package whose payment the bank took as
   they closed). Built: nothing pays it back by itself. HiCoach is told every hour and the Payouts page lists
-  the person under "Closed accounts that need you", for staff to settle by hand. If nobody does, it runs to
+  the person under "Closed and removed accounts that need you", for staff to settle by hand. If nobody does, it runs to
   its last day like any other credit. The other choice is to refund it to the card.
 - **M68. A login that is both a coach and a student or parent.** Built: one close of the login, from either
   app's screen, and both sides must be clear. The other choice is two closings, one for each side.
@@ -235,6 +235,25 @@ under "Changing the fee, what the five answers left open".
 - **M83. The 14 days and one change at a time.** Built: the 14 days are counted in Singapore time and the fee
   starts at midnight at the start of the day chosen. One change can be coming at a time. Four numbers that
   are the fee already are refused.
+
+### A coach HiCoach removes
+
+What is left in the wallet after the students are paid back (small choice 18 of 21 Dec 2026).
+
+- **M84. When it is paid.** Built: HiCoach asks for the payout 14 days after the removal, and it is paid on the
+  next Sunday with the others, once staff approve it. Removed on Sat 12 Dec, asked for on Sat 26 Dec, paid on
+  Sun 27 Dec.
+- **M85. A payout the coach asked for before the removal.** Built: it waits the 14 days too, unless Airwallex
+  already has it. The other choice is to send it on its Sunday as usual.
+- **M86. What holds it.** Built: a payment disputed with the student's bank that isn't over, or a disagreement
+  you haven't decided. One of either holds the whole wallet, not only that lesson's money. A bank dispute can
+  take months.
+- **M87. A coach who closed their own account** is paid on the next Sunday, as you decided, also when staff
+  remove them later to pay a student back.
+- **M88. Credit that isn't paid back.** Built: hours a coach or HiCoach gave for free are not paid back, and the
+  student isn't told by the app. Staff see each one on the coach's page. One thing needs your answer: hours
+  bought in the old app have no payment on record in v2, so they aren't paid back either, though the student
+  paid for them (`docs/roadmap.md`, "Questions for Joshua").
 
 ### A coach's promo code on a package
 
@@ -421,7 +440,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   Home page says "Your HiCoach account is closed." above the sign-in box, in the quiet notice style (the coach
   app's sign-in screen says it in red). A coach's chat with a closed student has no "Block" and no WhatsApp
   link. A closed student's review reads "A former student". The admin panel's student page shows "Closed",
-  and the Payouts page's "Closed accounts that need you" also lists closed students who hold credit or whose
+  and the Payouts page's "Closed and removed accounts that need you" also lists closed students who hold credit or whose
   card isn't removed yet.
 - **S10. Accounts nobody has signed in to for 3 years** (5 choices; "Accounts nobody signs in to"). The rule is
   your retention policy's: an email, then closed 30 days later. Chosen: anything outstanding leaves the account

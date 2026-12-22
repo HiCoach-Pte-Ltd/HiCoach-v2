@@ -611,6 +611,11 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   2. The log says who, when, how and where, and nothing else. An internet address and failed tries would help
      staff look into a stolen account, but they are more personal data. Reply "add addresses", "add failed tries",
      "both" or "no". Recommended: no for now.
+- Removing a coach whose students bought hours in the old app. The import has no card payment for those hours, so
+  the money can't go back to a card by itself, and today nothing goes back: staff see "from a package with no
+  payment on record" on the coach's page and settle it by hand. Should HiCoach pay the student what the hours were
+  worth, for example by PayNow, and should it come off the coach's wallet? Reply "pay by hand", with who bears it, or
+  "no". Recommended: pay by hand, from the coach's wallet first, as for hours bought in v2.
 - "Verified" on coaches who move from the old app. The old app marks some coaches "verified", and the import
   gives them the badge. Your rule of 21 Dec says "Verified" needs an ID and a coaching certificate checked. Did
   HiCoach check both for them? Reply "keep" if so, "ID only" if only the ID was checked, or "take away" to have
@@ -636,7 +641,8 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
      closing. Reply "yes" to keep it, or "allow" and staff settle it after. Recommended: yes.
   5. Credit that didn't come from a package payment (given back for weather, by the coach or by HiCoach) stops
      a coach closing, and removing the coach doesn't pay it back either, so that coach can only leave once staff
-     have settled it by hand. What should happen to that credit?
+     have settled it by hand. Settled for removing a coach (small choice 18, 21 Dec 2026): it isn't paid back.
+     Still open: should it stop a coach closing?
   6. A card payment a student has disputed with their bank, and a late charge a student hasn't paid, do not
      stop a coach closing. Should either?
   7. Privacy: closing deletes the photo, the showcase video, the password, the sign-in tokens and the calendar
