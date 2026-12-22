@@ -295,6 +295,18 @@ module Lessons
       assert_equal [ [ 60, "returned" ] ], lesson.credit_uses.pluck(:minutes, :status)
     end
 
+    test "a lesson moved sooner is free to cancel until it starts, not after" do
+      credit(60)
+      lesson = book(starts_at: "2026-12-13T09:00:00+08:00")
+      lesson.update!(starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:00"))
+      page = ->(at) { Student::LessonPage.new(lesson, lisa, now: at).intro }
+
+      assert_equal "Daniel booked this lesson, paid with your credit. Free to cancel until Sat 12 Dec, 6:00 pm.", page.call(now)
+      assert_equal "Free to cancel until Sat 12 Dec, 6:00 pm.", Student::CancelPage.new(lesson, scope: nil, now: now, user: lisa).intro_lines.last
+      assert_match "cancel in the app by Sat 12 Dec, 6:00 pm.", Reminders::Coming.message(lesson, lisa).body
+      assert_nil page.call(t("2026-12-12 18:20"))
+    end
+
     test "the student's lesson page says who booked it and until when it is free, then stops saying so" do
       credit(60)
       lesson = book(starts_at: "2026-12-13T09:00:00+08:00")

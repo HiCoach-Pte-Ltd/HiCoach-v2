@@ -121,7 +121,7 @@ module Student
     def free_until_line
       return if charged?(@lesson) || Cancellations::Rules.free?(@lesson)
 
-      "Free to cancel until #{Copy.day_time(@lesson.cancellation_window_closes_at)}."
+      "Free to cancel until #{Copy.day_time(@lesson.free_to_cancel_until)}."
     end
 
     # "Saturday 11:00 am"
