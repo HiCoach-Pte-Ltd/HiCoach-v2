@@ -137,6 +137,13 @@ abstract final class Routes {
   /// Opened with `push`, as a lesson's. [groupClass] is the coach's screen.
   static String studentClass(String id) => '/my/classes/$id';
 
+  /// A group class by its link's code, whether or not the family is in it.
+  /// [week] ("2026-12-30") is another week of a weekly class.
+  static String studentClassLink(String code, {String? week}) => Uri(
+    path: '/my/classes/$code',
+    queryParameters: week == null ? null : {'week': week},
+  ).toString();
+
   /// Asking the coach to move a lesson, from its page.
   static String studentMove(String id) => '/my/lessons/$id/move';
 
@@ -683,8 +690,10 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: '/my/classes/:id',
-        builder: (_, state) =>
-            StudentClassScreen(id: state.pathParameters['id']!),
+        builder: (_, state) => StudentClassScreen(
+          id: state.pathParameters['id']!,
+          week: state.uri.queryParameters['week'],
+        ),
       ),
       GoRoute(
         path: '/my/lessons/:id/move',

@@ -7,7 +7,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:hi_coach/features/student_side/student_page.dart'
-    show answerOnTheWebsite, openOnTheWebsite;
+    show openOnTheWebsite;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -223,7 +223,6 @@ void main() {
     expect(_decline, findsOneWidget);
     // Side by side, as drawn.
     expect(t.getRect(_decline).top, t.getRect(_accept).top);
-    expect(find.text(answerOnTheWebsite), findsNothing);
     expect(t.takeException(), isNull);
   });
 
@@ -823,8 +822,6 @@ void main() {
   testPhone('opens from its card on Home and on Lessons', (t) async {
     final app = _app();
     await app.pump(t);
-    // Every card here opens its page, so nothing points to hicoach.app.
-    expect(find.text(answerOnTheWebsite), findsNothing);
     await t.tap(_cardWith('Accept this lesson?'));
     await t.pumpAndSettle();
     expect(_at(app), Routes.studentLink(_code));

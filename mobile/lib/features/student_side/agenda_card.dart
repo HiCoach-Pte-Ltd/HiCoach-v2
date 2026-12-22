@@ -12,7 +12,6 @@ import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/status_chip.dart';
 import 'student_models.dart';
-import 'student_page.dart';
 
 /// A lesson on the student's Home and Lessons (design/student, Home and
 /// Lessons): the day and time in a block, then what it is and whose. The block
@@ -189,36 +188,24 @@ class AgendaCardView extends StatelessWidget {
 
 /// A named part of a student screen, with its cards 8 apart.
 class AgendaSection extends StatelessWidget {
-  const AgendaSection(this.title, {super.key, this.note, required this.cards});
+  const AgendaSection(this.title, {super.key, required this.cards});
 
   /// Null when the cards need no name.
   final String? title;
-
-  /// One line under the name.
-  final String? note;
   final List<Widget> cards;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     spacing: HiCoachShape.space8,
-    children: [
-      if (title case final title?) HcSectionLabel(title),
-      if (note case final note?)
-        Text(
-          note,
-          style: HiCoachText.label.copyWith(color: context.colors.grey),
-        ),
-      ...cards,
-    ],
+    children: [if (title case final title?) HcSectionLabel(title), ...cards],
   );
 }
 
 /// What needs the student's answer, above the rest however far off its date
 /// is, so it is never at the bottom of a long list. The coach's request to
 /// move a lesson is answered on its page, and a lesson the coach sent on its
-/// link's page. A card that opens nothing yet would say hicoach.app under the
-/// name.
+/// link's page.
 class WaitingForYou extends StatelessWidget {
   const WaitingForYou(this.cards, {super.key});
 
@@ -227,7 +214,6 @@ class WaitingForYou extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AgendaSection(
     'Waiting for you',
-    note: cards.every((c) => c.opensPage) ? null : answerOnTheWebsite,
     cards: [for (final card in cards) AgendaCardView(card)],
   );
 }

@@ -1,11 +1,11 @@
 module Student
   module App
     # A group class as the app shows it (spec, "Group classes"): hicoach.app's class page (GroupClasses::Page), every
-    # sentence as it writes it, for the class the card opens (for a weekly class, that week). state is the page's:
+    # sentence as it writes it, for the class the card or its link opens (for a weekly class, that week). state is the page's:
     # open, joined, waiting, full, started, taken or cancelled. join and wait are what the app asks before joining the
-    # class or its waiting list, as hicoach.app's forms do. "Bring a friend", adding a card and the bank's approval stay
-    # on hicoach.app: they carry the website's words, and web_url opens it. Paying monthly is left out (spec: dropped,
-    # 11 Dec 2026), and so is a learner who pays monthly.
+    # class or its waiting list, as hicoach.app's forms do. invite is "Bring a friend". Adding a card and the bank's
+    # approval carry web_url, hicoach.app's page for it. Paying monthly is left out (spec: dropped, 11 Dec 2026), and
+    # so is a learner who pays monthly.
     class ClassScreen
       # The class with this id, or nil when this login may not read it: its family (Family) has a place in it
       # (also one being paid for or given from the waiting list, and one it cancelled late), comes every week
@@ -46,7 +46,10 @@ module Student
           lines: [ @page.intro, @page.weather_line, *@page.given_lines, *@page.late_lines ].compact,
           waits: @page.my_wait_rows.map { wait_row(_1) },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
-          buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button, message: @page.message_label },
+          buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button,
+                     message: (@page.message_label unless coach.user_id == @user.id),
+                     booking_page: (@page.booking_page_button if @page.state == :taken) },
+          invite: invite,
           join: (join_step if @page.can_join?), wait: (wait_step if wait_button),
           web_url: web_url, chat_url: WebAddress.url("chat/#{coach.slug}") }
       end
@@ -115,7 +118,17 @@ module Student
           button: GroupClasses::Page::WAIT_BUTTON, blocked: (blocked(nil) if @page.owes?) }
       end
 
-      def api_path = "/api/v1/student/group_classes/#{@class.id}"
+      # By id for the family's own class; someone who only has the link sends its code.
+      def api_path = "/api/v1/student/group_classes/#{self.class.readable?(@class, @user) ? @class.id : @class.shared_code}"
+
+      # "Bring a friend", for a student with a place while a friend could still join. share is what the app's share
+      # sheet takes, as a coach's link has it.
+      def invite
+        return unless (invite = @page.invite)
+
+        { title: GroupClasses::Page::INVITE_TITLE, line: invite.line, button: GroupClasses::Page::INVITE_BUTTON,
+          share: { url: invite.url, shown: invite.shown, code: @class.shared_code, heading: invite.heading, message: invite.message } }
+      end
 
       # The login itself (ticked to start with unless it is in already), each child it has, and a new child by name and
       # birth year; each child named takes a place. Sent as myself, child_names and child_birth_years. `in` says who

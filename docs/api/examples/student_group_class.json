@@ -59,7 +59,20 @@
   "buttons": {
     "join": "Add to the class",
     "wait": null,
-    "message": "Message Daniel"
+    "message": "Message Daniel",
+    "booking_page": null
+  },
+  "invite": {
+    "title": "Bring a friend",
+    "line": "3 places are left. Send your friends the link and they can join the class themselves.",
+    "button": "Invite a friend",
+    "share": {
+      "url": "https://hicoach.app/g/K7QM4-XP2RD",
+      "shown": "hicoach.app/g/K7QM4-XP2RD",
+      "code": "K7QM4-XP2RD",
+      "heading": "Beginners' clinic with Daniel Reyes",
+      "message": "I've booked a place in Daniel's group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis Centre. 3 places are left. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
+    }
   },
   "join": {
     "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/join",

@@ -231,8 +231,8 @@ class FindCoachPage {
 }
 
 /// A group class in Find a coach, as on the coach's booking page, with its
-/// coach and the distance from the area. It opens the class's hicoach.app
-/// page ([webUrl]) in the browser, as a class link does.
+/// coach and the distance from the area. It opens the class, whose
+/// hicoach.app address is [webUrl].
 class ClassRow {
   ClassRow.fromJson(Map<String, dynamic> j)
     : title = jsonString(j, 'title'),

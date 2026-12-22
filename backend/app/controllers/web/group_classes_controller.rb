@@ -111,21 +111,14 @@ module Web
       redirect_to "/#{@group_class.coach_profile.slug}"
     end
 
+    # @week: the class shown is another week than the one the link itself opens.
     def find_class
-      series = GroupClassSeries.find_by_code(params[:code]) || GroupClass.find_by_code(params[:code])&.group_class_series
-      @group_class = series ? series.class_to_show(Time.current) : GroupClass.find_by_code(params[:code])
+      now = Time.current
+      @group_class = GroupClasses::Linked.find(params[:code], current_user, week: params[:week], now: now)
       return not_found unless @group_class
 
-      @week = week_of(series) if series && params[:week].present?
-      @group_class = @week if @week
-    end
-
-    # Another week of the weekly class, when the student has a place in it.
-    def week_of(series)
-      week = series.group_classes.where(status: "open").find_by(starts_at: series.starts_at_on(Date.iso8601(params[:week].to_s)))
-      week if week && week != @group_class && current_user && Family.places(current_user).confirmed.exists?(group_class: week)
-    rescue Date::Error
-      nil
+      series = @group_class.group_class_series
+      @week = @group_class if series && @group_class != series.class_to_show(now)
     end
 
     def page_path = @week ? GroupClasses::Page.week_path(@week) : "/g/#{@group_class.shared_code}"

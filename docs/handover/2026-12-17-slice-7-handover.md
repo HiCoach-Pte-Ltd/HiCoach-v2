@@ -188,8 +188,8 @@ until he changes it. Skim them by section:
 
 Open items on the student side, from the roadmap's "To fix" and the plan:
 
-- A package's bank approval, a month of classes and "Bring a friend" still open hicoach.app. The booking screen's
-  "blocked" button before sending does too. A5's pull request lists these.
+- A month of classes opened hicoach.app (nobody can pay monthly any more). A package's bank approval and "Bring a
+  friend" are in the app since 22 Dec. The booking screen's "blocked" button before sending opens hicoach.app. A5's pull request lists these.
 - Links in emails and push notices that point at `hicoach.app/account/card` (the urgent emails "Check your card"
   and "Pay now", in `backend/app/services/emails/urgent.rb`) open the browser, not the app. The app's address list
   (`appScreenFor`) leaves the card and payment pages out on purpose, and Android's verified links do too. On an

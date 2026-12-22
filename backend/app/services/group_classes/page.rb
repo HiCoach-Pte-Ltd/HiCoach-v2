@@ -78,6 +78,7 @@ module GroupClasses
     def who_line = (@group_class.shown_title unless state == :open)
 
     # The tile under the page that opens the chat with the coach, as on a lesson's page.
+    def booking_page_button = "Go to #{coach_first_name}'s booking page"
     def message_label = "Message #{coach_first_name}"
     def chat_path = "/chat/#{@coach.slug}"
 
@@ -414,6 +415,8 @@ module GroupClasses
     #            Centre. 2 places are left. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
     #            (with a title: "...in Daniel's group class, Beginners' clinic: ..."; weekly: "...in
     #            Daniel's weekly tennis group class: every Wednesday, 8:00 am at ...")
+    INVITE_TITLE = "Bring a friend".freeze
+    INVITE_BUTTON = "Invite a friend".freeze
     Invite = Data.define(:line, :heading, :summary, :url, :shown, :message, :whatsapp_url)
 
     def invite

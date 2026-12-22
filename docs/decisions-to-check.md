@@ -529,6 +529,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S22. The coach's class screen** (22 Dec 2026). It shows the rain forecast, and under each name on the waiting list
   "Joins automatically" or "Asked to be told".
 
+- **S23. Group class links open in the app** (22 Dec 2026). A hicoach.app/g/ link now opens the app's own class screen,
+  where the student can view and join the class and invite a friend. Before, the app sent them to hicoach.app. A class
+  in Find a coach opens there too. A coach who isn't also a student and taps a class link in the app lands on Home, as
+  with a lesson link.
+
 ## Design findings waiting for your pick
 
 - The student pages' other 17 findings.

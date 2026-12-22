@@ -468,34 +468,37 @@ void main() {
       );
     });
 
-    testPhone('with no number: the line and a button to hicoach.app', (
-      t,
-    ) async {
-      final sharing = FakeSharing();
+    testPhone('with no number: the line, and a button to add it, after which '
+        'the chat can be written in', (t) async {
+      var added = false;
       final app = _app(
-        overrides: [sharingProvider.overrideWithValue(sharing)],
         replies: {
           ('GET', _daniel): (_) => jsonReply(
             200,
-            _chat({
-              'can_write': false,
-              'write_line':
-                  'Add your WhatsApp number on hicoach.app to send messages.',
-            }),
+            added
+                ? _chat()
+                : _chat({
+                    'can_write': false,
+                    'write_line': 'Add your WhatsApp number to send messages.',
+                  }),
           ),
         },
       );
       await _openDaniel(t, app);
       expect(
-        find.text('Add your WhatsApp number on hicoach.app to send messages.'),
+        find.text('Add your WhatsApp number to send messages.'),
         findsOneWidget,
       );
       expect(_box, findsNothing);
-      await t.tap(find.byKey(const ValueKey('chat-open-web')));
+      await t.tap(find.text('Add your WhatsApp number'));
       await t.pumpAndSettle();
-      expect(sharing.opened, [
-        Uri.parse('https://hicoach.app/chat/daniel-reyes'),
-      ]);
+      final router = app.container.read(routerProvider);
+      expect(router.state.uri.path, Routes.studentNumber);
+
+      added = true;
+      router.pop();
+      await t.pumpAndSettle();
+      expect(_box, findsOneWidget);
     });
 
     testPhone('Report sends what happened and shows the notice; a refusal '

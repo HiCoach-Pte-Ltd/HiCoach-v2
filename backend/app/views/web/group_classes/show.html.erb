@@ -78,12 +78,12 @@
     <%# Invite a friend: the button opens a pop-up with the class and the ways to send its link. Copy
         and the phone's own share sheet need script, so they show only where the browser has them. %>
     <section class="web-box web-invite" id="class-invite" aria-labelledby="class-invite-title">
-      <h2 class="web-box-title" id="class-invite-title">Bring a friend</h2>
+      <h2 class="web-box-title" id="class-invite-title"><%= GroupClasses::Page::INVITE_TITLE %></h2>
       <p><%= invite.line %></p>
-      <button type="button" class="web-button web-button-secondary" popovertarget="invite-friend">Invite a friend</button>
+      <button type="button" class="web-button web-button-secondary" popovertarget="invite-friend"><%= GroupClasses::Page::INVITE_BUTTON %></button>
     </section>
     <div id="invite-friend" popover class="web-popover" aria-labelledby="invite-friend-title">
-      <h2 class="web-popover-title" id="invite-friend-title">Invite a friend</h2>
+      <h2 class="web-popover-title" id="invite-friend-title"><%= GroupClasses::Page::INVITE_BUTTON %></h2>
       <p class="web-invite-class"><%= invite.heading %></p>
       <p class="web-hint"><%= invite.summary %></p>
       <p class="web-invite-message"><%= invite.message %></p>
@@ -167,7 +167,7 @@
   <% end %>
 
   <% if state == :taken %>
-    <a class="web-button" href="<%= @page.booking_page_url %>" rel="noreferrer">Go to <%= @page.coach_first_name %>'s booking page</a>
+    <a class="web-button" href="<%= @page.booking_page_url %>" rel="noreferrer"><%= @page.booking_page_button %></a>
     <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
   <% end %>
 
