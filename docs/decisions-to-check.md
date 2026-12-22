@@ -499,8 +499,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   leaves"). The app's screen is the coach's screen with the student's sentences, opened from the last row of
   Account. On hicoach.app, "Close your account" is a quiet link under "Sign out" on the Account page, and its
   page has an outlined red "Close my account" button and a "Keep my account" link. After closing, hicoach.app's
-  Home page says "Your HiCoach account is closed." above the sign-in box, in the quiet notice style (the coach
-  app's sign-in screen says it in red). A coach's chat with a closed student has no "Block" and no WhatsApp
+  Home page says "Your HiCoach account is closed." above the sign-in box, in the quiet notice style (the
+  app's sign-in screen says it in Ink on Paper since 23 Dec, not in red). A coach's chat with a closed student has no "Block" and no WhatsApp
   link. A closed student's review reads "A former student". The admin panel's student page shows "Closed",
   and the Payouts page's "Closed and removed accounts that need you" also lists closed students who hold credit or whose
   card isn't removed yet.

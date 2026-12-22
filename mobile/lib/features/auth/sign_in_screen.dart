@@ -118,9 +118,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     // coaches sign in with email until they are.
     final web = ref.watch(isWebProvider);
     // Why the last session ended, when the API said so (the account has been
-    // switched off), until something newer is said here.
+    // closed or switched off), until a sign-in here fails.
     final session = ref.watch(sessionControllerProvider);
-    final message = _message ?? (session is SignedOut ? session.notice : null);
+    final message = switch ((_message, session)) {
+      (final error?, _) => _Message(error, color: c.danger),
+      (_, SignedOut(:final notice?)) => _Message(notice, color: c.ink),
+      _ => null,
+    };
     // All Ink: the welcome is one dark area, ready for the looping coach
     // video behind the top half.
     return Scaffold(
@@ -198,7 +202,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                 ],
                                 if (message != null) ...[
                                   const SizedBox(height: HiCoachShape.space12),
-                                  _Message(message),
+                                  message,
                                 ],
                                 const SizedBox(height: HiCoachShape.space16),
                                 Text(
@@ -232,7 +236,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     );
   }
 
-  List<Widget> _webOptions(BuildContext context, String? message) {
+  List<Widget> _webOptions(BuildContext context, Widget? message) {
     final c = context.colors;
     return [
       Text('Sign in', style: HiCoachText.title2.copyWith(color: c.paper)),
@@ -249,7 +253,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       ),
       if (message != null) ...[
         const SizedBox(height: HiCoachShape.space12),
-        _Message(message),
+        message,
       ],
       const SizedBox(height: HiCoachShape.space8),
       const _Terms(),
@@ -257,12 +261,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   }
 }
 
-/// What went wrong, or why the last session ended. On Paper: Danger text is
-/// too dark to read on Ink.
+/// What went wrong, in Danger, or why the last session ended, in Ink. On
+/// Paper: both are too dark to read on Ink.
 class _Message extends StatelessWidget {
-  const _Message(this.text);
+  const _Message(this.text, {required this.color});
 
   final String text;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -279,7 +284,7 @@ class _Message extends StatelessWidget {
           text,
           textAlign: TextAlign.center,
           style: HiCoachText.label.copyWith(
-            color: c.danger,
+            color: color,
             fontWeight: FontWeight.w600,
           ),
         ),
