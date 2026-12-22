@@ -958,6 +958,13 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
     if (ref.mounted && promo == _promo) state = AsyncData(page);
   }
 
+  /// What Pay sends, and the bank's approval after it.
+  Map<String, Object> _choice(bool autoRenew, int? shownCents) => {
+    'auto_renew': autoRenew,
+    if (_promo.isNotEmpty) 'promo_code': _promo,
+    'shown_cents': ?shownCents,
+  };
+
   /// Buys it at the link's [apiPath], renewing automatically as [autoRenew]
   /// says, and gives the API's notice; the link then reads as bought.
   /// [shownCents] is the price the pressed button was drawn with
@@ -969,17 +976,43 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
     String apiPath, {
     required bool autoRenew,
     required int? shownCents,
+  }) async => _bought(
+    await ref
+        .read(apiClientProvider)
+        .post(apiPath, body: _choice(autoRenew, shownCents)),
+  );
+
+  /// What Airwallex's card screen needs for the bank's approval, with the same
+  /// choices as [buy]; or the notice, when there was nothing left to approve
+  /// and the package is bought. Sent again, the server lets the first go: the
+  /// newest is used.
+  Future<({CardSession? session, String? notice})> startApproval(
+    PackageApproval step, {
+    required bool autoRenew,
+    required int? shownCents,
   }) async {
     final json = await ref
         .read(apiClientProvider)
-        .post(
-          apiPath,
-          body: {
-            'auto_renew': autoRenew,
-            if (_promo.isNotEmpty) 'promo_code': _promo,
-            'shown_cents': ?shownCents,
-          },
-        );
+        .post(step.setupPath, body: _choice(autoRenew, shownCents));
+    return json.containsKey('session')
+        ? (
+            session: CardSession.fromJson(jsonMap(json, 'session')),
+            notice: null,
+          )
+        : (session: null, notice: _bought(json));
+  }
+
+  /// Airwallex's screen finished: the server asks Airwallex what happened,
+  /// takes the money and gives the credit. The notice, as [buy].
+  Future<String> finishApproval(PackageApproval step, String intentId) async =>
+      _bought(
+        await ref
+            .read(apiClientProvider)
+            .post(step.payPath, body: {'intent_id': intentId}),
+      );
+
+  /// The package bought, as the API answers it.
+  String _bought(Map<String, dynamic> json) {
     final notice = jsonString(json, 'notice');
     final page = PackageLinkPage.fromJson(jsonMap(json, 'package_link'));
     if (!ref.mounted) return notice;

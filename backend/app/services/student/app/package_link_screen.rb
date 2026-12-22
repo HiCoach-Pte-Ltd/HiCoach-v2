@@ -30,6 +30,15 @@ module Student
           web_url: @link.url, chat_url: WebAddress.url("chat/#{coach.slug}") }
       end
 
+      # The bank's approval of the payment, in hicoach.app's words: POST setup_path with what buy was sent, open
+      # Airwallex's screen with the session it answers, then POST pay_path {intent_id}.
+      def approve
+        { line: @page.approve_line, button: PackageLinks::Page::APPROVE_BUTTON, opening_label: Payments::PageBand::OPENING,
+          failed_line: Copy.refusal("payment_not_approved"), facts_line: Payments::PageBand.safe_line,
+          not_now_label: Payments::PageBand::NOT_NOW, setup_path: "#{PATH}/#{@link.display_code}/setup",
+          pay_path: "#{PATH}/#{@link.display_code}/pay" }
+      end
+
       private
 
       def open? = @page.state == :open

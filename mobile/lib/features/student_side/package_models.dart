@@ -272,3 +272,39 @@ class PackageBuy {
   /// "Pay S$955", or "Get this package" when nothing is taken.
   final String button;
 }
+
+/// The bank's approval of a package payment, when it asked for one (`approve`
+/// in Pay's refusal), in hicoach.app's words.
+class PackageApproval {
+  PackageApproval.fromJson(Map<String, dynamic> j)
+    : line = jsonString(j, 'line'),
+      button = jsonString(j, 'button'),
+      openingLabel = jsonString(j, 'opening_label'),
+      failedLine = jsonString(j, 'failed_line'),
+      factsLine = jsonString(j, 'facts_line'),
+      notNowLabel = jsonString(j, 'not_now_label'),
+      setupPath = jsonString(j, 'setup_path'),
+      payPath = jsonString(j, 'pay_path');
+
+  /// "Your bank wants to approve this payment with you. S$955 is taken from
+  /// your card once it has."
+  final String line;
+
+  /// "Approve with your bank", then [openingLabel] while Airwallex's screen
+  /// opens.
+  final String button;
+  final String openingLabel;
+
+  /// Said when Airwallex's screen fails without a sentence of its own.
+  final String failedLine;
+
+  /// Where the card's details go, and Singapore cards only.
+  final String factsLine;
+
+  /// "Not now", which goes back to Pay.
+  final String notNowLabel;
+
+  /// POSTed for what Airwallex's screen needs, then once it has finished.
+  final String setupPath;
+  final String payPath;
+}

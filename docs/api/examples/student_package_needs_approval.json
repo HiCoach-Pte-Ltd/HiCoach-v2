@@ -1,0 +1,17 @@
+{
+  "error": {
+    "code": "card_needs_approval",
+    "message": "Your bank wants to approve this payment with you.",
+    "web_url": "https://hicoach.app/p/K7QM4-XP2RD?approve=1&auto_renew=1",
+    "approve": {
+      "line": "Your bank wants to approve this payment with you. S$955 is taken from your card once it has.",
+      "button": "Approve with your bank",
+      "opening_label": "Opening the payment form",
+      "failed_line": "The payment wasn't approved. Try again, or use a different card.",
+      "facts_line": "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken. This test site only takes test cards.",
+      "not_now_label": "Not now",
+      "setup_path": "/api/v1/student/package_links/K7QM4-XP2RD/setup",
+      "pay_path": "/api/v1/student/package_links/K7QM4-XP2RD/pay"
+    }
+  }
+}

@@ -91,7 +91,7 @@ module Packages
       refuse("card_hold_unavailable")
     end
 
-    # What Airwallex's form in the browser needs; { done: true } when there is nothing for the bank to approve:
+    # What Airwallex's form needs, in the browser or in the app; { done: true } when there is nothing for the bank to approve:
     # a promo code took the whole price and the credit is given, or this login has bought through the link
     # already (an earlier try of theirs turned out paid). Raises Requests::Refused (as call, less the card) or
     # Payments::Unavailable.
@@ -112,7 +112,7 @@ module Packages
         end
         purchase.update!(intent_id: setup.intent_id)
         { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: Payments::CURRENCY,
-          env: gateway.env, customer_id: @user.airwallex_customer_id }
+          env: gateway.env, customer_id: @user.airwallex_customer_id, amount_cents: purchase.due_cents }
       end
     end
 
