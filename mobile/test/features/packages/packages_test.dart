@@ -396,6 +396,19 @@ void main() {
     expect(find.text('New package'), findsNothing);
   });
 
+  testPhone('on a phone, Continue scrolls to what the package says', (t) async {
+    await openNew(t, packagesApp());
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-price'), '750');
+    await t.pumpAndSettle();
+    t.view.physicalSize = const Size(390, 700);
+    await t.pumpAndSettle();
+    await tapText(t, 'Continue');
+    final summary = t.getRect(find.byKey(const ValueKey('package-preview')));
+    expect(summary.top, greaterThan(0));
+    expect(summary.bottom, lessThan(t.getRect(find.text('Add package')).top));
+  });
+
   // Joshua, 20 Dec 2026: "a small line below the input box".
   testPhone('the line under the price says what the coach receives as they '
       'type, and "Working out" while it is on its way', (t) async {

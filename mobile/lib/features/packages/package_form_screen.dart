@@ -80,6 +80,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
   bool _sending = false;
   PackagePreview? _preview;
 
+  /// Where Continue scrolls to: the summary is below a phone's screen.
+  final _summary = GlobalKey();
+
   @override
   void dispose() {
     _liveTimer?.cancel();
@@ -239,7 +242,9 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         expiryWeeks: weeks,
         payout: _payout,
       );
-      if (mounted) setState(() => _preview = preview);
+      if (!mounted) return;
+      setState(() => _preview = preview);
+      bringIntoView(() => _summary.currentContext);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {
@@ -460,6 +465,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         if (preview != null) ...[
           const SizedBox(height: HiCoachShape.space24),
           _PreviewBox(
+            key: _summary,
             preview: preview,
             onUse: _busy ? null : (cents) => _useSuggested(package, cents),
           ),
@@ -614,7 +620,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
 /// What the package says to a student and the price to charge to receive
 /// the price typed, in the API's sentences.
 class _PreviewBox extends StatelessWidget {
-  const _PreviewBox({required this.preview, required this.onUse});
+  const _PreviewBox({super.key, required this.preview, required this.onUse});
 
   final PackagePreview preview;
 
