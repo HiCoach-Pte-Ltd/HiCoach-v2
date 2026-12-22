@@ -664,58 +664,54 @@ GoRouter buildRouter({
           history: state.uri.queryParameters['show'] == 'history',
         ),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/lessons/:id',
         builder: (_, state) =>
             StudentLessonScreen(id: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/requests/:id',
         builder: (_, state) =>
             StudentLessonScreen.weeklyRequest(id: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/links/:code',
         builder: (_, state) =>
             StudentLinkScreen(code: state.pathParameters['code']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/package-links/:code',
-        // Its own state for each package: a push for another one can open over
-        // the bank's step, and that step is one package's payment.
-        builder: (_, state) => StudentPackageLinkScreen(
-          key: ValueKey(state.pathParameters['code']),
-          code: state.pathParameters['code']!,
-        ),
+        builder: (_, state) =>
+            StudentPackageLinkScreen(code: state.pathParameters['code']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/classes/:id',
         builder: (_, state) => StudentClassScreen(
           id: state.pathParameters['id']!,
           week: state.uri.queryParameters['week'],
         ),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/lessons/:id/move',
         builder: (_, state) =>
             StudentMoveScreen(id: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/lessons/:id/weather',
         builder: (_, state) =>
             StudentWeatherScreen(id: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/lessons/:id/no_show',
         builder: (_, state) =>
             StudentNoShowScreen(id: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/lessons/:id/disagreement',
         builder: (_, state) =>
             StudentDisagreementScreen(id: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/weeks/:id',
         builder: (_, state) =>
             StudentSkippedWeekScreen(id: state.pathParameters['id']!),
@@ -725,7 +721,7 @@ GoRouter buildRouter({
         builder: (_, state) =>
             FindCoachScreen(query: FindCoachQuery.fromUri(state.uri)),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/coaches/:slug/book',
         // A notice, or a declined lesson's page, adds the time asked for:
         // "?length=60&wanted=2026-12-16T19:00:00+08:00".
@@ -735,17 +731,17 @@ GoRouter buildRouter({
           wanted: state.uri.queryParameters['wanted'],
         ),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/coaches/:slug/packages',
         builder: (_, state) =>
             StudentCoachPackagesScreen(slug: state.pathParameters['slug']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/coaches/:slug/review',
         builder: (_, state) =>
             StudentReviewScreen(slug: state.pathParameters['slug']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/coaches/:slug/reviews',
         builder: (_, state) =>
             StudentReviewsScreen(slug: state.pathParameters['slug']!),
@@ -758,7 +754,7 @@ GoRouter buildRouter({
         path: Routes.studentMessages,
         builder: (_, _) => const StudentMessagesScreen(),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/chat/:slug',
         builder: (_, state) =>
             StudentChatScreen(slug: state.pathParameters['slug']!),
@@ -775,7 +771,7 @@ GoRouter buildRouter({
         path: Routes.studentCard,
         builder: (_, _) => const StudentCardScreen(),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/payments/:kind/:id',
         redirect: (_, state) =>
             const {
@@ -785,7 +781,6 @@ GoRouter buildRouter({
             ? null
             : Routes.studentCard,
         builder: (_, state) => StudentPaymentScreen(
-          key: ValueKey(state.uri.path),
           path:
               '$paymentsPath/${state.pathParameters['kind']}/'
               '${state.pathParameters['id']}',
@@ -820,7 +815,7 @@ GoRouter buildRouter({
           back: Routes.studentAccount,
         ),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/my/account/holidays/:id/dates',
         builder: (_, state) =>
             StudentHolidayChangeScreen(id: state.pathParameters['id']!),
@@ -889,12 +884,12 @@ GoRouter buildRouter({
         builder: (_, state) =>
             CalendarScreen(result: state.uri.queryParameters['calendar']),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/settings/rates/:id',
         builder: (_, state) =>
             PriceChangeScreen(sportId: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/settings/rates/:id/classes',
         builder: (_, state) =>
             ClassRatesScreen(sportId: state.pathParameters['id']!),
@@ -914,7 +909,7 @@ GoRouter buildRouter({
           payerId: state.uri.queryParameters['payer'],
         ),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/settings/packages/:id',
         builder: (_, state) =>
             PackageFormScreen(packageId: state.pathParameters['id']!),
@@ -935,19 +930,19 @@ GoRouter buildRouter({
         ),
       ),
       GoRoute(path: Routes.students, builder: (_, _) => const StudentsScreen()),
-      GoRoute(
+      _ownScreen(
         path: '/students/:learnerId',
         builder: (_, state) =>
             StudentScreen(learnerId: state.pathParameters['learnerId']!),
       ),
       GoRoute(path: Routes.messages, builder: (_, _) => const MessagesScreen()),
       GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
-      GoRoute(
+      _ownScreen(
         path: '/messages/chat/:id',
         builder: (_, state) =>
             ChatScreen(id: state.pathParameters['id']!, draft: _draft(state)),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/messages/lesson/:lessonId',
         builder: (_, state) => ChatFromLessonScreen(
           lessonId: state.pathParameters['lessonId']!,
@@ -968,7 +963,7 @@ GoRouter buildRouter({
           start: int.tryParse(state.uri.queryParameters['start'] ?? ''),
         ),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/messages/chat/:id/lesson',
         builder: (_, state) => NewLessonScreen(
           tabIndex: HcTabBar.messagesIndex,
@@ -1016,41 +1011,41 @@ GoRouter buildRouter({
         builder: (_, _) => const StudentHolidayDoneScreen(),
       ),
       GoRoute(path: Routes.holidays, builder: (_, _) => const HolidaysScreen()),
-      GoRoute(
+      _ownScreen(
         path: '/holidays/:id',
         builder: (_, state) =>
             HolidaysScreen(highlight: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/holidays/:id/dates',
         builder: (_, state) =>
             HolidayChangeDatesScreen(id: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/holidays/:id/review',
         builder: (_, state) =>
             HolidayChangeReviewScreen(id: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/holidays/:id/done',
         builder: (_, state) =>
             HolidayChangeDoneScreen(id: state.pathParameters['id']!),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/classes/:id',
         builder: (_, state) => GroupClassScreen(
           id: state.pathParameters['id']!,
           openShare: state.uri.queryParameters['share'] == '1',
         ),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/lessons/:id',
         builder: (_, state) => LessonScreen(
           id: state.pathParameters['id']!,
           openShare: state.uri.queryParameters['share'] == '1',
         ),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/lessons/:id/reschedule',
         // A scope this app does not know, or a period without its end date, is
         // not a picker it can open: show the lesson.
@@ -1063,7 +1058,7 @@ GoRouter buildRouter({
           untilOn: state.uri.queryParameters['until'],
         ),
       ),
-      GoRoute(
+      _ownScreen(
         path: '/lessons/:id/:action',
         builder: (_, state) => ComingLaterScreen(
           tabIndex: 1,
@@ -1103,6 +1098,23 @@ GoRouter buildRouter({
   });
   return router;
 }
+
+/// A screen whose address names what it shows ("/my/chat/daniel-reyes"), with
+/// its own state for each address. go_router keeps one state for every address
+/// of a path, so words typed to one person would show in the chat with the
+/// next one a notice or link opens.
+GoRoute _ownScreen({
+  required String path,
+  required GoRouterWidgetBuilder builder,
+  GoRouterRedirect? redirect,
+}) => GoRoute(
+  path: path,
+  redirect: redirect,
+  builder: (context, state) => KeyedSubtree(
+    key: ValueKey(state.uri.path),
+    child: builder(context, state),
+  ),
+);
 
 /// The scope named by `?scope=` (this lesson when it is missing), or null when
 /// it is unknown or a period has no `until` date.

@@ -183,6 +183,11 @@ module Coach
       "of #{Copy.duration(max_minutes)}"
     end
 
+    # "Alex's lessons already use 45 min of it, so you can't give back less."
+    def self.waiver_taken(minutes, payer:)
+      "#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less."
+    end
+
     # "Waived Sat 12 Dec: James gets 35 min of credit back." (the date of the latest change).
     def self.waived(waived_at, minutes, payer:)
       "Waived #{Copy.day(waived_at)}: #{payer} gets #{Copy.credits(minutes)} back."
@@ -274,11 +279,11 @@ module Coach
     # lesson of a cancellation the student asked for is worded as the Late-cancel-waive board; the
     # amount that gives back the whole lesson with the weather credit says so.
     # Once an amount is given the stepper changes it: that amount has no button, the others "Change to".
-    def self.waiver_option(minutes, payer:, current_minutes: nil, whole_late_cancellation: false, whole_weather: false)
+    def self.waiver_option(minutes, payer:, current_minutes: nil, floor: nil, whole_late_cancellation: false, whole_weather: false)
       label = Copy.duration(minutes)
       change = current_minutes ? { button: (minutes == current_minutes ? nil : "Change to #{label}") } : {}
       option = waiver_option_lines(minutes, label, payer: payer, whole_late_cancellation: whole_late_cancellation, whole_weather: whole_weather)
-      option.merge(change)
+      option.merge(change).merge(lines: option[:lines] + [ floor ].compact)
     end
 
     def self.waiver_option_lines(minutes, label, payer:, whole_late_cancellation:, whole_weather:)

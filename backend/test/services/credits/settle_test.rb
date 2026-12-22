@@ -163,7 +163,7 @@ module Credits
 
       # A lesson booked with all of it: the waiver can't take back what that lesson reserved.
       book("2026-12-18 10:00", minutes: 45)
-      Waivers::Set.new(daniel, lesson, minutes: 5, now: Time.current).call
+      assert_raises(Requests::Refused) { Waivers::Set.new(daniel, lesson, minutes: 5, now: Time.current).call }
       assert_equal [ 15, 0 ], [ waived.reload.minutes, left ]
     end
 

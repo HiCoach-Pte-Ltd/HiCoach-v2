@@ -201,10 +201,10 @@ Smaller, found while building:
 - The "Not cancelled yet" line on the "Account" section doesn't count months of a class not paid yet,
   weekly-class memberships, waiting-list places or packages that still renew by themselves when one of
   those is all that is left. Found 12 Dec.
-- A coach who gives credit back and then lowers the amount: the lesson's line says the new, lower
-  amount, but the credit stays as it was when a booked lesson has already reserved it. Since 12 Dec
-  that happens at once whenever the student has a lesson booked on a card, so it is common now. The
-  screen should say what the credit really is, or the change should be refused. Found 12 Dec.
+- Fixed 22 Dec: a coach who gave credit back and then lowered the amount read the new, lower amount on the
+  lesson, though the credit stayed as it was when a booked lesson had already reserved it. The student was
+  told the lower amount too. Amounts below what is already used are no longer offered, and are refused. Found
+  12 Dec.
 - When credit that arrives can't be given to the booked lessons because of a fault, the fault is
   reported and it is not tried again: those lessons use the credit at their end, and until then show
   the card. A purchase that was paid for still gives its credit. A step that tries again would close

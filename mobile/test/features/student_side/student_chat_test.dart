@@ -700,4 +700,25 @@ void main() {
       throwsFormatException,
     );
   });
+
+  testPhone('words typed to one coach never show in the chat with another a '
+      'notice opens', (t) async {
+    final app = _app(
+      replies: {
+        ('GET', '$_chats/mei-tan'): (_) => jsonReply(200, _chat()),
+        ('POST', '$_chats/mei-tan/read'): (_) => jsonReply(200, {'unread': 0}),
+      },
+    );
+    await app.pump(t);
+    // As a tapped notice or link does.
+    app.container.read(routerProvider).go(Routes.studentChat('daniel-reyes'));
+    await t.pumpAndSettle();
+    await t.enterText(_box, 'Can Chloe come at 9 instead?');
+    await t.pumpAndSettle();
+    app.container.read(routerProvider).go(Routes.studentChat('mei-tan'));
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.studentChat('mei-tan'));
+    expect(find.text('Can Chloe come at 9 instead?'), findsNothing);
+    expect(_box, findsOneWidget);
+  });
 }
