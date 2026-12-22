@@ -1055,8 +1055,9 @@ class _Facts extends StatelessWidget {
             icon: Symbols.credit_card_off_rounded,
             caption: 'Card missing',
             title:
+                details.cardMissingLine ??
                 'Remind ${card.payerName ?? card.learnerName} to add a card. '
-                'Without one the lesson is cancelled.',
+                    'Without one the lesson is cancelled.',
             sub: 'Their card didn\'t move over from the old HiCoach app.',
           ),
         if (details.surcharge case final surcharge?)
