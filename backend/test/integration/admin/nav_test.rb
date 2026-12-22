@@ -25,6 +25,17 @@ class AdminNavTest < ActionDispatch::IntegrationTest
     assert_select "script", text: /addEventListener\("submit".*disabled = true/m, count: 1
   end
 
+  test "a phone's Menu button opens the links and says how much waits on staff" do
+    sign_in_staff
+    get admin_staff_index_path
+    assert_select "button.admin-menu[aria-controls=admin-nav][aria-expanded=false]", "Menu"
+    assert_select "nav#admin-nav"
+
+    UnpaidCharge.create!(lesson: lessons(:chloe_dec_19), payer: users(:lisa), amount_cents: 8000, reason: "issuer_declined")
+    get admin_staff_index_path
+    assert_select "button.admin-menu", "Menu (1)"
+  end
+
   test "signed out, the sign-in page has no nav" do
     get admin_sign_in_path
     assert_select "nav", count: 0

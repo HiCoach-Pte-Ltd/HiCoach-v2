@@ -186,7 +186,8 @@
                 <input type="hidden" name="place_charge_cents" id="book-place-cents" value="<%= kept["place_charge_cents"] %>">
                 <input type="hidden" name="place_session" id="book-place-session" value="<%= kept["place_session"] %>">
               <% end %>
-              <span class="web-hint"><%= @page.place_hint %></span>
+              <span class="web-hint" data-place-for="lesson"><%= @page.place_hint %></span>
+              <span class="web-hint" data-place-for="class" hidden><%= @page.place_class_hint %></span>
               <% if @page.place_search? && @page.place_charge_hint %>
                 <span class="web-hint"><%= @page.place_charge_hint %></span>
               <% end %>
@@ -266,6 +267,9 @@
             function need() {
               place.required = size.value !== "";
               if (place.required) place.closest("details").open = true;
+              document.querySelectorAll("[data-place-for]").forEach(function (hint) {
+                hint.hidden = (hint.dataset.placeFor === "class") !== place.required;
+              });
             }
             size.addEventListener("change", need);
             need();

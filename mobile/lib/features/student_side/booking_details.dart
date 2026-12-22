@@ -41,6 +41,10 @@ class BookingForm {
   /// Sent as `sport_id`; the first is picked, as on hicoach.app.
   String? sport;
   String classSize = '';
+
+  /// A group class is picked and its place isn't set yet: the server refuses
+  /// it so, whatever else is asked for.
+  bool get needsPlace => classSize.isNotEmpty && place.name.isEmpty;
   String who = '';
   final childName = TextEditingController();
   int? childYear;
@@ -194,6 +198,8 @@ class BookingDetailsStep extends StatelessWidget {
                 onChanged: enabled
                     ? (v) {
                         form.classSize = v;
+                        // A class needs a place, so its row opens.
+                        if (form.needsPlace) form.open = BookingRow.place;
                         onRequestChanged();
                       }
                     : null,
@@ -364,6 +370,7 @@ class BookingDetailsStep extends StatelessWidget {
     final c = context.colors;
     final p = screen.place;
     final hint = HiCoachText.label.copyWith(color: c.grey);
+    final placeHint = form.classSize.isEmpty ? p.hint : p.classHint;
     return [
       if (p.search) ...[
         HcPlaceField(
@@ -372,7 +379,7 @@ class BookingDetailsStep extends StatelessWidget {
           withRecent: false,
           onPick: onPickPlace,
         ),
-        Text(p.hint, style: hint),
+        if (placeHint != null) Text(placeHint, style: hint),
         if (form.picked?.chargeLine case final charge?)
           Text(charge, style: HiCoachText.labelStrong.copyWith(color: c.ink))
         else if (p.chargeHint case final charge?)
@@ -385,7 +392,7 @@ class BookingDetailsStep extends StatelessWidget {
           maxLength: p.max,
           textCapitalization: TextCapitalization.sentences,
         ),
-        Text(p.hint, style: hint),
+        if (placeHint != null) Text(placeHint, style: hint),
         HcTextField(
           label: p.detailLabel,
           controller: form.place.detail,
