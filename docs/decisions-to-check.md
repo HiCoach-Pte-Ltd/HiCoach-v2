@@ -494,6 +494,17 @@ Nothing is waiting here now.
 - **Q3. Encryption.** Apple asks for each build. If HiCoach uses only standard encryption, as you answered for the old
   app, that answer can go in the app once and Apple stops asking.
 
+## Two questions about who is told what
+
+- **Q4. A coach cancels, and the student only uses the website.** The spec emails only what the student must act on, so a
+  cancelled lesson or group class shows as a notice on their pages and, for people with the app, on their phone. Someone
+  who only uses hicoach.app and doesn't open it could turn up at the court. Shall HiCoach also email them that it is
+  cancelled? Yes: one more email for each cancellation, only to people no phone notice reached. No: it stays as it is.
+  Recommended: yes.
+- **Q5. A coach's "expected" earnings and a small group class.** A class with fewer students than its minimum isn't
+  counted, even after the time when it could still be cancelled for that has passed, so the figure is a little low.
+  Shall it count from then? Yes: the figure rises to what the coach will get. No: it stays cautious.
+
 ## Choices on screens: no reply needed unless you want a change
 
 Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
@@ -785,6 +796,13 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   `docs/deploy/joshua-steps.md`, section O. It was written from the code. Please read it before the store forms.
 - **S111. Reporting a review or a coach's profile.** Being built: students can report both, as they can a chat, because
   Apple asks for it. Staff decide what happens.
+- **S113. Group classes, the words** (#690, #701, #715, #726, #735, #757). A class made too late to be checked for too few
+  students says what each pays. When the student who started a class cancels it, the coach reads "…is cancelled for
+  everyone. Mira, who started it, cancelled. Nobody is charged." The app's booking screen shows one of the coach's
+  open classes above the times, then "Show 2 more classes". A notice about a week opens that week, or says "You don't
+  have a place in this class any more." What a class costs has not changed.
+- **S114. Messages** (#681, #714, #721). "Message" shows only where the chat can be opened. A lesson card in a chat changes
+  once it is answered. Staff see the oldest reported chat first, where it was the newest.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
