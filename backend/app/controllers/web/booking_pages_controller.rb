@@ -18,7 +18,8 @@ module Web
     before_action :find_coach
     before_action -> { ask_for_number(%w[packages package].include?(action_name) ? "/#{@coach.slug}/packages" : "/#{@coach.slug}") }
 
-    # GET /:slug?length=90 (the length in minutes; 1 h when there is none). With a custom time
+    # GET /:slug?length=90&wanted=2026-12-16T19:00:00+08:00 (the length in minutes; 1 h when there is none; wanted: a time,
+    # or times, the person couldn't have, for the suggested ones). With a custom time
     # (?day=2026-12-16&starts=06:00&minutes=75) the form asks for it in place of the starts; a time
     # that can't be asked for goes back to the custom time page, which says why.
     def show
@@ -26,7 +27,8 @@ module Web
         @custom = custom_page
         return redirect_to(@custom.time_path) unless @custom.open? && @custom.picked? && @custom.free?
       end
-      @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
+      @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length],
+                                                                  wanted: read_times(params[:wanted]).compact)
       open_to_search(@coach.slug) if ::Explore::Listed.shown?(@coach, Time.current)
       # Coming back from the custom time isn't a new view.
       count_view unless @custom
@@ -137,7 +139,9 @@ module Web
       return redirect_to(custom_page.time_path) if custom_param
 
       flash[:book_kept] = keep_picks
-      redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)))
+      # A start gone meanwhile: the page suggests others near it.
+      wanted = times_param.compact.first(::Requests::Book::MAX_TIMES).map(&:iso8601) if e.code == "slot_not_offered"
+      redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)), wanted: wanted)
     end
 
     private
@@ -157,7 +161,7 @@ module Web
       kept = KEPT.filter_map do |name|
         [ name, params[name].first(KEPT_TYPED.include?(name) ? ::Requests::Book::NOTE_MAX : 40) ] if params[name].is_a?(String)
       end.to_h
-      times = Array(params[:times]).grep(String).first(::Requests::Book::MAX_TIMES).map { _1.first(40) }
+      times = Array(params[:times]).grep(String).uniq.first(::Requests::Book::MAX_TIMES).map { _1.first(40) }
       kept["times"] = times if times.any?
       kept.to_json.bytesize > KEPT_BYTES ? kept.except(*KEPT_TYPED) : kept
     end
@@ -194,8 +198,10 @@ module Web
     end
 
     # The starts ticked: a Time for each, nil for one that can't be read.
-    def times_param
-      Array(params[:times]).first(50).map do |value|
+    def times_param = read_times(params[:times])
+
+    def read_times(values)
+      Array(values).first(50).map do |value|
         Time.zone.iso8601(value) if value.is_a?(String)
       rescue ArgumentError
         nil

@@ -27,6 +27,10 @@
     </div>
   <% end %>
 
+  <% if @page.other_times_query %>
+    <a class="web-button" href="/<%= @page.coach.slug %>?<%= @page.other_times_query %>"><%= Student::BookingPage::OTHER_TIMES_LABEL %></a>
+  <% end %>
+
   <% [ [ @page.approve_line, Student::LessonPage::APPROVE_LABEL ], [ @page.lost_hold_line, Student::LessonPage::FIX_LABEL ],
        [ @page.approve_booking_line, (Student::LessonPage::APPROVE_LABEL unless @page.other_payer) ] ].each do |line, label| %>
     <% next unless line %>

@@ -40,6 +40,15 @@ class BookingScreen {
         ),
       ),
       lengthPriceLines = jsonStrings(j, 'length_price_lines'),
+      suggested = switch (j.containsKey('suggested')
+          ? jsonOptMap(j, 'suggested')
+          : null) {
+        final s? => (
+          name: jsonString(s, 'label'),
+          starts: jsonList(s, 'starts', BookingStart.fromJson),
+        ),
+        null => null,
+      },
       days = jsonList(j, 'days', BookingDay.fromJson),
       noneLine = jsonOptString(j, 'none_line'),
       customLabel = jsonOptString(j, 'custom_label'),
@@ -151,6 +160,10 @@ class BookingScreen {
 
   /// "1 h 30 min, S$120", one for each sport.
   final List<String> lengthPriceLines;
+
+  /// "Suggested": free starts near the time asked for, each with its day in
+  /// its label. They are on their days too.
+  final ({String name, List<BookingStart> starts})? suggested;
 
   /// The next 4 weeks.
   final List<BookingDay> days;

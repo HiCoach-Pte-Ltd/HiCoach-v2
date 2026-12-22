@@ -27,6 +27,7 @@
     "buttons": { "move": null, "cancel": null, "take_back": "Take back request", "no_moves_line": null },
     "coach_request": null,
     "own_request": null,
+    "other_times": null,
     "report_weather": null,
     "report_no_show": null,
     "take_back_no_show": null,

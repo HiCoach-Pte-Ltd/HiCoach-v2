@@ -260,6 +260,15 @@ class StudentLesson {
         final r? => OwnRequest.fromJson(r),
         null => null,
       },
+      otherTimes = switch (j.containsKey('other_times')
+          ? jsonOptMap(j, 'other_times')
+          : null) {
+        final o? => (
+          label: jsonString(o, 'label'),
+          address: jsonString(o, 'address'),
+        ),
+        null => null,
+      },
       reportWeather = switch (jsonOptMap(j, 'report_weather')) {
         final r? => jsonString(r, 'label'),
         null => null,
@@ -345,6 +354,10 @@ class StudentLesson {
   final LessonButtons buttons;
   final CoachRequest? coachRequest;
   final OwnRequest? ownRequest;
+
+  /// "Pick another time", for a request the coach declined or didn't answer,
+  /// and the app's booking screen it opens, with times near the one asked for.
+  final ({String label, String address})? otherTimes;
 
   /// "Report weather", while weather can be reported on the lesson; it opens
   /// the screen at its `api_path` (`weatherPath`).
