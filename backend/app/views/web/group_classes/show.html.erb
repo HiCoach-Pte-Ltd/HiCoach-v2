@@ -137,7 +137,7 @@
       </div>
     <% else %>
       <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form" do %>
-        <%= render "who", label: "Who is joining?", myself: @page.myself_ticked?, placed: @page.myself_in?(GroupClasses::Join) %>
+        <%= render "who", label: "Who is joining?", myself: @page.myself_ticked?, service: GroupClasses::Join %>
         <% if @page.weekly_line %>
           <p class="web-money"><%= @page.weekly_line %></p>
         <% end %>
