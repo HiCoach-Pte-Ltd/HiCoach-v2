@@ -144,7 +144,7 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
                         amount_cents: 8000, intent_id: "int_held", held_at: t("2026-12-14 10:00"))
     sign_in_staff
     get admin_lesson_path(owed)
-    assert_match(/Owed\s*S\$80 \(issuer declined\)/, money_section)
+    assert_match(/Owed\s*S\$80 \(the card was declined, Airwallex says: issuer declined\)/, money_section)
     get admin_lesson_path(held)
     assert_match(/Held on the card\s*S\$80\b/, money_section)
   end
@@ -174,5 +174,25 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_includes response.body, "Coach answers a booking"
     assert_includes response.body, "Other side sees a cancellation"
+
+    # A coach's name opens their page.
+    create_request(learner: :marcus, starts_at: 5.days.from_now, ends_at: 5.days.from_now + 1.hour)
+    get admin_response_times_path
+    assert_select "tbody a[href=?]", admin_coach_path(coach_profiles(:daniel)), "Daniel Reyes"
+  end
+
+  test "why a lesson was cancelled reads as words on its page and on the student's" do
+    sign_in_staff
+    lesson = lessons(:chloe_dec_19)
+    lesson.update!(status: "cancelled")
+    Cancellation.create!(lesson: lesson, reason: "no_answer_from_student", inside_window: false)
+    get admin_student_path(users(:lisa))
+    assert_select "td", "Cancelled: the student didn't answer in time"
+
+    LessonEvent.record!(lesson, "cancelled", data: { reason: "coach", detail: "unwell" })
+    LessonEvent.record!(lesson, "made", data: { status: "confirmed", created_via: "coach_confirmed" })
+    get admin_lesson_path(lesson)
+    assert_select "td", "Cancelled (by the coach: Sick)"
+    assert_select "td", "Lesson made (booked by the coach)"
   end
 end

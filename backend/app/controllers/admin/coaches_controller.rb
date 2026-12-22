@@ -10,6 +10,8 @@ module Admin
     # The coach's page shows this many of the latest earnings.
     EARNINGS_SHOWN = 5
 
+    before_action :keep_list, only: :index
+
     # GET /coaches?view=all|hidden|verified&q=
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "all"

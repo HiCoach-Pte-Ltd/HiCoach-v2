@@ -5,13 +5,14 @@ module Admin
   class DisputesController < BaseController
     OVER_SHOWN = 50
 
-    # GET /admin/disputes
+    # GET /admin/disputes, and ?over=all for every one that is over
     def index
       disputes = CardDispute.includes(card_payment: [ :payer, { lesson: [ :learner, { coach_profile: :user } ],
                                                           group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ],
                                       package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { coach_profile: :user } ])
       @open = disputes.where.not(status: CardDispute::OVER_STATUSES).order(Arel.sql("respond_by IS NULL, respond_by, opened_at"))
-      @over = disputes.where(status: CardDispute::OVER_STATUSES).order(updated_at: :desc).limit(OVER_SHOWN)
+      @over_count = CardDispute.where(status: CardDispute::OVER_STATUSES).count
+      @over = disputes.where(status: CardDispute::OVER_STATUSES).order(updated_at: :desc).limit(params[:over] == "all" ? nil : OVER_SHOWN)
     end
 
     # GET /admin/disputes/:id/evidence: a lesson's or class place's booking, answers, calendar events, chat and
