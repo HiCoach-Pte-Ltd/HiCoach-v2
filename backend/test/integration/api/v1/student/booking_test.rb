@@ -127,6 +127,13 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ [], 0 ], screen.values_at("reviews", "all_reviews_count")
   end
 
+  test "the button to message the coach, also while they take no bookings" do
+    assert_equal "Message Daniel", ask["coach"]["message_label"]
+    daniel.weekly_availabilities.delete_all
+    screen = ask
+    assert_equal [ "closed", "Message Daniel" ], [ screen["state"], screen["coach"]["message_label"] ]
+  end
+
   test "a coach without a video, tags or the badge: the fields are there, empty" do
     coach = ask["coach"]
     assert_equal [ nil, nil, false, nil, [] ], coach.values_at("video_url", "video_label", "verified", "badge", "tags")

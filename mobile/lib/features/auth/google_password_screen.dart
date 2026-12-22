@@ -55,7 +55,9 @@ class _GooglePasswordScreenState extends ConsumerState<GooglePasswordScreen> {
       error = switch (e.code) {
         // The same line as a wrong password on the email sign-in screen.
         'invalid_login' => "That email and password don't match.",
-        'account_switched_off' || 'network_error' => e.message,
+        'too_many_tries' ||
+        'account_switched_off' ||
+        'network_error' => e.message,
         _ => 'Something went wrong. Try again.',
       };
     } on Object {

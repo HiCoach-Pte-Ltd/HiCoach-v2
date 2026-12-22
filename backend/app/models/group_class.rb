@@ -108,6 +108,12 @@ class GroupClass < ApplicationRecord
     closes_at if closes_at > night_check_at
   end
 
+  # Which checks for too few students it will still be given (GroupClasses::MinimumCheck): each once, and not one
+  # whose time had passed when the class was made. With none left it runs with whoever is in it.
+  def night_check_ahead? = night_checked_at.nil? && created_at < night_check_at
+  def window_check_ahead? = !window_check_at.nil? && window_checked_at.nil? && created_at < window_check_at
+  def runs_with_any? = !night_check_ahead? && !window_check_ahead?
+
   # The code in the link students join through: the series' for a week of a weekly class.
   def shared_code = weekly? ? group_class_series.display_code : display_code
 

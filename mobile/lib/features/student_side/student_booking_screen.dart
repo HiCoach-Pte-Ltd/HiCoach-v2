@@ -1046,6 +1046,9 @@ class _Band extends StatelessWidget {
             )
           else if (screen != null)
             Row(
+              // The photo and the heart stay by the name when a badge and
+              // tags make the words tall, as on hicoach.app.
+              crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space12,
               children: [
                 HcAvatar(
@@ -1092,7 +1095,9 @@ class _Band extends StatelessWidget {
               ],
             ),
           if (title == null &&
-              (screen?.coachVideo != null || screen?.packages != null))
+              (screen?.coachVideo != null ||
+                  screen?.messageLabel != null ||
+                  screen?.packages != null))
             Wrap(
               spacing: HiCoachShape.space8,
               runSpacing: HiCoachShape.space8,
@@ -1104,6 +1109,15 @@ class _Band extends StatelessWidget {
                     onPressed: () => openCoachVideo(context, url: video.url),
                     icon: const Icon(Symbols.play_arrow_rounded, size: 20),
                     label: Text(video.label),
+                  ),
+                // The lines for no free times and for a coach who isn't
+                // taking bookings say to message them: this is where.
+                if (screen?.messageLabel case final label?)
+                  OutlinedButton.icon(
+                    style: inkFocusRing(c, rest: BorderSide(color: c.line)),
+                    onPressed: () => context.push(Routes.studentChat(slug)),
+                    icon: const Icon(Symbols.chat_bubble_rounded, size: 20),
+                    label: Text(label),
                   ),
                 // Its own way in beside booking (Joshua, 21 Dec 2026): the
                 // coach's packages on offer. Booking below stays as it is.
