@@ -40,6 +40,16 @@ A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all 
 Apple Pay on hicoach.app needs `docs/deploy/staging.md`, step 13, done again in the real Airwallex account once
 v2 answers on that address. Leave `AIRWALLEX_APPLE_PAY` off until then: cards work without it.
 Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
+PayNow for packages is the same with step 15, item 1, and `AIRWALLEX_PAYNOW`. Leave it off until it has been tried on the
+test site: nothing about it has been yet.
+
+Crash reports: put `SENTRY_DSN` on the live backend, the same value as the test site's `STAGING_SENTRY_DSN`
+(`docs/deploy/joshua-steps.md`, N), once the privacy policy says so (N, "Before you start"). Without it nothing breaks,
+and a live error is only in the server's log.
+
+Ending Sign in with Apple when an account closes: put `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID` and `APPLE_SIGN_IN_KEY`
+on the live backend (`docs/deploy/joshua-steps.md`, P). Without them accounts close as before, and HiCoach stays on
+the person's list at Apple.
 
 ## The night, in order
 

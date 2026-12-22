@@ -93,6 +93,12 @@ The sandbox has two accounts. Apple Pay was set up on **Joshua Tan**, but the te
 its button doesn't show (22 Dec 2026). Add the address there too, then try it: `docs/deploy/staging.md`, step 13, items
 5 and 6. Claude can't sign in to Airwallex, and has no iPhone.
 
+### D3. Switch on Google Pay in the sandbox (5 minutes, on a computer)
+
+Unblocks: trying the Google Pay button on the test site. Steps: `docs/deploy/staging.md`, step 14, item 1. Then tell
+Claude, who switches the button on, and you try it (item 4). PayNow is on the same Airwallex page (C above), so do both
+at once.
+
 ### E. Google Calendar (20 minutes, then Google's review)
 
 1. `docs/deploy/staging.md`, step 11: items 2 to 4 in the Google Cloud console, its Cloud Shell paste, then
