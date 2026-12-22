@@ -116,7 +116,6 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # Airwallex's form lets a student type any card. Only one issued in Singapore is taken.
   test "with Apple Pay on, the approval offers it too, and still only holds the amount" do
     give_card(sarah)
     lesson = sarahs_lesson
@@ -135,6 +134,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     ENV.delete("AIRWALLEX_APPLE_PAY")
   end
 
+  # Airwallex's form lets a student type any card. Only one issued in Singapore is taken.
   test "approving with a card issued outside Singapore is refused, and the money is let go at once" do
     give_card(sarah)
     lesson = sarahs_lesson
