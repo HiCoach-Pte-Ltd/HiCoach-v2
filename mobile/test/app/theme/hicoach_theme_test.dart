@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
+import 'package:hi_coach/app/theme/hicoach_text.dart';
 import 'package:hi_coach/app/theme/hicoach_theme.dart';
 
 /// WCAG contrast ratio between two opaque colours.
@@ -59,6 +60,21 @@ void main() {
     expect(contrast(edge, c.paper), greaterThanOrEqualTo(3));
     expect(
       contrast(input.hintStyle!.color!, Colors.white),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
+
+  test('questions and calendars are Paper cards with a card title', () {
+    final theme = buildHiCoachTheme();
+    expect(theme.dialogTheme.backgroundColor, c.paper);
+    expect(theme.dialogTheme.titleTextStyle!.fontFamily, HiCoachText.display);
+    expect(theme.datePickerTheme.backgroundColor, c.paper);
+    // Today's number when another day is picked.
+    expect(
+      contrast(
+        theme.datePickerTheme.todayForegroundColor!.resolve({})!,
+        c.paper,
+      ),
       greaterThanOrEqualTo(4.5),
     );
   });

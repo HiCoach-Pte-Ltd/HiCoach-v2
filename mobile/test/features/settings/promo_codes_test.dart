@@ -465,6 +465,25 @@ void main() {
       );
     });
 
+    testPhone('a date typed into the calendar is read day first', (t) async {
+      final app = _app();
+      await _openForm(t, app);
+      await _tapKey(t, 'promo-ends-on');
+      expect(find.text('Tue 22 Dec'), findsOneWidget);
+      await t.tap(find.byTooltip('Switch to input'));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.descendant(
+          of: find.byType(DatePickerDialog),
+          matching: find.byType(TextField),
+        ),
+        '05/01/2027',
+      );
+      await t.tap(find.text('OK'));
+      await t.pumpAndSettle();
+      expect(find.text('Tue 5 Jan 2027'), findsOneWidget);
+    });
+
     testPhone('under the discount the server says what a lesson then '
         'brings, once typing pauses', (t) async {
       final answer = Completer<ResponseBody>();
