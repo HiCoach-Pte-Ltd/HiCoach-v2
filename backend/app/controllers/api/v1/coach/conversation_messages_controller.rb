@@ -3,6 +3,7 @@ module Api
     module Coach
       # The coach sends a message or a card in one of their chats.
       class ConversationMessagesController < CoachController
+        limit_sends only: %i[create lesson_card]
         before_action :find_conversation
 
         # POST /api/v1/coach/conversations/:conversation_id/messages {text}, or {card: "booking_page"}

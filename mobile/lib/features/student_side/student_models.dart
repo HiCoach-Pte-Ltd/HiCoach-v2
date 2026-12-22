@@ -223,13 +223,19 @@ class PastMonth {
 class PastLesson {
   PastLesson.fromJson(Map<String, dynamic> j)
     : id = jsonOptString(j, 'id'),
+      // An older server doesn't send it: a class then opens nothing.
+      classId = j.containsKey('class_id') ? jsonOptString(j, 'class_id') : null,
       when = jsonString(j, 'when'),
       title = jsonString(j, 'title'),
       who = jsonOptString(j, 'who'),
       cost = jsonOptString(j, 'cost');
 
-  /// Null for a group class, which opens nothing.
+  /// The lesson to open, or null for a group class.
   final String? id;
+
+  /// The group class to open. Null for a lesson, and for a class with no page
+  /// left to show (a place given up), which opens nothing.
+  final String? classId;
   final String when;
   final String title;
   final String? who;
@@ -531,7 +537,9 @@ class LessonLinkPage {
       ),
       paymentLine = jsonOptString(j, 'payment_line'),
       acceptLabel = jsonOptString(jsonMap(j, 'buttons'), 'accept'),
-      messageLabel = jsonString(jsonMap(j, 'buttons'), 'message'),
+      messageLabel = j.containsKey('chat_url') && j['chat_url'] == null
+          ? null
+          : jsonString(jsonMap(j, 'buttons'), 'message'),
       decline = switch (jsonOptMap(j, 'decline')) {
         final d? => (
           question: jsonString(d, 'question'),
@@ -563,7 +571,8 @@ class LessonLinkPage {
   final String? acceptLabel;
 
   /// "Message Daniel".
-  final String messageLabel;
+  /// Null when the chat can't be opened any more: the coach's account is shut.
+  final String? messageLabel;
 
   /// What Decline asks first: "Decline this lesson?".
   final ({String question, String line, String button, String keep})? decline;
@@ -979,11 +988,17 @@ class LessonFact {
 /// null when it isn't offered.
 class LessonButtons {
   LessonButtons.fromJson(Map<String, dynamic> j)
-    : move = jsonOptString(j, 'move'),
+    : message = j.containsKey('message')
+          ? jsonOptString(j, 'message')
+          : 'Message',
+      move = jsonOptString(j, 'move'),
       cancel = jsonOptString(j, 'cancel'),
       takeBack = jsonOptString(j, 'take_back'),
       noMovesLine = jsonOptString(j, 'no_moves_line');
 
+  /// Null when the chat can't be opened any more: the coach's account is
+  /// shut. A server from before it was sent always has a chat.
+  final String? message;
   final String? move;
   final String? cancel;
 

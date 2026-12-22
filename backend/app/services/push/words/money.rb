@@ -122,8 +122,8 @@ module Push
         credit = "#{Copy.duration(@data.fetch('minutes'))} of #{@data.fetch('sport_name').downcase} credit with #{coach}"
         cents = @data.fetch("amount_cents")
         back = if cents.positive?
-          "#{Copy.money(cents)} is going back to the card you paid with: what that credit was worth, without HiCoach's fee. " \
-            "It can take a few days to show."
+          "#{Copy.money(cents)} is going back to the #{@data['paynow'] ? 'bank account you paid from' : 'card you paid with'}: " \
+            "what that credit was worth, without HiCoach's fee. It can take a few days to show."
         end
         [ "#{coach} is no longer on HiCoach", [ "#{@data.fetch('coach_name')} is no longer on HiCoach, so your #{credit} can't be used.", back ].compact.join(" "),
           "/my/packages" ]

@@ -318,7 +318,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           page_says "You're in the class as soon as a place opens and it's your turn, and it's charged like any class. You're next in line."
 
           # 6. Daniel is told Marcus's place is cancelled, then that Nina got a place from the list; his class is full again.
-          assert_equal [ [ "Class place cancelled", "Marcus's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled.", "/classes/#{group_class.id}" ],
+          assert_equal [ [ "Class place cancelled", "Marcus's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled. 2 of 3 places taken.", "/classes/#{group_class.id}" ],
                          [ "Class joined", "Nina got a place in #{TITLE} on Wed 16 Dec, 8:00 am from the waiting list. 3 of 3 places taken.",
                            "/classes/#{group_class.id}" ] ],
                        pushed(push, users(:daniel))
@@ -375,7 +375,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
                  "If someone else takes it, you pay nothing.", "/my/classes/#{group_class.id}" ]
         travel_to(t("2026-12-16 06:31")) do
           assert_equal [ late ], pushed(push, lisa)
-          left = [ "Class place cancelled", "Chloe's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50.",
+          left = [ "Class place cancelled", "Chloe's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50. 2 of 3 places taken.",
                    "/classes/#{group_class.id}" ]
           assert_equal [ left ], pushed(push, users(:daniel))
           get "/api/v1/coach/group_classes/#{group_class.id}", headers: daniel_headers
@@ -464,7 +464,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
                            "when the class ends: S$60 at most. If it doesn't suit any more, cancel it on the class's page. " \
                            "That's free until Tue 15 Dec, 8:00 am.", "https://hicoach.app/g/#{group_class.shared_code}" ] ],
                        pushed(push, users(:alex))
-          assert_equal [ [ "Class place cancelled", "Marcus's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled.", "/classes/#{group_class.id}" ],
+          assert_equal [ [ "Class place cancelled", "Marcus's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled. 2 of 3 places taken.", "/classes/#{group_class.id}" ],
                          [ "Class joined", "Alex got a place in #{TITLE} on Wed 16 Dec, 8:00 am from the waiting list. 3 of 3 places taken.",
                            "/classes/#{group_class.id}" ] ],
                        pushed(push, users(:daniel))
@@ -515,7 +515,7 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           end
           follow_redirect!
           page_says "The place is cancelled. Daniel has been told."
-          assert_equal [ "Class place cancelled", "Nina's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled.", "/classes/#{group_class.id}" ],
+          assert_equal [ "Class place cancelled", "Nina's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled. 2 of 3 places taken.", "/classes/#{group_class.id}" ],
                        pushed(push, users(:daniel)).last
           assert_nil GroupClassPlace.find_by!(group_class: group_class, learner: nina_learner).late_charge_cents
         end

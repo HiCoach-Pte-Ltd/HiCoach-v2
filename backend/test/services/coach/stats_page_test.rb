@@ -132,6 +132,14 @@ module Coach
       assert_equal %w[0 0 0], stats("2026-11")[:lessons][:rows].map { _1[:line] }
     end
 
+    test "lessons cancelled in the old app aren't counted" do
+      [ cancelled("2026-12-02 17:00", "student"), cancelled("2026-12-05 17:00", "coach", by: coach.user) ].each do |lesson|
+        V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: now + 1.hour)
+      end
+      cancelled("2026-12-06 17:00", "coach", by: coach.user)
+      assert_equal [ [ "Cancelled by students", "0" ], [ "Cancelled by you", "1" ], [ "Stopped by weather", "0" ] ], stats[:lessons][:rows].map(&:values)
+    end
+
     test "the lessons a student missed, in the month they were booked for" do
       missed = [ lesson("2026-12-01 17:00"), lesson("2026-12-02 17:00", status: "confirmed"), lesson("2026-11-10 17:00"),
                  cancelled("2026-12-03 17:00", "student", inside: true) ] # a cancelled one isn't counted

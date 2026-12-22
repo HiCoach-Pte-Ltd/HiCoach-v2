@@ -86,6 +86,16 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "tell the guard"
   end
 
+  test "a lesson's page has no Message once the coach's account is switched off" do
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    at_sample_time do
+      sign_in_as_lisa
+      get "/home/lessons/#{lessons(:chloe_dec_19).id}"
+    end
+    assert_response :ok
+    assert_select "a[href^='/chat/']", count: 0
+  end
+
   test "a lesson's page opens as the app's lesson screen: the time, the chip, whose it is, then its buttons" do
     at_sample_time do
       sign_in_as_lisa

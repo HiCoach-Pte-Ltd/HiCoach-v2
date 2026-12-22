@@ -49,17 +49,28 @@ Map<int, int> ratesBySize(Map<String, dynamic> j, String key) => {
 
 /// What `GET /api/v1/coach/group_classes/check` says about a time.
 class ClassCheck {
-  const ClassCheck({required this.refusal, required this.warnings});
+  const ClassCheck({
+    required this.refusal,
+    required this.warnings,
+    this.tooFewCheck = '8 pm the night before',
+  });
 
   /// Why a class can't be at this time (the API's sentence), or null.
   final String? refusal;
   final List<String> warnings;
+
+  /// When a class made now is first checked for too few students ("8 pm the
+  /// night before"), or null when it is too late for that.
+  final String? tooFewCheck;
 
   factory ClassCheck.fromJson(Map<String, dynamic> j) {
     final refusal = jsonOptMap(j, 'refusal');
     return ClassCheck(
       refusal: refusal == null ? null : jsonString(refusal, 'message'),
       warnings: jsonStrings(j, 'warnings'),
+      tooFewCheck: j.containsKey('too_few_check')
+          ? jsonOptString(j, 'too_few_check')
+          : '8 pm the night before',
     );
   }
 }
