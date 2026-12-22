@@ -2,10 +2,7 @@ module Admin
   # Staff changing an upcoming lesson's day and time, length or place (Admin::ChangeLesson).
   class LessonChangesController < BaseController
     # GET /lessons/:lesson_id/change
-    def new
-      @lesson = lesson
-      @changes = LessonChange.where(lesson: @lesson).includes(:staff).order(created_at: :desc)
-    end
+    def new = show_form
 
     # POST /lessons/:lesson_id/change {date, time, minutes, scope, place_ticket, place_session, location_detail, reason}
     def create
@@ -15,10 +12,24 @@ module Admin
                                 location_detail: text_param(:location_detail))
       redirect_to admin_student_path(lesson.payer, anchor: "upcoming"), notice: "The lesson is changed. #{told}"
     rescue Refused, ::Requests::Refused => e
-      redirect_to new_admin_lesson_change_path(lesson), alert: e.message
+      # The form comes back as it was typed: a time that is taken is one box to change, not five.
+      flash.now[:alert] = e.message
+      @found = nil
+      show_form(status: :unprocessable_entity)
     end
 
     private
+
+    def show_form(status: :ok)
+      @lesson = lesson
+      @changes = LessonChange.where(lesson: @lesson).includes(:staff).order(created_at: :desc)
+      starts_at = @lesson.starts_at.in_time_zone
+      @date = text_param(:date).presence || starts_at.to_date.iso8601
+      @time = text_param(:time).presence || starts_at.strftime("%H:%M")
+      @minutes = params[:minutes].presence&.to_i || @lesson.duration_minutes
+      @place = Places::Ticket.read(params[:place_ticket])
+      render :new, status: status
+    end
 
     def lesson = @found ||= Lesson.includes(:learner, :sport, :payer, :recurring_series, coach_profile: :user).find(params[:lesson_id])
 

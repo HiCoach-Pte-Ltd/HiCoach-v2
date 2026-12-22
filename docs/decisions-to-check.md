@@ -578,6 +578,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   student's card, as the student's page does.
 - **S31. "Make this a weekly lesson?" names the distance charge.** It said "at S$80 a lesson" and left out the charge for
   the place the student had just picked. The charge's own sentence now follows the price.
+- **S33. Staff can change a lesson from the lesson's own page.** The link was only on the student's page. A time the
+  coach isn't free for no longer empties the form: everything typed stays, with the reason it was refused. The lesson's
+  page also lists what staff changed, who did it and why.
 
 ## Design findings waiting for your pick
 
