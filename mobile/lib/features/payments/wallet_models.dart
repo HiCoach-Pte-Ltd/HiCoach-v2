@@ -9,6 +9,7 @@ class Wallet {
     required this.pendingCents,
     required this.pending,
     this.disagreedLine,
+    this.unpaidLine,
     required this.withdraw,
     required this.onTheWay,
     this.owedLine,
@@ -30,6 +31,10 @@ class Wallet {
   /// backend ("S$76.12 waits until HiCoach decides about a lesson."); null
   /// when nothing does.
   final String? disagreedLine;
+
+  /// "S\$80 for a lesson isn't paid yet. Your share is added once the student
+  /// pays.", which is in neither figure; null when no student owes.
+  final String? unpaidLine;
   final WithdrawOffer withdraw;
 
   /// Withdrawals asked for and not paid yet, as one amount.
@@ -66,6 +71,9 @@ class Wallet {
       // Newer than the rest: a backend from before it sends none.
       disagreedLine: json.containsKey('disagreed_line')
           ? jsonOptString(json, 'disagreed_line')
+          : null,
+      unpaidLine: json.containsKey('unpaid_line')
+          ? jsonOptString(json, 'unpaid_line')
           : null,
       withdraw: WithdrawOffer.fromJson(jsonMap(json, 'withdraw')),
       onTheWay: onTheWay == null ? null : MoneyOnTheWay.fromJson(onTheWay),
