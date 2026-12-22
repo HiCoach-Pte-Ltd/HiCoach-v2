@@ -75,9 +75,9 @@ env:
   # somewhere else. The test backend also takes test cards from here (US: the "always accepted"
   # Visa). The backend ignores this setting when it runs with the live keys.
   AIRWALLEX_TEST_CARD_COUNTRIES: US
-  # Apple Pay in the card forms on the student pages (docs/deploy/staging.md, "Apple Pay"). "1" once Airwallex has
-  # registered the test backend's address; before that the button shows and every try fails.
-  AIRWALLEX_APPLE_PAY: ""
+  # Apple Pay in the card forms on the student pages (docs/deploy/staging.md, "Apple Pay"). "1" because Airwallex
+  # registered the test backend's address on 22 Dec 2026; on any other address the button shows and every try fails.
+  AIRWALLEX_APPLE_PAY: "1"
   # The secret Airwallex signs its messages to the test backend with (docs/deploy/staging.md,
   # "Airwallex's messages"). "1" once it is stored in Secret Manager; until then the address
   # Airwallex would send to isn't there.

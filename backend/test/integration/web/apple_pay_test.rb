@@ -57,4 +57,11 @@ class WebApplePayTest < ActionDispatch::IntegrationTest
       end
     end
   end
+
+  # Airwallex's file for the sandbox (staging.md, "Apple Pay"), which Apple rejects if a single character changes.
+  test "the file in the repository is Airwallex's, unchanged" do
+    get DOMAIN_FILE
+    assert_response :ok
+    assert_equal "c00d5824a5b2b30dad4fa7a20f35f8568711890df5beaed86a83f922364f5bb2", Digest::SHA256.hexdigest(response.body)
+  end
 end

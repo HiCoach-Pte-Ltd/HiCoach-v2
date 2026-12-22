@@ -634,6 +634,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   6 Jan, 9:00 am." when a later week is booked. The app's page of a class also names it first, "Weekly rally with
   James Wu.", when it is cancelled, full, started or taken, or when they are on its waiting list. Before, it said only
   "James cancelled this class".
+- **S45. Removing a holiday that cancelled group classes.** Lessons come back when a coach removes a holiday, and
+  classes don't. That rule is not new, but the app never said it: the page only said the coach's hours are open again.
+  It now says "2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. To run them, make them again.",
+  before and after, and that penalty points stay.
 - **S46. A student's holiday over a group class.** The page that asks before setting it said "Mira's place is given up."
   and not what that costs, while a lesson's line says "Nothing is charged." It now says "Mira's place is given up.
   Nothing is charged." when it's free, and what is paid when it's late, as before. It also says "Mira's weekly class

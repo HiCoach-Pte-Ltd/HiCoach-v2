@@ -1262,7 +1262,7 @@ Errors: `404 not_found` (not the signed-in coach's holiday, or no holiday), `409
 | `classes` | For days added: the group classes they cancel, each as the holiday preview's `classes` entries; `[]` when removing |
 | `requests` | For days added: `count` and `line`, as the holiday preview's |
 | `students` | Each payer who is told (and learner, "Lisa Moh, for Chloe"): `name` and `line`, "Back on Sat 26 Dec.", "Cancelled Thu 31 Dec.", or both |
-| `what_happens` | Lines: "Your hours Thu 24 – Sun 27 Dec are open again, so students can book them."; "The days already past stay as holiday." (removing one that has started); "Your hours are blocked Mon 28 – Thu 31 Dec, so no one can book them." (days added); "Lessons less than 24 hours away stay cancelled, so no student is put back in a lesson without warning." (when one does); "Penalty points and declined requests from this holiday stay as they are." |
+| `what_happens` | Lines: "Your hours Thu 24 – Sun 27 Dec are open again, so students can book them."; "The days already past stay as holiday." (removing one that has started); "Your hours are blocked Mon 28 – Thu 31 Dec, so no one can book them." (days added); "Lessons less than 24 hours away stay cancelled, so no student is put back in a lesson without warning." (when one does); "2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. To run them, make them again." (group classes to come that the holiday cancelled in the days it frees; none comes back); "Penalty points and declined requests from this holiday stay as they are." |
 | `done` | `null` |
 
 Every sentence is written by the backend (wording Recommended, 7 Dec 2026).
@@ -1271,7 +1271,7 @@ Example (Sat 12 Dec 2026, 8:45 am, removing Daniel's Thu 24 - Sun 27 Dec holiday
 
 ### DELETE /api/v1/coach/holidays/:id, PATCH /api/v1/coach/holidays/:id
 
-Removes the holiday, or changes its dates (PATCH body `{"starts_on": "2026-12-24", "ends_on": "2026-12-25"}`, both needed: `400 bad_request`), inside the coach's write lock, as the change preview says. Same errors. Each payer with lessons back on or newly cancelled is told once (notification `coach_holiday_removed` or `coach_holiday_changed`); a payer whose lessons stay as they were is not told. Answer `200`: the change preview as it was before, with `done`: `{"title": "Holiday removed", "lines": ["2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec."], "told": "Sarah Chen and Lisa Moh have been told"}` (title "Holiday dates changed" for PATCH; `lines` holds `back_line`, `staying_line` and, for days added, who lost which lesson; `told` is `null` when nobody is told).
+Removes the holiday, or changes its dates (PATCH body `{"starts_on": "2026-12-24", "ends_on": "2026-12-25"}`, both needed: `400 bad_request`), inside the coach's write lock, as the change preview says. Same errors. Each payer with lessons back on or newly cancelled is told once (notification `coach_holiday_removed` or `coach_holiday_changed`); a payer whose lessons stay as they were is not told. Answer `200`: the change preview as it was before, with `done`: `{"title": "Holiday removed", "lines": ["2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec."], "told": "Sarah Chen and Lisa Moh have been told"}` (title "Holiday dates changed" for PATCH; `lines` holds `back_line`, `staying_line`, the group classes that stay cancelled and, for days added, who lost which lesson; `told` is `null` when nobody is told).
 
 ### A holiday for one student: /api/v1/coach/student_holidays
 
