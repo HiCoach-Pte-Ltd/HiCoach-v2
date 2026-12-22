@@ -41,6 +41,11 @@
       ]
     }
   ],
+  "fold": {
+    "first_days": 3,
+    "more_label": "Show 14 more days",
+    "fewer_label": "Show fewer days"
+  },
   "none_line": null,
   "message_label": null,
   "note_label": "Note for Daniel (optional)",

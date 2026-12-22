@@ -41,7 +41,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Your packages", "Daniel Reyes", nil ], [ body["title"], coach["name"], body["none_line"] ]
     assert_equal [ "10 h of credit until 11 Dec 2027" ], coach["credit_lines"]
     assert_equal [ { "id" => @purchase.id, "line" => "Your 10 hours of tennis renews automatically.", "button" => "Turn off",
-                     "auto_renew" => true, "renew_now_line" => nil, "api_path" => off_path, "web_url" => nil } ],
+                     "auto_renew" => true, "renew_now_line" => nil, "shown_cents" => nil, "api_path" => off_path, "web_url" => nil } ],
                  coach["packages"]
 
     get "/api/v1/student/home", headers: lisa_headers
@@ -107,8 +107,8 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     # She is told what turning it on does before she turns it on, at the package's own price.
     with_payments do
       get PACKAGES, headers: lisa_headers
-      assert_equal [ "Turn on", "Turning this on buys the next package now: S$955 from your card." ],
-                   packages.sole.values_at("button", "renew_now_line")
+      assert_equal [ "Turn on and pay S$955", "Turning this on buys the next package now: S$955 from your card.", 95_500 ],
+                   packages.sole.values_at("button", "renew_now_line", "shown_cents")
     end
     # With payments off turning it on takes nothing, so nothing is said of a card being charged.
     get PACKAGES, headers: lisa_headers
@@ -123,6 +123,38 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     end
     renewal = PackagePurchase.find_by!(renewed_from: @purchase)
     assert_equal [ 1, renewal.id ], [ PackagePurchase.where(renewed_from: @purchase).count, packages.sole["id"] ]
+  end
+
+  test "turning on buys the next package only for the price the button said, and the notice says it is being bought" do
+    give_card(lisa)
+    @purchase.update!(auto_renew: false)
+    with_payments do
+      # Her screen is open with 10 h left; then a lesson takes all of it, and the old "Turn on" is tapped.
+      create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 18:00"))
+      assert_no_enqueued_jobs(only: RenewPackageJob) do
+        [ nil, 95_000, "" ].each do |shown|
+          post on_path, params: { shown_cents: shown }, headers: lisa_headers, as: :json
+          assert_response :conflict
+          assert_equal [ "renew_price_not_shown", "Nothing is bought yet. Turning this on now buys the next package for S$955.", nil ], error
+        end
+      end
+      assert_not @purchase.reload.auto_renew
+
+      # Sent again before the package is bought (a lost answer), it says the same and buys no second one.
+      assert_enqueued_jobs(1, only: RenewPackageJob) do
+        2.times do
+          post on_path, params: { shown_cents: 95_500 }, headers: lisa_headers, as: :json
+          assert_response :ok
+          assert_equal "Your 10 hours of tennis renews automatically. The next package is being bought now for S$955.", body["notice"]
+        end
+      end
+      perform_enqueued_jobs(only: RenewPackageJob)
+      assert_equal 95_500, PackagePurchase.paid.find_by!(renewed_from: @purchase).price_cents
+
+      # And once it is bought, nothing says another one is.
+      post on_path, headers: lisa_headers, as: :json
+      assert_equal "Your 10 hours of tennis renews automatically.", body["notice"]
+    end
   end
 
   test "turning on says nothing of buying while credit is left, a request waits for the coach, or the price went up" do

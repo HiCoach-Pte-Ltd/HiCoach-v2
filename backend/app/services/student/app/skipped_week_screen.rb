@@ -19,7 +19,7 @@ module Student
           coach: { id: coach.id, slug: coach.slug, name: coach.user.name, first_name: @page.coach_first_name, photo_url: coach.photo_link },
           intro_lines: @page.intro_lines, one_time: @page.one_time?, max_times: @page.limit,
           suggested: (day(@page.suggestions_label, @page.suggestions) if @page.suggestions.any?),
-          days: days.map { day(_1.label, _1.slots) },
+          days: days.map { day(_1.label, _1.slots) }, fold: MovePage.fold(days),
           none_line: (@page.none_line if days.empty?), message_label: (@page.message_label if days.empty?),
           note_label: (@page.note_label if days.any?), note_max: @page.note_max, button: (@page.button if days.any?),
           back_label: @page.back_label }
