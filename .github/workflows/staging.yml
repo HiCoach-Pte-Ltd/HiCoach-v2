@@ -5,7 +5,7 @@
 # hicoach-coach in the hicoach-app project), connected to a test backend with made-up data. It is for
 # Joshua and testers only until cutover, when it switches to the live backend.
 #
-#   backend – on a push to main, or by hand: builds backend/Dockerfile, stores the image in Artifact
+#   backend – on a push to main that changes the backend, or by hand (always then): builds backend/Dockerfile, stores the image in Artifact
 #             Registry and deploys it to the Cloud Run service hicoach-backend-staging, which switches
 #             off when idle. Each start prepares the database (bin/docker-entrypoint). Then the Cloud
 #             Run job hicoach-staging-sample-week loads the sample week for daniel@example.sg when it
@@ -120,7 +120,25 @@ jobs:
       - name: Set up the Google Cloud command line
         uses: google-github-actions/setup-gcloud@v3
 
+      # A deploy restarts the test backend, and a page opened meanwhile waits for it. A merge that changes only the
+      # app needs none (17 of the 93 merges of 22 Dec 2026). The comparison is with the commit that is running, not
+      # the last push, so a backend change whose deploy failed or was replaced in the queue still goes out next time.
+      # A changed GitHub variable or secret isn't seen here: run the workflow by hand, which always deploys.
+      - name: See whether this backend is already running
+        id: live
+        if: github.event_name == 'push'
+        run: |
+          image=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format json \
+            | jq -r 'select(.status.latestCreatedRevisionName == .status.latestReadyRevisionName) | .spec.template.spec.containers[0].image') || image=""
+          commit=${image##*:}
+          if [[ "$commit" =~ ^[0-9a-f]{40}$ ]] && git fetch --quiet --depth 1 origin "$commit" \
+            && git diff --quiet "$commit" HEAD -- backend .github/workflows/staging.yml; then
+            echo "same=1" >> "$GITHUB_OUTPUT"
+            echo "Test backend: not restarted. It already runs this backend (from $commit)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Build the backend image and store it
+        if: steps.live.outputs.same != '1'
         run: |
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           docker build -t "$IMAGE:$GITHUB_SHA" backend
@@ -140,7 +158,9 @@ jobs:
       # GOOGLE_MAPS_API_KEY is the key for place search (docs/deploy/staging.md, step 8; stored 8 Dec 2026).
       # --timeout is the longest one request may last: an hour, so that an open chat's live connection
       # (a web socket, one long request) isn't cut every five minutes. The app connects again after.
+      # --cpu-boost gives extra processor only while the server starts, so a page that wakes it waits less.
       - name: Deploy to Cloud Run
+        if: steps.live.outputs.same != '1'
         run: |
           MORE_SECRETS=""
           if [ "$AIRWALLEX" = "1" ]; then
@@ -159,7 +179,7 @@ jobs:
             --image "$IMAGE:$GITHUB_SHA" --args=./bin/rails,server \
             --service-account "$RUN_ACCOUNT" --add-cloudsql-instances "$CLOUD_SQL" \
             --allow-unauthenticated --min-instances 0 --max-instances 1 --memory 1Gi --cpu 1 --timeout 3600 \
-            --no-cpu-throttling \
+            --no-cpu-throttling --cpu-boost \
             --set-env-vars "^|^HICOACH_STAGING=1|SOLID_QUEUE_IN_PUMA=1|DATABASE_HOST=$DATABASE_HOST|CORS_ORIGINS=$CORS_ORIGINS|WEB_BASE_URL=$WEB_BASE_URL|GOOGLE_CLIENT_IDS=$GOOGLE_CLIENT_IDS|GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID|APPLE_CLIENT_IDS=$APPLE_CLIENT_IDS|APPLE_WEB_CLIENT_ID=$APPLE_WEB_CLIENT_ID|MEDIA_BUCKET=$MEDIA_BUCKET|MEDIA_SIGNER=$RUN_ACCOUNT|AIRWALLEX_TEST_CARD_COUNTRIES=$AIRWALLEX_TEST_CARD_COUNTRIES|AIRWALLEX_APPLE_PAY=$AIRWALLEX_APPLE_PAY|FCM_PROJECT=$FCM_PROJECT" \
             --set-secrets "HICOACH_DATABASE_PASSWORD=staging-database-password:latest,SECRET_KEY_BASE=staging-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=staging-devise-jwt-secret-key:latest,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=staging-ar-primary-key:latest,ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY=staging-ar-deterministic-key:latest,ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT=staging-ar-key-derivation-salt:latest,GOOGLE_MAPS_API_KEY=staging-google-maps-api-key:latest$MORE_SECRETS" \
             --quiet
@@ -175,6 +195,7 @@ jobs:
 
       # GOOGLE_MAPS_API_KEY lets it put the sample places on the map (SampleWorld.link_places!).
       - name: Load the sample week (only when missing, unless asked to reload)
+        if: steps.live.outputs.same != '1'
         env:
           ONLY_IF_MISSING: ${{ inputs.sample_week && '0' || '1' }}
         run: |

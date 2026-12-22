@@ -2742,11 +2742,23 @@ Details (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 On hicoach.app (built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 
 - The page is one page, as before: "Length" as four buttons, then the days, then the day's starts, then the form. Changing the length opens the page again at that length, which clears the starts picked.
-- The days are the next 4 weeks. Since 12 Dec 2026 (the student pages' look, piece 4) the days with a free start are listed one under another, each with its name over its starts, as on the move page: the first three show and the rest open in place under "Show 19 more days". A day with no free start isn't listed. This replaces the row of seven days to tap.
+- The days are the next 4 weeks. Since 12 Dec 2026 (the student pages' look, piece 4) the days with a free start are listed one under another, each with its name over its starts, as on the move page: the first three show and the rest open in place under "Show 19 more days". A day with no free start isn't listed. This replaces the row of seven days to tap. Changed 23 Dec 2026, see the end of this section.
 - The starts are under "Morning" (before 12 pm), "Afternoon" (12 to 5 pm) and "Evening" (from 5 pm), the parts "Lost to weather, by time of day" uses. The drawing has only Morning and Evening because Daniel's sample hours have no afternoon.
 - The starts picked are listed in a "Picked" box just above the money line ("Wed 16 Dec, 7:30 to 8:30 pm"); until 12 Dec 2026 they were under the starts.
 - The cancellation rule moved from above the times to just above "Ask Daniel". The sentence about picking several times is gone.
 - The details step (built 12 Dec 2026): "Place", "Court booking" and "Title and note" are three rows in one box, each showing what is set (the place or note typed, who books the court) and opening when tapped, with the keyboard too and without JavaScript. Their fields are the ones the form always had. The one money line sits above "Ask Daniel" and changes as starts are picked; the server works it out from what the booking itself would hold. The green box with the cancellation rule, the sentences about the hold and "Your lesson is booked once Daniel accepts" are gone from the form, as in the drawing. The new child's name and birth year show only once "A new child" is picked.
+
+Pick a day, then a time, and ask without scrolling (Decided, Joshua, 23 Dec 2026):
+
+- Joshua: "it should be a button where I can press that will bring me to the day, and then it will show me the available timings for that day." The next 4 weeks are day buttons ("Wed 23"), and only the pressed day's times show. This replaces the list of days one under another on the booking page.
+- Joshua: "it is also horrible that i have to scroll so far down to press the button to confirm my slot". Once a time is picked, the times picked, the money line and "Ask Daniel" stay at the foot of the screen, above the tabs.
+
+Details of the two (Recommended: Claude's choice, 23 Dec 2026):
+
+- The page opens on the first day with a free time. A day with none is dashed and can't be pressed. On a phone the days are one row to swipe; on a wider screen, weeks of seven. Times picked on several days are all kept and all listed.
+- Changing the length shows as picked at once, while the page opens again, and it stays on the same day when that day still has a free time.
+- The part that stays says who the lesson is for ("Picked for Chloe"), because "Who is it for?" is further down and may not have been seen. On a very short screen, such as a phone turned sideways, it sits at the end of the form instead.
+- Without JavaScript the days are listed one under another, as before. The pages for moving a lesson and for a skipped week keep their list of days.
 
 The money line where the points above are silent (Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 

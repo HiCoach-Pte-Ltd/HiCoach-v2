@@ -702,9 +702,14 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S63. A distance charge that isn't charged yet.** A coach can save "+S$30 at 5 km" without picking where their trips
   start. HiCoach then has no distance to measure and charges nothing, but the settings row read as if it did. The row now
   ends "Not charged until you pick where your trips start". No price changes.
-- **S64. HiCoach's WhatsApp number, +65 9737 5966 (yours, 23 Dec 2026).** A student who is stopped from booking, or who
+- **S65. HiCoach's WhatsApp number, +65 9737 5966 (yours, 23 Dec 2026).** A student who is stopped from booking, or who
   owes HiCoach for credit they used, now reads the number in the message. "Message HiCoach" under it opens the chat. The
   number shows only in those two messages, not on the website or in emails, which keep hello@hicoach.app.
+- **S64. Booking on hicoach.app: pick a day, and ask without scrolling** (23 Dec 2026). You asked for both. The choices
+  made for you: on a phone the days are one row to swipe; the page opens on the first day with a free time; a day with
+  none is dashed; and the bar that stays at the bottom says who the lesson is for ("Picked for Chloe"), so nobody asks
+  for the wrong person. "Ask Daniel" in that bar sends the request at once, with the place left to agree with Daniel
+  unless one was picked. The pages for moving a lesson and for a skipped week still list the days.
 
 ## Design findings waiting for your pick
 

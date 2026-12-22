@@ -124,7 +124,7 @@
           <legend class="web-label"><%= @page.who_label %></legend>
           <div class="web-switch web-who-choices">
             <% @page.people.each_with_index do |(id, name), i| %>
-              <label class="web-switch-item"><input type="radio" name="learner_id" value="<%= id %>" <%= "checked" if kept.key?("learner_id") ? kept["learner_id"].to_s == id.to_s : i.zero? %>> <span><%= name %></span></label>
+              <label class="web-switch-item"><input type="radio" name="learner_id" value="<%= id %>" data-for="<%= ["", Requests::Book::NEW_CHILD].include?(id) ? name.downcase_first : name %>" <%= "checked" if kept.key?("learner_id") ? kept["learner_id"].to_s == id.to_s : i.zero? %>> <span><%= name %></span></label>
             <% end %>
           </div>
         </fieldset>
@@ -236,14 +236,15 @@
             </details>
           <% end %>
         </div>
-        <% unless @custom %>
-          <%# The starts picked, just above what asking costs, as the drawing's foot shows the time picked. %>
-          <div class="web-box web-book-picked" data-book-picked hidden>
-            <p class="web-label"><%= @page.picked_label %></p>
-            <ul data-book-picked-list></ul>
-          </div>
-        <% end %>
+        <%# Once a start is picked this part stays at the foot of the screen, so asking takes no scrolling: the
+            starts, who the lesson is for, what it costs and the button (Joshua, 23 Dec 2026). %>
         <div class="web-book-ask">
+          <% unless @custom %>
+            <div class="web-book-picked" data-book-picked hidden>
+              <p class="web-label"><%= @page.picked_label %><span data-book-for></span></p>
+              <ul data-book-picked-list></ul>
+            </div>
+          <% end %>
           <%= render "money", line: @page.money_line %>
           <button type="submit" class="web-button"><%= @page.button %></button>
         </div>
