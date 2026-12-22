@@ -1,13 +1,12 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
-    <style>
-      /* Email styles need to be inline */
-    </style>
+    <%# Without it a phone draws the email as wide as a desktop's and shrinks it. %>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
   </head>
 
-  <body>
+  <body style="margin: 0;">
     <%= yield %>
     <div style="max-width: 480px; margin: 0 auto; padding: 0 20px 24px; font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 13px; line-height: 20px; color: #5D6B65;">
       <%# Not a link: an email with a sign-in code has none (moved_sign_ins_test.rb). %>
