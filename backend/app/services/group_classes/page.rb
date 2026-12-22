@@ -311,16 +311,20 @@ module GroupClasses
     end
 
     # "This class needs at least 3 students. If fewer have joined by 8 pm the night before, it is
-    # cancelled and nobody is charged.", or nil when one student is enough.
+    # cancelled and nobody is charged.", or nil when one student is enough. Once the class has had its last
+    # check, what a class that is still too small means (Details.any_number_line), or nil when it has enough.
     def minimum_line
       minimum = @group_class.min_students
       return if minimum <= 1
       again = Details.second_check(@group_class)
       again = " It is checked again #{again}." if again
+      too_small = Details.any_number_line(@group_class, now: @now)
       if @series
-        return "This class needs at least #{minimum} students each week. A week with fewer by #{Details::MINIMUM_CHECK} " \
-               "the night before is cancelled, and nobody is charged for it.#{again}"
+        return [ "This class needs at least #{minimum} students each week. A week with fewer by #{Details::MINIMUM_CHECK} " \
+                 "the night before is cancelled, and nobody is charged for it.#{again}", too_small ].compact.join(" ")
       end
+      return too_small if @group_class.runs_with_any?
+      return "This class needs at least #{minimum} students. #{Details.second_check_only(@group_class)}" unless @group_class.night_check_ahead?
 
       "This class needs at least #{minimum} students. If fewer have joined by #{Details::MINIMUM_CHECK} the night " \
         "before, it is cancelled and nobody is charged.#{again}"

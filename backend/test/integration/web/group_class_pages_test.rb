@@ -20,7 +20,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
                prerequisite: "Bring a racket.",
                rates: [ { students: 1, hourly_rate_cents: 10_000 }, { students: 2, hourly_rate_cents: 6000 },
                         { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }.merge(overrides)
-    GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+    travel_to(now) { GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call }
   end
 
   def sign_in_on_the_page(user)
