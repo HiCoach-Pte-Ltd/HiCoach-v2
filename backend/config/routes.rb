@@ -120,9 +120,14 @@ Rails.application.routes.draw do
             post :auto_renew_on, action: :on
           end
         end
-        # A package the coach sent, by its link's code, and buying it (Api::V1::Student::PackageLinksController).
+        # A package the coach sent, by its link's code, buying it, and the bank's approval when it wants one
+        # (Api::V1::Student::PackageLinksController).
         resources :package_links, only: :show, param: :code, format: false do
-          post :buy, on: :member
+          member do
+            post :buy
+            post :setup
+            post :pay
+          end
         end
         # The Account tab, and "Your children" as on hicoach.app/account/children (Api::V1::Student::ChildrenController).
         resource :account, only: :show, format: false

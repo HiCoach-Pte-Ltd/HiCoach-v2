@@ -48,11 +48,9 @@
         <p class="web-box-lead"><%= @page.approve_line %></p>
         <p class="web-error" id="pay-error" role="alert" hidden></p>
         <div id="pay-form" class="web-card-form" hidden></div>
-        <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>" data-promo-code="<%= @page.promo_code %>" data-shown-cents="<%= @page.shown_cents %>">Approve with your bank</button>
-        <p class="web-hint">Your card details go straight to Airwallex, the payment company HiCoach uses.
-          HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
-          cards.<% end %></p>
-        <a class="web-keep" href="<%= @page.path %>">Not now</a>
+        <button type="button" class="web-button" id="pay-start" data-busy="<%= Payments::PageBand::OPENING %>" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>" data-promo-code="<%= @page.promo_code %>" data-shown-cents="<%= @page.shown_cents %>"><%= PackageLinks::Page::APPROVE_BUTTON %></button>
+        <p class="web-hint"><%= Payments::PageBand.safe_line %></p>
+        <a class="web-keep" href="<%= @page.path %>"><%= Payments::PageBand::NOT_NOW %></a>
       </section>
 
       <script>

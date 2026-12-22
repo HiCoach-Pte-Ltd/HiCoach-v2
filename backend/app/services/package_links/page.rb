@@ -14,6 +14,7 @@ module PackageLinks
     PAY_OWED_BUTTON = "Pay for it".freeze
     CARD_LINE = "Packages are paid by card. Nothing is taken when you add it.".freeze
     ADD_CARD_BUTTON = "Add a card to buy".freeze
+    APPROVE_BUTTON = "Approve with your bank".freeze
 
     # The link can still be bought through: live, and its package's price not under today's fee.
     def self.open?(link) = live?(link) && link.package.on_sale?
@@ -214,7 +215,7 @@ module PackageLinks
       "#{Copy.money(quote.due_cents)} is taken from your card now."
     end
 
-    # Above Airwallex's form, when the bank wants to approve the payment with the student.
+    # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
     def approve_line
       "Your bank wants to approve this payment with you. #{Copy.money(quote.due_cents)} is taken from your card once it has."
     end

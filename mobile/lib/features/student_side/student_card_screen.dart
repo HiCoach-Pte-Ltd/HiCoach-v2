@@ -31,7 +31,7 @@ const _approvalGone = {'nothing_to_approve', 'class_full', 'class_closed'};
 
 /// What a refusal under a button says: the API's sentence, or for Airwallex's
 /// screen its own sentence, else [failedLine].
-String _failure(Object error, String? failedLine) => switch (error) {
+String cardFailure(Object error, String? failedLine) => switch (error) {
   CardFormFailed(:final message?) when message.trim().isNotEmpty => message,
   CardFormFailed() => failedLine ?? refusalMessage(error),
   _ => refusalMessage(error),
@@ -89,7 +89,10 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       final screen = ref.read(cardScreenProvider).value;
       setState(
-        () => _refusal = (at: at, message: _failure(e, screen?.formFailedLine)),
+        () => _refusal = (
+          at: at,
+          message: cardFailure(e, screen?.formFailedLine),
+        ),
       );
       // Some of it may have been paid, or payments were switched off: the
       // screen is read again.
@@ -112,6 +115,8 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
   void _addCard(CardForm form) => _run(_At.add, () async {
     final control = ref.read(cardScreenProvider.notifier);
     final session = await control.setup();
+    // Left while it was opening: no form over another screen.
+    if (!mounted) return;
     if (await form.open(session) == CardFormEnd.closed) return;
     if (mounted) setState(() => _saving = true);
     await control.save(session.intentId);
@@ -441,6 +446,8 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
     try {
       final control = ref.read(_provider.notifier);
       final session = await control.setup();
+      // Left while it was opening: no form over another screen.
+      if (!mounted) return;
       if (await form.open(session) == CardFormEnd.closed) return;
       if (mounted) setState(() => _finishing = true);
       final next = await control.finish(session.intentId);
@@ -450,7 +457,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
       if (mounted) _back();
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
-      setState(() => _refusal = _failure(e, screen.failedLine));
+      setState(() => _refusal = cardFailure(e, screen.failedLine));
       if (e is ApiError && _approvalGone.contains(e.code)) {
         ref.invalidate(_provider);
       }

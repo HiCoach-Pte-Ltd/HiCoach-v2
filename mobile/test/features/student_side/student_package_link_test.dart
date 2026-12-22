@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/features/student_side/card_form.dart';
 import 'package:hi_coach/features/student_side/student_package_link_screen.dart'
     show packageLinkNotFound;
 import 'package:hi_coach/features/student_side/student_page.dart'
@@ -14,6 +15,7 @@ import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../links/links_test.dart' show FakeSharing, field, typeIn;
 import '../places/place_field_test.dart' show pause;
+import 'student_card_test.dart' show FakeCardForm;
 
 // A package the coach sent (piece A7), on the API's example answer
 // (docs/api/examples/student_package_link.json): Daniel sent Lisa 10 hours of
@@ -84,9 +86,14 @@ ResponseBody _refusal(int status, String code, String message, [String? url]) =>
 TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
   Sharing? sharing,
+  CardForm? form,
 }) => TestApp(
   token: 'tok',
-  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
+  overrides: [
+    if (sharing != null) sharingProvider.overrideWithValue(sharing),
+    // Null is the app in a browser, which can't open Airwallex's screen.
+    cardFormProvider.overrideWithValue(form),
+  ],
   reply: (o) =>
       reply?.call(o) ??
       switch ((o.method, o.path)) {
@@ -300,7 +307,8 @@ void main() {
       expect(_at(app), Routes.studentBook('daniel-reyes'));
     });
 
-    // The card in the app; a package's bank approval stays on hicoach.app.
+    // The card in the app; in a browser, a package's bank approval on
+    // hicoach.app.
     for (final (code, message, url, button) in [
       ('card_needed', 'Add a card before you buy.', _cardUrl, 'Your card'),
       (
@@ -968,5 +976,384 @@ void main() {
     app.adapter.hold = null;
     gate.complete();
     await t.pumpAndSettle();
+  });
+
+  group("the bank's approval", () {
+    final needed = _example('package_needs_approval');
+    final step =
+        (needed['error'] as Map<String, dynamic>)['approve']
+            as Map<String, dynamic>;
+    final setup = readExample('student_payment_setup')! as Map<String, dynamic>;
+    final intentId = (setup['session'] as Map<String, dynamic>)['intent_id'];
+    final line = step['line'] as String;
+    final approve = find.widgetWithText(FilledButton, 'Approve with your bank');
+
+    /// The bank asks for approval at Pay; [setUp] and [pay] answer the step.
+    ResponseBody? Function(RequestOptions) bank({
+      ResponseBody Function()? setUp,
+      ResponseBody Function()? pay,
+      ResponseBody Function()? page,
+    }) =>
+        (o) => switch ((o.method, o.path)) {
+          ('GET', _path) => page?.call(),
+          ('POST', _buyPath) => jsonReply(409, needed),
+          ('POST', '$_path/setup') => setUp?.call() ?? jsonReply(200, setup),
+          ('POST', '$_path/pay') =>
+            pay?.call() ??
+                jsonReply(200, {'notice': _notice, 'package_link': _bought}),
+          _ => null,
+        };
+
+    testPhone('takes the buying box\'s place, opens Airwallex\'s screen with '
+        'what Pay sent, then shows the package bought', (t) async {
+      final form = FakeCardForm();
+      final sharing = FakeSharing();
+      final app = await _open(
+        t,
+        _app(form: form, sharing: sharing, reply: bank()),
+      );
+      await _tap(t, _box);
+      await _tap(t, _pay);
+      expect(find.text(line), findsOneWidget);
+      expect(find.text(step['facts_line'] as String), findsOneWidget);
+      expect(_pay, findsNothing);
+      expect(_box, findsNothing);
+      expect(form.sessions, isEmpty);
+
+      await _tap(t, approve);
+      expect(app.requestsTo('POST', '$_path/setup').single.data, {
+        'auto_renew': false,
+        'shown_cents': 95500,
+      });
+      expect(form.sessions.single.kind, 'payment');
+      expect(form.sessions.single.autoCapture, isFalse);
+      expect(app.requestsTo('POST', '$_path/pay').single.data, {
+        'intent_id': intentId,
+      });
+      expect(find.text('Your package is bought'), findsOneWidget);
+      expect(find.text(_notice), findsWidgets);
+      expect(find.text(line), findsNothing);
+      expect(sharing.opened, isEmpty);
+      await _tap(t, find.byTooltip('Back'));
+      expect(app.requestsTo('GET', _packagesPath), hasLength(2));
+    });
+
+    testPhone('closed halfway, nothing is sent and it can be opened again', (
+      t,
+    ) async {
+      final form = FakeCardForm(end: CardFormEnd.closed);
+      final app = await _open(t, _app(form: form, reply: bank()));
+      await _tap(t, _pay);
+      await _tap(t, approve);
+      expect(app.requestsTo('POST', '$_path/pay'), isEmpty);
+      form.end = CardFormEnd.finished;
+      await _tap(t, approve);
+      expect(app.requestsTo('POST', '$_path/setup'), hasLength(2));
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testPhone('opening says so, and a double tap opens one screen', (t) async {
+      final form = FakeCardForm()..hold = Completer<void>();
+      final app = await _open(t, _app(form: form, reply: bank()));
+      await _tap(t, _pay);
+      await _tap(t, approve);
+      final opening = find.widgetWithText(
+        FilledButton,
+        'Opening the payment form',
+      );
+      expect(t.widget<FilledButton>(opening).onPressed, isNull);
+      await t.tap(opening, warnIfMissed: false);
+      form.hold!.complete();
+      await t.pumpAndSettle();
+      expect(form.sessions, hasLength(1));
+      expect(app.requestsTo('POST', '$_path/setup'), hasLength(1));
+      expect(app.requestsTo('POST', '$_path/pay'), hasLength(1));
+    });
+
+    testPhone('"Not now" goes back to Pay, with nothing sent', (t) async {
+      final app = await _open(t, _app(form: FakeCardForm(), reply: bank()));
+      await _tap(t, _box);
+      await _tap(t, _pay);
+      await _tap(t, find.widgetWithText(TextButton, 'Not now'));
+      expect(_pay, findsOneWidget);
+      expect(t.widget<CheckboxListTile>(_box).value, isFalse);
+      expect(approve, findsNothing);
+      expect(app.requestsTo('POST', '$_path/setup'), isEmpty);
+    });
+
+    testPhone('nothing left to approve: the package shows as bought and no '
+        'screen opens', (t) async {
+      final form = FakeCardForm();
+      await _open(
+        t,
+        _app(
+          form: form,
+          reply: bank(
+            setUp: () =>
+                jsonReply(200, {'notice': _notice, 'package_link': _bought}),
+          ),
+        ),
+      );
+      await _tap(t, _pay);
+      await _tap(t, approve);
+      expect(form.sessions, isEmpty);
+      expect(find.text('Your package is bought'), findsOneWidget);
+    });
+
+    testPhone('the bank saying no is said in the step, to try again', (
+      t,
+    ) async {
+      await _open(
+        t,
+        _app(
+          form: FakeCardForm(),
+          reply: bank(
+            pay: () =>
+                _refusal(409, 'payment_not_approved', "It wasn't approved."),
+          ),
+        ),
+      );
+      await _tap(t, _pay);
+      await _tap(t, approve);
+      expect(find.text("It wasn't approved."), findsOneWidget);
+      expect(approve, findsOneWidget);
+      expect(_pay, findsNothing);
+    });
+
+    testPhone('Airwallex\'s screen failing says its sentence, or the '
+        'server\'s without one', (t) async {
+      final form = FakeCardForm(
+        error: const CardFormFailed('Your card number is incomplete.'),
+      );
+      final app = await _open(t, _app(form: form, reply: bank()));
+      await _tap(t, _pay);
+      await _tap(t, approve);
+      expect(find.text('Your card number is incomplete.'), findsOneWidget);
+      form.error = const CardFormFailed(null);
+      await _tap(t, approve);
+      expect(find.text(step['failed_line'] as String), findsOneWidget);
+      expect(app.requestsTo('POST', '$_path/pay'), isEmpty);
+    });
+
+    testPhone('a price that changed goes back to the buying box, which reads '
+        'the new price', (t) async {
+      final form = FakeCardForm();
+      var price = r'Pay S$955';
+      await _open(
+        t,
+        _app(
+          form: form,
+          reply: bank(
+            setUp: () {
+              price = r'Pay S$990';
+              return _refusal(409, 'package_price_changed', 'It changed.');
+            },
+            page: () => jsonReply(
+              200,
+              _link({
+                'buy': {..._buy, 'button': price},
+              }),
+            ),
+          ),
+        ),
+      );
+      await _tap(t, _pay);
+      await _tap(t, approve);
+      expect(form.sessions, isEmpty);
+      expect(find.text('It changed.'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, r'Pay S$990'), findsOneWidget);
+      expect(approve, findsNothing);
+    });
+
+    testPhone('the last answer lost: the package is read again, and shows as '
+        'bought', (t) async {
+      var paid = false;
+      await _open(
+        t,
+        _app(
+          form: FakeCardForm(),
+          reply: bank(
+            pay: () {
+              paid = true;
+              return errorReply(500, 'server_error');
+            },
+            page: () => jsonReply(200, paid ? _bought : _link()),
+          ),
+        ),
+      );
+      await _tap(t, _pay);
+      await _tap(t, approve);
+      expect(find.text('Your package is bought'), findsOneWidget);
+      expect(approve, findsNothing);
+    });
+
+    testPhone('another package opened over it shows its own Pay, never this '
+        "one's step", (t) async {
+      const other = 'AB12C-D34EF';
+      final app = _app(
+        form: FakeCardForm(),
+        reply: (o) => o.path == '/api/v1/student/package_links/$other'
+            ? jsonReply(
+                200,
+                _link({
+                  'title': '5 hours of golf with Mei',
+                  'buy': {..._buy, 'button': r'Pay S$500'},
+                }),
+              )
+            : bank()(o),
+      );
+      await app.pump(t);
+      // As a tapped push opens them.
+      app.container.read(routerProvider).go(Routes.studentPackageLink(_code));
+      await t.pumpAndSettle();
+      await _tap(t, _pay);
+      expect(approve, findsOneWidget);
+      app.container.read(routerProvider).go(Routes.studentPackageLink(other));
+      await t.pumpAndSettle();
+      expect(find.text('5 hours of golf with Mei'), findsOneWidget);
+      expect(approve, findsNothing);
+      expect(find.text(line), findsNothing);
+      expect(find.widgetWithText(FilledButton, r'Pay S$500'), findsOneWidget);
+    });
+
+    testPhone('left while the form was opening, no form opens over the next '
+        'page', (t) async {
+      final form = FakeCardForm();
+      final app = await _open(t, _app(form: form, reply: bank()));
+      await _tap(t, _pay);
+      final gate = Completer<void>();
+      app.adapter.hold = gate.future;
+      await t.ensureVisible(approve);
+      await t.tap(approve);
+      await t.pump();
+      app.container.read(routerProvider).pop();
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.pump();
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '$_path/setup'), hasLength(1));
+      expect(form.sessions, isEmpty);
+      expect(app.requestsTo('POST', '$_path/pay'), isEmpty);
+    });
+
+    testPhone("left while Airwallex's screen was open, the payment is still "
+        'finished', (t) async {
+      final form = FakeCardForm()..hold = Completer<void>();
+      final app = await _open(t, _app(form: form, reply: bank()));
+      await _tap(t, _pay);
+      await _tap(t, approve);
+      app.container.read(routerProvider).go(Routes.studentHome);
+      await t.pumpAndSettle();
+      form.hold!.complete();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '$_path/pay').single.data, {
+        'intent_id': intentId,
+      });
+      expect(find.text(_notice), findsOneWidget);
+    });
+
+    testPhone('pulled to refresh, it goes back to Pay at the price read now', (
+      t,
+    ) async {
+      var price = r'Pay S$955';
+      final app = await _open(
+        t,
+        _app(
+          form: FakeCardForm(),
+          reply: bank(
+            page: () => jsonReply(
+              200,
+              _link({
+                'buy': {..._buy, 'button': price},
+              }),
+            ),
+          ),
+        ),
+      );
+      await _tap(t, _pay);
+      price = r'Pay S$990';
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 400));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _path), hasLength(2));
+      expect(approve, findsNothing);
+      expect(find.widgetWithText(FilledButton, r'Pay S$990'), findsOneWidget);
+    });
+
+    for (final (status, code) in [
+      (409, 'card_not_singapore'),
+      (429, 'slow_down'),
+      (503, 'card_hold_unavailable'),
+    ]) {
+      testPhone('$code is said in the step, to try again', (t) async {
+        await _open(
+          t,
+          _app(
+            form: FakeCardForm(),
+            reply: bank(pay: () => _refusal(status, code, 'Said by the API.')),
+          ),
+        );
+        await _tap(t, _pay);
+        await _tap(t, approve);
+        expect(find.text('Said by the API.'), findsOneWidget);
+        expect(approve, findsOneWidget);
+      });
+    }
+
+    testPhone('the promo code Pay was pressed with goes along; refused, it is '
+        'said under its box', (t) async {
+      final app = await _open(
+        t,
+        _app(
+          form: FakeCardForm(),
+          reply: bank(
+            setUp: () => _refusal(422, 'promo_code', 'That code has ended.'),
+          ),
+        ),
+      );
+      await _tap(t, find.byKey(const ValueKey('package-promo-row')));
+      await typeIn(t, 'Promo code', 'RALLY10');
+      await pause(t);
+      await t.pumpAndSettle();
+      await _tap(t, _pay);
+      await _tap(t, approve);
+      expect(
+        app.requestsTo('POST', '$_path/setup').single.data,
+        containsPair('promo_code', 'RALLY10'),
+      );
+      expect(find.text('That code has ended.'), findsOneWidget);
+      expect(approve, findsNothing);
+      expect(_pay, findsOneWidget);
+    });
+
+    testPhone(
+      'in a browser, which has no form, the step stays on hicoach.app',
+      (t) async {
+        final sharing = FakeSharing();
+        await _open(t, _app(sharing: sharing, reply: bank()));
+        await _tap(t, _pay);
+        expect(approve, findsNothing);
+        await _tap(t, find.widgetWithText(FilledButton, openOnTheWebsite));
+        expect(sharing.opened, [
+          Uri.parse(
+            (needed['error'] as Map<String, dynamic>)['web_url'] as String,
+          ),
+        ]);
+      },
+    );
+
+    testWidgets('fits a small phone with large text', (t) async {
+      t.view.physicalSize = const Size(320, 900);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(t, _app(form: FakeCardForm(), reply: bank()));
+      await _tap(t, _pay);
+      await t.ensureVisible(approve);
+      expect(t.takeException(), isNull);
+      expect(t.getSize(approve).height, greaterThanOrEqualTo(48));
+    });
   });
 }
