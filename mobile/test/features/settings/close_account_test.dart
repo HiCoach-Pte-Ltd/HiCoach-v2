@@ -4,10 +4,11 @@ import 'dart:ui' show Size;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/features/settings/close_account_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, TextField, ValueKey;
+    show FilledButton, Text, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -200,7 +201,11 @@ void main() {
     answer.complete(jsonReply(200, {'notice': _notice}));
     await t.pumpAndSettle();
     expect(find.text('Continue with Google'), findsOneWidget);
-    expect(find.text(_notice), findsOneWidget);
+    // Closing worked, so it isn't said in the red of something that failed.
+    expect(
+      t.widget<Text>(find.text(_notice)).style!.color,
+      HiCoachColors.brand.ink,
+    );
     expect(await app.tokens.read(), isNull);
     final session = app.container.read(sessionControllerProvider);
     expect(session, isA<SignedOut>());
