@@ -88,6 +88,8 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 }
 @media (min-width: 960px) { .web-signed-in { display: inline; } }
 
+/* Said over the page a form came back to because the page it was sent from was out of date (layouts/web). */
+.web-error.web-out-of-date { width: min(600px, calc(100% - 2 * var(--gutter))); margin: var(--space-4) auto; }
 .web-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: var(--space-6) var(--gutter) var(--space-10); }
 /* The four tabs' pages: wide enough on a computer that the column doesn't look lost. */
 .web-main-tab { max-width: 760px; }
@@ -160,7 +162,9 @@ p.web-label { margin: 0; }
 .web-form .web-button { margin-top: 0; }
 .web-button:active { background: var(--emerald-600); }
 /* Switched off while it works (the card and payment forms): it says what it is opening. */
-.web-button:disabled { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); cursor: not-allowed; }
+.web-button:disabled, .web-button[aria-busy] { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); cursor: not-allowed; }
+/* A heart or a link in a sentence whose form is on its way (web/shared/_busy_script). */
+button[aria-busy]:not(.web-button) { opacity: 0.5; }
 .web-button-secondary { background: var(--paper-2); border: 1px solid var(--line); }
 .web-button-secondary:active { background: var(--line); }
 
@@ -235,6 +239,8 @@ p.web-label { margin: 0; }
 .web-popover::backdrop { background: rgb(0 0 0 / 0.4); }
 /* The sign-in pop-up ("Sign in to accept", "Sign in to book"): the sign-in box is the pop-up's own box. */
 .web-sign-in-pop { max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
+/* Opening it puts the keyboard on the box itself, which isn't a control; the next Tab is its first one. */
+.web-sign-in-pop:focus { outline: none; }
 .web-sign-in-pop .web-sign-in { padding: 0; border: 0; }
 .web-popover-title { margin: 0 0 var(--space-3); font: 700 20px/26px var(--font-display); letter-spacing: -0.01em; }
 .web-popover .web-form { margin-top: var(--space-4); }
@@ -450,7 +456,7 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-button { min-height: 48px; margin-top: var(--space-6); }
 .web-button:hover { background: var(--emerald-600); }
 .web-button-secondary:hover, .web-button-danger:hover { background: var(--paper-2); border-color: var(--grey); }
-.web-button:disabled:hover { background: var(--paper-2); border-color: var(--line); }
+.web-button:disabled:hover, .web-button[aria-busy]:hover { background: var(--paper-2); border-color: var(--line); }
 .web-msg-card .web-button { min-height: 48px; }
 .web-field { gap: var(--space-2); }
 .web-label { font-weight: 600; }

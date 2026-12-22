@@ -65,5 +65,7 @@
       update();
     });
     update();
+    // Back on this page: read again, once _details_script has put the form right.
+    window.addEventListener("pageshow", function () { who(); update(); });
   })();
 </script>

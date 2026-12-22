@@ -123,7 +123,7 @@ module Web
                                                           place_charge_cents: params[:place_charge_cents],
                                                           place_session: params[:place_session],
                                                           location_detail: text_param(:location_detail),
-                                                          class_size: params[:class_size], promo_code: text_param(:promo_code))
+                                                          class_size: params[:class_size], promo_code: text_param(:promo_code), again: true)
       result = book.call
       made = result.lessons + result.series
       flash[:sent] = ::Student::BookingPage.sent(@coach, made, weekly: result.series.any?, card: params[:card_added].present?)
@@ -216,6 +216,16 @@ module Web
       return redirect_to("/#{old.slug}", status: :moved_permanently) if request.get? || request.head?
 
       not_found
+    end
+
+    # What was picked and typed is there again, but for a child who isn't theirs when another login is signed in now.
+    def out_of_date
+      super
+      return unless action_name == "create"
+
+      flash[:book_kept] = kept = keep_picks
+      mine = [ "", ::Requests::Book::NEW_CHILD, *(::Children.acting_for(current_user).map(&:id) if current_user) ]
+      kept.delete("learner_id") unless mine.include?(kept["learner_id"])
     end
 
     # The starts ticked: a Time for each, nil for one that can't be read.

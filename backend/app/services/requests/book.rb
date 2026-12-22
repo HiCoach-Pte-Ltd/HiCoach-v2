@@ -116,10 +116,10 @@ module Requests
     # picked for the place, with place_charge_cents, the distance charge the page showed for it;
     # location_detail: the optional "Court or meeting point" line. class_size: the most students, to start
     # a group class; blank for a lesson. custom: a custom time as the page sends it ({day:, starts:,
-    # minutes:}, CustomTime.read), in place of times and length; nil for none. again: the phone app,
-    # which can send the same request twice on a bad connection: when every lesson or weekly request
-    # it asks for already waits for the coach exactly as asked, call answers with those and makes,
-    # holds and tells nothing new (hicoach.app refuses it, book_asked_already).
+    # minutes:}, CustomTime.read), in place of times and length; nil for none. again: the same request can
+    # arrive twice (a second press, a bad connection): when every lesson or weekly request it asks for
+    # already waits for the coach exactly as asked, call answers with those and makes, holds and tells
+    # nothing new.
     def initialize(user, coach_profile, times:, now:, length: nil, sport_id: nil, repeat: false, learner_id: nil,
                    child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, title: nil, note: nil,
                    place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil,
