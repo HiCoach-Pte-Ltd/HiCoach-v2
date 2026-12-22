@@ -19,6 +19,9 @@ module Reviews
             .map { item(_1, now) }
     end
 
+    # One review, as a page about it alone shows it (Web::ReportsController).
+    def self.one(review, now:) = item(review, now)
+
     # In place of the name of an author who closed their own account (Recommended: Claude's choice,
     # 22 Dec 2026): the review stays, and says no more of who wrote it.
     FORMER = "A former student".freeze

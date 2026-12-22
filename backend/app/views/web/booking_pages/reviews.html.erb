@@ -8,10 +8,13 @@
 <%= render "web/shared/head", back_path: @page.booking_path, back_label: @page.back_label, title: @page.heading, sheet: false, page: @page %>
 
 <div class="web-detail web-reviews-page">
+  <% if flash[:report_sent] %>
+    <p class="web-notice" role="status"><%= flash[:report_sent] %></p>
+  <% end %>
   <%= render "web/shared/rating", rating: @page.rating, size: :large %>
   <% if (reviews = @page.reviews).any? %>
     <ul class="web-reviews-list">
-      <%= render partial: "web/shared/review", collection: reviews %>
+      <%= render partial: "web/shared/review", collection: reviews, locals: { reports: @page.reports, coach_slug: @page.coach.slug, return_to: request.fullpath } %>
     </ul>
     <% if (older = @page.older_path) %>
       <a class="web-button web-button-secondary" href="<%= older %>"><%= Student::ReviewsPage::OLDER_LABEL %></a>

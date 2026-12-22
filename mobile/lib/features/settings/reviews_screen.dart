@@ -9,8 +9,8 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
-import '../../core/widgets/hc_text_field.dart';
-import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
+import '../lesson/series_scope_sheet.dart' show showLessonSheet;
+import '../student_side/report_widgets.dart' show ReportSheet;
 import '../student_side/review_widgets.dart';
 import '../student_side/student_page.dart' show refusalMessage;
 import 'coach_reviews.dart';
@@ -51,7 +51,18 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
   Future<void> _report(CoachReviewsPage page, CoachReview review) async {
     final line = await showLessonSheet<String>(
       context,
-      (_) => _ReportSheet(page: page, reviewId: review.review.id),
+      (_) => ReportSheet(
+        words: (
+          label: page.reportLabel,
+          title: page.reportTitle,
+          hint: page.reportHint,
+          send: page.reportSend,
+          reasonMax: page.reasonMax,
+        ),
+        onSend: (reason) => ref
+            .read(coachOwnReviewsProvider.notifier)
+            .report(review.review.id, reason),
+      ),
     );
     if (line == null || !mounted) return;
     ScaffoldMessenger.of(context)
@@ -229,109 +240,5 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
         ),
       ],
     ];
-  }
-}
-
-/// "Report this review": a reason, if the coach wants, then "Send report".
-/// It pops with the server's line; a refusal stays in the sheet, with what
-/// was typed kept.
-class _ReportSheet extends ConsumerStatefulWidget {
-  const _ReportSheet({required this.page, required this.reviewId});
-
-  final CoachReviewsPage page;
-  final String reviewId;
-
-  @override
-  ConsumerState<_ReportSheet> createState() => _ReportSheetState();
-}
-
-class _ReportSheetState extends ConsumerState<_ReportSheet> {
-  final _reason = TextEditingController();
-  bool _sending = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _reason.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send() async {
-    if (_sending) return;
-    setState(() {
-      _sending = true;
-      _error = null;
-    });
-    try {
-      final line = await ref
-          .read(coachOwnReviewsProvider.notifier)
-          .report(widget.reviewId, _reason.text);
-      if (mounted) Navigator.of(context).pop(line);
-    } on Object catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = e is ApiError
-              ? e.message
-              : "Couldn't send. Check your connection and try again.",
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final page = widget.page;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space8,
-          HiCoachShape.space20,
-          HiCoachShape.space24 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space16,
-          children: [
-            const SheetGrabber(),
-            Semantics(
-              header: true,
-              child: Text(
-                page.reportTitle,
-                style: HiCoachText.title2.copyWith(color: c.ink),
-              ),
-            ),
-            HcTextField(
-              key: const ValueKey('report-reason'),
-              label: page.reportHint,
-              controller: _reason,
-              enabled: !_sending,
-              maxLength: page.reasonMax,
-              maxLines: 4,
-              keyboardType: TextInputType.multiline,
-              textCapitalization: TextCapitalization.sentences,
-            ),
-            if (_error case final error?)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  error,
-                  key: const ValueKey('report-error'),
-                  style: HiCoachText.label.copyWith(color: c.danger),
-                ),
-              ),
-            FilledButton(
-              key: const ValueKey('report-send'),
-              onPressed: _sending ? null : _send,
-              child: Text(page.reportSend),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
