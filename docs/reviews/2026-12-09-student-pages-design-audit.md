@@ -6,7 +6,7 @@ Joshua picks the numbers to fix.
 **Status.** Joshua picked 1, 3, 5, 6, 7 and 8 on 9 Dec 2026; they are fixed in the pull request
 that added this file (branch `fix/student-pages-audit-001`).
 
-**Checked again on 23 Dec 2026**, after the pages were redrawn on 12 Dec: the 538 different states the
+**Checked again on 23 Dec 2026**, after the pages were redrawn on 12 Dec: the more than 530 different states the
 integration tests open, each in Chromium at 320, 390 and 1280 wide, and sign-in, a pop-up and a chat on a
 running server. The findings below describe the pages of 9 Dec; this is where each stands now.
 
@@ -29,7 +29,8 @@ running server. The findings below describe the pages of 9 Dec; this is where ea
 | 18, 21 | Matters of taste, waiting for Joshua. |
 
 Also fixed on 23 Dec, found by the same check: three links in a sentence ("Approve it with your bank", "See
-that class", another parent's link) were 21 to 24px tall to tap; they are 44px now.
+that class", another parent's link) were 21 to 24px tall to tap; they are 44px now. On Home a notice touched the heading
+under it; there is a gap now.
 
 Not run: a real screen reader, a real phone, Google's and Apple's own sign-in, and Airwallex's card form.
 
