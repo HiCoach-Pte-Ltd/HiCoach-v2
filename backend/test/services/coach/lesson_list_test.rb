@@ -92,6 +92,7 @@ class Coach::LessonListTest < ActiveSupport::TestCase
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { list("upcoming") }
     # 11 with the "card missing" flag (Payments::CardGrace): one query for the whole list.
     # 12 with the fee the lessons were booked at: read once for the process (Fees.find).
-    assert_operator count, :<=, 12
+    # 13 with the changes to the weekly lessons' day and time: one query for the whole list.
+    assert_operator count, :<=, 13
   end
 end

@@ -7,9 +7,10 @@ module Prices
       "#{Copy.money(cents)} an hour"
     end
 
-    # "Saturdays at 11:00 am".
+    # "Saturdays at 11:00 am"; the new day and time once the weekly lesson has moved for good.
     def self.series_when(series)
-      "#{Copy.weekday_plural(series.weekday)} at #{Copy.time(series.first_starts_at)}"
+      at = Series::Occurrences.new(series).lasting_start
+      "#{Copy.weekday_plural(at.to_date.cwday)} at #{Copy.time(at)}"
     end
 
     # What the new rate does to one recurring class.
