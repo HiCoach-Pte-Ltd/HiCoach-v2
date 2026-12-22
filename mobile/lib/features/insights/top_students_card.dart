@@ -56,7 +56,8 @@ class _TopStudentsCardState extends ConsumerState<TopStudentsCard> {
       3 => (
         line: distance == null ? '' : '${distance.line} ${distance.to}',
         rows: distance?.rows ?? const <StudentRow>[],
-        empty: '',
+        // Group classes alone have a total and no student's row.
+        empty: distance == null ? '' : '${distance.line} ${distance.to}',
       ),
       _ => (
         line: 'How long a package lasts, quickest first',
