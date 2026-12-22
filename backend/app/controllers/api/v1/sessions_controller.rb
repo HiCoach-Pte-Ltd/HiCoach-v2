@@ -1,7 +1,11 @@
 module Api
   module V1
     class SessionsController < BaseController
+      include PasswordTryLimits
+
       before_action :authenticate_user!, only: :destroy
+      # Google's sign-in tries a password only when one is sent, to link an account.
+      limit_password_tries only: %i[create google], unless: -> { action_name == "google" && params[:password].blank? }
 
       rescue_from Identity::InvalidToken do
         render_error :unauthorized, "invalid_token", "That sign-in could not be verified."
@@ -32,8 +36,7 @@ module Api
       end
 
       def google
-        claims = Identity::GoogleToken.verify(params.require(:id_token))
-        render_signed_in Identity::SocialLogin.google(claims, password: params[:password]), way: "google"
+        render_signed_in Identity::SocialLogin.google(google_claims, password: params[:password]), way: "google"
       end
 
       def apple
@@ -50,6 +53,12 @@ module Api
       end
 
       private
+
+      def google_claims = @google_claims ||= Identity::GoogleToken.verify(params.require(:id_token))
+
+      def password_email = action_name == "google" ? google_claims[:email] : super
+
+      def too_many_tries(message) = render_error(:too_many_requests, "too_many_tries", message)
 
       def render_invalid_login
         render_error :unauthorized, "invalid_login", "Email or password is not right."
