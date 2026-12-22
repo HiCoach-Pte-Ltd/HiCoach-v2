@@ -24,7 +24,8 @@ module Coach
     def call
       url = @coach.booking_page_url
       { slug: @coach.slug, url: url, shown: WebAddress.shown(url),
-        message: "Hi, I've moved my bookings to HiCoach. Book your next lesson with me here: #{WebAddress.shown(url)}" }
+        message: "Hi, I've moved my bookings to HiCoach. Book your next lesson with me here: #{WebAddress.shown(url)}",
+        to_book: SetupProgress.new(@coach).to_book }
     end
 
     # Changes the address; the old one is kept. Returns call.

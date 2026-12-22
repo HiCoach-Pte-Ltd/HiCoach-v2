@@ -100,7 +100,7 @@ module Coach
       @diary.commitments(starts_at - @travel, ends_at + @travel, except_lesson: @ignore_lesson)
     end
 
-    def at(minute) = @date.in_time_zone + minute.minutes
+    def at(minute) = (@midnight ||= @date.in_time_zone) + minute.minutes
     def iso(time) = LessonCard.iso(time)
 
     # Every start on the hour (or every step minutes from it) whose whole length fits in one block,
@@ -111,7 +111,8 @@ module Coach
     end
 
     def fits_in_one_block?(blocks, starts_at, ends_at)
-      blocks.any? { |from, to| at(from) <= starts_at && ends_at <= at(to) }
+      @open ||= blocks.map { |from, to| [ at(from), at(to) ] }
+      @open.any? { |from, to| from <= starts_at && ends_at <= to }
     end
 
     def slot(starts_at, ends_at)
@@ -177,18 +178,15 @@ module Coach
       # The group class holding that time, or nil: a one-off class with a student in it, a week of
       # a weekly class, or a weekly class in a week not made yet (read once, on first use).
       def class_overlapping(starts_at, ends_at)
-        @classes.find { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } || weekly_holds.holder(starts_at, ends_at)
-      end
-
-      def weekly_holds
-        @weekly_holds ||= GroupClasses::WeeklyHolds.checker(@coach)
+        @classes.find { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) } || overlapping(weekly_holds, starts_at, ends_at).first&.first
       end
 
       # [starts_at, ends_at] of every lesson, group class and weekly hold sharing a minute with the time.
       def commitments(starts_at, ends_at, except_lesson: nil)
         lessons = lessons_overlapping(starts_at, ends_at).reject { except_lesson && _1.id == except_lesson.id }
         classes = @classes.select { Overlap.overlaps?(_1.starts_at, _1.ends_at, starts_at, ends_at) }
-        (lessons + classes).map { [ _1.starts_at, _1.ends_at ] } + weekly_holds.times(starts_at, ends_at) + series_holds.times(starts_at, ends_at)
+        (lessons + classes).map { [ _1.starts_at, _1.ends_at ] } +
+          (overlapping(weekly_holds, starts_at, ends_at) + overlapping(series_holds, starts_at, ends_at)).map { _1.drop(1) }
       end
 
       def busy?(starts_at, ends_at)
@@ -196,13 +194,19 @@ module Coach
       end
 
       # The active series holding the time, or nil (read once, on first use).
-      def holder(starts_at, ends_at) = series_holds.holder(starts_at, ends_at)
-
-      def series_holds
-        @series_holds ||= Series::Holds.checker(@coach, except: @except_series)
-      end
+      def holder(starts_at, ends_at) = overlapping(series_holds, starts_at, ends_at).first&.first
 
       private
+
+      # What the weekly classes and the active series hold over the range, each worked out once: a page asks
+      # about hundreds of starts. The day either side is for a travel gap that reaches over midnight.
+      def weekly_holds = @weekly_holds ||= GroupClasses::WeeklyHolds.checker(@coach).holds(*around_range)
+      def series_holds = @series_holds ||= Series::Holds.checker(@coach, except: @except_series).holds(*around_range)
+      def around_range = [ (@from - 1).in_time_zone, (@to + 2).in_time_zone ]
+
+      def overlapping(holds, starts_at, ends_at)
+        holds.select { |_, from, to| Overlap.overlaps?(from, to, starts_at, ends_at) }
+      end
 
       def busy_blocks(range_start, range_end)
         @coach.user.calendar_busy_blocks.where("starts_at < ? AND ends_at > ?", range_end, range_start).to_a

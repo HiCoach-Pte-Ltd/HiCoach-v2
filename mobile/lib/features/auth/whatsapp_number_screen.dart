@@ -11,6 +11,7 @@ import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/hicoach_logo.dart';
+import '../../core/widgets/sign_out_button.dart';
 
 /// "+65 9123 4567" for a Singapore number; others as the API keeps them.
 String whatsappNumberLabel(String number) {
@@ -190,12 +191,7 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
         ),
         if (!widget.edit) ...[
           const SizedBox(height: HiCoachShape.space12),
-          OutlinedButton(
-            onPressed: _sending
-                ? null
-                : () => ref.read(sessionControllerProvider.notifier).signOut(),
-            child: const Text('Sign out'),
-          ),
+          SignOutButton(enabled: !_sending),
         ],
         const SizedBox(height: HiCoachShape.space16),
       ],

@@ -1,0 +1,5 @@
+<%# GET /:slug/times: all of the booking page that a change of length changes, which _length_script puts in place
+    of the parts of the same names. Locals: page, pick. %>
+<%= render "length_price", page: page %>
+<%= render "length_none", page: page, pick: pick %>
+<%= render "length_times", page: page, pick: pick, kept: [] %>

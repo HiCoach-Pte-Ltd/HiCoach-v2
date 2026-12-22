@@ -979,6 +979,72 @@ void main() {
     });
   });
 
+  group('A group class', () {
+    TestApp classApp({ResponseBody? Function(RequestOptions)? reply}) => _app(
+      details: _details(weekly: true),
+      reply: reply,
+      screen: _screen(
+        changes: {
+          'class_label': 'How many students?',
+          'class_choices': [
+            {'value': '', 'label': 'Just one student'},
+            {'value': '2', 'label': 'A group class of up to 2'},
+          ],
+          'class_lines': ['A class needs a place.'],
+        },
+      ),
+    );
+    const hint =
+        'A group class needs a place, so your friends know where to go.';
+    const lessonHint = 'Leave it empty to agree the place with Daniel.';
+
+    testPhone('picking one opens Place, which says a class needs it', (
+      t,
+    ) async {
+      await _book(t, classApp());
+      await _toDetails(t);
+      expect(find.text('Where?'), findsNothing);
+      await _tapText(t, 'A group class of up to 2');
+      expect(find.text('Where?'), findsWidgets);
+      expect(find.text(hint), findsOneWidget);
+      expect(find.text(lessonHint), findsNothing);
+
+      await _tapText(t, 'Just one student');
+      expect(find.text(lessonHint), findsOneWidget);
+    });
+
+    testPhone('without a place it is refused before the weekly question; with '
+        'one the question comes', (t) async {
+      const needs = 'test message for book_class_place';
+      final app = await _book(
+        t,
+        classApp(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(422, 'book_class_place')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _tapText(t, 'A group class of up to 2');
+      await _ask(t);
+      expect(
+        find.text(_example('booking_details')['weekly']['question']),
+        findsNothing,
+      );
+      expect(find.text(needs), findsOneWidget);
+      expect(_requests(app, 'POST', _booking), hasLength(1));
+
+      await typeIn(t, 'Where?', 'kall');
+      await pause(t);
+      await _tapText(t, 'Kallang Tennis Centre');
+      await _ask(t);
+      expect(
+        find.text(_example('booking_details')['weekly']['question']),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('The weekly question', () {
     testPhone('"Just this lesson" sends the one lesson', (t) async {
       final app = await _book(t, _app(details: _details(weekly: true)));
