@@ -634,6 +634,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   6 Jan, 9:00 am." when a later week is booked. The app's page of a class also names it first, "Weekly rally with
   James Wu.", when it is cancelled, full, started or taken, or when they are on its waiting list. Before, it said only
   "James cancelled this class".
+- **S46. A student's holiday over a group class.** The page that asks before setting it said "Mira's place is given up."
+  and not what that costs, while a lesson's line says "Nothing is charged." It now says "Mira's place is given up.
+  Nothing is charged." when it's free, and what is paid when it's late, as before. It also says "Mira's weekly class
+  with James starts again on Wed 13 Jan.", as it does for a weekly lesson. The coach's page for one student's holiday
+  says the same. What a holiday costs has not changed.
 
 ## Design findings waiting for your pick
 
