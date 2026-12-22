@@ -1,3 +1,4 @@
+import '../../core/api/api_client.dart';
 import '../../core/models/json_fields.dart';
 
 /// One of the coach's students, for New lesson's picker
@@ -49,6 +50,13 @@ class StudentOption {
   static List<StudentOption> listFromJson(Map<String, dynamic> j) =>
       jsonList(j, 'students', StudentOption.fromJson);
 }
+
+/// The coach's students as the API sends them, matching [name] when it isn't
+/// empty. The name goes in the body, out of the address, which servers log.
+Future<Map<String, dynamic>> findStudents(ApiClient api, String name) =>
+    name.isEmpty
+    ? api.get('/api/v1/coach/students')
+    : api.post('/api/v1/coach/students/search', body: {'query': name});
 
 /// What `GET /api/v1/coach/lesson_links/check` says about a time.
 class LinkCheck {

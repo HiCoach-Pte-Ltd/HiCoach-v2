@@ -23,6 +23,7 @@ import '../links/links_test.dart'
         typeIn;
 
 const placesPath = '/api/v1/places';
+const searchPath = '$placesPath/search';
 const linksPath = '/api/v1/coach/lesson_links';
 const courtLine = 'Court or meeting point (optional)';
 const kallangAddress = 'Kallang Tennis Centre, 52 Stadium Rd, Singapore';
@@ -49,11 +50,13 @@ ResponseBody? placesReply(
   RequestOptions o, {
   List<Map<String, dynamic>> recent = const [],
 }) {
-  if (o.path != placesPath) return null;
-  if (o.method == 'POST') return jsonReply(200, savedExample);
+  if (o.path != placesPath && o.path != searchPath) return null;
+  if (o.method == 'POST' && o.path == placesPath) {
+    return jsonReply(200, savedExample);
+  }
   final found = deepCopy(readExample('places'))! as Map<String, dynamic>;
   found['recent'] = recent;
-  if (o.queryParameters['q'] == null) found['suggestions'] = <Object>[];
+  if (o.path == placesPath) found['suggestions'] = <Object>[];
   return jsonReply(200, found);
 }
 
@@ -64,10 +67,11 @@ ResponseBody? linkMade(RequestOptions o) =>
 
 /// The searches sent (the box also asks once, with no words, for the coach's
 /// last places).
-List<RequestOptions> searches(TestApp app) => [
-  for (final r in app.requestsTo('GET', placesPath))
-    if (r.queryParameters['q'] != null) r,
-];
+List<RequestOptions> searches(TestApp app) =>
+    app.requestsTo('POST', searchPath).toList();
+
+Map<String, dynamic> sentWords(RequestOptions r) =>
+    r.data! as Map<String, dynamic>;
 
 /// Longer than the pause the box waits after the last letter.
 Future<void> pause(WidgetTester t) async {
@@ -172,8 +176,10 @@ void main() {
       await t.pump(const Duration(milliseconds: 200));
       await typeIn(t, 'Place', 'kall');
       await pause(t);
-      expect(searches(app).map((r) => r.queryParameters['q']), ['kall']);
-      final session = searches(app).single.queryParameters['session'];
+      expect(searches(app).map((r) => sentWords(r)['q']), ['kall']);
+      final session = sentWords(searches(app).single)['session'];
+      // What is typed stays out of the address.
+      expect(searches(app).single.queryParameters, isEmpty);
       expect(session, isNotNull);
 
       expect(find.text('Pick the place'), findsOneWidget);
@@ -237,7 +243,7 @@ void main() {
       final app = await open(
         t,
         linksApp(
-          reply: (o) => o.path == placesPath
+          reply: (o) => o.path == placesPath || o.path == searchPath
               ? errorReply(503, 'places_unavailable')
               : linkMade(o),
         ),
@@ -259,7 +265,7 @@ void main() {
       await open(
         t,
         linksApp(
-          reply: (o) => o.path == placesPath && o.method == 'GET'
+          reply: (o) => o.path == searchPath
               ? jsonReply(200, {
                   'suggestions': <Object>[],
                   'recent': <Object>[],

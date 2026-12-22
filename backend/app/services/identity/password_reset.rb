@@ -49,7 +49,7 @@ module Identity
       raise Refused.new("invalid_password", "That password is too long. Use a shorter one.") if password.bytesize > PASSWORD_MAX_BYTES
 
       user = User.transaction do
-        next unless EmailCodes.redeem(email, code.strip, purpose: PURPOSE)
+        next unless EmailCodes.redeem(email, code, purpose: PURPOSE)
 
         user = User.find_by(email: EmailCodes.normal(email)) or next
         next user if Access.refused?(user)

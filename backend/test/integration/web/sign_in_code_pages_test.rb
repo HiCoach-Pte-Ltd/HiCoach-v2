@@ -73,7 +73,7 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
     assert_select "header.web-head form[action='/auth/confirm'] input[name=_method][value=delete]", count: 1
     assert_select "header.web-head form[action='/auth/confirm'] input[name=return_to][value='/home']", count: 1
     assert_select "header.web-head form[action='/auth/confirm'] button[type=submit]", "Back"
-    assert_select "form.web-form[action='/auth/confirm'] input[name=code][required][autocomplete=one-time-code][inputmode=numeric][maxlength='8'][aria-describedby=code-rule]"
+    assert_select "form.web-form[action='/auth/confirm'] input[name=code][required][autocomplete=one-time-code][inputmode=numeric]:not([maxlength])[aria-describedby=code-rule]"
     assert_select "#code-rule", "8 digits."
     assert_select "form.web-form[action='/auth/confirm'] button[type=submit]", "Sign in"
     assert_select "form.web-form[action='/auth/confirm'] input[name=return_to][value='/home']", count: 1

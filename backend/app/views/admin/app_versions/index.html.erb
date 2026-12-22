@@ -8,7 +8,7 @@
   <section class="admin-card" aria-labelledby="versions-<%= row[:platform] %>">
     <h2 class="admin-subtitle" id="versions-<%= row[:platform] %>"><%= row[:phones] %></h2>
     <%= form_with url: admin_app_version_path(row[:platform]), method: :patch, class: "admin-inline-form",
-                  html: { onsubmit: "return confirm('Change the oldest version allowed for #{j row[:phones]}? Phones older than it must update before they can use HiCoach.')" } do %>
+                  html: { onsubmit: "return confirm(this.version.value.trim() ? 'Change the oldest version allowed for #{j row[:phones]} to ' + this.version.value.trim() + '? Older phones must update before they can use HiCoach.' : 'Let #{j row[:phones]} on every version use HiCoach?')" } do %>
       <label class="admin-field">
         <span class="admin-label">Oldest version allowed (numbers and dots, for example 2.1.0)</span>
         <input type="text" name="version" value="<%= row[:oldest]&.version %>" maxlength="40" inputmode="decimal" autocomplete="off">

@@ -33,15 +33,11 @@ module Student
       private
 
       # The "Anyone" classes for the sport picked, on the first page only (Explore::Classes; slice 11, piece 9).
-      # web_url is the class's hicoach.app page (/g/<code>), which the app opens as its own class screen.
       def classes
         return [] unless @result.page == 1
 
         Explore::Classes.call(@user, sport: @sport&.key, area: @area&.key, now: @now).map do |row|
-          item = row.item
-          { title: item.title, when_line: item.when_line, coach_line: row.coach_line, location_name: item.location_name,
-            distance_line: row.distance_line, places_line: item.places_line, price_line: item.price_line,
-            first_line: item.first_line, web_url: WebAddress.url(item.path.delete_prefix("/")) }
+          row.item.row.merge(coach_line: row.coach_line, distance_line: row.distance_line)
         end
       end
 

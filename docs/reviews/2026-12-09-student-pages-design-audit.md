@@ -4,7 +4,35 @@
 Joshua picks the numbers to fix.
 
 **Status.** Joshua picked 1, 3, 5, 6, 7 and 8 on 9 Dec 2026; they are fixed in the pull request
-that added this file (branch `fix/student-pages-audit-001`). The other findings are open.
+that added this file (branch `fix/student-pages-audit-001`).
+
+**Checked again on 23 Dec 2026**, after the pages were redrawn on 12 Dec: the more than 530 different states the
+integration tests open, each in Chromium at 320, 390 and 1280 wide, and sign-in, a pop-up and a chat on a
+running server. The findings below describe the pages of 9 Dec; this is where each stands now.
+
+| # | Now |
+| --- | --- |
+| 2 | Still held. **Fixed 23 Dec:** every box to type or pick in gets the 2px Emerald 700 ring. |
+| 4 | Gone since 12 Dec: on a phone the top bar holds only the logo, and nothing wraps at 320. |
+| 9 | Still held. **Fixed 23 Dec:** the page no longer waits for Apple's script. Pressed too early, the button says it is still loading; if the script can't load, the button goes. |
+| 10 | Mostly gone. **The rest fixed 23 Dec:** the line under a link thickens under the mouse, and tick boxes show the hand. |
+| 11 | Every page has one main heading and marked navigation. **Fixed 23 Dec:** the pop-ups are marked as dialogs and take the focus when they open. |
+| 12 | Still held. **Fixed 23 Dec:** the coach's and HiCoach's new messages are said once each as they arrive. |
+| 13 | Gone since 12 Dec: every row of the details looks the same. The old rule, used by no page, is deleted. |
+| 14 | Still held. **Fixed 23 Dec:** a sentence of its own is 14px. One is left at 12px: the distance charge under a place on the booking page. |
+| 15 | Gone since 12 Dec: only pop-ups have a shadow. |
+| 17 | Gone since 12 Dec: information is on Paper, and what needs the student's answer is amber. |
+| 20 | Gone since 12 Dec for those two. "Show 1 more class" on the booking page still has no arrow. |
+| 22 | Still holds. Has a pull request of its own. |
+| 23 | Still held. **Fixed 23 Dec:** one style, looking as it did. |
+| 16, 19 | Settled by the redraw Joshua asked for on 12 Dec: the Ink band, the four tabs with the current one marked, and "Your card" on Account. |
+| 18, 21 | Matters of taste, waiting for Joshua. |
+
+Also fixed on 23 Dec, found by the same check: three links in a sentence ("Approve it with your bank", "See
+that class", another parent's link) were 21 to 24px tall to tap; they are 44px now. On Home a notice touched the heading
+under it; there is a gap now.
+
+Not run: a real screen reader, a real phone, Google's and Apple's own sign-in, and Airwallex's card form.
 
 ## What was checked, and how
 
