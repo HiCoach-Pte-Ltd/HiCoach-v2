@@ -151,6 +151,9 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-button-secondary:hover { background: var(--paper-2); }
 .admin-link-button { background: none; border: 0; padding: var(--space-2); font: 600 14px var(--font-body); color: var(--emerald-700); cursor: pointer; }
 .admin-danger { color: var(--danger); }
+/* Pressed and on its way (the layout's script): a second press does nothing. */
+.admin-button:disabled { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); cursor: not-allowed; }
+.admin-link-button:disabled { color: var(--grey); cursor: not-allowed; }
 
 .admin-chat { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-6) 0; }
 .admin-message {

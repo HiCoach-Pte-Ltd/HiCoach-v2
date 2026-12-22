@@ -660,7 +660,7 @@ button.web-head-back { background: none; border: 0; }
 .web-chip-booked { background: var(--emerald-100); border-color: var(--emerald-200); color: var(--emerald-800); }
 .web-chip-ask { background: var(--amber-soft); border-color: var(--amber); color: var(--amber-deep); }
 .web-chip-cancelled { background: var(--paper); border-color: var(--danger); color: var(--danger); }
-.web-chip-done { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
+.web-chip-done, .web-chip-stopped { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
 
 .web-detail { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-detail > * { margin: 0; }

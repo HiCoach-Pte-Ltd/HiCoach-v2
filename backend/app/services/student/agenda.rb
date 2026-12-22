@@ -25,6 +25,9 @@ module Student
                     .sort_by(&:first).map(&:last)
     end
 
+    # The one Home shows as the next: the first of those, past a lesson weather stopped while it is still on.
+    def next_up = upcoming.find { !_1.is_a?(Lesson) || _1.weather_report.nil? }
+
     # Lessons the coach disagrees about, while the family can still send their side.
     def disagreements
       ids = Disagreement.undecided.where(side: "coach", replied_at: nil).select(:lesson_id)
@@ -114,7 +117,7 @@ module Student
 
     def lessons = Family.lessons(@user).includes(:sport, :learner, coach_profile: :user)
 
-    def confirmed_lessons = lessons.where(status: "confirmed").where("ends_at > ? AND starts_at < ?", @now, horizon)
+    def confirmed_lessons = lessons.where(status: "confirmed").where("ends_at > ? AND starts_at < ?", @now, horizon).includes(:weather_report)
 
     def class_places
       Family.places(@user).confirmed.joins(:group_class)

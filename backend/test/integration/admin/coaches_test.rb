@@ -197,6 +197,15 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_nil point.reload.removed_at
   end
 
+  test "a point two staff remove keeps the first one's name and reason" do
+    point = coach.penalty_points.create!(reason: "added_by_staff", added_by: @sam, note: "Late", given_at: t(NOW))
+    seen_before = PenaltyPoint.find(point.id)
+    Admin::PenaltyPoints.new(coach, by: @sam).remove!(point, "Added by mistake")
+    refused = assert_raises(Admin::Refused) { Admin::PenaltyPoints.new(coach, by: users(:lisa)).remove!(seen_before, "Mine") }
+    assert_equal "That point was already removed.", refused.message
+    assert_equal [ @sam.id, "Added by mistake" ], point.reload.values_at(:removed_by_id, :removed_note)
+  end
+
   test "removing a coach's photo or video takes it down and deletes the file" do
     store = MediaStore.current = MediaStore::Fake.new
     coach.update!(photo_key: "coaches/#{coach.id}/photo.jpg", video_key: "coaches/#{coach.id}/video.mp4")

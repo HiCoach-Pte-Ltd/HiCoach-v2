@@ -7,7 +7,8 @@
 #
 # Refused (Requests::Refused): child_name (empty, or over 80 characters), child_birth_year (not one
 # of the years offered), child_twice (the parent already has a child of that name), child_in_use
-# (removing a child who has had a lesson or class booked).
+# (removing a child who has had a lesson or class booked), not_parent (the child has parents, and the
+# login is no longer one of them).
 module Children
   # A child is under 18: the years offered run from this year back this far.
   MAX_AGE = 17
@@ -18,6 +19,21 @@ module Children
     ids = GuardianLink.where(parent_id: user.id).pluck(:learner_id) | CoachStudent.where(payer_id: user.id).pluck(:learner_id) |
           Lesson.where(payer_id: user.id).distinct.pluck(:learner_id)
     Learner.where(id: ids, user_id: nil).order(:name, :created_at).to_a
+  end
+
+  # The children the login acts for: books for, changes, sets holidays for. A parent another parent
+  # removed (ParentLinks.remove) may still have the child on their list, because they paid for a
+  # lesson, but no longer acts for them. Whoever pays acts for a child nobody is linked to yet.
+  def self.acting_for(user)
+    children = of(user)
+    linked = GuardianLink.where(learner_id: children.map(&:id)).pluck(:learner_id, :parent_id).group_by(&:first)
+    children.select { |child| linked[child.id].nil? || linked[child.id].any? { |_, parent_id| parent_id == user.id } }
+  end
+
+  # Refuses a login that no longer acts for the child (not_parent).
+  def self.parent!(user, child)
+    links = GuardianLink.where(learner_id: child.id)
+    refuse("not_parent", Copy.not_parent(child.name)) if links.exists? && !links.exists?(parent_id: user.id)
   end
 
   # The login's child of that name (any case), or nil.
@@ -54,6 +70,7 @@ module Children
     child = named(user, name)
     return create(user, name, year || refuse("child_birth_year", Copy.child_birth_year(name))) unless child
 
+    parent!(user, child)
     child.update!(birth_year: year) if year && child.birth_year.nil?
     GuardianLink.find_or_create_by!(parent: user, learner: child)
     child
@@ -61,6 +78,7 @@ module Children
 
   # Changes a child's name and birth year. The year the child already has stays allowed.
   def self.change(user, child, name:, birth_year:, now:)
+    parent!(user, child)
     name = name!(name)
     year = child.birth_year && birth_year.to_s == child.birth_year.to_s ? child.birth_year : year!(birth_year, now, name)
     other = named(user, name)
