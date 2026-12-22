@@ -52,6 +52,14 @@ module Credits
               expired_minutes: expired.sum(&:minutes), expired_on: expired.map { _1.credit_batch.expires_on }.max)
   end
 
+  # The same for the coach's screens, as clauses: "1 h of credit goes back to Lisa's credits", "Lisa's 1 h of credit for
+  # the lesson doesn't go back, because it has expired", or both for part of it. Nothing when no credit was reserved.
+  def self.back_clauses(back_minutes, expired_minutes, payer, to: "credits")
+    back = "#{Copy.credits(back_minutes)} goes back to #{payer}'s #{to}" if back_minutes.positive?
+    left = back ? "the other #{Copy.duration(expired_minutes)}" : "#{payer}'s #{Copy.credits(expired_minutes)}"
+    [ back, ("#{left} doesn't go back, because it has expired" if expired_minutes.positive?) ].compact
+  end
+
   # "3 h of tennis credit, expires 1 Oct"; "3 h of tennis credit, 1 h expires 1 Oct" when only part
   # of it expires first. The year is said when it isn't this year's: "expires 8 Dec 2027". For the
   # coach, with whose it is: "Lisa has 3 h of tennis credit left, expires 1 Oct". Nil with nothing
