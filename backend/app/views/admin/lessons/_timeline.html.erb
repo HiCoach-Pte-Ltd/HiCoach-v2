@@ -3,6 +3,7 @@
   <% if rows.any?(&:old) %>
     <p class="admin-hint">Made before HiCoach began recording each step (9 Dec 2026): only when it was made and cancelled are known.</p>
   <% end %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="History">
   <table class="admin-table">
     <thead><tr><th>When</th><th>What happened</th><th>Who</th><th>Took</th></tr></thead>
     <tbody>
@@ -16,5 +17,6 @@
       <% end %>
     </tbody>
   </table>
+  </div>
   <p class="admin-hint">"Took" leaves out 10 pm to 10 am Singapore time, unless the answer came during those hours.</p>
 </section>

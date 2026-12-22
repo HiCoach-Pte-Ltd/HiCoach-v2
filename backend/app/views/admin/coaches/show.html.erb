@@ -106,6 +106,7 @@
   <% if @points.empty? %>
     <p class="admin-empty">No penalty points.</p>
   <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Penalty points">
     <table class="admin-table">
       <thead><tr><th>Given</th><th>Why</th><th>State</th></tr></thead>
       <tbody>
@@ -135,6 +136,7 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   <% end %>
 </section>
 
@@ -143,6 +145,7 @@
   <% if @coach.coach_sports.empty? %>
     <p class="admin-empty">No sports yet.</p>
   <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Sports">
     <table class="admin-table">
       <thead><tr><th>Sport</th><th>Hourly rate</th><th>Move this listing to another sport</th></tr></thead>
       <tbody>
@@ -164,6 +167,7 @@
         <% end %>
       </tbody>
     </table>
+    </div>
     <p class="admin-hint">Moving takes the coach's lessons, series, classes and price changes for that sport with it.</p>
   <% end %>
 </section>

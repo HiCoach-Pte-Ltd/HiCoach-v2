@@ -11,6 +11,7 @@
 <% if @openings.empty? %>
   <p class="admin-empty">Nobody has opened a chat yet.</p>
 <% else %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Chat log">
   <table class="admin-table">
     <thead><tr><th>When</th><th>Staff</th><th>Chat</th></tr></thead>
     <tbody>
@@ -23,4 +24,5 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>

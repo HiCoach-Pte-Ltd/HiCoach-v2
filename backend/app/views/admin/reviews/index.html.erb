@@ -21,6 +21,7 @@
 <% if @reports.empty? %>
   <p class="admin-empty"><%= @view == "reported" ? "No reports are waiting." : "No report has been dealt with yet." %></p>
 <% else %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Reported reviews">
   <table class="admin-table">
     <thead><tr><th>Coach</th><th>Review</th><th>Reported</th><th><%= @view == "reported" ? "Actions" : "Dealt with" %></th></tr></thead>
     <tbody>
@@ -45,4 +46,5 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>
