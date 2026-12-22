@@ -233,6 +233,11 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
       assert_equal({ "notice" => "The entire series is cancelled. Daniel has been told.", "group_class" => nil }, body)
     end
     assert_equal 0, GroupClassPlace.confirmed.where(learner: chloe).count
+    get path(later), headers: auth(:lisa)
+    assert_response :not_found
+    assert_equal "You don't have a place in this class any more.", body.dig("error", "message"), "a notice about a week given up since"
+    get path(later), headers: auth(:marcus)
+    assert_equal "That class isn't in your schedule.", body.dig("error", "message")
     assert_equal [ "cancelled" ], series.members.pluck(:status)
     assert_equal 2, class_left.count
   end
