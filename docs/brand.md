@@ -32,6 +32,9 @@ screen and page serves that coach-first story; students and parents are still we
   `docs/requirements.md` differ, copy follows the spec (see "Copy that follows the spec" below).
   Sample coaches (Daniel Reyes, Sara Lin) are always labelled illustrative, never shown as real
   coaches with real ratings.
+- Questions and calendars that open over a screen in the app are cards too: Paper, radiusLg, a title2 title
+  (a calendar's date is title1). Dates in them read "Tue 22 Dec" and are typed day first (Recommended: Claude's
+  choice, 22 Dec 2026).
 - Cards (Decided, 5 Dec 2026): coach and lesson cards use Paper with a 1px Line border; there is
   no white colour token. "White" in the core components table means Paper.
 - The verified badge reads **"Verified Coach"** with a capital C (Decided, 5 Dec 2026), the one
