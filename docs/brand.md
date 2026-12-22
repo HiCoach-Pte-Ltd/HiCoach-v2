@@ -269,7 +269,9 @@ above; gradients, glows and stock photos stay out.
    border, so they stand out by colour rather than by lines alone.
 3. **Emerald means now or yes.** Solid Emerald 500 marks the one thing that is next or picked:
    the next lesson's time block, the picked day, today in the week grid. Emerald 50 marks a
-   confirmed lesson's time block. Anything waiting, done or cancelled stays Paper 2. Emerald is
+   confirmed lesson's time block. Anything waiting, done or cancelled stays Paper 2. The block is as wide
+   at every hour, and a Paper 2 one has a Line edge, as Paper 2 is also the page's colour (Recommended:
+   Claude's choice, 23 Dec 2026). Emerald is
    never decoration.
 4. **Numbers lead.** Money, times and counts use Sora, large enough to be the first thing seen.
 5. **Faces.** People show their photo, or their initial when there is none. Student photos

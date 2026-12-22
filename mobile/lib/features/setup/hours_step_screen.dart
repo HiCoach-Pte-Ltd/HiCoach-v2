@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -163,7 +165,7 @@ class _DayRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 48,
+                width: MediaQuery.textScalerOf(context).scale(48),
                 child: Text(
                   day.name,
                   style: HiCoachText.bodyStrong.copyWith(
@@ -425,7 +427,7 @@ class _DayPick extends StatelessWidget {
       child: HcPressable(
         onTap: onTap,
         builder: (context, pressed) => Container(
-          height: 52,
+          height: math.max(52, MediaQuery.textScalerOf(context).scale(52)),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: picked || pressed ? c.emerald50 : Colors.white,
@@ -484,7 +486,11 @@ class _TimePick extends StatelessWidget {
         for (final m in options)
           DropdownMenuItem(
             value: m,
-            child: Text(m == 24 * 60 ? 'Midnight' : hoursLabel(m)),
+            // Drawn smaller at large text rather than "10:0 / 0 pm".
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(m == 24 * 60 ? 'Midnight' : hoursLabel(m)),
+            ),
           ),
       ],
       onChanged: (m) {

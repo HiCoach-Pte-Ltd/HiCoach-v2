@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/whole_text.dart';
 import 'coach_holidays.dart';
 import 'holiday_change_controller.dart';
 import 'holiday_dates_screen.dart' show HolidayHeader;
@@ -238,7 +239,8 @@ class _DateTile extends StatelessWidget {
     final ink = onNow ? c.paper : c.emerald800;
     return Container(
       width: 56,
-      height: 60,
+      // Taller with large text; the month and day stay whole.
+      constraints: const BoxConstraints(minHeight: 60),
       decoration: BoxDecoration(
         color: onNow ? c.emerald600 : c.emerald50,
         border: Border.all(color: onNow ? c.emerald600 : c.emerald100),
@@ -247,11 +249,16 @@ class _DateTile extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text(
+          HcWholeText(
             _months[day.month - 1],
+            alignment: Alignment.center,
             style: HiCoachText.labelStrong.copyWith(color: ink),
           ),
-          Text('${day.day}', style: HiCoachText.title1.copyWith(color: ink)),
+          HcWholeText(
+            '${day.day}',
+            alignment: Alignment.center,
+            style: HiCoachText.title1.copyWith(color: ink),
+          ),
         ],
       ),
     );

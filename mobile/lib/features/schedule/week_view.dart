@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +21,7 @@ import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/status_chip.dart';
+import '../../core/widgets/time_block.dart';
 import 'schedule_models.dart';
 
 /// The Singapore date of an instant, as midnight UTC of that date (read year,
@@ -593,33 +596,11 @@ class _DateAndTime extends StatelessWidget {
   /// On the amber fill of a row that needs an answer: Grey is too faint there.
   final bool onAmber;
 
-  /// Wide enough for the widest time ("10:00 pm") on one line at the phone's
-  /// text size, so the times of every row line up.
-  static double _width(BuildContext context) {
-    var widest = 72.0;
-    for (final sample in const ['10:00 pm', '12:00 pm', '10:00 am']) {
-      final painter = TextPainter(
-        // Merged with the inherited style, as the Text widget draws it.
-        text: TextSpan(
-          text: sample,
-          style: DefaultTextStyle.of(context).style
-              .merge(HiCoachText.startTime),
-        ),
-        textDirection: TextDirection.ltr,
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: 1,
-      )..layout();
-      if (painter.width + 1 > widest) widest = painter.width + 1;
-      painter.dispose();
-    }
-    return widest;
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     return SizedBox(
-      width: _width(context),
+      width: math.max(72, hcTimeWidth(context)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -787,6 +768,7 @@ class _ClassRow extends StatelessWidget {
     final date = day.month == monday.month
         ? _weekdayAndDate(day)
         : SgFormat.day(day);
+    final large = HcLayout.largeTextOf(context);
     return HcPressable(
       onTap: () => context.push(Routes.groupClass(groupClass.id)),
       builder: (context, pressed) => Semantics(
@@ -798,12 +780,18 @@ class _ClassRow extends StatelessWidget {
             horizontal: HiCoachShape.space16,
             vertical: HiCoachShape.space12,
           ),
-          child: Row(
+          // As on a lesson's row: the time above the class with large text.
+          child: Flex(
+            direction: large ? Axis.vertical : Axis.horizontal,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _DateAndTime(date: date, time: SgFormat.time(start)),
-              const SizedBox(width: HiCoachShape.space12),
+              const SizedBox(
+                width: HiCoachShape.space12,
+                height: HiCoachShape.space4,
+              ),
               Expanded(
+                flex: large ? 0 : 1,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -861,6 +849,7 @@ class ScheduleBusyRow extends StatelessWidget {
     final until = sgDay(busy.startsAt) == sgDay(busy.endsAt)
         ? SgFormat.time(end)
         : '${SgFormat.day(end)}, ${SgFormat.time(end)}';
+    final large = HcLayout.largeTextOf(context);
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
       color: c.paper2,
@@ -868,25 +857,43 @@ class ScheduleBusyRow extends StatelessWidget {
         horizontal: HiCoachShape.space16,
         vertical: HiCoachShape.space12,
       ),
+      // As on a lesson's row: the time above the words with large text.
       child: Row(
+        crossAxisAlignment: large
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
         children: [
-          _DateAndTime(
-            date: showDay ? _weekdayAndDate(sgDay(busy.startsAt)) : null,
-            time: SgFormat.time(start),
-            muted: true,
-          ),
-          const SizedBox(width: HiCoachShape.space12),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Flex(
+              direction: large ? Axis.vertical : Axis.horizontal,
+              crossAxisAlignment: large
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
               children: [
-                Text(
-                  label ?? 'Busy',
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                _DateAndTime(
+                  date: showDay ? _weekdayAndDate(sgDay(busy.startsAt)) : null,
+                  time: SgFormat.time(start),
+                  muted: true,
                 ),
-                Text(
-                  "Until $until. Students can't book this time.",
-                  style: HiCoachText.label.copyWith(color: c.grey),
+                const SizedBox(
+                  width: HiCoachShape.space12,
+                  height: HiCoachShape.space4,
+                ),
+                Expanded(
+                  flex: large ? 0 : 1,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label ?? 'Busy',
+                        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                      ),
+                      Text(
+                        "Until $until. Students can't book this time.",
+                        style: HiCoachText.label.copyWith(color: c.grey),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
