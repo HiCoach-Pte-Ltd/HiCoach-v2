@@ -260,8 +260,8 @@ void main() {
   });
 
   for (final (web, body) in [
-    (false, {'from': 'phone'}),
-    (true, <String, dynamic>{}),
+    (false, {'from': 'phone', 'finishes': true}),
+    (true, {'finishes': true}),
   ]) {
     testPhone('connecting asks for Google\'s page and opens it '
         '(${web ? 'the browser build' : 'a phone'})', (t) async {
@@ -556,6 +556,22 @@ void main() {
       expect(_at(app), '${Routes.studentCalendar}?calendar=cancelled');
       expect(_reads(app), ['cancelled']);
       expect(find.text(_results['cancelled']!), findsOneWidget);
+    });
+
+    testPhone('with Google\'s answer finishes connecting, then opens the '
+        'student\'s screen', (t) async {
+      const finish = '/api/v1/calendar/google/finish';
+      final app = _app(
+        reply: (o) =>
+            o.path == finish ? jsonReply(200, {'result': 'connected'}) : null,
+      );
+      await app.pump(t);
+      await _openAppLink(t, app, 'my/account/calendar?finish_code=sealed');
+      expect(app.requestsTo('POST', finish).single.data, {
+        'finish_code': 'sealed',
+      });
+      expect(_at(app), '${Routes.studentCalendar}?calendar=connected');
+      expect(find.text(_results['connected']!), findsOneWidget);
     });
 
     testPhone('drops a result the server never sends', (t) async {

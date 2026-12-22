@@ -15,9 +15,11 @@ module Student
     # value: what the form sends (ISO 8601). span: "Wed 16 Dec, 7:30 to 8:30 pm", listed once it is
     # picked. taken_line: what tapping a taken start says. from and to: seconds since 1970, for the
     # page to keep picked lessons from overlapping. busy: it clashes with the signed-in student's own
-    # Google Calendar; it can still be picked (Joshua, 10 Dec 2026).
-    Start = Data.define(:label, :value, :free, :span, :taken_line, :from, :to, :busy)
+    # Google Calendar; it can still be picked (Joshua, 10 Dec 2026). asked: they have asked for this start and the
+    # coach hasn't answered, so it can't be picked again.
+    Start = Data.define(:label, :value, :free, :span, :taken_line, :from, :to, :busy, :asked)
     BUSY_WORDS = "Busy for you".freeze
+    ASKED_WORDS = "You asked for this".freeze
     # By the hour a lesson starts, as in "Lost to weather, by time of day".
     PARTS = [ [ "Morning", 0...12 ], [ "Afternoon", 12...17 ], [ "Evening", 17...24 ] ].freeze
 
@@ -26,12 +28,13 @@ module Student
     # length: the minutes asked for in the address; the page opens on 1 h, and on 1 h for anything
     # that isn't one of the lengths. wanted: the times someone couldn't have (a request the coach declined or
     # didn't answer, or a start taken meanwhile), which the suggested ones are near.
-    def initialize(coach_profile, user, now:, length: nil, wanted: [])
+    def initialize(coach_profile, user, now:, length: nil, wanted: [], find_path: nil)
       @coach = coach_profile
       @user = user
       @now = now
       @length = Requests::Book::LENGTHS.find { _1.to_s == length.to_s } || Requests::Book::DEFAULT_LENGTH
       @wanted = wanted
+      @find_path = find_path
     end
 
     # The end of this page's address that suggests times near the one wanted: "length=60&wanted=2026-12-16T19%3A00..."
@@ -69,9 +72,10 @@ module Student
 
     # The heading in the band, as the app's booking screen has it; the coach's own page keeps the name.
     def heading = state == :own ? coach_name : "Book #{coach_name}"
-    # The way back for someone signed in: the Home tab, where the coach's card has "Book".
-    def back_path = "/home"
-    def back_label = "Home"
+    # The way back for someone signed in: Find a coach with its filters when they came from there (find_path),
+    # else the Home tab, where the coach's card has "Book".
+    def back_path = @find_path || "/home"
+    def back_label = @find_path ? "Find a coach" : "Home"
     # Under the coach for someone signed out: anyone sees the times; asking needs a sign-in, which
     # comes back to this page.
     def welcome_line = "Anyone can see #{coach_first_name}'s free times. Sign in to ask for one, and you come back to this page."
@@ -102,7 +106,15 @@ module Student
     # The coach's classes anyone can join, the first few open on the page and the rest behind a line.
     CLASSES_SHOWN = 3
 
+    CLASSES_HEADING = "Group classes".freeze
+
     def classes = @classes ||= GroupClasses::Listed.call(@coach, @user, now: @now)
+
+    # "Show 2 more classes", or nil when they all show.
+    def more_classes_label(shown = CLASSES_SHOWN)
+      more = classes.size - shown
+      "Show #{ActionController::Base.helpers.pluralize(more, 'more class', plural: 'more classes')}" if more.positive?
+    end
 
     def own_line = "This is your booking page. Students pick a time here; you answer in the coach app."
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
@@ -110,11 +122,14 @@ module Student
     def owes_line = "A lesson you've had isn't paid for yet. Pay for it on Your card, then book."
     def card_line = ("You add a card next. Nothing is taken when you add it." if card_needed?)
 
+    # Before a time asked for weekly: "Every week from Wed 16 Dec, 7:30 to 8:30 pm".
+    WEEKLY_FROM = "Every week from ".freeze
+
     # "Your card" for a request that waits for one: what goes out once it is saved. asked: Requests::Book#asked.
     def asking_line = "Add a card and your booking goes to #{coach_first_name}."
 
     def asking_times(asked, weekly:)
-      asked.runs.map { |starts_at, ends_at| "#{'Every week from ' if weekly}#{Copy.day(starts_at)}, #{Copy.times(starts_at, ends_at)}" }
+      asked.runs.map { |starts_at, ends_at| "#{WEEKLY_FROM if weekly}#{Copy.day(starts_at)}, #{Copy.times(starts_at, ends_at)}" }
     end
 
     def asking_sending = "Sending your booking"
@@ -227,7 +242,8 @@ module Student
     def picked_label = "Picked"
 
     # "Custom time" under the starts (spec, "A custom time, 11 Dec 2026"), for someone who can book
-    # now, while the coach takes custom times. It opens on the day shown and the length picked.
+    # now, while the coach takes custom times. It opens on the length picked and the day shown: the first free one
+    # here, and the page's script sends the day tapped since.
     def custom_times? = @coach.custom_times && state == :open
     def custom_label = "Custom time"
     def custom_base_path = "#{path}/custom?minutes=#{@length}"
@@ -279,17 +295,25 @@ module Student
         Part.new(name: name, starts: here.map { start(*_1) }) if here.any?
       end
       Day.new(id: "day-#{date.iso8601}", label: Copy.day(date), name: date.strftime("%a"), number: date.day.to_s,
-              parts: parts, free: starts.any?(&:last))
+              parts: parts, free: parts.flat_map(&:starts).any?(&:free))
     end
     private :day
 
+    # A start the coach is free for but this login has asked for already is not free to pick: asking again is refused.
     def start(starts_at, ends_at, free)
-      Start.new(label: Copy.time(starts_at), value: starts_at.iso8601, free: free,
+      mine = free && waiting.overlaps?(starts_at, ends_at)
+      Start.new(label: Copy.time(starts_at), value: starts_at.iso8601, free: free && !mine,
                 span: "#{Copy.day(starts_at)}, #{Copy.times(starts_at, ends_at)}",
-                taken_line: ("#{coach_first_name} isn't free #{Copy.times(starts_at, ends_at)}." unless free),
-                from: starts_at.to_i, to: ends_at.to_i, busy: free && busy_for_me?(starts_at, ends_at))
+                taken_line: if mine then Copy.refusal("book_asked_already")
+                            elsif !free then "#{coach_first_name} isn't free #{Copy.times(starts_at, ends_at)}."
+                            end,
+                from: starts_at.to_i, to: ends_at.to_i, busy: free && !mine && busy_for_me?(starts_at, ends_at),
+                asked: mine && waiting.starts?(starts_at))
     end
     private :start
+
+    def waiting = @waiting ||= Requests::Waiting.new(@coach, @user)
+    private :waiting
 
     # Whether the student has a calendar whose busy times are kept (Google Calendar, or Apple Calendar on
     # their iPhone): the page then says what "Busy for you" means.
@@ -399,20 +423,64 @@ module Student
     def note_max = Requests::Book::NOTE_MAX
     def button = "Book now"
 
+    # The field of the form a refusal is about, by its element's id, so the page opens at it with the reason beside
+    # it; the reason of any other refusal is at the top.
+    REFUSED_FIELDS = { "child_name" => "book-child-name", "child_birth_year" => "book-child-year",
+                       **%w[promo_code promo_class promo_no_card].index_with("book-promo"),
+                       **%w[book_class_place detail_needs_place place_pick place_not_found places_unavailable link_distance_unmeasured
+                            book_charge_changed].index_with("book-place") }.freeze
+
     # The one line above the button about the money and cancelling (spec, "Simpler booking screens",
     # 11 Dec 2026). held_cents: what asking holds on the card at once (Requests::Book#held_cents),
     # or nil while that isn't known (nothing picked yet, or no JavaScript to ask): then the line
     # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
     # hours before." only when something is held at booking; else only the cancelling. credit: credit pays for
-    # all of it (Requests::Book#credit_pays?).
-    def money_line(held_cents = nil, credit: false)
-      free = "Free to cancel until #{window_line}."
+    # all of it (Requests::Book#credit_pays?). free: what it says about cancelling (cancel_line).
+    def money_line(held_cents = nil, credit: false, free: cancel_line)
       return "Paid with your credit. #{free}" if credit
       return free if held_cents&.zero? || !Payments.on?
       return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
 
       "The price of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
     end
+
+    # The money line for a request (a Requests::Book) as it stands.
+    def request_money_line(book)
+      late = book.late_to_cancel
+      free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size)
+      money_line(book.held_cents, credit: book.credit_pays?, free: free)
+    end
+
+    # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to
+    # name the price, with the distance charge shown counted in, as the held amount has it; nil for a group class, or
+    # when the promo code's sentence has the price. The app's heading says it.
+    def weekly_price_line(book)
+      return if !book.weekly? || book.class? || book.promo_line_if_weekly
+
+      book.weekly_lesson_cents&.then { "#{Copy.money(_1)} a lesson." }
+    end
+
+    # What the line says about cancelling. late: how many of the lessons asked for, the earliest ones, are already
+    # past the free cancelling (Requests::Book#late_to_cancel); all: whether that is every one of them.
+    def cancel_line(late = 0, all: false)
+      free = "ree to cancel until #{window_line}."
+      return "F#{free}" if late.zero?
+
+      one = late == 1
+      which = if all then one ? "This lesson is" : "These lessons are"
+      else one ? "The first lesson is" : "The first #{late} lessons are"
+      end
+      "#{which} #{late_words}: once #{coach_first_name} accepts, you pay for #{one ? 'it' : 'them'} even if you cancel." \
+        "#{" Later ones are f#{free}" unless all}"
+    end
+
+    def late_words
+      return "past free cancelling, #{window_line}" if @coach.cancellation_night_before_minute
+
+      hours = @coach.cancellation_window_hours
+      "less than #{hours} #{'hour'.pluralize(hours)} away"
+    end
+    private :late_words
 
     # Where the form asks for the money line again as it changes.
     def money_path = "#{path}/money"

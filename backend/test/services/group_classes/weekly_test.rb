@@ -80,6 +80,13 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
                  cards.map { _1.values_at(:id, :joined, :weekly) }
   end
 
+  test "with an end date between two classes, it says the day of its last class" do
+    first = make_weekly(ends_on: "2027-01-04")
+    assert_equal [ Date.new(2026, 12, 30), "Every Wednesday until Wed 30 Dec 2026" ], first.group_class_series.then { [ _1.last_class_on, _1.repeats_line ] }
+    assert_equal [ "Until", "Wed 30 Dec 2026" ], GroupClasses::Page.new(first, nil, now: now).rows[2]
+    assert_equal "Every Wednesday", make_weekly(starts_at: "2026-12-16T11:00:00+08:00").group_class_series.repeats_line
+  end
+
   test "with an end date it stops there: no later week is made or held" do
     series = make_weekly(ends_on: "2026-12-30").group_class_series
     assert_equal [ "16 Dec 08:00", "23 Dec 08:00", "30 Dec 08:00" ], starts(series)

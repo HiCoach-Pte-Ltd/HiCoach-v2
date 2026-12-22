@@ -1,4 +1,6 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :preview_title, "A lesson link from your coach" %>
+<% content_for :preview_line, "Open it to see the lesson, then accept or decline." %>
 <% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
 
@@ -117,7 +119,7 @@
     <a class="web-button" href="<%= @page.chat_path %>"><%= @page.message_label %></a>
   <% end %>
 
-  <% if state == :other_account %>
+  <% if state == :other_account || (state == :booked && current_user) %>
     <%= form_with url: "/auth", method: :delete do %>
       <%= hidden_field_tag :return_to, request.path %>
       <button type="submit" class="web-button web-button-secondary">Sign out</button>

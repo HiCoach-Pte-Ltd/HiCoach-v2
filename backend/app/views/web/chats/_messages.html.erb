@@ -15,7 +15,7 @@
       <% day = message.day %>
       <h2 class="web-chat-day"><%= day %></h2>
     <% end %>
-    <div class="web-msg<%= " web-msg-mine" if message.mine %>">
+    <div class="web-msg<%= " web-msg-mine" if message.mine %>" data-id="<%= message.id %>">
       <% card = message.card %>
       <% if card.nil? %>
         <p class="web-msg-bubble">

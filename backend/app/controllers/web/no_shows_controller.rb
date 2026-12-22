@@ -40,7 +40,7 @@ module Web
     end
 
     def find_lesson
-      return redirect_to("/home") unless current_user
+      return go_sign_in unless current_user
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
       not_found unless @lesson

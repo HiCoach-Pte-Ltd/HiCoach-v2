@@ -149,7 +149,7 @@ void main() {
     await t.tap(find.bySemanticsLabel('Thu 24 Dec'));
     await t.pumpAndSettle();
     expect(
-      find.bySemanticsLabel('Thu 24 Dec, first day of your holiday'),
+      find.bySemanticsLabel('Thu 24 Dec, first day of the holiday'),
       findsOneWidget,
     );
     // Still one day only: nothing is asked of the API yet.
@@ -164,12 +164,9 @@ void main() {
       find.text('You see each one before anything is cancelled.'),
       findsOneWidget,
     );
+    expect(find.bySemanticsLabel('Fri 25 Dec, in the holiday'), findsOneWidget);
     expect(
-      find.bySemanticsLabel('Fri 25 Dec, in your holiday'),
-      findsOneWidget,
-    );
-    expect(
-      find.bySemanticsLabel('Sun 27 Dec, last day of your holiday'),
+      find.bySemanticsLabel('Sun 27 Dec, last day of the holiday'),
       findsOneWidget,
     );
     final asked = app.requestsTo('GET', '/api/v1/coach/holidays/preview');

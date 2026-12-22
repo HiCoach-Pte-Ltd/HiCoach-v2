@@ -88,6 +88,13 @@ module Admin
       raise Refused, "This lesson isn't part of a running weekly lesson, so only it can be changed."
     end
 
+    # A weekly lesson's weeks move by less than a week, so none lands on another's (SeriesPeriod).
+    def check_within_a_week!(new_start)
+      return if Coach::SeriesChangeOptions.offset_minutes(@lesson, new_start)
+
+      raise Refused, 'This and later lessons can move by less than a week. To move only this one, pick "This lesson only".'
+    end
+
     def change_this!(new_start, new_minutes)
       new_end = new_start + new_minutes.minutes
       free!(new_start, new_end, except_lesson: @lesson)
@@ -100,6 +107,7 @@ module Admin
     # new length.
     def change_later!(new_start, new_minutes, moves, lengthens)
       if moves
+        check_within_a_week!(new_start)
         length = @lesson.duration_minutes.minutes
         free!(new_start, new_start + length, except_lesson: @lesson, except_series: series)
         request = RescheduleRequest.create!(lesson: @lesson, requested_by: @by, new_starts_at: new_start,
