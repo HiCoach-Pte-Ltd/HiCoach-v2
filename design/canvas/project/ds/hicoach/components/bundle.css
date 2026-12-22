@@ -96,7 +96,7 @@ body {
 /* ---- SeriesMark: repeat icon plus "Every Sat" ---- */
 .hc-series {
   display: inline-flex; align-items: center; gap: var(--space-4);
-  color: var(--emerald700);
+  color: var(--grey);
   font-family: var(--font-body); font-size: 0.8125em; font-weight: 600; line-height: 1.385;
 }
 .hc-series .hc-icon { width: 1.15em; height: 1.15em; }

@@ -228,7 +228,7 @@ void main() {
       'S\$380.60 expected from booked lessons',
       'S\$1,399.56',
       'S\$76.12 pending',
-      'Withdraw by 11:59 pm tonight to be paid Sun 13 Dec',
+      'Withdraw by 11:59 pm tonight to be paid on Sun 13 Dec.',
       'December to date',
       'S\$1,598.52 of your best month, S\$4,683.36',
       'Today',
@@ -640,7 +640,7 @@ void main() {
       }),
     ).pump(t);
     expect(
-      find.text('Withdraw by 11:59 pm Sat 19 Dec to be paid Sun 20 Dec'),
+      find.text('Withdraw by Sat 19 Dec, 11:59 pm to be paid on Sun 20 Dec.'),
       findsOneWidget,
     );
   });
@@ -650,7 +650,7 @@ void main() {
     // 1:00 am Sun in Singapore is 5:00 pm Sat UTC: no longer tonight.
     await appWith(home(), now: DateTime.utc(2026, 12, 12, 17)).pump(t);
     expect(
-      find.text('Withdraw by 11:59 pm Sat 12 Dec to be paid Sun 13 Dec'),
+      find.text('Withdraw by Sat 12 Dec, 11:59 pm to be paid on Sun 13 Dec.'),
       findsOneWidget,
     );
   });

@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/features/insights/busy_hours_card.dart';
 import 'package:hi_coach/features/insights/stats_models.dart';
-import 'package:material_ui/material_ui.dart' show Size, Text, ValueKey;
+import 'package:hi_coach/features/insights/stats_people_cards.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../support/chart_contrast.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../home/earnings_trend_test.dart' show testPhone;
@@ -75,6 +78,14 @@ void main() {
       find.bySemanticsLabel('Monday, 6 am to 8 am: booked 50% of the time'),
       findsOneWidget,
     );
+  });
+
+  // Coach screens audit, finding 24.
+  testPhone('every chart colour can be seen on its card', (t) async {
+    await openStats(t, earningsApp());
+    expect(paleFills(t, find.byType(BusyHoursCard)), isEmpty);
+    expect(paleFills(t, find.byType(StudentMixCard)), isEmpty);
+    expect(paleFills(t, find.byType(BookingPageCard)), isEmpty);
   });
 
   testPhone('Message opens the chat, and Send package the packages', (t) async {
