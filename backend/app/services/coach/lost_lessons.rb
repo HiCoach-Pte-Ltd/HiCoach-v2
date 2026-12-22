@@ -13,8 +13,8 @@ module Coach
   #             (SwitchedOff). The words don't say so: "Cancelled by HiCoach".
   #   waived    the part of a late cancellation the coach gave back
   #
-  # Not losses: a request or a lesson link that was never confirmed, and a late cancellation that was
-  # charged. Group classes aren't counted.
+  # Not losses: a request or a lesson link that was never confirmed, a late cancellation that was charged,
+  # and a lesson cancelled in the old app (over_in_v1_ids). Group classes aren't counted.
   class LostLessons
     REASONS = { "weather" => "Weather", "student" => "Student cancelled in time", "holiday" => "Student's holiday",
                 "coach" => "You cancelled or were away", "card" => "Card couldn't be held",
@@ -37,6 +37,13 @@ module Coach
       steps.select do |_, events|
         events.none? { _1.kind == "accepted" } && events.any? { _1.data["status"].to_s.start_with?("waiting") }
       end.keys.to_set
+    end
+
+    # The ids of these lessons that the old app ended before the move: cancelled there, or their time had
+    # come. One that moved while still to come is v2's own from then on.
+    def self.over_in_v1_ids(lessons)
+      moved = V1Import.where(v2_table: "lessons", v2_id: lessons.map(&:id)).pluck(:v2_id, :created_at).to_h
+      lessons.select { moved.key?(_1.id) && (_1.cancellation&.cancelled_at || _1.starts_at) < moved[_1.id] }.to_set(&:id)
     end
 
     def initialize(coach_profile, range:)
@@ -128,7 +135,11 @@ module Coach
     end
 
     def cancelled_lessons
-      @cancelled_lessons ||= lessons.where(status: "cancelled").joins(:cancellation).includes(:learner, :cancellation).to_a
+      @cancelled_lessons ||= begin
+        found = lessons.where(status: "cancelled").joins(:cancellation).includes(:learner, :cancellation).to_a
+        over_in_v1 = self.class.over_in_v1_ids(found)
+        found.reject { over_in_v1.include?(_1.id) }
+      end
     end
 
     def stopped_lessons

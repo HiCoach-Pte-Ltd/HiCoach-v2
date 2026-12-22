@@ -210,7 +210,9 @@ module Push
     # and its hicoach.app button for the card or the bank. The email keeps the web address.
     def package_link_screen(url) = "/my/package-links/#{URI(url).path.delete_prefix('/p/')}"
 
-    # A coach's requests and reports. Each opens the Requests list, where it is answered.
+    # A coach's requests and reports. Each opens the Requests list, where it is answered, and once it is
+    # answered (or has run out) the lesson it was about, as the list no longer has it.
+    def answer_screen(waiting) = waiting ? REQUESTS : lesson_screen
 
     def booking_requested
       when_line = if @lesson.several_times?
@@ -219,22 +221,29 @@ module Push
         "on #{Copy.day_time(@lesson.starts_at)}"
       end
       instead = " instead of the skipped #{Copy.day(Date.iso8601(@data['skipped_date']))} lesson" if @data["skipped_date"]
-      [ "Booking request", "#{@lesson.learner.name} asked for a lesson #{when_line}#{instead}.", REQUESTS ]
+      [ "Booking request", "#{@lesson.learner.name} asked for a lesson #{when_line}#{instead}.",
+        answer_screen(@lesson.status == "waiting_for_coach") ]
     end
 
     # "Marcus Tan asked for weekly lessons, Saturdays at 9:00 am, from Sat 19 Dec."
     def series_requested
       first = Time.zone.parse(@data.fetch("starts_at"))
+      # Accepted, it opens the first lesson; declined, there is none.
+      lesson = series.lessons.order(:starts_at).first unless series.status == "waiting_for_coach"
+      address = if series.status == "waiting_for_coach" then REQUESTS
+      else lesson ? "/lessons/#{lesson.id}" : "/schedule"
+      end
       [ "Series request",
         "#{series.learner.name} asked for weekly lessons, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, " \
-        "from #{Copy.day(first)}.", REQUESTS ]
+        "from #{Copy.day(first)}.", address ]
     end
 
     def reschedule_requested
       request = @lesson.reschedule_requests.where(status: "waiting").where.not(requested_by_id: @notification.user_id)
                        .order(:created_at).last
       who = Copy.first_name((request&.requested_by || @lesson.learner).name)
-      [ "Reschedule request", "#{who} asked to move the lesson on #{Copy.day_time(@lesson.starts_at)} to #{new_time}.", REQUESTS ]
+      [ "Reschedule request", "#{who} asked to move the lesson on #{Copy.day_time(@lesson.starts_at)} to #{new_time}.",
+        answer_screen(request) ]
     end
 
     def student_weather_reported
@@ -245,21 +254,22 @@ module Push
       else
         "#{who} asks you to cancel the lesson on #{Copy.day_time(@lesson.starts_at)} for the weather."
       end
-      [ "Weather report", "#{line} #{Coach::LessonDetailLines.student_weather_answer_by(report)}", REQUESTS ]
+      [ "Weather report", "#{line} #{Coach::LessonDetailLines.student_weather_answer_by(report)}", answer_screen(report.answerable?) ]
     end
 
     def no_show_reported
       report = @lesson.no_show_report or return
       [ "No-show report",
         "#{Copy.first_name(report.reported_by.name)} reported that you didn't show up for the lesson on " \
-        "#{Copy.day_time(@lesson.starts_at)}. #{Coach::LessonDetailLines.no_show_answer_by(report)}", REQUESTS ]
+        "#{Copy.day_time(@lesson.starts_at)}. #{Coach::LessonDetailLines.no_show_answer_by(report)}", answer_screen(report.answerable?) ]
     end
 
     # Only the coach's: the student's is the urgent email's words.
     def lesson_hold_lost
       [ "Payment not held",
         "#{payer}'s card can't be held for the lesson on #{Copy.day_time(@lesson.starts_at)} any more. " \
-        "#{Coach::LessonDetailLines.lost_hold_answer_by(@lesson)}", REQUESTS ]
+        "#{Coach::LessonDetailLines.lost_hold_answer_by(@lesson)}",
+        answer_screen(LostHold.answerable.exists?(lesson_id: @lesson.id)) ]
     end
 
     # Either side can open a disagreement; the other is told. Neither side's is an alarm, because the
@@ -268,7 +278,7 @@ module Push
       by = Copy.first_name(@data["by"])
       if coach?
         [ "Disagreement", "#{by} disagrees about the lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
-          REQUESTS ]
+          answer_screen(Disagreement.for_coach_to_answer.exists?(lesson_id: @lesson.id)) ]
       else
         [ "Disagreement", "#{by} disagrees about #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side.",
           "/my/lessons/#{@lesson.id}/disagreement" ]

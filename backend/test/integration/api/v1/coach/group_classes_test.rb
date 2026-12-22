@@ -156,10 +156,11 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     weekly = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, repeats: true }
     at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly, headers: auth(:daniel) }
     assert_response :ok
-    assert_equal({ "refusal" => nil, "warnings" => [ "Wed 23 Dec is taken, so that week is skipped." ], "ends_on" => nil }, response.parsed_body)
+    assert_equal({ "refusal" => nil, "warnings" => [ "Wed 23 Dec is taken, so that week is skipped." ], "ends_on" => nil, "too_few_check" => "8 pm the night before" },
+                 response.parsed_body)
 
     at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly.merge(ends_on: "2026-12-16"), headers: auth(:daniel) }
-    assert_equal({ "refusal" => nil, "warnings" => [], "ends_on" => nil }, response.parsed_body)
+    assert_equal({ "refusal" => nil, "warnings" => [], "ends_on" => nil, "too_few_check" => "8 pm the night before" }, response.parsed_body)
 
     at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly.merge(ends_on: "2026-12-01"), headers: auth(:daniel) }
     assert_response :unprocessable_entity
@@ -374,12 +375,25 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 404, "not_found" ], [ response.status, error_code ]
   end
 
+  test "checking a time says when a class made now is checked for too few students, or that it is too late for that" do
+    check = lambda do |starts_at|
+      get "/api/v1/coach/group_classes/check", params: { starts_at: starts_at, duration_minutes: 60 }, headers: auth(:daniel)
+      response.parsed_body["too_few_check"]
+    end
+    travel_to(t("2026-12-15 20:30")) do
+      assert_nil check.("2026-12-16T13:00:00+08:00")
+      assert_equal "8 pm the night before", check.("2026-12-17T13:00:00+08:00")
+      coach_profiles(:daniel).update!(cancellation_window_hours: 2)
+      assert_equal "2 hours before it starts", check.("2026-12-16T13:00:00+08:00")
+    end
+  end
+
   test "checking a time answers what stops it and what only warns" do
     at_sample_time do
       get "/api/v1/coach/group_classes/check", params: { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90 }, headers: auth(:daniel)
     end
     assert_response :ok
-    assert_equal({ "refusal" => nil, "warnings" => [], "ends_on" => nil }, response.parsed_body)
+    assert_equal({ "refusal" => nil, "warnings" => [], "ends_on" => nil, "too_few_check" => "8 pm the night before" }, response.parsed_body)
 
     at_sample_time do
       get "/api/v1/coach/group_classes/check", params: { starts_at: "2026-12-16T13:00:00+08:00", duration_minutes: 60 }, headers: auth(:daniel)
