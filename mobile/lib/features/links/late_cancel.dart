@@ -78,6 +78,7 @@ class LateCancelQuestion extends StatelessWidget {
     super.key,
     required this.cancel,
     required this.sending,
+    this.onItsWay,
     required this.onAnswer,
   });
 
@@ -85,6 +86,9 @@ class LateCancelQuestion extends StatelessWidget {
 
   /// An answer is on its way: the buttons are off until it lands.
   final bool sending;
+
+  /// The answer to this question on its way, whose button says so.
+  final bool? onItsWay;
   final ValueChanged<bool> onAnswer;
 
   @override
@@ -99,7 +103,10 @@ class LateCancelQuestion extends StatelessWidget {
         for (final choice in cancel.choices)
           OutlinedButton(
             onPressed: sending ? null : () => onAnswer(choice.counts),
-            child: Text(choice.label, textAlign: TextAlign.center),
+            child: Text(
+              onItsWay == choice.counts ? 'Sending…' : choice.label,
+              textAlign: TextAlign.center,
+            ),
           ),
         if (cancel.answerByLine case final line?)
           Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),

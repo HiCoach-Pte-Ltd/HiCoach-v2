@@ -781,20 +781,25 @@ void main() {
 
   testPhone('Send a package says when nobody matches, and when more match '
       'than are shown', (t) async {
+    final students = [
+      for (var i = 1; i <= 9; i++)
+        {
+          'learner_id': 'm$i',
+          'payer_id': 'm$i',
+          'name': 'Student $i',
+          'learner_name': 'Student $i',
+          'line': null,
+          'for_child': false,
+        },
+    ];
     final app = packagesApp(
       replies: {
-        ('GET', '/api/v1/coach/students'): (_) => jsonReply(200, {
-          'students': [
-            for (var i = 1; i <= 9; i++)
-              {
-                'learner_id': 'm$i',
-                'payer_id': 'm$i',
-                'name': 'Student $i',
-                'learner_name': 'Student $i',
-                'line': null,
-                'for_child': false,
-              },
-          ],
+        ('GET', '/api/v1/coach/students'): (_) =>
+            jsonReply(200, {'students': students}),
+        ('POST', '/api/v1/coach/students/search'): (o) => jsonReply(200, {
+          'students': (o.data as Map)['query'] == '9'
+              ? [students.last]
+              : <Object?>[],
         }),
       },
     );
@@ -809,12 +814,127 @@ void main() {
       matching: find.byType(TextField),
     );
     await t.enterText(search, 'zoe');
+    await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
     expect(find.text('No student with that name.'), findsOneWidget);
     await t.enterText(search, '9');
+    await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
     expect(find.text('Student 9'), findsOneWidget);
     expect(find.textContaining('Showing the first'), findsNothing);
+  });
+
+  group('a coach with more students than the server sends at once', () {
+    // The server sends the first 50; Zoe comes after them.
+    Map<String, Object?> student(String id, String name) => {
+      'learner_id': id,
+      'payer_id': 'pay-$id',
+      'name': name,
+      'learner_name': name,
+      'line': null,
+      'for_child': false,
+    };
+    final first = [for (var i = 1; i <= 50; i++) student('m$i', 'Student $i')];
+    final zoe = student('zoe', 'Zoe Ang');
+
+    TestApp app({FutureOr<ResponseBody> Function(RequestOptions)? search}) =>
+        packagesApp(
+          replies: {
+            ('GET', '/api/v1/coach/students'): (o) => jsonReply(200, {
+              'students': o.queryParameters['payer_id'] == 'pay-zoe'
+                  ? [zoe]
+                  : first,
+            }),
+            ('POST', '/api/v1/coach/students/search'): (o) =>
+                search?.call(o) ??
+                jsonReply(200, {
+                  'students': [
+                    for (final s in [...first, zoe])
+                      if ((s['name']! as String).toLowerCase().contains(
+                        (o.data as Map)['query'] as String,
+                      ))
+                        s,
+                  ],
+                }),
+          },
+        );
+
+    Future<void> type(WidgetTester t, String words) async {
+      await t.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('send-student-search')),
+          matching: find.byType(TextField),
+        ),
+        words,
+      );
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+    }
+
+    testPhone('Send a package finds a student past the first 50', (t) async {
+      final it = app();
+      await openPackages(t, it);
+      await tapKey(t, 'packages-send');
+      await type(t, 'zoe');
+      expect(find.text('Zoe Ang'), findsOneWidget);
+      await tapKey(t, 'send-student-zoe');
+      // Another search keeps the one picked, once.
+      await type(t, 'student 1');
+      expect(find.text('Zoe Ang'), findsOneWidget);
+      expect(
+        find.text(
+          'Showing the first 8. Type more of the name to find the rest.',
+        ),
+        findsOneWidget,
+      );
+      await type(t, 'zo');
+      expect(find.text('Zoe Ang'), findsOneWidget);
+      await tapKey(t, 'send-package');
+      expect(it.requestsTo('POST', '/api/v1/coach/package_links').single.data, {
+        'package_id': _package,
+        'student': {'learner_id': 'zoe', 'payer_id': 'pay-zoe'},
+      });
+    });
+
+    testPhone('nobody found, then a search that fails can be tried again', (
+      t,
+    ) async {
+      var down = false;
+      final it = app(
+        search: (o) => down
+            ? errorReply(500, 'down')
+            : jsonReply(200, {'students': <Object?>[]}),
+      );
+      await openPackages(t, it);
+      await tapKey(t, 'packages-send');
+      await type(t, 'qqq');
+      expect(find.text('No student with that name.'), findsOneWidget);
+      down = true;
+      await type(t, 'qq');
+      expect(find.text("Couldn't load your students."), findsOneWidget);
+      // The words stay, to be changed or tried again.
+      expect(find.text('qq'), findsOneWidget);
+      down = false;
+      await tapText(t, 'Try again');
+      expect(find.text("Couldn't load your students."), findsNothing);
+      expect(find.text('No student with that name.'), findsOneWidget);
+    });
+
+    testPhone('opened from the card of a student past the first 50, they are '
+        'picked', (t) async {
+      final it = app();
+      await it.pump(t);
+      it.container
+          .read(routerProvider)
+          .push(Routes.packageSendTo('zoe', 'pay-zoe'));
+      await t.pumpAndSettle();
+      await tapKey(t, 'send-package');
+      expect(
+        (it.requestsTo('POST', '/api/v1/coach/package_links').single.data
+            as Map)['student'],
+        {'learner_id': 'zoe', 'payer_id': 'pay-zoe'},
+      );
+    });
   });
 
   testPhone('a package for a new student, and what the API refuses', (t) async {
