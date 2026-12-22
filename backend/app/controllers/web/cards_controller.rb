@@ -20,6 +20,8 @@ module Web
     before_action -> { head :not_found unless Payments.on? }, only: %i[setup create pay]
     before_action -> { ask_for_number("/account/card") }, only: :show
     before_action -> { head :forbidden unless current_user }, only: %i[setup create pay]
+    # What was picked on a booking page whose card was declined is there again after the card is changed.
+    before_action -> { flash.keep(:book_kept) }, only: %i[show create pay]
 
     # GET /account/card?return_to=/l/CODE
     def show
@@ -34,10 +36,17 @@ module Web
       unavailable(e)
     end
 
-    # POST /account/card {intent_id}: the card form finished; check with Airwallex and keep the card.
+    # POST /account/card {intent_id, return_to}: the card form finished; check with Airwallex and keep the card.
+    # next: where the page goes. When something was owed that is this page again, which says what became of it.
     def create
-      card = Student::CardPage.save(current_user, intent_id: params[:intent_id], now: Time.current)
-      render json: { card: card.label }
+      saved = Student::CardPage.save(current_user, intent_id: params[:intent_id], now: Time.current)
+      if saved.paid == Student::CardPage::NOTHING_OWED
+        flash[:card_paid] = Student::CardPage::SAVED
+        back = safe_return_path(params[:return_to]) || card_page_path
+      else
+        back = after_paying(saved.paid)
+      end
+      render json: { card: saved.card.label, next: back }
     rescue Requests::Refused => e
       render json: { error: e.message }, status: :unprocessable_entity
     rescue Payments::Unavailable => e
@@ -46,21 +55,26 @@ module Web
 
     # POST /account/card/pay {return_to}: tries the lessons that aren't paid yet on the saved card.
     def pay
-      back = card_page_path({ return_to: safe_return_path(params[:return_to]) }.compact)
-      paid = Student::CardPage.pay(current_user, now: Time.current)
-      # The bank wants to approve the payment with the student: that happens on its own page.
-      return redirect_to(approval_path(paid.approve, return_to: back)) if paid.approve
-
-      flash[:card_paid] = paid.notice if paid.notice
-      flash[:card_error] = Copy.refusal(paid.refusal) if paid.refusal
-      redirect_to back
+      redirect_to after_paying(Student::CardPage.pay(current_user, now: Time.current))
     rescue Payments::Unavailable => e
       Rails.logger.warn("Card page: #{e.message}")
       flash[:card_error] = Copy.refusal("card_hold_unavailable")
-      redirect_to back
+      redirect_to this_page
     end
 
     private
+
+    def this_page = card_page_path({ return_to: safe_return_path(params[:return_to]) }.compact)
+
+    # The page after what was owed was tried (Student::CardPage::Paid), and what it says.
+    def after_paying(paid)
+      # The bank wants to approve the payment with the student: that happens on its own page.
+      return approval_path(paid.approve, return_to: this_page) if paid.approve
+
+      flash[:card_paid] = paid.notice if paid.notice
+      flash[:card_error] = Copy.refusal(paid.refusal) if paid.refusal
+      this_page
+    end
 
     def unavailable(error)
       Rails.logger.warn("Card page: #{error.message}")

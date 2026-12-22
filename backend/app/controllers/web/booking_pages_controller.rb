@@ -30,6 +30,8 @@ module Web
       @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length],
                                                                   wanted: read_times(params[:wanted]).compact)
       open_to_search(@coach.slug) if ::Explore::Listed.shown?(@coach, Time.current)
+      # The way to change a declined card is by its message, and the picks are there again after it.
+      flash.keep(:book_kept) if flash[:book_card_declined]
       # Coming back from the custom time isn't a new view.
       count_view unless @custom
     end
@@ -64,6 +66,8 @@ module Web
     # the coach takes custom times.
     def custom
       @custom = custom_page
+      # Who it is for, the note and the rest, picked before a refusal: the form after this page puts them back.
+      flash.keep(:book_kept)
       redirect_to("/#{@coach.slug}") unless @custom.open?
     end
 
@@ -138,10 +142,11 @@ module Web
       return ask_for_card(book) if e.code == "card_needed"
 
       flash[:book_error] = e.message
-      # Back to the custom time (which keeps the time), or to the length they picked with what they picked.
+      flash[:book_card_declined] = true if e.code == "card_declined"
+      flash[:book_kept] = keep_picks
+      # Back to the custom time (its address has the time), or to the length they picked.
       return redirect_to(custom_page.time_path) if custom_param
 
-      flash[:book_kept] = keep_picks
       # A start gone meanwhile: the page suggests others near it.
       wanted = times_param.compact.first(::Requests::Book::MAX_TIMES).map(&:iso8601) if e.code == "slot_not_offered"
       redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)), wanted: wanted)
@@ -163,7 +168,7 @@ module Web
                   money: [ book.promo_line, page.money_line(book) ].compact.join(" "),
                   fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1") }
       # Going back by the page's own link finds the picks as they were.
-      flash[:book_kept] = keep_picks unless custom_param
+      flash[:book_kept] = keep_picks
       render "web/cards/show"
     end
 

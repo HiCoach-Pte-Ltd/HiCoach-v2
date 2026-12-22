@@ -82,105 +82,17 @@
     <p class="web-error" id="card-error" role="alert" hidden></p>
     <div id="card-form" class="web-card-form" hidden></div>
     <button type="button" class="web-button<%= " web-button-secondary" if @page.usable? %>" id="card-start"
-            data-busy="<%= Student::CardPage::OPENING %>" data-return="<%= @return_to %>"><%= @page.add_button %></button>
+            data-busy="<%= Student::CardPage::OPENING %>" data-done="<%= Student::CardPage::SAVING %>"
+            data-path="/account/card" data-return="<%= @return_to %>"><%= @page.add_button %></button>
     <p class="web-hint"><%= @page.facts_line %></p>
 
-    <script>
-      (function () {
-        var button = document.getElementById("card-start");
-        var box = document.getElementById("card-form");
-        var error = document.getElementById("card-error");
-        if (!button || !window.fetch || !window.Promise) return;
-        var token = document.querySelector('meta[name="csrf-token"]');
-        var back = button.getAttribute("data-return") || "/account/card";
-        var sorry = "<%= script_text Copy.refusal("card_unavailable") %>";
-        var setup = null, finished = false;
-
-        function say(text) { error.textContent = text || ""; error.hidden = !text; }
-
-        // While the card form loads the button is switched off and says what it is opening.
-        var label = button.textContent;
-        function busy(on) {
-          button.disabled = on;
-          button.textContent = on ? button.getAttribute("data-busy") : label;
-          if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
-        }
-
-        function send(path, body) {
-          return fetch(path, { method: "POST", credentials: "same-origin",
-                               headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
-                                          "Content-Type": "application/json" },
-                               body: JSON.stringify(body || {}) })
-            .then(function (r) {
-              return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || sorry); return j; },
-                                   function () { throw new Error(sorry); });
-            });
-        }
-
-        // Airwallex's own script draws the card form, so the card number never touches HiCoach.
-        function loadForm() {
-          return new Promise(function (resolve, reject) {
-            if (window.AirwallexComponentsSDK) { resolve(); return; }
-            var script = document.createElement("script");
-            script.src = "https://static.airwallex.com/components/sdk/v1/index.js";
-            script.onload = resolve;
-            script.onerror = function () { reject(new Error(sorry)); };
-            document.head.appendChild(script);
-          });
-        }
-
-        // A request that waits for the card goes out now; otherwise back to where the person came from.
-        var ask = document.getElementById("card-ask");
-        function next() {
-          if (!ask) { window.location.assign(back); return; }
-          box.hidden = true;
-          button.hidden = false;
-          button.disabled = true;
-          button.textContent = ask.getAttribute("data-sending");
-          ask.submit();
-        }
-
-        // The form says the card is saved; HiCoach checks with Airwallex before believing it.
-        function done() {
-          if (finished) return;
-          finished = true;
-          send("/account/card", { intent_id: setup.intent_id })
-            .then(next)
-            .catch(function (e) { finished = false; say(e.message); });
-        }
-
-        function failed(event) {
-          var detail = event && event.detail;
-          say((detail && detail.error && detail.error.message) || "<%= script_text Student::CardPage::FORM_FAILED %>");
-        }
-
-        button.addEventListener("click", function () {
-          busy(true);
-          say("");
-          send("/account/card/setup")
-            .then(function (j) { setup = j; return loadForm(); })
-            .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
-            .then(function () {
-              return window.AirwallexComponentsSDK.createElement("dropIn", {
-                intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
-                <%= pay_form_methods(saving: true) %>,
-                // The person asked for another card: without this the form opens on the one already saved.
-                savedPaymentMethod: { displayMode: "never" },
-                payment_consent: { next_triggered_by: "merchant", merchant_trigger_reason: "unscheduled" }
-              });
-            })
-            .then(function (form) {
-              // The form takes some seconds to draw: the button says it is opening until it is there.
-              box.hidden = false;
-              form.mount("card-form"); // before the listeners: Airwallex's form only tells those added after it
-              form.on("ready", function () { button.hidden = true; });
-              form.on("success", done);
-              form.on("error", function (event) { button.hidden = true; failed(event); });
-            })
-            .catch(function (e) { busy(false); say((e && e.message) || sorry); });
-        });
-        if (ask) button.click();
-      })();
-    </script>
+    <% options = capture do %>
+      <%= pay_form_methods(saving: true) %>,
+      // The person asked for another card: without this the form opens on the one already saved.
+      savedPaymentMethod: { displayMode: "never" },
+      payment_consent: { next_triggered_by: "merchant", merchant_trigger_reason: "unscheduled" }
+    <% end %>
+    <%= render "web/shared/pay_form_script", id: "card", sorry: Copy.refusal("card_unavailable"),
+          failed: Student::CardPage::FORM_FAILED, options: options %>
   <% end %>
 </div>

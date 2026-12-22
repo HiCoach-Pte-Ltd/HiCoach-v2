@@ -62,6 +62,17 @@ module Student
       @to_pay = CardPage.on_home(@user, now: @now)
     end
 
+    # The payments their bank wants to approve with them, each with its line and the page where they do it. A lesson
+    # or a place not approved in time is lost, so Home says it (Payments::Approval, ClassApproval).
+    def to_approve
+      @to_approve ||= Payments.on? ? [ Payments::Approval, Payments::ClassApproval ].flat_map { _1.waiting(@user, now: @now) } : []
+    end
+
+    def to_approve_title = "#{to_approve.size} #{'payment'.pluralize(to_approve.size)} to approve"
+
+    # A card that has expired with lessons still to be held on it (CardPage.expired_on_home); or nil.
+    def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now)
+
     def nothing_soon_line = "Nothing booked in the next #{Agenda::WEEKS_AHEAD} weeks."
 
     # The next confirmed lesson or class that hasn't ended, or nil.

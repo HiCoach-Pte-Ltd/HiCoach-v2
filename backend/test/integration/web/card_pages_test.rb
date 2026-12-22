@@ -115,7 +115,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         post "/account/card/pay"
         assert_redirected_to "/account/card"
         follow_redirect!
-        assert_includes response.body, "Paid. Thank you."
+        assert_select ".web-notice[role=status]", "S$80 paid. Thank you."
         assert_not_includes response.body, "Pay S$80 now"
         assert_includes response.body, "Nothing is taken when you add a card"
       end
@@ -174,7 +174,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
 
         post "/account/card/pay"
         follow_redirect!
-        assert_includes response.body, "Paid. Thank you."
+        assert_select ".web-notice[role=status]", "S$80 paid. Thank you."
       end
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert_equal [ 7612 ], CoachEarning.where(lesson: lesson).pluck(:amount_cents), "Daniel was paid once, by HiCoach"
@@ -193,11 +193,91 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         post "/account/card/setup", as: :json
         intent = response.parsed_body["intent_id"]
         fake.complete_setup(intent)
-        post "/account/card", params: { intent_id: intent }, as: :json
+        post "/account/card", params: { intent_id: intent, return_to: "/l/K7QM4-XP2RD" }, as: :json
         assert_response :ok
+        # This page again, which says what was taken, before the way back to the booking.
+        assert_equal "/account/card?return_to=%2Fl%2FK7QM4-XP2RD", response.parsed_body["next"]
+        get response.parsed_body["next"]
+        assert_select ".web-notice[role=status]", "S$80 paid. Thank you."
+        assert_select ".web-notice", text: "Your card is saved.", count: 0
       end
       assert owed.reload.paid?
       assert_equal [ 8000 ], fake.captured.map(&:last)
+    end
+  end
+
+  # Opens the card form and finishes it; returns where the page goes next.
+  def add_card(fake, **params)
+    post "/account/card/setup", as: :json
+    intent = response.parsed_body["intent_id"]
+    fake.complete_setup(intent, last4: "1111")
+    post "/account/card", params: { intent_id: intent, **params }, as: :json
+    assert_response :ok
+    response.parsed_body["next"]
+  end
+
+  test "a card added with nothing owed is said to be saved, here or on the page that sent the person" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        assert_equal "/account/card", add_card(fake)
+        get "/account/card"
+        assert_select ".web-notice[role=status]", "Your card is saved."
+        assert_equal "/daniel-reyes?length=60", add_card(fake, return_to: "/daniel-reyes?length=60")
+        assert_equal "/account/card", add_card(fake, return_to: "https://elsewhere.example/")
+      end
+    end
+  end
+
+  test "a new card that is declined for what is owed says so, and the new card is the one shown" do
+    give_card(lisa)
+    owed = owed_lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      at_sample_time do
+        sign_in_lisa
+        get add_card(fake)
+        assert_select ".web-error[role=alert]", "That payment didn't go through. Try a different card."
+        assert_select ".web-fact dt", text: "Visa ending 1111"
+        assert_select "section.web-ask h2", text: "S$80 to pay"
+      end
+      assert_nil owed.reload.paid_at
+      assert_empty fake.captured
+    end
+  end
+
+  test "a new card whose bank wants to approve what is owed goes to the approval, and the owed line says so afterwards" do
+    give_card(lisa)
+    owed = owed_lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in_lisa
+        assert_equal "/account/pay/#{owed.lesson_id}?return_to=%2Faccount%2Fcard", add_card(fake)
+        # Not now: the line's reason is this card's, no longer the first one's.
+        get "/account/card"
+        assert_select "section.web-ask p", text: /isn't paid: your bank wanted to approve the payment\./
+        assert_select "section.web-ask a", text: "Approve it with your bank"
+
+        fake.needs_action = false
+        fake.decline_with = "issuer_declined"
+        post "/account/card/pay"
+        follow_redirect!
+        assert_select "section.web-ask p", text: /isn't paid: your card was declined\./
+      end
+    end
+  end
+
+  test "when Airwallex can't be reached for what is owed, the card is still saved and the page says to try again" do
+    owed_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        fake.define_singleton_method(:create_payment) { |**| raise Payments::Unavailable, "down" }
+        get add_card(fake)
+        assert_select ".web-error[role=alert]", Copy.refusal("card_hold_unavailable")
+        assert_select ".web-fact dt", text: "Visa ending 1111"
+      end
     end
   end
 
@@ -272,7 +352,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         post "/account/card/pay", params: { return_to: package }
         assert_redirected_to "/account/card?#{{ return_to: package }.to_query}"
         follow_redirect!
-        assert_select ".web-notice", text: "Paid. Thank you."
+        assert_select ".web-notice", text: "S$80 paid. Thank you."
         assert_select ".web-card-page a.web-button[href='#{package}']", text: "Back to the package"
         get "/account/card", params: { return_to: package }
         assert_select ".web-card-page a.web-button", count: 0
@@ -292,6 +372,12 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
         assert_match %r{\A/account/pay/}, URI(response.location).path
         follow_redirect!
         assert_select "#pay-start[data-return='/account/card?return_to=%2Fp%2FK7QM4-XP2RD']"
+
+        # Another card pays what is owed, and says so with the way back to the package.
+        fake.needs_action = false
+        get add_card(fake, return_to: "/p/K7QM4-XP2RD")
+        assert_select ".web-notice", text: "S$80 paid. Thank you."
+        assert_select ".web-card-page a.web-button[href='/p/K7QM4-XP2RD']", text: "Back to the package"
       end
     end
   end
@@ -305,6 +391,43 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       end
       assert_includes response.body, "This card has expired"
       assert_includes response.body, "11/26"
+    end
+  end
+
+  test "an expired card says what is at stake here and on Home, only while something booked is still to be held on it" do
+    card = give_card(lisa, expiry_month: 11, expiry_year: 2026)
+    Lesson.where(payer: lisa).update_all(status: "completed")
+    safe = "This card has expired. Add a new one to keep booking lessons."
+    risky = "This card has expired. Add a new one, or your booked lessons may be cancelled."
+    says = lambda do |line|
+      get "/account/card"
+      assert_select "p.web-error[role=alert]", text: line
+      get "/home"
+      assert_select "#home-card-expired", count: line == risky ? 1 : 0
+    end
+    with_payments do
+      at_sample_time do
+        sign_in_lisa
+        says.call(safe)
+
+        lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2027-01-06 10:00"), ends_at: t("2027-01-06 11:00"))
+        says.call(risky)
+        assert_select ".web-ask p", text: "Add a new one, or your booked lessons may be cancelled."
+        assert_select ".web-ask a[href='/account/card']", text: "Change your card"
+
+        # Credit pays for it all; then the money is held already.
+        lesson.update!(reserved_credit_minutes: 60)
+        says.call(safe)
+        lesson.update!(reserved_credit_minutes: 0)
+        held = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: card, amount_cents: 8000, status: "held", held_at: Time.current)
+        says.call(safe)
+        held.update!(status: "released", settled_at: Time.current)
+        says.call(risky)
+
+        card.update!(expiry_year: 2030)
+        get "/home"
+        assert_select "#home-card-expired", count: 0
+      end
     end
   end
 

@@ -4,11 +4,14 @@
 
 <%# The frame of a lesson link (there is no drawing of this page; the app's class screen has the same parts): the
     class's name in the Ink band while it can be joined, else what happened to it, with the way back to Lessons
-    for someone signed in and "Booked" (until it is over) or "Cancelled" in a chip, the coach's photo and name under it. Then a
+    (to the history once it is over) for someone signed in and "Booked" (until it is over) or "Cancelled" in a chip, the coach's photo and name under it. Then a
     refusal first, the page's lines, payments that need the person in amber, the facts as rows, the prices, and
     the join or waiting list form in a Paper box; Message and cancelling a place as the app's tiles. %>
 <%= render "web/shared/head", title: @page.band_title, sheet: false, page: @page,
-      **(current_user ? { back_path: "/lessons", back_label: "Lessons" } : {}),
+      **(if @page.attended? then { back_path: Student::History::PATH, back_label: "Lesson history" }
+         elsif current_user then { back_path: "/lessons", back_label: "Lessons" }
+         else {}
+         end),
       **({ joined: { tone: :booked, word: "Booked" }, cancelled: { tone: :cancelled, word: "Cancelled" } }[@page.attended? ? nil : state] || {}) %>
 
 <div class="web-detail">
