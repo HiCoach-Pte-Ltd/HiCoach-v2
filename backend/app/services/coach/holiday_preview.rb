@@ -166,7 +166,7 @@ module Coach
 
     def lesson_items
       lessons = in_dates(Lesson.where(coach_profile: @coach, status: %w[confirmed waiting_for_student]).where.not(payer_id: nil))
-                      .includes(:learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests)
+                      .includes(:learner, :payer, :cancellation, :weather_report, :reschedule_requests, recurring_series: %i[series_periods series_weeks])
       lessons.map do |lesson|
         series = lesson.recurring_series if lesson.recurring_series&.status == "active"
         Item.new(lesson: lesson, series: series, learner: lesson.learner, payer: lesson.payer, starts_at: lesson.starts_at,

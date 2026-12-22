@@ -108,9 +108,9 @@ module Series
       range_start = (first_on - 7).in_time_zone
       range_end = (last_on + 15).in_time_zone
       lessons = Lesson.where(coach_profile: coach, status: TAKING_STATUSES).where("starts_at < ? AND ends_at > ?", range_end, range_start)
-                       .where.not(id: @moving_lesson_ids).pluck(:starts_at, :ends_at)
+                      .where.not(id: @moving_lesson_ids).pluck(:starts_at, :ends_at)
       classes = GroupClass.holding_time.where(coach_profile: coach).where("starts_at < ? AND ends_at > ?", range_end, range_start)
-                           .pluck(:starts_at, :ends_at)
+                          .pluck(:starts_at, :ends_at)
       @holidays = CoachHoliday.where(coach_profile: coach).where("starts_on <= ? AND ends_on >= ?", last_on + 15, first_on - 7).to_a
       busy = coach.user.calendar_connections.exists? ? coach.user.calendar_busy_blocks.where("starts_at < ? AND ends_at > ?", range_end, range_start) : CalendarBusyBlock.none
       @taken_on = by_date(lessons + classes + busy.pluck(:starts_at, :ends_at), first_on - 7, last_on + 15)

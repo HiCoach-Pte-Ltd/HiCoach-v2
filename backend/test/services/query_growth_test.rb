@@ -46,6 +46,12 @@ class QueryGrowthTest < ActiveSupport::TestCase
                             duration_minutes: 60, starts_on: "2026-12-16", status: "active", rate_cents: 8000)
   end
 
+  # The lesson made for the series' week of that date.
+  def made(series, date, **attributes)
+    starts_at = date.in_time_zone + series.start_minute.minutes
+    lesson(series.payer, series.learner, starts_at, recurring_series: series, series_usual_starts_at: starts_at, **attributes)
+  end
+
   def held(lesson, status: "held", **attributes)
     card = PaymentCard.find_by(user: lesson.payer) || give_card(lesson.payer)
     CardPayment.create!(lesson: lesson, payer: lesson.payer, payment_card: card, status: status, amount_cents: 8000, held_at: now, **attributes)
@@ -84,12 +90,13 @@ class QueryGrowthTest < ActiveSupport::TestCase
         held(lesson(parent, learner, t("2026-12-14 08:00") + n.hours))
         lesson(parent, learner, t("2027-01-04 08:00") + n.days)
         weekly(*student(n + 10), n)
+        made(weekly(*student(n + 20), n + 4), Date.new(2026, 12, 16))
       end
       page = review.call
-      assert_equal 8, page[:lessons].size
+      assert_equal 12, page[:lessons].size
       assert_equal [ "Parent isn't charged. The S$80 hold on the card is released." ] * 4, page[:lessons].first(4).map { _1[:outcome].first }
       assert_equal (1..4).map { "Child's lessons carry on #{Copy.day(Date.new(2027, 1, 4) + _1)}." }, page[:students].first(4).map { _1[:line] }
-      assert_equal [ "Lessons resume Wed 23 Dec." ], page[:students].last(4).map { _1[:line].sub(/\A.* lessons resume/, "Lessons resume") }.uniq
+      assert_equal [ "Lessons resume Wed 23 Dec." ], page[:students].last(8).map { _1[:line].sub(/\A.* lessons resume/, "Lessons resume") }.uniq
     end
   end
 
@@ -98,11 +105,9 @@ class QueryGrowthTest < ActiveSupport::TestCase
     assert_no_growth(ahead) do |n|
       parent, learner = student(n)
       series = weekly(parent, learner, n)
-      [ 0, 7 ].each do |days|
-        starts_at = Date.new(2026, 12, 16 + days).in_time_zone + series.start_minute.minutes
-        made = lesson(parent, learner, starts_at, recurring_series: series, series_usual_starts_at: starts_at, status: days.zero? ? "confirmed" : "cancelled")
-        Cancellation.create!(lesson: made, reason: "student_holiday", inside_window: false, cancelled_by: parent, cancelled_at: now) unless days.zero?
-      end
+      made(series, Date.new(2026, 12, 16))
+      missed = made(series, Date.new(2026, 12, 23), status: "cancelled")
+      Cancellation.create!(lesson: missed, reason: "student_holiday", inside_window: false, cancelled_by: parent, cancelled_at: now)
     end
     to_come, away = ahead.call
     assert_equal [ 8, 4 ], [ to_come.size, away.size ]
