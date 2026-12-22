@@ -394,7 +394,7 @@ module SwitchedOff
     return [] unless Payments.on?
 
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
-              Payments::Charge.cancellations_owed.where(payer: user).includes(:cancellation).select { _1.cancellation.charged? }
+              Payments::Charge.still_to_charge(payer: user, now: now)
     places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }

@@ -124,6 +124,28 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the page sends back the price it showed; when it changed, nothing is held and the page says so with the new price" do
+    credit = give_credit(users(:lisa), 60)
+    give_card(users(:lisa))
+    with_payments do |fake|
+      at_sample_time do
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
+        get path
+        assert_select "#link-confirm input[type=hidden][name=shown_cents][value='0']"
+        credit.update!(expires_on: Date.new(2026, 12, 11))
+        post "#{path}/confirm", params: { shown_cents: "0" }
+        follow_redirect!
+        assert_select ".web-error", text: "What your card pays for this lesson changed. Check it and try again."
+        assert_includes response.body, "S$80 is held on your card when you accept."
+        assert_equal [ [], "waiting_for_student" ], [ fake.held, @link.lesson.reload.status ]
+
+        assert_select "#link-confirm input[name=shown_cents][value='8000']"
+        post "#{path}/confirm", params: { shown_cents: "8000" }
+      end
+      assert_equal [ [ 8000 ], "confirmed" ], [ fake.held.map(&:last), @link.lesson.reload.status ]
+    end
+  end
+
   test "someone with a lesson that isn't paid for can't confirm until it is paid" do
     give_card(users(:lisa))
     old = create_confirmed(learner: :chloe, payer: users(:lisa), status: "completed",

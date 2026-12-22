@@ -292,12 +292,22 @@ questions are in `docs/roadmap.md`.
 - **M100. A class with a waiting list.** If the free hour passes with the place given up, neither parent pays. That
   was so before and hasn't changed.
 
+### A lesson link
+
+- **M101. What the card pays changed since the page was drawn.** Built, as M56 does for a package: the page and the
+  app send back the amount they showed. Lisa's page says her credit covers the lesson, and the credit runs out
+  before she taps Accept. Nothing is held or booked. She reads "What your card pays for this lesson changed. Check
+  it and try again." and sees that S$80 is held when she accepts. A lower amount is shown again in the same way.
+  An app build from before this isn't checked. The other choice is to stop only a higher amount.
+
 ### A charge that went missing
 
 - **M102. A late cancellation while the hold was being replaced.** Sarah cancels a S$80 lesson late, and the app says
   it is charged. In that moment HiCoach had let the old hold go and not placed the new one. Until now nothing was
   charged and the coach got nothing. Built: Sarah's saved card is charged S$80 within 5 minutes, or the lesson is
-  unpaid when the card says no. The other choice is to let such a cancellation go free.
+  unpaid when the card says no. A cancellation
+  more than 30 days old is left alone, so nobody is charged months later. The other choice is to let such a
+  cancellation go free.
 
 ### A coach's promo code on a package
 

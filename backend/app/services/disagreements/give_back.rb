@@ -31,7 +31,7 @@ module Disagreements
     def problem
       return @problem if defined?(@problem)
 
-      @problem = if @lesson.status == "confirmed" || (charged_for? && @lesson.card_payments.any?(&:held?))
+      @problem = if @lesson.status == "confirmed" || (charged_for? && (@lesson.card_payments.any?(&:held?) || still_to_charge?))
         "This lesson isn't charged yet, so there is nothing to give back. Try again a few minutes after it ends."
       elsif !charged_for? then "Nothing was charged for this lesson, so there is nothing to give back."
       elsif paid_outside?
@@ -88,6 +88,9 @@ module Disagreements
       @lesson.payer_id.present? && !Cancellations::Rules.free?(@lesson) &&
         (@lesson.status == "completed" || (@lesson.status == "cancelled" && @lesson.cancellation&.charged?))
     end
+
+    # A late cancellation the charging job hasn't reached, or couldn't finish: a card is about to pay for it.
+    def still_to_charge? = Payments.on? && Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
 
     def steps = @steps ||= (owing ? [ length ] : Waivers.steps(length)).reject { amounts(_1).none? }
 

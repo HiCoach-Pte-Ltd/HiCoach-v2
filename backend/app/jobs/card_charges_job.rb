@@ -66,14 +66,16 @@ class CardChargesJob < ApplicationJob
   end
 
   # Records what a charge that didn't go through leaves owed. With no card left to try (payment is
-  # nil), only a lesson that once had a hold, or that HiCoach decided is charged after all, is owed for: any
+  # nil), only a lesson its payer once had a hold for, or that HiCoach decided is charged after all, is owed for: any
   # other was booked before payments were on.
   def owe(lesson, payment, now)
     return if payment&.status == "charged"
-    return if payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged? && !lesson.card_payments.where.not(held_at: nil).exists?
+    return if payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged? && !held_once?(lesson)
 
     Payments::Unpaid.record(lesson, payment, now: now)
   end
+
+  def held_once?(lesson) = lesson.card_payments.where(payer_id: lesson.payer_id).where.not(held_at: nil).exists?
 
   def finish_late_payments(now)
     held = CardPayment.where(status: "held").select(:lesson_id)

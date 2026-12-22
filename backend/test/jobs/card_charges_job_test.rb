@@ -308,6 +308,79 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "one cancelled more than 30 days ago is left alone" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = late_cancellation_between_holds
+      run_at("2027-01-14 09:00")
+      assert_empty fake.captured
+      assert_empty UnpaidCharge.where(lesson: late)
+    end
+  end
+
+  # The hold is let go because credit now pays for the lesson, and Sarah then cancels late.
+  test "a late cancellation that credit paid for leaves nothing to charge, so Sarah and Daniel can close their accounts" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = lesson
+      Payments::PlaceHold.new(late, now: booked_at).call
+      give_credit(sarah, 60)
+      Credits::Settle.new(late, now: booked_at).call
+      travel_to(t("2026-12-14 11:50")) { CardHoldsJob.perform_now }
+      assert_equal %w[released], late.card_payments.pluck(:status)
+      Cancellation.create!(lesson: late.reload, reason: "student", inside_window: true, cancelled_at: t("2026-12-14 12:00"))
+      late.update!(status: "cancelled")
+
+      2.times { |n| run_at("2026-12-14 12:0#{5 + n}") }
+      assert_empty fake.captured
+      assert_empty UnpaidCharge.where(lesson: late)
+      now = t("2026-12-14 12:10")
+      assert_empty Payments::Charge.still_to_charge(payer_id: sarah.id, now: now)
+      assert_not_includes Student::CloseAccount.new(sarah, now: now).outstanding.map(&:code), "my_settling"
+      Lesson.where(coach_profile: daniel, status: "confirmed", ends_at: ..now).update_all(status: "completed")
+      assert_not_includes Coach::CloseAccount.new(daniel, now: now).outstanding.map(&:code), "settling"
+    end
+  end
+
+  test "and one that is still to be charged holds both of them up until it is" do
+    give_card(sarah)
+    with_payments do
+      late_cancellation_between_holds
+      now = t("2026-12-14 12:02")
+      assert_includes Student::CloseAccount.new(sarah, now: now).outstanding.map(&:code), "my_settling"
+      assert_includes Coach::CloseAccount.new(daniel, now: now).outstanding.map(&:code), "settling"
+      assert_equal 1, Payments::Charge.still_to_charge(payer_id: sarah.id, now: now).size
+      run_at("2026-12-14 12:05")
+      assert_not_includes Student::CloseAccount.new(sarah, now: now).outstanding.map(&:code), "my_settling"
+    end
+  end
+
+  test "another person's old hold on the same lesson makes nobody owe" do
+    taught = lesson
+    with_payments do
+      tom = users(:marcus)
+      give_card(tom)
+      Payments::PlaceHold.new(taught, now: booked_at, payer: tom).call
+      Payments::ReleaseHold.new(taught.card_payments.sole, now: booked_at).call
+      run_at("2026-12-15 11:05")
+      assert_equal "completed", taught.reload.status
+      assert_empty UnpaidCharge.where(lesson: taught)
+    end
+  end
+
+  test "a hold placed in the moment a cancellation was charged is let go" do
+    give_card(sarah)
+    with_payments do |fake|
+      late = late_cancellation_between_holds
+      run_at("2026-12-14 12:05")
+      Payments::PlaceHold.new(late.reload, now: t("2026-12-14 12:05")).call
+      assert_equal 1, fake.held.size
+      travel_to(t("2026-12-14 12:06")) { CardHoldsJob.perform_now }
+      assert_empty fake.held
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+    end
+  end
+
   test "a free cancellation whose hold had been let go is still free" do
     give_card(sarah)
     with_payments do |fake|

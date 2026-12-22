@@ -37,6 +37,21 @@ module Disagreements
       lesson.reload
     end
 
+    test "nothing can be given back while a late cancellation is still to be charged; once it is, it can" do
+      with_payments do
+        book
+        Payments::PlaceHold.new(lesson, now: Time.current).call
+        travel_to t("2026-12-15 08:00")
+        Payments::ReleaseHold.new(lesson.card_payments.sole, now: Time.current).call
+        Cancellation.create!(lesson: lesson, reason: "student", inside_window: true, cancelled_at: Time.current)
+        lesson.update!(status: "cancelled")
+        assert_match(/isn't charged yet/, GiveBack.new(lesson.reload, now: Time.current).problem)
+
+        CardChargesJob.perform_now
+        assert_nil GiveBack.new(Lesson.find(lesson.id), now: Time.current).problem
+      end
+    end
+
     def disagree(side: "student", at: "2026-12-15 12:00")
       travel_to t(at)
       @disagreement = Write.new(lesson.reload, user: side == "coach" ? daniel.user : sarah, side: side, text: "It was half the time.", now: Time.current).call
