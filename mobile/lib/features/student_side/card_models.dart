@@ -106,6 +106,10 @@ class CardScreen {
   final String? webUrl;
 }
 
+/// The route's `extra` for "Your card" opened from something that needs a
+/// card: it closes with true once one is saved. An [AskingCard] does the same.
+const closeOnceSaved = true;
+
 /// A request to a coach that only waits for a card (the `asking` of a
 /// `card_needed` refusal): "Add a card and your booking goes to Daniel.",
 /// the times asked for and what is held. "Your card" opened with one closes

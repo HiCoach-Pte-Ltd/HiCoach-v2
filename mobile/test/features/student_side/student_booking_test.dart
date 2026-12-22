@@ -636,6 +636,96 @@ void main() {
     });
   });
 
+  group('Another length', () {
+    /// The 1 h 30 min screen, on which Sunday has no free start.
+    TestApp noLongSunday() => _app(
+      reply: (o) =>
+          o.method == 'GET' &&
+              o.path == _booking &&
+              o.queryParameters['length'] == '90'
+          ? () {
+              final screen = _screen(minutes: 90);
+              return jsonReply(200, {
+                ...screen,
+                'days': [(screen['days'] as List).last],
+              });
+            }()
+          : null,
+    );
+
+    String? shownDay(WidgetTester t) {
+      final strip = t.widget<HcDayStrip>(find.byType(HcDayStrip));
+      final i = strip.selectedIndex;
+      return i == null ? null : strip.days[i].label;
+    }
+
+    testPhone('keeps the day picked when the days before it go', (t) async {
+      await _book(
+        t,
+        _app(
+          reply: (o) {
+            if (o.method != 'GET' || o.path != _booking) return null;
+            final screen = _screen(
+              minutes: int.tryParse('${o.queryParameters['length']}') ?? 60,
+            );
+            final days = screen['days'] as List;
+            final tuesday = {
+              ...(days.last as Map<String, dynamic>),
+              'date': '2026-12-15',
+              'name': 'Tue',
+              'number': '15',
+              'label': 'Tue 15 Dec',
+            };
+            return jsonReply(200, {
+              ...screen,
+              'days': [
+                if (o.queryParameters['length'] != '90') days.first,
+                days.last,
+                tuesday,
+              ],
+            });
+          },
+        ),
+      );
+      await _tap(t, find.text('14'));
+      expect(shownDay(t), 'Mon 14 Dec');
+      await _tapText(t, '1 h 30 min');
+      expect(shownDay(t), 'Mon 14 Dec');
+    });
+
+    testPhone('says so when the day has no start that long, and shows no '
+        'other day in its place', (t) async {
+      final app = await _book(t, noLongSunday());
+      // The first day, shown without a tap, counts once a start is picked.
+      await _tapText(t, '7:00 am');
+      await _tapText(t, '1 h 30 min');
+      expect(shownDay(t), isNull);
+      expect(
+        find.text('No free 1 h 30 min times on Sun 13 Dec. Pick another day.'),
+        findsOneWidget,
+      );
+      expect(find.text('9:00 am'), findsNothing);
+      await _toCustom(t);
+      expect(
+        _requests(app, 'GET', _custom).single.queryParameters['day'],
+        '2026-12-13',
+      );
+      await _tap(t, find.byTooltip('Back'));
+      await _tap(t, find.text('14'));
+      expect(find.textContaining('Pick another day.'), findsNothing);
+      expect(find.text('9:00 am'), findsOneWidget);
+    });
+
+    testPhone('before a day is picked, opens on the first with a start', (
+      t,
+    ) async {
+      await _book(t, noLongSunday());
+      await _tapText(t, '1 h 30 min');
+      expect(shownDay(t), 'Mon 14 Dec');
+      expect(find.textContaining('Pick another day.'), findsNothing);
+    });
+  });
+
   group('The details', () {
     testPhone("show the API's heading, rows and money line", (t) async {
       final app = await _book(t, _app());
@@ -1444,7 +1534,7 @@ void main() {
       const steps = ['Pick a time', 'Add a card', 'Book'];
 
       /// Lisa with no card: sending is refused until the card is saved.
-      TestApp noCard(FakeCardForm form) {
+      TestApp noCard(FakeCardForm form, {bool thenFails = false}) {
         var saved = false;
         final card = {
           ..._example('card'),
@@ -1479,6 +1569,8 @@ void main() {
                     },
                   },
                 });
+              case ('POST', _booking) when thenFails:
+                return errorReply(500, 'server_error');
               default:
                 return null;
             }
@@ -1510,6 +1602,22 @@ void main() {
         expect(sent.last.data, sent.first.data);
       });
 
+      testPhone('a send that fails after the card is saved: the details count '
+          'the card as done', (t) async {
+        final app = await _book(t, noCard(FakeCardForm(), thenFails: true));
+        await _toDetails(t);
+        await _ask(t);
+        await _tap(t, find.widgetWithText(FilledButton, 'Add a card'));
+        expect(_path(app), Routes.studentBook('daniel-reyes'));
+        expect(find.text('test message for server_error'), findsOneWidget);
+        expect(find.text(next), findsNothing);
+        expect(_steps(t), [
+          'Pick a time, done',
+          'Add a card, done',
+          'Book, current step',
+        ]);
+      });
+
       testPhone('leaving without a card sends nothing and keeps the booking', (
         t,
       ) async {
@@ -1527,6 +1635,86 @@ void main() {
         expect(find.text('Add a card before you book.'), findsOneWidget);
         expect(_requests(app, 'POST', _booking), hasLength(1));
       });
+    });
+
+    testPhone('a declined card: "Change your card" opens Your card, and a card '
+        'saved there comes straight back to the same booking', (t) async {
+      var saved = false;
+      final card = {..._example('card'), 'owed': null};
+      final app = await _book(
+        t,
+        _app(
+          cardForm: FakeCardForm(),
+          reply: (o) {
+            switch ((o.method, o.path)) {
+              case ('GET', '/api/v1/student/card'):
+                return jsonReply(200, card);
+              case ('POST', '/api/v1/student/card/setup'):
+                return jsonReply(200, _example('card_setup'));
+              case ('POST', '/api/v1/student/card'):
+                saved = true;
+                return jsonReply(200, card);
+              case ('POST', _booking) when !saved:
+                return jsonReply(409, {
+                  'error': {
+                    'code': 'card_declined',
+                    'message': 'Your card was declined.',
+                    'web_url': _cardUrl,
+                  },
+                });
+              default:
+                return null;
+            }
+          },
+        ),
+      );
+      await _toDetails(t);
+      await _tapText(t, 'Title and note');
+      await typeIn(t, 'Note for Daniel', 'Backhand');
+      await t.pumpAndSettle();
+      await _ask(t);
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
+      expect(find.text('Your card was declined.'), findsOneWidget);
+
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Change your card'));
+      expect(_path(app), Routes.studentCard);
+      await _tap(t, find.text('Use a different card'));
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
+      expect(find.text('Your card was declined.'), findsNothing);
+      // Booking stays the person's own tap.
+      expect(_requests(app, 'POST', _booking), hasLength(1));
+
+      await _ask(t);
+      final sent = _requests(app, 'POST', _booking);
+      expect(sent, hasLength(2));
+      expect(sent.last.data, sent.first.data);
+      expect(_path(app), Routes.studentLesson(_lessonId));
+    });
+
+    testPhone('while it is sent, the button turns and says so', (t) async {
+      final gate = Completer<void>();
+      await _book(
+        t,
+        _app(
+          wait: (o) =>
+              o.method == 'POST' && o.path == _booking ? gate.future : null,
+        ),
+      );
+      await _toDetails(t);
+      await t.tap(find.widgetWithText(FilledButton, 'Book now'));
+      await t.pump();
+      final sending = find.widgetWithText(FilledButton, 'Sending your booking');
+      expect(sending, findsOneWidget);
+      expect(t.widget<FilledButton>(sending).onPressed, isNull);
+      expect(
+        find.descendant(
+          of: sending,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      gate.complete();
+      await t.pumpAndSettle();
     });
 
     testPhone('any other refusal is said above the button', (t) async {
