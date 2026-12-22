@@ -27,6 +27,10 @@ module Hicoach
 
     # The coach app in the browser calls the API from its own address (lib/middleware/api_cors.rb).
     config.middleware.insert_before 0, ApiCors
+    # Pages, styles and the API's answers go out compressed: Cloud Run doesn't do it, and the booking page with its
+    # styles was 153 KB on the wire in place of 29 (23 Dec 2026). Pictures and fonts are compressed already.
+    config.middleware.insert_after ApiCors, Rack::Deflater,
+                                   include: %w[text/html text/css text/javascript application/json image/svg+xml]
 
     # Active Record encryption keys (CalendarConnection tokens) come from the environment
     # (Secret Manager in production), never from committed files. Generate with
