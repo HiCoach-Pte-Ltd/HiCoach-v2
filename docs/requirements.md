@@ -1866,6 +1866,7 @@ Money on the lesson card:
   - A "Paid per lesson" package also shows what this lesson puts in the wallet, "S$95.85 to your wallet"; a "Paid upfront" package says "Paid upfront".
   - For a coach finishing their first package: "Finishing this package unlocks Paid upfront" (see Package money).
   - A lesson paid with credit that came from no package, such as credit given back for a card-paid lesson that weather cancelled, says "Paid with 1 h of credit".
+  - A lesson link the student hasn't confirmed holds no credit yet (Recommended: Claude's choice, 23 Dec 2026). When the student has credit it will use, the card says "Uses 1 h of credit once Priya confirms", and "You earn" counts only what a card would pay. The lesson's own page says "1 h of credit once Priya confirms", or "30 min of credit once Priya confirms, S$40 on Priya's card". Before, both named the full price on the student's card, though the student's page already said that nothing is charged.
 - Built with packages and credits (slice 5), except the line for a lesson paid by card, which was built on 9 Dec 2026 after real card charges were (Joshua's go-ahead of that day). Details settled while building it (Recommended):
   - Where: the lesson cards on Home and Schedule, and each request on Requests, so the coach sees what a request is worth before answering it.
   - Which lessons: one still to be taught or answered (waiting for the coach, waiting for the student, or confirmed). Once a lesson is over or cancelled, its own screen says what happened on the card.

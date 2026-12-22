@@ -19,10 +19,12 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
   end
 
   # A lesson of Sarah's, booked on Wed 2 Dec.
-  def book(from, minutes: 60)
+  def book(from, minutes: 60, **attributes)
     travel_to t("2026-12-02 10:00")
-    create_confirmed(learner: :sarah_koh, starts_at: t(from), ends_at: t(from) + minutes.minutes)
+    create_confirmed(learner: :sarah_koh, starts_at: t(from), ends_at: t(from) + minutes.minutes, **attributes)
   end
+
+  def link(from, **attributes) = book(from, status: "waiting_for_student", created_via: "payment_link", **attributes)
 
   def finish(lesson)
     travel_to lesson.ends_at
@@ -178,6 +180,38 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
 
   test "a lesson the card pays for in full has no credit line" do
     assert_nil card(lessons(:marcus_today))
+  end
+
+  test "a lesson link says the credit it would use, as the student's own page does, and names only the card's part" do
+    buy
+    link = link("2026-12-14 10:00", minutes: 90)
+    assert_equal 0, link.reserved_credit_minutes
+    said = Coach::LessonCard.call(link, money: true)
+    assert_equal [ "Uses 1 h 30 min of credit once Sarah confirms", nil, nil ],
+                 [ said.dig(:credit, :line), said.dig(:credit, :wallet_line), said[:money] ]
+    assert_equal [ 90, 0, "1 h 30 min of credit once Sarah confirms" ],
+                 Coach::LessonDetails.new(daniel, link, now: Time.current).call[:payment].values_at(:credit_minutes, :card_cents, :line)
+
+    CreditBatch.where(payer: sarah).update_all(minutes: 60)
+    said = Coach::LessonCard.call(link, money: true)
+    assert_equal [ "Uses 1 h of credit once Sarah confirms", 4000 ], [ said.dig(:credit, :line), said.dig(:money, :card_cents) ]
+    [ false, true ].each do |on|
+      Payments.stub(:on?, on) do
+        assert_equal "1 h of credit once Sarah confirms, S$40 on Sarah's card",
+                     Coach::LessonDetails.new(daniel, link, now: Time.current).call.dig(:payment, :line)
+      end
+    end
+  end
+
+  test "a lesson link for someone with no credit, or for nobody yet, has only its card line" do
+    link = link("2026-12-14 10:00")
+    assert_nil card(link)
+    assert_equal "S$80 on Sarah's card", Coach::LessonDetails.new(daniel, link, now: Time.current).call.dig(:payment, :line)
+
+    buy
+    link.update!(payer: nil)
+    assert_nil card(link)
+    assert_equal 8000, Coach::LessonMoney.for(link)[:card_cents]
   end
 
   test "it is on Home, Schedule and Requests, and not on the lesson's own screen" do

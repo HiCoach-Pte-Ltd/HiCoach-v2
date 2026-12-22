@@ -34,6 +34,7 @@ module Coach
       return unless credits || card
 
       case state
+      when :waiting then [ ("#{credits} once #{payer} confirms" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
       when :open then paid_line(credits, card, payer, credit_verb: "reserved", card_part: "#{card} on #{payer}'s card")
       when :held then paid_line(credits, card, payer, credit_verb: "reserved", card_part: "#{card} held on #{payer}'s card")
       when :charging then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} held on #{payer}'s card")
