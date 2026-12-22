@@ -578,6 +578,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   student's card, as the student's page does.
 - **S31. "Make this a weekly lesson?" names the distance charge.** It said "at S$80 a lesson" and left out the charge for
   the place the student had just picked. The charge's own sentence now follows the price.
+- **S32. Calendar pop-ups in the coach app use Singapore's way of writing dates.** They were American: "Tue, Dec 22",
+  weeks from Sunday, and 05/01/2027 typed in was read as 1 May. They now say "Tue 22 Dec", start on Monday like the
+  Schedule tab, and read it as 5 January. The pop-ups and questions also have HiCoach's own card look now.
 - **S33. Staff can change a lesson from the lesson's own page.** The link was only on the student's page. A time the
   coach isn't free for no longer empties the form: everything typed stays, with the reason it was refused. The lesson's
   page also lists what staff changed, who did it and why.
