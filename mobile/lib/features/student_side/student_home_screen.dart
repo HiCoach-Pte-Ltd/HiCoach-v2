@@ -27,6 +27,26 @@ class StudentHomeScreen extends ConsumerWidget {
     final session = ref.watch(sessionControllerProvider);
     final state = ref.watch(studentHomeProvider);
     final home = state.value;
+    // What puts a booking at risk comes first, as on hicoach.app's Home.
+    final asks = [
+      if (home?.toPay case final owed?)
+        _Ask(owed.title, [
+          (line: owed.line, button: owed.button, route: Routes.studentCard),
+        ]),
+      if (home?.toApprove case final waiting?)
+        _Ask(waiting.title, [
+          for (final (:line, :approve) in waiting.payments)
+            (line: line, button: approve.label, route: approve.route),
+        ]),
+      if (home?.expiredCard case final expired?)
+        _Ask(expired.title, [
+          (
+            line: expired.line,
+            button: expired.button,
+            route: Routes.studentCard,
+          ),
+        ]),
+    ];
     return StudentBandPage(
       tab: 0,
       onRefresh: () => ref.refresh(studentHomeProvider.future),
@@ -44,7 +64,7 @@ class StudentHomeScreen extends ConsumerWidget {
             ]
           : home.isNew
           ? [
-              if (home.toPay case final toPay?) _ToPay(toPay),
+              ...asks,
               if (home.findCoach case final find?)
                 HcEmptyStateCard(
                   key: const ValueKey('home-find-coach'),
@@ -60,7 +80,7 @@ class StudentHomeScreen extends ConsumerWidget {
                 ),
             ]
           : [
-              if (home.toPay case final toPay?) _ToPay(toPay),
+              ...asks,
               if (home.waitingForYou.isNotEmpty)
                 WaitingForYou(home.waitingForYou),
               if (home.waitingForCoach.isNotEmpty)
@@ -81,12 +101,16 @@ class StudentHomeScreen extends ConsumerWidget {
   }
 }
 
-/// "S$80 to pay": why they can't book, and the way to "Your card". Amber, as
-/// the box there is.
-class _ToPay extends StatelessWidget {
-  const _ToPay(this.toPay);
+/// "S$80 to pay", "2 payments to approve" or "Your card has expired": each
+/// line says what is at stake, and its button opens the screen that settles
+/// it. Amber, as the boxes there are.
+class _Ask extends StatelessWidget {
+  const _Ask(this.title, this.items);
 
-  final ({String title, String line, String button}) toPay;
+  final String title;
+
+  /// route: null for an address the app doesn't know, which has no button.
+  final List<({String line, String button, String? route})> items;
 
   @override
   Widget build(BuildContext context) {
@@ -105,19 +129,22 @@ class _ToPay extends StatelessWidget {
           Semantics(
             header: true,
             child: Text(
-              toPay.title,
+              title,
               style: HiCoachText.title2.copyWith(color: c.amberDeep),
             ),
           ),
-          Text(
-            toPay.line,
-            style: HiCoachText.bodyText.copyWith(color: c.amberDeep),
-          ),
-          OutlinedButton(
-            onPressed: () => context.push(Routes.studentCard),
-            style: OutlinedButton.styleFrom(backgroundColor: c.paper),
-            child: Text(toPay.button, textAlign: TextAlign.center),
-          ),
+          for (final (:line, :button, :route) in items) ...[
+            Text(
+              line,
+              style: HiCoachText.bodyText.copyWith(color: c.amberDeep),
+            ),
+            if (route != null)
+              OutlinedButton(
+                onPressed: () => context.push(route),
+                style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+                child: Text(button, textAlign: TextAlign.center),
+              ),
+          ],
         ],
       ),
     );

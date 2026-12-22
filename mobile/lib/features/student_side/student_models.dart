@@ -99,6 +99,33 @@ class StudentHome {
         ),
         null => null,
       },
+      // Nor a copy from before 23 Dec 2026 these two.
+      toApprove = switch (j.containsKey('to_approve')
+          ? jsonOptMap(j, 'to_approve')
+          : null) {
+        final a? => (
+          title: jsonString(a, 'title'),
+          payments: jsonList(
+            a,
+            'payments',
+            (p) => (
+              line: jsonString(p, 'line'),
+              approve: ApproveLink.fromJson(jsonMap(p, 'approve')),
+            ),
+          ),
+        ),
+        null => null,
+      },
+      expiredCard = switch (j.containsKey('expired_card')
+          ? jsonOptMap(j, 'expired_card')
+          : null) {
+        final e? => (
+          title: jsonString(e, 'title'),
+          line: jsonString(e, 'line'),
+          button: jsonString(e, 'button'),
+        ),
+        null => null,
+      },
       nextLesson = switch (jsonOptMap(j, 'next_lesson')) {
         final card? => AgendaCard.fromJson(card),
         null => null,
@@ -121,6 +148,15 @@ class StudentHome {
 
   /// "S$80 to pay", while they can't book until it is; null otherwise.
   final ({String title, String line, String button})? toPay;
+
+  /// "2 payments to approve": what the bank wants to approve with them, each
+  /// with the button that opens its approval screen; null with none.
+  final ({String title, List<({String line, ApproveLink approve})> payments})?
+  toApprove;
+
+  /// "Your card has expired", while something booked is still to be held on
+  /// it; null otherwise.
+  final ({String title, String line, String button})? expiredCard;
   final AgendaCard? nextLesson;
   final List<AgendaCard> waitingForYou;
   final List<AgendaCard> waitingForCoach;
