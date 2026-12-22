@@ -26,9 +26,7 @@
                     elsif card[:state] == "waiting_for_you" then :ask
                     elsif card[:state] == "booked" then :booked
                     end %>
-          <%= render "web/home/agenda", path: card[:path], tone: tone, day: card[:day], time: card[:time], length: card[:length],
-                     title: card[:title], lines: [ [ :person, card[:who] ], card[:line] ? [ nil, card[:line] ] : [ :place, card[:place] ] ],
-                     status: card[:status] %>
+          <%= render "web/home/agenda", card: card, tone: tone, status: card[:status] %>
         <% end %>
       </section>
     <% end %>

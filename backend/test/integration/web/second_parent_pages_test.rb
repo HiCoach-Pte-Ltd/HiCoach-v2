@@ -101,7 +101,7 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
       sign_out
       sign_in(lisa)
       get "/home"
-      assert_includes response.body, "Tom asked to move this lesson to"
+      assert_includes response.body, "Asked to move to one of 2 new times."
       get page
       assert_includes response.body, "Tom asked to move this lesson"
       assert_includes response.body, "The times Tom offered: Sun 13 Dec, 9:00 am; Wed 16 Dec, 7:00 am."
@@ -122,7 +122,7 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
       request = Reschedules::Propose.new(coach, today, times: [ t("2026-12-13 09:00") ], now: Time.current).call
       sign_in(tom)
       get "/home"
-      assert_includes response.body, "Daniel asked to move this lesson to"
+      assert_includes response.body, "Move to Sun 13 Dec, 9:00 am?"
       get todays
       assert_includes response.body, "Daniel asks to move this lesson"
       assert_includes response.body, %(action="#{todays}/requests/#{request.id}/accept")

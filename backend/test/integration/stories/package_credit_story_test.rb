@@ -50,7 +50,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
 
         # -- She sees the credit on her home, on hicoach.app and in the app, and so does Daniel --
         get "/home"
-        sees "10 h of tennis credit, expires 11 Dec 2027"
+        sees "10 h of credit until 11 Dec 2027"
         assert_equal [ "10 h of credit until 11 Dec 2027" ], app_credit_lines
         assert_equal [ "Lisa has 10 h of tennis credit left, expires 11 Dec 2027" ], daniels_lines_for_chloe
 
@@ -68,7 +68,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
 
         # -- The hour is reserved at once: both sides now see 9 h left --
         get "/home"
-        sees "9 h of tennis credit, expires 11 Dec 2027"
+        sees "9 h of credit until 11 Dec 2027"
         assert_equal [ "Lisa has 9 h of tennis credit left, expires 11 Dec 2027" ], daniels_lines_for_chloe
 
         # -- Daniel accepts it --
@@ -85,8 +85,8 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
         get @lesson_page
         sees "Completed", "Tennis with Daniel", "Chloe, 1 h", "Payment 1 h of credit used"
         get "/home"
-        sees "9 h of tennis credit, expires 11 Dec 2027"
-        doesnt_see "10 h of tennis credit"
+        sees "9 h of credit until 11 Dec 2027"
+        doesnt_see "10 h of credit"
         assert_equal [ "9 h of credit until 11 Dec 2027" ], app_credit_lines
 
         # -- Daniel's Students tab shows the same 9 h, and Chloe's page the lesson with what he earned from the package --

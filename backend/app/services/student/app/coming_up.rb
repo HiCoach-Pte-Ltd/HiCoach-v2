@@ -19,9 +19,7 @@ module Student
       private
 
       def cards
-        moves = @agenda.coach_moves + @agenda.own_moves
-        booked = @agenda.upcoming.reject { |record| moves.any? { _1.lesson_id == record.id } }
-        booked.map { @cards.booked(_1) } + @agenda.coach_moves.map { @cards.coach_move(_1) } +
+        @agenda.upcoming.reject { @agenda.moving?(_1) }.map { @cards.booked(_1) } + @agenda.coach_moves.map { @cards.coach_move(_1) } +
           @agenda.own_moves.map { @cards.own_move(_1) } + @agenda.open_links.map { @cards.link(_1) } +
           @agenda.requests.map { @cards.request(_1) } + @agenda.skipped_weeks.map { @cards.skipped_week(_1) } +
           @agenda.waits.map { @cards.wait(_1) }

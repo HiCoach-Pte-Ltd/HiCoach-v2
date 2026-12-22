@@ -33,7 +33,7 @@ class StudentLessonLinksApiTest < ActionDispatch::IntegrationTest
                  body.values_at("code", "state", "weekly", "title", "when")
     assert_equal "Accept this lesson?", body["question"]
     assert_equal [ "Others can still book this time until you accept." ], body["lines"]
-    assert_equal [ [ "When", "Wed 16 Dec, 8:00 am" ], [ "Length", "1 h" ], [ "Place", "Condo court, East Coast" ], [ "Court", "You book the court" ],
+    assert_equal [ [ "When", "Wed 16 Dec, 8:00 am" ], [ "Length", "1 h" ], [ "Place", "Condo court, East Coast" ], [ "Court", "You book it" ],
                    [ "For", "Chloe" ], [ "Price", "S$80" ] ], body["rows"].map { _1.values_at("label", "value") }
     assert_equal [ { "label" => "From Daniel", "text" => "Bring water." } ], body["notes"]
     assert_equal({ "accept" => "Accept", "decline" => "Decline", "message" => "Message Daniel" }, body["buttons"])
