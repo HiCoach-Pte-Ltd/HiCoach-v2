@@ -551,6 +551,13 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   in Find a coach opens there too. A coach who isn't also a student and taps a class link in the app lands on Home, as
   with a lesson link.
 
+- **S24. Answering a booking request on the lesson's page** (22 Dec 2026). When the coach opens a lesson a student has
+  asked for, Decline and Accept are now on that page too, with what the coach earns and the student's note. Before, the
+  page only said "Requested", and the coach had to go back to Requests.
+
+- **S25. The coach's best month** (22 Dec 2026). Once this month has earned more than the best earlier one, Home reads
+  "Your best month so far. The best before it was S$2,855".
+
 ## Design findings waiting for your pick
 
 - The student pages' other 17 findings.

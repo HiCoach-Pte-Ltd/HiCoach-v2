@@ -44,6 +44,22 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   /// The day Day view shows; null means today.
   DateTime? _picked;
 
+  /// A tapped notice asks for Requests while this screen is already open.
+  @override
+  void didUpdateWidget(ScheduleScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.showRequests && !old.showRequests) _show = _Show.requests;
+  }
+
+  void _pick(int index) {
+    setState(() => _show = _Show.values[index]);
+    // Leaves the address that asks for Requests, so the next notice that
+    // asks for it is heard.
+    if (widget.showRequests && _show != _Show.requests) {
+      context.go(Routes.schedule);
+    }
+  }
+
   void _openDay(DateTime day) => setState(() {
     _picked = day;
     _dayView = true;
@@ -97,7 +113,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                   show: _show.index,
                   requestsWaiting: waiting,
                   onView: (day) => setState(() => _dayView = day),
-                  onShow: (i) => setState(() => _show = _Show.values[i]),
+                  onShow: _pick,
                 ),
               ),
             ),

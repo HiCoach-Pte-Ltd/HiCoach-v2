@@ -116,11 +116,17 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
         ref.read(requestsWaitingProvider.notifier).set(result.requestsWaiting);
         ref
           ..invalidate(scheduleProvider)
-          ..invalidate(homeControllerProvider);
+          ..invalidate(homeControllerProvider)
+          // Answered on its lesson's page, or over it in the alarm.
+          ..invalidate(lessonDetailsProvider(request.lesson.id));
       }
       return AnswerResult.done(_said(request, accept, result));
     } on ApiError catch (e) {
-      if (ref.mounted) ref.invalidateSelf();
+      if (ref.mounted) {
+        ref
+          ..invalidateSelf()
+          ..invalidate(lessonDetailsProvider(request.lesson.id));
+      }
       return AnswerResult.failed(e.message);
     } on FormatException {
       if (ref.mounted) ref.invalidateSelf();
