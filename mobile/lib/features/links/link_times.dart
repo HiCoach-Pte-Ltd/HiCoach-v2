@@ -34,8 +34,14 @@ const weekdayPlurals = [
 ];
 
 /// "8:00 am" for minutes after midnight.
-String clock(int minutes) =>
-    SgFormat.time(DateTime.utc(2000, 1, 1, minutes ~/ 60, minutes % 60));
+String clock(int minutes) => SgFormat.time(_atMinute(minutes));
+
+/// "8:00 to 9:00 am" for a start in minutes after midnight and a length.
+String clockTimes(int start, int length) =>
+    SgFormat.times(_atMinute(start), _atMinute(start + length));
+
+DateTime _atMinute(int minutes) =>
+    DateTime.utc(2000, 1, 1, minutes ~/ 60, minutes % 60);
 
 /// Where a new lesson or class starts: the coach's next free time inside
 /// their weekly hours (`GET /api/v1/coach/lesson_links/next_free`), as a

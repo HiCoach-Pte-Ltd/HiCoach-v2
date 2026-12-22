@@ -32,6 +32,16 @@ void main() {
     );
   });
 
+  test('a range names am or pm once, unless it crosses noon', () {
+    String range(int from, int to) => SgFormat.times(
+      DateTime.utc(2026, 12, 12, from),
+      DateTime.utc(2026, 12, 12, to),
+    );
+    expect(range(9, 10), '9:00 to 10:00 am');
+    expect(range(17, 18), '5:00 to 6:00 pm');
+    expect(range(11, 12), '11:00 am to 12:00 pm');
+  });
+
   test('does not depend on the device time zone', () {
     // The same instant, as an offset string and as a device-local DateTime.
     final fromApi = DateTime.parse('2026-12-12T09:00:00+08:00');

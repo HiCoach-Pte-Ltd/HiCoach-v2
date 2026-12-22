@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/avatar.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:hi_coach/features/links/link_models.dart';
 import 'package:hi_coach/features/links/link_times.dart';
 
@@ -311,7 +313,7 @@ void main() {
         Routes.lessonLink,
       );
       expect(find.text('Mon 14 Dec'), findsOneWidget);
-      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+      expect(find.text('5:00 to 6:00 pm'), findsOneWidget);
       expect(
         app
             .requestsTo('GET', '/api/v1/coach/lesson_links/next_free')
@@ -347,7 +349,7 @@ void main() {
       gate.complete();
       await t.pumpAndSettle();
       expect(find.text('Mon 14 Dec'), findsOneWidget);
-      expect(find.text('5:00 pm to 6:00 pm'), findsOneWidget);
+      expect(find.text('5:00 to 6:00 pm'), findsOneWidget);
     });
 
     testPhone('with no free time it starts at 9:00 am tomorrow', (t) async {
@@ -361,7 +363,7 @@ void main() {
         Routes.lessonLink,
       );
       expect(find.text('Sun 13 Dec'), findsOneWidget);
-      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+      expect(find.text('9:00 to 10:00 am'), findsOneWidget);
     });
 
     testPhone('sends the link and opens Share the link', (t) async {
@@ -378,7 +380,7 @@ void main() {
       );
       expect(find.text('Send a lesson link'), findsOneWidget);
       expect(find.text('Sun 13 Dec'), findsOneWidget); // tomorrow
-      expect(find.text('9:00 am to 10:00 am'), findsOneWidget);
+      expect(find.text('9:00 to 10:00 am'), findsOneWidget);
       expect(find.text(r'S$80'), findsOneWidget);
       expect(find.text('Outside your weekly hours.'), findsOneWidget);
       final check = app
@@ -391,7 +393,13 @@ void main() {
         'place_chosen_by': 'coach',
       });
 
+      // Each student has their initial, as on Students (coach screens audit,
+      // finding 16), and keeps it once picked.
+      final face = find.widgetWithText(HcAvatar, 'L');
+      expect(face, findsOneWidget);
+      expect(find.byIcon(Symbols.person_rounded), findsNothing);
       await tapText(t, 'Lisa Moh');
+      expect(face, findsOneWidget);
       expect(find.text('Parent of Chloe · 9 this year'), findsOneWidget);
       expect(find.text('Note for Lisa'), findsOneWidget);
       await typeIn(t, 'Place', 'Condo court');

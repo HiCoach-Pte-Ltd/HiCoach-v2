@@ -321,6 +321,10 @@ Emerald text on light uses Emerald 700, never 500. Grey2 only for disabled and p
 text. Gold on light is decoration only; gold text works on Ink (8.26:1). Never signal state
 by colour alone.
 
+A chart colour under 3:1 on its card gets a 1px Emerald 700 edge, in the chart and in its key. What a
+choice will do is at least 14px. The repeat mark ("Every Sat") is Grey, as Emerald words read as a
+link. The bar for the open tab sits under the tab's own name. (Recommended: Claude's choice, 23 Dec 2026.)
+
 ## Voice and UI copy
 
 To coaches, HiCoach sounds like a sharp business partner: practical, data-led and on their side.
@@ -332,6 +336,8 @@ To students and parents it stays welcoming and trustworthy. Never childish, loud
 - Calm on errors: say what happened and the next step ("Payment didn't go through. Try another card.").
 - Sentence case for buttons, titles and labels; no exclamation marks in UI.
 - One name for each thing: coach, student, lesson, package, booking.
+- One way to write a lesson's time: "9:00 to 10:00 am", or "11:00 am to 12:00 pm" across noon
+  (Recommended: Claude's choice, 23 Dec 2026). Weekly hours keep their dash: "7:00 am – 10:00 am".
 - No dead ends (Decided by Joshua, 6 Dec 2026): where a screen would be empty, show the next useful
   fact or one action that changes it, never just "nothing here". Examples: no lessons today shows the
   next lesson, or "Send a lesson link"; no requests says the coach is caught up and offers "Share your

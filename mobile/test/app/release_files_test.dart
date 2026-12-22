@@ -16,6 +16,9 @@ void main() {
             m.group(1)!,
     };
     expect(names, contains('API_BASE_URL'));
+    // Only coach.hicoach.app is built with it (docs/deploy/cutover.md).
+    const browserOnly = 'STUDENTS_ON_WEBSITE';
+    expect(names.remove(browserOnly), isTrue);
     final yaml = read('../codemagic.yaml');
     for (final build in ['flutter build appbundle', 'flutter build ipa']) {
       final from = yaml.indexOf(build);
@@ -23,6 +26,7 @@ void main() {
       for (final name in names) {
         expect(command, contains('--dart-define=$name='), reason: build);
       }
+      expect(command, isNot(contains(browserOnly)), reason: build);
     }
   });
 

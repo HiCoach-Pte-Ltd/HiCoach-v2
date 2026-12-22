@@ -36,6 +36,7 @@ import '../features/briefing/briefing_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/google_password_screen.dart';
 import '../features/auth/holding_screen.dart';
+import '../features/auth/on_the_website_screen.dart';
 import '../features/auth/restore_screen.dart';
 import '../features/auth/sign_in_code_screen.dart';
 import '../features/auth/sign_in_screen.dart';
@@ -88,7 +89,7 @@ import '../features/setup/rate_step_screen.dart';
 import '../features/setup/setup_path_screen.dart';
 import '../features/setup/sport_step_screen.dart';
 import 'install_referrer.dart';
-import 'providers.dart' show isWebProvider;
+import 'providers.dart' show isWebProvider, studentsOnWebsiteProvider;
 import 'web_links.dart';
 
 abstract final class Routes {
@@ -113,6 +114,9 @@ abstract final class Routes {
 
   /// The student side: every address starts with [studentSide].
   static const studentSide = '/my/';
+
+  /// Instead of the student side, in the live browser build.
+  static const onTheWebsite = '/my/website';
   static const studentHome = '/my/home';
   static const studentLessons = '/my/lessons';
 
@@ -470,6 +474,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     refresh: changes,
     openInBrowser: ref.read(openInBrowserProvider),
     web: ref.read(isWebProvider),
+    studentsOnWebsite: ref.read(studentsOnWebsiteProvider),
     installCoach: coachFromInstall(
       android: ref.read(isAndroidProvider),
       referrer: ref.read(installReferrerProvider),
@@ -559,8 +564,12 @@ GoRouter buildRouter({
   String initialLocation = Routes.home,
   void Function(Uri link)? openInBrowser,
   bool web = false,
+  bool studentsOnWebsite = false,
   Future<String?>? installCoach,
 }) {
+  String? sideFor(SessionState s, String path) =>
+      _redirect(s, path, studentsOnWebsite: studentsOnWebsite);
+
   // A screen to open once the person is signed in, instead of Home: a
   // hicoach.app link's, the coach's page after an install from it, or a
   // calendar screen Google sends the person back to while the app is still
@@ -614,7 +623,7 @@ GoRouter buildRouter({
       }
       final waiting = afterSignIn;
       if (s is SignedIn && waiting != null) {
-        final to = _redirect(s, Uri.parse(waiting).path);
+        final to = sideFor(s, Uri.parse(waiting).path);
         if (to != Routes.yourNumber && to != Routes.welcome) {
           afterSignIn = null;
           // A screen of the other side opens the login's own Home.
@@ -625,7 +634,7 @@ GoRouter buildRouter({
         // opens its own Home.
         if (uri.path == Routes.holding) afterSignIn = null;
       }
-      return _redirect(s, link ? Routes.home : uri.path);
+      return sideFor(s, link ? Routes.home : uri.path);
     },
     routes: [
       GoRoute(path: Routes.starting, builder: (_, _) => const RestoreScreen()),
@@ -673,6 +682,11 @@ GoRouter buildRouter({
         redirect: (_, state) => state.extra == true ? null : Routes.home,
         builder: (_, _) => const HoldingScreen(),
       ),
+      if (studentsOnWebsite)
+        GoRoute(
+          path: Routes.onTheWebsite,
+          builder: (_, _) => const OnTheWebsiteScreen(),
+        ),
       GoRoute(
         path: Routes.studentHome,
         builder: (_, _) => const AskForNotifications(
@@ -1178,7 +1192,11 @@ int _tabParam(GoRouterState state) {
   return tab != null && tab >= 0 && tab <= 4 ? tab : 0;
 }
 
-String? _redirect(SessionState session, String path) {
+String? _redirect(
+  SessionState session,
+  String path, {
+  required bool studentsOnWebsite,
+}) {
   String? to(String target) => path == target ? null : target;
   return switch (session) {
     Restoring() || RestoreFailed() => to(Routes.starting),
@@ -1200,8 +1218,14 @@ String? _redirect(SessionState session, String path) {
     SignedIn(side: Side.coach) when path == Routes.holding => Routes.setup,
     SignedIn() when path == Routes.holding => null,
     SignedIn(side: null) => to(Routes.welcome),
+    // Someone who coaches too keeps both sides here.
+    SignedIn(side: Side.student, :final user)
+        when studentsOnWebsite && !user.sides.contains(Side.coach) =>
+      to(Routes.onTheWebsite),
     SignedIn(side: Side.student) =>
-      path.startsWith(Routes.studentSide) ? null : Routes.studentHome,
+      path.startsWith(Routes.studentSide) && path != Routes.onTheWebsite
+          ? null
+          : Routes.studentHome,
     SignedIn(side: Side.coach) =>
       _beforeHome.contains(path) || path.startsWith(Routes.studentSide)
           ? Routes.home

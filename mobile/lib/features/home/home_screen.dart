@@ -1323,16 +1323,17 @@ class _MoneyBand extends StatelessWidget {
       ? '${SgFormat.money(summary.pendingCents)} pending'
       : null;
 
-  /// "Withdraw by 11:59 pm tonight to be paid Sun 13 Dec", or with the day
-  /// ("... 11:59 pm Sat 19 Dec to be paid Sun 20 Dec") when it is not today.
+  /// The Wallet's words, "Withdraw by Sat 19 Dec, 11:59 pm to be paid on Sun
+  /// 20 Dec.", with "11:59 pm tonight" when it is today.
   String get _withdrawLine {
     final by = SgFormat.toSingapore(summary.withdrawBy);
     final today = SgFormat.toSingapore(now);
     final tonight =
         by.year == today.year && by.month == today.month && by.day == today.day;
-    final when = tonight ? 'tonight' : SgFormat.day(by);
-    return 'Withdraw by ${SgFormat.time(by)} $when to be paid '
-        '${SgFormat.day(summary.paidOn)}';
+    final when = tonight
+        ? '${SgFormat.time(by)} tonight'
+        : '${SgFormat.day(by)}, ${SgFormat.time(by)}';
+    return 'Withdraw by $when to be paid on ${SgFormat.day(summary.paidOn)}.';
   }
 
   @override

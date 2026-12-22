@@ -23,6 +23,20 @@ final serverHostProvider = Provider<String>(
 /// Decided 7 Dec 2026). Tests set it.
 final isWebProvider = Provider<bool>((_) => kIsWeb);
 
+/// `--dart-define=STUDENTS_ON_WEBSITE=true`, for the live coach.hicoach.app
+/// only (docs/deploy/cutover.md). Off, the browser build shows the student
+/// side, as the test site does. Tests set it.
+final studentsOnWebsiteBuildProvider = Provider<bool>(
+  (_) => const bool.fromEnvironment('STUDENTS_ON_WEBSITE'),
+);
+
+/// Whether someone who is only a student or parent is sent to hicoach.app.
+/// Never in the phone apps, whatever they were built with.
+final studentsOnWebsiteProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(isWebProvider) && ref.watch(studentsOnWebsiteBuildProvider),
+);
+
 final tokenStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore(),
 );

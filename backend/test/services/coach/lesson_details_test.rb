@@ -247,6 +247,17 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
                  details(:priya_next_sunday).dig(:reschedule, :lines).last
   end
 
+  test "a card that isn't held yet has no hold to move" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(starts_at: t("2026-12-20 08:00"), ends_at: t("2026-12-20 09:00"))
+    RescheduleRequest.create!(lesson: lesson, requested_by: users(:daniel), new_starts_at: t("2026-12-20 09:00"),
+                              new_ends_at: t("2026-12-20 10:00"), scope: "this_lesson")
+    assert_equal "If Priya declines or doesn't answer in time, the lesson goes ahead as booked.", details(:priya_next_sunday).dig(:reschedule, :lines).last
+    lesson.update!(reserved_credit_minutes: 30)
+    assert_equal "If Priya declines or doesn't answer in time, the lesson goes ahead as booked. If Priya accepts, the reserved credit moves with it.",
+                 details(:priya_next_sunday).dig(:reschedule, :lines).last
+  end
+
   test "once answered, the request's lines no longer say what stands" do
     request = RescheduleRequest.create!(lesson: lessons(:chloe_today), requested_by: users(:daniel), new_starts_at: t("2026-12-13 09:00"),
                                         new_ends_at: t("2026-12-13 10:00"), scope: "this_lesson")

@@ -89,6 +89,23 @@ void sayRefusal(BuildContext context, Object error) =>
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(refusalMessage(error))));
 
+/// For a refusal that may arrive once its sheet was closed by hand: says it
+/// over the page on the screen, through the [messenger] taken before the call,
+/// and answers true. False while the sheet is open, which says it itself.
+bool saidOnceClosed(
+  State sheet,
+  ScaffoldMessengerState messenger,
+  Object error,
+) {
+  if (sheet.mounted && (ModalRoute.of(sheet.context)?.isActive ?? false)) {
+    return false;
+  }
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(refusalMessage(error))));
+  return true;
+}
+
 /// Whether the server gave no answer to [error]'s request, or one that can't be
 /// read: what was asked may have been done all the same, so the page is read
 /// again.

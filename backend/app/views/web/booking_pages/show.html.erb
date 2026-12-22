@@ -42,8 +42,8 @@
       <h2 class="web-section-label" id="book-classes"><%= Student::BookingPage::CLASSES_HEADING %></h2>
       <%= render "classes", classes: @page.classes.first(Student::BookingPage::CLASSES_SHOWN) %>
       <% if @page.more_classes_label %>
-        <details class="web-more">
-          <summary><%= @page.more_classes_label %></summary>
+        <details class="web-more-days">
+          <summary><span class="web-more-shut"><%= @page.more_classes_label %></span><span class="web-more-open"><%= Student::BookingPage::FEWER_CLASSES_LABEL %></span><%= icon(:expand) %></summary>
           <%= render "classes", classes: @page.classes.drop(Student::BookingPage::CLASSES_SHOWN) %>
         </details>
       <% end %>
@@ -180,7 +180,7 @@
               <span class="web-hint" data-place-for="lesson"><%= @page.place_hint %></span>
               <span class="web-hint" data-place-for="class" hidden><%= @page.place_class_hint %></span>
               <% if @page.place_search? && @page.place_charge_hint %>
-                <span class="web-hint"><%= @page.place_charge_hint %></span>
+                <span class="web-money"><%= @page.place_charge_hint %></span>
               <% end %>
               <label class="web-field">
                 <span class="web-label"><%= @page.detail_label %></span>
