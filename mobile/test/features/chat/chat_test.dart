@@ -223,7 +223,7 @@ void main() {
     await t.tap(find.text('New message').last);
     await t.pumpAndSettle();
     expect(
-      find.textContaining('once they have a lesson or a lesson link'),
+      find.textContaining('lesson, a lesson link or a package with you'),
       findsOneWidget,
     );
   });
