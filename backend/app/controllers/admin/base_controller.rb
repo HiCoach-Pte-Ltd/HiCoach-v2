@@ -45,6 +45,7 @@ module Admin
     def current_sign_in?(user) = session[:staff_access_stamp] == ::Identity::Access.stamp(user)
 
     def sign_in_staff(user)
+      SecurityEvent.signed_in(user, way: "google", place: "admin")
       reset_session
       session[:staff_user_id] = user.id
       session[:staff_access_stamp] = ::Identity::Access.stamp(user)

@@ -14,6 +14,7 @@
 
 <% case @view %>
 <% when "not_answering" %>
+  <h2 class="admin-subtitle">Messages</h2>
   <p class="admin-hint">A student's message with no reply from the coach for 24 hours or more. Students don't see this list.
     A HiCoach message doesn't take a chat off it; the coach's reply does.</p>
   <% if @chats.empty? %>
@@ -32,6 +33,32 @@
       </tbody>
     </table>
   <% end %>
+
+  <section aria-labelledby="requests-waiting">
+    <h2 class="admin-subtitle" id="requests-waiting">Lesson requests</h2>
+    <p class="admin-hint">A lesson a student asked for that the coach hasn't accepted or declined for 24 hours or more.
+      A weekly lesson counts once.</p>
+    <% if @requests.empty? %>
+      <p class="admin-empty">No coach has left a lesson request for 24 hours.</p>
+    <% else %>
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lesson requests">
+      <table class="admin-table">
+        <thead><tr><th>Coach</th><th>Student</th><th>Lesson</th><th>Asked</th><th>Waiting</th></tr></thead>
+        <tbody>
+          <% @requests.each do |lesson| %>
+            <tr>
+              <td><%= lesson.coach_profile.user.name %></td>
+              <td><%= lesson.payer.name %></td>
+              <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %><% if lesson.recurring_series_id %> <span class="admin-muted">weekly</span><% end %></td>
+              <td><%= sg_time(lesson.created_at) %></td>
+              <td><%= distance_of_time_in_words(lesson.created_at, @now) %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+      </div>
+    <% end %>
+  </section>
 <% when "reported", "dealt_with" %>
   <p class="admin-hint"><%= @view == "reported" ? %(Someone in the chat pressed "Report", and nobody has marked it dealt with yet. Newest first.) : "Reports staff have marked as dealt with, most recent first." %></p>
   <% if @reports.empty? %>

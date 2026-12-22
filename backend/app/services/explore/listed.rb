@@ -13,6 +13,11 @@ module Explore
                   .select { listed?(_1, now) }
     end
 
+    # The same rule for one coach: whether search engines may list their booking page too.
+    def self.shown?(coach, now)
+      coach.in_find_a_coach && !Identity::Access.refused?(coach.user) && listed?(coach, now)
+    end
+
     def self.listed?(coach, now)
       Requests::Book.open?(coach) && !coach.hidden_from_search?(now)
     end
