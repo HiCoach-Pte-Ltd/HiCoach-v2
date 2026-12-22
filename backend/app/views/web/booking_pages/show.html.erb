@@ -1,4 +1,5 @@
 <% content_for :title, "#{@page.coach_name} · HiCoach" %>
+<%= render "web/booking_pages/preview", title: @page.coach_name %>
 <% state = @page.state %>
 <%# What was picked before a refused request (BookingPagesController#keep_picks), so it is there again. %>
 <% kept = flash[:book_kept].to_h %>

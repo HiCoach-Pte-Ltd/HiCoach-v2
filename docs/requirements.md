@@ -1078,6 +1078,7 @@ Link addresses (Decided, 5 Dec 2026: secure but easy to read, following common p
 - A lesson or package link is private, so its address carries a random code and nothing personal: `hicoach.app/l/` for a lesson and `hicoach.app/p/` for a package, then 10 characters shown as two groups of five, for example `hicoach.app/l/K7QM4-XP2RD`.
   - The code comes from a cryptographically secure random generator and uses Crockford's base-32 letters and digits, which leave out I, L, O and U so nothing can be misread. That is about a million billion possible codes, so a link can't be guessed.
   - No names, dates or places appear in the address, so a forwarded or screenshotted link gives nothing away.
+  - The preview WhatsApp shows for a hicoach.app link (Recommended: Claude's choice, 23 Dec 2026). A coach's page shows the coach's name, sports and photo, and a class anyone can find shows its name and the coach's, as both are public. A lesson link, a package link, a parent's invite and a class only for people with the link name nobody: "A lesson link from your coach", "Open it to see the lesson, then accept or decline.", with HiCoach's logo.
   - The server answers only over HTTPS, slows down anyone who tries many wrong codes, keeps link pages out of search engines and doesn't pass the address on to other sites.
   - Once a student claims a link, only their account can confirm or pay through it (see New students). If the coach cancels the lesson or package, the link shows that it was cancelled.
 
