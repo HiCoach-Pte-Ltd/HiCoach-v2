@@ -4,7 +4,7 @@
 #
 # A report says what kind of error it was and where in the code, and nothing about anybody: an error's sentence can
 # hold a name, an email or what an outside service answered, and what it was about can be an account's id. Both are
-# in the "Error report:" line of the log, found by the report's time.
+# in the server's log, found by the report's time.
 # shortcut: every report is sent, so an error that repeats each minute can use up the Sentry plan; set sample_rate then.
 class CrashReports
   SAYS = %i[os runtime].freeze

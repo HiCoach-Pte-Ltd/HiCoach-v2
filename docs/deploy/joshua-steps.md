@@ -259,7 +259,8 @@ name.
 
 What a report holds: the kind of error, the lines of code it went through, the page or job it happened in, the
 app's version and the phone's system version. It holds no name, email, phone number, message, account number
-or web address, and not the words of the error. For the words, find the same minute in the server's log (L).
+or address of a page somebody opened, and not the words of the error. For the words of a server error, find the
+same minute in its log (L; if the search finds nothing, leave the search box empty).
 
 Before you start:
 
