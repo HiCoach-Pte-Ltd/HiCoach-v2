@@ -71,9 +71,11 @@ TestApp _app({
       200,
       home ?? readExample('coach_home'),
     ),
-    ('GET', '/api/v1/coach/requests') => jsonReply(200, {
-      'requests': <Object?>[],
-    }),
+    // The requests Home counts.
+    ('GET', '/api/v1/coach/requests') => jsonReply(
+      200,
+      readExample('coach_requests'),
+    ),
     ('GET', '/api/v1/coach/lessons/$_coachLesson') => jsonReply(
       200,
       readExample('coach_lesson'),

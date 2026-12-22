@@ -236,7 +236,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "What do you want to move?"
       assert_select "a.web-choice-row[href=?] .web-row-name", "#{page}/move?scope=this_lesson", "This lesson only"
       assert_select "a.web-choice-row[href=?] .web-row-name", "#{page}/move?scope=until", "Until a date"
-      assert_select "a.web-choice-row[href=?] .web-row-name", "#{page}/move?scope=all_later", "This and all later lessons"
+      assert_select "a.web-choice-row[href=?] .web-row-name", "#{page}/move?scope=all_later", "This and all future lessons"
       assert_includes response.body, "The weekly lesson stays on Saturdays at 11:00 am."
       assert_not_includes response.body, "Ask Daniel"
 
@@ -262,7 +262,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "moving this and all later lessons: one time to pick, naming the weeks it leaves out" do
+  test "moving this and all future lessons: one time to pick, naming the weeks it leaves out" do
     at_sample_time do
       # Someone else has Sun 3 Jan 9:00 am, so that week has no lesson at the new time.
       create_confirmed(learner: :alex, starts_at: t("2027-01-03 09:00"), ends_at: t("2027-01-03 10:00"))

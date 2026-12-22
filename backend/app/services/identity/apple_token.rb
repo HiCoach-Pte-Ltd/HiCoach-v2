@@ -8,7 +8,7 @@ module Identity
     KEYS_CACHE_KEY = "identity/apple_jwks".freeze
     REFRESH_THROTTLE_KEY = "identity/apple_jwks_refresh".freeze
 
-    # Returns {uid:, email:}. email can be nil on later sign-ins (Apple only sends it the first time).
+    # Returns {uid:, email:, client_id:}. client_id is the one of APPLE_CLIENT_IDS the token was made for. email can be nil on later sign-ins (Apple only sends it the first time).
     # Raises InvalidToken unless the token is RS256-signed by Apple, unexpired, issued by Apple
     # and for one of APPLE_CLIENT_IDS.
     def self.verify(identity_token)
@@ -18,7 +18,7 @@ module Identity
       claims = decode(identity_token.to_s, audiences)
       raise InvalidToken, "email not verified" if claims["email"].present? && claims["email_verified"].to_s != "true"
 
-      { uid: claims.fetch("sub"), email: claims["email"].presence }
+      { uid: claims.fetch("sub"), email: claims["email"].presence, client_id: Array(claims["aud"]).first }
     rescue JWT::DecodeError, KeyError => e
       raise InvalidToken, e.message
     end

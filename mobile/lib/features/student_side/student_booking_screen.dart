@@ -84,8 +84,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   late String? _wanted = widget.wanted;
   _Step _step = _Step.times;
 
-  /// The day shown, an index into the screen's days.
-  int? _day;
+  /// The day picked, as it was then; null shows the first. Another length can
+  /// have no start on it, or none on the days before it.
+  BookingDay? _day;
 
   /// The starts picked, in time order.
   List<BookingStart> _picked = const [];
@@ -123,6 +124,14 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   /// The request is on its way: everything is off until it lands.
   bool _sending = false;
   ({String message, BookingAt at})? _refusal;
+
+  /// The card page that fixes [_refusal] said above the button: the card was
+  /// declined.
+  String? _fixUrl;
+
+  /// A card was added on the way: that step is done, though the screen was
+  /// read before it.
+  bool _cardAdded = false;
 
   late final AppLifecycleListener _resumed;
 
@@ -178,7 +187,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     _refusal = null;
   });
 
-  void _tapStart(BookingStart start) => setState(() {
+  void _tapStart(BookingScreen screen, BookingStart start) => setState(() {
+    _day ??= screen.days.firstOrNull;
     _said = null;
     _refusal = null;
     final picked = _picked.any((p) => p.startsAt == start.startsAt);
@@ -222,17 +232,19 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   /// The custom time asked for, once "Next" took it to the details.
   CustomTime? get _customTime => _byCustom ? _custom?.time : null;
 
-  /// The day shown on the times: the one tapped, or the first. The API lists
-  /// only days with a free start.
-  int? _shown(List<BookingDay> days) => switch (_day) {
-    final i? when i < days.length => i,
-    _ => days.isEmpty ? null : 0,
-  };
+  /// The day shown on the times, an index into [days]: the one picked, or the
+  /// first. The API lists only days with a free start, so the one picked may
+  /// not be there: then none is shown, never another in its place.
+  int? _shown(List<BookingDay> days) {
+    final date = (_day ?? days.firstOrNull)?.date;
+    final i = days.indexWhere((d) => d.date == date);
+    return i < 0 ? null : i;
+  }
 
   /// Opens on the day shown and the length picked, as hicoach.app's page
   /// does; the API sets the start.
   void _openCustom(BookingScreen screen) {
-    final day = _shown(screen.days);
+    final day = _day ?? screen.days.firstOrNull;
     setState(() {
       _step = _Step.custom;
       _custom = null;
@@ -240,10 +252,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       _said = null;
       _refusal = null;
     });
-    _readCustom({
-      'day': ?(day == null ? null : screen.days[day].date),
-      'minutes': '${_length(screen)}',
-    });
+    _readCustom({'day': ?day?.date, 'minutes': '${_length(screen)}'});
   }
 
   void _pickCustom(CustomPick pick, String value) {
@@ -508,6 +517,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
               ? BookingAt.promo
               : BookingAt.send,
         );
+        // A card to add, or money owed, opens "Your card" by itself, below.
+        _fixUrl = e is ApiError && !_cardRefusals.contains(code)
+            ? e.details['web_url'] as String?
+            : null;
         if (code == 'slot_not_offered') {
           // A start went meanwhile: the times are read again, with others
           // near it.
@@ -530,8 +543,21 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
             ? null
             : AskingCard.fromJson(jsonMap(e.details, 'asking')),
       );
-      if (saved == true && mounted) await _send(screen);
+      if (saved != true || !mounted) return;
+      _cardAdded = true;
+      await _send(screen);
     }
+  }
+
+  /// "Your card", to change the one that was declined. With another saved, the
+  /// booking is as it was, to send again.
+  Future<void> _changeCard(String url) async {
+    final saved = await openFix(
+      GoRouter.of(context),
+      ref.read(sharingProvider),
+      url,
+    );
+    if (saved && mounted) setState(() => _refusal = null);
   }
 
   void _sent(BookingScreen screen, BookingSent sent) {
@@ -636,9 +662,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                           if (screen != null && screen.open)
                             BookingSteps(
                               steps: screen.steps,
-                              at: _step == _Step.details || _picked.isNotEmpty
-                                  ? 1
-                                  : 0,
+                              at: _step != _Step.details && _picked.isEmpty
+                                  ? 0
+                                  : _cardAdded
+                                  ? screen.steps.length - 1
+                                  : 1,
                             ),
                           ...screen == null
                               ? [
@@ -688,7 +716,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                     failed: _detailsFailed,
                                     onRetry: () => _readDetails(screen),
                                   ),
-                                  if (screen.cardLine case final line?)
+                                  if (screen.cardLine case final line?
+                                      when !_cardAdded)
                                     Text(
                                       line,
                                       style: HiCoachText.label.copyWith(
@@ -712,9 +741,14 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
               switch (_step) {
                 _Step.details => _AskFooter(
                   button: screen.button,
+                  sendingLabel: _sending ? screen.sendingLabel : null,
                   refusal: switch (_refusal) {
                     (:final message, at: BookingAt.send || BookingAt.promo) =>
                       message,
+                    _ => null,
+                  },
+                  onChangeCard: switch (_fixUrl) {
+                    final url? when _refusal != null => () => _changeCard(url),
                     _ => null,
                   },
                   onAsk:
@@ -893,7 +927,17 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
             ],
           ),
         ),
-      if (shown != null) ..._starts(screen, days[shown]),
+      if (shown != null)
+        ..._starts(screen, days[shown])
+      else if (_day case final day? when days.isNotEmpty)
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            'No free ${screen.lengths.firstWhere((l) => l.current).label} '
+            'times on ${day.label}. Pick another day.',
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+        ),
       if (screen.busyLine case final line? when anyBusy)
         Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
       // Under the starts, only while the coach takes custom times.
@@ -932,7 +976,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
             ? shown - from
             : null,
         onSelected: (i) => setState(() {
-          _day = from + i;
+          _day = days[from + i];
           _said = null;
         }),
       ),
@@ -998,7 +1042,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                         _ when s.busy => '${s.span}, ${screen.busyLabel}',
                         _ => s.span,
                       },
-                      onTap: _sending ? null : () => _tapStart(s),
+                      onTap: _sending ? null : () => _tapStart(screen, s),
                       onTapBlocked: s.takenLine == null
                           ? null
                           : () => setState(() => _said = s.takenLine),
@@ -1127,6 +1171,13 @@ class _Band extends StatelessWidget {
                         CoachBadgeButton(badge: badge),
                       if (screen.coachTags.isNotEmpty)
                         CoachTagChips(tags: screen.coachTags),
+                      if (screen.replyLine case final line?)
+                        Text(
+                          line,
+                          style: HiCoachText.label.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -1274,16 +1325,24 @@ class _NextFooter extends StatelessWidget {
   }
 }
 
-/// A refusal that belongs to the request as a whole, then the API's button.
+/// A refusal that belongs to the request as a whole, with "Change your card"
+/// for a declined one, then the API's button.
 class _AskFooter extends StatelessWidget {
   const _AskFooter({
     required this.button,
+    required this.sendingLabel,
     required this.refusal,
+    required this.onChangeCard,
     required this.onAsk,
   });
 
   final String button;
+
+  /// The button's words with a spinner while the request is on its way; null
+  /// when it isn't.
+  final String? sendingLabel;
   final String? refusal;
+  final VoidCallback? onChangeCard;
   final VoidCallback? onAsk;
 
   @override
@@ -1293,7 +1352,18 @@ class _AskFooter extends StatelessWidget {
       spacing: HiCoachShape.space12,
       children: [
         if (refusal case final refusal?) StudentRefusal(refusal),
-        FilledButton(onPressed: onAsk, child: Text(button)),
+        if (onChangeCard case final change?)
+          OutlinedButton(
+            onPressed: change,
+            child: const Text('Change your card', textAlign: TextAlign.center),
+          ),
+        FilledButton(
+          onPressed: onAsk,
+          child: switch (sendingLabel) {
+            final label? => StudentSending(label: label),
+            null => Text(button),
+          },
+        ),
       ],
     ),
   );

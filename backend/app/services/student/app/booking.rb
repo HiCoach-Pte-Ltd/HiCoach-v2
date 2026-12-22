@@ -38,7 +38,7 @@ module Student
                    choices: page.court_choices.map { |value, label| { value: value, label: label } } },
           title: { label: page.title_label, hint: page.title_hint, max: page.title_max },
           note: { unset: page.note_unset, label: page.note_label, max: page.note_max },
-          promo: promo(page), money_line: page.money_line, card_line: page.card_line, button: page.button }
+          promo: promo(page), money_line: page.money_line, card_line: page.card_line, button: page.button, sending_label: page.asking_sending }
       end
 
       # The coach's packages on offer (PackageLinks::Offered), which the screen's "Buy a package" opens, as
@@ -140,7 +140,7 @@ module Student
           video_url: video_url, video_label: (page.video_label if video_url),
           verified: page.verified?, badge: page.badge&.to_h, tags: page.tag_labels,
           favourite: page.favourite?, heart_label: Favourites.heart_label(page.coach_name, page.favourite?), heart: page.heart?,
-          message_label: page.message_label }
+          message_label: page.message_label, reply_line: page.reply_time_line }
       end
 
       # The coach's rating and the newest reviews that show, as on the booking page (slice 11, piece 5; the

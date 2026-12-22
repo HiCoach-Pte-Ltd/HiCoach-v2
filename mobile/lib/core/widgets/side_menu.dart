@@ -117,18 +117,24 @@ class HcSideMenu extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     child: Text('Invite students'),
                   ),
-                  style: OutlinedButton.styleFrom(
-                    shape: const StadiumBorder(),
-                    // The app's secondary button is light, made for Paper
-                    // screens. On the dark menu it has to be dark as well,
-                    // or its light text sits on a light fill.
-                    backgroundColor: c.ink2,
-                    foregroundColor: c.paper,
-                    side: BorderSide(color: c.lineDark),
-                    textStyle: HiCoachText.label.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  style:
+                      OutlinedButton.styleFrom(
+                        shape: const StadiumBorder(),
+                        // The app's secondary button is light, made for Paper
+                        // screens. On the dark menu it has to be dark as well,
+                        // or its light text sits on a light fill.
+                        backgroundColor: c.ink2,
+                        foregroundColor: c.paper,
+                        textStyle: HiCoachText.label.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ).copyWith(
+                        side: hcButtonSide(
+                          c,
+                          onDark: true,
+                          rest: BorderSide(color: c.lineDark),
+                        ),
+                      ),
                 ),
                 if (onSettings != null) ...[
                   const SizedBox(height: HiCoachShape.space12),

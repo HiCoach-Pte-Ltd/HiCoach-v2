@@ -72,7 +72,6 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
     if (_sending) return;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final container = ProviderScope.containerOf(context);
     // The person told is the payer: for a child's lesson, the parent.
     final card = widget.details.card;
@@ -96,14 +95,13 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
         ..showSnackBar(
           SnackBar(content: Text('Weather reported. $told is told.')),
         );
-      navigator.pop(details);
+      if (mounted) closeLessonSheet(context, details);
     } on ApiError catch (e) {
       if (e.status == 401) return;
-      _failed(messenger, navigator, container, e.message);
+      _failed(messenger, container, e.message);
     } on FormatException {
       _failed(
         messenger,
-        navigator,
         container,
         'The server sent something the app does not understand.',
       );
@@ -114,7 +112,6 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
   /// reported or the lesson over. The sheet's question is stale, so it closes.
   void _failed(
     ScaffoldMessengerState messenger,
-    NavigatorState navigator,
     ProviderContainer container,
     String message,
   ) {
@@ -122,7 +119,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
     container.invalidate(lessonDetailsProvider(_id));
-    navigator.pop();
+    if (mounted) closeLessonSheet<LessonDetails>(context);
   }
 
   @override

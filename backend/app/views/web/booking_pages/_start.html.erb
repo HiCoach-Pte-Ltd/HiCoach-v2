@@ -1,5 +1,7 @@
 <%# One start (Student::BookingPage::Start), on its day or among the suggested ones; a suggested start is on its
-    day too, and _starts_script keeps the two ticked alike. Locals: start, pick, kept, as _day has them. %>
+    day too, and _starts_script keeps the two ticked alike. autocomplete: the browser's back button doesn't tick a
+    start again, as it goes by the order of the boxes and would tick another once one was taken. Locals: start, pick,
+    kept, as _day has them. %>
 <% if start.asked %>
   <button type="button" class="web-time web-time-taken" data-taken="<%= start.taken_line %>">
     <span class="web-time-words"><span><%= start.label %></span><span class="web-time-note"><%= Student::BookingPage::ASKED_WORDS %></span></span>
@@ -10,7 +12,7 @@
 <% elsif pick %>
   <label class="web-time<%= " web-time-busy" if start.busy %>">
     <input type="checkbox" name="times[]" value="<%= start.value %>" data-from="<%= start.from %>" data-to="<%= start.to %>"
-           data-span="<%= start.span %>"<%= " checked" if kept.include?(start.value) %>>
+           data-span="<%= start.span %>" autocomplete="off"<%= " checked" if kept.include?(start.value) %>>
     <%= icon(:check) %>
     <span class="web-time-words">
       <span><%= start.label %></span>

@@ -13,6 +13,7 @@ import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/why_picker.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
+import '../students/students_controller.dart';
 import 'cancellation_preview.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
@@ -128,7 +129,6 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
     if (_sending) return;
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final container = ProviderScope.containerOf(context);
     try {
       final json = await container
@@ -147,15 +147,15 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       container
         ..invalidate(scheduleProvider)
         ..invalidate(requestsProvider)
-        ..invalidate(homeControllerProvider);
-      navigator.pop(details);
+        ..invalidate(homeControllerProvider)
+        ..invalidate(studentsOverviewProvider);
+      if (mounted) closeLessonSheet(context, details);
     } on ApiError catch (e) {
       if (e.status == 401) return;
-      _failed(messenger, navigator, container, e.message);
+      _failed(messenger, container, e.message);
     } on FormatException {
       _failed(
         messenger,
-        navigator,
         container,
         'The server sent something the app does not understand.',
       );
@@ -166,7 +166,6 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
   /// cancelled or have started. The sheet's question is stale, so it closes.
   void _failed(
     ScaffoldMessengerState messenger,
-    NavigatorState navigator,
     ProviderContainer container,
     String message,
   ) {
@@ -174,7 +173,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
     container.invalidate(lessonDetailsProvider(_id));
-    navigator.pop();
+    if (mounted) closeLessonSheet<LessonDetails>(context);
   }
 
   @override
@@ -268,16 +267,21 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                 // The outcome is shown above the button before it is tapped.
                 OutlinedButton(
                   onPressed: ready && !_sending ? _cancel : null,
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: c.paper,
-                    foregroundColor: c.danger,
-                    disabledForegroundColor: c.grey,
-                    disabledBackgroundColor: c.paper2,
-                    side: BorderSide(
-                      color: ready && !_sending ? c.danger : c.line,
-                      width: 1.5,
-                    ),
-                  ),
+                  style:
+                      OutlinedButton.styleFrom(
+                        backgroundColor: c.paper,
+                        foregroundColor: c.danger,
+                        disabledForegroundColor: c.grey,
+                        disabledBackgroundColor: c.paper2,
+                      ).copyWith(
+                        side: hcButtonSide(
+                          c,
+                          rest: BorderSide(
+                            color: ready && !_sending ? c.danger : c.line,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
                   child: Text(
                     _withdraw
                         ? 'Cancel lesson link'

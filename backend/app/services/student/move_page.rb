@@ -1,7 +1,7 @@
 module Student
   # The page where a student asks to move a lesson, hicoach.app/home/lessons/<id>/move (spec,
   # "Rescheduling" and "Student side, 8 Dec 2026"). A lesson of a weekly series first asks what to
-  # move (this lesson only, until a date, or this and all later lessons); "until a date" then asks
+  # move (this lesson only, until a date, or this and all future lessons); "until a date" then asks
   # the date. Then the coach's free times, as long as the lesson and not sooner than the coach's
   # minimum notice, leaving the coach's travel time around other lessons:
   # - one lesson: suggestions first (Suggestions::OtherTimes: free times on the lesson's day, then its time on
@@ -18,6 +18,13 @@ module Student
     # A long list of days shows a few, and the rest behind a button that opens them in place: its first few
     # (SkippedWeekPage), or the ones around the lesson (this page). Every time stays in the form.
     FIRST_DAYS = 3
+
+    # What folds a long list of days, for the app; nil when they all show.
+    def self.fold(days)
+      return if days.size <= FIRST_DAYS
+
+      { first_days: FIRST_DAYS, more_label: more_days_label(days.size - FIRST_DAYS), fewer_label: FEWER_DAYS_LABEL }
+    end
 
     # "Show 1 more day", "Show 18 more days".
     def self.more_days_label(count) = "Show #{count} more #{'day'.pluralize(count)}"
@@ -54,7 +61,7 @@ module Student
     def scope_choices
       [ [ "this_lesson", "This lesson only", "The weekly lesson stays on #{weekly_time}." ],
         [ "until", "Until a date", "The lessons up to a date you pick move, then go back to #{weekly_time}." ],
-        [ "all_later", "This and all later lessons", "The weekly lesson moves for good." ] ]
+        [ "all_later", "This and all future lessons", "The weekly lesson moves for good." ] ]
     end
 
     # A change for a period next picks the date it ends on.

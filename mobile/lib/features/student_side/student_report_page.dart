@@ -202,6 +202,7 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
               keepLabel: screen.backLabel,
               button: screen.button,
               refusal: refusal,
+              sending: sending,
               onKeep: sending ? null : onBack,
               onSend: onSend(screen),
             ),

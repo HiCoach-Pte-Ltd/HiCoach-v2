@@ -211,7 +211,7 @@ module GroupClasses
     def self.shown_lines(group_class, joined, places, now)
       return [ ended_line(group_class, joined, places) ] if group_class.ends_at <= now
 
-      filling = lines(group_class, joined, now) if group_class.starts_at > now
+      filling = [ *lines(group_class, joined, now), Price.least_line(group_class) ] if group_class.starts_at > now
       [ *started_lines(group_class), *filling, starter_note(group_class) ].compact
     end
 

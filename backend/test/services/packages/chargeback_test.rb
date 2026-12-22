@@ -559,5 +559,17 @@ module Packages
     ensure
       ENV.delete("AIRWALLEX_WEBHOOK_SECRET")
     end
+
+    test "the cancel page promises no credit the dispute takes as it comes free" do
+      purchase = buy
+      booked = book("2026-12-20 10:00")
+      cost = -> { Student::CancelPage.new(booked.reload, scope: "this_lesson", now: Time.current, user: sarah).intro_lines.first }
+      travel_to now
+      assert_match(/\ANothing is charged\. Your 1 h of credit comes back, and still expires on /, cost.call)
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE")
+      assert_equal "Nothing is charged.", cost.call
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: now).call
+      assert_equal 0, balance
+    end
   end
 end
