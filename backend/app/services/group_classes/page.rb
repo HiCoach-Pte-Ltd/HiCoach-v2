@@ -89,7 +89,7 @@ module GroupClasses
     def intro
       {
         joined: [ (mine? ? "You started this class." : "#{coach_first_name} has been told."), joined_line, guest_line, away_line ].compact.join(" "),
-        waiting: "You're told when a place opens.",
+        waiting: waiting_line,
         full: full_intro,
         started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
@@ -462,6 +462,17 @@ module GroupClasses
       else "#{names.to_sentence} #{names.one? ? 'is' : 'are'}"
       end
       "#{who} on the waiting list"
+    end
+
+    # What a place that opens means for them: "Join automatically" books it and charges it, so the page says so.
+    # Once automatic joining has stopped, everyone is only told.
+    def waiting_line
+      booked = WaitingList.gives?(@group_class, @now) ? my_waits.select(&:automatic?) : []
+      return "You're told when a place opens." if booked.empty?
+
+      mine = booked.one? && own?(booked.first)
+      who = mine ? "You're" : "#{booked.map { _1.learner.name }.to_sentence} #{booked.one? ? 'is' : 'are'}"
+      "#{who} in the class as soon as a place opens and it's #{mine ? 'your' : 'their'} turn#{", and it's charged like any class" if Payments.on?}."
     end
 
     # "You're next in line.", or "2 people are ahead of Chloe Moh.": among those who join automatically.
