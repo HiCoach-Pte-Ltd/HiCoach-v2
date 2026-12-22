@@ -511,6 +511,9 @@ Rails.application.routes.draw do
     post "auth/confirm", to: "sign_in_codes#finish"
     delete "auth/confirm", to: "sign_in_codes#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
+    # The number changed later, from Account's WhatsApp row.
+    get "account/whatsapp", to: "accounts#edit_whatsapp"
+    post "account/whatsapp", to: "accounts#update_whatsapp"
     post "account/name", to: "accounts#name"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
