@@ -1,31 +1,46 @@
-<%# A form's button that says what it is doing once pressed: <button type="submit" data-busy="Accepting…">. It changes
-    at once and can't be pressed again, nor can the page's other such buttons, until the next page opens. Without
-    JavaScript the form works as before. Coming back to a page the browser kept puts the buttons back. %>
+<%# On every page (layouts/web): a form is sent once. From the press until the next page opens its button says so (its
+    data-busy, or "One moment") and another press sends nothing. The buttons aren't switched off, because a
+    switched-off button's own value is left out of what is sent ("Yes, cancel the place"). A form that only opens a
+    page (GET) is left alone. The page's own address goes along, so a form sent from a page that is out of date can
+    come back to it (Web::BaseController#out_of_date). Without JavaScript the forms work as before. %>
+<p class="web-sr" role="status" id="web-sending"></p>
 <script>
   (function () {
-    var pressed = null, label = "";
+    var sent = null, button = null, words = null;
+    var said = document.getElementById("web-sending");
 
-    function lock(on) {
-      document.querySelectorAll("button[type=submit][data-busy]").forEach(function (button) { button.disabled = on; });
-    }
-
+    // On the document, so it runs after a form's own check, which can stop it.
     document.addEventListener("submit", function (event) {
-      var button = event.target.querySelector("button[type=submit][data-busy]");
-      if (!button || event.defaultPrevented) return;
-      if (pressed) { event.preventDefault(); return; }
-      pressed = button;
-      label = button.textContent;
-      button.textContent = button.getAttribute("data-busy");
+      var form = event.target;
+      if (event.defaultPrevented || form.method === "get") return;
+      if (sent) { event.preventDefault(); return; }
+      sent = form;
+
+      var from = document.createElement("input");
+      from.type = "hidden";
+      from.name = "sent_from";
+      from.value = window.location.pathname + window.location.search;
+      form.appendChild(from);
+
+      button = event.submitter;
+      // A button whose page has put its own words on it keeps them.
+      if (!button || button.disabled || button.getAttribute("aria-busy")) return;
       button.setAttribute("aria-busy", "true");
-      lock(true);
+      said.textContent = button.getAttribute("data-busy") || "One moment";
+      // A heart or a link in a sentence keeps its look and is only dimmed.
+      if (!button.classList.contains("web-button")) return;
+      words = button.innerHTML;
+      button.textContent = said.textContent;
     });
 
-    window.addEventListener("pageshow", function (event) {
-      if (!event.persisted || !pressed) return;
-      pressed.textContent = label;
-      pressed.removeAttribute("aria-busy");
-      pressed = null;
-      lock(false);
+    // Back to this page as the browser kept it: as it was before the press.
+    window.addEventListener("pageshow", function () {
+      if (!sent) return;
+      sent.elements.sent_from.remove();
+      if (button) button.removeAttribute("aria-busy");
+      if (words !== null) button.innerHTML = words;
+      said.textContent = "";
+      sent = button = words = null;
     });
   })();
 </script>

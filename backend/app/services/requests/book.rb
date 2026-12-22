@@ -120,10 +120,10 @@ module Requests
     # picked for the place, with place_charge_cents, the distance charge the page showed for it;
     # location_detail: the optional "Court or meeting point" line. class_size: the most students, to start
     # a group class; blank for a lesson. custom: a custom time as the page sends it ({day:, starts:,
-    # minutes:}, CustomTime.read), in place of times and length; nil for none. again: the phone app,
-    # which can send the same request twice on a bad connection: when every lesson or weekly request
-    # it asks for already waits for the coach exactly as asked, call answers with those and makes,
-    # holds and tells nothing new (hicoach.app refuses it, book_asked_already).
+    # minutes:}, CustomTime.read), in place of times and length; nil for none. again: the same request can
+    # arrive twice (a second press, a bad connection): when every lesson or weekly request it asks for
+    # already waits for the coach exactly as asked, call answers with those and makes, holds and tells
+    # nothing new.
     def initialize(user, coach_profile, times:, now:, length: nil, sport_id: nil, repeat: false, learner_id: nil,
                    child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, title: nil, note: nil,
                    place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil,
@@ -359,11 +359,13 @@ module Requests
     # The lesson a code comes off: the earliest a card pays anything for.
     def takes_code(lessons) = lessons.find { Lessons::Payment.new(_1, now: @now).lesson_part_cents.positive? }
 
-    # The login's requests still waiting that are this same request (the learner, sport, times,
-    # place, court, title, note and class), one for each lesson or weekly time asked for; nil unless all are.
+    # The login's requests still waiting that are this same request (the learner, sport, times, place and its
+    # detail line, court, title, note, class and promo code), one for each lesson or weekly time asked for; nil
+    # unless all are.
     def asked_before(coach_sport, learner, runs)
       same = { coach_profile: @coach, payer: @user, learner: learner, sport: coach_sport.sport, status: "waiting_for_coach",
-               location_name: @location_name, court_booker: @court_booker, title: @title, student_note_for_coach: @note, class_rates: @class_rates }
+               place: @pick&.place, location_name: @location_name, location_detail: (@location_detail if @location_name),
+               court_booker: @court_booker, title: @title, student_note_for_coach: @note, class_rates: @class_rates }
       found = runs.map do |starts_at, ends_at|
         if @repeat
           RecurringSeries.find_by(**same, weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
@@ -372,7 +374,8 @@ module Requests
           Lesson.find_by(**same, created_via: "student_booking", starts_at: starts_at, ends_at: ends_at)
         end
       end
-      found if found.all?
+      # A code typed since, or taken out, changes what is paid: that isn't what was asked for.
+      found if found.all? && found.filter_map { _1.promo_code&.code } == [ (PromoCodes.word(@promo) if @promo) ].compact
     end
 
     # The same request sent again: what the first made, with the lesson whose hold the bank still

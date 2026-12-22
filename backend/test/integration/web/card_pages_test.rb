@@ -73,6 +73,33 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     assert_equal 1, lisa.payment_cards.active.count
   end
 
+  test "the finished form's check can be sent again after its answer was lost: the same card, saved once" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        intent = response.parsed_body["intent_id"]
+        fake.complete_setup(intent)
+        2.times do
+          post "/account/card", params: { intent_id: intent }, as: :json
+          assert_response :ok
+        end
+      end
+    end
+    assert_equal 1, lisa.payment_cards.count
+  end
+
+  test "without JavaScript the page says what adding a card needs, and shows no button that does nothing" do
+    with_payments do
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card"
+      end
+    end
+    assert_select "noscript", text: "To add a card, turn on JavaScript in your browser."
+    assert_select "#card-start[hidden]", 1
+  end
+
   # Chloe's lesson on Thu 10 Dec, paid by Lisa, whose card was declined after it: S$80 owed.
   def owed_lesson
     lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed",
