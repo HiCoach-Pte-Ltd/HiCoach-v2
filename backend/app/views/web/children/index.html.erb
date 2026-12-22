@@ -28,7 +28,7 @@
           <% mine = flash[:child_error_id] == child.id %>
           <% error = (flash[:child_error] if mine) %>
           <% field = (flash[:child_error_field] if mine) %>
-          <li>
+          <li id="row-<%= child.id %>">
             <details class="web-pick web-kid" <%= "open" if mine || flash[:child_open] == child.id %>>
               <summary>
                 <span class="web-kid-words">

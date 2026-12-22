@@ -39,7 +39,7 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
       sign_in_as_lisa
       assert_no_difference("Learner.count") { post PAGE, params: { name: [ "a" ], birth_year: "2019" } }
     end
-    assert_redirected_to PAGE
+    assert_redirected_to "#{PAGE}#add-child"
   end
 
   test "Lisa sees Chloe with her age this year, and Chloe can't be removed" do
@@ -84,7 +84,10 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_as_lisa
       assert_no_difference("Learner.count") { post PAGE, params: { name: "Ethan", birth_year: "" } }
+      # Back to the form, which is under the list.
+      assert_redirected_to "#{PAGE}#add-child"
       follow_redirect!
+      assert_select "section #add-child"
       assert_includes response.body, "Choose Ethan&#39;s birth year."
       assert_includes response.body, %(value="Ethan")
 
@@ -105,7 +108,9 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, %(Chloe Moh <span class="web-child-age">10 this year</span>)
 
       post "#{PAGE}/#{chloe.id}", params: { name: "", birth_year: "2016" }
+      assert_redirected_to "#{PAGE}#row-#{chloe.id}"
       follow_redirect!
+      assert_select "#row-#{chloe.id} details[open]"
       assert_includes response.body, "Type your child&#39;s name, up to 80 characters."
     end
     assert_equal [ "Chloe Moh", 2016 ], chloe.reload.then { [ _1.name, _1.birth_year ] }

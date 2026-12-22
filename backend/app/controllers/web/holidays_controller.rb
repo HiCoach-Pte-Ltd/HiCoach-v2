@@ -72,7 +72,7 @@ module Web
         flash[:change_starts_on] = params[:starts_on].to_s.first(10)
         flash[:change_ends_on] = params[:ends_on].to_s.first(10)
       end
-      redirect_to PATH
+      redirect_to "#{PATH}#row-#{@holiday.id}"
     end
 
     def make_change(dates)
@@ -82,7 +82,7 @@ module Web
     rescue Requests::Refused => e
       flash[:holiday_error] = e.message
       flash[:holiday_error_id] = @holiday.id
-      redirect_to PATH
+      redirect_to "#{PATH}#row-#{@holiday.id}"
     end
 
     def learners = ::StudentHolidays.away(current_user, ticked)
@@ -96,14 +96,14 @@ module Web
       nil
     end
 
-    # Back to the form with the reason, and what was typed.
+    # Back to the form, which is under the list, with the reason and what was typed.
     def back_with(error)
       flash[:error] = error.message
       flash[:error_field] = ::Student::HolidaysPage.field(error.code)
       flash[:starts_on] = params[:starts_on].to_s.first(10)
       flash[:ends_on] = params[:ends_on].to_s.first(10)
       flash[:ticked] = ticked.first(20)
-      redirect_to PATH
+      redirect_to "#{PATH}#add-holiday"
     end
   end
 end

@@ -103,8 +103,10 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "This lesson was cancelled for Chloe&#39;s holiday, Sat 19 Dec – Sat 9 Jan. Nothing is charged."
 
       post PATH, params: { starts_on: "2027-01-01", ends_on: "2027-01-03" }
-      assert_redirected_to PATH
+      # Back to the form, which is under the list.
+      assert_redirected_to "#{PATH}#add-holiday"
       follow_redirect!
+      assert_select "section #add-holiday"
       assert_includes response.body, "Chloe already has a holiday in those dates."
       assert_equal 1, StudentHoliday.count
     end
@@ -114,14 +116,14 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_as_lisa
       get "#{PATH}/review", params: { starts_on: "2026-12-20", ends_on: "2026-12-19" }
-      assert_redirected_to PATH
+      assert_redirected_to "#{PATH}#add-holiday"
       follow_redirect!
       assert_includes response.body, "Pick a first and last day that are today or later, with the last day not before the first."
       assert_includes response.body, %(value="2026-12-20")
       get "#{PATH}/review", params: { starts_on: "next week", ends_on: "" }
-      assert_redirected_to PATH
+      assert_redirected_to "#{PATH}#add-holiday"
       post PATH, params: { starts_on: "2026-12-01", ends_on: "2026-12-19" }
-      assert_redirected_to PATH
+      assert_redirected_to "#{PATH}#add-holiday"
       assert_equal 0, StudentHoliday.count
     end
   end
@@ -151,7 +153,7 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
       get "#{PATH}/review", params: { starts_on: "2026-12-19", ends_on: "2026-12-20", learner_ids: [ own.id, chloe.id ] }
       assert_includes response.body, "Away: you and Chloe."
       get "#{PATH}/review", params: { starts_on: "2026-12-19", ends_on: "2026-12-20" }
-      assert_redirected_to PATH
+      assert_redirected_to "#{PATH}#add-holiday"
       follow_redirect!
       assert_includes response.body, "Tick who is away."
       assert_select "fieldset.web-who[aria-describedby=new-holiday-who-error]"
