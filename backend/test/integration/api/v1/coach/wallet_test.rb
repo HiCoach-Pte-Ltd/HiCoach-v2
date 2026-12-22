@@ -153,6 +153,18 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_equal "S$1,399.56 is to be paid on Sun 20 Dec.", response.parsed_body.dig("on_the_way", "line")
   end
 
+  test "a withdrawal the bank turned away is said before one still to be paid" do
+    # The wallet has S$50 less to withdraw, because this one holds no earnings of its own.
+    travel_to t("2026-12-12 08:45") do
+      failed = daniel.withdrawals.create!(amount_cents: 5000, requested_at: 1.week.ago, paid_on: Date.new(2026, 12, 6), status: "failed")
+      post "/api/v1/coach/withdrawals", headers: auth(:daniel)
+      assert_equal({ "amount_cents" => 139_956, "paid_on" => "2026-12-13",
+                     "line" => "S$50 couldn't be paid: check your bank account. S$1,349.56 is to be paid on Sun 13 Dec." },
+                   response.parsed_body["on_the_way"])
+      assert_equal "failed", failed.reload.status
+    end
+  end
+
   test "a coach who has earned nothing has an empty wallet and nothing to withdraw" do
     body = wallet_at("2026-12-12 08:45", as: :other_coach)
     assert_equal [ 0, 0, [], [], [] ], body.values_at("available_cents", "pending_cents", "pending", "withdrawals", "earnings")

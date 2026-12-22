@@ -172,7 +172,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         shown = wallet
         assert_equal 0, shown[:available_cents]
         assert_equal "Couldn't be paid: check your bank account, and HiCoach will send it again", shown[:withdrawals].first[:line]
-        assert_equal [ 139_956, "S$1,399.56 is waiting to be paid." ], shown[:on_the_way].values_at(:amount_cents, :line)
+        assert_equal [ 139_956, "S$1,399.56 couldn't be paid: check your bank account." ], shown[:on_the_way].values_at(:amount_cents, :line)
 
         body = page
         [ "Payouts (1)", "Failed", "90101: Invalid account name/number", "to the DBS / POSB account ending 4321",
