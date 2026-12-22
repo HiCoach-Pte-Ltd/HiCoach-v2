@@ -217,6 +217,8 @@ class _StudentPackageLinkScreenState
       );
       var notice = started.notice;
       if (started.session case final session?) {
+        // Left while it was opening: the bank isn't asked over another page.
+        if (!mounted) return;
         if (await form.open(session) == CardFormEnd.closed) return;
         if (mounted) setState(() => _finishing = true);
         notice = await control.finishApproval(step, session.intentId);
@@ -258,6 +260,8 @@ class _StudentPackageLinkScreenState
         setState(() {
           _refusal = null;
           _priceFailed = false;
+          // The price may have changed: Pay again, at the one read now.
+          if (!_sending) _approval = null;
         });
         return ref.refresh(_provider.future);
       },
@@ -356,7 +360,9 @@ class _StudentPackageLinkScreenState
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
             ),
-            if (_approvalRefusal case final refusal?) StudentRefusal(refusal),
+            // Its own node, so it is read out without the card's facts.
+            if (_approvalRefusal case final refusal?)
+              Semantics(container: true, child: StudentRefusal(refusal)),
             FilledButton(
               onPressed: _sending ? null : () => _approve(approval, form),
               child: _finishing
@@ -373,9 +379,12 @@ class _StudentPackageLinkScreenState
               style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(step.notNowLabel),
             ),
-            Text(
-              step.factsLine,
-              style: HiCoachText.label.copyWith(color: c.ink2),
+            Semantics(
+              container: true,
+              child: Text(
+                step.factsLine,
+                style: HiCoachText.label.copyWith(color: c.ink2),
+              ),
             ),
           ],
         ),

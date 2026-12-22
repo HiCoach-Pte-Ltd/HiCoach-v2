@@ -713,6 +713,39 @@ void main() {
       expect(_path(app), '/my/payments/lessons/$_lessonId');
     });
 
+    testPhone('left while the form was opening, no form opens over the next '
+        'screen; left while it was open, the payment is still finished', (
+      t,
+    ) async {
+      final form = FakeCardForm();
+      final app = _app(form: form);
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      final gate = Completer<void>();
+      app.adapter.hold = gate.future;
+      await t.ensureVisible(_filled('Approve with your bank'));
+      await t.tap(_filled('Approve with your bank'));
+      await t.pump();
+      app.container.read(routerProvider).pop();
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      await t.pump();
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(form.sessions, isEmpty);
+
+      form.hold = Completer<void>();
+      await _tap(t, _outlined(_approveLine));
+      await _tap(t, _filled('Approve with your bank'));
+      expect(form.sessions, hasLength(1));
+      app.container.read(routerProvider).go(Routes.studentHome);
+      await t.pumpAndSettle();
+      form.hold!.complete();
+      await t.pumpAndSettle();
+      expect(_count(app, 'POST', _approval), 1);
+    });
+
     testPhone('Not now goes back with nothing sent', (t) async {
       final app = _app();
       await _open(t, app);

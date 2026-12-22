@@ -115,6 +115,8 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
   void _addCard(CardForm form) => _run(_At.add, () async {
     final control = ref.read(cardScreenProvider.notifier);
     final session = await control.setup();
+    // Left while it was opening: no form over another screen.
+    if (!mounted) return;
     if (await form.open(session) == CardFormEnd.closed) return;
     if (mounted) setState(() => _saving = true);
     await control.save(session.intentId);
@@ -444,6 +446,8 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
     try {
       final control = ref.read(_provider.notifier);
       final session = await control.setup();
+      // Left while it was opening: no form over another screen.
+      if (!mounted) return;
       if (await form.open(session) == CardFormEnd.closed) return;
       if (mounted) setState(() => _finishing = true);
       final next = await control.finish(session.intentId);

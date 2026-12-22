@@ -805,8 +805,13 @@ final cardScreenProvider =
 
 class CardScreenController extends AsyncNotifier<CardScreen> {
   @override
-  Future<CardScreen> build() async =>
-      CardScreen.fromJson(await ref.watch(apiClientProvider).get(cardPath));
+  Future<CardScreen> build() async => CardScreen.fromJson(
+    await (_api = ref.watch(apiClientProvider)).get(cardPath),
+  );
+
+  /// Kept, so [save] still reaches the server when the screen was left while
+  /// Airwallex's was open.
+  late ApiClient _api;
 
   /// What Airwallex's card screen needs to save a card. Nothing is saved
   /// until [save].
@@ -822,9 +827,7 @@ class CardScreenController extends AsyncNotifier<CardScreen> {
   /// same. Throws the API's refusal; the screen stays as it was.
   Future<void> save(String intentId) async => _show(
     CardScreen.fromJson(
-      await ref
-          .read(apiClientProvider)
-          .post(cardPath, body: {'intent_id': intentId}),
+      await _api.post(cardPath, body: {'intent_id': intentId}),
     ),
   );
 
@@ -869,8 +872,13 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
   final String path;
 
   @override
-  Future<PaymentScreen> build() async =>
-      PaymentScreen.fromJson(await ref.watch(apiClientProvider).get(path));
+  Future<PaymentScreen> build() async => PaymentScreen.fromJson(
+    await (_api = ref.watch(apiClientProvider)).get(path),
+  );
+
+  /// Kept, so [finish] still reaches the server when the screen was left while
+  /// Airwallex's was open.
+  late ApiClient _api;
 
   /// What Airwallex's card screen needs for the payment. Sent again, the
   /// server lets the first go: the newest is used.
@@ -884,9 +892,7 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
   /// Returns the approval screen of the next place joined with this one
   /// (`next`), or null when this was the last. Throws the API's refusal.
   Future<String?> finish(String intentId) async {
-    final json = await ref
-        .read(apiClientProvider)
-        .post(path, body: {'intent_id': intentId});
+    final json = await _api.post(path, body: {'intent_id': intentId});
     // `next` is sent only when there is one.
     final next = switch (json.containsKey('next')
         ? jsonOptMap(json, 'next')
@@ -944,9 +950,13 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
 
   @override
   Future<PackageLinkPage> build() {
-    ref.watch(apiClientProvider);
+    _api = ref.watch(apiClientProvider);
     return _read();
   }
+
+  /// Kept, so [finishApproval] still reaches the server when the page was left
+  /// while Airwallex's screen was open.
+  late ApiClient _api;
 
   /// Reads the link again with [promo] typed: the API says what the code
   /// takes off or why it can't be used. An answer about a code that has
@@ -1005,11 +1015,7 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
   /// Airwallex's screen finished: the server asks Airwallex what happened,
   /// takes the money and gives the credit. The notice, as [buy].
   Future<String> finishApproval(PackageApproval step, String intentId) async =>
-      _bought(
-        await ref
-            .read(apiClientProvider)
-            .post(step.payPath, body: {'intent_id': intentId}),
-      );
+      _bought(await _api.post(step.payPath, body: {'intent_id': intentId}));
 
   /// The package bought, as the API answers it.
   String _bought(Map<String, dynamic> json) {

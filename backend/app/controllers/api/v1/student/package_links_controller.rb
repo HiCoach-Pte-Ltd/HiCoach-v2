@@ -13,7 +13,7 @@ module Api
         rate_limit to: ::Web::PackageLinksController::TRIES_A_MINUTE, within: 1.minute, by: -> { current_user.id }, name: "package",
                    with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("slow_down")) }, store: Rails.cache, only: :buy
         rate_limit to: ::Web::PackageLinksController::TRIES_A_MINUTE, within: 1.minute, by: -> { current_user.id }, name: "package_form",
-                   with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("card_unavailable")) }, store: Rails.cache,
+                   with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("slow_down")) }, store: Rails.cache,
                    only: %i[setup pay]
 
         # The service's refusals that the app's other screens know by these codes, as the lesson link and the class say them.
@@ -78,7 +78,14 @@ module Api
 
         def find_link
           @link = PackageLink.find_by_code(params[:code].to_s)
-          not_found unless @link && ::Student::App::PackageLinkScreen.readable?(page, current_user)
+          not_found unless @link && (::Student::App::PackageLinkScreen.readable?(page, current_user) || paying?)
+        end
+
+        # The bank approved a payment of theirs, and someone else has bought through the link meanwhile: pay must reach
+        # the service, which lets the hold on their card go.
+        def paying?
+          action_name == "pay" && params[:intent_id].present? &&
+            PackagePurchase.exists?(package_link: @link, payer: current_user, intent_id: params[:intent_id].to_s)
         end
 
         def page = @page ||= ::PackageLinks::Page.new(@link, current_user, now: Time.current, promo_code: text_param(:promo_code))

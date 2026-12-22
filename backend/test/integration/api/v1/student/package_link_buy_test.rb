@@ -347,6 +347,44 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "someone else buying first, after Lisa's bank approved, lets her hold go at once and takes nothing from her" do
+    @link.update!(payer: nil, learner: nil)
+    give_card(lisa)
+    give_card(users(:marcus))
+    with_payments do |fake|
+      refused_by_the_bank(fake)
+      send_setup
+      intent_id = body.dig("session", "intent_id")
+      fake.approve(intent_id)
+      fake.needs_action = false
+      send_buy({}, headers: auth(:marcus))
+      assert_response :ok
+
+      send_pay(intent_id)
+      assert_equal [ 409, "package_link_closed" ], [ response.status, error.first ]
+      assert_includes fake.released, intent_id
+      assert_not_includes fake.captured.map(&:first), intent_id
+      assert_empty credit
+      # Any other payment is still not found: the link isn't hers.
+      send_pay("int_unknown")
+      assert_response :not_found
+    end
+  end
+
+  test "the bank's approval is limited to 10 tries a minute for each login" do
+    give_card(lisa)
+    lisas = auth(:lisa)
+    store = ActiveSupport::Cache::MemoryStore.new
+    with_payments do
+      ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+        10.times { send_pay("int_unknown", headers: lisas) }
+        assert_equal "payment_not_approved", error.first
+        send_pay("int_unknown", headers: lisas)
+        assert_equal [ 429, "slow_down", Copy.refusal("slow_down") ], [ response.status, *error.first(2) ]
+      end
+    end
+  end
+
   test "a declined card buys nothing and says so; its hold is let go" do
     give_card(lisa)
     with_payments do |fake|
