@@ -72,6 +72,38 @@ module Packages
       end
     end
 
+    # hicoach.app gets no notice, so what Home says before the last hour must be what the card then pays.
+    test "Home names the amount that booking the last hour then takes, also after Daniel lowered the price" do
+      with_payments do |fake|
+        buy(fake)
+        @package.update!(price_cents: 90_000)
+        book(3, 3, 3)
+        assert_match(/once that is booked, S\$900 is taken from your card\.\z/, on_home.renewals.sole.line)
+        book(1)
+        assert_equal [ 90_000 ], fake.captured.map(&:last)
+        assert_match(/ It last renewed on \w+ \d+ Dec for S\$900\.\z/, on_home.renewals.sole.line)
+      end
+    end
+
+    test "Home leads to the payment her bank wants to approve, until the package is bought" do
+      with_payments do |fake|
+        buy(fake)
+        fake.needs_action = true
+        travel 1.minute
+        book(3, 3, 3, 1)
+        stopped = on_home.not_renewed.sole
+        assert_equal [ "Approve the payment", URI(told("package_renewal_needs_approval").sole.data["link_url"]).path ], [ stopped.button, stopped.path ]
+        assert_match(/bank/, stopped.line)
+
+        fake.needs_action = false
+        travel 1.minute
+        Buy.new(PackageLink.find_by_code(stopped.path.split("/").last), sarah, now: Time.current).call
+        assert_empty on_home.not_renewed
+      end
+    end
+
+    def on_home = Student::Home.new(sarah, now: Time.current).coaches.find { _1.name == daniel.user.name }
+
     # Joshua, 11 Dec 2026: a request waiting for Daniel doesn't renew the package until he accepts it.
     def request_last_hour
       day = t("2026-12-17 09:00")
