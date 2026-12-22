@@ -21,9 +21,6 @@ import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'package_controller.dart';
 import 'package_models.dart';
 
-/// How many students are listed before the coach searches.
-const _studentsShown = 8;
-
 /// "Send a package" from Packages in Settings: [SendPackageForm] on a page
 /// of its own, which closes once the link is made.
 class SendPackageScreen extends StatelessWidget {
@@ -291,11 +288,15 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
     final students = _students;
     final all = students.value ?? const <StudentOption>[];
     final chosen = _chosen;
-    final shown = _matching(all).take(_studentsShown).toList();
+    final matching = _matching(all);
+    final shown = matching.take(studentsShown).toList();
+    final listLine = students.hasValue
+        ? studentListLine(found: matching.length, name: _query.text)
+        : null;
     // The student picked stays on the list whatever is typed.
     final chosenAbove = chosen != null && !shown.contains(chosen);
     return [
-      if (all.length > _studentsShown)
+      if (all.length > studentsShown)
         HcTextField(
           key: const ValueKey('send-student-search'),
           label: 'Search your students',
@@ -319,6 +320,8 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
             ),
           ],
         ),
+      if (listLine != null)
+        Text(listLine, style: HiCoachText.caption.copyWith(color: c.grey)),
       HcRadioList(
         label: 'Student',
         children: [

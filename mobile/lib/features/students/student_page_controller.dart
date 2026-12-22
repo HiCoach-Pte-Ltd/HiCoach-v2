@@ -16,6 +16,11 @@ class StudentPageController extends AsyncNotifier<StudentPage> {
 
   String get _path => '/api/v1/coach/students/$learnerId';
 
+  /// Whether the note box holds words that are neither saved nor on their
+  /// way: the box keeps this up to date, and leaving the page asks first
+  /// (mayLeaveStudent).
+  bool noteUnsaved = false;
+
   /// Read again, the page keeps as much history as was shown, so the coach
   /// coming back from a lesson further down finds the list where it was.
   @override

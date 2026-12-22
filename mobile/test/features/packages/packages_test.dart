@@ -779,6 +779,44 @@ void main() {
     expect(find.text('Add a package'), findsOneWidget);
   });
 
+  testPhone('Send a package says when nobody matches, and when more match '
+      'than are shown', (t) async {
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/students'): (_) => jsonReply(200, {
+          'students': [
+            for (var i = 1; i <= 9; i++)
+              {
+                'learner_id': 'm$i',
+                'payer_id': 'm$i',
+                'name': 'Student $i',
+                'learner_name': 'Student $i',
+                'line': null,
+                'for_child': false,
+              },
+          ],
+        }),
+      },
+    );
+    await openPackages(t, app);
+    await tapKey(t, 'packages-send');
+    expect(
+      find.text('Showing the first 8. Search by name to find the rest.'),
+      findsOneWidget,
+    );
+    final search = find.descendant(
+      of: find.byKey(const ValueKey('send-student-search')),
+      matching: find.byType(TextField),
+    );
+    await t.enterText(search, 'zoe');
+    await t.pumpAndSettle();
+    expect(find.text('No student with that name.'), findsOneWidget);
+    await t.enterText(search, '9');
+    await t.pumpAndSettle();
+    expect(find.text('Student 9'), findsOneWidget);
+    expect(find.textContaining('Showing the first'), findsNothing);
+  });
+
   testPhone('a package for a new student, and what the API refuses', (t) async {
     var refuse = true;
     final app = packagesApp(

@@ -1564,6 +1564,7 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 - How (Recommended, built in the app): on a phone, "New lesson" floats above the tabs on Home and Schedule; on a computer it is the main button at the bottom of the left menu, on every screen, with "Invite students" under it (Joshua, 10 Dec 2026; the small Invite button on a phone's Home keeps the short word). It opens New lesson, and sending the link opens "Share the link": WhatsApp, Messages, Mail, the phone's other apps, or Copy. The "Send a lesson link" lines on a free day or week stay.
   - The coach leaves New lesson before the answer comes (Recommended: Claude's choice, 23 Dec 2026): the coach stays where they are and is told there. A lesson booked as confirmed shows the server's sentence; a link says "Your lesson link is ready. Open the lesson on Schedule to share it."; a refusal shows its sentence.
 - The button creates both one-to-one lessons and group classes (Decided, Joshua, 8 Dec 2026): New lesson starts with the choice "Lesson" or "Group class" (see Group classes).
+  - Picking the student on New lesson and on "Send a package" (Recommended: Claude's choice, 23 Dec 2026): 8 are listed. With more, a line says "Showing the first 8. Search by name to find the rest.", or "Type more of the name to find the rest." once the coach has searched. When nobody matches, it says "No student with that name.", with "New student" under it. Students that can't be loaded have "Try again".
 
 ### Group classes (Decided, 7 Dec 2026)
 
@@ -1867,6 +1868,7 @@ Notes from the last lesson:
 - The label carries the date of the lesson the note came from (Recommended): "Your previous note · 5 Dec". On a lesson card, which has no label, the line reads "Your previous note: Bring the ball machine" (Recommended: Claude's choice, 12 Dec 2026; it read "Previous: …", which didn't say whose note it was).
 - Changing it (Recommended): "Edit details" opens with the previous note filled in. It becomes this lesson's note only when the coach changes its text; saving another field, such as the title, leaves it a previous note.
 - The student's side (Recommended): the student sees the note for them the same way, marked as the note from their last lesson, until the coach writes a new one. Built 23 Dec 2026, on the lesson's page on hicoach.app and in the app. Recommended: Claude's choice, 23 Dec 2026: it is labelled "From Daniel · previous lesson, Sat 5 Dec", since lessons without a note may lie between; the coach's private note is never shown; and someone who can't open the earlier lesson (they pay for this one but not for that one, and aren't the child's parent) doesn't see its note.
+- The coach's own note about a student, on the student's page (Recommended: Claude's choice, 23 Dec 2026): leaving the page with words typed and not saved asks "Leave without saving?", with "Keep writing" and "Leave". It asks for Back, the menu on a computer and a tapped notice alike. A save already on its way doesn't ask; if it then fails, the coach is told "Your note about Chloe wasn't saved." and why, wherever they are.
 
 Weather on the lesson card:
 

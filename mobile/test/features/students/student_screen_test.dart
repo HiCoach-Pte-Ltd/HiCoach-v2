@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:material_ui/material_ui.dart';
@@ -273,6 +274,181 @@ void main() {
     await t.drag(find.byType(ListView), const Offset(0, 3000));
     await t.pumpAndSettle();
     expect(find.text('Not saved yet'), findsOneWidget);
+  });
+
+  group('a note typed and not saved', () {
+    const question = 'Leave without saving?';
+
+    Future<TestApp> typed(WidgetTester t) async {
+      final app = await openChloe(t);
+      await t.enterText(find.byType(TextField), 'Serve is better');
+      await t.pump();
+      return app;
+    }
+
+    testPhone('Back asks first; Keep writing keeps the text', (t) async {
+      final app = await typed(t);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Keep writing'));
+      await t.pumpAndSettle();
+      expect(path(app), '/students/$_chloe');
+      expect(find.text('Serve is better'), findsOneWidget);
+    });
+
+    testPhone('Leave goes back, once, without saving', (t) async {
+      final app = await typed(t);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(path(app), '/students');
+      expect(app.requestsTo('PUT', '$_page/note'), isEmpty);
+      expect(find.text(question), findsNothing);
+    });
+
+    testPhone("the phone's own Back asks too", (t) async {
+      final app = await typed(t);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(path(app), '/students');
+    });
+
+    testPhone('going to another screen asks too', (t) async {
+      final app = await typed(t);
+      app.container.read(routerProvider).go(Routes.schedule);
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Keep writing'));
+      await t.pumpAndSettle();
+      expect(path(app), '/students/$_chloe');
+      expect(find.text('Serve is better'), findsOneWidget);
+    });
+
+    testPhone('another place tapped while it asks: one question, and Leave '
+        'goes to the last place', (t) async {
+      final app = await typed(t);
+      app.container.read(routerProvider).go(Routes.schedule);
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).go(Routes.wallet);
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(path(app), Routes.wallet);
+    });
+
+    testWidgets('on a computer the menu asks too', (t) async {
+      t.view.physicalSize = const Size(1280, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = await typed(t);
+      await t.tap(find.text('Schedule'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Wallet'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(path(app), Routes.wallet);
+    });
+
+    testWidgets('a window that changes size asks nothing and keeps the '
+        'words', (t) async {
+      t.view.physicalSize = const Size(390, 800);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = await typed(t);
+      for (final width in [1280.0, 390.0]) {
+        t.view.physicalSize = Size(width, 800);
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(find.text(question), findsNothing);
+        expect(find.text('Serve is better'), findsOneWidget);
+      }
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(path(app), '/students');
+    });
+
+    testPhone('with nothing typed, a notice that opens one screen over '
+        'another opens both', (t) async {
+      final app = await openChloe(t);
+      app.container.read(routerProvider)
+        ..go(Routes.schedule)
+        ..push(Routes.lessonLink);
+      await t.pumpAndSettle();
+      expect(path(app), startsWith('/lesson-link'));
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(path(app), Routes.schedule);
+    });
+
+    testPhone('being signed out does not wait for an answer', (t) async {
+      final app = await typed(t);
+      unawaited(
+        app.container.read(sessionControllerProvider.notifier).signOut(),
+      );
+      await t.pumpAndSettle();
+      expect(find.text(question), findsNothing);
+      expect(path(app), startsWith(Routes.signIn));
+    });
+
+    testPhone('a save that fails after the coach left says so', (t) async {
+      final answer = Completer<ResponseBody>();
+      await openChloe(t, save: (_) => answer.future);
+      await t.enterText(find.byType(TextField), 'Serve is better');
+      await t.pump();
+      await t.tap(_save);
+      await t.pump();
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsNothing);
+      answer.complete(errorReply(500, 'down'));
+      await t.pumpAndSettle();
+      expect(
+        find.text("Your note about Chloe wasn't saved. test message for down"),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('words typed after Save, while it is saving, count as not '
+        'saved', (t) async {
+      final answer = Completer<ResponseBody>();
+      await openChloe(t, save: (_) => answer.future);
+      await t.enterText(find.byType(TextField), 'Serve is better');
+      await t.pump();
+      await t.tap(_save);
+      await t.pump();
+      await t.enterText(
+        find.byType(TextField),
+        'Serve is better. Volleys next',
+      );
+      await t.pump();
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      answer.complete(errorReply(500, 'down'));
+      await t.pumpAndSettle();
+    });
+
+    testPhone('nothing typed, or saved, leaves at once', (t) async {
+      final app = await typed(t);
+      await t.tap(_save);
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsNothing);
+      expect(path(app), '/students');
+    });
   });
 
   testPhone('coming back from a lesson coming up reads the page again', (

@@ -979,6 +979,8 @@ GoRouter buildRouter({
         path: '/students/:learnerId',
         builder: (_, state) =>
             StudentScreen(learnerId: state.pathParameters['learnerId']!),
+        onExit: (context, state) =>
+            mayLeaveStudent(context, state.pathParameters['learnerId']!),
       ),
       GoRoute(path: Routes.messages, builder: (_, _) => const MessagesScreen()),
       GoRoute(path: Routes.newChat, builder: (_, _) => const NewChatScreen()),
@@ -1152,9 +1154,11 @@ GoRoute _ownScreen({
   required String path,
   required GoRouterWidgetBuilder builder,
   GoRouterRedirect? redirect,
+  ExitCallback? onExit,
 }) => GoRoute(
   path: path,
   redirect: redirect,
+  onExit: onExit,
   builder: (context, state) => KeyedSubtree(
     key: ValueKey(state.uri.path),
     child: builder(context, state),
