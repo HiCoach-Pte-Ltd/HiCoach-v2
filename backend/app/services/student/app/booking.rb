@@ -30,7 +30,7 @@ module Student
                        years: page.birth_years },
           repeat_label: REPEAT_LABEL,
           rows: { place: page.place_row, court: page.court_row, note: page.note_row },
-          place: { unset: page.place_unset, needed: page.place_needed, label: page.place_label, hint: page.place_hint,
+          place: { unset: page.place_unset, needed: page.place_needed, label: page.place_label, hint: page.place_hint, class_hint: page.place_class_hint,
                    search: page.place_search?, placeholder: page.place_placeholder, charge_hint: page.place_charge_hint,
                    max: page.place_max, detail_label: page.detail_label, detail_placeholder: page.detail_placeholder,
                    detail_max: page.detail_max },
@@ -195,15 +195,17 @@ module Student
       end
 
       # "Make this a weekly lesson?", naming each time and how to cancel (spec, "Student screens in the
-      # phone app": asked about a weekly lesson). price: what each lesson costs; nil for a group class.
+      # phone app": asked about a weekly lesson), or "Make this a weekly class?" for a group class, which has no
+      # price of its own (price nil).
       # promo: what the promo code typed takes off a weekly lesson. late: how many of the first lessons can't be
       # cancelled free any more.
       def self.weekly(page, runs, price, promo, late)
         one = runs.one?
-        { question: one ? "Make this a weekly lesson?" : "Make these weekly lessons?",
+        noun = price ? "lesson" : "class"
+        { question: one ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",
           lines: [ *runs.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, promo,
-                   late.zero? ? "Each lesson is free to cancel until #{page.window_line}." : page.cancel_line(late) ].compact,
-          yes_label: REPEAT_LABEL, no_label: one ? "Just this lesson" : "Just these lessons" }
+                   late.zero? ? "Each #{noun} is free to cancel until #{page.window_line}." : page.cancel_line(late, noun: noun) ].compact,
+          yes_label: REPEAT_LABEL, no_label: one ? "Just this #{noun}" : "Just these #{noun.pluralize}" }
       end
       private_class_method :coach, :classes, :state, :promo, :day, :start, :weekly
     end

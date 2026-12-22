@@ -17,6 +17,13 @@ class WebBookingPageViewsTest < ActionDispatch::IntegrationTest
     assert_equal [ 3, 2 ], [ visitors.size, visitors.uniq.size ]
   end
 
+  test "looking at another length on the page isn't another opening" do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
+    get "#{PAGE}/times?length=30", headers: { "User-Agent" => PHONE }
+    assert_response :ok
+    assert_empty visitors
+  end
+
   test "a visitor number that was tampered with is replaced" do
     cookies[:visitor] = "daniel"
     open_page

@@ -214,7 +214,7 @@ module Coach
     def not_made_card(item)
       LessonCard.card(id: nil, starts_at: item.starts_at, ends_at: item.ends_at, learner: item.learner, payer: item.payer,
                       location_name: item.series.location_name, private_note: nil, status: "confirmed", late_cancellation: false,
-                      series: { weekday: item.series.weekday }, reschedule: nil)
+                      series: { weekday: Series::Occurrences.new(item.series).pattern_start(item.usual_starts_at).to_date.cwday }, reschedule: nil)
     end
 
     def made = items.select(&:lesson)

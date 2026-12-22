@@ -422,7 +422,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     2.times do
       post path("accept"), params: { learner_name: "Lisa Moh" }, headers: auth(:lisa)
       assert_response :ok
-      assert_equal [ "confirmed", "Your weekly lesson is booked", true, "Daniel has been told. Your lessons are every Thursdays at 9:00 am, from Thu 17 Dec." ],
+      assert_equal [ "confirmed", "Your weekly lesson is booked", true, "Daniel has been told. Your lessons are on Thursdays at 9:00 am, from Thu 17 Dec." ],
                    response.parsed_body.then { [ _1.dig("lesson_link", "state"), _1.dig("lesson_link", "title"), _1.dig("lesson_link", "weekly"), _1["notice"] ] }
     end
     assert_equal "active", @link.recurring_series.reload.status

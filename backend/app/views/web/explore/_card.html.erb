@@ -3,12 +3,12 @@
     booking page; the link itself is the name, so a screen reader hears each coach by name. The heart sits above
     the card's link. Locals: favourite_ids (the coaches the signed-in login has a heart on), own_coach_id (the
     signed-in coach's own card, which has no heart), return_to (this page
-    with its filters, where the heart comes back to), anchor (the list's cards carry the id the heart comes back
+    with its filters, where the heart and the coach's page come back to), anchor (the list's cards carry the id the heart comes back
     to; "Your favourites" doesn't, so each id is on the page once). %>
 <li class="web-explore-card"<% if anchor %> id="coach-<%= card.slug %>"<% end %>>
   <%= render "web/shared/avatar", photo: card.photo_link, name: card.name %>
   <div class="web-explore-card-words">
-    <h3 class="web-explore-name"><a class="web-explore-link" href="/<%= card.slug %>"><%= card.name %></a></h3>
+    <h3 class="web-explore-name"><a class="web-explore-link" href="/<%= card.slug %>?<%= { from: return_to }.to_query %>"><%= card.name %></a></h3>
     <% if (badge = card.badge) %>
       <p class="web-explore-verified"><%= render "web/shared/badge", badge: badge %></p>
     <% end %>

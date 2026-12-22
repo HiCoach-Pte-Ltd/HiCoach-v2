@@ -5,6 +5,7 @@ require "minitest/mock"
 # new password.
 class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
+  include ActionCable::TestHelper
 
   DANIEL = "daniel@example.sg".freeze
 
@@ -60,6 +61,22 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     get "/api/v1/me", headers: bearer(old_token)
     assert_response :unauthorized
     refute signs_in?("correct-horse")
+    assert signs_in?("new-horse-battery")
+  end
+
+  test "a new password closes the live chat connections the person has open; a wrong code closes none" do
+    ask(DANIEL)
+    code = emailed_code
+    connections = "action_cable/#{users(:daniel).to_gid_param}"
+    assert_no_broadcasts(connections) { finish(wrong_code) }
+    assert_broadcast_on(connections, type: "disconnect", reconnect: false) { finish(code) }
+    assert_response :created
+  end
+
+  test "a live chat connection that can't be closed doesn't stop the new password" do
+    ask(DANIEL)
+    ActionCable.server.stub(:remote_connections, -> { raise "no cable" }) { finish(emailed_code) }
+    assert_response :created
     assert signs_in?("new-horse-battery")
   end
 

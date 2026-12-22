@@ -25,8 +25,8 @@ module Requests
       assert_not_includes Coach::Requests.waiting_bookings(coach), lesson
       assert_equal [ "booking_requested" ], Notification.where(lesson: lesson).pluck(:kind)
 
-      error = refused(lesson)
-      assert_equal [ "not_waiting", "That request isn't waiting for an answer any more." ], [ error.code, error.message ]
+      assert_equal lesson, take_back(lesson), "a second tap answers as the first"
+      assert_equal now + 1.hour, lesson.reload.cancellation.cancelled_at
       # The time can be asked for again.
       assert_equal 1, book(t("2026-12-13 09:00")).lessons.size
     end
@@ -34,7 +34,8 @@ module Requests
     test "once the coach has answered there is nothing to take back" do
       lesson = book(t("2026-12-13 09:00")).lessons.sole
       AcceptBooking.new(coach, lesson, now: now + 10.minutes).call
-      assert_equal "not_waiting", refused(lesson).code
+      error = refused(lesson)
+      assert_equal [ "not_waiting", "That request isn't waiting for an answer any more." ], [ error.code, error.message ]
       assert_equal "confirmed", lesson.reload.status
       assert_not TakeBack.open?(lesson, marcus)
     end

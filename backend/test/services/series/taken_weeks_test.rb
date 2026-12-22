@@ -137,7 +137,8 @@ module Series
       chloe.reload
       count = 0
       counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
-      ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
+      # Without the query cache: which reads it answers depends on the order the rows happen to come in.
+      ActiveRecord::Base.uncached { ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block) }
       count
     end
   end

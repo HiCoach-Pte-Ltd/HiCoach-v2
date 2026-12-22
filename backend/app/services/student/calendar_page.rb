@@ -19,6 +19,7 @@ module Student
       "cancelled" => "Nothing was connected. You can connect any time.",
       "not_allowed" => "HiCoach needs every box ticked on Google's page. Connect again and leave them all ticked.",
       "expired" => "That took too long. Connect again.",
+      "other_login" => "That was started from a different sign-in, so nothing was connected. Connect again here.",
       "unavailable" => "Google didn't answer just now. Try again in a minute."
     }.freeze
 

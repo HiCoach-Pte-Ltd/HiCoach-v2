@@ -40,9 +40,9 @@ module Series
 
       def holder(starts_at, ends_at) = @series.find { weeks_held(_1, starts_at, ends_at).any? }&.first
 
-      # [starts_at, ends_at] of every week held that shares a minute with the time.
-      def times(starts_at, ends_at)
-        @series.flat_map { weeks_held(_1, starts_at, ends_at) }.map { [ _1.starts_at, _1.ends_at ] }
+      # [series, starts_at, ends_at] of every week held that shares a minute with the time, the oldest series first.
+      def holds(starts_at, ends_at)
+        @series.flat_map { |entry| weeks_held(entry, starts_at, ends_at).map { [ entry.first, _1.starts_at, _1.ends_at ] } }
       end
 
       private

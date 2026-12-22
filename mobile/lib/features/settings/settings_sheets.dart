@@ -349,6 +349,22 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
                 s.lines.surcharges,
                 style: HiCoachText.label.copyWith(color: c.grey),
               ),
+            // Before the distances: they are measured from it, and the row
+            // "Where your trips start" opens this sheet for it.
+            HcPlaceField(
+              key: const ValueKey('surcharge-start'),
+              label: 'Where your trips start (an address or postal code)',
+              controller: _start,
+              withDetail: false,
+              withRecent: false,
+            ),
+            // How Find a coach uses it (slice 11, piece 10), from the server.
+            if (s?.tripsStartLine case final line?)
+              Text(
+                line,
+                key: const ValueKey('surcharge-start-line'),
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
             for (var i = 0; i < _tiers.length; i++)
               Row(
                 key: ObjectKey(_tiers[i]),
@@ -392,21 +408,6 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
                   icon: const Icon(Symbols.add_rounded, size: 18),
                   label: const Text('Add a distance'),
                 ),
-              ),
-            HcPlaceField(
-              key: const ValueKey('surcharge-start'),
-              label: 'Where your trips start (an address or postal code)',
-              controller: _start,
-              withDetail: false,
-              withRecent: false,
-            ),
-            // How Find a coach uses it (slice 11, piece 10), from the server.
-            if (ref.watch(settingsProvider).value?.tripsStartLine
-                case final line?)
-              Text(
-                line,
-                key: const ValueKey('surcharge-start-line'),
-                style: HiCoachText.caption.copyWith(color: c.grey),
               ),
             SwitchListTile(
               key: const ValueKey('surcharge-no-trip'),

@@ -63,6 +63,32 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Google's answer connects only the browser signed in as the person who asked" do
+    with_google_calendar do
+      sign_in_as(tom)
+      post "#{PATH}/connect"
+      state = Rack::Utils.parse_query(URI(response.location).query).fetch("state")
+      back = -> { get "/calendar/google/return", params: { code: "the-code", state: state } }
+
+      # A browser signed in as nobody, then as someone else.
+      reset!
+      back.call
+      assert_redirected_to "#{PATH}?calendar=other_login"
+      sign_in_as(lisa)
+      back.call
+      assert_redirected_to "#{PATH}?calendar=other_login"
+      follow_redirect!
+      assert_includes response.body, "That was started from a different sign-in, so nothing was connected. Connect again here."
+      assert_empty tom.calendar_connections
+      assert_equal [ calendar_connections(:lisa).id ], lisa.calendar_connections.ids
+
+      # Said to be from the phone app, it still connects nobody else.
+      get "/calendar/google/return", params: { code: "the-code", state: "phone.#{state.delete_prefix('student.')}" }
+      assert_redirected_to "/calendar/google/phone?calendar=other_login"
+      assert_empty tom.calendar_connections
+    end
+  end
+
   test "a coach's note that has run out, in a browser not signed in, still goes to the coach app" do
     with_google_calendar do
       state = GoogleCalendar.state_for(users(:daniel))

@@ -268,8 +268,10 @@ Before you start:
 
 - The privacy policy doesn't mention crash reports yet, and its words are yours. Don't do items 6 and 7 until
   the sentence is on `hicoach.app/privacy`.
-- Ask Claude to add the lines items 6 and 7 need, in `.github/workflows/staging.yml` and
-  `codemagic.yaml`. Without them the address goes nowhere and nothing is sent.
+- Ask Claude to add the lines item 6 needs, in `.github/workflows/staging.yml`. Without them the server's
+  address goes nowhere and nothing is sent. The phone builds (item 7) are ready for theirs.
+- When you do item 7, tell Claude: the app's own privacy file then has to list crash reports too
+  (`mobile/ios/Runner/PrivacyInfo.xcprivacy`).
 
 1. Open `https://sentry.io/signup/` and sign up with the HiCoach Google account (`hicoachpteltd@gmail.com`).
 2. It asks for an organization. Name: `HiCoach`. **Data Storage Location**: choose **European Union**

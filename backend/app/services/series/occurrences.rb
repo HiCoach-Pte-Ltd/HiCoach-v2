@@ -82,6 +82,13 @@ module Series
       usual_starts_at.in_time_zone + period_offset(usual_starts_at.in_time_zone.to_date).minutes
     end
 
+    # A start with the weekday and time the weekly lesson has once every change for a period is over: "Sundays at
+    # 3:00 pm" for one moved for good from Saturdays (its own weekday and start_minute never change).
+    def lasting_start
+      weeks_on = [ (settled_on - first_usual_date).to_i, 0 ].max / 7 + 1
+      pattern_start((first_usual_date + weeks_on * 7).in_time_zone + @series.start_minute.minutes)
+    end
+
     # The series lesson made for this week, in any status, or nil. A lesson knows its week by
     # series_usual_starts_at, wherever it has moved since.
     def lesson_for(occurrence)
