@@ -1,0 +1,128 @@
+{
+  "id": "00000000-0000-4000-8000-000000000501",
+  "state": "full",
+  "weekly": false,
+  "title": "This class is full",
+  "when": "Wed 16 Dec, 8:00 am",
+  "coach": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "slug": "daniel-reyes",
+    "name": "Daniel Reyes",
+    "first_name": "Daniel",
+    "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp"
+  },
+  "lines": [
+    "Every place has been taken. Nobody is on the waiting list yet."
+  ],
+  "waits": [],
+  "approvals": [],
+  "description": null,
+  "rows": [
+    {
+      "label": "When",
+      "value": "Wed 16 Dec, 8:00 am",
+      "maps_url": null
+    },
+    {
+      "label": "Length",
+      "value": "1 h",
+      "maps_url": null
+    },
+    {
+      "label": "Place",
+      "value": "Kallang Tennis Centre",
+      "maps_url": null
+    },
+    {
+      "label": "Places",
+      "value": "4 of 4 taken",
+      "maps_url": null
+    },
+    {
+      "label": "Price",
+      "value": "S$50 to S$60 each",
+      "maps_url": null
+    }
+  ],
+  "notes": [
+    {
+      "label": "What each student pays",
+      "lines": [
+        "2 students: S$60 each (S$60 an hour)",
+        "You pay the price for the number of students in the class when it starts.",
+        "This class needs at least 2 students. If fewer have joined by 8 pm the night before, it is cancelled and nobody is charged.",
+        "Free to cancel until Tue 15 Dec, 8:00 am. After that you pay for your place."
+      ]
+    },
+    {
+      "label": "Before you join",
+      "lines": [
+        "Bring a racket."
+      ]
+    }
+  ],
+  "learners": [],
+  "buttons": {
+    "join": null,
+    "wait": "Join the waiting list",
+    "message": "Message Daniel",
+    "booking_page": null
+  },
+  "invite": null,
+  "join": null,
+  "wait": {
+    "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/wait",
+    "who": {
+      "label": "Who is joining the waiting list?",
+      "myself": {
+        "label": "Me, Lisa Moh",
+        "ticked": true,
+        "in": false
+      },
+      "children": [
+        {
+          "name": "Chloe",
+          "in": false
+        }
+      ],
+      "new_child": {
+        "button": "Add a child",
+        "name_label": "A child's name",
+        "birth_year_label": "That child's birth year",
+        "birth_year_hint": "Needed for a child you haven't added before.",
+        "years": [
+          2016,
+          2015
+        ],
+        "max_length": 80
+      },
+      "most_children": 3
+    },
+    "lines": [
+      "Choose what happens when a place opens. You can change your choice or leave the list at any time.",
+      "Automatic joining stops 3 hours before the class. After that, everyone on the list is told when a place opens.",
+      "A place you get automatically is told to you at once, and you can cancel it for free for at least an hour."
+    ],
+    "ways": {
+      "label": "When a place opens",
+      "options": [
+        {
+          "way": "automatic",
+          "label": "Join automatically",
+          "line": "You're in the class as soon as a place opens and you're first in line, and it's charged to your card like any class."
+        },
+        {
+          "way": "tell",
+          "label": "Tell me when there's a place",
+          "line": "We tell you and everyone else who asked. Nothing is held. The first to join the class gets the place."
+        }
+      ]
+    },
+    "button": "Join the waiting list",
+    "blocked": null,
+    "one_week": [],
+    "one_week_class": null
+  },
+  "web_url": "https://hicoach.app/g/K7QM4-XP2RD",
+  "chat_url": "https://hicoach.app/chat/daniel-reyes"
+}

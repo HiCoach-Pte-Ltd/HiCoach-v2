@@ -1224,6 +1224,24 @@ void main() {
       return opened;
     }
 
+    // On the answer the backend's own test checks
+    // (docs/api/examples/student_group_class_full.json), not one made up here.
+    testPhone('a full class opens as the API sends it, waiting list and all', (
+      t,
+    ) async {
+      await _open(
+        t,
+        _app(
+          reply: (o) => (o.method, o.path) == ('GET', _path)
+              ? jsonReply(200, _example('group_class_full'))
+              : null,
+        ),
+      );
+      expect(find.text('This class is full'), findsOneWidget);
+      await openSheet(t, 'Join the waiting list');
+      expect(inSheet(find.text('Me, Lisa Moh')), findsOneWidget);
+    });
+
     testPhone("a full class's waiting list has its own sheet, which asks "
         "who and which of the two ways, in the API's words", (t) async {
       await _open(t, fullClass());

@@ -282,6 +282,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     join_chloe(group_class)
     GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
     get path(group_class), headers: auth(:lisa)
+    assert_matches_example "student_group_class_full.json", body
     step = body["wait"]
     assert_equal [ "#{path(group_class)}/wait", "Join the waiting list", nil ], step.values_at("api_path", "button", "blocked")
     assert_equal "Who is joining the waiting list?", step.dig("who", "label")
