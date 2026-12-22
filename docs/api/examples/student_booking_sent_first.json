@@ -1,5 +1,6 @@
 {
   "notice": "Daniel has your request. You'll be told when Daniel answers.",
+  "sent": { "title": "Booking sent", "line": "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers." },
   "lesson_ids": ["00000000-0000-4000-8000-000000000041"],
   "weekly_request_ids": [],
   "lesson": {

@@ -39,6 +39,7 @@
   ],
   "length_price_lines": ["1 h, S$80"],
   "suggested": null,
+  "steps": ["Pick a time", "Book"],
   "days": [
     {
       "date": "2026-12-13",

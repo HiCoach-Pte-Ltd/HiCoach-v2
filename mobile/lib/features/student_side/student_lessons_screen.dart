@@ -12,6 +12,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/segmented_control.dart';
 import 'agenda_card.dart';
+import 'booking_steps.dart';
 import 'calendar_offer_card.dart';
 import 'student_models.dart';
 import 'student_page.dart';
@@ -38,11 +39,11 @@ class StudentLessonsScreen extends ConsumerStatefulWidget {
 }
 
 class _StudentLessonsScreenState extends ConsumerState<StudentLessonsScreen>
-    with TakesCalendarOffer {
+    with TakesAfterBooking {
   late int _shown = widget.history ? 1 : 0;
 
   @override
-  String get offerAt => Routes.studentLessons;
+  String get landsAt => Routes.studentLessons;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -85,13 +86,11 @@ class _StudentLessonsScreenState extends ConsumerState<StudentLessonsScreen>
           Expanded(
             child: _shown == 0
                 ? _ComingUp(
-                    offer: switch (calendarOffer) {
-                      final words? => CalendarOfferCard(
-                        words,
-                        onPressed: openCalendar,
-                      ),
-                      null => null,
-                    },
+                    afterBooking: [
+                      if (bookingSent case final sent?) BookingSentCard(sent),
+                      if (calendarOffer case final words?)
+                        CalendarOfferCard(words, onPressed: openCalendar),
+                    ],
                   )
                 : const _History(),
           ),
@@ -104,10 +103,10 @@ class _StudentLessonsScreenState extends ConsumerState<StudentLessonsScreen>
 
 /// What needs an answer first, then everything else by date.
 class _ComingUp extends ConsumerWidget {
-  const _ComingUp({this.offer});
+  const _ComingUp({this.afterBooking = const []});
 
-  /// The card after a first booking, above the lessons.
-  final Widget? offer;
+  /// The green tick and the calendar card after a booking, above the lessons.
+  final List<Widget> afterBooking;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -158,8 +157,8 @@ class _ComingUp extends ConsumerWidget {
       onRefresh: () => ref.refresh(comingUpProvider.future),
       padding: _listPadding,
       children: [
-        if (offer case final offer?) ...[
-          offer,
+        for (final card in afterBooking) ...[
+          card,
           const SizedBox(height: HiCoachShape.space24),
         ],
         ...children,

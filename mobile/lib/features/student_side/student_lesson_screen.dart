@@ -15,6 +15,7 @@ import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../places/open_in_maps.dart';
+import 'booking_steps.dart';
 import 'calendar_offer_card.dart';
 import 'card_models.dart' show ApproveLink;
 import 'student_cancel_sheet.dart';
@@ -51,9 +52,9 @@ class StudentLessonScreen extends ConsumerStatefulWidget {
 }
 
 class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
-    with TakesCalendarOffer {
+    with TakesAfterBooking {
   @override
-  String get offerAt => widget.weeklyRequest
+  String get landsAt => widget.weeklyRequest
       ? Routes.studentWeeklyRequest(widget.id)
       : Routes.studentLesson(widget.id);
 
@@ -160,6 +161,7 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               ),
             ]
           : [
+              if (bookingSent case final sent?) BookingSentCard(sent),
               if (calendarOffer case final words?)
                 CalendarOfferCard(words, onPressed: openCalendar),
               if (lesson.notice case final notice?) StudentNotice(notice),
