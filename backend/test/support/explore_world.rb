@@ -8,9 +8,9 @@ module ExploreWorld
 
   # A coach a student could book: one sport (or several, name => cents) and weekly hours. `place` is a key of
   # FAR_PLACES whose position is read now (nil: no trip start). Returns the CoachProfile.
-  def make_coach(name, rates: { "Tennis" => 8000 }, tags: [], verified: false, place: nil, hours: true, fetched_at: Time.current)
+  def make_coach(name, rates: { "Tennis" => 8000 }, tags: [], verified: false, id_checked: verified, place: nil, hours: true, fetched_at: Time.current)
     user = User.create!(name: name, email: "#{name.parameterize}@example.sg", roles: %w[coach])
-    coach = CoachProfile.create!(user: user, tags: tags, verified_at: (Time.current if verified))
+    coach = CoachProfile.create!(user: user, tags: tags, verified_at: (Time.current if verified), id_checked_at: (Time.current if id_checked))
     rates.each do |sport_name, cents|
       sport = Sport.find_by("lower(name) = ?", sport_name.downcase) || Sport.create!(name: sport_name)
       CoachSport.create!(coach_profile: coach, sport: sport, hourly_rate_cents: cents)

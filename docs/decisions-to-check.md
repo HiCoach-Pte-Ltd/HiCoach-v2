@@ -420,6 +420,28 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   link. A closed student's review reads "A former student". The admin panel's student page shows "Closed",
   and the Payouts page's "Closed accounts that need you" also lists closed students who hold credit or whose
   card isn't removed yet.
+- **S10. Accounts nobody has signed in to for 3 years** (5 choices; "Accounts nobody signs in to"). The rule is
+  your retention policy's: an email, then closed 30 days later. Chosen: anything outstanding leaves the account
+  alone, not only money and credit; an account moved from the old app counts from the day it was moved; accounts
+  that are switched off or on the staff list are left alone; the email's words. The first
+  can't go out until 3 years after launch.
+- **S11. "Verified Coach" and "ID checked"** (5 choices; "Decisions of 21 Dec 2026", "The badge"). Staff tick what
+  they checked. "ID checked" has the outline of the seal. An ID alone doesn't open "Paid upfront" packages and
+  doesn't put the coach first in Find a coach. A coach verified before this rule keeps the badge with the older,
+  vaguer line until staff check both.
+- **S12. "Show me in Find a coach" and two tags** (6 choices; "Decisions of 21 Dec 2026"). The switch takes the
+  coach and their group classes out of Find a coach, and their link still works. "Group Lessons" also finds a coach
+  with a class to come open to "Anyone", full or not. "Trial Class" is gone, and a coach's promo code isn't
+  advertised on their card.
+- **S13. Six of the small choices, as built** (small choices 4, 5, 7, 8, 10 and 16 of 21 Dec 2026). The holiday limit
+  is counted from its first day, also when a holiday is changed. The help address in emails is plain words, not a
+  link. After 3 days a reminder comes at the hour the request was made, or at 8 am when that is at night. An urgent
+  email that couldn't be sent is tried again for 3 hours. Someone who owes for a lesson still can't join a waiting
+  list either way.
+- **S14. "Student didn't show up"** (11 choices; small choice 3 of 21 Dec 2026). One tap records it, from the lesson's
+  start until 48 hours after its end, and "Undo no-show" takes it back. No money moves. The student is never told by
+  HiCoach, but the record is on the page of evidence that staff can send to a bank in a card dispute, so a student
+  could read it there. Group classes have no such button. A missed lesson still counts in "Hours taught".
 
 ## Design findings waiting for your pick
 

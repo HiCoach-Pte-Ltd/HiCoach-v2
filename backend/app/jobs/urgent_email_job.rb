@@ -1,11 +1,11 @@
 # Sends an urgent email that waited for the push of the same notice, or leaves it out when that push
 # reached one of the person's phones (Emails::Urgent.after_push). Queued Emails::Urgent::PUSH_WAIT after
-# the notice by Emails::Urgent.send_for, with its id only. Run twice, it sends one email at most.
+# the notice by Emails::Urgent.send_for, with its id only. Run twice, it sends one email, or two if it
+# stopped just after sending the first.
 class UrgentEmailJob < ApplicationJob
   queue_as :default
 
-  # A fault before the claim (the database, reading the pushes) is tried again, 3 tries in all. A fault
-  # after it sends nothing on the next try: the claim is taken (Emails::Urgent.deliver).
+  # A fault is tried again, 3 tries in all, then Emails::Missed picks it up.
   retry_on StandardError, wait: :polynomially_longer, attempts: 3 do |job, error|
     Rails.logger.error("Urgent email for notification #{job.arguments.first} given up after 3 tries: #{error.class}: #{error.message}")
   end

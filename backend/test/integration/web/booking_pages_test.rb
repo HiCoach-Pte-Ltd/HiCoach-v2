@@ -382,14 +382,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   # Slice 11, piece 3 (plan, gap choice 9): the badge with its line, the tags and the showcase video.
   test "signed out, the page shows the badge and its line, the tags in their usual order and the video behind a button" do
     key = "coaches/#{coach.id}/video/rally.mp4"
-    coach.update!(verified_at: t("2026-12-01 10:00"), tags: %w[court_booking_required kid_friendly balls_provided], video_key: key)
+    coach.update!(verified_at: t("2026-12-01 10:00"), id_checked_at: t("2026-12-01 10:00"), tags: %w[court_booking_required kid_friendly balls_provided], video_key: key)
     at_sample_time { get PAGE }
     welcome = css_select(".web-book-welcome").sole
 
     badge = welcome.css("button.web-book-verified").sole
     assert_equal [ "Verified coach", "Verified Coach" ], [ badge.css(".web-sr").text, badge.css("span[aria-hidden=true]").text ]
     line = welcome.css("##{badge['aria-describedby']}").sole
-    assert_equal [ "HiCoach has checked this coach.", "false" ], [ line.text, badge["aria-expanded"] ]
+    assert_equal [ "HiCoach has checked this coach's ID and coaching certificate.", "false" ], [ line.text, badge["aria-expanded"] ]
     assert_equal [ "Balls Provided", "Kid-Friendly", "Court Booking Required" ], welcome.css(".web-book-tags li").map(&:text)
 
     # The signed link runs out (Coach::Media::READ_LINK, 6 hours), and only the button and its fallback link
@@ -404,18 +404,30 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(data-gone="This video didn&#39;t load. Reload the page to try again.")
   end
 
+  test "a coach whose ID alone was checked reads \"ID checked\", with the seal's outline and its own line" do
+    coach.update!(id_checked_at: t("2026-12-01 10:00"))
+    at_sample_time { get PAGE }
+    assert_select "button.web-book-verified" do
+      assert_select "span[aria-hidden=true]", "ID checked"
+      assert_select ".web-explore-seal.is-outline", 1
+    end
+    assert_select "#book-verified-line", "HiCoach has checked this coach's ID."
+    assert_not_includes response.body, "Verified Coach"
+  end
+
   test "a coach without a video, tags or the badge shows none of them, and no empty place for them" do
     at_sample_time { get PAGE }
     assert_select ".web-book-verified", 0
     assert_select ".web-book-tags", 0
     assert_select ".web-book-video", 0
-    assert_not_includes response.body, "HiCoach has checked this coach."
+    assert_not_includes response.body, "HiCoach has checked"
     assert_not_includes response.body, "data-book-badge"
 
-    coach.update!(tags: [ "trial_class" ])
+    coach.update!(tags: [ "court_provided" ], in_find_a_coach: false)
     at_sample_time { get PAGE }
+    assert_response :ok, "the link works for a coach who took themselves out of Find a coach"
     assert_select ".web-book-verified", 0, "tags alone don't make the coach verified"
-    assert_equal [ "Trial Class" ], css_select(".web-book-tags li").map(&:text)
+    assert_equal [ "Court Provided" ], css_select(".web-book-tags li").map(&:text)
   end
 
   test "signed in, the badge, the tags and the video are in the Ink band with the coach" do

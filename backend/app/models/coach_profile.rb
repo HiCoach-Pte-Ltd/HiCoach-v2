@@ -11,10 +11,11 @@ class CoachProfile < ApplicationRecord
   # How many times one reschedule request can offer; nil (not in the list) is no limit, 0 is no
   # reschedule requests.
   RESCHEDULE_TIMES_LIMITS = [ 0, 1, 2, 3, 5 ].freeze
-  # v1's six coach tags (spec, "Student web app"), in the order students see them.
+  # v1's coach tags (spec, "Student web app") without "Trial Class", which a promo code for new students
+  # replaces (Joshua, 21 Dec 2026), in the order students see them.
   TAGS = {
-    "balls_provided" => "Balls Provided", "kid_friendly" => "Kid-Friendly", "trial_class" => "Trial Class",
-    "group_lessons" => "Group Lessons", "court_provided" => "Court Provided", "court_booking_required" => "Court Booking Required"
+    "balls_provided" => "Balls Provided", "kid_friendly" => "Kid-Friendly", "group_lessons" => "Group Lessons",
+    "court_provided" => "Court Provided", "court_booking_required" => "Court Booking Required"
   }.freeze
   MAX_SURCHARGE_TIERS = 5
   # Whole km and whole dollars (spec, 7 Dec 2026); the most of each guards against a typing slip.
@@ -91,8 +92,10 @@ class CoachProfile < ApplicationRecord
     list.one? && sport_id.blank? ? list.first : list.find { _1.id == sport_id.to_s }
   end
 
-  # The verified badge, given by HiCoach staff (spec, Decided 9 Dec 2026).
+  # What HiCoach staff have checked (Admin::Verification): the ID and a coaching certificate, or the ID.
+  # Coach::Badge says it to students.
   def verified? = verified_at.present?
+  def id_checked? = id_checked_at.present?
 
   # The penalty points that count now (PenaltyPoint.count_now).
   def penalty_points_now(now = Time.current) = PenaltyPoint.count_now(penalty_points.to_a, now)

@@ -298,8 +298,8 @@ Smaller, found while building:
   "Couldn't load this class." instead, so nobody reads it today. Found 12 Dec.
   Fixed 16 Dec: the API now answers "That class isn't in your schedule." for a missing group class.
 - A holiday's dates have no limit, so one ending in a far year (9999) makes setting, previewing or changing it
-  walk every week and day and can stall the server, on hicoach.app and in the app's API. Needs Joshua's ruling
-  (a cap such as the last day within 1 year), since the spec says a holiday has no maximum. Found 12 Dec.
+  walk every week and day and can stall the server, on hicoach.app and in the app's API. Found 12 Dec.
+  Fixed 22 Dec: a holiday's last day is no more than 1 year after its first (small choice 4 of 21 Dec).
 - Fixed 16 Dec: a lesson Tom books for Chloe is held on his own card, so he already got the payer's line; the gap was another time for a
   skipped week, held on Lisa's card. Tom now reads "Lisa's bank wants Lisa to approve the payment for this lesson. Ask Lisa to approve it now, so the
   lesson can go ahead when Daniel accepts.", and the app shows it with no approval page to open.
@@ -387,8 +387,8 @@ Smaller, found while building:
   (`docs/requirements.md`, "A coach who leaves"; HiCoach removing a coach, with students' unused package credit
   paid back, is built, 16 Dec). A student or parent closing their account: built 22 Dec 2026 on the cautious
   side of each question below (`docs/requirements.md`, "A student or parent who leaves"). Still open there:
-  making the kept name and email anonymous after 7 years, and the email to accounts nobody has signed in to
-  for 3 years. Buying a package from the coach's booking page was built 22 Dec 2026.
+  making the kept name and email anonymous after 7 years. Accounts nobody has signed in to for 3 years are
+  emailed and closed 30 days later since 22 Dec 2026. Buying a package from the coach's booking page was built 22 Dec 2026.
 - **Slice 7, the student app** (`docs/superpowers/plans/2026-12-11-student-app.md`), in order: A5 the
   card (the server is built, 16 Dec; the app's screens are built, 16 Dec: "Your card" from Account, Pay now,
   adding or changing a card and the bank's approval in Airwallex's own card screen, the browser build's line to
@@ -605,6 +605,13 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   2. A student paid, Airwallex's answer was lost, and the coach was switched off or removed before HiCoach heard
      of it. The student now gets the credit, which nobody can book with, as they would had the answer arrived
      in time. Reply "refund" to send the money back at once instead, or "keep". Recommended: refund.
+- "Verified" on coaches who move from the old app. The old app marks some coaches "verified", and the import
+  gives them the badge. Your rule of 21 Dec says "Verified" needs an ID and a coaching certificate checked. Did
+  HiCoach check both for them? Reply "keep" if so, "ID only" if only the ID was checked, or "take away" to have
+  them start without a badge until staff have checked. Until you answer they keep it, with the older line
+  "HiCoach has checked this coach.", and their admin page asks staff to check. Recommended: take away, because
+  the badge is a public promise. A coach without it can't offer "Paid upfront" packages until staff check them or
+  a student has used every hour of a package.
 - A coach closing their own account (built 22 Dec 2026). Each is built on the cautious side, which moves no
   money and deletes nothing extra, until you answer:
   1. The wallet. "Paid on the next Sunday as usual" is built as HiCoach asking for the withdrawal in the

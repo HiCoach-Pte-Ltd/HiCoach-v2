@@ -1247,6 +1247,9 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 .web-explore-verified { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--emerald-700); font: 600 14px/20px var(--font-body); }
 .web-explore-seal { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--emerald-500); color: var(--ink); }
 .web-explore-seal .web-icon { width: 14px; height: 14px; }
+/* "ID checked": the seal's outline, in the words' colour, so it never reads as the verified seal. */
+.web-explore-seal.is-outline { border: 2px solid currentColor; background: none; color: inherit; }
+.web-explore-seal.is-outline .web-icon { width: 12px; height: 12px; }
 /* The price in Sora, as the brand's coach card has it. */
 .web-explore-line { margin: 0; font: 600 15px/22px var(--font-display); letter-spacing: -0.01em; }
 .web-explore-distance { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }

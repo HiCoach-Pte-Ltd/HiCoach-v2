@@ -18,7 +18,6 @@
   "tags": [
     { "key": "balls_provided", "label": "Balls Provided", "picked": false },
     { "key": "kid_friendly", "label": "Kid-Friendly", "picked": true },
-    { "key": "trial_class", "label": "Trial Class", "picked": false },
     { "key": "group_lessons", "label": "Group Lessons", "picked": false },
     { "key": "court_provided", "label": "Court Provided", "picked": false },
     { "key": "court_booking_required", "label": "Court Booking Required", "picked": false }
@@ -37,7 +36,7 @@
       "slug": "daniel-reyes",
       "name": "Daniel Reyes",
       "photo_url": null,
-      "badge": { "label": "Verified Coach", "spoken": "Verified coach" },
+      "badge": { "label": "Verified Coach", "spoken": "Verified coach", "seal": true },
       "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
       "sport_lines": ["Tennis, S$80 an hour"],
       "distance_line": "About 4 km from Tampines",
@@ -52,7 +51,7 @@
       "slug": "daniel-reyes",
       "name": "Daniel Reyes",
       "photo_url": "https://hicoach.app/assets/img/people/daniel-reyes.webp",
-      "badge": { "label": "Verified Coach", "spoken": "Verified coach" },
+      "badge": { "label": "Verified Coach", "spoken": "Verified coach", "seal": true },
       "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
       "sport_lines": ["Tennis, S$80 an hour"],
       "distance_line": "About 4 km from Tampines",

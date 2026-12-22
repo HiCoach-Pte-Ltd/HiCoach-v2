@@ -766,19 +766,10 @@ class _CardWords extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       spacing: 6,
                       children: [
-                        Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            color: c.emerald500,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Symbols.check_rounded,
-                            size: 14,
-                            weight: 700,
-                            color: c.ink,
-                          ),
+                        BadgeSeal(
+                          filled: badge.seal,
+                          size: 20,
+                          color: c.emerald700,
                         ),
                         Flexible(
                           child: Text(

@@ -19,7 +19,7 @@ module Coach
   # The 24-hour rule counts from the moment the holiday is set (now): a lesson less than 24 hours away
   # gets the coach a point, one exactly 24 hours away does not.
   # Refuses (Requests::Refused): invalid_date (not dates, the end before the start, the start before
-  # today), holiday_overlaps (another holiday of the coach shares a day).
+  # today, longer than Holidays::LONGEST), holiday_overlaps (another holiday of the coach shares a day).
   class HolidayPreview
     # lesson: the Lesson, or nil for a series week not created yet. series: the active series it belongs
     # to, or nil. payment: Lessons::Payment, or nil.
@@ -120,6 +120,8 @@ module Coach
       unless [ @starts_on, @ends_on ].all?(Date) && @ends_on >= @starts_on && @starts_on >= @now.in_time_zone.to_date
         raise ::Requests::Refused.new("invalid_date", Copy.refusal("holiday_date"))
       end
+      raise ::Requests::Refused.new("invalid_date", Copy.refusal("holiday_too_long")) if Holidays.too_long?(@starts_on, @ends_on)
+
       others = CoachHoliday.where(coach_profile: @coach)
       others = others.where.not(id: @except.id) if @except
       return unless others.where("starts_on <= ? AND ends_on >= ?", @ends_on, @starts_on).exists?

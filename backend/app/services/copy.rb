@@ -69,6 +69,7 @@ module Copy
     "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",
     # invalid_date, for a holiday's dates
     "holiday_date" => "Pick a first and last day that are today or later, with the last day not before the first.",
+    "holiday_too_long" => "A holiday can last up to 1 year. Pick an earlier last day.",
     "holiday_overlaps" => "You already have a holiday in those dates.",
     "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
@@ -120,6 +121,7 @@ module Copy
     "class_who" => "Tick yourself, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
     "class_card_needed" => "Add a card before you join.",
+    "class_wait_card_needed" => "Add a card to join automatically, or pick \"Tell me when there's a place\".",
     "class_card_declined" => "Your card was declined, so nobody has joined. Change your card, then join again.",
     "class_not_monthly" => "This class is paid for each time, not monthly.",
     "class_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then join.",

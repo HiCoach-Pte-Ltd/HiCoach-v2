@@ -111,7 +111,7 @@ module Student
         { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: @page.wait_lines,
           ways: { label: GroupClasses::Page::WAY_QUESTION,
                   options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
-          button: GroupClasses::Page::WAIT_BUTTON, blocked: blocked("Add a card to join the waiting list") }
+          button: GroupClasses::Page::WAIT_BUTTON, blocked: (blocked(nil) if @page.owes?) }
       end
 
       def api_path = "/api/v1/student/group_classes/#{@class.id}"

@@ -29,6 +29,16 @@ class RemindersScheduleTest < ActiveSupport::TestCase
     assert_equal t("2026-12-14 12:00"), next_at(on_the_hour, "2026-12-14 08:01", last: "2026-12-14 08:00")
   end
 
+  test "every 4 hours for the first 3 days, then once a day at the hour it was made" do
+    waiting = thing(made: "2026-12-14 09:00", lesson: "2026-12-24 18:00")
+
+    assert_equal t("2026-12-16 21:00"), next_at(waiting, "2026-12-16 17:01", last: "2026-12-16 17:00")
+    assert_equal t("2026-12-17 09:00"), next_at(waiting, "2026-12-17 08:01", last: "2026-12-17 08:00")
+    assert_equal t("2026-12-18 09:00"), next_at(waiting, "2026-12-17 09:01", last: "2026-12-17 09:00")
+    assert_not due?(waiting, "2026-12-17 13:00", last: "2026-12-17 09:00")
+    assert_equal t("2026-12-23 18:00"), next_at(waiting, "2026-12-23 09:01", last: "2026-12-23 09:00"), "24 hours before still comes"
+  end
+
   test "a moment at 10 pm exactly waits until 8 am; one a minute before goes" do
     at_ten = thing(made: "2026-12-14 18:00", lesson: "2026-12-19 18:00")
     assert_not due?(at_ten, "2026-12-14 22:00")

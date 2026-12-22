@@ -369,6 +369,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_220000) do
     t.boolean "review_notices", default: true, null: false
     t.boolean "confirm_same_time_accept", default: true, null: false
     t.datetime "removed_at"
+    t.datetime "id_checked_at"
+    t.boolean "in_find_a_coach", default: true, null: false
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["trips_start_place_id"], name: "index_coach_profiles_on_trips_start_place_id"
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true
@@ -1489,6 +1491,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_220000) do
     t.datetime "sign_ins_ended_at"
     t.boolean "name_needed", default: false, null: false
     t.datetime "closed_at"
+    t.datetime "inactive_told_at"
     t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true
     t.index ["apple_uid"], name: "index_users_on_apple_uid", unique: true
     t.index ["email"], name: "index_users_on_email", unique: true
