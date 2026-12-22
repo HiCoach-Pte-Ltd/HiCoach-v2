@@ -4,8 +4,8 @@ module Reminders
   # 4 lessons, the first at 7:00 am"; none for a coach with nothing tomorrow. GET /api/v1/coach/briefing
   # gives the list (items) for the briefing screen. Phone app only: the push is all there is of it.
   #
-  # A group class counts once it will run: open, and either past its 8 pm check for too few students
-  # (GroupClasses::MinimumCheck) or with enough students counted for it now, so a class that check is
+  # A group class counts once it will run: open, and either past its 8 pm check for too few students, or made too
+  # late for it (GroupClasses::MinimumCheck), or with enough students counted for it now, so a class that check is
   # about to cancel isn't announced. The line counts lessons and classes apart: "Tomorrow: 2 lessons and
   # 1 group class, the first at 7:00 am"; the first is whichever starts first.
   #
@@ -29,7 +29,7 @@ module Reminders
       lessons = Lesson.where(coach_profile: coach_profile, status: "confirmed", starts_at: day).includes(:learner).to_a
       classes = GroupClass.where(coach_profile: coach_profile, status: "open", starts_at: day).includes(:sport).to_a
       counted = GroupClassPlace.counted.where(group_class_id: classes.map(&:id)).group(:group_class_id).count
-      classes = classes.select { _1.night_checked_at || counted.fetch(_1.id, 0) >= _1.min_students }
+      classes = classes.select { !_1.night_check_ahead? || counted.fetch(_1.id, 0) >= _1.min_students }
       (lessons.map { Item.new(kind: "lesson", record: _1, starts_at: _1.starts_at) } +
         classes.map { Item.new(kind: "group_class", record: _1, starts_at: _1.starts_at) }).sort_by { [ _1.starts_at, _1.kind ] }
     end

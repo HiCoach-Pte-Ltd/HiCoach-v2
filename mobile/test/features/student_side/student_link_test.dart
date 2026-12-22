@@ -509,12 +509,13 @@ void main() {
               refused = true;
               return errorReply(409, 'link_closed');
             }(),
-            ('GET', _path) when refused => jsonReply(
-              200,
-              _closed('Daniel cancelled this lesson', [
+            ('GET', _path) when refused => jsonReply(200, {
+              ..._closed('Daniel cancelled this lesson', [
                 "Ask Daniel for a new link if you'd like another lesson.",
               ]),
-            ),
+              // The chat with him can't be opened any more.
+              'chat_url': null,
+            }),
             _ => null,
           },
         ),
@@ -525,6 +526,7 @@ void main() {
       expect(app.requestsTo('GET', _path), hasLength(2));
       expect(find.text('Daniel cancelled this lesson'), findsOneWidget);
       expect(_accept, findsNothing);
+      expect(find.text('Message Daniel'), findsNothing);
     });
 
     testPhone('when what the card pays has changed, it says so, shows it as '

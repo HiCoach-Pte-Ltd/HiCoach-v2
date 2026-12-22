@@ -40,7 +40,7 @@ module Student
     def coach_name = coach.user.name
     def coach_first_name = Copy.first_name(coach_name)
     def coach_photo_url = coach.photo_link
-    def chat_path = "/chat/#{coach.slug}"
+    def chat_path = Chat::StudentChat.path(coach, @user)
 
     def title = "#{Coach::LessonDetailLines.title(@lesson)} with #{coach_name}"
 
