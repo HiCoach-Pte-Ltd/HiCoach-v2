@@ -125,7 +125,34 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
 
   test "signed out, a lesson's page goes to the home" do
     get "/home/lessons/#{lessons(:chloe_today).id}"
-    assert_redirected_to "/home"
+    assert_redirected_to student_home_page_path(return_to: request.path)
+  end
+
+  # A lesson's link in Lisa's calendar, tapped in a browser where she isn't signed in.
+  test "signing in from a lesson's link goes on to the lesson, also after a wrong password" do
+    page = "/home/lessons/#{lessons(:chloe_today).id}"
+    get page
+    follow_redirect!
+    assert_select "form[action='/auth/password'] input[name=return_to][value=?]", page
+
+    post "/auth/password", params: { email: users(:lisa).email, password: "not-her-password", return_to: page }
+    2.times { follow_redirect! }
+    assert_select "p#sign-in-error", "Email or password is not right."
+
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: page }
+    assert_redirected_to page
+    follow_redirect!
+    assert_response :ok
+
+    users(:lisa).update_columns(switched_off_at: Time.current)
+    get page
+    follow_redirect!
+    assert_select "p#sign-in-error", /switched off/
+  end
+
+  test "Home goes on only to an address on this site" do
+    get "/home", params: { return_to: "//elsewhere.example/home" }
+    assert_select "form[action='/auth/password'] input[name=return_to][value='/home']"
   end
 
   test "no coach can take home as a booking page name" do

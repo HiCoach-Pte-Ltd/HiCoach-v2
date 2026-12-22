@@ -16,7 +16,7 @@ module Web
     class_attribute :tab, default: :home
 
     before_action :keep_private
-    helper_method :current_user, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
+    helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
                   :unread_messages
 
     # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs:
@@ -148,6 +148,13 @@ module Web
     # Where a page goes back to: the return address it was given, or else the student's Home. Not "/",
     # which is the website on hicoach.app and isn't there at all on the test site (found 12 Dec 2026).
     def return_path_or_home = safe_return_path(params[:return_to]) || student_home_page_path
+
+    # A page only its own person sees, opened signed out (a lesson's link in an email or a calendar): Home has the
+    # sign-in buttons and goes on to the page. A line for them (a wrong password, an account switched off) goes along.
+    def go_sign_in
+      flash.keep
+      redirect_to(request.get? || request.head? ? student_home_page_path(return_to: request.fullpath) : student_home_page_path)
+    end
 
     # Only an address on this site: "/l/K7QM4-XP2RD", never "//elsewhere" or "https://...". It may keep an
     # encoded query, as Find a coach's filters are ("/explore?sport=tennis&tags=kid_friendly"; slice 11,

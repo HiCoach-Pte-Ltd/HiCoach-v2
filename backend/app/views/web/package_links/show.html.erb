@@ -1,4 +1,6 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :preview_title, "A lesson package from your coach" %>
+<% content_for :preview_line, "Open it to see what the package gives and its price." %>
 <% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
 
@@ -214,7 +216,7 @@
     <% end %>
   <% end %>
 
-  <% if state == :other_account %>
+  <% if state == :other_account || (state == :bought_other && current_user) %>
     <%= form_with url: "/auth", method: :delete do %>
       <%= hidden_field_tag :return_to, request.path %>
       <button type="submit" class="web-button web-button-secondary">Sign out</button>

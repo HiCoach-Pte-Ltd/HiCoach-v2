@@ -21,7 +21,7 @@ class WebReviewPagesTest < ActionDispatch::IntegrationTest
 
   test "signed out, the page and its forms go to Home, which asks to sign in" do
     get PAGE
-    assert_redirected_to "/home"
+    assert_redirected_to student_home_page_path(return_to: request.path)
     post PAGE, params: { stars: 5 }
     assert_redirected_to "/home"
     delete PAGE
