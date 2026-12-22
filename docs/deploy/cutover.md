@@ -40,6 +40,16 @@ A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all 
 Apple Pay on hicoach.app needs `docs/deploy/staging.md`, step 13, done again in the real Airwallex account once
 v2 answers on that address. Leave `AIRWALLEX_APPLE_PAY` off until then: cards work without it.
 Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
+PayNow for packages is the same with step 15, item 1, and `AIRWALLEX_PAYNOW`. Leave it off until it has been tried on the
+test site: nothing about it has been yet.
+
+Crash reports: put `SENTRY_DSN` on the live backend, the same value as the test site's `STAGING_SENTRY_DSN`
+(`docs/deploy/joshua-steps.md`, N), once the privacy policy says so (N, "Before you start"). Without it nothing breaks,
+and a live error is only in the server's log.
+
+Ending Sign in with Apple when an account closes: put `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID` and `APPLE_SIGN_IN_KEY`
+on the live backend (`docs/deploy/joshua-steps.md`, P). Without them accounts close as before, and HiCoach stays on
+the person's list at Apple.
 
 ## The night, in order
 
@@ -55,7 +65,9 @@ Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
    (`docs/deploy/rehearsal.md`, "Loading a copy of v1"). The import refuses a login that can write.
 5. **v2 holds no earlier import.** If a try was made before, empty v2 first: build its database again
    (`bin/rails db:drop db:create db:schema:load`, then the staff list). There is no command that
-   removes only imported rows.
+   removes only imported rows. A copy imported before 23 Dec 2026 (pull request #723) needs importing
+   again too: it didn't write down which lessons came as booked, so a lesson within 24 hours of the import
+   is cancelled there instead of going ahead.
 6. **A dry run, then the real run.** Read the dry run's report before the real one.
 
    ```bash
@@ -88,7 +100,16 @@ Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
    ends "Every number passes." or "NO-GO". Then a person does the rest of the checklist in
    `docs/requirements.md` ("Go or no-go check"): an email login and a Google login both work, a
    sample of credit balances, a test card, a test payout.
-9. **Go:** the person running the cutover turns v2's job workers and scheduler on, then v2 is
+   **Look at the note "lessons with no card that are cancelled with nobody asked" before "Go".** It gives how
+   many would be cancelled at the first run of the jobs, how many more in the day after the import, and the
+   time the jobs must be running by. No saved card has moved, and a lesson must have its card held 24 hours
+   before it starts, or by the end of its free cancellation if that is earlier. The first run of the jobs
+   cancels, free, every lesson already past that time, and its student was never asked for a card. For
+   example: the import runs at 1 am, the jobs start at 5 am, and a lesson at 4 am the next day is cancelled.
+   A lesson that starts within 24 hours of the import is safe: it goes ahead, and its student is asked to
+   pay at once.
+9. **Go, as soon as the check passes.** Start the jobs soon after the import and well before the time in that
+   note, so students have time to add a card. The person running the cutover turns v2's job workers and scheduler on, then v2 is
    released in the stores. If a store may still review the app, make the reviewers' two sign-ins again
    (`bin/rails reviewers:reset`; `docs/deploy/joshua-steps.md`, O, item 3), after the check above so its
    counts stay v1's. **No-go:** v2 is not released, v1's database is made writable again and its

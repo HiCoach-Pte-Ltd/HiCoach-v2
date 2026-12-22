@@ -389,10 +389,18 @@ module Student
 
     def note_for_coach = @lesson.student_note_for_coach.presence
 
+    # The coach's note for the student from the previous lesson, until this one has its own (Coach::PreviousNotes,
+    # whose rule it is); nil too for a login that can't open the lesson the note was written on.
+    def previous_note
+      @previous_note ||= Coach::PreviousNotes.new(@lesson, now: @now).note_for_student&.then { _1 if Family.member?(@user, _1.lesson) }
+    end
+
     # The notes, as the app's lesson screen labels them: [["From Daniel", text], ["From you", text]], the
+    # first "From Daniel · previous lesson, Sat 5 Dec" until the coach writes one for this lesson, the
     # second "From Lisa" when the other parent booked the lesson. Only the ones written.
     def notes
-      [ [ "From #{coach_first_name}", note_for_student ],
+      before = previous_note
+      [ before ? [ "From #{coach_first_name} · previous lesson, #{Copy.day(before.from)}", before.text ] : [ "From #{coach_first_name}", note_for_student ],
         [ "From #{other_payer ? Copy.first_name(other_payer.name) : 'you'}", note_for_coach ] ].select(&:last)
     end
 
