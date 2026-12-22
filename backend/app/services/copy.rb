@@ -260,7 +260,13 @@ module Copy
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_needs_approval" => "Your bank wants to approve this payment with you.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
-    "package_price_changed" => "The price changed. Check the new price and try again."
+    "package_price_changed" => "The price changed. Check the new price and try again.",
+    "paynow_unavailable" => "PayNow couldn't be opened right now. Try again in a minute, or pay by card.",
+    "paynow_promo_code" => "PayNow can't be used with a promo code. Pay by card, or take the code out.",
+    "paynow_still_open" => "Your last PayNow code is still open. If you've paid it, your package shows here in a few minutes. " \
+                           "If you haven't, try again in 10 minutes.",
+    "paynow_not_in" => "Your payment hasn't reached us yet. If you've paid, don't pay again: refresh this page in a few minutes to see your package.",
+    "paynow_sent_back" => "This package can't be bought through this link any more. Your money is going back to the bank account you paid from."
   }.freeze
 
   # The lowest rate a coach can set is the lowest card payment of the fee in force now (CoachSport.rate_range).
