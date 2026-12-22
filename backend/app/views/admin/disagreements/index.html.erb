@@ -53,6 +53,10 @@
     </p>
     <p><%= link_to "The lesson's history", admin_lesson_path(lesson) %>
       <% if (chat = @chats[[ lesson.coach_profile_id, lesson.payer_id ]]) %> · <%= link_to "Their chat", admin_chat_path(chat) %><% end %></p>
+    <% if lesson.student_no_show_at %>
+      <p><%= coach %> recorded that <%= lesson.learner.name %> didn't show up, <%= sg_time(lesson.student_no_show_at) %>.
+        <span class="admin-muted">The student isn't told of this record.</span></p>
+    <% end %>
 
     <p><strong><%= disagreement.opened_by.name %></strong> <span class="admin-muted">(<%= disagreement.side %>) disagrees, <%= sg_time(disagreement.opened_at) %></span></p>
     <p class="admin-text"><%= disagreement.reason %></p>

@@ -53,6 +53,10 @@ module Copy
     # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
     "class_not_reportable" => "Weather can be reported once for a class, while it is on and a student is in it.",
     "no_show_answered" => "That report has already been answered, or it was taken back.",
+    # The coach's record that the student didn't show up (StudentNoShows)
+    "cant_record_no_show" => "You can record this from the lesson's start until 48 hours after it ends, unless the lesson was cancelled, " \
+                             "weather was reported, or a report that you didn't show up is open or accepted.",
+    "cant_undo_no_show" => "This can't be undone any more: the 48 hours after the lesson are over.",
     # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
     "cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the lesson are over.",
     "disagree_text" => "Say what happened, in up to 1,000 characters.",

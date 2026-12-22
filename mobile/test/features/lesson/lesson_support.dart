@@ -26,6 +26,7 @@ TestApp lessonApp(
   ResponseBody Function(RequestOptions)? weatherReportReply,
   ResponseBody Function(RequestOptions)? answerReply,
   ResponseBody Function(RequestOptions)? noShowReply,
+  ResponseBody Function(RequestOptions)? studentNoShowReply,
   DateTime? now,
   List<Override> overrides = const [],
 }) => TestApp(
@@ -60,6 +61,9 @@ TestApp lessonApp(
     }
     if (o.path.contains('/no_show_report/') && noShowReply != null) {
       return noShowReply(o);
+    }
+    if (o.path.endsWith('/student_no_show') && studentNoShowReply != null) {
+      return studentNoShowReply(o);
     }
     if (o.path.endsWith('/waiver') && o.method == 'POST') {
       return waiverReply != null

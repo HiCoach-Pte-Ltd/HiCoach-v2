@@ -295,6 +295,8 @@ Rails.application.routes.draw do
             post :agree
             post :decline
           end
+          # The coach records that the student didn't show up, or takes it back (21 Dec 2026).
+          resource :student_no_show, only: %i[create destroy], format: false
           # Disagreeing about a lesson, or answering the student who did (spec, 11 Dec 2026).
           resource :disagreement, only: :create, format: false do
             # The photos and PDFs added to it: an upload link, adding them to words already sent, and opening one.

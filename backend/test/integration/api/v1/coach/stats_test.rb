@@ -31,8 +31,11 @@ class CoachStatsApiTest < ActionDispatch::IntegrationTest
     asked = create_request(learner: :marcus, starts_at: t("2027-01-05 07:00"), ends_at: t("2027-01-05 08:00"), created_at: t("2026-12-11 11:00"))
     LessonEvent.record!(asked, "declined", at: t("2026-12-11 11:42"), user: users(:daniel))
     weather_and_package
+    missed = create_confirmed(learner: :marcus, starts_at: t("2026-12-11 05:00"), ends_at: t("2026-12-11 06:00"), status: "completed")
+    StudentNoShows.record(missed, now: t("2026-12-11 05:20"))
     body = stats
     assert_matches_example "coach_stats.json", body
+    assert_equal({ "label" => "Student didn't show up", "line" => "1" }, body["lessons"]["rows"].last)
     assert_equal [ "2026-12", "Your open hours, December so far", "Rest of December" ],
                  [ body["period"], body["hours"]["title"], body["rest"]["title"] ]
     assert_equal [ 100, 100 ], [ body["hours"], body["rest"] ].map { |hours| hours["parts"].sum { _1["percent"] } }

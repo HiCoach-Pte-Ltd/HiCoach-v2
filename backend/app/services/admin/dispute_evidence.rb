@@ -102,6 +102,10 @@ module Admin
       if (report = @lesson.no_show_report)
         rows << Report.new(at: report.reported_at, what: "Coach didn't show up, reported by the student", text: answer(report).upcase_first)
       end
+      if @lesson.student_no_show_at
+        rows << Report.new(at: @lesson.student_no_show_at, what: "Student didn't show up, recorded by the coach",
+                           text: "The coach's own record: the student isn't told of it, and the charge doesn't depend on it")
+      end
       if (disagreement = @lesson.disagreement)
         rows << Report.new(at: disagreement.opened_at, what: "Disagreement opened by the #{disagreement.side}", text: disagreement.reason)
         rows << Report.new(at: disagreement.replied_at, what: "Reply", text: disagreement.reply) if disagreement.replied_at
@@ -136,14 +140,15 @@ module Admin
 
     def minutes_line(label, minutes) = LessonMoney::Line.new(label: label, value: Copy.duration(minutes))
 
-    # What became of a lesson with the package's credit, with any credit given back for it since and a
-    # student's report that the coach didn't show up.
+    # What became of a lesson with the package's credit, with any credit given back for it since, a
+    # student's report that the coach didn't show up, and the coach's record that the student didn't.
     def outcome(use)
       lesson = use.lesson
       back = lesson.credit_batches.sum(&:minutes)
       report = lesson.no_show_report
       [ went(use, lesson), ("#{Copy.credits(back)} given back" if back.positive?),
-        ("the student reported that the coach didn't show up, and #{answer(report)}" if report) ].compact.join("; ")
+        ("the student reported that the coach didn't show up, and #{answer(report)}" if report),
+        ("the coach recorded that the student didn't show up" if lesson.student_no_show_at) ].compact.join("; ")
     end
 
     # A lesson that holds the credit is still booked. One that used it went ahead, or was cancelled with a
