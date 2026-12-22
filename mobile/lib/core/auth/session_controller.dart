@@ -307,7 +307,9 @@ class SessionController extends Notifier<SessionState> {
     try {
       await _signIn('/api/v1/sessions/apple', {
         'identity_token': result.identityToken,
-        if (result.name != null) 'name': result.name,
+        'name': ?result.name,
+        'authorization_code': ?result.authorizationCode,
+        'redirect_uri': ?result.redirectUri,
       });
     } on ApiError catch (e) {
       await _askForCodeIfNeeded(e, 'Apple');

@@ -168,10 +168,10 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
             else
               OutlinedButton(
                 onPressed: () => _pick(choice),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: c.danger,
-                  side: BorderSide(color: c.danger),
-                ),
+                style: OutlinedButton.styleFrom(foregroundColor: c.danger)
+                    .copyWith(
+                      side: hcButtonSide(c, rest: BorderSide(color: c.danger)),
+                    ),
                 child: Text(choice.label),
               ),
           const _KeepButton(),
@@ -247,16 +247,21 @@ class _CancelClassSheetState extends State<_CancelClassSheet> {
           // The outcome is shown above the button before it is tapped.
           OutlinedButton(
             onPressed: reason == null ? null : _confirm,
-            style: OutlinedButton.styleFrom(
-              backgroundColor: c.paper,
-              foregroundColor: c.danger,
-              disabledForegroundColor: c.grey,
-              disabledBackgroundColor: c.paper2,
-              side: BorderSide(
-                color: reason == null ? c.line : c.danger,
-                width: 1.5,
-              ),
-            ),
+            style:
+                OutlinedButton.styleFrom(
+                  backgroundColor: c.paper,
+                  foregroundColor: c.danger,
+                  disabledForegroundColor: c.grey,
+                  disabledBackgroundColor: c.paper2,
+                ).copyWith(
+                  side: hcButtonSide(
+                    c,
+                    rest: BorderSide(
+                      color: reason == null ? c.line : c.danger,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
             child: Text(_confirmLabel(choice)),
           ),
           const _KeepButton(),

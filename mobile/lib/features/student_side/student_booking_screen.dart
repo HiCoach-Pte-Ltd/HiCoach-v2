@@ -32,6 +32,7 @@ import 'calendar_offer_card.dart';
 import 'card_models.dart' show AskingCard;
 import 'class_row.dart';
 import 'coach_video_screen.dart';
+import 'report_widgets.dart';
 import 'review_widgets.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
@@ -689,6 +690,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                   ..._shut(screen),
                                   ..._classes(screen),
                                   ..._reviews(screen),
+                                  ..._reportCoach(screen),
                                 ]
                               : _step == _Step.custom
                               ? _customStep()
@@ -729,6 +731,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                   ..._classes(screen),
                                   ..._times(screen),
                                   ..._reviews(screen),
+                                  ..._reportCoach(screen),
                                 ],
                         ],
                       ),
@@ -845,7 +848,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
               ),
             ),
           ),
-          for (final review in reviews.newest) ReviewCard(review),
+          for (final review in reviews.newest)
+            ReportableReview(
+              review,
+              slug: widget.slug,
+              words: screen.reportReview,
+            ),
           if (reviews.more)
             OutlinedButton(
               onPressed: () => context.push(Routes.studentReviews(widget.slug)),
@@ -855,6 +863,16 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       ),
     ];
   }
+
+  /// "Report this coach", last, as on hicoach.app. Not on one's own page.
+  List<Widget> _reportCoach(BookingScreen screen) => [
+    if (screen.reportCoach case final words?)
+      ReportLink(
+        path: '/api/v1/student/coaches/${widget.slug}/report',
+        words: words,
+        reportedLine: screen.coachReportedLine,
+      ),
+  ];
 
   /// The custom time: loading and failed until its first answer, then the
   /// day, start and end with the answer.

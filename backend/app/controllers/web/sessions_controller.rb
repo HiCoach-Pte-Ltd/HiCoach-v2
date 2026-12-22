@@ -43,11 +43,16 @@ module Web
       social_sign_in("google") { Identity::SocialLogin.google(google_claims, password: params[:password]) }
     end
 
-    # POST /auth/apple {id_token, name}: the token from Sign in with Apple, and the name Apple gives
-    # on the first sign-in only.
+    # POST /auth/apple {id_token, name, code}: the token from Sign in with Apple, the name Apple gives on the
+    # first sign-in only, and Apple's one-time code (Identity::AppleLinks).
     def apple
       token = params.require(:id_token)
-      social_sign_in("apple") { Identity::SocialLogin.apple(Identity::AppleToken.verify(token), name: params[:name]) }
+      social_sign_in("apple") do
+        claims = Identity::AppleToken.verify(token)
+        Identity::SocialLogin.apple(claims, name: params[:name]).tap do |user|
+          Identity::AppleLinks.keep_soon(user, claims, code: params[:code], redirect_uri: apple_return_url)
+        end
+      end
     end
 
     # GET /auth/apple: the return address Apple needs registered; the popup answers the page itself.

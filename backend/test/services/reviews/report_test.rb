@@ -1,8 +1,9 @@
 require "test_helper"
 require Rails.root.join("test/support/review_world")
 
-# Daniel asks HiCoach to look at a review about him (spec, "Find a coach, 14 Dec 2026"). Which review is his
-# to report is the endpoint's check (Api::V1::Coach::ReviewsController).
+# Daniel, or a student who read it, asks HiCoach to look at a review (spec, "Find a coach, 14 Dec 2026" and
+# "Reporting a review or a coach's profile"). Which review is theirs to report is the caller's check
+# (Api::V1::Coach::ReviewsController, Student::Reports).
 class Reviews::ReportTest < ActiveSupport::TestCase
   include ReviewWorld
 
@@ -13,7 +14,10 @@ class Reviews::ReportTest < ActiveSupport::TestCase
   def daniel = coach_profiles(:daniel)
   def review = @review ||= make_review(daniel, stars: 1, words: "Rude.")
   def staff = users(:marcus)
-  def report(reason: "Not true, we never met.", at: Time.current) = Reviews::Report.call(review: review, coach: daniel, reason: reason, now: at)
+
+  def report(reason: "Not true, we never met.", at: Time.current, by: users(:daniel))
+    Reviews::Report.call(review: review, reporter: by, reason: reason, now: at)
+  end
 
   def refused(&)
     error = assert_raises(Requests::Refused, &)
@@ -54,6 +58,20 @@ class Reviews::ReportTest < ActiveSupport::TestCase
   test "two sent at once keep one open report: the unique index decides" do
     report
     assert_raises(ActiveRecord::RecordNotUnique) { ReviewReport.create!(review: review, reporter: users(:daniel)) }
+  end
+
+  test "each person has their own open report of a review, and staff leaving one leaves them all" do
+    mine = report.report
+    lisas = report(by: users(:lisa), reason: "Rude words.").report
+    assert_equal [ users(:daniel), users(:lisa) ], [ mine, lisas ].map(&:reporter)
+
+    Reviews::Leave.call(report: lisas, staff: staff, now: NOW + 1.hour)
+    assert_equal [ [ NOW + 1.hour, staff.id, "left" ] ] * 2, [ mine, lisas ].map { _1.reload.values_at(:handled_at, :handled_by_id, :outcome) }
+
+    # A closed report pressed again from an older page closes nothing that came in since.
+    later = report(at: NOW + 2.hours).report
+    Reviews::Leave.call(report: lisas, staff: staff, now: NOW + 3.hours)
+    assert_nil later.reload.handled_at
   end
 
   test "a review staff already hid stores nothing, and the coach reads the same line" do
