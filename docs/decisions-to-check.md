@@ -260,6 +260,38 @@ What is left in the wallet after the students are paid back (small choice 18 of 
   student couldn't use the hours while the dispute ran. This now also pays a coach HiCoach has removed. Your answer is
   needed (`docs/roadmap.md`, "Questions for Joshua").
 
+### Two parents and one child in a class
+
+Your answer of 21 Dec: when Tom adds Chloe back for one week of a class Lisa booked, only that week is Tom's.
+The details are in `docs/requirements.md` under "Small choices Joshua left to Claude", 15 and 17, and two
+questions are in `docs/roadmap.md`.
+
+- **M90. A late cancel that the other parent takes back.** Lisa gives up Chloe's place late, so she owes for it.
+  Built: once Chloe is in the class again on Tom's card, only Tom pays. Lisa's hold is let go and she is told. Until
+  then, and if Tom's payment fails, Lisa still pays.
+- **M91. Both parents at the same moment.** Built: if Lisa takes the place back while Tom's bank is still being
+  asked, it is hers and Tom's payment is let go. If one parent's try fails, nothing changes for the other.
+- **M92. "For Wed 16 Dec only" means only that day.** Built: Tom never gets, or pays for, more than the page told
+  him, whatever Lisa does meanwhile. If that class has started or left his schedule, he is refused and nothing
+  is held.
+- **M93. A week the other parent already pays for stays theirs** when one of them joins every week.
+- **M94. Weeks given up.** Built: another week Lisa gave up stays given up when Tom adds one. When Lisa joins again
+  herself, every week she gave up comes back, except one Tom added.
+- **M95. Tom's declined cards.** Built: they lose that week only and don't count towards the 3 after which a
+  student leaves the weekly class.
+- **M96. After Lisa's last paid day.** Built: once she has cancelled the series and her paid month is over, a class
+  is joined as anyone joins, by her or by Tom.
+- **M97. A week covered by Lisa's paid month.** Built: adding Chloe back costs Tom nothing. If the coach cancels
+  that week, or weather stops it, whoever paid for the month is told too.
+- **M98. A holiday that gave up Tom's week and is then removed.** Built: the week comes back as Tom's, on his card.
+- **M99. The notice when a paid month ends** (your small choice 17). Built: once for each student, to whoever pays for
+  the weekly class, 3 days before the first hold for a single class, which is 9 days before that class. In the
+  app and as a push, with no email. Not sent to an account that is off, to someone who joined afresh, or to
+  someone already held or charged for single classes. No month can be bought any more, so it only reaches
+  families who paid for one before.
+- **M100. A class with a waiting list.** If the free hour passes with the place given up, neither parent pays. That
+  was so before and hasn't changed.
+
 ### A coach's promo code on a package
 
 The full questions, with the S$955 example, are in `docs/roadmap.md` under "Questions for Joshua", and every

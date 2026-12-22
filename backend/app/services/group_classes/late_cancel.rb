@@ -38,20 +38,25 @@ module GroupClasses
 
     # Someone has joined: when the class would now be over its capacity with those who cancelled
     # late, the first of them had their place taken, so the coach is paid for it already and they pay
-    # nothing (class_place_taken). Run it inside the coach's lock.
+    # nothing (class_place_taken). First, whoever cancelled late for a learner who is in the class again: their
+    # other parent took the place back and pays for it, and nobody pays twice for one place. Run it inside
+    # the coach's lock.
     def self.free_taken(group_class)
-      late = group_class.places.late.includes(:learner, :payer).order(:cancelled_at, :id).to_a
+      there = group_class.places.confirmed.includes(:payer).index_by(&:learner_id)
+      back, late = group_class.places.late.includes(:learner, :payer).order(:cancelled_at, :id).partition { there.key?(_1.learner_id) }
+      back.each { free([ _1 ], back_by: there[_1.learner_id].payer) }
       over = group_class.joined + late.size - group_class.capacity
       free(late.first([ over, 0 ].max))
     end
 
     # Someone else took what these students cancelled late for, so they pay nothing and are told
     # (class_place_taken): a student their place (free_taken), or another booking the time of a
-    # one-off class nobody is in any more (Requests::DeclineCompeting).
-    def self.free(places)
+    # one-off class nobody is in any more (Requests::DeclineCompeting). back_by: the other parent, who took
+    # the same student's place back.
+    def self.free(places, back_by: nil)
       places.each do |place|
         place.update!(late_charge_cents: nil, still_counts: nil)
-        tell(place, "class_place_taken")
+        tell(place, "class_place_taken", **{ back_by: back_by&.name }.compact) unless back_by == place.payer
       end
     end
 
