@@ -56,6 +56,21 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
     end
   end
 
+  test "once it has started the page stops filling the class, and once it has ended says what each student pays" do
+    group_class = class_of_three
+    page = ->(at) { GroupClasses::Details.call(group_class.reload, now: at).values_at(:lines, :can_share) }
+    assert_match(/\ANeeds at least 2 students/, page.(now).first.sole)
+    assert page.(now).last
+    assert_equal [ [], false ], page.(t("2026-12-16 08:00"))
+    assert_equal [ [ "This class has ended. Each student pays S$50." ], false ], page.(t("2026-12-16 09:00"))
+
+    report(group_class)
+    assert_equal [ "This class has ended." ], page.(t("2026-12-16 09:00")).first, "weather_line says what they pay"
+    group_class.update_columns(weather_stopped_at: nil, weather_played_minutes: nil)
+    group_class.places.destroy_all
+    assert_equal [ "This class has ended. Nobody joined." ], page.(t("2026-12-16 09:00")).first
+  end
+
   test "nothing played: nobody is charged or owes anything, and the holds are let go" do
     with_payments do |fake|
       group_class = class_of_three

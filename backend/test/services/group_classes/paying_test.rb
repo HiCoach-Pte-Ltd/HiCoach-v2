@@ -60,6 +60,26 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "once the class is over its page says so, and what was charged for each place" do
+    group_class = make_class
+    %i[lisa priya].each { give_card(users(_1)) }
+    page = lambda do |user, at|
+      screen = Student::App::ClassScreen.new(group_class.reload, users(user), now: at).call
+      [ screen[:title], screen[:lines] ]
+    end
+    with_payments do
+      join(group_class, :lisa, child_names: [ "Chloe" ])
+      join(group_class, :priya)
+      ends = t("2026-12-16 09:00")
+      assert_equal "Your place is booked", page.(:priya, ends - 1.minute).first
+      about = "Beginners' clinic with Daniel Reyes."
+      assert_equal [ "This class has ended", [ about, "Not charged yet." ] ], page.(:priya, ends)
+      run_job(ends)
+      assert_equal [ "This class has ended", [ about, "S$60 charged to your card." ] ], page.(:priya, ends)
+      assert_equal [ "This class has ended", [ about, "Chloe: S$60 charged to your card." ] ], page.(:lisa, ends)
+    end
+  end
+
   # The job's run and another one overlap: the other charges the class at the moment this one goes to
   # charge its first place, which is after this one read that the place wasn't charged yet.
   test "two runs charging one class at once take each place's money once, and nobody is recorded as owing" do

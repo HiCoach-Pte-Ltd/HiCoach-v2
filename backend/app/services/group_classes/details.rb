@@ -27,6 +27,8 @@ module GroupClasses
   #   can_report_weather  whether the coach can say now that weather stopped it (WeatherStop)
   #   weather_line    what the students pay when weather stopped it partway, else null
   #   cancelled_line  why a cancelled class isn't happening, else null
+  #   can_share       false once a one-off class has started, as nobody can join it any more. A weekly class's one
+  #                   link still opens its later weeks
   #   calendar_file_url  "Add to calendar" (LessonCalendarFile): this one class's calendar file, else null
   module Details
     # When a class too small to run is first checked: this time on the day before it (MinimumCheck).
@@ -59,7 +61,7 @@ module GroupClasses
         prerequisite: group_class.prerequisite, status: group_class.status,
         repeats_line: group_class.group_class_series&.repeats_line,
         capacity: group_class.capacity, min_students: group_class.min_students, joined: joined,
-        joined_line: group_class.joined_line(joined), lines: [ *started_lines(group_class), *lines(group_class, joined), starter_note(group_class) ].compact,
+        joined_line: group_class.joined_line(joined), lines: shown_lines(group_class, joined, places, now),
         rates: Price.rows(group_class),
         students: places.map { student(_1, now) }, waiting_list: waiting.map { student(_1, now).merge(way_line: WAY_LINES.fetch(_1.way)) },
         waiting_line: waiting_line(waiting.size), listed: group_class.anyone?, hidden_from: Hiding.names(group_class),
@@ -68,7 +70,7 @@ module GroupClasses
         late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
         calendar_file_url: (LessonCalendarFile.url(group_class) if LessonCalendarFile.offered?(group_class, now: now)),
-        link: Share.call(group_class) }
+        can_share: group_class.to_come?(now) || group_class.weekly?, link: Share.call(group_class) }
     end
 
     # who: a place in the class, or someone in line for one.
@@ -179,6 +181,22 @@ module GroupClasses
       "Cancelled: #{fewer} had joined by #{MINIMUM_CHECK} the night before. Nobody was charged."
     end
 
+    # Once it has started nobody can join, so what is said while it fills goes; once it has ended, only that is said.
+    def self.shown_lines(group_class, joined, places, now)
+      return [ ended_line(group_class, joined, places) ] if group_class.ends_at <= now
+
+      filling = lines(group_class, joined) if group_class.starts_at > now
+      [ *started_lines(group_class), *filling, starter_note(group_class) ].compact
+    end
+
+    # "This class has ended. Each student pays S$50." weather_line says what they pay when weather stopped it.
+    def self.ended_line(group_class, joined, places)
+      return "This class has ended. Nobody joined." if joined.zero?
+      return "This class has ended." if group_class.weather_stopped_at || places.any?(&:monthly)
+
+      "This class has ended. #{joined == 1 ? 'Its student' : 'Each student'} pays #{Copy.money(Price.final_cents(group_class))}."
+    end
+
     # What the coach should know while the class fills:
     #   "Other students can still book this time until the first student joins."
     #   "Needs at least 3 students. If fewer have joined by 8 pm the night before, the class is
@@ -205,6 +223,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :student, :waiting_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
+    private_class_method :student, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
   end
 end

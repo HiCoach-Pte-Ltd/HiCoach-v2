@@ -696,6 +696,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S67. A lesson you send to a student who has credit (23 Dec 2026).** While it waited for the student, the coach read
   "S$80 on Priya's card" and "You earn S$76.12", though it would use Priya's credit. The coach now reads "Uses 1 h of
   credit once Priya confirms". What is charged and paid is the same as before. Only the words were wrong.
+- **S68. A group class that is over (23 Dec 2026).** Your page for a finished class still had "Share the link" as its
+  main button, though nobody can join it. It now says "This class has ended. Each student pays S$50." and the button is
+  gone. A weekly class keeps the button, because its link opens the weeks to come. The student's page for it said "Your
+  place is booked". It now says "This class has ended" and what they paid, for example "S$50 charged to your card."
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
