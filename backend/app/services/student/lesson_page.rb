@@ -19,6 +19,8 @@ module Student
     FIX_LABEL = "Fix the payment".freeze
     # What the home says once a booking or weekly request is taken back.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
+    # A booking or lesson link whose time went to another booking first; the link page says it too (LessonLinks::Page).
+    TAKEN_LINE = "Someone else booked this time before it was confirmed. Nothing is charged.".freeze
 
     attr_reader :lesson
 
@@ -118,7 +120,8 @@ module Student
         else
           [ "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
         end
-      when "declined" then "#{coach_first_name} couldn't take this time."
+      when "declined"
+        @lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time."
       when "cancelled" then cancelled_line
       when "confirmed" then booked_by_coach_line
       end
@@ -391,8 +394,7 @@ module Student
     # After the coach's no to a report, while "Report" isn't on the page yet: it comes when the lesson ends.
     def report_later_line = (Disagreements::Page.later_line if @now < @lesson.ends_at && !@lesson.disagreement)
 
-    # Who cancelled, and whether it was charged. Other reasons (weather, a holiday, a failed hold) get
-    # their own wording with the pieces that build them.
+    # Who cancelled or why, and whether it was charged: a sentence for each of Cancellation::REASONS.
     def cancelled_line
       cancellation = @lesson.cancellation
       return unless cancellation
@@ -406,6 +408,14 @@ module Student
         charge = late_charge(cancellation)
         why = Copy.cancel_detail("student", cancellation.detail)
         [ "#{who} cancelled #{this_lesson(on)}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
+      when "failed_hold" then failed_hold_line(on)
+      when "series_cancelled"
+        "We couldn't hold the payment for #{Payments::HoldFailed::SERIES_LIMIT} of the weekly lessons, so the weekly lessons have stopped. " \
+          "This lesson was cancelled on #{on}. Nothing is charged."
+      when "coach_holiday" then coach_holiday_line(cancellation)
+      when "week_skipped" then "This lesson was cancelled: #{skipped_week_reason} Nothing is charged."
+      when "another_booking_accepted" then TAKEN_LINE
+      when "no_answer_from_student" then "This lesson wasn't confirmed before it ended. Nothing is charged."
       when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time. Nothing is charged."
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
@@ -418,6 +428,36 @@ module Student
         [ "#{coach_first_name} cancelled #{this_lesson(on)}. Nothing is charged.",
           ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
       end
+    end
+
+    # Why, as the email said it (Emails::Urgent), from the notice it was told with: "Your card failed, so this lesson
+    # was cancelled on Sat 12 Dec. Nothing is charged." Notices are kept 90 days (Retention); after that it is only
+    # "We couldn't hold the payment". The other parent isn't told that it was the payer's card.
+    def failed_hold_line(on)
+      told = @lesson.notifications.find_by(kind: "lesson_hold_failed")&.data || {}
+      why = if other_payer then "The payment couldn't be held"
+      elsif told["card_failed"] then "Your card failed"
+      elsif told["no_card"] then "You had no card saved"
+      else "We couldn't hold the payment"
+      end
+      stopped = " It was the third time, so the weekly lessons have stopped too." if told["series_ended"]
+      "#{why}, so this lesson was cancelled on #{on}. Nothing is charged.#{stopped}"
+    end
+
+    # "This lesson was cancelled for Daniel's holiday, Sat 19 – Mon 21 Dec. Nothing is charged." A holiday changed or
+    # removed since can leave the lesson cancelled: then its dates aren't said.
+    def coach_holiday_line(cancellation)
+      holiday = cancellation.coach_holiday
+      covers = holiday && (holiday.starts_on..holiday.ends_on).cover?(@lesson.starts_at.to_date)
+      dates = ", #{HolidaysPage.dates(holiday.starts_on, holiday.ends_on)}" if covers
+      "This lesson was cancelled for #{coach_first_name}'s holiday#{dates}. Nothing is charged."
+    end
+
+    # Why the week has no lesson, in the words of the page to pick another time for it: "Daniel skipped this week."
+    def skipped_week_reason
+      record = @lesson.series_weeks.find_by(status: "skipped") or return "the week was skipped."
+      week = SkippedWeeks::Week.new(record: record, series: @lesson.recurring_series, starts_at: nil, ends_at: nil, pick_by: nil)
+      SkippedWeekPage.reason(week, @user)
     end
 
     # "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged, and 1 h of credit
