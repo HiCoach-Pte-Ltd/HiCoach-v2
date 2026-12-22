@@ -107,8 +107,6 @@ module Payments
     # the outcome is the same whoever noticed first.
     #
     # A hold for less than there is to take is let go the same way, and the saved card is asked for all of it.
-    # So is a payment still waiting (for the bank's approval, say) on a card the payer has replaced: the card they
-    # have now is asked.
     #
     # Two calls for the same lesson at once (Pay now tapped twice, or tapped as CardChargesJob runs) take
     # the money once: the one that finds the other's charge lets its own hold go and answers with that
@@ -125,7 +123,6 @@ module Payments
       lost = @lesson.card_payments.find_by(status: "held")
       return @taken || lost if lost && covers?(lost) && take(lost)
 
-      let_go_of_replaced_card
       payment = hold_now || lost || dropped
       take(payment) if payment&.held?
       @taken || payment
@@ -146,14 +143,6 @@ module Payments
 
     def amount = @amount ||= Lessons::Payment.new(@lesson, now: @now).card_cents
     def hold_now = PlaceHold.new(@lesson, now: @now).call
-
-    def let_go_of_replaced_card
-      card = PlaceHold.card_for(@lesson.payer)
-      return unless card
-
-      @lesson.card_payments.open.where.not(payment_card_id: card.id)
-             .find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
-    end
 
     # The hold of a cancelled lesson that was let go at or after its cancellation (as cancellations_owed
     # reads it). Nil for a lesson that went ahead: its holds are let go for other reasons too.

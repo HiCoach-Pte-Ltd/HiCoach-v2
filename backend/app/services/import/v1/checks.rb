@@ -154,16 +154,16 @@ module Import
         start_jobs_by
       end
 
-      # The lessons in the day after the 24 hours a moved lesson is safe in (Payments::CardGrace.paid_at_once), whose
-      # payer has a card to add. The first run of the holds job cancels each whose hold is overdue by then, with nobody
-      # asked, so the jobs must run well before the first of them is.
+      # The lessons, not safe as Payments::CardGrace.paid_at_once is, that must have their hold within a day of the
+      # import, and whose payer has a card to add. The first run of the holds job cancels each whose time for it is
+      # past by then, with nobody asked, so the jobs must run well before the first of them is.
       def start_jobs_by
-        safe_until = V1Import.minimum(:created_at) + 24.hours
-        lessons = Lesson.where(status: "confirmed", starts_at: safe_until..safe_until + 24.hours).where.not(id: Payments::CardGrace.paid_at_once)
-                        .includes(:payer).select { Payments::PlaceHold.card_for(_1.payer).nil? && Lessons::Payment.new(_1, now: @now).card_cents.positive? }
-        first = lessons.map { Payments::PlaceHold.deadline(_1) }.min
-        @lines << "note  lessons with no card yet, starting 24 to 48 hours after the import: #{lessons.size}" \
-                  "#{". Start the jobs well before #{Copy.day_time(first)}, or the first is cancelled with nobody asked" if first}"
+        lessons = Lesson.where(status: "confirmed", starts_at: @now..).where.not(id: Payments::CardGrace.paid_at_once).includes(:payer)
+                        .select { Payments::PlaceHold.card_for(_1.payer).nil? && Lessons::Payment.new(_1, now: @now).card_cents.positive? }
+        due = lessons.map { Payments::PlaceHold.deadline(_1) }.select { _1 <= V1Import.minimum(:created_at) + 24.hours }
+        past, coming = due.partition { _1 <= @now }
+        @lines << "note  lessons with no card that are cancelled with nobody asked: #{past.size} at the first run of the jobs, and #{coming.size} more " \
+                  "in the day after the import if the jobs aren't running#{" well before #{Copy.day_time(coming.min)}" if coming.any?}"
       end
 
       def moved_series

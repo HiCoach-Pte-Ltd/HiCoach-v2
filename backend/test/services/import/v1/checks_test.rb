@@ -36,18 +36,21 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_match "NO-GO: 1 check failed.", result.to_s
   end
 
-  test "it says how many lessons are cancelled with nobody asked if the jobs start late, and by when they must run" do
-    assert_match "note  lessons with no card yet, starting 24 to 48 hours after the import: ", line(check, "lessons with no card yet")
-
+  test "it says how many lessons are cancelled with nobody asked, and by when the jobs must run" do
+    words = "lessons with no card that are cancelled with nobody asked"
     Lesson.where(status: "confirmed").update_all(status: "declined")
-    assert_match(/after the import: 0\z/, line(check, "lessons with no card yet"))
+    assert_match "asked: 0 at the first run of the jobs, and 0 more in the day after the import if the jobs aren't running", line(check, words)
 
-    id = V1Import.where(v2_table: "lessons").where.not(booked_for: nil).pick(:v2_id)
-    lesson = Lesson.find(id)
-    lesson.credit_uses.destroy_all
-    lesson.update_columns(status: "confirmed", starts_at: NOW + 27.hours, ends_at: NOW + 28.hours, reserved_credit_minutes: 0)
-    assert_match(/after the import: 1\. Start the jobs well before Mon 1 Mar, 3:00 pm, or the first is cancelled with nobody asked\z/,
-                 line(check, "lessons with no card yet"))
+    # Starting 27 hours after the import; 49 hours after it; and 40 hours after it with v1's free cancellation of 48 hours.
+    ids = V1Import.where(v2_table: "lessons").where.not(booked_for: nil).limit(3).pluck(:v2_id)
+    assert_equal 3, ids.size
+    CreditUse.where(lesson_id: ids).delete_all
+    { 27 => 24, 49 => 24, 40 => 48 }.zip(ids).each do |(hours, window), id|
+      Lesson.where(id: id).update_all(status: "confirmed", starts_at: NOW + hours.hours, ends_at: NOW + (hours + 1).hours,
+                                      reserved_credit_minutes: 0, cancellation_window_hours: window)
+    end
+    assert_match(/asked: 1 at the first run of the jobs, and 1 more in the day after the import if the jobs aren't running well before Mon 1 Mar, 3:00 pm\z/,
+                 line(check, words))
   end
 
   test "it writes nothing and names nobody" do

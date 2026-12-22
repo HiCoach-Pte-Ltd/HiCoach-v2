@@ -276,23 +276,6 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_equal "failed_hold", soon.reload.cancellation.reason
   end
 
-  test "an approval left open, and a new card added during the lesson: the new card is charged and nothing is owed" do
-    give_card(sarah)
-    soon
-    with_payments do |fake|
-      fake.needs_action = true
-      run_at(now)
-      fake.needs_action = false
-      PaymentCard.where(user: sarah).update_all(status: "replaced")
-      travel_to(t("2026-12-13 07:30")) { give_card(sarah) }
-      2.times { charge_at(t("2026-12-13 08:05")) }
-      assert_equal 1, fake.captured.size
-    end
-    assert_equal %w[released charged], soon.reload.card_payments.order(:created_at).pluck(:status)
-    assert_nil soon.unpaid_charge
-    assert_equal 1, CoachEarning.where(lesson: soon).count
-  end
-
   test "moved in v2 to a later day it keeps the usual rule, before it was asked for and after" do
     soon
     with_payments do

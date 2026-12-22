@@ -90,12 +90,14 @@ Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
    ends "Every number passes." or "NO-GO". Then a person does the rest of the checklist in
    `docs/requirements.md` ("Go or no-go check"): an email login and a Google login both work, a
    sample of credit balances, a test card, a test payout.
-   **Look at the note "lessons with no card yet, starting 24 to 48 hours after the import" before "Go".** It
-   gives how many there are and the time the jobs must be running by. No saved card has moved, and a lesson
-   must have its card held 24 hours before it starts. The first run of the jobs cancels, free, every lesson
-   already past that time, and its student was never asked for a card. For example: the import runs at 1 am,
-   the jobs start at 5 am, and a lesson at 4 am the next day is cancelled. A lesson that starts within 24 hours
-   of the import is safe: it goes ahead, and its student is asked to pay at once.
+   **Look at the note "lessons with no card that are cancelled with nobody asked" before "Go".** It gives how
+   many would be cancelled at the first run of the jobs, how many more in the day after the import, and the
+   time the jobs must be running by. No saved card has moved, and a lesson must have its card held 24 hours
+   before it starts, or by the end of its free cancellation if that is earlier. The first run of the jobs
+   cancels, free, every lesson already past that time, and its student was never asked for a card. For
+   example: the import runs at 1 am, the jobs start at 5 am, and a lesson at 4 am the next day is cancelled.
+   A lesson that starts within 24 hours of the import is safe: it goes ahead, and its student is asked to
+   pay at once.
 9. **Go, as soon as the check passes.** Start the jobs soon after the import and well before the time in that
    note, so students have time to add a card. The person running the cutover turns v2's job workers and scheduler on, then v2 is
    released in the stores. **No-go:** v2 is not released, v1's database is made writable again and its
