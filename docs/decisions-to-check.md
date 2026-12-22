@@ -422,6 +422,17 @@ use 10 hours of tennis at S$955.
   and the coach's earnings don't change. The other choice is to switch this off for moved lessons.
 - **M112. A moved lesson the old app was never paid for.** Built (#703): the coach can't give credit back for it, as for
   an unpaid lesson in the new app. The other choice is to allow it, which gives an hour nobody paid for.
+- **M114. A lesson under way at the moment of the move.** As it stands, it ends with nothing charged and the coach unpaid.
+  The move is planned for the night, so there may be none. The other choice is that staff settle it by hand.
+- **M115. A moved lesson whose payment can't be told,** for example one the old app refunded. As it stands, the coach
+  can still give credit back for it. The other choice is to refuse it.
+
+### A weekly lesson cancelled late by a holiday
+
+- **M113. Another time for a week that was charged.** A student's holiday cancels a weekly lesson late, so it is
+  charged, say S$80. HiCoach still offers "Pick another time" for that week, and the new time costs S$80 again: S$160
+  for one week, unless the coach waives the first charge. That matches a late cancellation followed by a new booking.
+  The other choices are to stop offering another time for a charged week, or to make the new time free.
 
 ## Money decisions in work that is not merged yet
 
@@ -461,6 +472,10 @@ Nothing is waiting here now.
 - **P7. The sign-in log.** Each sign-in and new password is kept for 1 year, as the retention policy says, without
   internet addresses, devices or failed tries. The privacy policy doesn't mention the log yet
   (`docs/roadmap.md`, "Questions for Joshua").
+- **Website words that don't match how HiCoach works** (found 23 Dec 2026, not changed). The terms and the home page
+  say wallets are "held by Airwallex"; the spec says the money sits in HiCoach's own Airwallex account. The privacy
+  policy doesn't mention closed accounts, the closing of accounts nobody has used for 3 years, or how long names
+  (7 years) and chats (2 years) are kept. The support page doesn't say how to close an account.
 
 ## Choices on screens: no reply needed unless you want a change
 
@@ -734,6 +749,17 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S102. The phone apps' icon, name and opening screen** (#718). The iPhone and Android apps still had the blue icon
   of Flutter, the tool the app is made with. They now have the HiCoach icon the web app has, the name "HiCoach" under
   it, and the logo on the opening screen. The first real check is the next Codemagic build.
+- **S103. Reports, weather and holidays** (#678, #699, #719). After a coach says no to a report, the student reads "If you
+  disagree, you can report it for 48 hours after the lesson." A holiday's notice says which late cancellations are
+  charged. Before a lesson starts, the coach's weather sheet is titled "Weather cancellation". No rule changed.
+- **S104. Group classes in History** (#704) open the class, and a weekly class opens the week that was tapped.
+- **S105. Links sent on WhatsApp** (#673). A coach's page shows the coach's name, sport and photo in the preview. A
+  private link (a lesson, a package, a parent's invitation) names nobody, where it used to show a child's name.
+- **S106. Opening the app with no signal** (#713). A coach gets in and sees the lessons kept on the phone. A student
+  doesn't, because the student's screens keep no copy.
+- **S107. Someone who closed their account and tries to sign in** reads "Email or password is not right.", and "Forgot
+  password?" sends nothing. The spec says they should read "This account has been closed." The other choice is an email
+  to that address saying so. Saying it on the page would let anyone find out who had an account.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
