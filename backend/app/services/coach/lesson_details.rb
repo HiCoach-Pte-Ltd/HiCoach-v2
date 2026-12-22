@@ -82,14 +82,23 @@ module Coach
     def payment
       @payment_hash ||= begin
         money = LessonCardMoney.new(@lesson, @payment, now: @now).call
+        state = money&.state || payment_state
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           line: Copy.old_app_paid(@lesson) ||
-                LessonDetailLines.payment(@payment, state: money&.state || payment_state, card_cents: money&.cents),
+                LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes(state)),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
                                  LessonDetailLines.promo_note(@payment) ].compact.join(" ").presence),
           credit_left: credit_left }
       end
+    end
+
+    # Of the credit a cancelled lesson had, what can be booked with again. Sample data has the minutes on the lesson and
+    # no uses (Credits::Settle).
+    def back_minutes(state)
+      return @payment.credit_minutes unless state == :not_charged && @cancellation && @lesson.credit_uses.any?
+
+      Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at))
     end
 
     def credit_left

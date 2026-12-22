@@ -16,7 +16,9 @@ module Coach
     # - charged:     "1 h of credit used from Lisa's package", "S$80 charged to James's card",
     #                "1 h of credit used, S$40 charged to Ravi's card"
     # - not_charged: "1 h of credit back in Lisa's package", "Nothing charged to Priya's card",
-    #                "1 h of credit back in Ravi's package, nothing charged to the card"
+    #                "1 h of credit back in Ravi's package, nothing charged to the card"; of credit that had expired
+    #                by the day it came free, only back_minutes are back (Credits.back_minutes): "30 min of credit back
+    #                in Lisa's package, the other 30 min has expired", "Lisa's 1 h of credit has expired"
     # While payments are on, the card's part says what has really happened (LessonCardMoney), with
     # three more states, and card_cents is the amount really held, charged or owed:
     # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
@@ -27,7 +29,7 @@ module Coach
     # and two for an unpaid lesson staff marked as paid outside the app:
     # - paid_to_hicoach: "S$80 paid to HiCoach"
     # - paid_to_you:     "S$80 paid to you directly"
-    def self.payment(payment, state:, card_cents: nil)
+    def self.payment(payment, state:, card_cents: nil, back_minutes: payment.credit_minutes)
       payer = payment.payer_first_name
       credits = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
       card = Copy.money(card_cents || payment.card_cents) if payment.card_cents.positive?
@@ -43,13 +45,21 @@ module Coach
       when :paid_to_you then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} paid to you directly")
       when :charged then paid_line(credits, card, payer, credit_verb: "used", card_part: "#{card} charged to #{payer}'s card")
       when :not_charged
-        if credits && card then "#{credits} back in #{payer}'s package, nothing charged to the card"
-        elsif credits then "#{credits} back in #{payer}'s package"
+        if credits
+          [ *back_parts(payment.credit_minutes, back_minutes, payer), ("nothing charged to the card" if card) ].compact.join(", ")
         else "Nothing charged to #{payer}'s card"
         end
       else raise ArgumentError, "unknown payment state #{state.inspect}"
       end
     end
+
+    def self.back_parts(credit_minutes, back_minutes, payer)
+      expired = credit_minutes - back_minutes
+      return [ "#{payer}'s #{Copy.credits(expired)} has expired" ] if back_minutes.zero?
+
+      [ "#{Copy.credits(back_minutes)} back in #{payer}'s package", ("the other #{Copy.duration(expired)} has expired" if expired.positive?) ].compact
+    end
+    private_class_method :back_parts
 
     # The lesson's distance charge, for its own row on the lesson screen; nil when it has none.
     # line: "S$30 · 5 km or more from where your trips start"; note: what happens to it when no
@@ -171,7 +181,8 @@ module Coach
     # "Sat 12 Dec, 11:00 am stands until Lisa answers." (a series change: "Chloe's lessons stay on
     # Saturdays at 11:00 am until Lisa answers."), then "If Lisa declines or doesn't answer in time, the
     # lesson goes ahead as booked. If Lisa accepts, the reserved credit moves with it." (a card lesson:
-    # "…the card hold moves with it."; both: "…the reserved credit and the card hold move with it.").
+    # "…the card hold moves with it."; both: "…the reserved credit and the card hold move with it."). A card
+    # that isn't held yet, more than 6 days before the lesson, has no hold to speak of.
     def self.waiting_lines(request, lesson, pattern, payment)
       payer = payment.payer_first_name
       stands =
@@ -181,9 +192,9 @@ module Coach
             "at #{Copy.time(pattern)} until #{payer} answers."
         end
       moves =
-        if payment.credit_minutes.positive? && payment.card_cents.positive? then "the reserved credit and the card hold move with it"
+        if payment.credit_minutes.positive? && payment.hold_placed? then "the reserved credit and the card hold move with it"
         elsif payment.credit_minutes.positive? then "the reserved credit moves with it"
-        elsif payment.card_cents.positive? then "the card hold moves with it"
+        elsif payment.hold_placed? then "the card hold moves with it"
         end
       either = "If #{payer} declines or doesn't answer in time, the lesson goes ahead as booked."
       [ stands, moves ? "#{either} If #{payer} accepts, #{moves}." : either ].map { Copy.sentences(_1) }
