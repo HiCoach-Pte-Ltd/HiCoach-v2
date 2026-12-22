@@ -7,8 +7,8 @@
   "rises_from_on": "2026-12-27",
   "choices": [
     { "key": "new_bookings", "label": "New bookings only" },
-    { "key": "all_series", "label": "All recurring classes and new bookings" },
-    { "key": "some_series", "label": "Some recurring classes and new bookings" }
+    { "key": "all_series", "label": "All weekly lessons and new bookings" },
+    { "key": "some_series", "label": "Some weekly lessons and new bookings" }
   ],
   "series": [
     { "id": "0b9e7c51-2d4f-4a6b-8c1d-3e5f7a9b1c02", "student": "Ravi", "when": "Mondays at 7:00 pm",
@@ -19,8 +19,8 @@
       "planned_line": "A rise to S$85 an hour starts on Sun 27 Dec." }
   ],
   "lines": [
-    "Students in a recurring class you pick are told today. A rise reaches their class from Sun 27 Dec, and they can cancel the series free.",
-    "Students in a recurring class you don't pick are told the new rate isn't for them.",
+    "Students in a weekly lesson you pick are told today. A rise reaches their lessons from Sun 27 Dec, and they can cancel the weekly lesson free.",
+    "Students in a weekly lesson you don't pick are told the new rate isn't for them.",
     "2 one-off lessons already booked keep their price. Their students are told the new rate is for new bookings.",
     "Lesson links already sent keep their price."
   ]

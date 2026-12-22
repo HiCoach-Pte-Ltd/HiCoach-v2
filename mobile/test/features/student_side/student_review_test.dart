@@ -338,7 +338,7 @@ void main() {
     });
 
     testPhone('an existing review: shown as written, changed, then deleted '
-        'with no question first', (t) async {
+        'once asked', (t) async {
       var deleted = false;
       final app = _app(
         reply: (o) {
@@ -380,6 +380,17 @@ void main() {
       );
 
       await _tap(t, find.widgetWithText(OutlinedButton, 'Delete review'));
+      expect(find.text('Delete your review?'), findsOneWidget);
+      expect(
+        find.text("Your stars and words are deleted. This can't be undone."),
+        findsOneWidget,
+      );
+      await _tap(t, find.text('Keep it'));
+      expect(app.requestsTo('DELETE', _review), isEmpty);
+      expect(find.text('Clear drills.'), findsOneWidget);
+
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Delete review'));
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Delete review').last);
       expect(app.requestsTo('DELETE', _review), hasLength(1));
       expect(find.text('Your review of Daniel is deleted.'), findsOneWidget);
       expect(find.text('Delete review'), findsNothing);
@@ -402,6 +413,7 @@ void main() {
       await app.pump(t);
       await _open(t, app, Routes.studentReview('daniel-reyes'));
       await _tap(t, find.widgetWithText(OutlinedButton, 'Delete review'));
+      await _tap(t, find.widgetWithText(OutlinedButton, 'Delete review').last);
       expect(_path(app), Routes.studentHome);
       expect(find.text('Your review of Daniel is deleted.'), findsOneWidget);
     });

@@ -212,7 +212,7 @@ class _PlannedRises extends ConsumerWidget {
       builder: (context) => AlertDialog(
         title: const Text('Call off this rise?'),
         content: Text(
-          '${rise.line} Its students are told it is off, and their classes '
+          '${rise.line} Its students are told it is off, and their lessons '
           'keep their rate. Your rate for new bookings stays as it is.',
         ),
         actions: [

@@ -32,6 +32,7 @@ module Coach
       slug = slug.to_s.strip.downcase
       return call if slug == @coach.slug
 
+      refuse("address_format", "address_ours") if RESERVED.include?(slug)
       refuse("address_format") unless self.class.usable?(slug)
       CoachLock.with(@coach) do
         mine = @coach.old_slugs.find_by(slug: slug)
@@ -47,8 +48,8 @@ module Coach
 
     private
 
-    def refuse(code)
-      raise ::Requests::Refused.new(code, Copy.refusal(code))
+    def refuse(code, words = code)
+      raise ::Requests::Refused.new(code, Copy.refusal(words))
     end
   end
 end
