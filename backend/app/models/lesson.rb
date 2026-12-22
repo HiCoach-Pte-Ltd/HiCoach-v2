@@ -87,6 +87,13 @@ class Lesson < ApplicationRecord
   scope :completed, -> { where(status: "completed") }
   scope :cancelled_or_declined, -> { where(status: %w[cancelled declined]) }
   scope :waiting_for_coach, -> { where(status: "waiting_for_coach") }
+  # Requests the coach has left for as long as a chat may go unanswered: the admin panel's "not answering"
+  # list. A weekly lesson counts once, by its first week.
+  scope :request_not_answered, ->(now) do
+    asked = waiting_for_coach.where(created_at: ..(now - Conversation::NOT_ANSWERED_AFTER))
+    where(id: asked.select("DISTINCT ON (COALESCE(recurring_series_id::text, 'lesson ' || lessons.id::text)) lessons.id")
+                   .order(Arel.sql("COALESCE(recurring_series_id::text, 'lesson ' || lessons.id::text), starts_at")))
+  end
   # Lessons that start at or after `from` and before `to`.
   scope :between, ->(from, to) { where(starts_at: from...to) }
 

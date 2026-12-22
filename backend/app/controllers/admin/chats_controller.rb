@@ -1,6 +1,6 @@
 module Admin
   # Student–coach chats in the admin panel (spec, "Chat, 8 Dec 2026" and "Admin panel sign-in"):
-  # the "not answering" list, reported chats, every chat, and one chat to read. Opening a chat is
+  # the "not answering" list (with the lesson requests a coach hasn't answered), reported chats, every chat, and one chat to read. Opening a chat is
   # logged before its messages are shown.
   class ChatsController < BaseController
     LIST_SIZE = 100
@@ -11,12 +11,13 @@ module Admin
       @view = VIEWS.include?(params[:view]) ? params[:view] : "not_answering"
       @query = params[:q].to_s.strip
       @now = Time.current
-      @not_answering_count = Conversation.not_answered(@now).count
+      @not_answering_count = Conversation.not_answered(@now).count + Lesson.request_not_answered(@now).count
       @reported_count = ChatReport.not_dealt_with.count
 
       case @view
       when "not_answering"
         @chats = with_people(Conversation.not_answered(@now)).order(:waiting_since).limit(LIST_SIZE)
+        @requests = Lesson.request_not_answered(@now).includes(:payer, coach_profile: :user).order(:created_at).limit(LIST_SIZE)
       when "reported", "dealt_with"
         reports = @view == "reported" ? ChatReport.not_dealt_with.order(created_at: :desc) : ChatReport.dealt_with.order(dealt_with_at: :desc)
         @reports = reports.includes(:reporter, :dealt_with_by, conversation: [ :person, { coach_profile: :user } ]).limit(LIST_SIZE)
