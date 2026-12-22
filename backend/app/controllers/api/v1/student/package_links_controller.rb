@@ -78,7 +78,7 @@ module Api
 
         def find_link
           @link = PackageLink.find_by_code(params[:code].to_s)
-          not_found unless @link && (::Student::App::PackageLinkScreen.readable?(page, current_user) || paying?)
+          not_found("link_not_found") unless @link && (::Student::App::PackageLinkScreen.readable?(page, current_user) || paying?)
         end
 
         # The bank approved a payment of theirs, and someone else has bought through the link meanwhile: pay must reach

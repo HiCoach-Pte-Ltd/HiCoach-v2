@@ -12,6 +12,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
@@ -302,26 +303,19 @@ class StudentNotLoaded extends StatelessWidget {
         state.isLoading || (error is ApiError && error.status == 401);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space40),
-      child: Column(
-        children: waiting
-            ? [
-                CircularProgressIndicator(
-                  color: c.emerald700,
-                  semanticsLabel: 'Loading',
-                ),
-              ]
-            : [
-                Text(
-                  failed,
-                  textAlign: TextAlign.center,
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
-                const SizedBox(height: HiCoachShape.space16),
-                OutlinedButton(
-                  onPressed: onRetry,
-                  child: const Text('Try again'),
-                ),
-              ],
+      child: Center(
+        child: waiting
+            ? CircularProgressIndicator(
+                color: c.emerald700,
+                semanticsLabel: 'Loading',
+              )
+            : HcNotLoaded(
+                error: error,
+                failed: failed,
+                onRetry: onRetry,
+                wayOnLabel: 'Go to your lessons',
+                wayOn: Routes.studentLessons,
+              ),
       ),
     );
   }

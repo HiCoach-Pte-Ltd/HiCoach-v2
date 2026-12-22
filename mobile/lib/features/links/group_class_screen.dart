@@ -11,6 +11,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/link_line.dart';
+import '../../core/widgets/not_loaded.dart';
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
@@ -149,9 +150,18 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
                       },
                     )
                   : state.hasError && !_isSignOut(state.error)
-                  ? _Failed(
-                      onRetry: () =>
-                          ref.invalidate(groupClassProvider(widget.id)),
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(HiCoachShape.margin),
+                        child: HcNotLoaded(
+                          error: state.error,
+                          failed: "Couldn't load this class.",
+                          onRetry: () =>
+                              ref.invalidate(groupClassProvider(widget.id)),
+                          wayOnLabel: 'Go to your schedule',
+                          wayOn: Routes.schedule,
+                        ),
+                      ),
                     )
                   : Center(
                       child: CircularProgressIndicator(color: c.emerald700),
@@ -200,33 +210,6 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 48),
         ],
-      ),
-    );
-  }
-}
-
-class _Failed extends StatelessWidget {
-  const _Failed({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(HiCoachShape.margin),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              "Couldn't load this class.",
-              textAlign: TextAlign.center,
-              style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
-            ),
-            const SizedBox(height: HiCoachShape.space16),
-            OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
-          ],
-        ),
       ),
     );
   }

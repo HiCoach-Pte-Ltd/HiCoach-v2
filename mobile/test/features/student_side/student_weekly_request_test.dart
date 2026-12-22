@@ -235,7 +235,7 @@ void main() {
 
   testPhone('that is not theirs shows no request', (t) async {
     await _open(t, _app(), id: 'other');
-    expect(find.text("Couldn't load this request."), findsOneWidget);
+    expect(find.text('test message for not_found'), findsOneWidget);
     expect(find.byTooltip('Back'), findsOneWidget);
     expect(find.text('Take back request'), findsNothing);
   });

@@ -667,6 +667,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S52. The price on a lesson link once it is booked with credit.** The link's page went back to "Price S$70" after
   the student accepted, though the lesson used 1 hour of credit and nothing was taken from the card. It now says "1 h
   of credit", or "30 min of credit, S$40" when the card pays the rest, as the lesson's own page does.
+- **S53. A lesson, class or link that isn't yours.** Opening one from an old notice, or signed in as someone else,
+  said "Couldn't load this lesson." with "Try again", which could never work. The app now says why ("That lesson isn't
+  in your schedule.", "That coach's page isn't open.", "That link isn't right. Check it was copied in full, or ask your
+  coach to send it again.") with a button to your lessons, or to the schedule for a coach.
 
 ## Design findings waiting for your pick
 
