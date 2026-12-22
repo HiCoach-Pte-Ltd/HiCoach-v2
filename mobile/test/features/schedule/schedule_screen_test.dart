@@ -1,4 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/schedule/requests_view.dart';
+import 'package:hi_coach/features/schedule/schedule_screen.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,6 +47,26 @@ void main() {
     expect(semantic('Tue 15 Dec'), findsOneWidget);
     expect(app.requestsTo('GET', '/api/v1/coach/schedule'), hasLength(1));
     handle.dispose();
+  });
+
+  testPhone('a tapped notice shows Requests on an open Schedule, each time', (
+    t,
+  ) async {
+    await openSchedule(t, scheduleApp());
+    void notice() =>
+        GoRouter.of(t.element(find.byType(ScheduleScreen)))
+            .go(Routes.scheduleRequests);
+    expect(find.byType(RequestsView), findsNothing);
+    notice();
+    await t.pumpAndSettle();
+    expect(find.byType(RequestsView), findsOneWidget);
+
+    await t.tap(find.text('Upcoming'));
+    await t.pumpAndSettle();
+    expect(find.byType(RequestsView), findsNothing);
+    notice();
+    await t.pumpAndSettle();
+    expect(find.byType(RequestsView), findsOneWidget);
   });
 
   testPhone('the grid draws the first of a month with its month', (t) async {

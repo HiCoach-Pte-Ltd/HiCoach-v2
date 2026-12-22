@@ -25,6 +25,8 @@ TestApp lessonApp(
   ResponseBody Function(RequestOptions)? weatherOptionsReply,
   ResponseBody Function(RequestOptions)? weatherReportReply,
   ResponseBody Function(RequestOptions)? answerReply,
+  ResponseBody Function(RequestOptions)? requestsReply,
+  ResponseBody Function(RequestOptions)? bookingReply,
   ResponseBody Function(RequestOptions)? noShowReply,
   ResponseBody Function(RequestOptions)? studentNoShowReply,
   DateTime? now,
@@ -84,6 +86,14 @@ TestApp lessonApp(
           ? answerReply(o)
           : errorReply(404, 'not_found');
     }
+    if (o.path.startsWith('/api/v1/coach/bookings/') && o.method == 'POST') {
+      return bookingReply != null
+          ? bookingReply(o)
+          : errorReply(404, 'not_found');
+    }
+    if (o.path == '/api/v1/coach/requests' && requestsReply != null) {
+      return requestsReply(o);
+    }
     if (o.path.endsWith('/reschedule_requests') && o.method == 'POST') {
       return proposeReply != null
           ? proposeReply(o)
@@ -118,6 +128,8 @@ Future<TestApp> pumpLesson(
   ResponseBody Function(RequestOptions)? weatherOptionsReply,
   ResponseBody Function(RequestOptions)? weatherReportReply,
   ResponseBody Function(RequestOptions)? answerReply,
+  ResponseBody Function(RequestOptions)? requestsReply,
+  ResponseBody Function(RequestOptions)? bookingReply,
   DateTime? now,
   List<Override> overrides = const [],
 }) async {
@@ -135,6 +147,8 @@ Future<TestApp> pumpLesson(
     waiverReply: waiverReply,
     weatherOptionsReply: weatherOptionsReply,
     weatherReportReply: weatherReportReply,
+    requestsReply: requestsReply,
+    bookingReply: bookingReply,
     answerReply: answerReply,
     now: now,
     overrides: overrides,

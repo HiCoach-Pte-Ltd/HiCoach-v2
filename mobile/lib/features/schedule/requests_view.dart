@@ -69,10 +69,15 @@ class RequestCardList extends ConsumerStatefulWidget {
     required this.requests,
     this.limit,
     this.openLessons = true,
+    this.onLesson = false,
   });
 
   final List<CoachRequest> requests;
   final int? limit;
+
+  /// On the page of the lesson asked for: only the answer and what that page
+  /// doesn't say, with no card around it.
+  final bool onLesson;
 
   /// Whether tapping a card opens its lesson. Off in the alarm, which covers
   /// the screen the lesson would open on.
@@ -161,8 +166,9 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
       key: ValueKey(request.id),
       request: request,
       inStack: inStack,
+      onLesson: widget.onLesson,
       sending: _sending,
-      opens: widget.openLessons,
+      opens: widget.openLessons && !widget.onLesson,
       picked: _picked[request.id],
       onPick: (t) => setState(() => _picked[request.id] = t),
       onAnswer: (accept) => _answer(request, accept: accept),
@@ -224,10 +230,14 @@ class _RequestCard extends StatelessWidget {
     required this.onPick,
     required this.onAnswer,
     this.inStack = false,
+    this.onLesson = false,
   });
 
   final CoachRequest request;
   final bool sending;
+
+  /// See [RequestCardList.onLesson].
+  final bool onLesson;
 
   /// In a stack of requests for the same time (SameTimeStack): the card is
   /// raised, says how long the student has had lessons with the coach and how
@@ -291,59 +301,66 @@ class _RequestCard extends StatelessWidget {
       tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
-        button: request.kind != CoachRequestKind.series,
+        button: request.kind != CoachRequestKind.series && !onLesson,
         onTap: open,
         label: report?.kind == StudentReportKind.lostHold
             ? '$_ariaKind, ${lesson.learnerName}'
             : '$_ariaKind from ${lesson.learnerName}',
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(
-            horizontal: HiCoachShape.space16,
-            vertical: 14,
-          ),
-          decoration: BoxDecoration(
-            color: pressed ? c.emerald50 : c.paper,
-            border: Border.all(color: pressed ? c.emerald600 : c.line),
-            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-            boxShadow: inStack ? const [HiCoachShape.shadowCard] : null,
-          ),
+          padding: onLesson
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.space16,
+                  vertical: 14,
+                ),
+          decoration: onLesson
+              ? null
+              : BoxDecoration(
+                  color: pressed ? c.emerald50 : c.paper,
+                  border: Border.all(color: pressed ? c.emerald600 : c.line),
+                  borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+                  boxShadow: inStack ? const [HiCoachShape.shadowCard] : null,
+                ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: HiCoachShape.space8,
             children: [
-              Row(
-                children: [
-                  HcAvatar(
-                    name: lesson.learnerName,
-                    photoUrl: request.learnerPhotoUrl,
-                  ),
-                  const SizedBox(width: HiCoachShape.space12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            lesson.learnerLabel,
-                            style: HiCoachText.bodyStrong.copyWith(
-                              color: c.ink,
+              if (!onLesson)
+                Row(
+                  children: [
+                    HcAvatar(
+                      name: lesson.learnerName,
+                      photoUrl: request.learnerPhotoUrl,
+                    ),
+                    const SizedBox(width: HiCoachShape.space12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              lesson.learnerLabel,
+                              style: HiCoachText.bodyStrong.copyWith(
+                                color: c.ink,
+                              ),
                             ),
                           ),
-                        ),
-                        if (sameTime != null)
-                          Text(
-                            sameTime.historyLine,
-                            style: HiCoachText.caption.copyWith(color: c.grey),
-                          ),
-                        HcStatusChip.forLesson(lesson),
-                      ],
+                          if (sameTime != null)
+                            Text(
+                              sameTime.historyLine,
+                              style: HiCoachText.caption.copyWith(
+                                color: c.grey,
+                              ),
+                            ),
+                          HcStatusChip.forLesson(lesson),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
               if (sameTime?.compareLine case final line?)
                 _CompareLine(text: line),
               if (series != null)
@@ -359,7 +376,7 @@ class _RequestCard extends StatelessWidget {
                     ),
                   ],
                 )
-              else if (reschedule == null && request.times == null)
+              else if (!onLesson && reschedule == null && request.times == null)
                 _Line(
                   icon: Symbols.calendar_today_rounded,
                   text:
@@ -378,7 +395,7 @@ class _RequestCard extends StatelessWidget {
                     line,
                     style: HiCoachText.caption.copyWith(color: c.grey),
                   ),
-              if (place != null)
+              if (place != null && !onLesson)
                 _Line(icon: Symbols.location_on_rounded, text: place),
               if (report != null) ...[
                 _Line(icon: report.kind.icon, text: report.line),
