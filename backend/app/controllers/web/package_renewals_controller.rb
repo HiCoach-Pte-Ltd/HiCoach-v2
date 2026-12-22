@@ -13,8 +13,15 @@ module Web
     end
 
     # POST /account/packages/:id/auto_renew_on: needs a saved card. A package already used up renews now.
-    # Refused, it does nothing: home shows "Add a card to turn it on", or no switch at all.
+    # Refused, it does nothing: home shows "Add a card to turn it on", or no switch at all. shown_cents: what the
+    # button said is paid now. When that isn't what it would take, nothing is turned on and home says the price.
     def on
+      price = ::Packages::Renew.new(@purchase, now: Time.current).price_now_cents
+      if price && !@purchase.auto_renew && params[:shown_cents].to_s != price.to_s
+        flash[:notice] = "Nothing is bought yet. Turning this on now buys the next package for #{Copy.money(price)}."
+        return redirect_to("/home")
+      end
+
       ::Packages::AutoRenew.on(@purchase, current_user, now: Time.current)
       done
     rescue ::Requests::Refused
