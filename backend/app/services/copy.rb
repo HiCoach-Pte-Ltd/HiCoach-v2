@@ -224,7 +224,7 @@ module Copy
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "places_sign_in" => "Sign in again to search for a place.",
     "price_applies_to" => "Pick who the new price is for.",
-    "price_series" => "Pick the recurring classes the new price is for.",
+    "price_series" => "Pick the weekly lessons the new price is for.",
     "not_planned" => "That rise has already started or been called off.",
     # Packages (slice 5)
     "package_sport" => "Pick one of the sports you teach.",
