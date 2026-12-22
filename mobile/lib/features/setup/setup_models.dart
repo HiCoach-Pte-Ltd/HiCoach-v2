@@ -12,6 +12,7 @@ class SetupProgress {
     required this.complete,
     required this.nextStep,
     required this.steps,
+    this.toBook,
   });
 
   final int doneCount;
@@ -25,6 +26,9 @@ class SetupProgress {
   final String? nextStep;
   final List<SetupStep> steps;
 
+  /// What is missing before students can book, or null when they can.
+  final ToBook? toBook;
+
   SetupStep? get next => steps.where((s) => s.key == nextStep).firstOrNull;
 
   factory SetupProgress.fromJson(Map<String, dynamic> json) => SetupProgress(
@@ -34,7 +38,32 @@ class SetupProgress {
     complete: jsonBool(json, 'complete'),
     nextStep: jsonOptString(json, 'next_step'),
     steps: jsonList(json, 'steps', SetupStep.fromJson),
+    toBook: ToBook.maybe(json),
   );
+}
+
+/// What a coach still has to set before students can book on their page.
+class ToBook {
+  const ToBook({required this.step, required this.title, required this.line});
+
+  /// The set-up step to do now: `sport`, `rate` or `hours`.
+  final String step;
+
+  /// "Set your rate so students can book".
+  final String title;
+
+  /// "Students can't book on this page yet. Still to add: your rate."
+  final String line;
+
+  /// Null when students can book, and from an API that doesn't send it yet.
+  static ToBook? maybe(Map<String, dynamic> json) => switch (json['to_book']) {
+    final Map<String, dynamic> j => ToBook(
+      step: jsonString(j, 'step'),
+      title: jsonString(j, 'title'),
+      line: jsonString(j, 'line'),
+    ),
+    _ => null,
+  };
 }
 
 class SetupStep {

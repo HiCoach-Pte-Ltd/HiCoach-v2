@@ -280,7 +280,7 @@ void main() {
     await t.tap(find.byKey(const ValueKey('applies-some_series')));
     await t.pumpAndSettle();
     expect(saveEnabled(t), isFalse);
-    expect(find.text('Tick the classes the new rate reaches.'), findsOne);
+    expect(find.text('Tick the lessons the new rate reaches.'), findsOne);
     expect(find.text('Rises start'), findsNothing);
 
     await t.tap(find.byKey(const ValueKey('series-$_chloe')));

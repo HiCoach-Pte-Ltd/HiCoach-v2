@@ -130,7 +130,7 @@ module Student
     # "Saturday 11:00 am": where this week sits in the weekly pattern, which a change can have moved.
     def weekly_time
       pattern = Coach::RescheduleLines.pattern_start(@lesson)
-      "#{Copy::WEEKDAY_NAMES.fetch(pattern.to_date.cwday - 1)} #{Copy.time(pattern)}"
+      "#{pattern.strftime('%A')} #{Copy.time(pattern)}"
     end
   end
 end

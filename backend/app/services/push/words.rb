@@ -221,11 +221,13 @@ module Push
         "on #{Copy.day_time(@lesson.starts_at)}"
       end
       instead = " instead of the skipped #{Copy.day(Date.iso8601(@data['skipped_date']))} lesson" if @data["skipped_date"]
-      [ "Booking request", "#{@lesson.learner.name} asked for a lesson #{when_line}#{instead}.",
+      what = @lesson.for_class? ? "a group class of up to #{@lesson.capacity}" : "a lesson"
+      [ "Booking request", "#{@lesson.learner.name} asked for #{what} #{when_line}#{instead}.",
         answer_screen(@lesson.status == "waiting_for_coach") ]
     end
 
-    # "Marcus Tan asked for weekly lessons, Saturdays at 9:00 am, from Sat 19 Dec."
+    # "Marcus Tan asked for weekly lessons, Saturdays at 9:00 am, from Sat 19 Dec.", or "asked for a weekly group
+    # class of up to 4, Saturdays at ...".
     def series_requested
       first = Time.zone.parse(@data.fetch("starts_at"))
       # Accepted, it opens the first lesson; declined, there is none.
@@ -233,8 +235,9 @@ module Push
       address = if series.status == "waiting_for_coach" then REQUESTS
       else lesson ? "/lessons/#{lesson.id}" : "/schedule"
       end
+      what = series.for_class? ? "a weekly group class of up to #{series.capacity}" : "weekly lessons"
       [ "Series request",
-        "#{series.learner.name} asked for weekly lessons, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, " \
+        "#{series.learner.name} asked for #{what}, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, " \
         "from #{Copy.day(first)}.", address ]
     end
 

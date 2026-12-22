@@ -14,13 +14,22 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
   def busy = daniel.calendar_busy_blocks.where("ends_at > ?", now).order(:starts_at).map { [ _1.starts_at, _1.ends_at ] }
   def back_to_app(result) = "https://coach.hicoach.app/#/settings/calendar?calendar=#{result}"
 
-  # Daniel asks to connect, says yes on Google's page and comes back with a code.
-  def connect(as: :daniel, code: "the-code")
-    post "/api/v1/coach/calendar/connect", headers: auth(as)
+  # Daniel asks to connect, says yes on Google's page and comes back with a code, which the app finishes with.
+  def connect
+    post "/api/v1/coach/calendar/connect", params: { finishes: true }, headers: auth(:daniel), as: :json
     assert_response :ok
     state = URI.decode_www_form(URI(page["url"]).query).to_h.fetch("state")
-    get "/calendar/google/return", params: { code: code, state: state }
+    @result = come_back(state)
     state
+  end
+
+  # Google's answer to the note reaches the app, and the app sends it with Daniel's sign-in.
+  def come_back(state, code: "the-code")
+    get "/calendar/google/return", params: { code: code, state: state }
+    assert_match %r{\Ahttps://coach\.hicoach\.app/#/settings/calendar\?finish_code=}, response.location
+    post "/api/v1/calendar/google/finish", params: { finish_code: CGI.unescape(response.location.split("=", 2).last) }, headers: auth(:daniel), as: :json
+    assert_response :ok
+    page.fetch("result")
   end
 
   test "while Google Calendar is off: the screen says so, connecting is refused, Google's return goes back to the app" do
@@ -28,7 +37,7 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ false, true, "daniel.reyes@gmail.example", [] ], [ page["available"], page["connected"], page["google_account"], page["calendars"] ]
 
-    post "/api/v1/coach/calendar/connect", headers: auth(:daniel)
+    post "/api/v1/coach/calendar/connect", params: { finishes: true }, headers: auth(:daniel), as: :json
     assert_response :service_unavailable
     assert_equal "calendar_off", page.dig("error", "code")
 
@@ -48,7 +57,7 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
     with_google_calendar do |google|
       google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ], FAMILY => [ span("2026-12-16 18:00", "2026-12-16 20:00") ] }
       travel_to(now) { connect }
-      assert_redirected_to back_to_app("connected")
+      assert_equal "connected", @result
 
       connection = daniel.calendar_connections.sole
       assert connection.access_token.present? && connection.refresh_token.present?
@@ -106,17 +115,18 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
   test "a coach who started in the phone app is brought back to it, also when the link has run out" do
     with_google_calendar do
       travel_to(now) do
-        post "/api/v1/coach/calendar/connect", params: { from: "phone" }, headers: auth(:daniel), as: :json
+        post "/api/v1/coach/calendar/connect", params: { from: "phone", finishes: true }, headers: auth(:daniel), as: :json
         state = URI.decode_www_form(URI(page["url"]).query).to_h.fetch("state")
 
         get "/calendar/google/return", params: { code: "the-code", state: state }
-        assert_redirected_to "/calendar/google/phone?calendar=connected"
-        assert daniel.calendar_connections.readable.exists?
+        answer = response.location[/finish_code=[^&]+\z/]
+        assert_redirected_to "/calendar/google/phone?#{answer}"
         follow_redirect!
         assert_response :ok
-        assert_select "h1", "Google Calendar connected"
-        assert_select "a[href=?]", "com.app.hicoach://app/settings/calendar?calendar=connected", text: "Open HiCoach"
-        assert_select "meta[http-equiv=refresh][content=?]", "0;url=com.app.hicoach://app/settings/calendar?calendar=connected"
+        assert_select "h1", "One more step"
+        assert_select "a[href=?]", "com.app.hicoach://app/settings/calendar?#{answer}", text: "Open HiCoach"
+        assert_select "meta[http-equiv=refresh][content=?]", "0;url=com.app.hicoach://app/settings/calendar?#{answer}"
+        assert_empty daniel.calendar_connections.readable
 
         travel 16.minutes
         get "/calendar/google/return", params: { code: "the-code", state: state }
@@ -142,22 +152,16 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
         assert_redirected_to back_to_app("cancelled")
 
         google.scopes = GoogleCalendar::SCOPES.first(2)
-        get "/calendar/google/return", params: { code: "c", state: state }
-        assert_redirected_to back_to_app("not_allowed")
+        assert_equal "not_allowed", come_back(state)
         assert_equal 1, google.revoked.size
         google.scopes = GoogleCalendar::SCOPES
 
         get "/calendar/google/return", params: { code: "c", state: "not-ours" }
         assert_redirected_to back_to_app("expired")
-        # Someone who isn't a coach connects as a student and goes back to their own page (10 Dec 2026).
-        get "/calendar/google/return", params: { code: "c", state: GoogleCalendar.state_for(users(:lisa)) }
-        assert_redirected_to "/account/calendar?calendar=connected"
 
-        get "/calendar/google/return", params: { code: "expired", state: state }
-        assert_redirected_to back_to_app("unavailable")
+        assert_equal "unavailable", come_back(state, code: "expired")
         google.down = true
-        get "/calendar/google/return", params: { code: "c", state: state }
-        assert_redirected_to back_to_app("unavailable")
+        assert_equal "unavailable", come_back(state)
         assert_empty daniel.calendar_connections.reload
       end
       travel_to(now + 32.minutes) do
@@ -204,7 +208,7 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
 
       google.lost = false
       travel_to(now + 3.hours) { connect }
-      assert_redirected_to back_to_app("connected")
+      assert_equal "connected", @result
       assert_not daniel.calendar_connections.sole.access_lost?
     end
   end

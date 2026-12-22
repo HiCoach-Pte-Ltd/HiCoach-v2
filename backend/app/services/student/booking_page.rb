@@ -28,12 +28,13 @@ module Student
     # length: the minutes asked for in the address; the page opens on 1 h, and on 1 h for anything
     # that isn't one of the lengths. wanted: the times someone couldn't have (a request the coach declined or
     # didn't answer, or a start taken meanwhile), which the suggested ones are near.
-    def initialize(coach_profile, user, now:, length: nil, wanted: [])
+    def initialize(coach_profile, user, now:, length: nil, wanted: [], find_path: nil)
       @coach = coach_profile
       @user = user
       @now = now
       @length = Requests::Book::LENGTHS.find { _1.to_s == length.to_s } || Requests::Book::DEFAULT_LENGTH
       @wanted = wanted
+      @find_path = find_path
     end
 
     # The end of this page's address that suggests times near the one wanted: "length=60&wanted=2026-12-16T19%3A00..."
@@ -71,9 +72,10 @@ module Student
 
     # The heading in the band, as the app's booking screen has it; the coach's own page keeps the name.
     def heading = state == :own ? coach_name : "Book #{coach_name}"
-    # The way back for someone signed in: the Home tab, where the coach's card has "Book".
-    def back_path = "/home"
-    def back_label = "Home"
+    # The way back for someone signed in: Find a coach with its filters when they came from there (find_path),
+    # else the Home tab, where the coach's card has "Book".
+    def back_path = @find_path || "/home"
+    def back_label = @find_path ? "Find a coach" : "Home"
     # Under the coach for someone signed out: anyone sees the times; asking needs a sign-in, which
     # comes back to this page.
     def welcome_line = "Anyone can see #{coach_first_name}'s free times. Sign in to ask for one, and you come back to this page."
@@ -114,7 +116,10 @@ module Student
       "Show #{ActionController::Base.helpers.pluralize(more, 'more class', plural: 'more classes')}" if more.positive?
     end
 
-    def own_line = "This is your booking page. Students pick a time here; you answer in the coach app."
+    def own_line
+      closed = ::Coach::SetupProgress.new(@coach).to_book
+      "This is your booking page. #{closed ? closed[:line] : 'Students pick a time here; you answer in the coach app.'}"
+    end
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
     def owes_line = "A lesson you've had isn't paid for yet. Pay for it on Your card, then book."
@@ -388,6 +393,8 @@ module Student
 
     def place_label = "Where?"
     def place_hint = "Leave it empty to agree the place with #{coach_first_name}."
+    # In its place while a group class is picked.
+    def place_class_hint = "A group class needs a place, so your friends know where to go."
     def place_max = Requests::Book::PLACE_MAX
     def detail_max = Requests::Book::DETAIL_MAX
     def detail_label = "Court or meeting point (optional)"
@@ -445,7 +452,7 @@ module Student
     # The money line for a request (a Requests::Book) as it stands.
     def request_money_line(book)
       late = book.late_to_cancel
-      free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size)
+      free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
       money_line(book.held_cents, credit: book.credit_pays?, free: free)
     end
 
@@ -459,14 +466,14 @@ module Student
     end
 
     # What the line says about cancelling. late: how many of the lessons asked for, the earliest ones, are already
-    # past the free cancelling (Requests::Book#late_to_cancel); all: whether that is every one of them.
-    def cancel_line(late = 0, all: false)
+    # past the free cancelling (Requests::Book#late_to_cancel); all: whether that is every one of them. noun: "class" for a group class.
+    def cancel_line(late = 0, all: false, noun: "lesson")
       free = "ree to cancel until #{window_line}."
       return "F#{free}" if late.zero?
 
       one = late == 1
-      which = if all then one ? "This lesson is" : "These lessons are"
-      else one ? "The first lesson is" : "The first #{late} lessons are"
+      which = if all then one ? "This #{noun} is" : "These #{noun.pluralize} are"
+      else one ? "The first #{noun} is" : "The first #{late} #{noun.pluralize} are"
       end
       "#{which} #{late_words}: once #{coach_first_name} accepts, you pay for #{one ? 'it' : 'them'} even if you cancel." \
         "#{" Later ones are f#{free}" unless all}"

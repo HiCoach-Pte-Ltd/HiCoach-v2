@@ -158,7 +158,7 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
       assert_equal [ "cancelled", "starter" ], made.reload.values_at(:status, :cancelled_reason)
       assert_equal [ "starter", [ "Priya Lim" ] ], told(:priya, "class_cancelled").sole.data.values_at("reason", "learner_names")
       assert_empty told(:marcus, "class_cancelled")
-      assert_equal 1, told(:daniel, "class_left").count
+      assert_equal true, told(:daniel, "class_left").sole.data["for_everyone"]
       assert_equal users(:marcus), LessonEvent.find_by!(group_class: made, kind: "cancelled").user
 
       run_job(t("2026-12-14 10:05"))
@@ -177,6 +177,7 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
       leave(made, :marcus, at: late)
       run_job(late)
       assert_equal({ "Marcus Tan" => 6000, "Priya Lim" => 0 }, charged(made))
+      assert_equal [ 6000, true ], told(:marcus, "class_late_charge").sole.data.values_at("amount_cents", "for_everyone")
       assert_equal 1, fake.released.size
       assert_not_nil made.reload.settled_at
       assert_equal "Marcus, who started this class, cancelled it. It was late, so S$60 is charged for Marcus's place. Nobody else pays.",

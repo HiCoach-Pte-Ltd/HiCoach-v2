@@ -11,6 +11,10 @@ module Student
     ANONYMOUS_LABEL = "Post anonymously".freeze
     SAVE_LABEL = "Save review".freeze
     DELETE_LABEL = "Delete review".freeze
+    # Deleting asks first: it can't be undone.
+    DELETE_QUESTION = "Delete your review?".freeze
+    DELETE_LINE = "Your stars and words are deleted. This can't be undone.".freeze
+    KEEP_LABEL = "Keep it".freeze
     CHANGE_LABEL = "Change your review".freeze
     BOOK_LABEL = "Book a lesson".freeze
 
