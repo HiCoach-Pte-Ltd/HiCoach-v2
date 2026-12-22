@@ -88,6 +88,17 @@ class AgendaCard {
 class StudentHome {
   StudentHome.fromJson(Map<String, dynamic> j)
     : today = jsonString(j, 'today'),
+      // A copy kept from before 22 Dec 2026 doesn't have it.
+      toPay = switch (j.containsKey('to_pay')
+          ? jsonOptMap(j, 'to_pay')
+          : null) {
+        final p? => (
+          title: jsonString(p, 'title'),
+          line: jsonString(p, 'line'),
+          button: jsonString(p, 'button'),
+        ),
+        null => null,
+      },
       nextLesson = switch (jsonOptMap(j, 'next_lesson')) {
         final card? => AgendaCard.fromJson(card),
         null => null,
@@ -107,6 +118,9 @@ class StudentHome {
 
   /// "Sat 12 Dec".
   final String today;
+
+  /// "S$80 to pay", while they can't book until it is; null otherwise.
+  final ({String title, String line, String button})? toPay;
   final AgendaCard? nextLesson;
   final List<AgendaCard> waitingForYou;
   final List<AgendaCard> waitingForCoach;

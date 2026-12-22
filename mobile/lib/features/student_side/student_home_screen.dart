@@ -44,6 +44,7 @@ class StudentHomeScreen extends ConsumerWidget {
             ]
           : home.isNew
           ? [
+              if (home.toPay case final toPay?) _ToPay(toPay),
               if (home.findCoach case final find?)
                 HcEmptyStateCard(
                   key: const ValueKey('home-find-coach'),
@@ -59,6 +60,7 @@ class StudentHomeScreen extends ConsumerWidget {
                 ),
             ]
           : [
+              if (home.toPay case final toPay?) _ToPay(toPay),
               if (home.waitingForYou.isNotEmpty)
                 WaitingForYou(home.waitingForYou),
               if (home.waitingForCoach.isNotEmpty)
@@ -75,6 +77,49 @@ class StudentHomeScreen extends ConsumerWidget {
                   cards: [for (final coach in home.coaches) _Coach(coach)],
                 ),
             ],
+    );
+  }
+}
+
+/// "S$80 to pay": why they can't book, and the way to "Your card". Amber, as
+/// the box there is.
+class _ToPay extends StatelessWidget {
+  const _ToPay(this.toPay);
+
+  final ({String title, String line, String button}) toPay;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(HiCoachShape.space16),
+      decoration: BoxDecoration(
+        color: c.amberSoft,
+        border: Border.all(color: c.amber),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space12,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              toPay.title,
+              style: HiCoachText.title2.copyWith(color: c.amberDeep),
+            ),
+          ),
+          Text(
+            toPay.line,
+            style: HiCoachText.bodyText.copyWith(color: c.amberDeep),
+          ),
+          OutlinedButton(
+            onPressed: () => context.push(Routes.studentCard),
+            style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+            child: Text(toPay.button, textAlign: TextAlign.center),
+          ),
+        ],
+      ),
     );
   }
 }

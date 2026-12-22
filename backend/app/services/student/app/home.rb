@@ -16,7 +16,7 @@ module Student
       def self.review(link, coach) = link && { label: link.label, slug: coach.slug }
 
       def call
-        { first_name: Copy.first_name(@user.name), today: Copy.day(@now),
+        { first_name: Copy.first_name(@user.name), today: Copy.day(@now), to_pay: CardPage.on_home(@user, now: @now),
           next_lesson: @agenda.upcoming.first&.then { @cards.booked(_1) },
           waiting_for_you: waiting_for_you, waiting_for_coach: waiting_for_coach, coaches: coaches,
           unread_messages: Chat::Unread.total_for_person(@user), find_coach: find_coach }

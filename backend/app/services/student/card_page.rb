@@ -17,6 +17,9 @@ module Student
     # there it says this, with a link to this page on hicoach.app (WEB_PATH).
     BROWSER = "The app can't open the card form in a browser. Add or change your card on hicoach.app.".freeze
     WEB_PATH = "account/card".freeze
+    BLOCKED = "You can't book another lesson until this is paid.".freeze
+    # On Home, which says that something is owed and leads here (Recommended: Claude's choice, 22 Dec 2026).
+    OWED_BUTTON = "See what's owed".freeze
 
     # What Pay now did. approve: the lesson or class place whose payment the bank wants to approve with the
     # person, on its own page; notice: PAID; refusal: the code of the sentence when something still isn't paid.
@@ -45,6 +48,14 @@ module Student
       return Paid.new(approve: nil, notice: nil, refusal: "payment_not_taken") unless charges.all?(&:paid?)
 
       Paid.new(approve: nil, notice: (PAID if charges.any?), refusal: nil)
+    end
+
+    # What Home says about it: {title: "S$80 to pay", line:, button:}; nil with nothing owed, and while payments
+    # are off, when nobody is kept from booking (BookingPage).
+    def self.on_home(user, now:)
+      return unless Payments.on? && UnpaidCharge.owing_by?(user)
+
+      { title: new(user, now: now).owed_title, line: BLOCKED, button: OWED_BUTTON }
     end
 
     # The login's saved card, expired or not; nil with none.
@@ -79,9 +90,9 @@ module Student
     def pay_button = ("Pay #{Copy.money(@by_card.sum(&:amount_cents))} now" if usable? && @by_card.any?)
 
     def owed_hint
-      return "You can't book another lesson until this is paid." if @by_card.empty?
+      return BLOCKED if @by_card.empty?
 
-      "You can't book another lesson until this is paid. " \
+      "#{BLOCKED} " \
         "#{usable? ? 'Pay now with your card, or use a different card: it is taken from the card you add.' : 'It is taken from the card you add.'}"
     end
 

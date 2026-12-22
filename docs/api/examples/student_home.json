@@ -1,6 +1,7 @@
 {
   "first_name": "Lisa",
   "today": "Sat 12 Dec",
+  "to_pay": null,
   "next_lesson": {
     "kind": "lesson",
     "id": "00000000-0000-4000-8000-000000000001",

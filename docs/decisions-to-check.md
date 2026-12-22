@@ -587,6 +587,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S34. A refused staff form keeps what was typed.** HiCoach's promo code form (14 boxes), the banner form (the image
   has to be picked again) and a decision on a disagreement came back empty when something was wrong. A promo code typed
   again in a hurry could lose a limit, and HiCoach pays that discount.
+- **S35. A student's Home says when they owe money.** A student with an unpaid lesson can't book, but Home still showed
+  only "Book". It now has an amber box at the top, in the app and on hicoach.app: "S$80 to pay. You can't book another
+  lesson until this is paid." The button, "See what's owed", opens Your card.
 
 ## Design findings waiting for your pick
 
