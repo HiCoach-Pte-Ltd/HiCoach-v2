@@ -1,0 +1,19 @@
+<%# The free starts for the length: the suggested ones, then the days (_starts), then "Custom time". One of the
+    three parts a change of length puts in place (_length_parts). Locals: page, pick and kept, as _starts has them. %>
+<div class="web-length-part" data-length-part="times">
+  <% if page.any_free? %>
+    <% if page.days.any? { |day| day.parts.any? { |part| part.starts.any?(&:busy) } } %>
+      <p class="web-hint"><%= page.busy_line %></p>
+    <% end %>
+    <% if pick && (suggested = page.suggested).any? %>
+      <fieldset class="web-day web-book-day" data-book-day>
+        <legend class="web-book-day-name"><%= Student::BookingPage::SUGGESTED_LABEL %></legend>
+        <div class="web-times web-times-wide">
+          <%= render partial: "web/booking_pages/start", collection: suggested, as: :start, locals: { pick: true, kept: kept } %>
+        </div>
+      </fieldset>
+    <% end %>
+    <%= render "starts", page: page, pick: pick, kept: kept %>
+    <%= render "custom_button", page: page %>
+  <% end %>
+</div>

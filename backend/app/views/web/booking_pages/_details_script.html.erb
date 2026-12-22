@@ -62,6 +62,8 @@
     form.addEventListener("input", rows);
     form.addEventListener("change", function (event) {
       rows();
+      // Another length: the picks are cleared, so the money line for them goes at once.
+      if (event.target.name === "length") money.textContent = form.getAttribute("data-money-general");
       if (sent.indexOf(event.target.name) >= 0) later();
     });
     form.addEventListener("invalid", function (event) {

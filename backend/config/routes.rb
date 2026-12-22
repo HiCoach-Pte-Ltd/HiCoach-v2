@@ -623,6 +623,7 @@ Rails.application.routes.draw do
   post ":slug/place", to: "web/booking_pages#place", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/custom", to: "web/booking_pages#custom", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/custom/check", to: "web/booking_pages#check", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  get ":slug/times", to: "web/booking_pages#times", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/money", to: "web/booking_pages#money", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   # Every review of the coach that shows (spec, "Find a coach, 14 Dec 2026").
   get ":slug/reviews", to: "web/booking_pages#reviews", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }

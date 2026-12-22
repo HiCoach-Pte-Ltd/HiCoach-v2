@@ -13,7 +13,6 @@
     var form = document.querySelector("[data-book-form]");
     if (!form) return;
     var max = Number(form.getAttribute("data-max"));
-    var boxes = Array.prototype.slice.call(form.querySelectorAll("[data-from]"));
     var picked = form.querySelector("[data-book-picked]");
     var list = form.querySelector("[data-book-picked-list]");
     var steps = document.querySelectorAll("[data-steps] > li");
@@ -26,12 +25,16 @@
       });
     }
 
+    // Read afresh each time: a change of length puts other starts in place (_length_script).
+    function starts() { return Array.prototype.slice.call(form.querySelectorAll("[data-from]")); }
+
     function overlaps(a, b) {
       return Number(a.getAttribute("data-from")) < Number(b.getAttribute("data-to")) &&
         Number(b.getAttribute("data-from")) < Number(a.getAttribute("data-to"));
     }
 
     function update() {
+      var boxes = starts();
       // A suggested start is on its day too: one lesson, listed and counted once.
       var ticked = boxes.filter(function (box, i) {
         return box.checked && !boxes.slice(0, i).some(function (other) { return other.checked && other.value === box.value; });
@@ -60,8 +63,9 @@
     form.addEventListener("change", function (event) {
       var changed = event.target;
       if (changed.hasAttribute("data-for")) who();
+      if (changed.name === "length") update();
       if (!changed.hasAttribute("data-from")) return;
-      boxes.forEach(function (box) { if (box.value === changed.value) box.checked = changed.checked; });
+      starts().forEach(function (box) { if (box.value === changed.value) box.checked = changed.checked; });
       update();
     });
     update();

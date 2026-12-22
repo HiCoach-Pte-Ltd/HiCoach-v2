@@ -57,24 +57,21 @@
   <% else %>
     <div class="web-booking">
     <h2 class="web-section-label web-book-heading" id="book"><%= state == :signed_out ? "Free times" : "Book a lesson" %></h2>
-    <% if state == :open && (@custom || @page.any_free?) %>
-      <%= render "web/shared/booking_steps", steps: @page.steps, at: @custom ? 1 : 0 %>
+    <%# Without a free start for the length, the steps and the form are hidden, there for a length that has one. %>
+    <% bookable = @custom || @page.any_free? %>
+    <% if state == :open %>
+      <%= render "web/shared/booking_steps", steps: @page.steps, at: @custom ? 1 : 0, hidden: !bookable %>
     <% end %>
-    <%= render "length", page: @page unless @custom %>
+    <% unless @custom %>
+      <%= render "length", page: @page %>
+      <%= render "length_none", page: @page, pick: state == :open %>
+    <% end %>
 
-    <% if !@custom && !@page.any_free? %>
-      <%# No dead end: what to do instead, and the custom time where the coach takes one. Message is at the top. %>
-      <div class="web-empty web-book-none">
-        <p class="web-empty-text"><%= @page.none_line %></p>
-        <%= render "custom_button", page: @page %>
-      </div>
-    <% elsif state == :signed_out %>
-      <%= render "starts", page: @page, pick: false %>
+    <% if state == :signed_out %>
+      <%= render "length_times", page: @page, pick: false, kept: [] %>
+      <%= render "length_script" %>
     <% else %>
-      <% if !@custom && @page.days.any? { |day| day.parts.any? { |part| part.starts.any?(&:busy) } } %>
-        <p class="web-hint"><%= @page.busy_line %></p>
-      <% end %>
-      <%= form_with url: @page.book_path, method: :post, class: "web-sheet web-book-form",
+      <%= form_with url: @page.book_path, method: :post, class: "web-sheet web-book-form", html: { hidden: !bookable },
                     data: { book_form: true, max: @page.max_times, money: @page.money_path, money_general: @page.money_line } do %>
         <% if @custom %>
           <%= render "custom_picked", custom: @custom %>
@@ -90,16 +87,8 @@
           </fieldset>
         <% end %>
         <% unless @custom %>
-          <% if (suggested = @page.suggested).any? %>
-            <fieldset class="web-day web-book-day" data-book-day>
-              <legend class="web-book-day-name"><%= Student::BookingPage::SUGGESTED_LABEL %></legend>
-              <div class="web-times web-times-wide">
-                <%= render partial: "web/booking_pages/start", collection: suggested, as: :start, locals: { pick: true, kept: Array(kept["times"]) } %>
-              </div>
-            </fieldset>
-          <% end %>
-          <%= render "starts", page: @page, pick: true, kept: Array(kept["times"]) %>
-          <%= render "custom_button", page: @page %>
+          <%= render "length_times", page: @page, pick: true, kept: Array(kept["times"]) %>
+          <%= render "length_script" %>
         <% end %>
         <% if (choices = @page.class_choices).any? %>
           <div class="web-field">
@@ -335,13 +324,11 @@
         </script>
       <% end %>
     <% end %>
-    <% if state == :signed_out || (!@custom && !@page.any_free?) %>
-      <%= render "policy", page: @page %>
-    <% end %>
     <% if state == :signed_out %>
+      <%= render "policy", page: @page %>
       <%= render "web/shared/sign_in_pop", heading: @page.sign_in_label, return_to: @page.path %>
     <% end %>
-    <% if !@custom && @page.any_free? %>
+    <% unless @custom %>
       <%= render "starts_script" %>
     <% end %>
     </div>
