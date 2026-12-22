@@ -268,6 +268,29 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "2027-06-12", choices.last[:date]
   end
 
+  test "a weekly lesson moved for good says its new day and time everywhere it is named" do
+    series = recurring_series(:chloe_saturdays)
+    SeriesPeriod.create!(recurring_series: series, from_on: Date.new(2026, 12, 12), offset_minutes: 28 * 60)
+    series.update!(ends_on: Date.new(2027, 2, 27))
+    lessons(:chloe_today).move_to!(t("2026-12-13 15:00"), t("2026-12-13 16:00"))
+    shown = details(:chloe_today)
+    assert_equal "Chloe's lesson repeats every Sun at 3:00 pm until Sun 28 Feb. This one is Sun 13 Dec.", shown.dig(:series, :repeats_line)
+    assert_equal [ 7, "15:00" ], shown[:series].values_at(:weekday, :start_time)
+    assert_equal 7, shown.dig(:lesson, :series, :weekday)
+    assert_equal "Sundays at 3:00 pm", Prices::Lines.series_when(series.reload)
+    assert_match "Chloe's Sunday series holds this time.", Copy.held_by_series(series)
+    lesson = lessons(:chloe_today).reload
+    assert_equal "Every Sunday", Student::LessonPage.new(lesson, users(:lisa), now: now).repeats_line
+    assert_match "Your Sunday 3:00 pm lessons with Daniel stop", Student::CancelPage.new(lesson, scope: "all_later", now: now, user: users(:lisa)).intro_lines.first
+  end
+
+  test "a weekly lesson moved for a few weeks only keeps its lasting day in prices" do
+    series = recurring_series(:chloe_saturdays)
+    SeriesPeriod.create!(recurring_series: series, from_on: Date.new(2026, 12, 12), until_on: Date.new(2027, 1, 2), offset_minutes: 22 * 60)
+    assert_match "repeats every Sun at 9:00 am.", details(:chloe_today).dig(:series, :repeats_line)
+    assert_equal "Saturdays at 11:00 am", Prices::Lines.series_when(series.reload)
+  end
+
   test "during an earlier change for good, the caption names that change's time" do
     SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), offset_minutes: 22 * 60)
     choice = details(:chloe_today).dig(:series, :until_choices).first

@@ -29,8 +29,15 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-signout .admin-link-button { color: var(--emerald-300); }
 /* The bar is dark, so the page's emerald-700 focus ring would vanish on it. */
 .admin-bar :focus-visible { outline-color: var(--emerald-300); }
-/* A phone: links wrap onto more lines and each is a 44px target. Nothing here applies to a computer. */
+.admin-menu { display: none; }
+/* A phone: the links open from "Menu", so the page starts under one line. They wrap onto more lines and each is
+   a 44px target. Nothing here applies to a computer. */
 @media (max-width: 640px) {
+  .admin-menu:not([hidden]) {
+    display: inline-flex; align-items: center; min-height: 44px; margin-left: auto; padding: 0 var(--space-3); cursor: pointer;
+    font: 600 14px var(--font-body); color: var(--white); background: var(--ink-2); border: 0; border-radius: var(--radius-pill);
+  }
+  .admin-menu[aria-expanded="false"]:not([hidden]) ~ .admin-nav, .admin-menu[aria-expanded="false"]:not([hidden]) ~ .admin-signout { display: none; }
   .admin-bar { gap: var(--space-3); padding: var(--space-3) var(--space-4); }
   .admin-nav a, .admin-signout .admin-link-button { display: inline-flex; align-items: center; min-height: 44px; }
   .admin-signout { flex-wrap: wrap; }
@@ -99,8 +106,8 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-table-scroll + .admin-table-title { margin-top: var(--space-5); }
 /* A table wider than its card on a narrow screen scrolls inside the card instead of being cut off. */
 .admin-table-scroll { overflow-x: auto; }
-/* What people wrote keeps a readable width in there: squeezed further, its words break in the middle. */
-.admin-table-scroll .admin-text { min-width: 14rem; }
+/* What people wrote, or a sentence of HiCoach's, keeps a readable width in there: squeezed further, its words break in the middle. */
+.admin-table-scroll .admin-text, .admin-table-scroll .admin-words { min-width: 14rem; }
 /* On a phone a date or a name keeps 2 or 3 lines, not one word a line: the table scrolls sideways instead. */
 @media (max-width: 640px) {
   .admin-table-scroll td { min-width: 7.5rem; }
@@ -136,10 +143,10 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-field input[type="file"] { min-width: 0; max-width: 100%; }
 .admin-field textarea { width: 100%; min-width: 0; resize: vertical; }
 .admin-field input:focus, .admin-field textarea:focus { outline: 2px solid var(--emerald-500); outline-offset: 1px; }
-/* Inside a card on a phone there is less than 320px: the box takes the card's width. */
+/* On a phone there is less than 320px: the box takes the page's width, or its card's. */
 @media (max-width: 640px) {
-  .admin-card .admin-field { width: 100%; }
-  .admin-card .admin-field input:not([type="checkbox"]):not([type="radio"]) { min-width: 0; width: 100%; }
+  .admin-field { width: 100%; }
+  .admin-field input:not([type="checkbox"]):not([type="radio"]) { min-width: 0; width: 100%; }
 }
 
 .admin-button {

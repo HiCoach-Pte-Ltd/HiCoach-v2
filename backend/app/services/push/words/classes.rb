@@ -35,7 +35,11 @@ module Push
       # A place given up, with what a late one costs (LateCancel's "Chloe cancelled late, and Lisa pays
       # S$50."), which the coach is then asked about on the class's screen, and how full the class now is (spec:
       # "The coach is told who left and how full the class now is"), unless the place is kept until a later day.
+      # The student who started the class takes everyone's place with theirs (for_everyone), so the coach is told
+      # there is no class.
       def class_left
+        return started_class_cancelled if @data["for_everyone"]
+
         name = Copy.first_name(@data.fetch("learner_name"))
         line =
           if @data["account_switched_off"]
@@ -45,12 +49,27 @@ module Push
           elsif @data["every_week"] then "#{name}'s place in #{class_title} is cancelled from #{Copy.day(class_starts)} on."
           else "#{name}'s place in #{class_title} on #{Copy.day_time(class_starts)} is cancelled."
           end
-        if (cents = @data["late_charge_cents"])
-          payer_name = Copy.first_name(@data.fetch("payer_name"))
-          line += payer_name == name ? " #{name} cancelled late and pays #{Copy.money(cents)}." : " #{name} cancelled late, and #{payer_name} pays #{Copy.money(cents)}."
-        end
+        line += " #{left_late(name)}" if @data["late_charge_cents"]
         line += " #{places_taken}" if @data["joined"] && !@data["last_day"]
         [ "Class place cancelled", line, "/classes/#{@data.fetch('group_class_id')}" ]
+      end
+
+      # "Tennis group class on Fri 25 Dec, 9:00 am is cancelled for everyone. Mira, who started it, cancelled. Nobody is charged."
+      def started_class_cancelled
+        name = Copy.first_name(@data.fetch("learner_name"))
+        what = @data["every_week"] ? "is cancelled for everyone from #{Copy.day(class_starts)} on" : "on #{Copy.day_time(class_starts)} is cancelled for everyone"
+        why = if @data["account_switched_off"] then "HiCoach cancelled the place of #{name}, who started it. Nobody is charged."
+        elsif @data["late_charge_cents"] then left_late("#{name}, who started it,", name)
+        else "#{name}, who started it, cancelled. Nobody is charged."
+        end
+        [ "Class cancelled", "#{class_title} #{what}. #{why}",
+          "/classes/#{@data.fetch('group_class_id')}" ]
+      end
+
+      # "Chloe cancelled late, and Lisa pays S$50."
+      def left_late(who, name = who)
+        payer_name = Copy.first_name(@data.fetch("payer_name"))
+        "#{who} cancelled late#{payer_name == name ? ' and' : ", and #{payer_name}"} pays #{Copy.money(@data['late_charge_cents'])}."
       end
 
       # As the class's screen says it (GroupClasses::Details.too_few_line): "fewer than 3 students had joined
@@ -83,10 +102,12 @@ module Push
 
       # The class page's late line: "... after free cancellation ended, so you pay S$50 for your place. If
       # someone else takes it, you pay nothing." Someone other than the payer gave it up, or a holiday did.
+      # In a class the student started (for_everyone) nobody can take it.
       def class_late_charge
+        after = @data["for_everyone"] ? "The class is cancelled for everyone." : "If someone else takes it, you pay nothing."
         [ "Class place cancelled late",
           "#{named(@data.fetch('learner_name')).upcase_first} place in #{class_title} on #{Copy.day_time(class_starts)} was cancelled after " \
-          "free cancellation ended, so you pay #{Copy.money(@data.fetch('amount_cents'))} for it. If someone else takes it, you pay nothing.",
+          "free cancellation ended, so you pay #{Copy.money(@data.fetch('amount_cents'))} for it. #{after}",
           "/my/classes/#{@data.fetch('group_class_id')}" ]
       end
 

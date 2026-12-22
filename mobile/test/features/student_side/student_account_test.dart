@@ -895,6 +895,57 @@ void main() {
         expect(_inCard(_ethan, find.text('Ethan')), findsOneWidget);
       });
 
+      testPhone('a child taken off the list meanwhile, who then goes from the '
+          'screen', (t) async {
+        const said = "That child isn't on your list.";
+        var kids = _kids;
+        await _onChildren(
+          t,
+          _app(
+            reply: (o) => switch ((o.method, o.path)) {
+              ('GET', _childrenPath) => jsonReply(200, _screenWith(kids)),
+              ('PATCH', _) => _refused(404, 'not_found', said),
+              _ => null,
+            },
+          ),
+        );
+        kids = [_kids.first];
+        await _tap(t, _inCard(_ethan, _button('Save')));
+        expect(find.text(said), findsOneWidget);
+        expect(_card(_ethan), findsNothing);
+        expect(_card(_chloe), findsOneWidget);
+      });
+
+      testPhone('a parent already removed, who then goes from the card', (
+        t,
+      ) async {
+        const said = 'You can only remove a parent you added.';
+        var kids = _kids;
+        await _onChildren(
+          t,
+          _app(
+            reply: (o) => switch ((o.method, o.path)) {
+              ('GET', _childrenPath) => jsonReply(200, _screenWith(kids)),
+              ('DELETE', _) => _refused(409, 'parent_remove', said),
+              _ => null,
+            },
+          ),
+        );
+        kids = [
+          _kid(_chloe, {'parents_line': null, 'parents': <Object>[]}),
+          _kids.last,
+        ];
+        await _tap(t, find.text('Remove Tom Lee as a parent'));
+        await _tap(
+          t,
+          find
+              .widgetWithText(OutlinedButton, 'Remove Tom Lee as a parent')
+              .last,
+        );
+        expect(_inCard(_chloe, find.text(said)), findsOneWidget);
+        expect(find.text('Remove Tom Lee as a parent'), findsNothing);
+      });
+
       testPhone('a fifth parent', (t) async {
         const said = 'Chloe already has 4 parents, the most a child can have.';
         await _onChildren(

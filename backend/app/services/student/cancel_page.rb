@@ -126,8 +126,8 @@ module Student
 
     # "Saturday 11:00 am"
     def weekly_time
-      series = @lesson.recurring_series
-      "#{Copy.weekday_plural(series.weekday).delete_suffix('s')} #{Copy.time(Time.zone.today.in_time_zone + series.start_minute.minutes)}"
+      pattern = Coach::RescheduleLines.pattern_start(@lesson)
+      "#{pattern.strftime('%A')} #{Copy.time(pattern)}"
     end
   end
 end
