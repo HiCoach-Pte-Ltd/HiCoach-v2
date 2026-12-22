@@ -486,7 +486,11 @@ class _TimePick extends StatelessWidget {
         for (final m in options)
           DropdownMenuItem(
             value: m,
-            child: Text(m == 24 * 60 ? 'Midnight' : hoursLabel(m)),
+            // Drawn smaller at large text rather than "10:0 / 0 pm".
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(m == 24 * 60 ? 'Midnight' : hoursLabel(m)),
+            ),
           ),
       ],
       onChanged: (m) {

@@ -5,12 +5,10 @@ import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/chat/chat_test.dart' show chatApp, openLisa;
-import '../features/holiday/holiday_change_screens_test.dart'
-    show changeApp, openHoliday;
+import '../features/holiday/holiday_change_screens_test.dart' show changeApp;
 import '../features/home/home_screen_test.dart' show appWith, home;
 import '../features/home/large_text_test.dart' show testAt;
 import '../features/insights/earnings_screen_test.dart' show earningsApp;
-import '../features/insights/students_away_test.dart' show openAway;
 import '../features/links/group_class_test.dart' as group_class;
 import '../features/links/links_test.dart' as links;
 import '../features/schedule/schedule_support.dart';
@@ -52,6 +50,16 @@ TestApp _busySchedule() => scheduleApp(
     ],
 );
 
+/// Down the screen's own list, past the fold at this text size.
+Future<void> _scrollTo(WidgetTester t, Finder what) async {
+  for (var i = 0; i < 50 && what.evaluate().isEmpty; i++) {
+    await t.drag(find.byType(Scrollable).last, const Offset(0, -150));
+    await t.pumpAndSettle();
+  }
+  await t.ensureVisible(what.first);
+  await t.pumpAndSettle();
+}
+
 /// Coach screens audit, finding 1, on the screens the first pass
 /// (large_text_test.dart) didn't open: with the phone's text at 200% a word or
 /// an amount stays in one piece, and nothing runs out of its box.
@@ -71,27 +79,30 @@ void main() {
         }),
       ).pump(t),
     ),
-    ("Schedule's day", (t) => openSchedule(t, _busySchedule())),
+    (
+      "Schedule's day",
+      (t) async {
+        await openSchedule(t, _busySchedule());
+        await t.tap(find.text('Day').first);
+        await t.pumpAndSettle();
+        await _scrollTo(t, find.text("Beginners' clinic"));
+      },
+    ),
     (
       "Schedule's week",
       (t) async {
         await openSchedule(t, _busySchedule());
-        await t.tap(find.text('Week').first);
-        await t.pumpAndSettle();
-        await t.scrollUntilVisible(
-          find.text("Beginners' clinic").first,
-          200,
-          scrollable: find.byType(Scrollable).last,
-        );
+        await _scrollTo(t, find.text("Beginners' clinic"));
       },
     ),
-    ('Students away', (t) => openAway(t, earningsApp())),
-    ('Your holidays', (t) => openHoliday(t, changeApp())),
+    ('Students away', (t) => links.open(t, earningsApp(), Routes.studentsAway)),
+    ('Your holidays', (t) => links.open(t, changeApp(), Routes.holidays)),
     ('Weekly hours', (t) => setup.open(t, setup.setupApp(), Routes.setupHours)),
     (
       'One day of the weekly hours',
       (t) async {
         await setup.open(t, setup.setupApp(), Routes.setupHours);
+        await _scrollTo(t, find.text('Tue'));
         await t.tap(find.text('Tue'));
         await t.pumpAndSettle();
         await t.ensureVisible(find.byKey(const ValueKey('hours-also-all')));
