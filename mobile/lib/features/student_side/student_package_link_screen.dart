@@ -123,7 +123,7 @@ class _StudentPackageLinkScreenState
     if (mounted) ref.invalidate(_provider);
   }
 
-  Future<void> _buy(String apiPath, bool autoRenew, int shownCents) async {
+  Future<void> _buy(String apiPath, bool autoRenew, int? shownCents) async {
     if (_sending) return;
     setState(() {
       _sending = true;

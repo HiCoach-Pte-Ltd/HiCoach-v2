@@ -34,10 +34,10 @@ module Packages
   # A payment is taken once, for the price the button showed (spec, "A package payment is taken once"). For one
   # link and one login, Airwallex is asked to take money at most once, and every payment taken ends as a paid
   # purchase with its credit:
-  # - One open try for a login and a link. A new try first asks Airwallex what became of the one before it and
-  #   finishes it if its payment was held or taken; otherwise that payment is cancelled at Airwallex, and only
-  #   then is the try recorded as given up (give_up). When Airwallex can't say or won't cancel, the new try is
-  #   refused and nothing is charged.
+  # - One open try for a login and a link. A new press first asks Airwallex what became of the one before it and
+  #   finishes it if its money was taken, or is held for the amount this press's button showed; otherwise that
+  #   payment is cancelled at Airwallex, and only then is the try recorded as given up (give_up). When Airwallex
+  #   can't say or won't cancel, the new press is refused and nothing is charged.
   # - Money is only ever taken for a try that is "starting", under the coach's lock, with the try read again.
   # - The page and the app send back the price their button was written with (shown_cents). A try whose price
   #   is no longer that is refused before anything is recorded or asked of the card.
@@ -66,6 +66,9 @@ module Packages
     # card_hold_unavailable, package_price_changed, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
+        next bought if bought
+
+        give_up_earlier
         next bought if bought
         next open_purchase unless Payments.on?
 
@@ -97,6 +100,9 @@ module Packages
       one_at_a_time do
         next { done: true } if bought
 
+        give_up_earlier
+        next { done: true } if bought
+
         check!
         purchase = open_purchase
         next { done: true } if purchase.paid?
@@ -125,17 +131,18 @@ module Packages
     end
 
     # Brings a purchase in line with what Airwallex says about its payment. Returns the purchase.
-    # Raises Payments::Unavailable when Airwallex can't be asked.
-    def self.settle(purchase, now:)
+    # pressed_cents: what the button of a newer press said, when there was one; a hold for any other amount is
+    # left for that press to let go (give_up). Raises Payments::Unavailable when Airwallex can't be asked.
+    def self.settle(purchase, now:, pressed_cents: nil)
       return purchase unless purchase.intent_id.present? && %w[starting failed].include?(purchase.status)
 
       intent = Payments.gateway.intent(purchase.intent_id)
       CoachLock.with(purchase.coach_profile) do
         purchase.lock!
         case [ purchase.status, intent.status ]
-        when %w[starting REQUIRES_CAPTURE] then take(purchase, intent, now)
+        when %w[starting REQUIRES_CAPTURE] then take(purchase, intent, now) if [ nil, purchase.due_cents.to_s ].include?(pressed_cents)
         when %w[starting SUCCEEDED] then taken(purchase, now)
-        when %w[starting CANCELLED] then purchase.update!(status: "failed", failure_code: "cancelled")
+        when %w[starting CANCELLED] then purchase.update!(status: "failed", failure_code: purchase.failure_code || "cancelled")
         # A payment that went further after its try had failed or was given up. HiCoach never takes from such
         # a try (give_up cancels its payment first, and take lets its hold go), so this is a payment Airwallex
         # couldn't be told to cancel, or one taken by hand in Airwallex's own pages. The try stays failed and
@@ -153,16 +160,30 @@ module Packages
     # try recorded as failed. So no try is ever given up while its money could still be taken, and a try that
     # was paid in the meantime is left as it is. Returns the purchase as it now stands. Raises
     # Payments::Unavailable when Airwallex can't be asked or won't cancel: the try stays as it was, and whoever
-    # asked charges nothing in its place.
-    def self.give_up(purchase, code, now:)
+    # asked charges nothing in its place. A payment Airwallex says it doesn't have has nothing to cancel.
+    # pressed_cents: as settle.
+    #
+    # The payment is cancelled inside the coach's lock, so nothing can take it in between; whatever else is
+    # done for that coach waits while Airwallex answers.
+    def self.give_up(purchase, code, now:, pressed_cents: nil)
       raise Payments::Unavailable, "payments are off" if purchase.intent_id.present? && !Payments.on?
 
-      settle(purchase, now: now)
+      at_airwallex = purchase.intent_id.present?
+      begin
+        settle(purchase, now: now, pressed_cents: pressed_cents)
+      rescue Payments::Unavailable => e
+        raise unless e.status == 404
+
+        at_airwallex = false
+      end
+      # Why, written before Airwallex is told: when its answer to the cancel is lost, settle later finds the
+      # payment cancelled and still knows (a try the bank's form replaces keeps its code's use).
+      PackagePurchase.where(id: purchase.id, status: "starting").update_all(failure_code: code)
       CoachLock.with(purchase.coach_profile) do
         purchase.lock!
         next purchase unless purchase.status == "starting"
 
-        Payments.gateway.release(purchase.intent_id) if purchase.intent_id.present?
+        Payments.gateway.release(purchase.intent_id) if at_airwallex
         purchase.update!(status: "failed", failure_code: code)
         purchase
       end
@@ -182,6 +203,11 @@ module Packages
         purchase.created_at < now - GIVE_UP_AFTER ? give_up(purchase, "abandoned", now: now) : settle(purchase, now: now)
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package purchase #{purchase.id}: #{e.message}")
+        # Past the 2 days it stops this login buying through the link, so it is reported, not only noted.
+        Rails.error.report(e, handled: true, context: { package_purchase: purchase.id }) if purchase.created_at < now - GIVE_UP_AFTER
+      rescue StandardError => e
+        # Whatever is wrong with one purchase, the rest are still settled.
+        Rails.error.report(e, handled: true, context: { package_purchase: purchase.id })
       end
     end
 
@@ -197,8 +223,7 @@ module Packages
 
     # Money Airwallex took for a try that is not a purchase goes back to the card in full, once (a CardRefund,
     # sent by CardRefundsJob), as for a month of a weekly class (GroupClasses::PayMonth).
-    # shortcut: a refund that fails counts in the admin panel's Disagreements badge but is listed only on a
-    # removed coach's page; give it a row of its own if one is ever seen.
+    # Staff see one that fails on the Disagreements page, with "Send it again".
     def self.send_back(purchase)
       return if purchase.card_refunds.any?
 
@@ -243,12 +268,16 @@ module Packages
     # for a renewal, the student too.
     def self.grant(purchase, charged_cents:, now:)
       payer = purchase.payer
-      purchase.update!(status: "paid", paid_at: now, charged_cents: charged_cents)
+      purchase.update!(status: "paid", paid_at: now, charged_cents: charged_cents, failure_code: nil)
       purchase.package_link&.update!(claimed_by: payer, claimed_at: now)
       CreditBatch.create!(payer: payer, coach_profile: purchase.coach_profile, sport: purchase.sport, source: "package",
                           package_purchase: purchase, minutes: purchase.minutes, added_at: now,
                           expires_on: Credits.today(now) + purchase.expiry_weeks.weeks)
-      payer.update!(roles: payer.roles | [ "student" ]) unless payer.has_role?("student") || payer.has_role?("parent")
+      # The card is charged by now: something else wrong with the login (an old WhatsApp number) never undoes it.
+      unless payer.has_role?("student") || payer.has_role?("parent")
+        payer.roles |= [ "student" ]
+        payer.save!(validate: false)
+      end
       Earn.bought(purchase, now: now)
       Notify.record(user: purchase.coach_profile.user, kind: "package_bought",
                     data: { payer_name: payer.name, hours: purchase.hours, sport_name: purchase.sport.name,
@@ -301,11 +330,23 @@ module Packages
     # The purchase this login has already paid for through the link, as the link stands when asked.
     def bought = @link.purchase.then { _1 if _1 && _1.payer_id == @user&.id }
 
-    # A fresh purchase of the package as it is now, less what the promo code typed takes off. An earlier try
-    # by this login through this link is given up first (Buy.give_up: Airwallex is asked what became of its
-    # payment, and cancels it), so one login never has two payments open for one link. An earlier try that
-    # turned out paid is the answer: the link is bought, and nothing more is asked of the card. When Airwallex
-    # can't say, Payments::Unavailable is raised and nothing is charged.
+    def earlier_tries = PackagePurchase.where(package_link: @link, payer: @user, status: "starting").order(:created_at)
+
+    # An earlier try by this login through this link is given up before anything else (Buy.give_up: Airwallex is
+    # asked what became of its payment, and cancels it), so one login never has two payments open for one link.
+    # One that turned out paid is the answer: the link is bought, and nothing more is asked of the card. It
+    # renews as this press says, the last thing the student chose; that is written first, because a small
+    # package can be used up, and renew, the moment it is paid. When Airwallex can't say, Payments::Unavailable
+    # is raised and nothing is charged.
+    def give_up_earlier
+      earlier_tries.each do |purchase|
+        purchase.update!(auto_renew: @auto_renew)
+        self.class.give_up(purchase, "replaced", now: @now, pressed_cents: @shown)
+      end
+      @link.reload
+    end
+
+    # A fresh purchase of the package as it is now, less what the promo code typed takes off.
     #
     # The purchase is made under the coach's lock, where the link and the code are read again and the code's
     # use is counted, so two people can never both take a code's last use. What the card pays is compared there
@@ -314,15 +355,14 @@ module Packages
     # code is sent, and is given back when it isn't (PromoCodes::Uses.count_on_purchase!).
     # With nothing to pay (payments are off, or the code took the whole price) the credit is given there.
     def open_purchase
-      tries = PackagePurchase.where(package_link: @link, payer: @user, status: "starting")
-      tries.order(:created_at).each { self.class.give_up(_1, "replaced", now: @now) }
       CoachLock.with(@link.coach_profile) do
         @link.reload
         next bought if bought
 
         check!
-        # One open try for a login and a link: none is left here, as each waits its turn (one_at_a_time).
-        raise Payments::Unavailable, "an earlier try is still open" if tries.exists?
+        # One open try for a login and a link: none is left here, as each press waits its turn (one_at_a_time)
+        # and gives up the one before it (give_up_earlier).
+        raise Payments::Unavailable, "an earlier try is still open" if earlier_tries.exists?
 
         quote = Quote.call(@link.package, payer: @user, typed: @promo, now: @now, link: @link)
         refuse("package_price_changed") if @shown && @shown != quote.due_cents.to_s

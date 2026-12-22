@@ -956,7 +956,7 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
   Future<String> buy(
     String apiPath, {
     required bool autoRenew,
-    required int shownCents,
+    required int? shownCents,
   }) async {
     final json = await ref
         .read(apiClientProvider)
@@ -965,7 +965,7 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
           body: {
             'auto_renew': autoRenew,
             if (_promo.isNotEmpty) 'promo_code': _promo,
-            'shown_cents': shownCents,
+            'shown_cents': ?shownCents,
           },
         );
     final notice = jsonString(json, 'notice');

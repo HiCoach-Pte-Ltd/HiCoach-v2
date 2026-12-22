@@ -32,21 +32,6 @@ module Packages
     def uses = @code.uses.counted.count
     def refused(code, &press) = assert_equal(code, assert_raises(Requests::Refused, &press).code)
 
-    # As Airwallex itself: a payment whose money was taken can't be cancelled (Payments::Airwallex#release raises
-    # for one). Payments::Fake cancels anything it is asked to, and a test of a lesson's payment relies on that
-    # (payments/unpaid_test.rb), so the rule is put on here.
-    def with_payments
-      super do |fake|
-        cancel = fake.method(:release)
-        fake.define_singleton_method(:release) do |id|
-          raise Payments::Unavailable.new("the money was taken", code: "invalid_status_for_operation") if intent(id).status == "SUCCEEDED"
-
-          cancel.call(id)
-        end
-        yield fake
-      end
-    end
-
     # Airwallex's message about a payment arrives: HiCoach reads the purchase afresh and asks Airwallex.
     def message_about(purchase) = Buy.settle(PackagePurchase.find(purchase.id), now: Time.current)
 
@@ -189,6 +174,85 @@ module Packages
       end
     end
 
+    # The first press is held on the card at S$955 and Airwallex's answer is lost. Returns the try.
+    def held_unheard(fake, **press)
+      hold = fake.method(:confirm_hold)
+      lost = true
+      fake.define_singleton_method(:confirm_hold) do |*args, **more|
+        answer = hold.call(*args, **more)
+        raise Payments::Unavailable, "timed out" if lost && !(lost = false)
+
+        answer
+      end
+      refused("card_hold_unavailable") { buy(**press).call }
+      tries.sole
+    end
+
+    test "the price dropped after a hold nobody heard of: the next press takes the price its button showed, and lets the first hold go" do
+      with_payments do |fake|
+        first = held_unheard(fake, shown_cents: 95_500)
+        @package.update!(price_cents: 90_000)
+
+        second = buy(shown_cents: 90_000).call
+        assert_bought_once(fake, second, cents: 90_000)
+        assert_equal [ first.intent_id ], fake.released
+        assert_equal [ %w[failed replaced], [ "paid", nil ] ], states
+      end
+    end
+
+    test "a code applied after a hold nobody heard of: the next press takes the price after the code, not the held S$955" do
+      with_payments do |fake|
+        held_unheard(fake, shown_cents: 95_500)
+        assert_bought_once(fake, buy("SUMMER", shown_cents: 91_500).call, cents: 91_500)
+        assert_equal 1, uses
+      end
+    end
+
+    test "the bank's form is opened at a new price after a hold nobody heard of: the form asks for the new price" do
+      with_payments do |fake|
+        first = held_unheard(fake, shown_cents: 95_500)
+        @package.update!(price_cents: 90_000)
+        assert_equal 90_000, fake.intent(buy(shown_cents: 90_000).start[:intent_id]).amount_cents
+        assert_equal [ [], [ first.intent_id ] ], [ fake.captured, fake.released ]
+      end
+    end
+
+    test "money already taken for the earlier price is the purchase: it can't be let go, and nothing more is charged" do
+      with_payments do |fake|
+        lose_capture_answers(fake)
+        refused("card_hold_unavailable") { buy(shown_cents: 95_500).call }
+        first = tries.sole
+        @package.update!(price_cents: 90_000)
+
+        assert_equal first, buy(shown_cents: 90_000).call
+        assert_bought_once(fake, first)
+      end
+    end
+
+    test "Renew automatically is unticked on the second press: the earlier payment becomes the purchase, and it doesn't renew" do
+      with_payments do |fake|
+        lose_capture_answers(fake)
+        refused("card_hold_unavailable") { buy(auto_renew: true).call }
+        first = tries.sole
+        assert first.auto_renew
+
+        assert_equal first, buy(auto_renew: false).call
+        assert_not first.reload.auto_renew
+        # Sent again once it is bought, the click changes nothing: the switch is on "Your packages".
+        buy(auto_renew: true).call
+        assert_not first.reload.auto_renew
+      end
+    end
+
+    test "Airwallex says it has no such payment: the try is given up and the student can buy" do
+      with_payments do |fake|
+        gone = PackagePurchase.find_by!(intent_id: buy.start[:intent_id])
+        gone.update!(intent_id: "int_unknown")
+        assert_bought_once(fake, buy.call)
+        assert_equal [ "failed", "replaced" ], gone.reload.values_at(:status, :failure_code)
+      end
+    end
+
     test "Airwallex can't be asked what became of the earlier try: the new press is refused, nothing is charged and the try is not given up" do
       with_payments do |fake|
         lose_capture_answers(fake)
@@ -277,6 +341,48 @@ module Packages
         Buy.sweep(now: now + 49.hours)
         assert_bought_once(fake, first)
         assert_empty fake.released
+      end
+    end
+
+    test "the answer to cancelling a try the bank wants to approve is lost: its code's use is kept for the bank's form" do
+      with_payments do |fake|
+        fake.needs_action = true
+        cancel = fake.method(:release)
+        lost = true
+        fake.define_singleton_method(:release) do |id|
+          cancel.call(id)
+          raise Payments::Unavailable, "timed out" if lost
+        end
+        refused("card_hold_unavailable") { buy("SUMMER", shown_cents: 91_500).call }
+        lost = false
+        @code.update!(stopped_at: now)
+
+        message_about(tries.sole)
+        assert_equal [ [ %w[failed needs_approval] ], 1 ], [ states, uses ]
+        assert_equal 91_500, fake.intent(buy("SUMMER", shown_cents: 91_500).start[:intent_id]).amount_cents
+      end
+    end
+
+    test "one purchase that can't be settled is reported, and the hourly check goes on to the next" do
+      other = PackageLink.create!(coach_profile: daniel, package: @package)
+      with_payments do |fake|
+        bad = PackagePurchase.find_by!(intent_id: buy.start[:intent_id])
+        good = PackagePurchase.find_by!(intent_id: buy(link: other).start[:intent_id])
+        [ bad, good ].each { fake.approve(_1.intent_id) }
+        ask = fake.method(:intent)
+        fake.define_singleton_method(:intent) { |id| id == bad.intent_id ? raise("something new") : ask.call(id) }
+
+        reports = capture_error_reports(RuntimeError) { Buy.sweep(now: now + 1.hour) }
+        assert_equal [ bad.id ], reports.map { _1.context[:package_purchase] }
+        assert_equal %w[starting paid], [ bad.reload.status, good.reload.status ]
+      end
+    end
+
+    test "a login with an old WhatsApp number that no longer passes still gets the credit it paid for" do
+      sarah.update_columns(roles: [], whatsapp_number: "123")
+      with_payments do |fake|
+        assert_bought_once(fake, buy.call)
+        assert_includes sarah.reload.roles, "student"
       end
     end
 
