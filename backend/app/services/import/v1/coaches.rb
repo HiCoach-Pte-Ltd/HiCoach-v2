@@ -23,7 +23,7 @@ module Import
     # (Schedule#blocked_calendar_dates_in_time_zone); the same is done here for Singapore.
     class Coaches
       COACHES = <<~SQL.freeze
-        SELECT id, user_id, bio, verified, deleted_at, created_at, updated_at,
+        SELECT id, user_id, bio, verified, hidden_from_search, deleted_at, created_at, updated_at,
                round(hourly_rate * 100)::integer AS rate_cents, hourly_rate IS NOT NULL AND hourly_rate <> round(hourly_rate) AS rate_has_cents
         FROM coaches ORDER BY created_at, id
       SQL
@@ -92,6 +92,8 @@ module Import
         @report.add("coaches", in_v1: coaches.size, written: written.size, skipped: skipped.values.tally,
                                notes: { "no_rate" => kept.count { rate(_1).nil? },
                                         "rate_had_cents" => kept.count { truthy?(_1["rate_has_cents"]) },
+                                        # Shown in Find a coach once they can be booked: v2 has its own rules for who is listed.
+                                        "hidden_from_search_in_v1" => kept.count { truthy?(_1["hidden_from_search"]) },
                                         "verified_dated_from_last_change" => rows.count { _1[:verified_at] } }.reject { |_, n| n.zero? })
         written
       end
@@ -108,14 +110,18 @@ module Import
         end.compact
         kept = rows.reject { skipped.key?(_1["id"]) }
 
-        # v1's gap between lessons (0 to 30 minutes) is v2's travel time, the nearest idea it has.
-        kept.group_by { _1["buffer_time_minutes"].to_i }.each do |minutes, list|
+        # v1's gap between lessons (0 to 30 minutes) is v2's travel time, the nearest idea it has. One that
+        # isn't among v2's choices takes the next one up, or the longest: the coach couldn't save their
+        # profile with any other.
+        kept.group_by { _1["buffer_time_minutes"].to_i }.each do |gap, list|
+          minutes = CoachProfile::TRAVEL_MINUTES.find { _1 >= gap } || CoachProfile::TRAVEL_MINUTES.last
           CoachProfile.where(id: list.map { profiles[_1["coach_id"]] }).update_all(travel_minutes: minutes) if minutes.positive?
         end
 
         record("schedules", kept.to_h { [ _1["id"], profiles[_1["coach_id"]] ] }, skipped, v2_table: "coach_profiles")
         @report.add("schedules", in_v1: rows.size, written: kept.size, skipped: skipped.values.tally,
-                                 notes: { "gap_became_travel_time" => kept.count { _1["buffer_time_minutes"].to_i.positive? } }.reject { |_, n| n.zero? })
+                                 notes: { "gap_became_travel_time" => kept.count { _1["buffer_time_minutes"].to_i.positive? },
+                                          "gap_not_a_v2_choice" => kept.count { CoachProfile::TRAVEL_MINUTES.exclude?(_1["buffer_time_minutes"].to_i) } }.reject { |_, n| n.zero? })
         kept.to_h { [ _1["id"], [ profiles[_1["coach_id"]], truthy?(_1["same_time_everyday"]) ] ] }
       end
 

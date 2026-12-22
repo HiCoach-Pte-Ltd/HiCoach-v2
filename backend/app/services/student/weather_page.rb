@@ -4,8 +4,11 @@ module Student
   # asks the coach to cancel for the weather; during the lesson it asks when weather stopped play.
   # Every sentence is written here; the view shows it as given.
   class WeatherPage
-    # One time play could have stopped: value (ISO 8601) and label ("10:20 am · 40 min back").
-    Choice = Data.define(:value, :label)
+    # One time play could have stopped: value (ISO 8601), time ("10:20 am") and what comes back ("40 min
+    # back", or nil), which hicoach.app shows one under the other and the app as one label.
+    Choice = Data.define(:value, :time, :back) do
+      def label = [ time, back ].compact.join(" · ")
+    end
 
     def initialize(lesson, now:)
       @lesson = lesson
@@ -28,8 +31,8 @@ module Student
     def choices
       Weather::StudentReport.stop_times(@lesson, now: @now).map do |stop|
         back = credit_back(stop[:unplayed_minutes])
-        label = [ Copy.time(stop[:stopped_at]), ("#{Copy.duration(back)} back" if back.positive?) ].compact.join(" · ")
-        Choice.new(value: stop[:stopped_at].in_time_zone.iso8601, label: label)
+        Choice.new(value: stop[:stopped_at].in_time_zone.iso8601, time: Copy.time(stop[:stopped_at]),
+                   back: ("#{Copy.duration(back)} back" if back.positive?))
       end
     end
 

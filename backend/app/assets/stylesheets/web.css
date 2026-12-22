@@ -313,9 +313,10 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 }
 .web-files-picked span { overflow-wrap: anywhere; }
 .web-files-picked + .web-error { margin-top: var(--space-3); }
-.web-form .web-files-add { position: relative; margin-top: var(--space-3); min-height: 48px; }
 .web-files-add[hidden] { display: none; }
-/* The browser's own file button is hidden but still takes the keyboard; the label shows where it is. */
+/* The browser's own file button is hidden but still takes the keyboard; the label shows where it is, and holds
+   it: without position: relative it covers the page, and Send opens the phone's files. */
+.web-files-add { position: relative; }
 .web-files-add input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
 .web-files-add:focus-within { outline: 3px solid var(--emerald-700); outline-offset: 2px; }
 
@@ -664,7 +665,7 @@ button.web-head-back { background: none; border: 0; }
 .web-chip-booked { background: var(--emerald-100); border-color: var(--emerald-200); color: var(--emerald-800); }
 .web-chip-ask { background: var(--amber-soft); border-color: var(--amber); color: var(--amber-deep); }
 .web-chip-cancelled { background: var(--paper); border-color: var(--danger); color: var(--danger); }
-.web-chip-done { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
+.web-chip-done, .web-chip-stopped { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
 
 .web-detail { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-detail > * { margin: 0; }
@@ -1343,7 +1344,9 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
   padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-2);
   font: 500 12px/16px var(--font-body); color: var(--ink);
 }
-.web-explore-favourites + .web-section-label { margin-top: var(--space-3); }
+/* "Coaches", with "See group classes" at its right while there are any. */
+.web-explore-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); }
+.web-explore-favourites + .web-explore-heading { margin-top: var(--space-3); }
 .web-explore-results .web-explore-more { margin-top: var(--space-2); }
 
 /* The heart (web/shared/_heart): a 48px round button at the right of a card or of the coach on a booking page,

@@ -77,6 +77,8 @@ module V1Database
     demerit.call(:daniel_by_staff, id("coach-daniel"), Time.utc(2027, 2, 15), reason: "other", booking_name: "gone"),
     demerit.call(:daniel_late, id("coach-daniel"), Time.utc(2027, 2, 24, 20)),
     demerit.call(:daniel_late_again, id("coach-daniel"), Time.utc(2027, 2, 24, 20, 1)),
+    # By staff, tied to a lesson that moves.
+    demerit.call(:daniel_by_staff_for_lesson, id("coach-daniel"), Time.utc(2027, 2, 16), reason: "other", booking_name: "daniel_lisa_first"),
     # Maya's is more than 14 days old.
     demerit.call(:maya_old, id("coach-maya"), Time.utc(2027, 1, 1), booking_name: "gone"),
     demerit.call(:nora, id("coach-nora_one"), Time.utc(2027, 2, 25), booking_name: "gone"),
