@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -264,7 +265,8 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     });
     try {
       await call();
-      if (mounted) context.pop();
+      if (!mounted) return;
+      context.canPop() ? context.pop() : context.go(Routes.settingsPackages);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {

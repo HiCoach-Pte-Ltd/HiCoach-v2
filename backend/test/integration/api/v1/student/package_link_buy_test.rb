@@ -58,7 +58,8 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       assert_equal [ path("buy"), nil, "Pay S$955", "S$955 is taken from your card now.", "Paying with Visa ending 4242", card_page ],
                    buy.values_at("api_path", "blocked", "button", "payment_line", "paying_with", "card_url")
       assert_equal [ "Renew automatically", true ], buy["auto_renew"].values_at("label", "checked")
-      assert_match(/\AWhen your last hour is booked, we buy this package again at Daniel's price then\./, buy["auto_renew"]["hint"])
+      assert_equal "When your last hour is booked, we buy this package again at Daniel's price then. We tell you when you have 1 hour left. " \
+                   "You can turn this off in Your packages.", buy["auto_renew"]["hint"]
       assert_equal [ "https://hicoach.app/p/#{@link.display_code}", "https://hicoach.app/chat/#{coach.slug}", nil ],
                    body.values_at("web_url", "chat_url", "book_button")
     end
