@@ -784,7 +784,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
   test "signed out, a weekly request's page goes to the home" do
     get "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}"
-    assert_redirected_to "/home"
+    assert_redirected_to student_home_page_path(return_to: request.path)
     post "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}/take_back"
     assert_redirected_to "/home"
     assert_equal "waiting_for_coach", recurring_series(:sarah_koh_wednesdays).reload.status

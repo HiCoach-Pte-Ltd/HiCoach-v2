@@ -106,7 +106,7 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
     end
     delete "/auth"
     get "#{lesson_path}/disagree/files/#{id}"
-    assert_redirected_to "/home"
+    assert_redirected_to student_home_page_path(return_to: request.path)
   end
 
   test "NUL characters are taken out of the words, as in the app" do
