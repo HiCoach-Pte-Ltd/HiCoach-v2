@@ -667,6 +667,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S52. The price on a lesson link once it is booked with credit.** The link's page went back to "Price S$70" after
   the student accepted, though the lesson used 1 hour of credit and nothing was taken from the card. It now says "1 h
   of credit", or "30 min of credit, S$40" when the card pays the rest, as the lesson's own page does.
+- **S54. "Free to cancel until" on a lesson moved sooner.** You book a lesson as confirmed, the student has 24 hours
+  to cancel free, and you both move the lesson to a time inside those 24 hours. The page, the cancel page and the
+  reminder gave a time after the lesson had started. They now stop at the lesson's start. Who is charged is unchanged.
 
 ## Design findings waiting for your pick
 

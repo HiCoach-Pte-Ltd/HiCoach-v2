@@ -120,7 +120,7 @@ module Student
     # booked that way, while it is still free to cancel: who booked it, how it is paid when credit pays
     # for all of it (the payment lines say what the card pays), and until when.
     def booked_by_coach_line
-      free_until = @lesson.cancellation_window_closes_at
+      free_until = @lesson.free_to_cancel_until
       return unless @lesson.free_cancel_until && booked? && @now <= free_until
 
       whose = @user.id == @lesson.payer_id ? "your" : "#{Copy.first_name(@lesson.payer.name)}'s"
