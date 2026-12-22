@@ -17,14 +17,28 @@ module Student
       def call
         agenda = Agenda.new(@user, now: @now)
         home = Student::Home.new(@user, now: @now)
-        coaches = agenda.coaches.filter_map { coach(_1, agenda.credit_lines(_1), home.renewals(_1)) }
-        { title: TITLE, coaches: coaches, none_line: (NONE_LINE if coaches.empty?) }
+        theirs = agenda.coaches
+        coaches = theirs.filter_map { coach(_1, agenda.credit_lines(_1), home.renewals(_1)) }
+        { title: TITLE, coaches: coaches, none_line: (NONE_LINE if coaches.empty?), next: coaches.empty? ? next_steps(theirs) : [] }
       end
 
       # hicoach.app's card page, which comes back to the home page; nil while payments are off, as that page is.
       def self.card_url = (WebAddress.url("account/card?#{{ return_to: '/home' }.to_query}") if Payments.on?)
 
       private
+
+      # With none, the way on (docs/brand.md, "No dead ends"), each with the app's screen it opens: the packages of
+      # their coaches who have some on offer; else booking their coaches; else Find a coach.
+      # Recommended: Claude's choice, 23 Dec 2026.
+      def next_steps(coaches)
+        return [ { label: Explore::Words::TITLE, address: "/my/find" } ] if coaches.empty?
+
+        offered = coaches.map { PackageLinks::Offered.new(_1, @user, now: @now) }
+        selling = offered.select(&:button?)
+        return selling.map { { label: _1.title, address: "/my/coaches/#{_1.coach.slug}/packages" } } if selling.any?
+
+        offered.map { { label: _1.book_button, address: "/my/coaches/#{_1.coach.slug}/book" } }
+      end
 
       def coach(coach, credit_lines, renewals)
         return if credit_lines.empty? && renewals.empty?
