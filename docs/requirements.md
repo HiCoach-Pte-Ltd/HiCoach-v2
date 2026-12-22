@@ -1849,7 +1849,7 @@ Notes from the last lesson:
 - Which lesson is "previous" (Recommended): the latest earlier lesson with the same student, coach and sport that has that note. Each of the two notes is looked up on its own, so a lesson can show its own private note and a previous note for the student.
 - The label carries the date of the lesson the note came from (Recommended): "Your previous note · 5 Dec". On a lesson card, which has no label, the line reads "Your previous note: Bring the ball machine" (Recommended: Claude's choice, 12 Dec 2026; it read "Previous: …", which didn't say whose note it was).
 - Changing it (Recommended): "Edit details" opens with the previous note filled in. It becomes this lesson's note only when the coach changes its text; saving another field, such as the title, leaves it a previous note.
-- The student's side (Recommended): the student sees the note for them the same way, marked as the note from their last lesson, until the coach writes a new one.
+- The student's side (Recommended): the student sees the note for them the same way, marked as the note from their last lesson, until the coach writes a new one. Built 23 Dec 2026, on the lesson's page on hicoach.app and in the app. Recommended: Claude's choice, 23 Dec 2026: it is labelled "From Daniel · previous lesson, Sat 5 Dec", since lessons without a note may lie between; the coach's private note is never shown; and someone who can't open the earlier lesson (they pay for this one but not for that one, and aren't the child's parent) doesn't see its note.
 
 Weather on the lesson card:
 
