@@ -14,6 +14,7 @@ class ClassCard {
     required this.joined,
     required this.joinedLine,
     this.weekly = false,
+    this.ended,
     this.rain,
   });
 
@@ -36,6 +37,10 @@ class ClassCard {
 
   /// One week of a class that repeats every week.
   final bool weekly;
+
+  /// How a class that is over ended, "completed" or "stopped_by_weather"; null
+  /// until then.
+  final String? ended;
 
   /// The chance of rain and the rain check, as on a lesson card but with no
   /// message to send (a class has several students). Null when there is
@@ -60,6 +65,8 @@ class ClassCard {
     joinedLine: jsonString(j, 'joined_line'),
     // Not sent by a server from before weekly classes.
     weekly: j['weekly'] == true,
+    // Not sent by a server from before a class card said it was over.
+    ended: j.containsKey('ended') ? jsonOptString(j, 'ended') : null,
     // Not sent by a server from before classes showed rain.
     rain: switch (j['rain']) {
       final Map<String, dynamic> rain => LessonRain.fromJson(rain),

@@ -4,13 +4,23 @@ module GroupClasses
   # Singapore time. joined is 0 while nobody is in it. weekly is true for a week of a weekly class,
   # which holds the coach's time whoever has joined. rain is what the card says about rain
   # (Rain::Cards), as on a lesson card but with no message to send, or nil.
+  # ended is how a class that is over ended, as a lesson card's status says it: "completed", or
+  # "stopped_by_weather"; nil until then.
   module Card
-    def self.call(group_class, joined, rain: nil)
+    def self.call(group_class, joined, now:, rain: nil)
       { id: group_class.id, title: group_class.shown_title,
         starts_at: group_class.starts_at.in_time_zone.iso8601, ends_at: group_class.ends_at.in_time_zone.iso8601,
         location_name: group_class.location_name, capacity: group_class.capacity, joined: joined,
-        joined_line: group_class.joined_line(joined), weekly: group_class.weekly?, rain: rain }
+        joined_line: group_class.joined_line(joined), weekly: group_class.weekly?,
+        ended: ended(group_class, now), rain: rain }
     end
+
+    def self.ended(group_class, now)
+      return if group_class.ends_at > now
+
+      group_class.weather_stopped_at ? "stopped_by_weather" : "completed"
+    end
+    private_class_method :ended
 
     # Cards for the coach's classes that start from `from` up to (not including) `to`, in start
     # order: open classes still to start, and open classes with a student in (they ran, or are on).
@@ -22,7 +32,7 @@ module GroupClasses
       joined = joined_counts(classes)
       shown = classes.select { joined[_1.id].positive? || _1.starts_at > now }
       rain = Rain::Cards.for(shown, now: now)
-      shown.map { call(_1, joined[_1.id], rain: rain[_1.id]) }
+      shown.map { call(_1, joined[_1.id], now: now, rain: rain[_1.id]) }
     end
 
     # How many students are in each class, by class id (0 for a class nobody has joined): one query.

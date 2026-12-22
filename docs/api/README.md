@@ -838,9 +838,12 @@ NEA's data requires a visible credit wherever it shows (spec, "Weather on the le
   "joined": 2,
   "joined_line": "2 of 4 joined",
   "weekly": false,
+  "ended": null,
   "rain": null
 }
 ```
+
+`ended` is how a class that is over ended, in the words of a lesson card's chip: `completed`, or `stopped_by_weather`. It is null until the class ends.
 
 `rain` is what the card says about rain, in the shape a lesson card's has ("Rain on a lesson card" above), for an open class whose place was picked from Google Maps, from 24 hours before it starts until it ends; else null. Its `check` never has an `ask`: a class has several students and a chat is with one. It is filled on Schedule and on Home (`group_classes` and `next_class`), and null on the holiday preview.
 
