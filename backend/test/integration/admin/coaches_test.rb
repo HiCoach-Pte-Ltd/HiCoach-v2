@@ -172,6 +172,20 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a point moved from the old app shows its note with nobody's name, and can be removed" do
+    at_sample_time do
+      point = PenaltyPoint.new(coach_profile: coach, reason: "added_by_staff", note: "From the old app.", given_at: Time.current)
+      point.save!(validate: false)
+
+      get "/admin/coaches/#{coach.id}"
+      assert_includes response.body, "From the old app."
+      assert_not_includes response.body, "Added by"
+
+      delete "/admin/coaches/#{coach.id}/penalty_points/#{point.id}", params: { note: "Agreed with the coach" }
+      assert_equal "Point removed. Daniel Reyes has 0 points now.", flash[:notice]
+    end
+  end
+
   test "a point is added or removed only with a reason" do
     post "/admin/coaches/#{coach.id}/penalty_points", params: { note: "" }
     assert_equal "Write why the point is added.", flash[:alert]
