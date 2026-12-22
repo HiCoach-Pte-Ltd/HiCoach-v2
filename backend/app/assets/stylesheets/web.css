@@ -769,6 +769,18 @@ button.web-head-back { background: none; border: 0; }
 .web-time-words { display: flex; flex-direction: column; min-width: 0; text-wrap: balance; }
 .web-times-noted .web-time { justify-content: flex-start; text-align: left; padding: var(--space-3) var(--space-4); }
 .web-time-note { color: var(--grey); font: 500 12px/16px var(--font-body); }
+/* Moving a lesson: with a time picked, Ask Daniel is a bar at the foot of the screen, above the tabs on a phone, as
+   on the booking page (.web-book-ask); on a short screen it stays at the end of the form. */
+.web-sheet:has(.web-time input:checked) > .web-move-ask {
+  margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
+}
+@media (min-height: 520px) {
+  .web-sheet:has(.web-time input:checked) > .web-move-ask { position: sticky; z-index: 5; bottom: calc(69px + env(safe-area-inset-bottom)); }
+  html:has(.web-move-ask):has(.web-time input:checked) { scroll-padding-bottom: calc(69px + 96px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 720px) and (min-height: 520px) {
+  .web-sheet:has(.web-time input:checked) > .web-move-ask { bottom: 0; }
+}
 /* The booking page's days to tap, those with a free time: the picked one Emerald.
    On a phone one row to swipe, edge to edge, so the times stay right under it; the day cut off at the edge
    shows there are more. From 720px rows of seven, with nothing to swipe. */
