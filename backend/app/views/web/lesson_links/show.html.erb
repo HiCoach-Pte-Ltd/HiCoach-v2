@@ -1,4 +1,6 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :preview_title, "A lesson link from your coach" %>
+<% content_for :preview_line, "Open it to see the lesson, then accept or decline." %>
 <% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
 
@@ -113,11 +115,11 @@
     <% end %>
   <% end %>
 
-  <% if state == :declined && @page.declined_by_viewer? %>
+  <% if state == :declined && @page.declined_by_viewer? && @page.chat_path %>
     <a class="web-button" href="<%= @page.chat_path %>"><%= @page.message_label %></a>
   <% end %>
 
-  <% if state == :other_account %>
+  <% if state == :other_account || (state == :booked && current_user) %>
     <%= form_with url: "/auth", method: :delete do %>
       <%= hidden_field_tag :return_to, request.path %>
       <button type="submit" class="web-button web-button-secondary">Sign out</button>
@@ -137,7 +139,7 @@
 
   <%# Message, as the app's action bar has it; the coach's own link and a declined one leave it out (the declined
       page has it as its one button). %>
-  <% unless (current_user && current_user.id == @link.coach_profile.user_id) || @page.declined_by_viewer? %>
+  <% if @page.chat_path && !(current_user && current_user.id == @link.coach_profile.user_id) && !@page.declined_by_viewer? %>
     <div class="web-actions" role="group" aria-label="Ask about this lesson">
       <a class="web-action" href="<%= @page.chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
     </div>

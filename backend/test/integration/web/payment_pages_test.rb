@@ -273,6 +273,10 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         post pay_path(lesson), params: { intent_id: intent }, as: :json
         assert_response :ok
       end
+      at("2026-12-12 08:52") do
+        get "/account/card"
+        assert_select ".web-notice[role=status]", "S$80 paid. Thank you."
+      end
       assert_equal t("2026-12-12 08:51"), owed.reload.paid_at
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert_equal 7612, daniel.coach_earnings.find_by!(lesson: lesson).amount_cents
@@ -302,6 +306,123 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         get "/home/lessons/#{lesson.id}"
         assert_not_includes response.body, "Fix the payment"
         assert_empty LostHold.answerable
+      end
+    end
+  end
+
+  # Starts the form, the bank approves, and HiCoach is told; returns where the page goes next.
+  def approve_on(fake, lesson)
+    intent = start(lesson)
+    fake.approve(intent)
+    post pay_path(lesson), params: { intent_id: intent }, as: :json
+    assert_response :ok
+    response.parsed_body["next"]
+  end
+
+  test "two lessons asked for together: the first approval goes on to the second, and each says what is held" do
+    give_card(sarah)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in_sarah
+        post "/daniel-reyes/book", params: { times: %w[2026-12-16T17:00:00+08:00 2026-12-13T09:00:00+08:00] }
+        first, second = Lesson.where(payer: sarah).order(:starts_at).to_a
+        assert_redirected_to "#{pay_path(first)}?return_to=#{CGI.escape("/home/lessons/#{first.id}")}"
+
+        # Home names both, each with its own way there, until they are approved.
+        get "/home"
+        assert_select "#home-approve", "2 payments to approve"
+        assert_select ".web-ask p", text: "Your bank wants to approve the payment for your lesson on Sun 13 Dec, 9:00 am. " \
+                                          "Approve it now, so the lesson can go ahead when Daniel accepts."
+        assert_select ".web-ask a[href='#{pay_path(second)}?return_to=%2Fhome']", text: "Approve the payment for Wed 16 Dec, 5:00 pm"
+
+        on = approve_on(fake, first)
+        assert_equal "#{pay_path(second)}?return_to=#{CGI.escape("/home/lessons/#{second.id}")}", on
+        get on
+        assert_select ".web-notice[role=status]", "Payment for Sun 13 Dec, 9:00 am approved. S$80 is held on your card, not taken."
+
+        assert_nil approve_on(fake, second), "nothing else waits, so the page goes where it was told"
+        get "/home/lessons/#{second.id}"
+        assert_select ".web-notice[role=status]", "Payment for Wed 16 Dec, 5:00 pm approved. S$80 is held on your card, not taken."
+        get "/home"
+        assert_select "#home-approve", count: 0
+        assert_equal [ 8000, 8000 ], fake.held.map(&:last)
+      end
+    end
+  end
+
+  test "Home says by when a booked lesson's payment, or a class place's, must be approved, to its payer only and with payments on" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(
+      starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang", capacity: 4, min_students: 2, title: "Drills",
+      rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5000 } ]
+    ), now: t("2026-12-12 08:45")).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        CardHoldsJob.perform_now
+        ClassPaymentsJob.perform_now
+        sign_in_sarah
+        get "/home"
+        assert_select "#home-approve", "2 payments to approve"
+        assert_select ".web-ask p", text: "Your bank wants to approve the payment for your lesson on Tue 15 Dec, 10:00 am. " \
+                                          "Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled."
+        assert_select ".web-ask p", text: /payment for your class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./
+        assert_select ".web-ask a[href='/account/pay/class/#{place.id}?return_to=%2Fhome']"
+
+        # Back on Home after the class's approval, it says what is held for the place: the most it can cost.
+        post "/account/pay/class/#{place.id}/setup", as: :json
+        intent = response.parsed_body["intent_id"]
+        fake.approve(intent)
+        post "/account/pay/class/#{place.id}", params: { intent_id: intent }, as: :json
+        get "/home"
+        assert_select "#home-approve", "1 payment to approve"
+        assert_select ".web-notice[role=status]", "Payment for Wed 16 Dec, 8:00 am approved. S$60 is held on your card, not taken."
+      end
+    end
+    at_sample_time { get "/home" }
+    assert_select "#home-approve", count: 0
+    with_payments do
+      at_sample_time do
+        post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+        get "/home"
+        assert_select "a[href*='#{lesson.id}']", count: 0
+      end
+    end
+  end
+
+  test "both card forms have what they say while they save, and when Airwallex's form never appears" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do
+      at_sample_time do
+        sign_in_sarah
+        { "/account/card" => [ "card", "Saving your card" ], pay_path(lesson) => [ "pay", "Checking with your bank" ] }.each do |page, (id, done)|
+          get page
+          assert_select "##{id}-start[data-done=?]", done
+          assert_select "##{id}-status[role=status]"
+          assert_includes response.body, "This is taking too long to open. Check your connection, then try again."
+        end
+      end
+    end
+  end
+
+  test "Airwallex's own message can arrive before the page's: the lesson's page still says it is approved" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent = start(lesson)
+        fake.approve(intent)
+        Payments::Sync.new(lesson.card_payments.sole, now: Time.current).call
+        post pay_path(lesson), params: { intent_id: intent }, as: :json
+        get "/home/lessons/#{lesson.id}"
+        assert_select ".web-notice[role=status]", "Payment for Tue 15 Dec, 10:00 am approved. S$80 is held on your card, not taken."
       end
     end
   end

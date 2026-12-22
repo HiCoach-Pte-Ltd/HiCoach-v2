@@ -78,6 +78,14 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     assert_equal 2, Notification.find_by!(user: lisa, kind: "lesson_changed_by_hicoach").data["lessons"]
   end
 
+  test "this and later lessons can't move by a week or more, and staff are told what they can do" do
+    said = 'This and later lessons can move by less than a week. To move only this one, pick "This lesson only".'
+    assert_equal said, refused(lessons(:chloe_dec_19), starts_at: t("2027-01-08 11:00"), scope: "all_later")
+    assert_equal said, refused(lessons(:chloe_dec_19), starts_at: t("2026-12-26 11:00"), scope: "all_later")
+    assert_equal t("2026-12-19 11:00"), lessons(:chloe_dec_19).reload.starts_at
+    assert_not RescheduleRequest.exists?(lesson: lessons(:chloe_dec_19))
+  end
+
   test "this and later lessons take the new length, and weeks made later follow it" do
     change(lessons(:chloe_dec_19), minutes: 90, scope: "all_later")
 

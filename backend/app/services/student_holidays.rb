@@ -6,7 +6,7 @@ module StudentHolidays
   # Who the login can set a holiday for: themself, when they have lessons of their own, then their
   # children by name.
   def self.people(user)
-    [ Learner.find_by(user_id: user.id), *Children.of(user) ].compact
+    [ Learner.find_by(user_id: user.id), *Children.acting_for(user) ].compact
   end
 
   # Who is away, from the ids ticked: with one person to choose from, that person. Ids that aren't

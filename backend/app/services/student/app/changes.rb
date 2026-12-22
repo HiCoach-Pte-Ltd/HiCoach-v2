@@ -5,8 +5,8 @@ module Student
     module Changes
       # What a lesson's screen can do now: each button's words, or nil when it isn't offered.
       def self.buttons(page)
-        { move: (LessonPage::MOVE_LABEL if page.move_path), cancel: (LessonPage::CANCEL_LABEL if page.cancel_path),
-          take_back: (LessonPage::TAKE_BACK_LABEL if page.take_back_path), no_moves_line: page.no_moves_line }
+        { message: (LessonPage::MESSAGE_LABEL if page.chat_path), move: (LessonPage::MOVE_LABEL if page.move_path),
+          cancel: (LessonPage::CANCEL_LABEL if page.cancel_path), take_back: (LessonPage::TAKE_BACK_LABEL if page.take_back_path), no_moves_line: page.no_moves_line }
       end
 
       # "Pick another time" for a request that came to nothing, with the app's booking screen it opens; or nil.

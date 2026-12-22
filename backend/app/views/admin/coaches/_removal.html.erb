@@ -12,7 +12,7 @@
     <% refunds = CardRefund.where(package_purchase_id: coach.package_purchases.paid.select(:id)).includes(package_purchase: %i[payer sport]).order(:created_at) %>
     <% owes = -Coach::Wallet.available_cents(coach, now) %>
     <p>Removed on <%= Copy.day_year(coach.removed_at.in_time_zone("Asia/Singapore").to_date) %>.
-      <% if refunds.any? %>Students got back what their unused package credit was worth, without HiCoach's fee, to the card they paid with.<% end %></p>
+      <% if refunds.any? %>Students got back what their unused package credit was worth, without HiCoach's fee, to the card or bank account they paid with.<% end %></p>
     <% if owes.positive? %>
       <p class="admin-note" id="removal-owes"><%= user.name %> owes HiCoach <%= Copy.money(owes) %>. It comes off any later earnings.</p>
     <% end %>
@@ -38,7 +38,8 @@
                 <td><span class="admin-text"><%= refund.standing.upcase_first %></span>
                   <% if refund.failed? && approver %>
                     <%= button_to "Send it again", refund_again_admin_coach_removal_path(coach, refund.id),
-                                  class: "admin-button admin-button-secondary", form_class: "admin-row-form" %>
+                                  class: "admin-button admin-button-secondary", form_class: "admin-row-form",
+                                  form: { onsubmit: "return confirm('#{j "Send #{Copy.money(refund.amount_cents)} back to #{purchase.payer.name}'s card again? It can't be taken back."}')" } %>
                   <% end %>
                 </td>
               </tr>
@@ -62,7 +63,7 @@
     <p class="admin-hint">Removing <%= user.name %>
       <% if closed %>leaves the account closed<% else %>switches the account off<% if user.switched_off_at %> (it is already off)<% end %><% end %>
       and pays the students back for package credit they haven't used: each hour's value without HiCoach's fee, to the card
-      they paid with. Money for "Paid upfront" packages comes off the coach's wallet. If the wallet has less, HiCoach pays
+      or bank account they paid with. Money for "Paid upfront" packages comes off the coach's wallet. If the wallet has less, HiCoach pays
       the rest and the coach owes it.
       <% unless closed %>What is left in the wallet is paid out 14 days later, once no student has a dispute open.<% end %></p>
     <% if plan.rows.any? %>
@@ -93,7 +94,7 @@
     <% if user == current_staff %>
       <p class="admin-hint">This is your own account. Another staff member can remove it, not you.</p>
     <% elsif approver %>
-      <% will = [ ("#{Copy.money(plan.cents)} goes back to students' cards." if plan.cents.positive?),
+      <% will = [ ("#{Copy.money(plan.cents)} goes back to students." if plan.cents.positive?),
                   (SwitchedOff::Booked.new(user, now: now).line unless Identity::Access.refused?(user)) ].compact.join(" ") %>
       <%= form_with url: admin_coach_removal_path(coach), method: :post, class: "admin-inline-form",
                     html: { onsubmit: "return confirm('#{j "Remove #{user.name}? #{will} Money sent back can't be taken back."}')" } do %>

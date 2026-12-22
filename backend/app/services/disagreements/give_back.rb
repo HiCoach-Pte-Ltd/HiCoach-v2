@@ -38,6 +38,9 @@ module Disagreements
         "#{payer_name} paid for this lesson outside the app, so it can't go back to a card. Give the money back yourself."
       elsif disputed?
         "#{payer_name} disputed this payment with the bank, so it can't go back to the card from here. See Disputes."
+      elsif @lesson.paid_in_old_app
+        "#{payer_name} paid for this lesson in the old app, so nothing can go back from here. Give a card payment back in Stripe yourself."
+      elsif @lesson.paid_in_old_app == false then "This lesson wasn't paid for in the old app, so there is nothing to give back."
       elsif steps.empty? then "There is nothing left to give back for this lesson."
       end
     end

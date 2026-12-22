@@ -484,6 +484,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       get path
       assert_includes response.body, "This package has been bought"
       assert_not_includes response.body, "Sarah"
+      assert_select ".web-detail form[action='/auth'] button", "Sign out", "the way to the account that bought it"
       post "#{path}/buy"
       assert_equal Copy.refusal("package_link_closed"), flash[:buy_error]
     end
@@ -608,6 +609,13 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
     assert_equal Copy.refusal("account_stopped"), flash[:buy_error]
     assert_empty purchases
+  end
+
+  test "a coach whose account is switched off has no Message here: their chat is not found" do
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    at_sample_time { get path }
+    assert_response :ok
+    assert_select "a[href^='/chat/']", count: 0
   end
 
   # The look of the app's link screen (piece 6a), which a package link shares with a lesson link.

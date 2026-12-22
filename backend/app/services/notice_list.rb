@@ -8,8 +8,8 @@ class NoticeList
   SHOWN_FOR = 90.days
 
   # A notice whose words are gone (what it was about was deleted since, or its words fail on it) keeps
-  # its row, with these words, and opens Home on its side: leaving it out would make the bell's
-  # number count a row nobody can see.
+  # its row, with the words it was sent with, and opens Home on its side: leaving it out would make the
+  # bell's number count a row nobody can see. An older row that kept no words has these.
   GONE_TITLE = "This has changed".freeze
   GONE_BODY = "What this notification said is no longer up to date.".freeze
   HOMES = { "coach" => "/home", "student" => "/my/home" }.freeze
@@ -58,9 +58,14 @@ class NoticeList
 
   def item(notification)
     side, message = worded(notification)
-    title, body, address = message ? [ message.title, message.body, message.address ] : [ GONE_TITLE, GONE_BODY, HOMES.fetch(side) ]
+    title, body, address = message ? [ message.title, message.body, message.address ] : gone(notification, side)
     { id: notification.id, recorded_at: notification.created_at.in_time_zone.iso8601, when: Chat::Labels.short(notification.created_at, @now),
       title: title, body: body, address: address, side: side, read: notification.read_at.present? }
+  end
+
+  def gone(notification, side)
+    said = notification.title ? [ notification.title, notification.body ] : [ GONE_TITLE, GONE_BODY ]
+    [ *said, HOMES.fetch(side) ]
   end
 
   # [side, message]; the message is nil when the words are gone.

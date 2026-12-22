@@ -34,6 +34,9 @@
       </tbody>
     </table>
     </div>
+    <% if @chats.size == Admin::ChatsController::LIST_SIZE %>
+      <p class="admin-hint">The <%= Admin::ChatsController::LIST_SIZE %> waiting longest are shown.</p>
+    <% end %>
   <% end %>
 
   <section aria-labelledby="requests-waiting">
@@ -49,8 +52,8 @@
         <tbody>
           <% @requests.each do |lesson| %>
             <tr>
-              <td><%= lesson.coach_profile.user.name %></td>
-              <td><%= lesson.payer.name %></td>
+              <td><%= person_link lesson.coach_profile.user %></td>
+              <td><%= person_link lesson.payer %></td>
               <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %><% if lesson.recurring_series_id %> <span class="admin-muted">weekly</span><% end %></td>
               <td><%= sg_time(lesson.created_at) %></td>
               <td><%= distance_of_time_in_words(lesson.created_at, @now) %></td>
@@ -59,10 +62,16 @@
         </tbody>
       </table>
       </div>
+      <% if @requests.size == Admin::ChatsController::LIST_SIZE %>
+        <p class="admin-hint">The <%= Admin::ChatsController::LIST_SIZE %> waiting longest are shown.</p>
+      <% end %>
     <% end %>
   </section>
 <% when "reported", "dealt_with" %>
-  <p class="admin-hint"><%= @view == "reported" ? %(Someone in the chat pressed "Report", and nobody has marked it dealt with yet. Newest first.) : "Reports staff have marked as dealt with, most recent first." %></p>
+  <p class="admin-hint"><%= @view == "reported" ? %(Someone in the chat pressed "Report", and nobody has marked it dealt with yet. Oldest first.) : "Reports staff have marked as dealt with, most recent first." %></p>
+  <% if @view == "reported" && @reported_count > Admin::ChatsController::LIST_SIZE %>
+    <p class="admin-hint">Showing the oldest <%= Admin::ChatsController::LIST_SIZE %>. Deal with these to see the rest.</p>
+  <% end %>
   <% if @reports.empty? %>
     <p class="admin-empty"><%= @view == "reported" ? "No reports are waiting." : "No report has been marked as dealt with yet." %></p>
   <% else %>
@@ -82,13 +91,16 @@
       </tbody>
     </table>
     </div>
+    <% if @view == "dealt_with" && @reports.size == Admin::ChatsController::LIST_SIZE %>
+      <p class="admin-hint">The last <%= Admin::ChatsController::LIST_SIZE %> are shown. An older one is on its chat's page.</p>
+    <% end %>
   <% end %>
 <% else %>
   <%= form_with url: admin_chats_path, method: :get, class: "admin-inline-form" do %>
     <%= hidden_field_tag :view, "all" %>
     <label class="admin-field">
       <span class="admin-label">Find a coach or student</span>
-      <input type="search" name="q" value="<%= @query %>" placeholder="Name or email">
+      <input type="search" name="q" value="<%= @query %>" placeholder="Name, email or WhatsApp number">
     </label>
     <button type="submit" class="admin-button admin-button-secondary">Search</button>
   <% end %>
@@ -108,5 +120,8 @@
       </tbody>
     </table>
     </div>
+    <% if @chats.size == Admin::ChatsController::LIST_SIZE %>
+      <p class="admin-hint">The <%= Admin::ChatsController::LIST_SIZE %> with the latest messages are shown. Search to find another.</p>
+    <% end %>
   <% end %>
 <% end %>

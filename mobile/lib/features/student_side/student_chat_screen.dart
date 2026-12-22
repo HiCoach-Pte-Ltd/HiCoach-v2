@@ -151,10 +151,12 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
 
   /// A lesson card opens the app's own screen for its link while it has a
   /// code, else the link on hicoach.app.
-  void _openLesson(ChatCard card) {
+  /// Back from it, the chat is asked for again: the lesson may be answered.
+  Future<void> _openLesson(ChatCard card) async {
     final code = card.code;
     if (code != null) {
-      context.push(Routes.studentLink(code));
+      await context.push(Routes.studentLink(code));
+      if (mounted) await _chat.reload();
     } else {
       _open(card.webUrl ?? card.url);
     }

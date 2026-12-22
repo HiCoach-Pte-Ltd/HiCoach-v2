@@ -636,7 +636,8 @@ void main() {
   testPhone('where your trips start is searched and picked', (t) async {
     final app = settingsApp(
       replies: {
-        ('GET', '/api/v1/places'): (_) => jsonReply(200, readExample('places')),
+        ('POST', '/api/v1/places/search'): (_) =>
+            jsonReply(200, readExample('places')),
         ('POST', '/api/v1/places'): (_) => jsonReply(200, {
           'place': {
             'id': 'place-1',
@@ -660,13 +661,14 @@ void main() {
     await t.tap(start);
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', '/api/v1/places'), isEmpty);
+    expect(app.requestsTo('POST', '/api/v1/places/search'), isEmpty);
 
     await t.enterText(start, 'kall');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
     expect(
-      app.requestsTo('GET', '/api/v1/places').single.queryParameters['q'],
-      'kall',
+      app.requestsTo('POST', '/api/v1/places/search').single.data,
+      containsPair('q', 'kall'),
     );
     expect(find.text('Pick the place'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('place-suggestion-0')));

@@ -151,7 +151,7 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
         assert_select "#past tr", text: /Chloe, tennis.*Daniel Reyes.*Completed.*#{Regexp.escape(Copy.money(charge_cents))} charged/m
         get admin_lesson_path(lesson)
         assert_response :ok
-        assert_includes response.body, "Completed · paid by Lisa Moh"
+        assert_select ".admin-hint", text: /Completed · paid by Lisa Moh/
         assert_includes response.body, "Student confirmed the lesson link"
         # The admin lesson page shows no amount (on the roadmap).
 
