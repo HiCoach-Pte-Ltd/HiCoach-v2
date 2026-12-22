@@ -32,6 +32,7 @@ class UnpaidCharge < ApplicationRecord
   NOBODY = "nobody".freeze
   CREDIT = "credit".freeze
   PACKAGE_DISPUTED = "package_disputed".freeze
+  NO_CARD = "no_card".freeze
 
   belongs_to :payer, class_name: "User"
   belongs_to :package_purchase, optional: true
@@ -67,6 +68,7 @@ class UnpaidCharge < ApplicationRecord
     case reason
     when PACKAGE_DISPUTED then "your bank took back the payment for the package"
     when "needs_approval" then "your bank wanted to approve the payment"
+    when NO_CARD then "there was no card to charge"
     # Not charged while the account was switched off (SwitchedOff.cover). It doesn't say so: the payer
     # was told by staff, and the card wasn't refused.
     when SwitchedOff::REASON then "it wasn't charged at the time"

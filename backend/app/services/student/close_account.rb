@@ -194,7 +194,7 @@ module Student
       return unless Payments.on?
 
       return unless theirs(Lesson).where(status: "confirmed", ends_at: ..@now).exists? ||
-                    Payments::Charge.cancellations_owed.where(payer_id: @user.id).includes(:cancellation).any? { _1.cancellation.charged? } ||
+                    Payments::Charge.still_to_charge(payer_id: @user.id, now: @now).any? ||
                     ended_classes.where(settled_at: nil).exists? ||
                     GroupClass.exists?(status: "cancelled", cancelled_reason: "starter", settled_at: nil, id: late_in_classes)
 

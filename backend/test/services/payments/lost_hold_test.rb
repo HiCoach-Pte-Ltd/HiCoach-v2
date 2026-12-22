@@ -155,7 +155,8 @@ class PaymentsLostHoldTest < ActiveJob::TestCase
       sarah.payment_cards.active.each { _1.update!(status: "disabled") }
       answer(true)
       charges_at("2026-12-15 11:05")
-      assert_equal [ "completed", "declined" ], [ booked.reload.status, booked.unpaid_charge.reason ]
+      assert_equal [ "completed", "no_card" ], [ booked.reload.status, booked.unpaid_charge.reason ]
+      assert_equal "there was no card to charge", booked.unpaid_charge.why
     end
   end
 
