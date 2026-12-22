@@ -19,4 +19,5 @@
   <% end %>
 </section>
 <%= render "admin/lessons/timeline", rows: @rows %>
+<%= render "admin/lessons/reports", reports: @reports, none: "Nobody reported weather, a no-show or a disagreement." %>
 <%= render "admin/lesson_changes/list", changes: @changes if @changes.any? %>

@@ -7,7 +7,6 @@ module Admin
   # A disputed package payment gets the same page from its purchase: what was bought and paid, what became
   # of its credit, the lessons that hold or used that credit, and the same chat.
   class DisputeEvidence
-    Report = Data.define(:at, :what, :text)
     # One lesson that holds or used credit of the disputed package: the minutes, and what became of the lesson.
     Use = Data.define(:lesson, :minutes, :outcome)
     # The chat from this long before the booking was made, so the messages that led to it are in.
@@ -84,40 +83,15 @@ module Admin
       CalendarEvent.where(record_type: @record.class.name, record_id: @record.id).includes(calendar_connection: :user).order(:created_at)
     end
 
-    # The weather, no-show and disagreement reports and staff changes, oldest first. A class has none of
-    # these: its weather stop and who left are in its history.
+    # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class has
+    # none of these: its weather stop and who left are in its history.
     def reports
       return [] unless @lesson
 
-      rows = []
-      if (report = @lesson.weather_report)
-        rows << Report.new(at: report.reported_at, what: "Coach's weather report",
-                           text: "Stopped at #{time(report.stopped_at)}: #{report.played_minutes} min played, " \
-                                 "#{report.unplayed_minutes} min not played#{waived(report)}")
+      changes = @lesson.lesson_changes.includes(:staff).map do |change|
+        LessonReports::Row.new(at: change.created_at, what: "Changed by HiCoach (#{change.staff.name})", text: change.reason)
       end
-      if (report = @lesson.student_weather_report)
-        rows << Report.new(at: report.reported_at, what: "Student's weather report",
-                           text: [ ("stopped at #{time(report.stopped_at)}" if report.stopped_at), answer(report) ].compact.join(", ").upcase_first)
-      end
-      if (report = @lesson.no_show_report)
-        rows << Report.new(at: report.reported_at, what: "Coach didn't show up, reported by the student", text: answer(report).upcase_first)
-      end
-      if @lesson.student_no_show_at
-        rows << Report.new(at: @lesson.student_no_show_at, what: "Student didn't show up, recorded by the coach",
-                           text: "The coach's own record: the student isn't told of it, and the charge doesn't depend on it")
-      end
-      if (disagreement = @lesson.disagreement)
-        rows << Report.new(at: disagreement.opened_at, what: "Disagreement opened by the #{disagreement.side}", text: disagreement.reason)
-        rows << Report.new(at: disagreement.replied_at, what: "Reply", text: disagreement.reply) if disagreement.replied_at
-        rows << Report.new(at: disagreement.decided_at, what: "HiCoach's decision", text: disagreement.decision) if disagreement.decided_at
-      end
-      @lesson.disagreement_files.where.not(attached_at: nil).find_each do |file|
-        rows << Report.new(at: file.attached_at, what: "File from the #{file.side}", text: file.name)
-      end
-      @lesson.lesson_changes.includes(:staff).find_each do |change|
-        rows << Report.new(at: change.created_at, what: "Changed by HiCoach (#{change.staff.name})", text: change.reason)
-      end
-      rows.sort_by(&:at)
+      (LessonReports.new(@lesson).rows + changes).sort_by(&:at)
     end
 
     # The chat between the payer and the coach, or nil when they never wrote.
@@ -147,7 +121,7 @@ module Admin
       back = lesson.credit_batches.sum(&:minutes)
       report = lesson.no_show_report
       [ went(use, lesson), ("#{Copy.credits(back)} given back" if back.positive?),
-        ("the student reported that the coach didn't show up, and #{answer(report)}" if report),
+        ("the student reported that the coach didn't show up, and #{LessonReports.answer(report)}" if report),
         ("the coach recorded that the student didn't show up" if lesson.student_no_show_at) ].compact.join("; ")
     end
 
@@ -161,22 +135,6 @@ module Admin
       return "Cancelled for weather" if lesson.cancellation&.reason == "weather"
 
       lesson.status.tr("_", " ").capitalize
-    end
-
-    def time(at) = at.in_time_zone("Asia/Singapore").strftime("%-l:%M %P")
-
-    def waived(report)
-      report.waived_at ? "; #{report.waived_minutes} min waived by the coach" : ""
-    end
-
-    ANSWERS = { "waiting" => "the coach hasn't answered yet", "declined" => "the coach said no",
-                "withdrawn" => "the student took it back", "closed" => "the lesson was cancelled another way first" }.freeze
-
-    def answer(report)
-      return ANSWERS.fetch(report.status) unless report.status == "accepted"
-      return "nobody answered in time, so it stood" unless report.answered_at
-
-      "the coach agreed on #{report.answered_at.in_time_zone('Asia/Singapore').strftime('%a %-d %b, %-l:%M %P')}"
     end
   end
 end
