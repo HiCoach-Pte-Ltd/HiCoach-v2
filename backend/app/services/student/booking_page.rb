@@ -293,7 +293,7 @@ module Student
     # name, and what it says while nothing is set. The page shows what is set once it is.
     def place_row = "Place"
     def court_row = "Court booking"
-    def note_row = "Note"
+    def note_row = "Title and note"
     def place_unset = "Agree with #{coach_first_name}"
     # While a group class is picked: a class needs a place.
     def place_needed = "Needed for a class"
@@ -340,6 +340,10 @@ module Student
 
       "#{coach_first_name} adds a distance charge for a place #{nearest} km or more away. It shows here when you pick the place."
     end
+    # The lesson's own title, in place of "Tennis lesson" (spec, "Class title and notes").
+    def title_label = "Lesson title (optional)"
+    def title_hint = "Shown in place of \"Tennis lesson\" to you and #{coach_first_name}, and in calendars."
+    def title_max = LessonLinks::Form::TITLE_MAX
     def note_label = "Note for #{coach_first_name}"
     def note_max = Requests::Book::NOTE_MAX
     def button = "Ask #{coach_first_name}"

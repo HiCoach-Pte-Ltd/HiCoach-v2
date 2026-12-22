@@ -595,7 +595,7 @@ void main() {
         'Agree with Daniel',
         'Court booking',
         'Not sure yet',
-        'Note',
+        'Title and note',
         'Promo code',
       ]) {
         expect(find.text(word), findsOneWidget, reason: word);
@@ -667,12 +667,15 @@ void main() {
       expect(find.text('Who books the court?'), findsOneWidget);
       await _tapText(t, 'Daniel books the court');
       // One row is open at a time: the court row closes, saying what is set.
-      await _tapText(t, 'Note');
+      await _tapText(t, 'Title and note');
       expect(find.text('Who books the court?'), findsNothing);
       expect(find.text('Daniel books the court'), findsOneWidget);
       await typeIn(t, 'Note for Daniel', 'Backhand please');
       await t.pumpAndSettle();
       expect(find.text('Backhand please'), findsNWidgets(2));
+      await typeIn(t, 'Lesson title (optional)', 'Match play');
+      await t.pumpAndSettle();
+      expect(find.text('Match play, Backhand please'), findsOneWidget);
       await _ask(t);
       expect(_lastBody(app), {
         'times': ['2026-12-13T07:00:00+08:00'],
@@ -680,6 +683,7 @@ void main() {
         'repeat': false,
         'learner_id': '00000000-0000-4000-8000-000000000031',
         'court_booker': 'coach',
+        'title': 'Match play',
         'note': 'Backhand please',
       });
     });
@@ -778,7 +782,7 @@ void main() {
         _app(screen: _screen(changes: {'promo': null})),
       );
       await _toDetails(t);
-      expect(find.text('Note'), findsOneWidget);
+      expect(find.text('Title and note'), findsOneWidget);
       expect(find.text('Promo code'), findsNothing);
       await _ask(t);
       expect(_lastBody(app), isNot(contains('promo_code')));
@@ -1220,7 +1224,7 @@ void main() {
       );
       await _toDetails(t);
       await _tapText(t, 'Chloe');
-      await _tapText(t, 'Note');
+      await _tapText(t, 'Title and note');
       await typeIn(t, 'Note for Daniel', 'Backhand');
       await t.pumpAndSettle();
       await _ask(t);

@@ -202,6 +202,11 @@
               <%= render "pick_chevron" %>
             </summary>
             <div class="web-field web-pick-body">
+              <label class="web-field">
+                <span class="web-label"><%= @page.title_label %></span>
+                <input type="text" id="book-title" name="title" maxlength="<%= @page.title_max %>" autocomplete="off" value="<%= kept["title"] %>">
+                <span class="web-hint"><%= @page.title_hint %></span>
+              </label>
               <label class="web-label" for="book-note"><%= @page.note_label %></label>
               <textarea id="book-note" name="note" rows="3" maxlength="<%= @page.note_max %>"><%= kept["note"] %></textarea>
             </div>

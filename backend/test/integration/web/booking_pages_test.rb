@@ -209,7 +209,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_as_lisa
       post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id,
-                                     location_name: "Condo court, East Coast", court_booker: "student", note: "Serve practice" }
+                                     location_name: "Condo court, East Coast", court_booker: "student", title: "Match play", note: "Serve practice" }
       lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
       assert_redirected_to "/home/lessons/#{lesson.id}"
       assert_equal [ learners(:chloe), t("2026-12-13 09:00"), t("2026-12-13 10:00"), "student_booking", "Serve practice" ],
@@ -217,6 +217,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_response :ok
       assert_includes response.body, "Daniel has your request. You&#39;ll be told when Daniel answers."
+      assert_includes response.body, "Match play with Daniel"
 
       get "/home"
       assert_includes response.body, "Waiting for your coach"

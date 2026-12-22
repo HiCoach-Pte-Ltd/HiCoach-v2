@@ -75,7 +75,7 @@
   ],
   "new_child": { "name_label": "New child's name", "name_max": 80, "year_label": "New child's birth year", "years": [2026, 2025, 2009] },
   "repeat_label": "Repeat every week",
-  "rows": { "place": "Place", "court": "Court booking", "note": "Note" },
+  "rows": { "place": "Place", "court": "Court booking", "note": "Title and note" },
   "place": {
     "unset": "Agree with Daniel",
     "needed": "Needed for a class",
@@ -98,6 +98,7 @@
       { "value": "coach", "label": "Daniel books the court" }
     ]
   },
+  "title": { "label": "Lesson title (optional)", "hint": "Shown in place of \"Tennis lesson\" to you and Daniel, and in calendars.", "max": 60 },
   "note": { "unset": "Add", "label": "Note for Daniel", "max": 300 },
   "promo": {
     "row": "Promo code",

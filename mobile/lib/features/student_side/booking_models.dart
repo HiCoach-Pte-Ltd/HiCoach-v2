@@ -69,6 +69,13 @@ class BookingScreen {
         'choices',
         (c) => _choice(c, 'value'),
       ),
+      title = j['title'] == null
+          ? null
+          : (
+              label: jsonString(jsonMap(j, 'title'), 'label'),
+              hint: jsonString(jsonMap(j, 'title'), 'hint'),
+              max: jsonInt(jsonMap(j, 'title'), 'max'),
+            ),
       noteUnset = jsonString(jsonMap(j, 'note'), 'unset'),
       noteLabel = jsonString(jsonMap(j, 'note'), 'label'),
       noteMax = jsonInt(jsonMap(j, 'note'), 'max'),
@@ -192,6 +199,10 @@ class BookingScreen {
   final String courtUnset;
   final String courtQuestion;
   final List<BookingChoice> courtChoices;
+
+  /// "Lesson title (optional)", in the note's row; null from a server that
+  /// takes none.
+  final ({String label, String hint, int max})? title;
 
   /// "Add".
   final String noteUnset;

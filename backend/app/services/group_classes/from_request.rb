@@ -46,7 +46,7 @@ module GroupClasses
     end
 
     def self.shared(request)
-      { coach_profile: request.coach_profile, sport: request.sport, started_by: request.learner, location_name: request.location_name,
+      { coach_profile: request.coach_profile, sport: request.sport, started_by: request.learner, title: request.title, location_name: request.location_name,
         place: request.place, location_detail: request.location_detail, capacity: request.capacity,
         min_students: request.min_students, rates: request.class_rates, surcharge_cents: request.surcharge_cents,
         surcharge_km: request.surcharge_km, surcharge_when_no_trip: request.surcharge_when_no_trip,

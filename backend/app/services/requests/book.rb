@@ -121,7 +121,7 @@ module Requests
     # it asks for already waits for the coach exactly as asked, call answers with those and makes,
     # holds and tells nothing new (hicoach.app refuses it, book_asked_already).
     def initialize(user, coach_profile, times:, now:, length: nil, sport_id: nil, repeat: false, learner_id: nil,
-                   child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, note: nil,
+                   child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, title: nil, note: nil,
                    place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil,
                    custom: nil, again: false, promo_code: nil)
       @user = user
@@ -141,6 +141,7 @@ module Requests
       @place_session = place_session
       @location_detail = location_detail.to_s.squish.presence
       @court_booker = court_booker.to_s.presence
+      @title = title.to_s.squish.presence
       @note = note.to_s.strip.presence
       @class_size = class_size.to_s.presence
       @again = again
@@ -151,7 +152,7 @@ module Requests
       refuse("book_own_page") if @coach.user_id == @user.id
       refuse("book_closed") unless self.class.open?(@coach)
       coach_sport = coach_sport!
-      refuse("text_too_long") if (@location_name && @location_name.length > PLACE_MAX) || (@note && @note.length > NOTE_MAX)
+      refuse("text_too_long") if [ [ @location_name, PLACE_MAX ], [ @title, LessonLinks::Form::TITLE_MAX ], [ @note, NOTE_MAX ] ].any? { |text, max| text.to_s.length > max }
       refuse("book_court") unless @court_booker.nil? || COURT_BOOKERS.include?(@court_booker)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "book_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
@@ -287,10 +288,10 @@ module Requests
     def takes_code(lessons) = lessons.find { Lessons::Payment.new(_1, now: @now).lesson_part_cents.positive? }
 
     # The login's requests still waiting that are this same request (the learner, sport, times,
-    # place, court, note and class), one for each lesson or weekly time asked for; nil unless all are.
+    # place, court, title, note and class), one for each lesson or weekly time asked for; nil unless all are.
     def asked_before(coach_sport, learner, runs)
       same = { coach_profile: @coach, payer: @user, learner: learner, sport: coach_sport.sport, status: "waiting_for_coach",
-               location_name: @location_name, court_booker: @court_booker, student_note_for_coach: @note, class_rates: @class_rates }
+               location_name: @location_name, court_booker: @court_booker, title: @title, student_note_for_coach: @note, class_rates: @class_rates }
       found = runs.map do |starts_at, ends_at|
         if @repeat
           RecurringSeries.find_by(**same, weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
@@ -420,7 +421,7 @@ module Requests
     # What a lesson asked for keeps, but its place: held_cents builds the same lesson.
     def lesson_columns(coach_sport, learner, starts_at, ends_at)
       { coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
-        starts_at: starts_at, ends_at: ends_at, court_booker: @court_booker,
+        starts_at: starts_at, ends_at: ends_at, court_booker: @court_booker, title: @title,
         student_note_for_coach: @note, status: "waiting_for_coach", created_via: "student_booking", class_rates: @class_rates,
         rate_cents: coach_sport.hourly_rate_cents, created_at: @now, **@coach.booked_settings }
     end
@@ -429,7 +430,7 @@ module Requests
       RecurringSeries.create!(coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
                               weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
                               duration_minutes: ((ends_at - starts_at) / 60).round, starts_on: starts_at.to_date,
-                              court_booker: @court_booker, student_note_for_coach: @note,
+                              court_booker: @court_booker, title: @title, student_note_for_coach: @note,
                               status: "waiting_for_coach", class_rates: @class_rates, rate_cents: coach_sport.hourly_rate_cents, created_at: @now,
                               **@coach.booked_settings, **place_columns)
     end
