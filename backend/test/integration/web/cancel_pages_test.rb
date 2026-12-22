@@ -185,6 +185,31 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a late cancel takes from the card what the page said, once, however often Cancel is pressed" do
+    lisa = users(:lisa)
+    give_card(lisa)
+    costs = [ [ {}, 8000 ], [ { surcharge_cents: 3000, surcharge_km: 5 }, 8000 ],
+              [ { surcharge_cents: 3000, surcharge_km: 5, surcharge_when_no_trip: true }, 11_000 ] ]
+    with_payments do |fake|
+      costs.each.with_index(1) do |(distance, cents), nth|
+        starts_at = t("2026-12-14 10:00") + nth.days
+        booked = create_confirmed(learner: :chloe, payer: lisa, starts_at: starts_at, ends_at: starts_at + 1.hour, **distance)
+        Payments::PlaceHold.new(booked, now: t("2026-12-12 08:45")).call
+        travel_to(starts_at - 2.hours) do
+          sign_in_as_lisa
+          get "/home/lessons/#{booked.id}/cancel"
+          assert_includes response.body, "so you pay #{Copy.money(cents)} and get no credit."
+          sent = css_select("input[name=shown_cost]").first["value"]
+          2.times { post "/home/lessons/#{booked.id}/cancel", params: { scope: "this_lesson", shown_cost: sent } }
+          assert_nil flash[:error]
+        end
+        2.times { |minutes| travel_to(booked.ends_at + minutes.minutes) { CardChargesJob.perform_now } }
+        assert_equal [ "charged", cents ], [ booked.card_payments.sole.status, booked.card_payments.sole.charged_cents ]
+        assert_equal nth, fake.captured.size
+      end
+    end
+  end
+
   test "once a weekly lesson has moved to another day for good, its page and the page that ends it say the new day" do
     at_sample_time do
       request = Reschedules::Propose.new(coach_profiles(:daniel), dec_19, starts_at: t("2026-12-17 19:00"), scope: "all_later", now: Time.current).call

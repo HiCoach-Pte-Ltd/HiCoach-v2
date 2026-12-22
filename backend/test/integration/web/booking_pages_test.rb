@@ -865,6 +865,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get page
       assert_response :ok
       assert_includes response.body, "Waiting for Daniel"
+      assert_select "button[data-busy='Taking it back…']", "Take back request"
       assert_includes response.body, "Tennis lesson with Daniel Reyes"
       assert_includes response.body, "Wednesdays at 7:00 am"
       assert_includes response.body, "Wed 16 Dec"
