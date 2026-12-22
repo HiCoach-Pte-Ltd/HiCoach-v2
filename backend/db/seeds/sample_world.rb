@@ -281,6 +281,8 @@ module SampleWorld
         sarah_chen: learner("Sarah Chen", :sarah_chen)
       }
       @payers = @users.merge(chloe: @users[:lisa])
+      # As every real parent has: staff read a person's children from it.
+      GuardianLink.create!(parent: @users[:lisa], learner: @learners[:chloe])
     end
 
     def learner(name, user_key) = Learner.create!(name: name, user: @users[user_key])
