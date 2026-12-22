@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import 'find_coach_models.dart' show ClassRow;
 import 'review_models.dart';
 
 // What /api/v1/student/coaches/:slug/booking answers (docs/api/README.md,
@@ -27,6 +28,7 @@ class BookingScreen {
           : null,
       reviews = BookingReviews.of(j),
       priceLines = jsonStrings(j, 'price_lines'),
+      classes = _classes(j),
       state = jsonString(j, 'state'),
       stateLine = jsonOptString(j, 'state_line'),
       webLabel = jsonOptString(j, 'web_label'),
@@ -153,6 +155,25 @@ class BookingScreen {
 
   /// "Tennis · S$80 an hour".
   final List<String> priceLines;
+
+  /// The coach's classes anyone can join, the first [shown] of them open and
+  /// the rest behind [moreLabel]; null without any, and from a server older
+  /// than 23 Dec 2026.
+  final ({String heading, List<ClassRow> rows, int shown, String? moreLabel})?
+  classes;
+
+  static ({String heading, List<ClassRow> rows, int shown, String? moreLabel})?
+  _classes(Map<String, dynamic> j) {
+    if (!j.containsKey('classes')) return null;
+    final rows = jsonList(j, 'classes', ClassRow.fromJson);
+    if (rows.isEmpty) return null;
+    return (
+      heading: jsonString(j, 'classes_heading'),
+      rows: rows,
+      shown: jsonInt(j, 'classes_shown'),
+      moreLabel: jsonOptString(j, 'more_classes_label'),
+    );
+  }
 
   /// `open`, or `closed`, `stopped`, `owes` or `card`: then [stateLine]
   /// stands in place of the form.

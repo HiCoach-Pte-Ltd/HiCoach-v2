@@ -39,6 +39,17 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     assert_select "script[src='https://accounts.google.com/gsi/client'][onerror*=google-sign-in]", 1
   end
 
+  test "the page doesn't wait for Apple's script: pressed too early the button says so, and it goes if the script can't load" do
+    before = ENV["APPLE_WEB_CLIENT_ID"]
+    ENV["APPLE_WEB_CLIENT_ID"] = "app.hicoach.web"
+    get "/home"
+    assert_select "script[src^='https://appleid.cdn-apple.com/'][async][onerror*=apple-sign-in]", 1
+    assert_select "#apple-sign-in + script[src^='https://appleid.cdn-apple.com/']", 1
+    assert_includes response.body, "Apple's sign-in is still loading. Try again in a moment."
+  ensure
+    ENV["APPLE_WEB_CLIENT_ID"] = before
+  end
+
   test "\"or\" stands between the buttons and the email row, and is gone when email is the only way in" do
     with_google { get "/home" }
     assert_select ".web-sign-in > .web-or + details.web-email:not([open])", 1

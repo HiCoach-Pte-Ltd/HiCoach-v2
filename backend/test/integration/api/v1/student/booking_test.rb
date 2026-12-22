@@ -103,6 +103,25 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
                  longer["days"].find { _1["date"] == "2026-12-14" }["parts"].flat_map { _1["starts"] }.find { _1["starts_at"] == "2026-12-14T18:00:00+08:00" }["taken_line"]
   end
 
+  test "the coach's classes anyone can join, one to show and the rest behind a line; not one hidden from the login" do
+    classes = (1..5).map do |n|
+      GroupClasses::Create.new(daniel, ActionController::Parameters.new(
+        starts_at: "2026-12-#{13 + n}T15:00:00+08:00", duration_minutes: 90, location_name: "Kallang Tennis Centre", capacity: 2,
+        rates: [ { students: 1, hourly_rate_cents: 6000 }, { students: 2, hourly_rate_cents: 4000 } ], title: "Clinic #{n}", listed: n < 5
+      ), now: Time.current).call
+    end
+    screen = ask
+    assert_equal [ "Group classes", [ "Clinic 1", "Clinic 2", "Clinic 3", "Clinic 4" ], 1, "Show 3 more classes" ],
+                 [ screen["classes_heading"], screen["classes"].map { _1["title"] }, *screen.values_at("classes_shown", "more_classes_label") ]
+    assert_equal [ "Mon 14 Dec, 3:00 pm · 1 h 30 min", "2 of 2 places left", "https://hicoach.app/g/#{classes.first.display_code}" ],
+                 screen["classes"].first.values_at("when_line", "places_line", "web_url")
+
+    GuardianLink.find_or_create_by!(parent: lisa, learner: learners(:chloe))
+    GroupClassHiding.create!(group_class: classes.first, learner: learners(:chloe))
+    screen = ask
+    assert_equal [ [ "Clinic 2", "Clinic 3", "Clinic 4" ], "Show 2 more classes" ], [ screen["classes"].map { _1["title"] }, screen["more_classes_label"] ]
+  end
+
   # Slice 11, piece 5: what the app's booking screen shows from piece 6.
   test "the rating, the newest 5 reviews that show as others see them, and how many show in all" do
     reviews = (1..7).map do |n|
@@ -368,6 +387,12 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_nil ask["custom_label"]
   end
 
+  test "a time already asked for can't be picked again, and says where the request is" do
+    send_it(times: [ WEDNESDAY ])
+    start = ask["days"].flat_map { _1["parts"] }.flat_map { _1["starts"] }.find { _1["starts_at"] == WEDNESDAY }
+    assert_equal [ false, "You've already asked for that time. It is on Home, under \"Waiting for your coach\"." ], start.values_at("free", "taken_line")
+  end
+
   test "the details step: the money line, the heading, and the weekly question while Repeat every week is off" do
     with_payments do
       give_card(lisa)
@@ -388,6 +413,12 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       weekly = ask("/details", params: { times: [ WEDNESDAY ], repeat: true })
       assert_equal [ FREE, nil ], weekly.values_at("money_line", "weekly")
       assert_nil ask("/details", params: { day: "2026-12-16", starts: "07:00", minutes: "75" })["weekly"], "a custom time is never weekly"
+
+      # Tonight is less than 24 hours away.
+      late = "lesson is less than 24 hours away: once Daniel accepts, you pay for it even if you cancel."
+      tonight = ask("/details", params: { times: [ "2026-12-12T17:00:00+08:00" ] })
+      assert_equal "S$80 is held on your card, not taken. This #{late}", tonight["money_line"]
+      assert_equal "The first #{late} Later ones are free to cancel until 24 hours before.", tonight.dig("weekly", "lines").last
 
       nothing = ask("/details")
       assert_equal [ "The price of a lesson in the next 6 days is held on your card, not taken. #{FREE}", nil, nil ],
