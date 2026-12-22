@@ -629,6 +629,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   classes ("2 classes fall in these dates", "2 lessons and 1 class fall in these dates"). The review writes the day
   above each lesson and class, as only the time was shown. A class that gives a penalty point is marked "Within 24
   hours", as a lesson is. What a holiday cancels has not changed.
+- **S44. What students read when one week of a weekly class is cancelled.** The notice and the class's page ended "Ask
+  James if another class is coming up.", as if the weekly class were over. They now end "The class is back on Wed
+  6 Jan, 9:00 am." when a later week is booked. The app's page of a class also names it first, "Weekly rally with
+  James Wu.", when it is cancelled, full, started or taken, or when they are on its waiting list. Before, it said only
+  "James cancelled this class".
 - **S45. Removing a holiday that cancelled group classes.** Lessons come back when a coach removes a holiday, and
   classes don't. That rule is not new, but the app never said it: the page only said the coach's hours are open again.
   It now says "2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. To run them, make them again.",

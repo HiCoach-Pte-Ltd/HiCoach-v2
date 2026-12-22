@@ -286,7 +286,8 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     GroupClasses::Cancel.new(coach, group_class, scope: "this_class", reason: "other", now: Time.current).call
     get path(group_class), headers: auth(:lisa)
     assert_equal [ "cancelled", "Daniel cancelled this class", [] ], body.values_at("state", "title", "rows")
-    assert_includes body["lines"].first, "Nobody is charged."
+    assert_equal "Beginners' clinic with Daniel Reyes.", body["lines"].first
+    assert_includes body["lines"].second, "Nobody is charged."
     assert LessonEvent.for(group_class).exists?(kind: "seen", user: lisa)
     leave(group_class)
     assert_response :conflict
