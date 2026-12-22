@@ -9,16 +9,19 @@ module GoogleCalendar
     end
 
     def call(now: Time.current)
-      @user.calendar_connections.google.to_a.each do |connection|
-        take_lessons_away(connection, now)
-        token = connection.refresh_token.presence || connection.access_token.presence
-        begin
-          GoogleCalendar.client.revoke(token) if token && GoogleCalendar.on?
-        rescue Unavailable, AccessLost => e
-          Rails.logger.warn("Google access not given up at Google: #{e.message}")
-        end
-        connection.destroy!
+      @user.calendar_connections.google.to_a.each { leave(_1, now) }
+    end
+
+    # One connection of the person's.
+    def leave(connection, now)
+      take_lessons_away(connection, now)
+      token = connection.refresh_token.presence || connection.access_token.presence
+      begin
+        GoogleCalendar.client.revoke(token) if token && GoogleCalendar.on?
+      rescue Unavailable, AccessLost => e
+        Rails.logger.warn("Google access not given up at Google: #{e.message}")
       end
+      connection.destroy!
     end
 
     private
