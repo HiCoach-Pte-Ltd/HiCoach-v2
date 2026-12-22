@@ -335,11 +335,14 @@ class _BalanceState extends ConsumerState<_Balance> {
               ],
             ),
           ),
-          if (w.pending.isNotEmpty || w.disagreedLine != null) ...[
+          if (w.pending.isNotEmpty ||
+              w.disagreedLine != null ||
+              w.unpaidLine != null) ...[
             const SizedBox(height: HiCoachShape.space12),
             for (final line in [
               for (final day in w.pending) day.line,
               ?w.disagreedLine,
+              ?w.unpaidLine,
             ])
               Text(
                 line,

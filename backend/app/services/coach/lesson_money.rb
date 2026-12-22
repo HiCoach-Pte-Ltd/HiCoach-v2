@@ -5,7 +5,8 @@ module Coach
   # leaves it out (Joshua, 9 Dec 2026) and the lesson's own page shows it.
   #
   # Shown while the lesson is still to be taught or answered (waiting for the coach, waiting for the
-  # student, confirmed). A lesson that is over says what happened on the card on its own screen.
+  # student, confirmed). A lesson that is over says what happened on the card on its own screen, and here only
+  # while the student still owes for it: "S$80 not paid yet".
   # A lesson partly paid with credit names the card's part only; one that credit covers in full has
   # no line yet (the package's progress comes with packages and credits, slice 5).
   #
@@ -17,7 +18,8 @@ module Coach
     # { line:, card_cents:, coach_receives_cents: }, or nil when the card shows no money.
     def self.for(lesson, now: Time.current)
       # A booking that asks for a group class says its own (GroupClasses::AskedFor).
-      return nil if lesson.for_class? || STATUSES.exclude?(lesson.status)
+      return nil if lesson.for_class?
+      return unpaid(lesson) if STATUSES.exclude?(lesson.status)
 
       payment = Lessons::Payment.new(lesson, now: now)
       card_cents = payment.card_cents
@@ -29,5 +31,15 @@ module Coach
       { line: Copy.card_money_line(receives_cents, code: code, hicoach_cents: hicoach_cents),
         card_cents: card_cents, coach_receives_cents: receives_cents }
     end
+
+    # Owed by the student, and by nobody else yet: nil once it is paid, or HiCoach paid the coach meanwhile.
+    def self.unpaid(lesson)
+      owed = lesson.unpaid_charge
+      return if owed.nil? || owed.paid? || owed.covered?
+
+      { line: "#{Copy.money(owed.amount_cents)} not paid yet", card_cents: owed.amount_cents,
+        coach_receives_cents: owed.fee.coach_receives_cents(owed.amount_cents) }
+    end
+    private_class_method :unpaid
   end
 end
