@@ -853,7 +853,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S88. Home's package lines.** When it last renewed and for how much, that the last hour is next, ahead of time when
   it wouldn't renew, and for 4 weeks when it didn't.
 - **S89. Moving a lesson.** The times near the lesson come first under "Suggested", then three days, with the rest
-  behind a button. With no free times the main button in the app is "Message Daniel".
+  behind a button. With no free times the main button in the app is "Message Daniel". In the app, Back goes
+  one step back.
 - **S90. A weekly lesson moved to another day** says the first new lesson's own date: "From Sun 13 Dec, every Sun". You had
   confirmed "From Sat 12 Dec, every Sun", which named a day with no lesson on it.
 - **S91. A link opened after a cancellation** says "This lesson is cancelled" or "This weekly lesson has ended". Someone
@@ -862,6 +863,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S93. A lost connection while paying** says the form is finished but HiCoach couldn't be reached, with "Check again".
   A page that is out of date sends nothing and says so.
 - **S94. A failed pull to refresh** in the student app shows a short message. The coach's screens show "Last updated".
+- **S95. Booking in the app.** A declined card has "Change your card" right there. With no free time at the length picked,
+  the app says so and lets the student pick the day. "Your card" closes by itself after a card is saved, unless money
+  is owed.
 - **S70. The sign-in box on hicoach.app** (23 Dec 2026). You asked for it centred, with a better Google button. The
   choices made for you: Google and Apple are a pair of the same size and shape, email sits under "or" with no box of its
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
