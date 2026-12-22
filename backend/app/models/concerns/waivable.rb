@@ -33,6 +33,16 @@ module Waivable
     Waivers.steps(waivable_max_minutes)
   end
 
+  # The steps the coach can pick now: none below the credit lessons have already taken of it, which stays
+  # with them (Credits::Settle#grant).
+  def waiver_choices
+    waiver_steps.select { _1 >= waiver_taken_minutes }
+  end
+
+  def waiver_taken_minutes
+    CreditBatch.where(lesson_id: lesson_id, source: %w[waiver refund]).includes(:credit_uses).sum(&:taken_minutes)
+  end
+
   private
 
   def waived_minutes_is_a_step
