@@ -33,6 +33,10 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_lesson_path(lesson)
     assert_includes response.body, "Nobody reported weather, a no-show or a disagreement."
+    assert_select "p.admin-hint", /Sat 19 Dec 2026, [^·]+ · #{lesson.location_name} · Confirmed · paid by/
+    lesson.update_columns(location_name: nil)
+    get admin_lesson_path(lesson)
+    assert_select "p.admin-hint", /Sat 19 Dec 2026, [^·]+ · Confirmed · paid by/
 
     NoShowReport.create!(lesson: lesson, reported_by: users(:lisa), reported_at: lesson.starts_at + 20.minutes)
     get admin_lesson_path(lesson)
