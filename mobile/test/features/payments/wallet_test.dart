@@ -127,11 +127,11 @@ void main() {
   });
 
   test('a wallet with a field missing or of the wrong kind is refused', () {
-    // All but owed_line and disagreed_line, which a backend from before them
+    // All but owed_line, disagreed_line and unpaid_line, which a backend from before them
     // doesn't send.
-    for (final key in _example(
-      'coach_wallet',
-    ).keys.where((key) => !{'owed_line', 'disagreed_line'}.contains(key))) {
+    for (final key in _example('coach_wallet').keys.where(
+      (key) => !{'owed_line', 'disagreed_line', 'unpaid_line'}.contains(key),
+    )) {
       final json = _example('coach_wallet')..remove(key);
       expect(() => Wallet.fromJson(json), throwsFormatException, reason: key);
     }
@@ -349,12 +349,27 @@ void main() {
     );
   });
 
+  testPhone('what a student still owes shows with nothing pending', (t) async {
+    const line =
+        r"S$80 for a lesson isn't paid yet. "
+        'Your share is added once the student pays.';
+    final json = _example('coach_wallet')
+      ..['pending'] = <Object?>[]
+      ..['unpaid_line'] = line;
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
+    );
+    expect(find.text(line), findsOneWidget);
+  });
+
   testPhone('a wallet from a backend without the owed line still shows', (
     t,
   ) async {
     final json = _example('coach_wallet')
       ..remove('owed_line')
-      ..remove('disagreed_line');
+      ..remove('disagreed_line')
+      ..remove('unpaid_line');
     await openWallet(
       t,
       walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
