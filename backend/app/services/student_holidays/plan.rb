@@ -21,7 +21,7 @@ module StudentHolidays
     # lesson: the Lesson, or nil for a week not made yet. series: the active series it is a week
     # of, or nil. decision: Cancellations::Rules' for the lesson, or nil.
     Item = Struct.new(:lesson, :series, :learner, :payer, :coach, :starts_at, :ends_at, :usual_starts_at, :decision, keyword_init: true)
-    # A weekly lesson that loses a week, and the day it starts again.
+    # A weekly lesson or class that loses a week, and the day it starts again.
     Resume = Data.define(:learner, :coach, :date)
 
     LOOKAHEAD = 1.year
@@ -99,6 +99,16 @@ module StudentHolidays
       @resumes ||= items.filter_map(&:series).uniq.filter_map do |series|
         week = Series::Occurrences.new(series).between(day_end, day_end + LOOKAHEAD).find { _1.status != "skipped" }
         Resume.new(learner: series.learner, coach: series.coach_profile, date: week.starts_at.in_time_zone.to_date) if week
+      end
+    end
+
+    # The same for each weekly class, from the places they have after the holiday.
+    def class_resumes
+      @class_resumes ||= places.select { _1.group_class.weekly? }.uniq { [ _1.learner_id, _1.group_class.group_class_series_id ] }.filter_map do |place|
+        series_id = place.group_class.group_class_series_id
+        back = GroupClassPlace.confirmed.where(learner_id: place.learner_id).joins(:group_class)
+                              .where(group_classes: { status: "open", group_class_series_id: series_id, starts_at: day_end.. }).minimum("group_classes.starts_at")
+        Resume.new(learner: place.learner, coach: place.group_class.coach_profile, date: back.in_time_zone.to_date) if back
       end
     end
 
