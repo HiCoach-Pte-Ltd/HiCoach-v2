@@ -75,6 +75,12 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
           get path
           assert_includes shown, "You can cancel a week for free until 24 hours before its class."
           assert_equal late, shown.include?(line), at
+          next unless late
+
+          post "#{path}/join", params: { myself: "1" }
+          follow_redirect!
+          assert_includes shown, "It's less than 24 hours before the class on Wed 16 Dec, so a place cancelled now is still paid for."
+          assert_not_includes shown, "if you join and then cancel"
         end
       end
     end
