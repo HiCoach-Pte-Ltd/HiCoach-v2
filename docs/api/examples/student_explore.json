@@ -18,7 +18,6 @@
   "tags": [
     { "key": "balls_provided", "label": "Balls Provided", "picked": false },
     { "key": "kid_friendly", "label": "Kid-Friendly", "picked": true },
-    { "key": "trial_class", "label": "Trial Class", "picked": false },
     { "key": "group_lessons", "label": "Group Lessons", "picked": false },
     { "key": "court_provided", "label": "Court Provided", "picked": false },
     { "key": "court_booking_required", "label": "Court Booking Required", "picked": false }

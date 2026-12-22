@@ -1748,7 +1748,7 @@ void main() {
           'tags': [
             'Balls Provided',
             'Kid-Friendly',
-            'Trial Class',
+            'Court Provided',
             'Group Lessons',
             'Court Provided',
             'Court Booking Required',

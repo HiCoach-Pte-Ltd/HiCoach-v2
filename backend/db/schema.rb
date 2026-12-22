@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_22_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -370,6 +370,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_22_200000) do
     t.boolean "confirm_same_time_accept", default: true, null: false
     t.datetime "removed_at"
     t.datetime "id_checked_at"
+    t.boolean "in_find_a_coach", default: true, null: false
     t.index ["slug"], name: "index_coach_profiles_on_slug", unique: true
     t.index ["trips_start_place_id"], name: "index_coach_profiles_on_trips_start_place_id"
     t.index ["user_id"], name: "index_coach_profiles_on_user_id", unique: true

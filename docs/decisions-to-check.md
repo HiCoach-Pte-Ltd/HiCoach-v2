@@ -329,6 +329,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   they checked. "ID checked" has the outline of the seal. An ID alone doesn't open "Paid upfront" packages and
   doesn't put the coach first in Find a coach. A coach verified before this rule keeps the badge with the older,
   vaguer line until staff check both.
+- **S12. "Show me in Find a coach" and two tags** (6 choices; "Decisions of 21 Dec 2026"). The switch takes the
+  coach and their group classes out of Find a coach, and their link still works. "Group Lessons" also finds a coach
+  with a class to come open to "Anyone", full or not. "Trial Class" is gone, and a coach's promo code isn't
+  advertised on their card.
 
 ## Design findings waiting for your pick
 

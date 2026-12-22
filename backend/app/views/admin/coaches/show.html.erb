@@ -8,6 +8,7 @@
   <% elsif user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
   <% if @coach.verified? %><span class="admin-pill">Verified</span><% elsif @coach.id_checked? %><span class="admin-pill">ID checked</span><% end %>
   <% if points >= PenaltyPoint::HIDDEN_AT %><span class="admin-pill admin-pill-danger">Hidden from search</span><% end %>
+  <% unless @coach.in_find_a_coach %><span class="admin-pill">Took themselves out of Find a coach</span><% end %>
 </h1>
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
   <%# The address is hicoach.app plus the coach's checked name (CoachProfile::SLUG_FORMAT). %>

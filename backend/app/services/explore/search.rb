@@ -68,12 +68,18 @@ module Explore
     Row = Data.define(:coach, :sports, :km)
 
     def row(coach)
-      return unless (@tags - coach.tags).empty?
+      return unless (@tags - tags_of(coach)).empty?
 
       sports = Requests::Book.coach_sports(coach)
       return if @sport && sports.none? { Sports.key(_1.sport) == @sport }
 
       Row.new(coach: coach, sports: sports, km: kilometres(coach))
+    end
+
+    # The tags the coach ticked, and "Group Lessons" while they have an open class to come (Joshua, 21 Dec 2026).
+    def tags_of(coach)
+      @with_classes ||= Classes.with_classes(@now)
+      @with_classes.include?(coach.id) ? coach.tags | %w[group_lessons] : coach.tags
     end
 
     def kilometres(coach)
@@ -96,7 +102,7 @@ module Explore
       Card.new(coach_id: coach.id, slug: coach.slug, name: coach.user.name, photo_link: coach.photo_link,
                sports: row.sports.map { { key: Sports.key(_1.sport), name: _1.sport.name, rate_cents: _1.hourly_rate_cents } },
                sport_lines: sport_lines(row.sports),
-               tags: CoachProfile::TAGS.filter_map { |key, label| { key: key, label: label } if coach.tags.include?(key) },
+               tags: CoachProfile::TAGS.filter_map { |key, label| { key: key, label: label } if tags_of(coach).include?(key) },
                badge: Coach::Badge.for(coach), distance_km: km, distance_line: km && Areas.distance_line(km, @area), rating: rating)
     end
 

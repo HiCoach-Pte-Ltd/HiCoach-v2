@@ -2,7 +2,7 @@ module Coach
   # The coach's settings and the choices for each (spec, "Coach set-up, 7 Dec 2026"): the cancellation
   # window, minimum booking notice, travel time, weather step, how many times a reschedule request can
   # offer, distance surcharges, the coach tags, and whether students can ask for a custom time (spec,
-  # "A custom time, 11 Dec 2026"; on to start with). Lessons and series already booked keep the window
+  # "A custom time, 11 Dec 2026"; on to start with), and whether they are in Find a coach. Lessons and series already booked keep the window
   # and weather step they were booked with (CoachProfile#booked_settings).
   #
   # Travel time and minimum notice shape the times students can book, from the student booking page
@@ -12,7 +12,7 @@ module Coach
   class Settings
     FIELDS = %w[cancellation_window_hours cancellation_night_before minimum_notice_hours travel_minutes weather_step_minutes
                 reschedule_times_limit trips_start_from surcharge_tiers surcharge_when_no_trip tags custom_times
-                confirm_same_time_accept].freeze
+                confirm_same_time_accept in_find_a_coach].freeze
 
     # The message for a setting the model refuses, by the attribute it names.
     REFUSALS = {
@@ -27,8 +27,9 @@ module Coach
                        "with a whole-dollar amount from S$1 to S$500.",
       surcharge_when_no_trip: "Choose whether the distance charge applies when no trip happens.",
       custom_times: "Choose whether students can ask for a custom time.",
-      tags: "Pick from the six tags.",
-      confirm_same_time_accept: "Choose whether to be asked before accepting one of several requests for the same time."
+      tags: "Pick from the tags shown.",
+      confirm_same_time_accept: "Choose whether to be asked before accepting one of several requests for the same time.",
+      in_find_a_coach: "Choose whether to show in Find a coach."
     }.freeze
 
     def initialize(coach_profile)
@@ -41,11 +42,12 @@ module Coach
     TRIPS_START_LINE = "Find a coach shows students how far this is from their area. They never see the place.".freeze
 
     # rating_line: the coach's rating ("4.8 (12 reviews)", "No reviews yet"), under Settings' Reviews row.
-    # find_coach: hidden_line (HIDDEN_LINE, or nil while the coach is in Find a coach) and trips_start_line.
+    # find_coach: hidden_line (HIDDEN_LINE while the points hide them; nil when they switched
+    # themselves off, as fewer points would not bring them back) and trips_start_line.
     def call
       { settings: settings, choices: choices, lines: lines, response_time: Chat::ResponseTime.new(@coach).line,
         rating_line: Reviews::Rating.for(@coach).line,
-        find_coach: { hidden_line: (HIDDEN_LINE if @coach.hidden_from_search?(Time.current)), trips_start_line: TRIPS_START_LINE } }
+        find_coach: { hidden_line: (HIDDEN_LINE if @coach.in_find_a_coach && @coach.hidden_from_search?(Time.current)), trips_start_line: TRIPS_START_LINE } }
     end
 
     # Changes the settings sent (any of FIELDS; the rest stay). Returns call.
@@ -76,7 +78,8 @@ module Coach
         surcharge_when_no_trip: c.surcharge_when_no_trip,
         custom_times: c.custom_times,
         tags: CoachProfile::TAGS.keys & c.tags,
-        confirm_same_time_accept: c.confirm_same_time_accept }
+        confirm_same_time_accept: c.confirm_same_time_accept,
+        in_find_a_coach: c.in_find_a_coach }
     end
 
     def choices
@@ -115,7 +118,12 @@ module Coach
                                     "When students ask for the same time, you're asked before accepting one, because the others are declined."
                                   else
                                     "When students ask for the same time, Accept answers at once and declines the others."
-                                  end }
+                                  end,
+        in_find_a_coach: if c.in_find_a_coach
+                           "Students who don't know you yet can find you and your open group classes."
+                         else
+                           "You're not in Find a coach. Anyone with your link can still book you."
+                         end }
     end
 
     def window_phrase
@@ -194,6 +202,9 @@ module Coach
         when "confirm_same_time_accept"
           refuse(REFUSALS[:confirm_same_time_accept]) unless [ true, false ].include?(value)
           attributes[:confirm_same_time_accept] = value
+        when "in_find_a_coach"
+          refuse(REFUSALS[:in_find_a_coach]) unless [ true, false ].include?(value)
+          attributes[:in_find_a_coach] = value
         when "tags"
           refuse(REFUSALS[:tags]) unless value.is_a?(Array) && value.all?(String)
           attributes[:tags] = value

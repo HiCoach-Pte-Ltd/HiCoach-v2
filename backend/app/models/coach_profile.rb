@@ -11,10 +11,11 @@ class CoachProfile < ApplicationRecord
   # How many times one reschedule request can offer; nil (not in the list) is no limit, 0 is no
   # reschedule requests.
   RESCHEDULE_TIMES_LIMITS = [ 0, 1, 2, 3, 5 ].freeze
-  # v1's six coach tags (spec, "Student web app"), in the order students see them.
+  # v1's coach tags (spec, "Student web app") without "Trial Class", which a promo code for new students
+  # replaces (Joshua, 21 Dec 2026), in the order students see them.
   TAGS = {
-    "balls_provided" => "Balls Provided", "kid_friendly" => "Kid-Friendly", "trial_class" => "Trial Class",
-    "group_lessons" => "Group Lessons", "court_provided" => "Court Provided", "court_booking_required" => "Court Booking Required"
+    "balls_provided" => "Balls Provided", "kid_friendly" => "Kid-Friendly", "group_lessons" => "Group Lessons",
+    "court_provided" => "Court Provided", "court_booking_required" => "Court Booking Required"
   }.freeze
   MAX_SURCHARGE_TIERS = 5
   # Whole km and whole dollars (spec, 7 Dec 2026); the most of each guards against a typing slip.
