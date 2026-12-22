@@ -179,7 +179,21 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
     GuardianLink.create!(parent: daniel, learner: Learner.create!(name: "Leo"))
 
     item = list["notifications"].sole
-    assert_equal [ NoticeList::GONE_TITLE, "/home", "coach" ], item.values_at("title", "address", "side")
+    # It still says what it said when it was sent.
+    assert_equal [ "Lesson cancelled", "/home", "coach" ], item.values_at("title", "address", "side")
+    assert_match "couldn't be held, so the lesson with Chloe on Sat 19 Dec, 9:00 am", item["body"]
+  end
+
+  test "a coach's holiday taken off later leaves the first notice as it was sent" do
+    holiday = CoachHoliday.create!(coach_profile: coach_profiles(:daniel), starts_on: "2026-12-19", ends_on: "2026-12-20")
+    travel_to(now - 1.hour) { Notify.record(user: lisa, kind: "coach_holiday", holiday: holiday, data: { starts_on: "2026-12-19", ends_on: "2026-12-20" }) }
+    before = list(as: :lisa)["notifications"].sole
+    assert_not_equal NoticeList::GONE_TITLE, before["title"]
+    holiday.destroy!
+
+    after = list(as: :lisa)["notifications"].sole
+    assert_equal before.values_at("title", "body"), after.values_at("title", "body")
+    assert_equal [ "/my/home", "student" ], after.values_at("address", "side")
   end
 
   test "an older row with no side and its lesson gone is the coach's only for a person with no student side" do

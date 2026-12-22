@@ -1,7 +1,7 @@
 # A problem the code caught and carried on from is reported with `Rails.error.report(e, handled: true)`.
 # Nothing listened to those reports, so they reached nobody. This writes each one to the log as one
 # line that starts "Error report:", where Cloud Logging keeps it and staff can search for it.
-# shortcut: the log is the only place these go, swap or add a subscriber when crash reporting is wired.
+# Sentry gets the same reports, without their words, when it is on (crash_reports.rb).
 class ErrorLog
   LEVELS = { error: :error, warning: :warn, info: :info }.freeze
 

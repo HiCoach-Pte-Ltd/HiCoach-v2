@@ -33,6 +33,8 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     [ lisa.name, lisa.email, learners(:chloe).name, "Daniel Reyes", "S$80", "issuer declined", "Thu 10 Dec 2026, 10:00 am" ].each do |text|
       assert_includes response.body, text
     end
+    # Each name and the lesson open their own page.
+    [ admin_lesson_path(owed.lesson), admin_student_path(lisa), admin_coach_path(coach_profiles(:daniel)) ].each { assert_select "tbody a[href=?]", _1 }
     assert_not_includes response.body, "Nothing is owed."
     assert_not_includes response.body, "Paid since"
 

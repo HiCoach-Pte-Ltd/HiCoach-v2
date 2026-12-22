@@ -17,10 +17,13 @@ module Admin
     end
 
     def remove!(point, note)
-      raise Refused, "That point was already removed." if point.removed?
-
       note = checked(note, "Write why the point is removed.")
-      CoachLock.with(@coach) { point.update!(removed_at: @now, removed_by: @by, removed_note: note) }
+      CoachLock.with(@coach) do
+        # Read again: another staff member may have removed it since, and their reason stays.
+        raise Refused, "That point was already removed." if point.reload.removed?
+
+        point.update!(removed_at: @now, removed_by: @by, removed_note: note)
+      end
       point
     end
 

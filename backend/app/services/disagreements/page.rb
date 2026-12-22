@@ -20,6 +20,9 @@ module Disagreements
       value.delete("\u0000") if value.is_a?(String)
     end
 
+    # Said with the coach's no to a no-show or weather report, on the lesson and in the notice.
+    def self.later_line = "If you disagree, you can report it for #{HOURS} hours after the lesson."
+
     # Refuses (cant_disagree, as Write does) unless this side can write now. Asked before Write, which
     # checks the files first, so a second send of the same words and files is told it was sent already.
     def self.check_writable!(lesson, side:, now:)
