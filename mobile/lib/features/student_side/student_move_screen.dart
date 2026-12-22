@@ -376,17 +376,18 @@ class _MoveDaysState extends State<MoveDays> {
         for (final d in widget.days.take(fold?.firstDays ?? widget.days.length))
           day(d),
         if (fold != null) ...[
-          Semantics(
-            expanded: _open,
-            child: OutlinedButton.icon(
-              onPressed: () => setState(() => _open = !_open),
-              icon: Icon(
-                _open
-                    ? Symbols.keyboard_arrow_up_rounded
-                    : Symbols.keyboard_arrow_down_rounded,
-              ),
-              iconAlignment: IconAlignment.end,
-              label: Text(_open ? fold.fewer : fold.more),
+          OutlinedButton.icon(
+            onPressed: () => setState(() => _open = !_open),
+            icon: Icon(
+              _open
+                  ? Symbols.keyboard_arrow_up_rounded
+                  : Symbols.keyboard_arrow_down_rounded,
+            ),
+            iconAlignment: IconAlignment.end,
+            // Inside the button, so it is read out with the button's words.
+            label: Semantics(
+              expanded: _open,
+              child: Text(_open ? fold.fewer : fold.more),
             ),
           ),
           if (_open)

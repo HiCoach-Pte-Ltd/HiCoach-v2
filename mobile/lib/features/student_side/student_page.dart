@@ -286,14 +286,18 @@ class StudentList extends StatelessWidget {
       } on Object catch (e) {
         // A 401 is a sign-out the session is already acting on.
         if (e is ApiError && e.status == 401) return;
-        final next = e is ApiError && e.status == 0
-            ? 'Check your connection and try again.'
-            : 'Try again in a minute.';
+        final said = switch (e) {
+          ApiError(status: 0) =>
+            "Couldn't refresh this page. Check your connection and try again.",
+          // Gone, say: trying again won't bring it back, and the API says why.
+          ApiError(:final status, :final message)
+              when status >= 400 && status < 500 =>
+            message,
+          _ => "Couldn't refresh this page. Try again in a minute.",
+        };
         messenger
           ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(content: Text("Couldn't refresh this page. $next")),
-          );
+          ..showSnackBar(SnackBar(content: Text(said)));
       }
     },
     child: ListView(

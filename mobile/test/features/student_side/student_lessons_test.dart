@@ -681,6 +681,26 @@ void main() {
       expect(find.byType(FilledButton), findsOneWidget);
     });
 
+    testPhone("gone when it is pulled down says so, not to try again", (
+      t,
+    ) async {
+      var gone = false;
+      final app = _app(
+        reply: (o) => o.path != '$_lessonsPath/left'
+            ? null
+            : gone
+            ? errorReply(404, 'not_found')
+            : jsonReply(200, _example('lesson')),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('left'));
+      gone = true;
+      await t.fling(find.text('Place'), const Offset(0, 500), 1500);
+      await t.pumpAndSettle();
+      expect(find.text('test message for not_found'), findsOneWidget);
+      expect(find.textContaining('Try again in a minute'), findsNothing);
+    });
+
     testPhone('that is not theirs shows no lesson', (t) async {
       final app = _app(
         reply: (o) => o.path == '$_lessonsPath/other'

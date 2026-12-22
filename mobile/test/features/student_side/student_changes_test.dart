@@ -898,7 +898,18 @@ void main() {
       await _tap(t, find.text('Move lesson'));
       expect(find.text('Day 15'), findsOneWidget);
       expect(find.text('Day 16'), findsNothing);
+      // A screen reader hears on the button itself that it opens something.
+      final heard = t.ensureSemantics();
+      expect(
+        t.getSemantics(find.text('Show 2 more days')),
+        isSemantics(isButton: true, hasExpandedState: true, isExpanded: false),
+      );
       await _tap(t, find.text('Show 2 more days'));
+      expect(
+        t.getSemantics(find.text('Show fewer days')),
+        isSemantics(isButton: true, isExpanded: true),
+      );
+      heard.dispose();
       expect(find.text('Day 17'), findsOneWidget);
       await _tap(t, find.text('17:00'));
       await _tap(t, find.text('13:00'));
