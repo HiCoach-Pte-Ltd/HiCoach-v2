@@ -112,10 +112,13 @@ class CardScreen {
 /// with true once a card is saved, and the request is sent again.
 class AskingCard {
   AskingCard.fromJson(Map<String, dynamic> j)
-    : line = jsonString(j, 'line'),
+    : steps = j.containsKey('steps') ? jsonStrings(j, 'steps') : const [],
+      line = jsonString(j, 'line'),
       times = jsonStrings(j, 'times'),
       moneyLine = jsonString(j, 'money_line');
 
+  /// The booking's steps; the card is the second.
+  final List<String> steps;
   final String line;
   final List<String> times;
   final String moneyLine;

@@ -26,6 +26,7 @@ import 'booking_coach.dart';
 import 'booking_custom.dart';
 import 'booking_details.dart';
 import 'booking_models.dart';
+import 'booking_steps.dart';
 import 'calendar_offer_card.dart';
 import 'card_models.dart' show AskingCard;
 import 'coach_video_screen.dart';
@@ -216,15 +217,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   /// The custom time asked for, once "Next" took it to the details.
   CustomTime? get _customTime => _byCustom ? _custom?.time : null;
 
-  /// The day shown on the times: the one tapped, or the first with a free
-  /// start.
-  int? _shown(List<BookingDay> days) {
-    final firstFree = days.indexWhere((d) => d.free);
-    return switch (_day) {
-      final i? when i < days.length && days[i].free => i,
-      _ => firstFree < 0 ? null : firstFree,
-    };
-  }
+  /// The day shown on the times: the one tapped, or the first. The API lists
+  /// only days with a free start.
+  int? _shown(List<BookingDay> days) => switch (_day) {
+    final i? when i < days.length => i,
+    _ => days.isEmpty ? null : 0,
+  };
 
   /// Opens on the day shown and the length picked, as hicoach.app's page
   /// does; the API sets the start.
@@ -468,7 +466,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
           .post(bookingPath(widget.slug), body: body);
       final sent = BookingSent.fromJson(json);
       if (!mounted) return;
-      _sent(sent);
+      _sent(screen, sent);
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       final code = e is ApiError ? e.code : '';
@@ -528,17 +526,17 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     }
   }
 
-  void _sent(BookingSent sent) {
+  void _sent(BookingScreen screen, BookingSent sent) {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     ref
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text([sent.notice, ?sent.approve?.line].join('\n'))),
-      );
+    messenger.hideCurrentSnackBar();
+    // The bank's step belongs to the other parent: no screen opens for it here.
+    if (sent.approve case (:final line, lessonId: null)?) {
+      messenger.showSnackBar(SnackBar(content: Text(line)));
+    }
     final landsOn = switch (sent) {
       BookingSent(lessonId: final id?) => Routes.studentLesson(id),
       BookingSent(weeklyRequestId: final id?) => Routes.studentWeeklyRequest(
@@ -547,9 +545,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       _ => Routes.studentLessons,
     };
     final iphone = ref.read(phoneCalendarProvider).available;
-    if (sent.calendarOffer?.wordsFor(iphone: iphone) case final words?) {
-      ref.read(calendarOfferAfterBookingProvider.notifier).hold(landsOn, words);
-    }
+    ref.read(afterBookingProvider.notifier).hold((
+      at: landsOn,
+      sent: (title: sent.sent.title, line: sent.sent.line, steps: screen.steps),
+      offer: sent.calendarOffer?.wordsFor(iphone: iphone),
+    ));
     router.go(Routes.studentLessons);
     if (landsOn != Routes.studentLessons) router.push(landsOn);
     // The bank wants to approve the hold: its approval screen, over the
@@ -594,6 +594,8 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                 context: context,
                 removeTop: true,
                 child: StudentList(
+                  // Each step opens at its top, where its heading is.
+                  key: ValueKey(_step),
                   onRefresh: () async {
                     if (_step == _Step.details && screen != null) {
                       return _readDetails(screen);
@@ -622,54 +624,64 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: HiCoachShape.space20,
-                        children: screen == null
-                            ? [
-                                StudentNotLoaded(
-                                  state: state,
-                                  failed: state.error is ApiError
-                                      ? refusalMessage(state.error!)
-                                      : "Couldn't load the times.",
-                                  onRetry: () => ref.invalidate(
-                                    bookingScreenProvider(_key),
-                                  ),
-                                ),
-                              ]
-                            : !screen.open
-                            ? [..._shut(screen), ..._reviews(screen)]
-                            : _step == _Step.custom
-                            ? _customStep()
-                            : _step == _Step.details
-                            ? [
-                                BookingDetailsStep(
-                                  screen: screen,
-                                  form: form,
-                                  weekly: _customTime == null,
-                                  enabled: !_sending,
-                                  refusal: _refusal,
-                                  onPickPlace: _pickPlace,
-                                  onChanged: () => setState(() {}),
-                                  onRequestChanged: () => _readDetails(screen),
-                                  onPromoTyped: () => _promoTyped(screen),
-                                ),
-                                _MoneyLine(
-                                  // What the code typed does, then the money
-                                  // line, as hicoach.app joins them.
-                                  line: [
-                                    ?_details?.promoLine,
-                                    _details?.moneyLine ?? screen.moneyLine,
-                                  ].join(' '),
-                                  failed: _detailsFailed,
-                                  onRetry: () => _readDetails(screen),
-                                ),
-                                if (screen.cardLine case final line?)
-                                  Text(
-                                    line,
-                                    style: HiCoachText.label.copyWith(
-                                      color: context.colors.grey,
+                        children: [
+                          if (screen != null && screen.open)
+                            BookingSteps(
+                              steps: screen.steps,
+                              at: _step == _Step.details || _picked.isNotEmpty
+                                  ? 1
+                                  : 0,
+                            ),
+                          ...screen == null
+                              ? [
+                                  StudentNotLoaded(
+                                    state: state,
+                                    failed: state.error is ApiError
+                                        ? refusalMessage(state.error!)
+                                        : "Couldn't load the times.",
+                                    onRetry: () => ref.invalidate(
+                                      bookingScreenProvider(_key),
                                     ),
                                   ),
-                              ]
-                            : [..._times(screen), ..._reviews(screen)],
+                                ]
+                              : !screen.open
+                              ? [..._shut(screen), ..._reviews(screen)]
+                              : _step == _Step.custom
+                              ? _customStep()
+                              : _step == _Step.details
+                              ? [
+                                  BookingDetailsStep(
+                                    screen: screen,
+                                    form: form,
+                                    weekly: _customTime == null,
+                                    enabled: !_sending,
+                                    refusal: _refusal,
+                                    onPickPlace: _pickPlace,
+                                    onChanged: () => setState(() {}),
+                                    onRequestChanged: () =>
+                                        _readDetails(screen),
+                                    onPromoTyped: () => _promoTyped(screen),
+                                  ),
+                                  _MoneyLine(
+                                    // What the code typed does, then the money
+                                    // line, as hicoach.app joins them.
+                                    line: [
+                                      ?_details?.promoLine,
+                                      _details?.moneyLine ?? screen.moneyLine,
+                                    ].join(' '),
+                                    failed: _detailsFailed,
+                                    onRetry: () => _readDetails(screen),
+                                  ),
+                                  if (screen.cardLine case final line?)
+                                    Text(
+                                      line,
+                                      style: HiCoachText.label.copyWith(
+                                        color: context.colors.grey,
+                                      ),
+                                    ),
+                                ]
+                              : [..._times(screen), ..._reviews(screen)],
+                        ],
                       ),
                     ),
                   ],
@@ -823,7 +835,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
         _group(screen, name, starts, dated: true),
       if (screen.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
-      // Seven days to a row, starting today, as on hicoach.app. A short last
+      // Seven days to a row, as on hicoach.app. A short last
       // row keeps the days the width of the others.
       if (days.isNotEmpty)
         LayoutBuilder(
@@ -869,13 +881,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
             : '${days[from].label} to ${last.label}',
         days: [
           for (final d in days.skip(from).take(7))
-            HcDayStripDay(
-              name: d.name,
-              date: d.number,
-              label: d.free ? d.label : '${d.label}, no times',
-              off: !d.free,
-              offNote: null,
-            ),
+            HcDayStripDay(name: d.name, date: d.number, label: d.label),
         ],
         selectedIndex: shown != null && shown >= from && shown < from + 7
             ? shown - from

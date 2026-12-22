@@ -18,7 +18,7 @@ module Student
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
           length_price_lines: page.length_price_lines,
           suggested: page.suggested.presence&.then { |starts| { label: BookingPage::SUGGESTED_LABEL, starts: starts.map { start(_1) } } },
-          days: page.days.map { day(_1) }, none_line: (page.none_line unless page.any_free?),
+          steps: page.steps, days: page.free_days.map { day(_1) }, none_line: (page.none_line unless page.any_free?),
           busy_label: BookingPage::BUSY_WORDS, busy_line: (page.busy_line if page.my_calendar?),
           custom_label: (page.custom_label if page.custom_times?), max_times: page.max_times,
           sports: page.choose_sport? ? page.sports.map { |id, label| { id: id, label: label } } : [],
@@ -86,13 +86,15 @@ module Student
           weekly: (weekly(page, runs, price, book.promo_line_if_weekly) unless repeat || custom) }
       end
 
-      # What the app shows once the request is sent: the website's notice, what was made, the lesson's
+      # What the app shows once the request is sent: the website's green tick (sent; its steps are the screen's) and
+      # the older notice, what was made, the lesson's
       # screen when it is one lesson, the hold the bank wants approved, and the
       # calendar card after a first booking (slice 9, choice 15).
       def self.sent(result, coach_profile, user, now:)
         made = result.lessons + result.series
         lesson = (LessonPage.new(result.lessons.first, user, now: now) if result.lessons.one?)
         { notice: BookingPage.sent_notice(coach_profile, made, weekly: result.series.any?),
+          sent: BookingPage.sent(coach_profile, made, weekly: result.series.any?, card: false).slice("title", "line"),
           lesson_ids: result.lessons.map(&:id), weekly_request_ids: result.series.map(&:id),
           lesson: lesson && LessonScreen.new(lesson, user, now: now).call, approve: result.approve&.then { approve(_1, user, now: now) },
           calendar_offer: CalendarPage.app_offer(user, made) }
@@ -104,7 +106,7 @@ module Student
       # line with no page (nil).
       # What "Your card" says for a request that only waits for a card: the app sends it again once one is saved.
       def self.asking(page, book, weekly:)
-        { line: page.asking_line, times: page.asking_times(book.asked, weekly: weekly),
+        { steps: page.steps, line: page.asking_line, times: page.asking_times(book.asked, weekly: weekly),
           money_line: [ book.promo_line, page.money_line(book.held_cents, credit: book.credit_pays?) ].compact.join(" ") }
       end
 

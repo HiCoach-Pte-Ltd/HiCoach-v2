@@ -2773,7 +2773,7 @@ Details (Recommended: Claude's choice, 23 Dec 2026):
 - The steps are "Pick a time", "Add a card" and "Book". Someone with a card has only the first and the last. They stay at the top of the screen while the booking form scrolls. Signed out there are none.
 - The tick says "Booking sent" ("2 bookings sent", "Weekly booking sent") and "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers." It never says booked, because it isn't until the coach accepts. It shows once, also after the bank's approval page.
 - Moving a lesson and picking another time for a skipped week keep "Ask Daniel".
-- In the app the steps, the tick and leaving out days with no times are the next piece.
+- The app shows the same steps, tick and days, on its own screens. There the steps scroll with the page, because the times, the details and the card are each a screen of their own.
 
 Pick a time first, then add a card (Decided, Joshua, 23 Dec 2026: "Pick time first"):
 
