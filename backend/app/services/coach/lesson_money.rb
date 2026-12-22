@@ -21,7 +21,7 @@ module Coach
       return nil if lesson.for_class?
       return unpaid(lesson) if STATUSES.exclude?(lesson.status)
 
-      payment = Lessons::Payment.new(lesson, now: now)
+      payment = Lessons::Payment.new(lesson, now: now, confirming: lesson.payer)
       card_cents = payment.card_cents
       hicoach_cents = payment.hicoach_pays_cents
       return nil unless card_cents.positive? || hicoach_cents.positive?

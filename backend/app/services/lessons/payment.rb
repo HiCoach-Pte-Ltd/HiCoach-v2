@@ -10,6 +10,7 @@ module Lessons
 
     # confirming: the login about to confirm a lesson link. The link reserves credit when it is
     # confirmed, so until then the credit that login has with the coach counts as what it would use.
+    # The coach's screens pass the lesson's payer, so they say what the student's own page says.
     def initialize(lesson, now:, confirming: nil)
       @lesson = lesson
       @now = now

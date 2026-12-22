@@ -15,7 +15,8 @@ module Coach
   # package also says what the lesson puts in the wallet, "S$95.85 to your wallet"; a "Paid upfront"
   # one says "Paid upfront". The lesson that finishes a package says "Finishing this package unlocks
   # Paid upfront" to a coach who can't offer that yet. Credit that came from no package (given back
-  # for weather, or waived) says "Paid with 1 h of credit".
+  # for weather, or waived) says "Paid with 1 h of credit". A lesson link holds no credit until the
+  # student confirms it, so it says what it would use then: "Uses 1 h of credit once Priya confirms".
   #
   # Shown for the same lessons as the card's money line (LessonMoney): still to be taught or
   # answered. The package is named after whoever paid for it: "Lisa's" for Chloe's lesson.
@@ -41,18 +42,19 @@ module Coach
 
     def initialize(lessons, now:)
       @lessons = lessons.select { STATUSES.include?(_1.status) && _1.reserved_credit_minutes.positive? }
+      @links = lessons.select { _1.status == "waiting_for_student" && _1.payer }
       @now = now
     end
 
     def call
-      @lessons.to_h { [ _1.id, entry(_1) ] }
+      @lessons.to_h { [ _1.id, entry(_1) ] }.merge(waiting)
     end
 
     private
 
     def entry(lesson)
       use = package_uses(lesson).first
-      return plain(lesson) unless use
+      return plain("Paid with #{Copy.credits(lesson.reserved_credit_minutes)}") unless use
 
       batch = use.credit_batch
       ahead = ahead_of(lesson, batch)
@@ -69,9 +71,18 @@ module Coach
         offer: ({ learner_id: lesson.learner_id, payer_id: lesson.payer_id } if offer) }
     end
 
-    # Credit from no package: nothing to show progress of.
-    def plain(lesson)
-      { line: "Paid with #{Copy.credits(lesson.reserved_credit_minutes)}", done_minutes: nil, total_minutes: nil,
+    # shortcut: reads each payer's credit on its own, fine for a page of 20 lessons or a week; read them together
+    # if a list ever shows more.
+    def waiting
+      @links.each_with_object({}) do |lesson, found|
+        minutes = Lessons::Payment.new(lesson, now: @now, confirming: lesson.payer).credit_minutes
+        found[lesson.id] = plain("Uses #{Copy.credits(minutes)} once #{payer_first_name(lesson)} confirms") if minutes.positive?
+      end
+    end
+
+    # Credit with no package to show the progress of.
+    def plain(line)
+      { line: line, done_minutes: nil, total_minutes: nil,
         wallet_cents: 0, wallet_line: nil, offer_line: nil, unlock_line: nil, offer: nil }
     end
 

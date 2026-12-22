@@ -7,7 +7,7 @@ module Coach
       @coach = coach_profile
       @lesson = lesson
       @now = now
-      @payment = Lessons::Payment.new(lesson, now: now)
+      @payment = Lessons::Payment.new(lesson, now: now, confirming: lesson.payer)
       @cancellation = lesson.cancellation
     end
 
@@ -53,6 +53,7 @@ module Coach
     def payment_state
       if @lesson.status == "completed" || @cancellation&.charged? then :charged
       elsif %w[cancelled declined].include?(@lesson.status) then :not_charged
+      elsif @lesson.status == "waiting_for_student" then :waiting
       else :open
       end
     end
