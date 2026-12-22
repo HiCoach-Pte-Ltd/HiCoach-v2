@@ -149,7 +149,7 @@
       <tbody>
         <% @page.cards.each do |card| %>
           <tr>
-            <td><%= card.brand.to_s.capitalize.presence || "Card" %> ending <%= card.last4 %></td>
+            <td><%= card.label %></td>
             <td><%= format("%02d/%d", card.expiry_month, card.expiry_year) %></td>
             <td><%= { "active" => "In use", "replaced" => "Replaced", "disabled" => "Removed" }.fetch(card.status, card.status) %></td>
             <td><%= sg_time(card.created_at) %></td>

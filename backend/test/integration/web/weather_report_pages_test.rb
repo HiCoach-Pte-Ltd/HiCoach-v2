@@ -58,9 +58,11 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_includes response.body, "When did weather stop play?"
       assert_includes response.body, "The lesson is still charged, and the time not played comes back as credit to book with Daniel again."
-      [ "11:00 am · 1 h back", "11:05 am · 45 min back", "11:20 am · 30 min back", "11:25 am · 30 min back" ].each do |label|
-        assert_includes response.body, label
-      end
+      # The time, with what comes back on a line of its own under it.
+      times = css_select(".web-time").map { _1.text.squish }
+      assert_equal [ "11:00 am 1 h back", "11:05 am 45 min back", "11:10 am 45 min back", "11:15 am 45 min back",
+                     "11:20 am 30 min back", "11:25 am 30 min back" ], times
+      assert_select ".web-time .web-time-note", "1 h back"
       assert_includes response.body, %(value="2026-12-12T11:20:00+08:00")
 
       post "#{lesson_path}/weather", params: { stopped_at: "2026-12-12T11:20:00+08:00" }

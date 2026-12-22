@@ -19,7 +19,7 @@
           <label class="web-time">
             <input type="radio" name="stopped_at" value="<%= choice.value %>" <%= "required" if i.zero? %>>
             <%= icon(:check) %>
-            <span class="web-time-words"><%= choice.label %></span>
+            <span class="web-time-words"><%= choice.time %><% if choice.back %> <span class="web-time-note"><%= choice.back %></span><% end %></span>
           </label>
         <% end %>
       </div>

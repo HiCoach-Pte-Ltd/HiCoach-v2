@@ -99,7 +99,7 @@ module Payments
   Hold = Data.define(:status, :failure_code)
   # issuer_country: where the card the payment was last tried on was issued ("SG"), when Airwallex says.
   Intent = Data.define(:id, :status, :customer_id, :consent_id, :amount_cents, :issuer_country)
-  # wallet: "apple_pay" for a card saved through Apple Pay, nil for one typed in.
+  # wallet: "apple_pay" or "google_pay" for a card saved through one of them, nil for one typed in.
   Consent = Data.define(:id, :status, :customer_id, :next_triggered_by, :payment_method_id, :brand, :last4,
                         :expiry_month, :expiry_year, :issuer_country, :wallet)
   # stage and status are Airwallex's words (CardDispute); reason is its type of reason, such as
@@ -133,6 +133,10 @@ module Payments
   # Whether the card forms on the web pages offer Apple Pay. Only once Airwallex has registered the site's
   # address with Apple (docs/deploy/staging.md, "Apple Pay"): before that the button shows and every try fails.
   def self.apple_pay? = on? && ENV["AIRWALLEX_APPLE_PAY"] == "1"
+
+  # The same for Google Pay, once it is switched on in the Airwallex account and the address is added there
+  # (docs/deploy/staging.md, "Google Pay").
+  def self.google_pay? = on? && ENV["AIRWALLEX_GOOGLE_PAY"] == "1"
 
   # Whether a package can be paid for by PayNow (Packages::PayNow). Off until PayNow is active on the Airwallex
   # account and has been tried there (docs/deploy/staging.md, "PayNow"). A payment already open is still

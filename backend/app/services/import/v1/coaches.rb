@@ -108,14 +108,18 @@ module Import
         end.compact
         kept = rows.reject { skipped.key?(_1["id"]) }
 
-        # v1's gap between lessons (0 to 30 minutes) is v2's travel time, the nearest idea it has.
-        kept.group_by { _1["buffer_time_minutes"].to_i }.each do |minutes, list|
+        # v1's gap between lessons (0 to 30 minutes) is v2's travel time, the nearest idea it has. One that
+        # isn't among v2's choices takes the next one up, or the longest: the coach couldn't save their
+        # profile with any other.
+        kept.group_by { _1["buffer_time_minutes"].to_i }.each do |gap, list|
+          minutes = CoachProfile::TRAVEL_MINUTES.find { _1 >= gap } || CoachProfile::TRAVEL_MINUTES.last
           CoachProfile.where(id: list.map { profiles[_1["coach_id"]] }).update_all(travel_minutes: minutes) if minutes.positive?
         end
 
         record("schedules", kept.to_h { [ _1["id"], profiles[_1["coach_id"]] ] }, skipped, v2_table: "coach_profiles")
         @report.add("schedules", in_v1: rows.size, written: kept.size, skipped: skipped.values.tally,
-                                 notes: { "gap_became_travel_time" => kept.count { _1["buffer_time_minutes"].to_i.positive? } }.reject { |_, n| n.zero? })
+                                 notes: { "gap_became_travel_time" => kept.count { _1["buffer_time_minutes"].to_i.positive? },
+                                          "gap_not_a_v2_choice" => kept.count { CoachProfile::TRAVEL_MINUTES.exclude?(_1["buffer_time_minutes"].to_i) } }.reject { |_, n| n.zero? })
         kept.to_h { [ _1["id"], [ profiles[_1["coach_id"]], truthy?(_1["same_time_everyday"]) ] ] }
       end
 
