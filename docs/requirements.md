@@ -1073,6 +1073,13 @@ Link addresses (Decided, 5 Dec 2026: secure but easy to read, following common p
 
 Sign-in (Decided): new students sign up with Google or Apple only, on both the web app and the mobile app. Existing students and coaches who already have an email-and-password login can keep logging in with it, so the login screen offers three options and the sign-up screen two. There is no guest checkout.
 
+Limits on passwords, messages and uploads. Each line is Recommended: Claude's choice, 23 Dec 2026:
+
+- 10 tries in 15 minutes for one email from one connection, and 100 tries an hour from one connection. Right and wrong passwords both count, the app and hicoach.app count together, and so does the password asked for when Google is linked to an account. A connection is one IPv4 address, or one IPv6 /64, as for forgotten password.
+- Past a limit even the right password waits: "Too many tries with this email. Try again in 15 minutes." or "Too many tries from this connection. Try again in an hour." An email with no account gets the same answers, so nobody learns who has one.
+- Someone trying from elsewhere can't lock a person out of their own account, because tries from other connections aren't added up. So many connections together can still try more than 10.
+- A coach can send 30 chat messages a minute, and start 30 photo or video uploads for their profile a minute, as a student's requests are counted. After that: "That's a lot at once. Wait a minute, then try again."
+
 Sign in with Apple works on Android as well as iOS (Decided, 6 Dec 2026). On Android it uses Apple's web sign-in, which needs a callback route on the backend and a callback screen in the Android app.
 
 - Students sign in with Google or Apple before paying. There is no guest checkout, so no guest profiles, one-time codes or account merging to build.
@@ -1450,7 +1457,7 @@ The app:
   - On a phone that can't open the store, the screen adds "Couldn't open the store. Search for HiCoach in your phone's app store." above the button. Recommended: Claude's choice, 22 Dec 2026.
   - A mistake never locks anyone out. When the check fails or the phone has no signal, the app works as it did before the check; a screen already showing stays until an answer says no update is required. A version or a platform the server can't read requires no update. Recommended: Claude's choice, 22 Dec 2026.
   - The browser build never asks, because a browser always loads the newest app. Recommended: Claude's choice, 22 Dec 2026.
-  - The check has no limit on how often it is asked, as signing in has none: the answer is one read of a two-row table, and many phones on one mobile network share an address. Recommended: Claude's choice, 22 Dec 2026.
+  - The check has no limit on how often it is asked: the answer is one read of a two-row table, and many phones on one mobile network share an address. Recommended: Claude's choice, 22 Dec 2026.
 - Notifications (Decided, 7 Dec 2026): before the notification work is planned, check what iPhone and Android allow (breaking through Focus and silent mode, how often an app may notify). Users get a small notification settings screen. Decided (Joshua, 9 Dec 2026): it lets a coach turn the daily briefing off; nobody can turn off notices about things waiting on their answer. The check, done 9 Dec 2026: on iPhone an alarm that sounds through silent mode and Focus needs either Apple's approval for "critical alerts" (kept for things like health and security) or, from iOS 26, the phone's alarm feature (AlarmKit), which the coach allows once and which rings at a time the app set beforehand; an ordinary "time-sensitive" notice gets through Focus only if the coach allows it. On Android 14 and later a full-screen alarm is on by default only for calling and alarm apps; any other app must ask the coach to switch it on in the phone's settings. Silent mode (Decided, Joshua, 11 Dec 2026; closes the question of an iPhone alarm for a booking request that arrives out of the blue): the alarm never overrides the phone's sound settings. With the sound on, it rings; on silent, it still shows alarm-style, with no sound. So no critical-alerts approval from Apple is asked for.
 
 ### Coach set-up, 7 Dec 2026

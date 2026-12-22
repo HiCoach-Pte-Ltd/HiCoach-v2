@@ -36,7 +36,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 403 | `forbidden` | Signed in, but the user does not have the role this needs |
 | 422 | `invalid_code`, `invalid_password` | Forgotten password: the emailed code or the new password was refused (see `POST /api/v1/password_resets/finish`). `invalid_code` also for the code that finishes a Google or Apple sign-in (see `POST /api/v1/sign_in_codes/finish`) |
 | 422 | `sign_in_again` | The code for a Google or Apple sign-in: the sign-in has ended. The `confirmation` is missing, is not one HiCoach gave, is more than 30 minutes old, or was finished already; or what it waited on has changed. Sign in with Google or Apple again |
-| 429 | `too_many_tries` | Forgotten password, and the code for a Google or Apple sign-in: too many asks or tries (see `POST /api/v1/password_resets` and `POST /api/v1/sign_in_codes`) |
+| 429 | `too_many_tries` | A password (see `POST /api/v1/sessions`), forgotten password, and the code for a Google or Apple sign-in: too many asks or tries (see `POST /api/v1/password_resets` and `POST /api/v1/sign_in_codes`) |
 | 404 | `not_found` | A coach login that has no coach profile yet (every `/coach/...` endpoint but `POST /coach/profile`); a coach sport that isn't the signed-in coach's; a lesson, series or reschedule request that is not the signed-in coach's (including the coach's own reschedule proposal, which the student answers), or an id that is no lesson, series or request. `message` says what is missing ("That lesson isn't in your schedule."), and the app shows it with a way on in place of "Try again" |
 | 404 | `not_found` | `POST /api/v1/places`: Google knows no place with that id |
 | 404 | `not_found` | `DELETE /api/v1/devices`: the login has no phone with that token (someone else's, unknown, or removed already) |
@@ -156,7 +156,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 409 | `nothing_to_approve`, `card_needed`, `payment_not_approved`, `card_not_singapore` | Approving a payment with the bank (`/api/v1/student/payments/...`): nothing waits to be approved, there is no saved card yet, the bank didn't approve or the payment isn't this lesson's, or the card typed wasn't issued in Singapore (the amount is let go at once) |
 | 409 | `class_full`, `class_closed` | Approving the payment for a place being joined in a group class (`POST /api/v1/student/payments/class_places/:id`): the class filled up ("There aren't enough places left for everyone you added.") or closed ("This class can't be joined any more.") while the bank was asked. The place isn't taken and the hold is let go |
 | 404 | `not_found` | Approving a payment with the bank: the lesson or class place isn't the login's to pay for (a stranger, the coach, the other parent of the child), the id is no lesson or place, or payments are off |
-| 429 | `slow_down` | Place search: more than 30 searches, or 30 saves, in a minute from one login. The student addresses: more than 30 requests in a minute from one login; starting or saving a card and paying what is owed, more than 10 in a minute together, and starting or finishing a bank approval the same |
+| 429 | `slow_down` | A coach's chat messages, and starts of a profile photo or video upload: more than 30 of either in a minute from one login. Place search: more than 30 searches, or 30 saves, in a minute from one login. The student addresses: more than 30 requests in a minute from one login; starting or saving a card and paying what is owed, more than 10 in a minute together, and starting or finishing a bank approval the same |
 | 503 | `card_unavailable`, `card_hold_unavailable` | "Your card" and approving a payment with the bank: Airwallex couldn't be reached. Nothing is saved or taken; try again in a minute |
 | 503 | `places_unavailable` | Place search: Google couldn't be reached, or the backend has no Google Maps key |
 | 503 | `media_unavailable` | Photo and video uploads, and files on a disagreement (uploading and opening): no bucket is set up, or Cloud Storage couldn't be reached |
@@ -184,6 +184,8 @@ Body: `{"email": "...", "password": "..."}` (email is matched ignoring case and 
 
 `201` `{"token": "...", "user": {...}}`. `401 invalid_login` otherwise. `403 account_switched_off` when the password is right and HiCoach has switched the account off.
 
+`429 too_many_tries`, with a sentence to show: more than 10 tries with one email from one connection in 15 minutes, or more than 100 tries from one connection in an hour, right or wrong. An email with no account gets the same. The app and hicoach.app share the count, and `POST /api/v1/sessions/google` with a `password` counts too.
+
 ### POST /api/v1/sessions/google
 
 Body: `{"id_token": "<Google ID token>", "password": "<optional>"}`
@@ -200,7 +202,7 @@ When no login has this Google account yet but an existing login has its email, G
   ```
 
 - `password` sent and right: Google is linked and the answer is the usual `201`; later Google sign-ins need no password;
-- `password` wrong: `401 invalid_login`, the same answer and the same check as `POST /api/v1/sessions`; nothing is linked.
+- `password` wrong: `401 invalid_login`, the same answer and the same check as `POST /api/v1/sessions`; nothing is linked. Too many tries: `429 too_many_tries`, as there.
 
 `password` is ignored in every other case.
 
