@@ -250,6 +250,10 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     [ "Group classes", "Clinic 4", "2 of 2 places left", "Each student pays S$90 with 1 in the class or S$60 with 2.", "Show 1 more class" ]
       .each { assert_includes body, _1 }
     assert_not_includes body, "Clinic 5"
+    assert_select ".web-classes details > summary" do
+      assert_select ".web-more-open", "Show fewer classes"
+      assert_select "svg.web-icon"
+    end
     assert_operator body.index("Clinic 1"), :<, body.index("Free times")
   end
 
