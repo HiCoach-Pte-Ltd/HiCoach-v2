@@ -430,7 +430,8 @@ use 10 hours of tennis at S$955.
   that starts 25 hours after gets about an hour to add a card, perhaps at night, and is then cancelled free. If HiCoach's
   timed jobs start later than the move, nobody may be asked at all. The night's check says how many lessons that is and
   the time the jobs must be running by (#762). The other choice is to keep these too, for example any lesson in the
-  first 48 hours.
+  first 48 hours. The same happens to a lesson of a coach whose free cancellation is longer than 24 hours: with 48
+  hours, a lesson 40 hours after the move is cancelled free at the first run, and the student is never asked.
 - **M118. A card replaced while the bank still wants approval on the old one** (left as it was). When a student adds a new
   card during the lesson, the lesson ends owed and "Pay now" charges the new card once. Charging the new card by
   itself was tried and taken out: a review showed that a payment could get stuck and leave the coach unpaid.
