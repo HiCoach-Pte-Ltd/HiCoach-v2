@@ -45,6 +45,11 @@ Every screen shows the same week, so the screens agree with each other.
   Alex Tan, James Wong, Ravi Nair (every Mon) and Sarah Chen (every Thu). Places are Singapore
   courts: Farrer Park Tennis Centre, Kallang Tennis Centre, and condo courts in East Coast, Novena,
   Bukit Timah and Tiong Bahru.
+- Four requests wait for Daniel. James Wu and Priya Lim both ask for Tue 15 Dec, 6:00 pm, so
+  Requests shows them as one stack of cards with James, who asked first, in front (Joshua,
+  11 Dec 2026). Sarah Koh asks for every Wed, and Alex Tan asks to move his Sun 13 Dec lesson.
+  The lines on James's card ("New student", "Earns the same as Priya", "You earn S$76.12") are the
+  backend's, from `docs/api/examples/coach_requests.json`.
 - Daniel's holiday is **Thu 24 – Sun 27 Dec**; Chloe's series resumes Sat 2 Jan.
 - Tennis only, for now.
 
