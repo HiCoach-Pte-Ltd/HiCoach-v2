@@ -39,7 +39,7 @@ module Coach
            learner: series.learner, payer: series.payer,
            location_name: series.location_name, private_note: nil, status: "waiting_for_coach",
            late_cancellation: false, weather_stopped: false, series: { weekday: series.weekday, starts_on: starts_at.to_date.iso8601 },
-           reschedule: nil, now: now)
+           reschedule: nil, money: LessonMoney.for_series(series), now: now)
     end
 
     # The one place the shape is written down, so a lesson and a series occurrence cannot drift apart.

@@ -100,7 +100,8 @@ module Student
       return GroupClasses::AskedFor.student_rows(@series, coach_first_name) if @series.for_class?
 
       price = Lesson.price_cents_for(@series.rate_cents, @series.duration_minutes)
-      [ [ "Price", "#{Copy.money(price)} a lesson" ],
+      [ ([ "Distance charge", "#{Copy.money(@series.surcharge_cents)} a lesson" ] if @series.surcharge_cents.positive?),
+        [ "Price", "#{Copy.money(price)} a lesson" ],
         ([ "Promo code", Copy.promo_weekly(@series.promo_code, price) ] if @series.promo_code) ].compact
     end
 

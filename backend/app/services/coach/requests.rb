@@ -170,7 +170,7 @@ module Coach
     end
 
     def series_requests
-      self.class.waiting_series(@coach).includes(:learner, :payer, :series_periods, :series_weeks).map do |series|
+      self.class.waiting_series(@coach).includes(:learner, :payer, :promo_code, :series_periods, :series_weeks).map do |series|
         card = LessonCard.for_series(series, now: @now)
         Entry.new(kind: "series", id: series.id, made_at: series.created_at, learner: series.learner,
                   starts_at: series.first_starts_at, ends_at: series.first_starts_at + series.duration_minutes.minutes,
@@ -288,7 +288,8 @@ module Coach
       end
     end
 
-    def earns(entry) = entry.card.dig(:money, :coach_receives_cents)
+    # nil for a weekly request, which isn't compared (spec, "Booking a lesson").
+    def earns(entry) = (entry.card.dig(:money, :coach_receives_cents) unless entry.kind == "series")
 
     def credit?(entry) = entry.card[:credit].present?
 

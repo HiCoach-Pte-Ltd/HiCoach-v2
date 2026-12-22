@@ -32,6 +32,20 @@ module Coach
         card_cents: card_cents, coach_receives_cents: receives_cents }
     end
 
+    # A weekly request has no lessons yet: what each one a card pays for in full brings, at the fee in
+    # force now. The payer's credit may pay for some, and a code of the coach's own takes its part off.
+    def self.for_series(series)
+      return if series.for_class?
+
+      price = Lesson.price_cents_for(series.rate_for(series.first_starts_at), series.duration_minutes)
+      card_cents = series.fee.charge_cents(price + series.surcharge_cents)
+      return unless card_cents.positive?
+
+      receives_cents = series.fee.coach_receives_cents(card_cents)
+      code = series.promo_code.code if series.promo_code && !series.promo_code.hicoach?
+      { line: Copy.weekly_money_line(receives_cents, code: code), card_cents: card_cents, coach_receives_cents: receives_cents }
+    end
+
     # Owed by the student, and by nobody else yet: nil once it is paid, or HiCoach paid the coach meanwhile.
     def self.unpaid(lesson)
       owed = lesson.unpaid_charge

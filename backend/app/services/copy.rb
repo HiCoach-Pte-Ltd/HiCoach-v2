@@ -451,6 +451,12 @@ module Copy
     "You earn #{money(receives_cents)}#{" with #{code}" if code}"
   end
 
+  # The same on a weekly request: "You earn S$76.12 per lesson paid by card", and "..., before your
+  # code SUMMER10" when the student used one.
+  def self.weekly_money_line(receives_cents, code: nil)
+    "You earn #{money(receives_cents)} per lesson paid by card#{", before your code #{code}" if code}"
+  end
+
   # A price a promo code came off, as the one who pays reads it (spec, "Promo codes", rule 16): "S$40 (S$40
   # off with SUMMER10)".
   def self.promo_price(after_cents, off_cents, word) = "#{money(after_cents)} (#{money(off_cents)} off with #{word})"

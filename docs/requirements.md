@@ -1844,6 +1844,8 @@ Weather on the lesson card:
 Money on the lesson card:
 
 - A lesson paid by card shows the amount, so the coach sees at a glance what they will earn (Decided, 8 Dec 2026). The card shows only what the coach earns after HiCoach's fee, beside a card icon: "You earn S$76.28" (Decided, Joshua, 9 Dec 2026; this replaces "S$80 on Marcus's card · you receive S$76.28"). What the student's card pays is on the lesson's own page.
+  - A weekly request says it for the lessons it would make (Recommended: Claude's choice, 22 Dec 2026): "You earn S$76.12 per lesson paid by card", with the distance charge counted in and at the fee in force now. When the student used the coach's own promo code: "..., before your code SUMMER10". In a stack of same-time requests it still has no comparison line.
+  - The student's page of a weekly request has the distance charge on its own row, "S$30 a lesson", as a lesson's page has (Recommended: Claude's choice, 22 Dec 2026).
 - A lesson paid from a package shows which part of the package it is and how much is left, presented to motivate the coach: the tenth lesson of ten should feel like a finish line (Decided, 8 Dec 2026).
 - How it is presented (Recommended, with the earlier lessons added after Joshua asked about them on 8 Dec 2026). Every lesson of a package shows a progress bar of the package, filled up to and including this lesson. The line under the bar changes as the package goes on. People are moved most by the smaller number, what is done at the start and what is left near the end, so the line always names that one. It counts hours because one credit is one hour and lessons differ in length. For a 10-hour package:
   - The first lesson: "First lesson of Marcus's 10-hour package".

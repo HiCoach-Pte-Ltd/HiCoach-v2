@@ -566,6 +566,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   for its first weeks. The form now names them first. The coach can still go ahead without a second question. The other
   choice is a question to confirm, as when accepting one of two students who asked for the same time.
   "Book as confirmed" declines other requests for its time too, and the question it already asks now names them.
+- **S28. What a weekly request says it earns.** A single request says "You earn S$76.12" and a weekly one said nothing.
+  It now says "You earn S$76.12 per lesson paid by card", since a package may pay for some of the weeks. The
+  student's page of a weekly request now has the distance charge on its own row, as a single lesson's page has.
 
 ## Design findings waiting for your pick
 
