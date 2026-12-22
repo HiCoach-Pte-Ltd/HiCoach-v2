@@ -53,7 +53,8 @@ module Student
             { id: offer.id, title: offer.title, rows: offer.rows.map { |label, value| { label: label, value: value } }, deal: offer.deal,
               button: offer.button, api_path: "/api/v1/student/coaches/#{offered.coach.slug}/packages/#{offer.id}/pick" }
           end,
-          book_button: (offered.book_button if offered.state == :none) }
+          book_button: (offered.book_button if offered.state == :none),
+          help: ({ label: WhatsappNumber::MESSAGE_HICOACH, url: WhatsappNumber.hicoach_url } if offered.state == :stopped) }
       end
 
       # The custom time: the three lists and what the time picked is.
@@ -142,13 +143,16 @@ module Student
       end
 
       # state: open, closed, stopped or owes (a lesson unpaid). state_line says why the times can't be asked for;
-      # for owes, web_label and web_url open hicoach.app's card page. With no card yet the times are asked for
-      # as usual, and sending is refused with card_needed.
+      # for owes, web_label and web_url open hicoach.app's card page, and for stopped, HiCoach's WhatsApp chat.
+      # With no card yet the times are asked for as usual, and sending is refused with card_needed.
       def self.state(page)
         state = page.state
         line = { closed: page.closed_line, stopped: page.stopped_line, owes: page.owes_line }[state]
-        { state: state.to_s, state_line: line, web_label: CARD_BUTTONS[state],
-          web_url: (card_url(page.coach) if CARD_BUTTONS.key?(state)) }
+        label, url =
+          if state == :stopped then [ WhatsappNumber::MESSAGE_HICOACH, WhatsappNumber.hicoach_url ]
+          elsif CARD_BUTTONS.key?(state) then [ CARD_BUTTONS[state], card_url(page.coach) ]
+          end
+        { state: state.to_s, state_line: line, web_label: label, web_url: url }
       end
 
       # The "Promo code" row of the details step, in the booking page's words; nil unless a code can be used

@@ -50,6 +50,7 @@
     <div class="web-box"><p><%= @page.closed_line %></p></div>
   <% elsif state == :stopped %>
     <p class="web-error" role="alert"><%= @page.stopped_line %></p>
+    <%= render "web/shared/message_hicoach" %>
   <% elsif state == :owes %>
     <p class="web-error" role="alert"><%= @page.owes_line %></p>
     <a class="web-button" href="<%= @page.card_page %>">Your card</a>

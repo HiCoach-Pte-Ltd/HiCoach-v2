@@ -67,9 +67,11 @@ module Student
           hint: @page.promo_hint, max: @page.promo_max, code: @page.promo_code, line: @page.promo_line, refusal: @page.promo_refusal }
       end
 
-      # What stops this login buying for now, with the hicoach.app page that fixes it; nil when nothing does.
+      # What stops this login buying for now, with the page that fixes it (hicoach.app's, or HiCoach's
+      # WhatsApp chat); nil when nothing does.
       def blocked
-        if @page.stopped? then { line: Copy.refusal("account_stopped"), button: nil, web_url: nil }
+        if @page.stopped?
+          { line: Copy.refusal("account_stopped"), button: WhatsappNumber::MESSAGE_HICOACH, web_url: WhatsappNumber.hicoach_url }
         elsif @page.owes? then { line: PackageLinks::Page::OWES_LINE, button: PackageLinks::Page::PAY_OWED_BUTTON, web_url: card_url }
         elsif @page.card_missing? then { line: PackageLinks::Page::CARD_LINE, button: PackageLinks::Page::ADD_CARD_BUTTON, web_url: card_url }
         end

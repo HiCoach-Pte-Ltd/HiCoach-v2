@@ -358,6 +358,30 @@ void main() {
       expect(find.text(_payNow), findsNothing);
     });
 
+    testPhone('owed to HiCoach: Message HiCoach opens its WhatsApp chat', (
+      t,
+    ) async {
+      const chat = 'https://wa.me/6597375966';
+      final sharing = _FakeSharing();
+      await _open(
+        t,
+        _app(
+          sharing: sharing,
+          card: {
+            ..._owed,
+            'owed': {
+              ...(_owed['owed'] as Map<String, dynamic>),
+              'pay_button': null,
+              'help': {'label': 'Message HiCoach', 'url': chat},
+            },
+          },
+        ),
+      );
+      await t.tap(_outlined('Message HiCoach'));
+      await t.pumpAndSettle();
+      expect(sharing.opened, [Uri.parse(chat)]);
+    });
+
     testPhone('while payments are off: the server says so, nothing else', (
       t,
     ) async {

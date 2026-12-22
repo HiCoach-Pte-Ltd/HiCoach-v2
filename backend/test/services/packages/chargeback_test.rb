@@ -97,7 +97,7 @@ module Packages
       assert_equal [ "Package payment taken back",
                      "Your bank took back the S$955 you paid for 10 hours of tennis with Daniel. Your 6 h of unused credit can't be " \
                      "booked. You owe S$366.04 for the credit you used, and can't book until it is paid. Message HiCoach on " \
-                     "WhatsApp to pay it.", "/my/packages" ],
+                     "WhatsApp at +65 9737 5966 to pay it.", "/my/packages" ],
                    said(told(sarah, "package_payment_taken_back").sole)
       assert_equal [ "Disputed package payment, Sarah Koh", -54_908, nil ],
                    Coach::Wallet.new(daniel, now: now).call[:earnings].first.values_at(:title, :amount_cents, :available_on)
@@ -163,7 +163,7 @@ module Packages
         assert_equal [ [], before, 91_512 ], [ off_wallet(purchase), wallet, owed(purchase) ]
         assert_empty told(daniel.user, "package_charge_disputed"), "no money or credit of the coach's moved"
         assert_equal "Your bank took back the S$955 you paid for 10 hours of tennis with Daniel. You owe S$915.12 for the credit you " \
-                     "used, and can't book until it is paid. Message HiCoach on WhatsApp to pay it.",
+                     "used, and can't book until it is paid. Message HiCoach on WhatsApp at +65 9737 5966 to pay it.",
                      said(told(sarah, "package_payment_taken_back").sole).second
       end
     end
@@ -421,7 +421,7 @@ module Packages
       assert_equal [ [ 9_151, true ], [ 18_302, false ] ], all.call
       assert_equal [ [ 420, 9_151 ], [ 0, 9_151 ], [ 0, 18_302 ] ], owed_told.call
       assert_equal "Your bank took back the S$955 you paid for 10 hours of tennis with Daniel. You owe S$183.02 for the credit you " \
-                   "used, and can't book until it is paid. Message HiCoach on WhatsApp to pay it.",
+                   "used, and can't book until it is paid. Message HiCoach on WhatsApp at +65 9737 5966 to pay it.",
                    said(told(sarah, "package_payment_taken_back").order(:created_at).last).second
 
       # The bank's message again: nothing is owed twice, and she is told nothing more.
@@ -486,7 +486,7 @@ module Packages
       page = Student::CardPage.new(sarah, now: now)
       assert_equal [ "S$91.51 to pay", nil, "You can't book another lesson until this is paid." ], [ page.owed_title, page.pay_button, page.owed_hint ]
       assert_equal "S$91.51 for the credit you used with Daniel isn't paid: your bank took back the payment for the package. " \
-                   "Message HiCoach on WhatsApp to pay it.", page.line(charge)
+                   "Message HiCoach on WhatsApp at +65 9737 5966 to pay it.", page.line(charge)
       held_before = @fake.held.size
       assert_empty Payments::Unpaid.pay(sarah, now: now)
       assert_equal held_before, @fake.held.size

@@ -157,7 +157,8 @@ module Push
         [ "Package payment taken back",
           [ "Your bank took back the #{Copy.money(@data.fetch('price_cents'))} you paid for #{package_title} with #{package_coach}.",
             ("Your #{Copy.duration(minutes)} of unused credit can't be booked." if minutes.positive?),
-            ("You owe #{Copy.money(owed)} for the credit you used, and can't book until it is paid. Message HiCoach on WhatsApp to pay it." if owed.positive?) ]
+            ("You owe #{Copy.money(owed)} for the credit you used, and can't book until it is paid. " \
+             "Message HiCoach on WhatsApp at #{WhatsappNumber.hicoach} to pay it." if owed.positive?) ]
             .compact.join(" "),
           "/my/packages" ]
       end

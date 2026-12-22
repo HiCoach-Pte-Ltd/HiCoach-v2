@@ -32,6 +32,7 @@
       </div>
     <% elsif @page.stopped? %>
       <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
+      <%= render "web/shared/message_hicoach" %>
     <% elsif @page.owes? %>
       <div class="web-box">
         <p class="web-error" role="alert"><%= PackageLinks::Page::OWES_LINE %></p>

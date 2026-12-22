@@ -277,6 +277,13 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     with_google_calendar { assert_nil send_it({ times: [ SUNDAY ] }, headers: headers)["calendar_offer"] }
   end
 
+  test "a login HiCoach stopped from booking gets HiCoach's WhatsApp chat" do
+    BookingStop.stub(:stopped?, true) do
+      assert_equal [ "stopped", Copy.refusal("account_stopped"), "Message HiCoach", "https://wa.me/6597375966" ],
+                   ask.values_at("state", "state_line", "web_label", "web_url")
+    end
+  end
+
   test "with no card, Lisa sees the times and the details; sending the request leads to hicoach.app's card page" do
     with_payments do
       screen = ask

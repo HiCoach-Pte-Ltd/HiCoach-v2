@@ -47,7 +47,7 @@
         </div>
       <% elsif @page.stopped? %>
         <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
-        <div class="web-box-buttons"><%= decline %></div>
+        <div class="web-box-buttons"><%= render "web/shared/message_hicoach" %><%= decline %></div>
       <% elsif @page.owes? %>
         <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you book another.</p>
         <div class="web-box-buttons">

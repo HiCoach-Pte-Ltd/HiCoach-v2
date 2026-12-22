@@ -35,6 +35,9 @@
             <button type="submit" class="web-button"><%= @page.pay_button %></button>
           <% end %>
         <% end %>
+        <% if @page.message_hicoach? %>
+          <%= render "web/shared/message_hicoach" %>
+        <% end %>
       </section>
     <% end %>
 
