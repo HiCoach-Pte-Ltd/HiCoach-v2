@@ -451,6 +451,8 @@ Nothing is waiting here now.
 
 Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 
+- **A1. How a card saved with Apple Pay reads.** "Apple Pay (Visa ending 4242)", since the digits Apple gives the
+  phone can differ from the ones printed on the card. Apple Pay shows above the card boxes in the form.
 - **S1. The promo code field in the student app's booking screen** (8 choices; "The code field in the student
   app's booking screen").
 - **S2. The admin panel's "App versions" page** (6 choices; "Update required"). Any staff member sets the

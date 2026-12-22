@@ -28,7 +28,7 @@ module Payments
         old.each { _1.update!(status: "replaced", replaced_at: @now) }
         @user.payment_cards.create!(consent_id: consent.id, payment_method_id: consent.payment_method_id, brand: consent.brand,
                                     last4: consent.last4, expiry_month: consent.expiry_month, expiry_year: consent.expiry_year,
-                                    issuer_country: country)
+                                    issuer_country: country, wallet: consent.wallet)
       end
       old.each { end_permission(_1) }
       card

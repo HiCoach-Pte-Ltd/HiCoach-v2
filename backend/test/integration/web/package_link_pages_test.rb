@@ -214,6 +214,23 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with Apple Pay on, approving a package's payment offers it too, and still only holds the price" do
+    give_card(lisa)
+    ENV["AIRWALLEX_APPLE_PAY"] = "1"
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in
+        post "#{path}/buy"
+        get path
+      end
+    end
+    assert_includes response.body, 'methods: ["applepay", "card"]'
+    assert_includes response.body, '"totalPriceType":"final"}, autoCapture: false'
+  ensure
+    ENV.delete("AIRWALLEX_APPLE_PAY")
+  end
+
   test "a package bought before auto-renew existed starts off, and Lisa can turn it on from her home page" do
     with_payments do
       at_sample_time do

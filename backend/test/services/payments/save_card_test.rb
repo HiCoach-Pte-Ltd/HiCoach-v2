@@ -36,6 +36,18 @@ class PaymentsSaveCardTest < ActiveSupport::TestCase
     end
   end
 
+  test "a card added with Apple Pay is saved the same way and says so; one from abroad is refused the same way" do
+    with_payments do |fake|
+      card = save(lisa, start(fake, lisa, wallet: "apple_pay"))
+      assert_equal "Apple Pay (Visa ending 4242)", card.label
+      assert_equal card, lisa.usable_card(now.to_date)
+
+      abroad = start(fake, lisa, wallet: "apple_pay", issuer_country: "MY")
+      assert_equal "card_not_singapore", assert_raises(Requests::Refused) { save(lisa, abroad) }.code
+      assert_equal [ card ], lisa.payment_cards.active.to_a
+    end
+  end
+
   test "saving the same card twice keeps one" do
     with_payments do |fake|
       intent = start(fake, lisa)

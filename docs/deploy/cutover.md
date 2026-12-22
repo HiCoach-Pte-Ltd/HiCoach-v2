@@ -33,6 +33,9 @@ and `v1:check` fails while v1 still owes a refund.
 
 A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all of these counts.
 
+Apple Pay on hicoach.app needs `docs/deploy/staging.md`, step 13, done again in the real Airwallex account once
+v2 answers on that address. Leave `AIRWALLEX_APPLE_PAY` off until then: cards work without it.
+
 ## The night, in order
 
 1. **v1: stop new work, stop its timed jobs, clear the timed jobs and Stripe holds for lessons after
