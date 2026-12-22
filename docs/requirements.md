@@ -963,7 +963,7 @@ Small choices Joshua left to Claude on the same day ("I agree you decide whats b
 2. hicoach.app gets the student app's shorter words, as its own piece.
 3. A "Student didn't show up" button, for the coach only, once the lesson has started.
 4. A holiday's last day is no more than 1 year after its first. Built 22 Dec 2026, for a coach's and a student's holiday. A longer one is refused: "A holiday can last up to 1 year. Pick an earlier last day."
-5. On a computer, no tab is lit in the menu while New lesson or Invite is open.
+5. On a computer, no tab is lit in the menu while New lesson or Invite is open. Built 22 Dec 2026.
 6. Password reset: the retention policy says how long a code for an unknown address is kept, and the sign-in log is built before launch.
 7. HiCoach's emails give hello@hicoach.app for help. Built 22 Dec 2026: every email ends "Need help? Write to hello@hicoach.app.", as plain words, because an email with a sign-in code has no link in it.
 8. A waiting request is reminded every 4 hours for 3 days, then once a day. Built 22 Dec 2026.
