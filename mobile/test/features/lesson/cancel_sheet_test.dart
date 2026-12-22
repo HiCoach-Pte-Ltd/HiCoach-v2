@@ -219,8 +219,12 @@ void main() {
     expect(find.text('Sick'), findsNothing);
     await t.tap(find.text('Feeling unwell'));
     await t.pump();
+    final requestsRead = await holdRequests(t, app);
+    final before = requestsRead();
     await t.tap(find.text('Cancel lesson'));
     await t.pumpAndSettle();
+    // A request to move this lesson is gone.
+    expect(requestsRead(), before + 1);
     expect(
       app
           .requestsTo('POST', '/api/v1/coach/lessons/$priyaId/cancellation')

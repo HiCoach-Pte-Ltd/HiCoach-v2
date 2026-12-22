@@ -39,7 +39,7 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     rows = css_select("details.web-pick summary").map { |summary| summary.css("span").map(&:text) }
-    assert_equal [ [ "Place", "Agree with Daniel" ], [ "Court booking", "Not sure yet" ], [ "Note", "Add" ] ], rows
+    assert_equal [ [ "Place", "Agree with Daniel" ], [ "Court booking", "Not sure yet" ], [ "Title and note", "Add" ] ], rows
     assert_equal "Needed for a class", css_select('[data-book-row="place"]').sole["data-needed"]
     [ %(name="location_name"), %(name="location_detail"), %(name="court_booker" value="coach"), %(name="note" rows="3" maxlength="300") ]
       .each { assert_includes response.body, _1 }
@@ -74,6 +74,65 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       at_sample_time { post "#{PAGE}/book", params: { times: [ SUNDAY, WEDNESDAY, NEXT_WEDNESDAY ] } }
       assert_equal 16_000, CardPayment.where(payer: lisa).sum(:amount_cents)
     end
+  end
+
+  test "the promo code row shows for one of HiCoach's own codes too, and not while no code runs" do
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+    end
+    assert_select "input#book-promo", count: 0
+
+    PromoCode.create!(code: "MEIONLY", percent_off: 50, only_coach_ids: [ coach_profiles(:mei).id ])
+    at_sample_time { get PAGE }
+    assert_select "input#book-promo", count: 0, text: nil
+
+    PromoCode.create!(code: "HICOACH50", percent_off: 50)
+    at_sample_time { get PAGE }
+    assert_select "input#book-promo"
+  end
+
+  # Spec, "Promo codes" (slice 11, piece 13): the row shows only while the coach or HiCoach has a code running.
+  test "a promo code: its row, what it takes off above the button, and the lesson booked with it" do
+    code = PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50, weekly_weeks: 1)
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        get PAGE
+      end
+      assert_equal [ "Promo code", "Add" ], css_select("details.web-pick summary").last.css("span").map(&:text)
+      assert_select "label[for=book-promo]", "Promo code"
+      assert_select "input#book-promo[name=promo_code][aria-describedby=book-promo-hint]"
+
+      assert_equal "This lesson is S$40 (S$40 off with SUMMER10). #{held(4000)}", line(times: [ SUNDAY ], promo_code: "summer10")
+      assert_equal "Your first lesson is S$40 (S$40 off with SUMMER10). A code comes off one lesson. #{held(12_000)}",
+                   line(times: [ SUNDAY, WEDNESDAY ], promo_code: "SUMMER10")
+      assert_equal "NOPE isn't a code we know. Check the spelling. #{held(8000)}", line(times: [ SUNDAY ], promo_code: "nope")
+      assert_equal held(8000), line(times: [ SUNDAY ], promo_code: " "), "no code typed"
+      assert_equal 0, PromoCodeUse.count, "asking about the money counts nothing"
+
+      at_sample_time { post "#{PAGE}/book", params: { times: [ SUNDAY ], promo_code: "nope" } }
+      assert_redirected_to PAGE
+      assert_equal "NOPE isn't a code we know. Check the spelling.", flash[:book_error]
+      assert_equal "nope", flash[:book_kept]["promo_code"], "the page puts the code back to fix"
+      assert_equal 0, Lesson.where(payer: lisa, status: "waiting_for_coach").count
+
+      at_sample_time { post "#{PAGE}/book", params: { times: [ SUNDAY ], promo_code: "summer10" } }
+      lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+      assert_equal [ code, 4000 ], [ lesson.promo_code, CardPayment.find_by!(lesson: lesson).amount_cents ]
+      at_sample_time { get "/home/lessons/#{lesson.id}" }
+      assert_includes response.body, "S$40 (S$40 off with SUMMER10)"
+    end
+  end
+
+  test "with no code of the coach's running, the form has no promo code row" do
+    PromoCode.create!(code: "OLDCODE", coach_profile: coach, percent_off: 50, stopped_at: t("2026-12-01 10:00"))
+    at_sample_time do
+      sign_in_as_lisa
+      get PAGE
+    end
+    assert_select "#book-promo", count: 0
   end
 
   test "credit pays first, the earliest lesson first, as booking takes it" do
@@ -115,5 +174,27 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
   test "only someone who can book here now gets the line" do
     at_sample_time { get MONEY, params: { times: [ SUNDAY ] } }
     assert_response :not_found
+  end
+
+  # Spec, "Promo codes": a custom time is sent from the same details, so its code is typed in the same row.
+  test "a promo code with a custom time: the row is on the details, the line says what it takes off, and the lesson is booked with it" do
+    code = PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50, weekly_weeks: 1)
+    time = { day: "2026-12-18", starts: "06:00", minutes: "60" }
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        get PAGE, params: time
+      end
+      assert_response :ok
+      assert_select "input#book-promo[name=promo_code]"
+      assert_equal "This lesson is S$40 (S$40 off with SUMMER10). #{held(4000)}", line(time.merge(promo_code: "summer10"))
+
+      at_sample_time { post "#{PAGE}/book", params: time.merge(promo_code: "nope") }
+      assert_equal "NOPE isn't a code we know. Check the spelling.", flash[:book_error]
+      at_sample_time { post "#{PAGE}/book", params: time.merge(promo_code: "summer10") }
+      lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+      assert_equal [ code, t("2026-12-18 06:00"), 4000 ], [ lesson.promo_code, lesson.starts_at, CardPayment.find_by!(lesson: lesson).amount_cents ]
+    end
   end
 end

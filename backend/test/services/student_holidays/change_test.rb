@@ -169,6 +169,7 @@ module StudentHolidays
       holiday = set
       assert_equal "invalid_date", refusal(holiday, to: %w[2026-12-20 2026-12-19]).code
       assert_equal "invalid_date", refusal(holiday, to: %w[2026-12-12 2026-12-19]).code
+      assert_equal "A holiday can last up to 1 year. Pick an earlier last day.", refusal(holiday, to: %w[2026-12-19 9999-12-31]).message
       assert_equal "invalid_date", assert_raises(::Requests::Refused) { Change.new(holiday, by: lisa, now: now, dates: [ nil, day("2026-12-26") ]).call }.code
       set(from: "2027-01-20", to: "2027-01-25")
       error = refusal(holiday, to: %w[2026-12-19 2027-01-20])

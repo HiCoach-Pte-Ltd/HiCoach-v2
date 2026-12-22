@@ -14,9 +14,11 @@ module Student
       def self.screen(page)
         { coach: coach(page), **reviews(page), reviews_heading: BookingPage::REVIEWS_HEADING, all_reviews_label: BookingPage::ALL_REVIEWS_LABEL,
           price_lines: page.price_lines, **state(page),
+          packages: page.packages_label&.then { { label: _1, api_path: "/api/v1/student/coaches/#{page.coach.slug}/packages" } },
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
           length_price_lines: page.length_price_lines,
+          suggested: page.suggested.presence&.then { |starts| { label: BookingPage::SUGGESTED_LABEL, starts: starts.map { start(_1) } } },
           days: page.days.map { day(_1) }, none_line: (page.none_line unless page.any_free?),
           busy_label: BookingPage::BUSY_WORDS, busy_line: (page.busy_line if page.my_calendar?),
           custom_label: (page.custom_label if page.custom_times?), max_times: page.max_times,
@@ -35,8 +37,24 @@ module Student
                    detail_max: page.detail_max },
           court: { unset: page.court_unset, question: page.court_question,
                    choices: page.court_choices.map { |value, label| { value: value, label: label } } },
+          title: { label: page.title_label, hint: page.title_hint, max: page.title_max },
           note: { unset: page.note_unset, label: page.note_label, max: page.note_max },
-          money_line: page.money_line, button: page.button }
+          promo: promo(page), money_line: page.money_line, button: page.button }
+      end
+
+      # The coach's packages on offer (PackageLinks::Offered), which the screen's "Buy a package" opens, as
+      # hicoach.app/daniel-reyes/packages lists them. state: open, or stopped or none with line saying why there
+      # is nothing to pick. Each package's api_path is POSTed to pick it; the answer's code opens the app's
+      # package screen (PackageLinkScreen), where it is bought.
+      def self.packages(offered)
+        open = offered.state == :open
+        { state: offered.state.to_s, title: offered.heading, line: offered.line,
+          coach: { slug: offered.coach.slug, name: offered.coach_name, first_name: offered.coach_first_name, photo_url: offered.coach_photo_url },
+          packages: (open ? offered.offers : []).map do |offer|
+            { id: offer.id, title: offer.title, rows: offer.rows.map { |label, value| { label: label, value: value } }, deal: offer.deal,
+              button: offer.button, api_path: "/api/v1/student/coaches/#{offered.coach.slug}/packages/#{offer.id}/pick" }
+          end,
+          book_button: (offered.book_button if offered.state == :none) }
       end
 
       # The custom time: the three lists and what the time picked is.
@@ -50,17 +68,18 @@ module Student
 
       # The details step for the request as it stands: the money line, the heading, and the weekly
       # question asked before sending when "Repeat every week" is off (null with it on, for a custom
-      # time, or while the request would be refused).
+      # time, or while the request would be refused). promo_line is what a promo code typed would take off, or
+      # why it can't be used (null with no code, or no time picked).
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
-        return { money_line: page.money_line(book.held_cents), title: nil, line: nil, weekly: nil } unless asked
+        return { money_line: page.money_line(book.held_cents), promo_line: book.promo_line, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
         minutes = ((runs.first.last - runs.first.first) / 60).round
         size = Requests::Book.class_sizes(asked.coach_sport).find { _1.to_s == class_size.to_s }
         price = Copy.money(Requests::Book.price_cents(asked.coach_sport, minutes)) unless size
         what = "#{Copy.duration(minutes)} of #{asked.coach_sport.sport.name.downcase} with #{page.coach_first_name}"
-        { money_line: page.money_line(book.held_cents),
+        { money_line: page.money_line(book.held_cents), promo_line: book.promo_line,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
           weekly: (weekly(page, runs, price) unless repeat || custom) }
@@ -131,14 +150,24 @@ module Student
           web_url: (card_url(page.coach) if CARD_BUTTONS.key?(state)) }
       end
 
+      # The "Promo code" row of the details step, in the booking page's words; nil unless a code can be used
+      # with this coach, their own or HiCoach's, as on hicoach.app (slice 11, piece 14).
+      def self.promo(page)
+        return unless page.promo_row?
+
+        { row: page.promo_row, unset: page.promo_unset, label: page.promo_label, hint: page.promo_hint, max: page.promo_max }
+      end
+
       def self.day(day)
         { date: day.id.delete_prefix("day-"), name: day.name, number: day.number, label: day.label, free: day.free,
           parts: day.parts.map do |part|
-            { name: part.name, starts: part.starts.map do |start|
-              { label: start.label, starts_at: start.value, ends_at: Time.zone.at(start.to).iso8601, free: start.free,
-                span: start.span, taken_line: start.taken_line, busy: start.busy }
-            end }
+            { name: part.name, starts: part.starts.map { start(_1) } }
           end }
+      end
+
+      def self.start(start)
+        { label: start.label, starts_at: start.value, ends_at: Time.zone.at(start.to).iso8601, free: start.free,
+          span: start.span, taken_line: start.taken_line, busy: start.busy }
       end
 
       # "Make this a weekly lesson?", naming each time and how to cancel (spec, "Student screens in the
@@ -150,7 +179,7 @@ module Student
                    "Each lesson is free to cancel until #{page.window_line}." ],
           yes_label: REPEAT_LABEL, no_label: one ? "Just this lesson" : "Just these lessons" }
       end
-      private_class_method :coach, :state, :day, :weekly
+      private_class_method :coach, :state, :promo, :day, :start, :weekly
     end
   end
 end

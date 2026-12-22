@@ -2,6 +2,7 @@ class Lesson < ApplicationRecord
   include CancellationWindow
   include WritesToCalendar
   include AsksForClass
+  include HasFee
 
   # class_made: the booking asked for a group class, and the coach accepted it (AsksForClass).
   STATUSES = %w[waiting_for_coach waiting_for_student confirmed completed cancelled declined class_made].freeze
@@ -44,6 +45,9 @@ class Lesson < ApplicationRecord
   has_one :disagreement, dependent: :destroy
   has_many :disagreement_files, dependent: :destroy
   has_one :credit_refund, dependent: :destroy
+  # The promo code it was booked with, which stays on it (rule 15), and the payer's use of that code.
+  belongs_to :promo_code, optional: true
+  has_one :promo_code_use, dependent: :destroy
   # The credit the lesson takes, and the credit given back for it (Credits::Settle).
   has_many :credit_uses, dependent: :destroy
   has_many :credit_batches, dependent: :nullify
@@ -68,6 +72,9 @@ class Lesson < ApplicationRecord
   # A lesson that is booked, moved, finished, cancelled or declined takes, keeps or gives back its
   # credit (Credits::Settle).
   after_save :settle_credit, if: -> { saved_change_to_status? || saved_change_to_starts_at? || saved_change_to_ends_at? }
+  # Declined, or cancelled free: the use of its promo code is given back (PromoCodes::Uses).
+  after_save -> { PromoCodes::Uses.settle(self) }, if: :saved_change_to_status?
+  after_save -> { PromoCodes::HicoachPays.settle(self) }, if: :saved_change_to_status?
   # Its history, for the admin panel (LessonEvent). Cancellations record their own step.
   has_many :events, -> { in_order }, class_name: "LessonEvent", dependent: :delete_all
   after_create do
@@ -80,6 +87,13 @@ class Lesson < ApplicationRecord
   scope :completed, -> { where(status: "completed") }
   scope :cancelled_or_declined, -> { where(status: %w[cancelled declined]) }
   scope :waiting_for_coach, -> { where(status: "waiting_for_coach") }
+  # Requests the coach has left for as long as a chat may go unanswered: the admin panel's "not answering"
+  # list. A weekly lesson counts once, by its first week.
+  scope :request_not_answered, ->(now) do
+    asked = waiting_for_coach.where(created_at: ..(now - Conversation::NOT_ANSWERED_AFTER))
+    where(id: asked.select("DISTINCT ON (COALESCE(recurring_series_id::text, 'lesson ' || lessons.id::text)) lessons.id")
+                   .order(Arel.sql("COALESCE(recurring_series_id::text, 'lesson ' || lessons.id::text), starts_at")))
+  end
   # Lessons that start at or after `from` and before `to`.
   scope :between, ->(from, to) { where(starts_at: from...to) }
 

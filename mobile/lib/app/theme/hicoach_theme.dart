@@ -164,6 +164,9 @@ ThemeData buildHiCoachTheme() {
         foregroundColor: c.emerald700,
         minimumSize: const Size(48, HiCoachShape.tapTarget),
         textStyle: HiCoachText.bodyStrong,
+        // Seen under the pointer, while pressed and on focus: the other buttons'
+        // corners, not Flutter's pill.
+        shape: RoundedRectangleBorder(borderRadius: radiusMd),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -224,5 +227,29 @@ ThemeData buildHiCoachTheme() {
       ),
     ),
     dividerTheme: DividerThemeData(color: c.line, thickness: 1, space: 1),
+    // A question or a calendar over the screen is a card: Paper, with a card's
+    // title (docs/brand.md, "Cards and sheets" and title2).
+    dialogTheme: DialogThemeData(
+      backgroundColor: c.paper,
+      titleTextStyle: HiCoachText.title2.copyWith(color: c.ink),
+      contentTextStyle: HiCoachText.bodyText.copyWith(color: c.ink),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: c.paper,
+      headerHeadlineStyle: HiCoachText.title1,
+      headerForegroundColor: c.ink,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+      // Today when another day is picked: Emerald 500 on Paper is 2.3:1.
+      todayForegroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return c.grey;
+        return states.contains(WidgetState.selected) ? c.ink : c.emerald700;
+      }),
+      todayBorder: BorderSide(color: c.emerald700),
+    ),
   );
 }

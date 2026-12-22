@@ -57,7 +57,8 @@ module Push
     COACH_ONLY = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
                     rain_before_lesson link_confirmed link_taken link_declined class_joined class_taken class_left
                     class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned payout_paid
-                    payout_failed package_bought no_show_withdrawn review_left week_sent_as_link].freeze
+                    payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
+                    package_dispute_returned fee_change fee_change_cancelled].freeze
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
@@ -187,7 +188,10 @@ module Push
     # The lesson's screen, on the side the notice is for.
     def lesson_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}"
     def class_screen(id = group_class.id) = coach? ? "/classes/#{id}" : "/my/classes/#{id}"
-    def booking_page = "/my/coaches/#{coach_profile.slug}/book"
+    # wanted: the time the person couldn't have, which the page suggests others near.
+    def booking_page(wanted)
+      "/my/coaches/#{coach_profile.slug}/book?#{Student::BookingPage.wanted_query(wanted, (@lesson || series).duration_minutes)}"
+    end
 
     # "the lesson with Marcus Tan" for the coach, "your lesson" or "Chloe's lesson" for the family.
     def lesson_ref = coach? ? "the lesson with #{learner.name}" : "#{whose} lesson"

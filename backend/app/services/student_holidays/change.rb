@@ -43,7 +43,10 @@ module StudentHolidays
     # A week of a weekly class the learner is a member of. place: the place the holiday gave up, or
     # nil for a week made during the holiday, which gave the member none. why: nil when the place
     # comes back; soon or full when it stays given up.
-    ClassWeek = Struct.new(:group_class, :place, :member, :why, keyword_init: true)
+    ClassWeek = Struct.new(:group_class, :place, :member, :why, keyword_init: true) do
+      # Who pays for that week: the other parent, for one they added.
+      def payer = place&.payer || member.payer
+    end
 
     attr_reader :holiday, :back, :staying
 
@@ -146,6 +149,7 @@ module StudentHolidays
       dates_ok = [ first, last ].all?(Date) && last >= first && last >= today
       refuse("invalid_date", Copy.refusal("holiday_started")) if dates_ok && started? && first != was[0]
       refuse("invalid_date", Copy.refusal("holiday_date")) unless dates_ok && (started? || first >= today)
+      refuse("invalid_date", Copy.refusal("holiday_too_long")) if Holidays.too_long?(first, last)
       others = Plan.covering(StudentHoliday.where(learner_id: @learner.id), @coach).where.not(id: @holiday.id)
                    .where("starts_on <= ? AND ends_on >= ?", last, first)
       return unless others.exists?
@@ -272,12 +276,16 @@ module StudentHolidays
     end
 
     # The learner's places that were given up since the holiday was set, in open classes in the
-    # freed days that are still to start.
+    # freed days that are still to start. A class they are in again isn't one of them, and one that both
+    # parents gave up, one after the other, is there once: the place one of them pays for, else the first given up,
+    # which is the one the holiday took: the other parent gave theirs up themselves.
     def given_up_places
       @given_up_places ||= GroupClassPlace.where(learner_id: @learner.id, status: "cancelled", cancelled_reason: nil).joins(:group_class)
                                           .where(group_classes: { status: "open", **with_coach }).where("group_classes.starts_at > ?", @now)
                                           .where("group_class_places.cancelled_at >= ?", @holiday.created_at)
                                           .includes(group_class: [ :group_class_series, :places, { coach_profile: :user } ])
+                                          .where.not(group_class_id: GroupClassPlace.confirmed.where(learner_id: @learner.id).select(:group_class_id))
+                                          .order(Arel.sql("group_class_places.late_charge_cents IS NULL, group_class_places.cancelled_at")).to_a.uniq(&:group_class_id)
                                           .select { freed?(_1.group_class.starts_at, _1.group_class.ends_at) }
                                           .sort_by { _1.group_class.starts_at }
     end
@@ -295,13 +303,16 @@ module StudentHolidays
         given_up = given_up_places.select { member_of(_1.group_class) }
                                   .map { ClassWeek.new(group_class: _1.group_class, place: _1, member: member_of(_1.group_class)) }
         never = GroupClass.where(group_class_series_id: memberships.keys, status: "open", **with_coach).where("starts_at > ?", @now)
-                          .where.not(id: GroupClassPlace.where(learner_id: @learner.id).select(:group_class_id))
+                          .where.not(id: had_place.select(:group_class_id))
                           .includes(:group_class_series, :places, coach_profile: :user)
                           .select { freed?(_1.starts_at, _1.ends_at) }
                           .map { ClassWeek.new(group_class: _1, member: member_of(_1)) }
         (given_up + never).sort_by { _1.group_class.starts_at }.each { _1.why = _1.place&.late? ? "charged" : class_why_not(_1.group_class) }
       end
     end
+
+    # A place they have, or gave up. A parent's try that never went through (a declined card) isn't one.
+    def had_place = GroupClassPlace.where(learner_id: @learner.id).merge(GroupClassPlace.confirmed.or(GroupClassPlace.where.not(cancelled_at: nil)))
 
     def class_why_not(group_class)
       if soon?(group_class.starts_at) then "soon"
@@ -352,6 +363,7 @@ module StudentHolidays
       else
         item.group_class.places.create!(learner_id: @learner.id, payer_id: item.member.payer_id, status: "confirmed")
       end
+      GroupClasses::TakePlaces.end_tries(item.group_class, @learner)
     end
 
     # One notification for each coach something changes with, and for a parent who pays when
@@ -360,13 +372,13 @@ module StudentHolidays
       told.each { |coach| record(coach.user, coach: coach) }
       return tell_family if by_coach?
 
-      payers = @back.map { _1.series.payer } + class_back.map { _1.member.payer } + added_plans.flat_map { Set.other_payers(_1, @by) }
+      payers = @back.map { _1.series.payer } + class_back.map(&:payer) + added_plans.flat_map { Set.other_payers(_1, @by) }
       payers.compact.uniq.reject { _1.id == @by.id }.each { |payer| record(payer, payer: payer) }
     end
 
     # The coach changed a coach's holiday: everyone told when it was set hears all of it.
     def tell_family
-      people = StudentHolidays.told(@learner) + @back.map { _1.series.payer } + class_back.map { _1.member.payer } +
+      people = StudentHolidays.told(@learner) + @back.map { _1.series.payer } + class_back.map(&:payer) +
                added_plans.flat_map { Set.told_by_coach(_1) }
       people.compact.uniq.each { record(_1, coach: @coach) }
     end
@@ -374,7 +386,7 @@ module StudentHolidays
     # The coach's own notification says to_coach (the push's words, Push::Words).
     def record(user, coach: nil, payer: nil)
       back = @back.select { coach ? _1.series.coach_profile == coach : _1.series.payer == payer }
-      classes = class_back.select { coach ? _1.group_class.coach_profile == coach : _1.member.payer == payer }
+      classes = class_back.select { coach ? _1.group_class.coach_profile == coach : _1.payer == payer }
       added = added_plans.map { Set.changes(_1, coach: coach, payer: payer) }
       Notify.record(user: user, kind: removing? ? "student_holiday_removed" : "student_holiday_changed",
                     data: { was_starts_on: was[0].iso8601, was_ends_on: was[1].iso8601,

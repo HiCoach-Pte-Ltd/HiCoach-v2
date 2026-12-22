@@ -30,7 +30,7 @@
       <ul class="web-rows-list">
         <% @page.rows.each do |row| %>
           <% mine = flash[:holiday_error] && row.id.to_s == error_id %>
-          <li>
+          <li id="row-<%= row.id %>">
             <details class="web-pick web-kid" <%= "open" if mine %>>
               <summary>
                 <span class="web-kid-words">

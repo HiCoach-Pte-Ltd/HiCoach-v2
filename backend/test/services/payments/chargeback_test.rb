@@ -168,6 +168,31 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     end
   end
 
+  test "two messages at once: what is written is what Airwallex says under the coach's lock, not an older answer" do
+    with_payments do |fake|
+      payment = charged_payment
+      fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
+      # The dispute is won, and that message is dealt with, between this message's first question to Airwallex
+      # and its turn at the coach's lock.
+      asked = fake.method(:dispute)
+      won = lambda do
+        fake.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: now).call
+      end
+      fake.define_singleton_method(:dispute) do |id|
+        asked.call(id).tap do
+          other, won = won, nil
+          other&.call
+        end
+      end
+
+      recorded = Payments::Chargeback.new("dst_1", now: now).call
+      assert_equal [ "WON", false ], [ recorded.status, recorded.money_taken? ]
+      assert_equal 0, CardDispute.sole.coach_earnings.sum(:amount_cents)
+      assert_equal 147_568, available
+    end
+  end
+
   test "with nothing left to recover it from the wallet goes below zero and withdrawals stop" do
     with_payments do |fake|
       payment = charged_payment
@@ -193,5 +218,23 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
       assert_equal 4628, available
       assert_nil wallet[:owed_line]
     end
+  end
+
+  test "a dispute of a package payment that never became a purchase is written to the log for staff, and moves no money" do
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    failed = PackagePurchase.create!(package: package, coach_profile: daniel, sport: sports(:tennis), payer: sarah, hours: 10, price_cents: 95_500,
+                                     expiry_weeks: 52, payout: "per_lesson", status: "failed", failure_code: "abandoned", intent_id: "int_failed")
+    logged = []
+    with_payments do |fake|
+      Rails.logger.stub(:error, ->(line) { logged << line }) do
+        assert_nil dispute(fake, failed, "CHARGEBACK", "REQUIRES_RESPONSE")
+      end
+    end
+    # One still being settled is not a failed one: nothing has been sent back.
+    failed.update!(status: "starting")
+    with_payments { |fake| Rails.logger.stub(:error, ->(line) { logged << line }) { dispute(fake, failed, "CHARGEBACK", "REQUIRES_RESPONSE") } }
+    assert_match(/dst_1 is of package purchase #{failed.id}, which failed \(abandoned\).*Staff must answer it at Airwallex/, logged.sole)
+    assert_empty CardDispute.all
   end
 end

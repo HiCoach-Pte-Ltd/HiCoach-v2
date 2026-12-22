@@ -226,7 +226,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     join_chloe(group_class)
     send_join(group_class, {})
     assert_response :unprocessable_entity
-    assert_equal [ "class_who", "Tick yourself, or type a child's name." ], error.values_at("code", "message")
+    assert_equal [ "class_who", "Choose who is joining, or type a child's name." ], error.values_at("code", "message")
     send_join(group_class, { myself: true, child_names: [ "Mia" ], child_birth_years: [ "2018" ] })
     assert_response :conflict
     assert_equal [ "class_full", "There aren't enough places left for everyone you added." ], error.values_at("code", "message")
@@ -282,6 +282,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     join_chloe(group_class)
     GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
     get path(group_class), headers: auth(:lisa)
+    assert_matches_example "student_group_class_full.json", body
     step = body["wait"]
     assert_equal [ "#{path(group_class)}/wait", "Join the waiting list", nil ], step.values_at("api_path", "button", "blocked")
     assert_equal "Who is joining the waiting list?", step.dig("who", "label")
@@ -337,18 +338,21 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the waiting list with no card sends Lisa to hicoach.app's card page" do
+  test "joining automatically with no card sends Lisa to hicoach.app's card page; asking to be told needs none" do
     group_class = make_class(capacity: 2)
     join_chloe(group_class)
     GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
     with_payments do
-      %w[automatic tell].each do |way|
-        send_wait(group_class, way: way)
-        assert_response :conflict
-        assert_equal [ "card_needed", "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "web_url")
-      end
+      send_wait(group_class, way: "automatic")
+      assert_response :conflict
+      assert_equal [ "card_needed", "Add a card to join automatically, or pick \"Tell me when there's a place\".",
+                     "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "message", "web_url")
+      assert_empty GroupClassWait.all
+
+      send_wait(group_class, way: "tell")
+      assert_response :ok
     end
-    assert_empty GroupClassWait.all
+    assert_equal "tell", GroupClassWait.sole.way
   end
 
   test "tell me: sent twice Lisa is in line once; a place that opens is told with nothing held, and she joins like anyone else" do
@@ -393,12 +397,15 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       %i[marcus priya].each { GroupClasses::Join.new(group_class, users(_1), now: Time.current, myself: true).call }
       GroupClasses::JoinWaitingList.new(group_class, lisa, way: "automatic", now: Time.current, child_names: [ "Chloe" ]).call
       headers = tom_headers
+      get path(group_class), headers: headers
+      assert_equal [ "Chloe is in the class as soon as a place opens and it's their turn, and it's charged like any class." ], body["lines"]
 
       answers = Array.new(2) do
         send_way(group_class, chloe, "tell", headers: headers)
         assert_response :ok
         body
       end
+      assert_equal [ "You're told when a place opens." ], body.dig("group_class", "lines")
       assert_equal answers.first, answers.last
       assert_equal [ "We'll tell you when there's a place. You won't join automatically.", "We'll tell you when there's a place for Chloe." ],
                    [ body["notice"], body.dig("group_class", "waits").sole["line"] ]
@@ -464,11 +471,46 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       assert_equal "card_needed", error["code"]
 
       give_card(tom)
+      get path(group_class), headers: headers
+      assert_includes body.dig("join", "lines").first,
+                      "Adding Chloe back is for Wed 16 Dec only: you pay for that class, and Lisa still pays for the other weeks."
       send_join(group_class, { child_names: [ "Chloe" ] }, headers: headers)
       assert_response :ok
+      series = group_class.group_class_series
+      later = GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes.where.not(id: group_class.id))
+      assert_equal [ lisa.id, [ lisa.id ], 3 ], [ series.members.confirmed.sole.payer_id, later.pluck(:payer_id).uniq, later.count ]
+      ClassPaymentsJob.perform_now # lets Lisa's hold go
       place = group_class.places.confirmed.find_by!(learner: chloe)
       assert_equal [ tom.id, tom.id ], [ place.payer_id, place.card_payments.open.sole.payer_id ]
       assert_equal [ place.card_payments.open.sole.intent_id ], fake.held.map(&:first)
+    end
+  end
+
+  # The page said "for Wed 16 Dec only"; Lisa ends the weekly class before Tom sends the form. The class isn't in
+  # his schedule any more, so nothing happens; with Max, his other child, in it, he gets that one week.
+  test "Tom's join says it is for one week, and he never gets more when Lisa ends the weekly class first" do
+    group_class = make_class(repeats: true)
+    with_payments do |fake|
+      give_card(lisa)
+      join_chloe(group_class)
+      GroupClasses::Leave.new(group_class, lisa, learner_id: chloe.id, scope: "this_class", now: Time.current).call
+      headers = tom_headers
+      give_card(tom)
+      get path(group_class), headers: headers
+      assert_equal [ [ chloe.id ], group_class.id ], body["join"].values_at("one_week", "one_week_class")
+
+      week = group_class.group_class_series.group_classes.order(:starts_at).second
+      GroupClasses::Leave.new(week, lisa, learner_id: chloe.id, scope: "every_week", now: Time.current).call
+      send_join(group_class, { child_names: [ "Chloe" ], one_week: [ chloe.id ], one_week_class: group_class.id }, headers: headers)
+      assert_response :not_found
+      assert_equal "That class isn't in your schedule.", error["message"]
+      assert_equal [ 0, [] ], [ GroupClassPlace.confirmed.count, fake.held.reject { |id, _| CardPayment.find_by(intent_id: id).payer == lisa } ]
+
+      GroupClasses::Join.new(group_class, tom, now: Time.current, child_names: [ "Max" ], child_birth_years: [ 2018 ]).call
+      send_join(group_class, { child_names: [ "Chloe" ], one_week: [ chloe.id ], one_week_class: group_class.id }, headers: headers)
+      assert_response :ok
+      assert_equal [ [ group_class.id, tom.id ] ], GroupClassPlace.confirmed.where(learner: chloe).pluck(:group_class_id, :payer_id)
+      assert_equal %w[Max], group_class.group_class_series.members.confirmed.map { _1.learner.name }
     end
   end
 end

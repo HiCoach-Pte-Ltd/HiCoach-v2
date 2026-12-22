@@ -61,7 +61,8 @@
                  coach's booking page is a name of two to five words joined by
                  hyphens ("daniel-reyes"). Android 11 and older skip
                  pathAdvancedPattern: there a lesson, a request, a skipped
-                 week and a booking page open in the browser. -->
+                 week, a group class and a booking page open in the
+                 browser. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -86,6 +87,7 @@
                 <data android:pathAdvancedPattern="/home/lessons/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/disagree/files"/>
                 <data android:pathAdvancedPattern="/home/requests/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"/>
                 <data android:pathAdvancedPattern="/home/weeks/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"/>
+                <data android:pathAdvancedPattern="/g/[0-9A-Za-z]{5}-[0-9A-Za-z]{5}"/>
                 <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+"/>
                 <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+-[a-z0-9]+"/>
                 <data android:pathAdvancedPattern="/[a-z0-9]+-[a-z0-9]+-[a-z0-9]+-[a-z0-9]+"/>

@@ -25,6 +25,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     post "/auth/password", params: { email: user.email, password: "correct-horse", return_to: path }
   end
 
+  def chloes_lesson(starts_at) = create_confirmed(learner: :chloe, payer: lisa, starts_at: starts_at, ends_at: starts_at + 1.hour)
   def credit(user = lisa) = CreditBatch.where(payer: user, coach_profile: coach)
   def purchases = PackagePurchase.where(package_link: @link)
 
@@ -43,6 +44,33 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     assert_response :ok
     at_sample_time { get "/p/AAAAA-BBBBB" }
     assert_response :not_found
+  end
+
+  # The sample data already keeps 3 h of Lisa's credit for lessons to come; each test books 2 h more.
+  test "a package that pays for lessons already booked says how much of it went there" do
+    at_sample_time do
+      2.times { |week| chloes_lesson(t("2026-12-16 16:00") + week.weeks) }
+      sign_in
+      post "#{path}/buy"
+      get path
+      assert_includes response.body, "You now have 8 h of tennis credit, expires 11 Dec 2027. Another 5 h is kept for your coming lessons."
+    end
+  end
+
+  test "one the booked lessons take whole never reads as used up" do
+    @package.update!(hours: 2, price_cents: 15_000)
+    at_sample_time do
+      2.times { |week| chloes_lesson(t("2026-12-16 16:00") + week.weeks) }
+      sign_in
+      post "#{path}/buy"
+      get path
+      assert_includes response.body, "Daniel has been told. 5 h of tennis credit is kept for your coming lessons."
+      assert_not_includes response.body, "has been used"
+    end
+    travel_to(t("2027-02-01 08:00")) do
+      get path
+      assert_includes response.body, "All of its credit has been used."
+    end
   end
 
   # Joshua, 20 Dec 2026: "make them feel like they are getting a deal by doing strike offs".
@@ -186,6 +214,23 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with Apple Pay on, approving a package's payment offers it too, and still only holds the price" do
+    give_card(lisa)
+    ENV["AIRWALLEX_APPLE_PAY"] = "1"
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in
+        post "#{path}/buy"
+        get path
+      end
+    end
+    assert_includes response.body, 'methods: ["applepay", "card"]'
+    assert_includes response.body, '"totalPriceType":"final"}, autoCapture: false'
+  ensure
+    ENV.delete("AIRWALLEX_APPLE_PAY")
+  end
+
   test "a package bought before auto-renew existed starts off, and Lisa can turn it on from her home page" do
     with_payments do
       at_sample_time do
@@ -221,6 +266,35 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         @package.update!(status: "paused")
         get "/home"
         assert_not_includes response.body, "renew automatically"
+      end
+    end
+  end
+
+  test "turning on a used-up package says on the button what it takes now, and takes nothing the button didn't say" do
+    with_payments do
+      at_sample_time do
+        sign_in
+        give_card(lisa)
+        post "#{path}/buy", params: { auto_renew: "1" }
+        purchase = purchases.sole
+        purchase.update!(auto_renew: false)
+        turn_on = "/account/packages/#{purchase.id}/auto_renew_on"
+        get "/home"
+        assert_select "form[action='#{turn_on}'] button", text: "Turn on"
+
+        # The credit is used up after she opened the page: her tap buys nothing, and home says the price.
+        create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 18:00"))
+        assert_no_enqueued_jobs(only: RenewPackageJob) { post turn_on }
+        assert_not purchase.reload.auto_renew
+        follow_redirect!
+        assert_select ".web-notice", text: "Nothing is bought yet. Turning this on now buys the next package for S$955."
+        assert_select ".web-renewal", text: /Turning this on buys the next package now: S\$955 from your card\./
+        assert_select "form[action='#{turn_on}'] button", text: "Turn on and pay S$955"
+
+        shown = css_select("form[action='#{turn_on}'] input[name=shown_cents]").sole["value"]
+        assert_enqueued_with(job: RenewPackageJob, args: [ purchase.id ]) { post turn_on, params: { shown_cents: shown } }
+        assert purchase.reload.auto_renew
+        assert_no_enqueued_jobs(only: RenewPackageJob) { post turn_on, params: { shown_cents: shown } }
       end
     end
   end
@@ -302,7 +376,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         post "#{path}/setup", as: :json
         assert_response :ok
         setup = response.parsed_body
-        assert_equal %w[client_secret currency customer_id env intent_id], setup.keys.sort
+        assert_equal %w[amount_cents client_secret currency customer_id env intent_id], setup.keys.sort
         # The form finishing without the bank's approval gives nothing.
         post "#{path}/pay", params: { intent_id: setup["intent_id"] }, as: :json
         assert_response :unprocessable_entity

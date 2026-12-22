@@ -9,6 +9,7 @@ import '../../core/api/api_error.dart';
 import '../../core/media/bucket_upload.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
 import 'media_controller.dart';
 import 'photo_crop_screen.dart';
@@ -286,7 +287,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
       ],
       if (_error != null) ...[
         const SizedBox(height: HiCoachShape.space12),
-        Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+        HcRefusal(_error!),
       ],
     ];
   }

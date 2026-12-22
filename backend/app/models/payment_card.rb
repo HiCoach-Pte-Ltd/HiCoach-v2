@@ -17,9 +17,16 @@ class PaymentCard < ApplicationRecord
   validates :status, inclusion: { in: STATUSES }
 
   scope :active, -> { where(status: "active") }
+  # Those whose permission may still be open at Airwallex: ending a replaced card's can have failed
+  # (Payments::SaveCard). HiCoach never charges a replaced one.
+  scope :permitted, -> { where(status: %w[active replaced]) }
 
-  # "Visa ending 4242"; "Card ending 4242" for a brand HiCoach doesn't know.
-  def label = "#{BRANDS.fetch(brand.to_s.downcase, 'Card')} ending #{last4}"
+  # "Visa ending 4242"; "Card ending 4242" for a brand HiCoach doesn't know. Through Apple Pay, "Apple Pay (Visa
+  # ending 4242)": Apple gives the phone its own number for the card, so the digits can differ from the ones printed.
+  def label
+    card = "#{BRANDS.fetch(brand.to_s.downcase, 'Card')} ending #{last4}"
+    wallet == "apple_pay" ? "Apple Pay (#{card})" : card
+  end
 
   # "12/30"
   def expiry_label = format("%02d/%02d", expiry_month, expiry_year % 100)

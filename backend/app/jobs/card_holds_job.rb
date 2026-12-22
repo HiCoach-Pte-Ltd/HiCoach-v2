@@ -168,6 +168,9 @@ class CardHoldsJob < ApplicationJob
   # full has nothing to take, so its hold is let go.
   def left_over?(payment, now)
     lesson = payment.lesson
+    # Placed in the moment another one was charged: there is nothing left for it to pay.
+    return true if %w[cancelled completed].include?(lesson.status) && lesson.card_payments.exists?(status: "charged")
+
     case lesson.status
     # Booked, and credit the payer got since pays for all of it: nothing is left for the card.
     when *Credits::Settle::BOOKED then Lessons::Payment.new(lesson, now: now).card_cents.zero?

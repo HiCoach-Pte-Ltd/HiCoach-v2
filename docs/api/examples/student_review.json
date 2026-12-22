@@ -20,6 +20,8 @@
   "words_label": "A few words, if you like",
   "words_hint": "Up to 600 characters.",
   "words_max": 600,
+  "anonymous_label": "Post anonymously",
+  "anonymous_hint": "Daniel and everyone else see \"A student\" in place of your name. HiCoach staff can still see who wrote it.",
   "save_label": "Save review",
   "delete_label": "Delete review"
 }

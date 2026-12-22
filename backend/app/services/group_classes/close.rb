@@ -5,7 +5,8 @@ module GroupClasses
   # answers of 8 Dec 2026): ClassPaymentsJob lets the cards' holds go. A cancelled class holds
   # no time: for a week of a weekly class the time is free that week. The students keep their rows,
   # so a cancelled class still says who was in it. Someone who pays monthly gets the class's share back,
-  # unless it was for the weather (Subscriptions.give_back). Its waiting list ends (WaitingList.close).
+  # unless it was for the weather (Subscriptions.give_back), and is told even when they have no place in it: they
+  # gave that week up, and the other parent may have taken it. Its waiting list ends (WaitingList.close).
   # Run it inside the coach's lock.
   module Close
     # every_week: the classes are every class still to come of a weekly class the coach cancelled.
@@ -24,10 +25,25 @@ module GroupClasses
         group_class.update!(status: "cancelled", cancelled_reason: reason, cancelled_detail: detail, cancelled_note: note, cancelled_at: now)
       end
       back = Subscriptions.give_back(classes, reason: reason, now: now)
-      places.group_by(&:payer).map do |payer, mine|
+      (seats(places) | paid_for_seats(classes, back, except)).group_by(&:payer).map do |payer, mine|
         tell(payer, mine, classes, reason: reason, every_week: every_week, note: note, detail: detail, back_cents: back[payer.id])
         payer.name
       end
+    end
+
+    # What someone is told about: whose class, and who pays.
+    Seat = Data.define(:payer, :group_class_id, :learner)
+
+    def self.seats(places) = places.map { Seat.new(payer: _1.payer, group_class_id: _1.group_class_id, learner: _1.learner) }
+
+    # The classes a paid month covered, whose share goes back. Not those of the one who cancelled.
+    def self.paid_for_seats(classes, back, except)
+      return [] if back.empty?
+
+      own = except.map { [ _1.group_class_id, _1.learner_id ] }
+      shares = ClassMonthShare.of_paid_months.where(status: "back", group_class: classes).includes(class_month: %i[payer learner])
+      shares.reject { own.include?([ _1.group_class_id, _1.class_month.learner_id ]) }
+            .map { Seat.new(payer: _1.class_month.payer, group_class_id: _1.group_class_id, learner: _1.class_month.learner) }
     end
 
     def self.tell(payer, places, classes, reason:, every_week:, note:, detail:, back_cents:)
@@ -41,6 +57,6 @@ module GroupClasses
       Notify.record(user: payer, kind: "class_cancelled", data: data)
     end
 
-    private_class_method :tell
+    private_class_method :seats, :paid_for_seats, :tell
   end
 end

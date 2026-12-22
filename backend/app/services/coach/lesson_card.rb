@@ -24,6 +24,7 @@ module Coach
       rain = Rain::Cards.for(lessons, now: now)
       credit = LessonCredit.for(lessons, now: now)
       missing = Payments::CardGrace.missing_ids(lessons, now: now)
+      ActiveRecord::Associations::Preloader.new(records: lessons, associations: :unpaid_charge).call
       lessons.map do
         new(_1, previous_note: previous[_1.id], rain: rain[_1.id], money: true, credit: credit[_1.id],
                 card_missing: missing.include?(_1.id), now: now).call
@@ -38,7 +39,7 @@ module Coach
            learner: series.learner, payer: series.payer,
            location_name: series.location_name, private_note: nil, status: "waiting_for_coach",
            late_cancellation: false, weather_stopped: false, series: { weekday: series.weekday, starts_on: starts_at.to_date.iso8601 },
-           reschedule: nil, now: now)
+           reschedule: nil, money: LessonMoney.for_series(series), now: now)
     end
 
     # The one place the shape is written down, so a lesson and a series occurrence cannot drift apart.
@@ -67,8 +68,8 @@ module Coach
         # NEA's forecast and the rain check (Rain::Cards), or nil: no picked place, more than 24
         # hours ahead, or nothing known.
         rain: rain,
-        # What a card-paid lesson earns (LessonMoney), or nil: not on this screen, paid with credit,
-        # or over.
+        # What a card-paid lesson earns, or what the student still owes for one that is over (LessonMoney), or
+        # nil: not on this screen, paid with credit, or over and settled.
         money: money,
         # How far the lesson's package is, and what it puts in the wallet (LessonCredit), or nil: not
         # on this screen, no credit pays for it, or over.

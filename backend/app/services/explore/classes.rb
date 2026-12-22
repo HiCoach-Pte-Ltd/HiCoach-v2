@@ -29,6 +29,7 @@ module Explore
     end
 
     # The coaches with a class to come open to "Anyone", one query, so the coaches without one cost nothing.
+    # Search finds them by the "Group Lessons" tag too.
     def self.with_classes(now)
       to_come = GroupClass.where(status: "open").where("starts_at > ?", now)
       to_come.where(listed: true).or(to_come.where(group_class_series_id: GroupClassSeries.where(listed: true).select(:id)))
@@ -39,6 +40,6 @@ module Explore
       place = group_class.place
       Areas.km(area, place.latitude, place.longitude) if area && place&.position?(now)
     end
-    private_class_method :with_classes, :kilometres
+    private_class_method :kilometres
   end
 end

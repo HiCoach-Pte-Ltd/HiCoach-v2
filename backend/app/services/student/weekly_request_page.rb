@@ -28,7 +28,7 @@ module Student
 
     # The rows the top of the page already says, as on a lesson's page (LessonPage): the weekday and time
     # as the heading ("Wednesdays at 7:00 pm"), and whose it is with its length ("Chloe, 1 h").
-    BAND_ROWS = LessonPage::BAND_ROWS
+    BAND_ROWS = %w[When Length For].freeze
 
     def heading = rows.assoc("When").last
     def about = title
@@ -68,6 +68,11 @@ module Student
     # The class a request for a weekly group class became.
     def class_path = ("/g/#{@series.group_class_series.display_code}" if @series.status == "class_made")
 
+    # As LessonPage#other_times_query, for a weekly request the coach declined.
+    def other_times_query
+      BookingPage.other_times_query(coach, @series.first_starts_at, @series.duration_minutes) if @series.status == "declined"
+    end
+
     def take_back_path = ("#{path}/take_back" if waiting?)
 
     # Label and value pairs.
@@ -77,7 +82,7 @@ module Student
         [ "When", "#{Copy.weekday_plural(@series.weekday)} at #{Copy.time(first)}" ],
         [ @series.for_class? ? "First class" : "First lesson", Copy.day(first) ],
         [ "Length", Copy.duration(@series.duration_minutes) ],
-        [ "Place", @series.location_name || "To be agreed with #{coach_first_name}" ],
+        [ "Place", @series.location_name || "Agree with #{coach_first_name}" ],
         ([ "Court", court_line ] if court_line),
         ([ "For", @series.learner.name ] if @series.learner.user_id != @user.id),
         *price_rows
@@ -94,13 +99,16 @@ module Student
     def price_rows
       return GroupClasses::AskedFor.student_rows(@series, coach_first_name) if @series.for_class?
 
-      [ [ "Price", "#{Copy.money(Lesson.price_cents_for(@series.rate_cents, @series.duration_minutes))} a lesson" ] ]
+      price = Lesson.price_cents_for(@series.rate_cents, @series.duration_minutes)
+      [ ([ "Distance charge", "#{Copy.money(@series.surcharge_cents)} a lesson" ] if @series.surcharge_cents.positive?),
+        [ "Price", "#{Copy.money(price)} a lesson" ],
+        ([ "Promo code", Copy.promo_weekly(@series.promo_code, price) ] if @series.promo_code) ].compact
     end
 
     def court_line
       case @series.court_booker
-      when "student" then "You book the court"
-      when "coach" then "#{coach_first_name} books the court"
+      when "student" then "You book it"
+      when "coach" then "#{coach_first_name} books it"
       end
     end
   end

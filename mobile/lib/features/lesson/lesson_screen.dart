@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/lesson_card.dart' show LessonStatus;
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/section_label.dart';
@@ -23,8 +24,10 @@ import '../../core/widgets/status_chip.dart';
 import '../home/home_controller.dart';
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
+import '../schedule/requests_view.dart' show RequestCardList;
 import '../schedule/schedule_controller.dart';
-import '../schedule/schedule_models.dart' show RequestAnswer;
+import '../schedule/schedule_models.dart'
+    show CoachRequest, CoachRequestKind, RequestAnswer;
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
 import '../links/link_models.dart';
@@ -36,6 +39,7 @@ import 'reschedule_options.dart' show isoDate, sgWire;
 import '../student_holiday/student_holiday_controller.dart';
 import 'series_scope_sheet.dart';
 import 'skip_week_sheet.dart';
+import 'student_no_show.dart';
 import 'student_report.dart';
 import 'until_picker_sheet.dart';
 import 'weather_sheet.dart';
@@ -315,6 +319,8 @@ class _Body extends ConsumerWidget {
                 form: details.disagree,
               ),
             if (!waiting) actions,
+            if (card.status == LessonStatus.waitingForCoach)
+              _AnswerBooking(lessonId: card.id),
             if (waiting)
               _Proposal(
                 reschedule: reschedule!,
@@ -392,6 +398,14 @@ class _Body extends ConsumerWidget {
       LessonAction.cancel => (Symbols.cancel_rounded, 'Cancel'),
       LessonAction.waive => (Symbols.undo_rounded, 'Give credit back'),
       LessonAction.skipWeek => (Symbols.event_busy_rounded, 'Skip a week'),
+      LessonAction.studentNoShow => (
+        Symbols.person_off_rounded,
+        "Student didn't show up",
+      ),
+      LessonAction.undoStudentNoShow => (
+        Symbols.person_check_rounded,
+        'Undo no-show',
+      ),
       LessonAction.studentHoliday => (Symbols.beach_access_rounded, 'Holiday'),
     };
     return HcLessonAction(
@@ -411,6 +425,13 @@ class _Body extends ConsumerWidget {
           Routes.chatFromLesson(details.card.id),
         ),
         LessonAction.waive => () => _changeWaiver(context, student),
+        LessonAction.studentNoShow ||
+        LessonAction.undoStudentNoShow => () => changeStudentNoShow(
+          context,
+          lessonId: details.card.id,
+          student: student,
+          undo: a == LessonAction.undoStudentNoShow,
+        ),
         LessonAction.studentHoliday => () => _studentHoliday(context),
       },
     );
@@ -682,6 +703,44 @@ class _Proposal extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Accept or Decline for a booking still waiting, as on the Requests tab. A
+/// request that isn't on that list (a weekly one, or just answered) shows
+/// nothing.
+class _AnswerBooking extends ConsumerWidget {
+  const _AnswerBooking({required this.lessonId});
+
+  final String lessonId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final requests = ref.watch(requestsProvider);
+    final found = [
+      for (final r in requests.value ?? const <CoachRequest>[])
+        if (r.kind == CoachRequestKind.booking && r.lesson.id == lessonId) r,
+    ];
+    if (found.isNotEmpty) {
+      return RequestCardList(requests: found, onLesson: true);
+    }
+    if (!requests.hasError || _isSignOut(requests.error)) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space8,
+      children: [
+        Text(
+          "Couldn't load the buttons to answer this request.",
+          style: HiCoachText.label.copyWith(color: context.colors.ink),
+        ),
+        OutlinedButton(
+          onPressed: () => ref.invalidate(requestsProvider),
+          child: const Text('Try again'),
+        ),
+      ],
     );
   }
 }
@@ -985,6 +1044,14 @@ class _Facts extends StatelessWidget {
             icon: Symbols.cloud_rounded,
             caption: 'Weather',
             title: weather.line,
+          ),
+        if (details.studentNoShow case final noShow?)
+          HcListRow(
+            key: const ValueKey('student-no-show'),
+            icon: Symbols.person_off_rounded,
+            caption: 'No-show',
+            title: noShow.line,
+            sub: noShow.note,
           ),
         if (payment != null)
           HcListRow(

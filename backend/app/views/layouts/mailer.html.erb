@@ -9,5 +9,9 @@
 
   <body>
     <%= yield %>
+    <div style="max-width: 480px; margin: 0 auto; padding: 0 20px 24px; font-family: 'Plus Jakarta Sans', Arial, sans-serif; font-size: 13px; line-height: 20px; color: #5D6B65;">
+      <%# Not a link: an email with a sign-in code has none (moved_sign_ins_test.rb). %>
+      Need help? Write to <%= Emails::HELP %>.
+    </div>
   </body>
 </html>

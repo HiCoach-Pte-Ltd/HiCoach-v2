@@ -1,7 +1,10 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/schedule/schedule_controller.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
@@ -25,7 +28,10 @@ TestApp lessonApp(
   ResponseBody Function(RequestOptions)? weatherOptionsReply,
   ResponseBody Function(RequestOptions)? weatherReportReply,
   ResponseBody Function(RequestOptions)? answerReply,
+  ResponseBody Function(RequestOptions)? requestsReply,
+  ResponseBody Function(RequestOptions)? bookingReply,
   ResponseBody Function(RequestOptions)? noShowReply,
+  ResponseBody Function(RequestOptions)? studentNoShowReply,
   DateTime? now,
   List<Override> overrides = const [],
 }) => TestApp(
@@ -61,6 +67,9 @@ TestApp lessonApp(
     if (o.path.contains('/no_show_report/') && noShowReply != null) {
       return noShowReply(o);
     }
+    if (o.path.endsWith('/student_no_show') && studentNoShowReply != null) {
+      return studentNoShowReply(o);
+    }
     if (o.path.endsWith('/waiver') && o.method == 'POST') {
       return waiverReply != null
           ? waiverReply(o)
@@ -79,6 +88,14 @@ TestApp lessonApp(
       return answerReply != null
           ? answerReply(o)
           : errorReply(404, 'not_found');
+    }
+    if (o.path.startsWith('/api/v1/coach/bookings/') && o.method == 'POST') {
+      return bookingReply != null
+          ? bookingReply(o)
+          : errorReply(404, 'not_found');
+    }
+    if (o.path == '/api/v1/coach/requests' && requestsReply != null) {
+      return requestsReply(o);
     }
     if (o.path.endsWith('/reschedule_requests') && o.method == 'POST') {
       return proposeReply != null
@@ -114,6 +131,8 @@ Future<TestApp> pumpLesson(
   ResponseBody Function(RequestOptions)? weatherOptionsReply,
   ResponseBody Function(RequestOptions)? weatherReportReply,
   ResponseBody Function(RequestOptions)? answerReply,
+  ResponseBody Function(RequestOptions)? requestsReply,
+  ResponseBody Function(RequestOptions)? bookingReply,
   DateTime? now,
   List<Override> overrides = const [],
 }) async {
@@ -131,6 +150,8 @@ Future<TestApp> pumpLesson(
     waiverReply: waiverReply,
     weatherOptionsReply: weatherOptionsReply,
     weatherReportReply: weatherReportReply,
+    requestsReply: requestsReply,
+    bookingReply: bookingReply,
     answerReply: answerReply,
     now: now,
     overrides: overrides,
@@ -144,3 +165,12 @@ Future<TestApp> pumpLesson(
 
 Map<String, dynamic> _example(String name) =>
     deepCopy(readExample(name)) as Map<String, dynamic>;
+
+/// Keeps the coach's requests loaded, as the requests pop-up does all day, and
+/// answers how often they have been read so far.
+Future<int Function()> holdRequests(WidgetTester t, TestApp app) async {
+  ProviderScope.containerOf(t.element(find.byType(Scaffold).first))
+      .listen(requestsProvider, (_, _) {});
+  await t.pumpAndSettle();
+  return () => app.requestsTo('GET', '/api/v1/coach/requests').length;
+}

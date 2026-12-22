@@ -336,16 +336,13 @@ void main() {
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
 
-    testPhone('a rate outside S\$1.04 to S\$1,000 is not sent', (t) async {
+    testPhone('a rate over S\$1,000 is not sent', (t) async {
       final app = setupApp();
       await open(t, app, Routes.setupRate);
-      await t.enterText(find.byType(TextField), '1');
+      await t.enterText(find.byType(TextField), '1001');
       await t.tap(find.text('Save and continue'));
       await t.pumpAndSettle();
-      expect(
-        find.text('Type a rate from S\$1.04 to S\$1,000.'),
-        findsOneWidget,
-      );
+      expect(find.text('Type a rate up to S\$1,000.'), findsOneWidget);
       expect(app.adapter.requests.where((r) => r.method == 'PATCH'), isEmpty);
       // No rate, so nothing about what the coach receives.
       await t.pump(const Duration(milliseconds: 500));
@@ -392,7 +389,7 @@ void main() {
       expect(find.text('2 of 6 done'), findsOneWidget);
       expect(
         find.text(
-          'Students book 1-hour lessons inside these times. Tap a day to '
+          'Students book lessons inside these times. Tap a day to '
           'change it, or to use its hours on other days.',
         ),
         findsOneWidget,

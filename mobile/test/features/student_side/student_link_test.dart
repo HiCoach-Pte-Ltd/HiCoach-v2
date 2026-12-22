@@ -7,7 +7,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:hi_coach/features/student_side/student_page.dart'
-    show answerOnTheWebsite, openOnTheWebsite;
+    show openOnTheWebsite;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -223,7 +223,6 @@ void main() {
     expect(_decline, findsOneWidget);
     // Side by side, as drawn.
     expect(t.getRect(_decline).top, t.getRect(_accept).top);
-    expect(find.text(answerOnTheWebsite), findsNothing);
     expect(t.takeException(), isNull);
   });
 
@@ -276,7 +275,7 @@ void main() {
       await t.pumpAndSettle();
 
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
-      expect(_sent(app), isEmpty);
+      expect(_sent(app), {'shown_cents': 8000});
       expect(find.text(_accepted), findsWidgets);
       expect(find.text('Your lesson is booked'), findsOneWidget);
       expect(find.text('Accept this lesson?'), findsNothing);
@@ -323,6 +322,7 @@ void main() {
         'birth_year': 2016,
         'location_name': 'Condo court',
         'location_detail': 'Court 2',
+        'shown_cents': 8000,
       });
       expect(find.text('Your lesson is booked'), findsOneWidget);
     });
@@ -371,7 +371,11 @@ void main() {
       await t.tap(_accept);
       await t.pumpAndSettle();
       // The picked place is on the link already; nothing typed is sent.
-      expect(_sent(app), {'learner_name': 'Chloe', 'birth_year': 2016});
+      expect(_sent(app), {
+        'learner_name': 'Chloe',
+        'birth_year': 2016,
+        'shown_cents': 8000,
+      });
     });
 
     testPhone('blocked: the line, and its button opens "Your card"', (t) async {
@@ -521,6 +525,58 @@ void main() {
       expect(app.requestsTo('GET', _path), hasLength(2));
       expect(find.text('Daniel cancelled this lesson'), findsOneWidget);
       expect(_accept, findsNothing);
+    });
+
+    testPhone('when what the card pays has changed, it says so, shows it as '
+        'it is now, and Accept sends the new amount', (t) async {
+      Map<String, dynamic> page(int cents, String line) => _link({
+        'payment_line': line,
+        'accept': {
+          ..._example('lesson_link')['accept'] as Map<String, dynamic>,
+          'shown_cents': cents,
+        },
+      });
+      var refused = false;
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('POST', '$_path/accept') when !refused => () {
+              refused = true;
+              return errorReply(409, 'link_price_changed');
+            }(),
+            ('POST', '$_path/accept') => jsonReply(200, {
+              'notice': _accepted,
+              'lesson_link': _booked,
+            }),
+            ('GET', _path) => jsonReply(
+              200,
+              refused
+                  ? page(8000, r'S$80 is held on your card when you accept.')
+                  : page(0, 'Nothing is charged to your card.'),
+            ),
+            _ => null,
+          },
+        ),
+      );
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(find.text('test message for link_price_changed'), findsOneWidget);
+      expect(
+        find.text(r'S$80 is held on your card when you accept.'),
+        findsOneWidget,
+      );
+      await t.ensureVisible(_accept);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(
+        [
+          for (final sent in app.requestsTo('POST', '$_path/accept'))
+            (sent.data as Map)['shown_cents'],
+        ],
+        [0, 8000],
+      );
+      expect(find.text('Your lesson is booked'), findsOneWidget);
     });
 
     testPhone('a weekly lesson is accepted as a whole', (t) async {
@@ -823,8 +879,6 @@ void main() {
   testPhone('opens from its card on Home and on Lessons', (t) async {
     final app = _app();
     await app.pump(t);
-    // Every card here opens its page, so nothing points to hicoach.app.
-    expect(find.text(answerOnTheWebsite), findsNothing);
     await t.tap(_cardWith('Accept this lesson?'));
     await t.pumpAndSettle();
     expect(_at(app), Routes.studentLink(_code));

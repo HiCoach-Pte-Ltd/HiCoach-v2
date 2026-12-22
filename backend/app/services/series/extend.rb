@@ -12,6 +12,11 @@ module Series
   class Extend
     AHEAD_DAYS = 28
 
+    # HiCoach's fee on a week whose lesson isn't made yet, or never was: the one in force on the day its
+    # lesson is made, the first day the week starts before 00:00 on that day + AHEAD_DAYS. A lesson that
+    # exists has its own (HasFee).
+    def self.fee_for(starts_at) = Fees.at((starts_at.in_time_zone.to_date - (AHEAD_DAYS - 1)).in_time_zone)
+
     # links_take_time: false while the coach accepts the series: a lesson link waiting for the
     # student then closes instead of skipping the week (Requests::AcceptSeries). The daily job keeps
     # the default.
@@ -97,7 +102,8 @@ module Series
         free_cancel_until: @series.free_cancel_until&.then { _1 if _1 > @now },
         # Each week is its own trip, at the distance charge the series was booked with.
         surcharge_cents: @series.surcharge_cents, surcharge_km: @series.surcharge_km,
-        surcharge_tiers: @series.surcharge_tiers, surcharge_when_no_trip: @series.surcharge_when_no_trip
+        surcharge_tiers: @series.surcharge_tiers, surcharge_when_no_trip: @series.surcharge_when_no_trip,
+        promo_code: @series.promo_code_for(occurrence.usual_starts_at)
       )
       if occurrence.status == "moved"
         SeriesWeek.find_by!(recurring_series: @series, usual_starts_at: occurrence.usual_starts_at).update!(lesson: lesson)

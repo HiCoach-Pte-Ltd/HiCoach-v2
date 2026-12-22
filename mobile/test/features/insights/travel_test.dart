@@ -87,6 +87,34 @@ void main() {
     expect(app.requestsTo('POST', _path), hasLength(1));
   });
 
+  testPhone('with only group classes the totals show and no student does', (
+    t,
+  ) async {
+    final classes = _example();
+    final figures = classes['figures'] as Map<String, dynamic>;
+    (figures['hourly'] as Map<String, dynamic>)['students'] = <Object?>[];
+    (figures['distance'] as Map<String, dynamic>)
+      ..['line'] = '9 km'
+      ..['to'] = 'to 1 group class this month'
+      ..['rows'] = <Object?>[];
+    await open(
+      t,
+      earningsApp(
+        travel: (o) =>
+            jsonReply(200, o.method == 'POST' ? classes : travelReply(o)),
+      ),
+    );
+    await tap(t, find.text('Travel'));
+    await tap(t, find.text('Work out my travel').first);
+    expect(find.text('9 km to 1 group class this month'), findsOneWidget);
+    expect(
+      find.text('Only group classes in this time. See them by place.'),
+      findsOneWidget,
+    );
+    await tap(t, find.text('By place'));
+    expect(find.text('Kallang Tennis Centre'), findsOneWidget);
+  });
+
   testPhone("a look that was used has no button", (t) async {
     const used =
         'You worked out your travel on 11 Dec. You can do it again from 1 '

@@ -6,14 +6,9 @@
     <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you join.</p>
     <a class="web-button" href="<%= @page.card_page %>">Pay for it</a>
   </div>
-<% elsif @page.card_missing? %>
-  <div class="web-box">
-    <p class="web-money">Classes are paid by card. Nothing is taken when you add it.</p>
-    <a class="web-button" href="<%= @page.card_page %>">Add a card to join the waiting list</a>
-  </div>
 <% else %>
   <%= form_with url: "/g/#{@group_class.shared_code}/wait", method: :post, class: "web-box web-form" do %>
-    <%= render "who", label: "Who is joining the waiting list?", myself: @page.myself_waits? %>
+    <%= render "who", label: "Who is joining the waiting list?", myself: @page.myself_waits?, placed: @page.myself_in?(GroupClasses::JoinWaitingList) %>
     <%# The two ways to wait (spec, "The waiting list: two choices"): neither is picked for the person. %>
     <fieldset class="web-choices">
       <legend class="web-label"><%= GroupClasses::Page::WAY_QUESTION %></legend>
@@ -24,7 +19,10 @@
         </label>
       <% end %>
     </fieldset>
-    <% if @page.card && Payments.on? %>
+    <%# Only "Join automatically" needs a card (Joshua, 21 Dec 2026), so without one the form still shows. %>
+    <% if @page.card_missing? %>
+      <p class="web-hint web-pay-card">No card saved · <a href="<%= @page.card_page %>">Add a card</a></p>
+    <% elsif @page.card && Payments.on? %>
       <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
     <% end %>
     <button type="submit" class="web-button"><%= GroupClasses::Page::WAIT_BUTTON %></button>

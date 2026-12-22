@@ -5,6 +5,9 @@ Rails.application.routes.draw do
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
 
+  # What Apple reads to check that this address is HiCoach's, before Apple Pay works on it.
+  get ".well-known/apple-developer-merchantid-domain-association", to: "web/apple_pay#domain_file", format: false
+
   # Render dynamic PWA files from app/views/pwa/* (remember to link manifest in application.html.erb)
   # get "manifest" => "rails/pwa#manifest", as: :pwa_manifest
   # get "service-worker" => "rails/pwa#service_worker", as: :pwa_service_worker
@@ -14,6 +17,8 @@ Rails.application.routes.draw do
 
   namespace :api do
     namespace :v1, defaults: { format: :json } do
+      # The app's "Update required" check, asked before sign-in (AppVersion).
+      resource :app_version, only: :show, format: false
       resources :sessions, only: :create, format: false do
         collection do
           post :google
@@ -118,12 +123,19 @@ Rails.application.routes.draw do
             post :auto_renew_on, action: :on
           end
         end
-        # A package the coach sent, by its link's code, and buying it (Api::V1::Student::PackageLinksController).
+        # A package the coach sent, by its link's code, buying it, and the bank's approval when it wants one
+        # (Api::V1::Student::PackageLinksController).
         resources :package_links, only: :show, param: :code, format: false do
-          post :buy, on: :member
+          member do
+            post :buy
+            post :setup
+            post :pay
+          end
         end
         # The Account tab, and "Your children" as on hicoach.app/account/children (Api::V1::Student::ChildrenController).
         resource :account, only: :show, format: false
+        # A student or parent closes their own account (Identity::CloseAccount).
+        resource :account_closure, only: %i[show create], format: false
         # "Your card" as on hicoach.app/account/card (Api::V1::Student::CardsController): the screen, what
         # Airwallex's card screen needs to start, saving the card it checked, and paying what is owed.
         resource :card, only: %i[show create], format: false do
@@ -162,6 +174,11 @@ Rails.application.routes.draw do
             get :details
             post :place
           end
+          # The coach's packages on offer, and picking one to buy, as on hicoach.app/daniel-reyes/packages
+          # (Api::V1::Student::CoachPackagesController).
+          resources :packages, only: :index, controller: "coach_packages", format: false do
+            post :pick, on: :member
+          end
           # Rating the coach, and every review of them that shows, as on hicoach.app/home/reviews/daniel-reyes and
           # hicoach.app/daniel-reyes/reviews (Api::V1::Student::ReviewsController).
           resource :review, only: %i[show update destroy], format: false
@@ -190,6 +207,10 @@ Rails.application.routes.draw do
         resources :packages, only: %i[index create update destroy], format: false do
           get :preview, on: :collection
         end
+        # The coach's own promo codes (Api::V1::Coach::PromoCodesController); destroy stops one.
+        resources :promo_codes, only: %i[index create destroy], format: false do
+          get :preview, on: :collection
+        end
         resource :price_advice, only: :show, controller: "price_advice", format: false
         resource :home, only: :show, format: false
         resource :wallet, only: :show, format: false
@@ -206,6 +227,8 @@ Rails.application.routes.draw do
           post :report, on: :member
         end
         resources :withdrawals, only: :create, format: false
+        # The coach closes their own account (Identity::CloseAccount).
+        resource :account_closure, only: %i[show create], format: false
         resource :bank_account, only: %i[show update], format: false
         # The coach's Google Calendar: connecting, the calendars that block lesson times, disconnecting.
         resource :calendar, only: %i[show update destroy], format: false do
@@ -280,6 +303,8 @@ Rails.application.routes.draw do
             post :agree
             post :decline
           end
+          # The coach records that the student didn't show up, or takes it back (21 Dec 2026).
+          resource :student_no_show, only: %i[create destroy], format: false
           # Disagreeing about a lesson, or answering the student who did (spec, 11 Dec 2026).
           resource :disagreement, only: :create, format: false do
             # The photos and PDFs added to it: an upload link, adding them to words already sent, and opening one.
@@ -392,6 +417,12 @@ Rails.application.routes.draw do
       end
       # Find a coach's banners (Admin::BannersController).
       resources :banners, only: %i[index create destroy]
+      # HiCoach's own promo codes (Admin::PromoCodesController); destroy stops one.
+      resources :promo_codes, only: %i[index create destroy]
+      # HiCoach's fee (Admin::FeesController); new is the page that asks staff to confirm, destroy cancels a change.
+      resources :fees, only: %i[index new create destroy]
+      # The oldest app version allowed, for iPhone and Android (Admin::AppVersionsController); :id is the platform.
+      resources :app_versions, only: %i[index update]
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end
@@ -417,7 +448,7 @@ Rails.application.routes.draw do
         end
       end
       resources :disputes, only: :index do
-        # A disputed lesson's evidence in one page (Admin::DisputeEvidence).
+        # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member
       end
       # The dispute log: lessons a student or coach disagrees about.
@@ -454,6 +485,7 @@ Rails.application.routes.draw do
     post "account/places", to: "places#index"
     # A package the coach sent: the page, buying with the saved card, and the bank's approval form.
     get "p/:code", to: "package_links#show", as: :package_link_page
+    post "p/:code/promo", to: "package_links#promo"
     post "p/:code/buy", to: "package_links#buy"
     post "p/:code/setup", to: "package_links#setup"
     post "p/:code/pay", to: "package_links#pay"
@@ -551,6 +583,9 @@ Rails.application.routes.draw do
     # Turning a package's auto-renew off or on (Packages::Renew).
     post "account/packages/:id/auto_renew_off", to: "package_renewals#off"
     post "account/packages/:id/auto_renew_on", to: "package_renewals#on"
+    # A student or parent closes their own account (Identity::CloseAccount).
+    get "account/close", to: "account_closures#show"
+    post "account/close", to: "account_closures#create"
     # The card a student or parent pays with (only while payments are on).
     get "account/card", to: "cards#show", as: :card_page
     post "account/card/setup", to: "cards#setup"
@@ -590,6 +625,9 @@ Rails.application.routes.draw do
   get ":slug/money", to: "web/booking_pages#money", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   # Every review of the coach that shows (spec, "Find a coach, 14 Dec 2026").
   get ":slug/reviews", to: "web/booking_pages#reviews", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  # The coach's packages on offer, and picking one, which opens its package link page (PackageLinks::Offered).
+  get ":slug/packages", to: "web/booking_pages#packages", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  post ":slug/packages/:id", to: "web/booking_pages#package", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   # The heart: keeping the coach in "Your favourites", and the sign-in it opens signed out (Web::FavouritesController).
   get ":slug/favourite", to: "web/favourites#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   post ":slug/favourite", to: "web/favourites#create", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }

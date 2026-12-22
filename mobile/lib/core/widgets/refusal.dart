@@ -1,0 +1,62 @@
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+
+/// Why something the person asked for wasn't done: read out as it appears,
+/// and scrolled to when it is off the screen, since a page can say it far
+/// from the button pressed. It must be built to be found, so the page around
+/// it scrolls a Column, not a lazy list.
+class HcRefusal extends StatefulWidget {
+  const HcRefusal(this.message, {super.key});
+
+  final String message;
+
+  @override
+  State<HcRefusal> createState() => _HcRefusalState();
+}
+
+class _HcRefusalState extends State<HcRefusal> {
+  @override
+  void initState() {
+    super.initState();
+    _show();
+  }
+
+  @override
+  void didUpdateWidget(HcRefusal old) {
+    super.didUpdateWidget(old);
+    if (old.message != widget.message) _show();
+  }
+
+  /// At once with reduced motion.
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    final position = Scrollable.maybeOf(context)?.position;
+    final box = context.findRenderObject();
+    final view = RenderAbstractViewport.maybeOf(box);
+    if (position == null || box == null || view == null) return;
+    final at = position.pixels;
+    final inView =
+        view.getOffsetToReveal(box, 0).offset >= at &&
+        view.getOffsetToReveal(box, 1).offset <= at;
+    if (inView) return;
+    Scrollable.ensureVisible(
+      context,
+      alignment: 0.3,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 250),
+    );
+  });
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      widget.message,
+      style: HiCoachText.labelStrong.copyWith(color: context.colors.danger),
+    ),
+  );
+}

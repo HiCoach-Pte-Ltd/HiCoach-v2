@@ -33,7 +33,7 @@ module Coach
         happens = happens?(one, lesson, reasons[one.usual_starts_at], series)
         next if happens.nil?
 
-        [ happens, Week.new(learner: series.learner, starts_at: one.starts_at.in_time_zone, cents: cents_of(series, one),
+        [ happens, Week.new(learner: series.learner, starts_at: one.starts_at.in_time_zone, cents: cents_of(series, one, lesson),
                             recorded: lesson.present? || one.status == "skipped") ]
       end
     end
@@ -52,9 +52,10 @@ module Coach
 
     def covers?(holidays, date) = holidays.any? { (_1.starts_on.._1.ends_on).cover?(date) }
 
-    def cents_of(series, week)
+    def cents_of(series, week, lesson)
       minutes = ((week.ends_at - week.starts_at) / 60).round
-      Fees.coach_receives_cents(Lesson.price_cents_for(series.rate_for(week.starts_at), minutes) + series.surcharge_cents)
+      fee = lesson&.fee || Series::Extend.fee_for(week.usual_starts_at)
+      fee.coach_receives_cents(::PromoCodes::Price.week_cents(series, week.usual_starts_at, minutes, rate_at: week.starts_at, coach: true) + series.surcharge_cents)
     end
 
     def all_series

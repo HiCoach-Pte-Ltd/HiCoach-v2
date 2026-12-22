@@ -103,6 +103,12 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     if (!opened && failed != null) _say(failed);
   }
 
+  /// The number, asked for in the app, then the chat read again.
+  Future<void> _addNumber() async {
+    await context.push(Routes.studentNumber);
+    if (mounted) await _chat.reload();
+  }
+
   /// Runs something the API may refuse, showing its sentence above the box.
   Future<void> _try(Future<void> Function() action) async {
     setState(() => _error = null);
@@ -120,6 +126,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
       (_) => ChatMenuSheet(
         firstName: chat.coach.firstName,
         blockedByMe: chat.blocked == ChatBlock.byYou,
+        canBlock: chat.canBlock,
       ),
     );
     if (!mounted) return;
@@ -262,7 +269,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
   }
 
   /// In place of the box to write in: the blocked line, or why this login
-  /// can't write here with the way to fix it on hicoach.app.
+  /// can't write here with the way to fix it.
   Widget _bottom(StudentChat chat) {
     final c = context.colors;
     if (chat.blocked != null) {
@@ -279,7 +286,7 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
         final line => _CantWrite(
           line: line,
           error: _error,
-          onOpen: () => _open(chat.webUrl),
+          onAddNumber: _addNumber,
         ),
       };
     }
@@ -308,18 +315,18 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
 }
 
 /// The person can read the chat but not write in it here: the API's [line]
-/// ("Add your WhatsApp number on hicoach.app to send messages.") and a button
-/// to hicoach.app, which asks for the number and then opens the chat.
+/// ("Add your WhatsApp number to send messages.") and a button to the screen
+/// that asks for it.
 class _CantWrite extends StatelessWidget {
   const _CantWrite({
     required this.line,
     required this.error,
-    required this.onOpen,
+    required this.onAddNumber,
   });
 
   final String line;
   final String? error;
-  final VoidCallback onOpen;
+  final VoidCallback onAddNumber;
 
   @override
   Widget build(BuildContext context) {
@@ -349,9 +356,9 @@ class _CantWrite extends StatelessWidget {
             ),
           Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
           FilledButton(
-            key: const ValueKey('chat-open-web'),
-            onPressed: onOpen,
-            child: const Text('Add your number on hicoach.app'),
+            key: const ValueKey('chat-add-number'),
+            onPressed: onAddNumber,
+            child: const Text('Add your WhatsApp number'),
           ),
         ],
       ),

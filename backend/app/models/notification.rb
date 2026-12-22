@@ -7,7 +7,7 @@ class Notification < ApplicationRecord
     cancellation_waived reschedule_withdrawn weather_reported weather_waived reschedule_lapsed
     coach_holiday_removed coach_holiday_changed link_confirmed link_taken link_declined class_joined class_taken
     class_left class_cancelled class_too_few class_place_lost class_needs_approval class_unpaid
-    class_late_charge class_place_taken class_weather_stopped class_place_given class_place_missed class_place_open class_wait_ended class_month_unpaid class_month_lost
+    class_late_charge class_place_taken class_weather_stopped class_place_given class_place_missed class_place_open class_wait_ended class_month_unpaid class_month_lost class_month_ending
     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings price_rise_kept lesson_hold_failed lesson_unpaid lesson_needs_approval
     lesson_hold_lost lesson_card_missing
     lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
@@ -19,6 +19,8 @@ class Notification < ApplicationRecord
     no_show_reported no_show_withdrawn no_show_accepted no_show_declined rain_before_lesson
     lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added lesson_disagreement_decided
     lesson_cancelled_account_off review_left lesson_booked_by_coach week_sent_as_link
+    package_charge_disputed package_dispute_returned package_payment_taken_back package_payment_given_back
+    fee_change fee_change_cancelled
   ].freeze
   CHANNELS = %w[in_app push email].freeze
   # The side of the app it is for, set by Notify.record (Push::Words#side); empty on older rows.

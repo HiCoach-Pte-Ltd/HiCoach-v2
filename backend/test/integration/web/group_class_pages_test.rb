@@ -108,6 +108,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Lisa Moh and Chloe are in Beginners&#39; clinic on Wed 16 Dec, 8:00 am."
     assert_includes response.body, "2 of 4 taken"
     assert_includes response.body, "Add to the class"
+    # She has a place, so only someone else can be added.
+    assert_select "form.web-box .web-toggle", text: /Me, Lisa Moh\s+Has a place/
+    assert_select "input[name=myself]", false
 
     places = @class.places.confirmed.includes(:learner)
     assert_equal [ users(:lisa).id ], places.map(&:payer_id).uniq
@@ -201,6 +204,30 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Nobody is on the waiting list yet."
   end
 
+  test "the waiting list with no card saved: the form still shows, and only joining automatically asks for one" do
+    small = make_class(capacity: 2)
+    small_path = "/g/#{small.display_code}"
+    %i[marcus priya].each { |user| travel_to(now) { GroupClasses::Join.new(small, users(user), now: now, myself: true).call } }
+
+    travel_to(now + 5.minutes) do
+      with_payments do
+        sign_in_on_the_page(:lisa)
+        get small_path
+        assert_select "form[action='#{small_path}/wait']", 1
+        assert_select "form .web-pay-card a", text: "Add a card"
+        assert_includes CGI.unescapeHTML(response.body), "like any class. You need a saved card."
+
+        post "#{small_path}/wait", params: { myself: "1", way: "automatic" }
+        follow_redirect!
+        assert_includes CGI.unescapeHTML(response.body), %(Add a card to join automatically, or pick "Tell me when there's a place".)
+        assert_equal 0, GroupClassWait.count
+
+        post "#{small_path}/wait", params: { myself: "1", way: "tell" }
+        assert_equal [ "tell" ], GroupClassWait.where(payer: users(:lisa)).pluck(:way)
+      end
+    end
+  end
+
   test "a full class's waiting list: how it works, joining it, where you stand, and leaving it" do
     small = make_class(capacity: 2)
     small_path = "/g/#{small.display_code}"
@@ -282,7 +309,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
         follow_redirect! if response.redirect?
         assert_includes CGI.unescapeHTML(response.body), "We'll tell you when there's a place."
         get "/home"
-        assert_includes CGI.unescapeHTML(response.body), "Full. We'll tell you when there's a place."
+        assert_includes CGI.unescapeHTML(response.body), "Full. You're on the waiting list."
 
         perform_enqueued_jobs(only: GiveClassPlacesJob) do
           GroupClasses::Leave.new(small, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
@@ -369,7 +396,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/join", params: { child_names: [ " " ] }
       follow_redirect!
     end
-    assert_includes response.body, "Tick yourself, or type a child&#39;s name."
+    assert_includes response.body, "Choose who is joining, or type a child&#39;s name."
 
     travel_to(t("2026-12-16 08:00")) do
       post "#{path}/join", params: { myself: "1" }
@@ -525,8 +552,23 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/join", params: { child_names: [ " " ] }
       follow_redirect!
     end
-    assert_select ".web-detail > p.web-error[role=alert]:first-child", text: "Tick yourself, or type a child's name."
+    assert_select ".web-detail > p.web-error[role=alert]:first-child", text: "Choose who is joining, or type a child's name."
     assert_select "details.web-who-children[open]"
+  end
+
+  test "a refused join comes back as it was sent, so a parent who joins only for a child isn't ticked again" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { child_names: [ "Mira", "Noah", "" ], child_birth_years: [ "", "2017", "" ] }
+      follow_redirect!
+      assert_select "p.web-error", text: "Choose Mira's birth year."
+      assert_select "input[name=myself]:not([checked])"
+      assert_equal [ "Mira", "Noah", nil ], css_select("input[name='child_names[]']").map { _1["value"].presence }
+      assert_equal [ "2017" ], css_select("select[name='child_birth_years[]'] option[selected]").map { _1["value"] }
+
+      get path
+      assert_select "input[name=myself][checked]"
+    end
   end
 
   test "with a place, the band says Booked, and cancelling it is a Danger tile whose pop-up asks first" do

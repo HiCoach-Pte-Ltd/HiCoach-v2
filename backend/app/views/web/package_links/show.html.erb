@@ -15,18 +15,8 @@
   <% if flash[:buy_error] && !(current_user && state == :open && (@page.stopped? || @page.owes?)) %>
     <p class="web-error" role="alert"><%= flash[:buy_error] %></p>
   <% end %>
-  <%# A package priced as a discount off the coach's rate: the rate's price crossed out beside the price, and the
-      saving (Joshua, 20 Dec 2026). The "10% off" label is the discount itself, a real fact (R-09). %>
   <% if (deal = @page.deal) %>
-    <section class="web-deal" aria-label="Price">
-      <p class="web-deal-badge"><%= deal[:badge] %></p>
-      <p class="web-deal-price">
-        <s class="web-deal-was"><span class="web-sr">Usually </span><%= deal[:was] %></s>
-        <span class="web-deal-now"><span class="web-sr">now </span><%= deal[:now] %></span>
-        <span class="web-deal-hour"><%= deal[:an_hour] %></span>
-      </p>
-      <p class="web-deal-line"><%= deal[:line] %></p>
-    </section>
+    <%= render "deal", deal: deal %>
   <% end %>
   <% if @page.rows? %>
     <%= render "web/home/facts", rows: @page.rows, notes: [], maps_url: nil %>
@@ -50,14 +40,17 @@
     <% elsif @approve %>
       <%# The bank's approval step: Airwallex's own form draws here and runs it (the script below is unchanged). %>
       <section class="web-box" aria-label="Approve with your bank">
+        <%# The code the student pressed Pay with is kept for this step. One that can't be used all the same (the
+            page was opened with it some other way, or two days went by) is never dropped without a word. %>
+        <% if @page.promo_refusal %>
+          <p class="web-error" role="alert"><%= @page.promo_refusal %></p>
+        <% end %>
         <p class="web-box-lead"><%= @page.approve_line %></p>
         <p class="web-error" id="pay-error" role="alert" hidden></p>
         <div id="pay-form" class="web-card-form" hidden></div>
-        <button type="button" class="web-button" id="pay-start" data-busy="Opening the payment form" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>">Approve with your bank</button>
-        <p class="web-hint">Your card details go straight to Airwallex, the payment company HiCoach uses.
-          HiCoach never sees your card number. Only cards issued in Singapore are taken.<% if Payments.gateway.env == "sandbox" %> This test site only takes test
-          cards.<% end %></p>
-        <a class="web-keep" href="<%= @page.path %>">Not now</a>
+        <button type="button" class="web-button" id="pay-start" data-busy="<%= Payments::PageBand::OPENING %>" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>" data-promo-code="<%= @page.promo_code %>" data-shown-cents="<%= @page.shown_cents %>"><%= PackageLinks::Page::APPROVE_BUTTON %></button>
+        <p class="web-hint"><%= Payments::PageBand.safe_line %></p>
+        <a class="web-keep" href="<%= @page.path %>"><%= Payments::PageBand::NOT_NOW %></a>
       </section>
 
       <script>
@@ -87,8 +80,12 @@
                                           "Content-Type": "application/json" },
                                body: JSON.stringify(body || {}) })
               .then(function (r) {
-                return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || sorry); return j; },
-                                     function () { throw new Error(sorry); });
+                return r.json().then(function (j) {
+                  // The price changed since this step was drawn: the page opens again with the new one and says why.
+                  if (!r.ok && j.reload) { window.location.assign(path); return new Promise(function () {}); }
+                  if (!r.ok) throw new Error(j.error || sorry);
+                  return j;
+                }, function () { throw new Error(sorry); });
               });
           }
 
@@ -121,14 +118,21 @@
           button.addEventListener("click", function () {
             busy(true);
             say("");
-            send(path + "/setup", { auto_renew: button.getAttribute("data-auto-renew") })
-              .then(function (j) { setup = j; return loadForm(); })
+            send(path + "/setup", { auto_renew: button.getAttribute("data-auto-renew"), promo_code: button.getAttribute("data-promo-code"),
+                                    shown_cents: button.getAttribute("data-shown-cents") })
+              .then(function (j) {
+                // Nothing for the bank to approve (a promo code took the whole price, or the package is bought
+                // already): the page opens again as bought.
+                if (j.done) { window.location.assign(path); return new Promise(function () {}); }
+                setup = j;
+                return loadForm();
+              })
               .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
               .then(function () {
                 // autoCapture false: the price is held, and HiCoach takes it once it has checked the card.
                 return window.AirwallexComponentsSDK.createElement("dropIn", {
                   intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
-                  customer_id: setup.customer_id, methods: ["card"], autoCapture: false, autoSaveCardForFuturePayments: false
+                  customer_id: setup.customer_id, <%= pay_form_methods %>, autoCapture: false, autoSaveCardForFuturePayments: false
                 });
               })
               .then(function (form) {
@@ -149,15 +153,47 @@
       </div>
     <% else %>
       <%# "Renew automatically" as the app's switch, a tick box underneath, so it works without JavaScript. %>
-      <%= form_with url: "#{@page.path}/buy", method: :post, class: "web-box" do %>
+      <%# The form goes to two addresses, /buy and the "Apply" button's /promo, so it carries the page's token
+          (the one in the head, which the bank's form above sends too), not one that only /buy takes. %>
+      <%= form_with url: "#{@page.path}/buy", method: :post, class: "web-box", id: "buy", authenticity_token: form_authenticity_token do %>
+        <%# The button pays for the code that was applied, the one its price was worked out with. What sits in
+            the code's box below is only read by "Apply". %>
+        <%= hidden_field_tag :promo_code, @page.promo_code, id: nil %>
+        <%# The price this page was drawn with: a press after it changed is refused, and the page opens again. %>
+        <%= hidden_field_tag :shown_cents, @page.shown_cents, id: nil %>
         <label class="web-toggle">
           <span><%= PackageLinks::Page::AUTO_RENEW_LABEL %></span>
           <%= hidden_field_tag :auto_renew, "0", id: nil %>
-          <input type="checkbox" name="auto_renew" value="1" checked aria-describedby="auto-renew-hint">
+          <input type="checkbox" name="auto_renew" value="1"<%= " checked" if @auto_renew %> aria-describedby="auto-renew-hint">
         </label>
         <p class="web-money" id="auto-renew-hint"><%= @page.auto_renew_hint %></p>
-        <p class="web-money"><%= @page.payment_line %></p>
-        <% if @page.pays? %>
+        <% if @page.promo_row? %>
+          <%# The booking page's "Promo code" row. "Apply" sends the form to /promo, which opens this page again with
+              what the code takes off, or why it can't be used, so it is read before paying and without JavaScript.
+              It is the form's first button, so Enter in the field applies the code and never pays. %>
+          <% refusal = @page.promo_refusal %>
+          <details class="web-pick"<%= " open" if @page.promo_code || refusal %>>
+            <summary>
+              <span class="web-pick-name"><%= PackageLinks::Page::PROMO_ROW %></span>
+              <span class="web-pick-value<%= " web-pick-set" if @page.promo_code %>"><%= @page.promo_code || PackageLinks::Page::PROMO_UNSET %></span>
+              <%= render "web/booking_pages/pick_chevron" %>
+            </summary>
+            <div class="web-field web-pick-body">
+              <label class="web-label" for="package-promo"><%= PackageLinks::Page::PROMO_ROW %></label>
+              <div class="web-promo">
+                <input type="text" id="package-promo" name="promo_typed" maxlength="<%= @page.promo_max %>" autocomplete="off" autocapitalize="characters"
+                       spellcheck="false" value="<%= @page.promo_code %>" aria-describedby="<%= "package-promo-error " if refusal %>package-promo-hint">
+                <button type="submit" class="web-button web-button-secondary" formaction="<%= @page.path %>/promo"><%= PackageLinks::Page::PROMO_BUTTON %></button>
+              </div>
+              <% if refusal %>
+                <p class="web-error" id="package-promo-error" role="alert"><%= refusal %></p>
+              <% end %>
+              <span class="web-hint" id="package-promo-hint"><%= @page.promo_hint %></span>
+            </div>
+          </details>
+        <% end %>
+        <p class="web-money"><%= [ @page.promo_line, @page.payment_line ].compact.join(" ") %></p>
+        <% if @page.charges? %>
           <p class="web-hint web-pay-card"><%= @page.paying_with %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
         <button type="submit" class="web-button"><%= @page.buy_button %></button>

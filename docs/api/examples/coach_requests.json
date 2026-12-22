@@ -58,7 +58,7 @@
         "late_cancellation": false,
         "weather_stopped": false,
         "rain": null,
-        "money": null,
+        "money": { "line": "You earn S$76.12 per lesson paid by card", "card_cents": 8000, "coach_receives_cents": 7612 },
         "credit": null,
         "card_missing": false,
         "series": {

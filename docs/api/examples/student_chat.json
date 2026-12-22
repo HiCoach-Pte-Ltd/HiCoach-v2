@@ -88,6 +88,7 @@
   "empty_line": null,
   "blocked": null,
   "blocked_line": null,
+  "can_block": true,
   "can_write": true,
   "write_line": null,
   "whatsapp_url": "https://wa.me/6591230001",

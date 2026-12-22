@@ -45,19 +45,20 @@ module Payments
     # What Airwallex's card form does in the browser: the card passes its check and is saved.
     # issuer_country: where the card was issued; Singapore unless the test says otherwise.
     def complete_setup(intent_id, brand: "visa", last4: "4242", expiry_month: 12, expiry_year: 2030,
-                       status: "VERIFIED", next_triggered_by: "merchant", issuer_country: DOMESTIC)
+                       status: "VERIFIED", next_triggered_by: "merchant", issuer_country: DOMESTIC, wallet: nil)
       intent = @intents.fetch(intent_id)
       id = "cst_test_#{@count += 1}"
       @consents[id] = Consent.new(id: id, status: status, customer_id: intent.customer_id, next_triggered_by: next_triggered_by,
                                   payment_method_id: "mtd_test_#{@count}", brand: brand, last4: last4,
-                                  expiry_month: expiry_month, expiry_year: expiry_year, issuer_country: issuer_country)
+                                  expiry_month: expiry_month, expiry_year: expiry_year, issuer_country: issuer_country,
+                                  wallet: wallet)
       @intents[intent_id] = intent.with(status: "SUCCEEDED", consent_id: id, issuer_country: issuer_country)
       id
     end
 
     def intent(id)
       check!
-      @intents.fetch(id) { raise Unavailable, "no such payment" }
+      @intents.fetch(id) { raise Unavailable.new("no such payment", code: "resource_not_found", status: 404) }
     end
 
     def consent(id)
@@ -78,7 +79,7 @@ module Payments
     def consent_becomes(id, status, customer_id: "cus_test")
       @consents[id] = Consent.new(id: id, status: status, customer_id: customer_id, next_triggered_by: "merchant",
                                   payment_method_id: nil, brand: "visa", last4: "4242", expiry_month: 12, expiry_year: 2030,
-                                  issuer_country: DOMESTIC)
+                                  issuer_country: DOMESTIC, wallet: nil)
     end
 
     # A dispute at Airwallex: opened by the student's bank, then moved on by it or by HiCoach.
@@ -137,8 +138,11 @@ module Payments
       nil
     end
 
+    # As Airwallex, it won't cancel a payment whose money was taken.
     def release(intent_id)
       check!
+      raise Unavailable.new("the money was taken", code: "invalid_status_for_operation") if @intents.fetch(intent_id).status == "SUCCEEDED"
+
       @intents[intent_id] = @intents.fetch(intent_id).with(status: "CANCELLED")
       @released << intent_id
       nil

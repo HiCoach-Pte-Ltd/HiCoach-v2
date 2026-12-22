@@ -36,6 +36,30 @@ module Requests
       decline(coach_profile, SeriesWanted.new(occurrences, now), Array(except), now)
     end
 
+    # The names of the people whose request call would decline, changing nothing, for a form to say
+    # first. A lesson link that would close isn't named: the coach is told of it on its own (link_taken).
+    # shortcut: a request offering several times is left out, since it is only declined when none of
+    # them is left; count it when coaches are surprised by one.
+    def self.asking(coach_profile, starts_at:, ends_at:, except: [])
+      names(coach_profile, TimeWanted.new(starts_at, ends_at), except)
+    end
+
+    # The same for for_series. series can be one not saved yet.
+    # shortcut: a week that will be skipped as taken still counts; leave those out when a coach is
+    # warned about a request that then stays.
+    def self.asking_for_series(coach_profile, series, now:)
+      names(coach_profile, SeriesWanted.new(Series::Occurrences.new(series), now), [])
+    end
+
+    def self.names(coach_profile, wanted, except)
+      bookings = overlapping(Coach::Requests.waiting_bookings(coach_profile).where.not(id: BookingTime.select(:lesson_id)), wanted, except)
+      weekly = Coach::Requests.waiting_series(coach_profile).includes(:payer, :series_periods, :series_weeks)
+                              .select { !except.include?(_1) && wanted.week_of(Series::Occurrences.new(_1)) }
+      moves = wanted.reschedules(Coach::Requests.waiting_reschedules(coach_profile).includes(:reschedule_request_times, lesson: %i[learner payer]))
+                    .reject(&:several_times?)
+      [ *bookings, *weekly, *moves.map(&:lesson) ].map { _1.payer.name }.uniq
+    end
+
     # A single time taken. A waiting series change competes at its first new time only, as a one-off
     # booking would (decided 6 Dec 2026).
     TimeWanted = Struct.new(:starts_at, :ends_at) do
@@ -180,6 +204,6 @@ module Requests
                     data: { starts_at: starts_at.in_time_zone.iso8601, ends_at: ends_at.in_time_zone.iso8601 })
     end
 
-    private_class_method :decline, :bookings, :series, :reschedules, :lesson_links, :left_classes, :overlapping, :close, :tell
+    private_class_method :names, :decline, :bookings, :series, :reschedules, :lesson_links, :left_classes, :overlapping, :close, :tell
   end
 end

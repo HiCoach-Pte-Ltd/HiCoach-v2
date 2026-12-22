@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app.dart';
 import 'package:hi_coach/app/install_referrer.dart';
 import 'package:hi_coach/app/providers.dart';
+import 'package:hi_coach/app/update_required.dart';
 import 'package:hi_coach/core/auth/social_sign_in.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/push_devices.dart'
@@ -145,6 +146,7 @@ class TestApp {
     this.alarm = false,
     this.welcomeMotion = false,
     this.android = false,
+    this.appVersion,
     InstallReferrer? referrer,
     TokenStore? referrerRead,
     TokenStore? fullScreenAsked,
@@ -165,6 +167,11 @@ class TestApp {
   /// Runs the app as an Android phone, which reads Google Play's install
   /// referrer; off, it is an iPhone (or the browser build, with [web]).
   final bool android;
+
+  /// The app's version name ("2.0.0"), which it asks the server about when
+  /// it starts (the "Update required" check). Null unless a test is about
+  /// it: then the app doesn't ask, and no test meets a request it didn't make.
+  final String? appVersion;
 
   /// What Google Play says the app was installed from.
   final InstallReferrer referrer;
@@ -220,6 +227,7 @@ class TestApp {
       isWebProvider.overrideWithValue(web),
       welcomeMotionProvider.overrideWithValue(welcomeMotion),
       isAndroidProvider.overrideWithValue(android),
+      appVersionNameProvider.overrideWithValue(appVersion),
       installReferrerProvider.overrideWithValue(referrer),
       installReferrerReadProvider.overrideWithValue(referrerRead),
       fullScreenAskedProvider.overrideWithValue(fullScreenAsked),

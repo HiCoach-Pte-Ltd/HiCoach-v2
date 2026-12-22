@@ -18,9 +18,10 @@ module Web
       @page = ::Student::ReviewPage.new(current_user, @coach, now: Time.current)
     end
 
-    # POST or PATCH /home/reviews/:slug {stars, words}
+    # POST or PATCH /home/reviews/:slug {stars, words, anonymous}
     def save
-      written = ::Reviews::Write.call(author: current_user, coach: @coach, stars: params[:stars], words: params[:words], now: Time.current)
+      written = ::Reviews::Write.call(author: current_user, coach: @coach, stars: params[:stars], words: params[:words],
+                                      anonymous: params[:anonymous], now: Time.current)
       flash[:notice] = ::Student::ReviewPage.saved_notice(written, @coach)
       redirect_to page_path, status: :see_other
     rescue Requests::Refused => e
@@ -30,6 +31,7 @@ module Web
       @error = e.message
       @stars = Integer(params[:stars].to_s, exception: false)
       @words = params[:words] if params[:words].is_a?(String)
+      @anonymous = params[:anonymous] == "1"
       render :show, status: :unprocessable_entity
     end
 

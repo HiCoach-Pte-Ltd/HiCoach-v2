@@ -87,6 +87,12 @@ Unblocks: trying refunds, disputes and payouts on the test site. Steps: `docs/de
 (five clicks in the sandbox, one Cloud Shell paste, then the GitHub variable `STAGING_AIRWALLEX_WEBHOOK` =
 `1`).
 
+### D2. Apple Pay on the test site (5 minutes, twice)
+
+PayNow is on in the sandbox (Joshua's screenshot, 22 Dec 2026). For Apple Pay, download Airwallex's domain file
+and send it to Claude, then add the test site's address once Claude says the file is up:
+`docs/deploy/staging.md`, step 13, items 1 and 3. Claude can't sign in to Airwallex to do it.
+
 ### E. Google Calendar (20 minutes, then Google's review)
 
 1. `docs/deploy/staging.md`, step 11: items 2 to 4 in the Google Cloud console, its Cloud Shell paste, then
@@ -158,6 +164,90 @@ your Airwallex contact (Neil) and forward the answers to Claude:
 2. The written copy of what Neil said on 11 Dec 2026.
 3. Turning on a name per payment ("dynamic descriptor") so card statements read HICOACH.
 4. Registering hicoach.app for Apple Pay and Google Pay.
+
+### K. Making old versions of the app update (2 minutes, only when an old version must stop working)
+
+Nothing to do now. Use this after launch, when a version of the app must no longer be used. Everyone on
+an older version then sees "Update HiCoach" with one button to the App Store or Google Play, and can't use
+the app until they update. iPhones and Android phones each have their own oldest version. Since 22 Dec 2026
+it is set in the admin panel, not in Google Cloud; any staff member can do it. Tried on the build machine
+in a browser; not tried on a real phone yet.
+
+Before you start: the newer version must already be out in that store for everyone. If it is still in
+review or in a staged rollout, people are told to update to a version they can't get.
+
+1. Open the admin panel (`https://admin.hicoach.app/admin` once the live site is up; on the test site, the
+   test site's address followed by `/admin`) and sign in with your HiCoach Google account.
+2. Press **App versions** in the bar at the top.
+3. You see two boxes, **iPhones** and **Android phones**. Each lists the versions people are signed in
+   with now, and how many phones have each.
+4. In the box you want, type the oldest version still allowed into **Oldest version allowed**, as the store
+   shows it: numbers and dots only, for example `2.1.0`. It is not the build number. Version 2.1.0 itself
+   keeps working; 2.0.9 and older must update.
+5. Press **Save**, then **OK** on the question that pops up.
+6. What you should see: a green line, "iPhones need HiCoach 2.1.0 or newer.", and "Must update" beside each
+   older version in the list. It takes effect at once: a phone is told the next time the app is opened.
+
+If the page refuses with "No phone has HiCoach 2.1.0 or newer yet", nobody is signed in with that version
+or a newer one, so everyone would be locked out. Check the version number, or wait until the new version is
+in the store and at least one phone has it.
+
+To undo it: clear the box and press **Save**. The page then says "Every version is allowed."
+
+### L. Reading what went wrong on the server (3 minutes, only when something looks wrong)
+
+Nothing to do now. When the server catches a problem and carries on (a photo that couldn't be deleted, a
+notice that couldn't be sent, a closed coach who couldn't be paid), it writes one line to its log that
+starts with "Error report:". Until crash reports are set up, this log is the only place those lines go, and
+Google keeps it for 30 days. Not tried on the test site yet.
+
+1. Open `https://console.cloud.google.com` and pick the project `hicoach-app` at the top.
+2. In the search box at the top, type **Logs Explorer** and press it in the list.
+3. In the box that says "Search all fields", type `"Error report:"` with the quote marks, and press
+   **Run query**.
+4. At the top right, press the time (it says "Last 1 hour") and choose **Last 7 days**.
+5. What you should see: one line for each problem, the newest first. Each says what kind of problem it was,
+   a sentence about it, and what it was about (for example `"coach_profile_id":"..."`). No lines means
+   nothing was caught in that time.
+6. Copy the lines into a chat with Claude and ask what they mean. The "context" part of a line holds ids,
+   not names, emails or phone numbers. Read the sentence before it once before you paste: it is whatever
+   the outside service (Google, Airwallex) answered.
+
+### M. Changing HiCoach's fee (5 minutes, only when the fee must change)
+
+Nothing to do now. Use this when the fee must change. Only the staff who approve payouts can do it; other
+staff can read the page. A change starts at least 14 days ahead, and every coach gets a notice in the app
+and an email as soon as you save. Tried on the build machine in a browser; not tried on the test site, and
+no email has reached a real inbox yet.
+
+Before you start: read "Changing the fee" under "Questions for Joshua" in `docs/roadmap.md`. It lists what a
+change does and doesn't reach, and the choices you can still change.
+
+1. Open the admin panel and sign in with your HiCoach Google account, as in K.
+2. Press **Fee** in the bar at the top, beside **Promo codes**.
+3. **In force now** shows today's fee. Under **Change the fee** there are five boxes, filled with today's
+   numbers:
+   - **Percentage of each payment**: 0 to 20, for example `3.6`.
+   - **Amount for each payment, in S$**: 0 to 10, for example `1` or `1.50`.
+   - **Amount for a package, in S$**: 0 to 10.
+   - **Amount for each hour of a package, in S$**: 0 to 10.
+   - **Start day**: at least 14 days from today. The new fee starts at midnight at the start of that day.
+4. Change the boxes that change and press **Check the change**. Nothing is saved yet.
+5. Read the next page. It shows today's fee beside the new one, the lowest card payment under each, what a
+   coach receives from an S$80 lesson and from a 10-hour package sold for S$700 under each, and who the
+   change reaches. If a number is wrong, press **Go back and edit**.
+6. Press **Save the change and tell every coach**.
+7. What you should see: a green line, "Saved. The fee changes on Tue 5 Jan 2027. Every coach is being told
+   now.", and a box **Coming on Tue 5 Jan 2027** with the new numbers. Reload the page after a minute:
+   **Coaches told in the app** should be the number of coaches. If it stays at 0, tell Claude.
+
+To call it off: press **Cancel this change** in the **Coming on** box, then **OK**. This works until one
+hour before the start day. Every coach is told that it is off. After the fee has started, the way back is a
+new change, again 14 days ahead.
+
+On the start day, by hand: the website still says "3.6% + $1 per payment" in its menu on every page and on
+the home page (the top lines, the example and "What does HiCoach cost?"). Ask Claude to change those words
+on that day. If the coach terms should promise the 14 days, that is a change to the terms, which is yours.
 
 ## The older list (16 Dec 2026)
 

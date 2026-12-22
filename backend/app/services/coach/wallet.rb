@@ -11,7 +11,8 @@ module Coach
   #   and is available at once. A withdrawal takes all of it.
   # - A chargeback (spec, "Chargebacks") is an earning below zero that counts at once, and so does
   #   the amount coming back. Available can then be below zero: nothing can be withdrawn, and the
-  #   next earnings make it up.
+  #   next earnings make it up. A disputed package takes what its unused credit was worth, when it
+  #   was "Paid upfront" (Packages::Chargeback).
   # - Money HiCoach gave back to the student after a disagreement is an earning below zero too, and
   #   counts from the same time as the lesson's own pay.
   # - So is what the unused credit of a "Paid upfront" package was worth when HiCoach removed the
@@ -29,6 +30,7 @@ module Coach
     # Shown where payments are off (no Airwallex keys): a withdrawal is recorded and nothing is paid.
     NOTICE = "Bank accounts come in a later update: on this test site no money is sent.".freeze
     BANK_NEEDED = "Add your bank account to withdraw.".freeze
+    BANK_FAILED = "Couldn't be paid: check your bank account, and HiCoach will send it again".freeze
 
     # True when the coach must add a bank account before withdrawing.
     def self.bank_account_needed?(coach)
@@ -76,6 +78,7 @@ module Coach
         pending_cents: pending.sum(&:amount_cents),
         pending: pending_lines(dated),
         disagreed_line: disagreed_line(disagreed),
+        unpaid_line: unpaid_line,
         withdraw: withdraw(available),
         on_the_way: on_the_way,
         owed_line: owed_line(available),
@@ -100,6 +103,23 @@ module Coach
 
       lessons = earnings.map(&:lesson_id).uniq.size
       "#{Copy.money(earnings.sum(&:amount_cents))} waits until HiCoach decides about #{lessons == 1 ? 'a lesson' : "#{lessons} lessons"}."
+    end
+
+    # What students still owe for lessons and classes that are over, which isn't in the wallet until it is paid:
+    # "S$80 for a lesson isn't paid yet. Your share is added once the student pays."; nil when nothing is owed. What
+    # HiCoach has paid the coach meanwhile is in the wallet already.
+    def unpaid_line
+      owed = UnpaidCharge.owing.where(covered_at: nil).left_joins(:lesson, group_class_place: :group_class)
+                         .where("lessons.coach_profile_id = :id OR group_classes.coach_profile_id = :id", id: @coach.id)
+                         .pluck(:amount_cents, :payer_id, :lesson_id)
+      return if owed.empty?
+
+      lessons, places = owed.partition(&:last).map(&:size)
+      what = []
+      what << (lessons == 1 ? "a lesson" : "#{lessons} lessons") if lessons.positive?
+      what << (places == 1 ? "a place in a class" : "#{places} places in classes") if places.positive?
+      who = owed.uniq { |_, payer, _| payer }.one? ? "the student pays" : "the students pay"
+      "#{Copy.money(owed.sum(&:first))} for #{what.to_sentence} isn't paid yet. Your share is added once #{who}."
     end
 
     def available_on(earning)
@@ -142,19 +162,33 @@ module Coach
       "You owe #{Copy.money(-available)} for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared."
     end
 
-    # Withdrawals asked for and not paid yet, as one amount; nil when there are none.
+    # Withdrawals asked for and not paid yet, as one amount; nil when there are none. What the bank turned away is
+    # said first, while the coach has something to put right.
     def on_the_way
-      waiting = @coach.withdrawals.unpaid.to_a
+      waiting = @coach.withdrawals.unpaid.includes(:payouts).to_a
       return nil if waiting.empty?
 
-      cents = waiting.sum(&:amount_cents)
+      failed, rest = waiting.partition { _1.status == "failed" && !new_account?(_1) }
+      lines = []
+      lines << "#{Copy.money(failed.sum(&:amount_cents))} couldn't be paid: check your bank account." if failed.any?
+      lines << waiting_line(rest) if rest.any?
+      { amount_cents: waiting.sum(&:amount_cents), paid_on: waiting.map(&:paid_on).max.iso8601, line: lines.join(" ") }
+    end
+
+    def waiting_line(waiting)
+      money = Copy.money(waiting.sum(&:amount_cents))
       paid_on = waiting.map(&:paid_on).max
-      line = if waiting.all? { _1.status == "sending" } then "#{Copy.money(cents)} is on its way to your bank."
-      elsif waiting.all? { _1.status == "requested" } && paid_on >= @now.to_date
-        "#{Copy.money(cents)} is to be paid on #{Copy.day(paid_on)}."
-      else "#{Copy.money(cents)} is waiting to be paid."
+      if waiting.all? { _1.status == "sending" } then "#{money} is on its way to your bank."
+      elsif waiting.all? { _1.status == "requested" } && paid_on >= @now.to_date then "#{money} is to be paid on #{Copy.day(paid_on)}."
+      else "#{money} is waiting to be paid."
       end
-      { amount_cents: cents, paid_on: paid_on.iso8601, line: line }
+    end
+
+    # Whether the coach's bank account is another than the one a failed withdrawal was sent to.
+    def new_account?(withdrawal)
+      account = @coach.bank_accounts.current.first
+      last = withdrawal.latest_payout
+      !account.nil? && !last.nil? && account.recipient_id != last.recipient_id
     end
 
     def withdrawals
@@ -170,7 +204,8 @@ module Coach
       case withdrawal.status
       when "paid" then "Paid on #{Copy.day(withdrawal.paid_on)}"
       when "sending" then "On its way to your bank"
-      when "failed" then "Couldn't be paid: check your bank account, and HiCoach will send it again"
+      when "failed"
+        new_account?(withdrawal) ? "Couldn't be paid. HiCoach will send it again, to your new bank account" : BANK_FAILED
       else withdrawal.held? ? "On hold while HiCoach checks it" : "To be paid on #{Copy.day(withdrawal.paid_on)}"
       end
     end
@@ -184,7 +219,7 @@ module Coach
     # waiting_line instead while one waits for HiCoach's decision.
     def earnings
       limit = @now - CONTEST_HOURS.hours
-      @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation], package_purchase: :payer,
+      @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: :payer,
                                      group_class_place: [ :learner, { group_class: :sport } ])
             .order(earned_at: :desc, id: :desc).limit(EARNINGS_SHOWN).map do |earning|
         waits = disagreed?(earning)
@@ -203,7 +238,8 @@ module Coach
     # The day a row shows. Everything else (a cancellation charge, a chargeback, a refund, package
     # money) shows the day it happened, so the dates follow the list's order.
     def dated_on(earning)
-      at = AT_LESSON_END.include?(earning.source) && earning.occasion ? earning.occasion.starts_at : earning.earned_at
+      at_end = AT_LESSON_END.include?(earning.source) || (earning.source == "promo_code" && earning.lesson&.status == "completed")
+      at = at_end && earning.occasion ? earning.occasion.starts_at : earning.earned_at
       at.in_time_zone.to_date
     end
 
@@ -225,6 +261,11 @@ module Coach
 
     def title(earning)
       name = earning.learner&.name
+      # A package's payment the bank took back, for its unused credit (Packages::Chargeback).
+      if earning.card_dispute_id && earning.package_purchase_id
+        return buyer(earning, earning.source == "chargeback" ? "Disputed package payment" : "Disputed package payment returned")
+      end
+
       case earning.source
       when "lesson_charge" then name ? "Lesson with #{name}" : "Lesson"
       when "cancellation_charge" then [ cancelled(earning), name ].compact.join(", ")
@@ -233,6 +274,7 @@ module Coach
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       when "refund" then name ? "Given back, #{name}" : "Given back"
+      when "promo_code" then [ "HiCoach paid for #{earning.lesson&.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
       when "package_credit_expired" then buyer(earning, "Package credit that expired unused")
       when "package_paid_back" then buyer(earning, "Unused package credit paid back")
       else buyer(earning, "Package paid upfront")

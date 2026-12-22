@@ -346,8 +346,15 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
       fake.intent_becomes(intent, "SUCCEEDED")
       sync.call(charge.lesson.card_payments.find_by!(intent_id: intent))
       assert_equal 1, logged.grep(/took 8000 cents.*the card isn't one HiCoach takes/).size
+      # Airwallex won't cancel a payment it has taken, so the card is asked for nothing more, by the student or by
+      # staff, until the money is dealt with there (docs/decisions-to-check.md, M42).
+      assert_raises(Payments::Unavailable) { Payments::Approval.new(charge.lesson, sarah, now: later).start }
+      assert_raises(Payments::Unavailable) { Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later) }
+      assert_not charge.reload.paid?
+      assert_empty earnings(charge.lesson)
 
       # HiCoach decided a disagreement for the student while the screen was open: nothing is owed any more.
+      charge = owed(fake, create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00")))
       payment = taken_by_the_screen(fake, charge)
       charge.update!(paid_at: later, paid_to: UnpaidCharge::NOBODY)
       sync.call(payment)

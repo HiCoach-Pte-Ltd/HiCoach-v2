@@ -100,7 +100,8 @@ module SwitchedOff
     # 1 upcoming lesson and 1 class place. HiCoach keeps trying; look again in a few minutes." Nil
     # when nothing is left.
     def left_line
-      "Not cancelled yet: #{parts.map(&:last).to_sentence}. HiCoach keeps trying; look again in a few minutes." if parts.any?
+      left = parts.map(&:last) + quiet_parts
+      "Not cancelled yet: #{left.to_sentence}. HiCoach keeps trying; look again in a few minutes." if left.any?
     end
 
     private
@@ -113,6 +114,15 @@ module SwitchedOff
           [ "closes", waiting, n[:waiting] ], [ "gives up", some(n[:places], "class place"), n[:places] ],
           [ "cancels", some(n[:classes], "group class"), n[:classes] ] ].select { _1.last.positive? }.map { _1.first(2) }
       end
+    end
+
+    # What switching off also ends, but line doesn't list before staff confirm: with nothing else left it
+    # would read as if all was closed.
+    def quiet_parts
+      renews = renewing.count
+      [ [ members.count, "weekly class membership" ], [ waits.count, "waiting list place" ], [ class_series.count, "weekly class" ] ]
+        .filter_map { |count, word| some(count, word) if count.positive? } +
+        [ ("#{renews} #{renews == 1 ? 'package that still renews by itself' : 'packages that still renew by themselves'}" if renews.positive?) ].compact
     end
 
     def some(count, word) = "#{count} #{word.pluralize(count)}"
@@ -145,6 +155,20 @@ module SwitchedOff
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { switched_off_not_closed: "credit of Lesson #{lesson.id}" })
     end
+  end
+
+  # What follows shutting an account, once the shutting itself is saved (Admin::AccountSwitches.off,
+  # Identity::CloseAccount). An app that has a chat open is cut off now; everything else is refused at
+  # its next request. If that can't be done it is reported, and the closing still runs: what the
+  # account has booked is closed, each record on its own. What can't be closed, or is booked in
+  # this very moment, is closed by the sweep that runs every minute.
+  def self.follow(user, now:)
+    begin
+      Chat::Live.cut(user)
+    rescue StandardError => e
+      Rails.error.report(e, handled: true)
+    end
+    close(user, now: now)
   end
 
   # Closes what these accounts have (Close). True when all of it is closed. It never raises: what
@@ -289,6 +313,7 @@ module SwitchedOff
       return unless forced
 
       one(lesson, coach) { Credits::Settle.new(lesson.reload, now: @now).call }
+      one(lesson, coach) { PromoCodes::Uses.settle(lesson.reload, now: @now) }
       one(lesson, coach) { LessonEvent.record!(lesson, "cancelled", at: @now, user: nil, data: { reason: REASON }) }
       one(lesson, coach) { tell([ lesson ], nil) }
     end
@@ -379,7 +404,7 @@ module SwitchedOff
     return [] unless Payments.on?
 
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
-              Payments::Charge.cancellations_owed.where(payer: user).includes(:cancellation).select { _1.cancellation.charged? }
+              Payments::Charge.still_to_charge(payer: user, now: now)
     places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class)
                             .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
@@ -389,6 +414,18 @@ module SwitchedOff
     end
     rows += places.map { { starts_at: _1.group_class.starts_at, what: "Group class", cents: GroupClasses::Price.place_cents(_1), subject: _1 } }
     rows.select { _1[:cents].positive? }.sort_by { _1[:starts_at] }
+  end
+
+  # Those of these logins that not_charged may list something for, so a page about many accounts asks
+  # about few.
+  def self.not_charged_payers(users, now:)
+    return User.none unless Payments.on?
+
+    theirs = { payer_id: users.select(:id) }
+    ended = GroupClass.where(status: "open", settled_at: nil, ends_at: ..now)
+    users.where(id: Lesson.where(status: "confirmed", ends_at: ..now, **theirs).select(:payer_id))
+         .or(users.where(id: Payments::Charge.cancellations_owed.where(**theirs).select(:payer_id)))
+         .or(users.where(id: GroupClassPlace.paid_for.where(monthly: false, group_class_id: ended.select(:id), **theirs).select(:payer_id)))
   end
 
   # Staff named to approve payouts have HiCoach pay the coach now for something not_charged lists: a

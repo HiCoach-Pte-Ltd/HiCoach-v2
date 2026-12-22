@@ -33,7 +33,7 @@ const classId = '0d6f8a44-1c2b-4e7a-9a53-6b1f2c3d4e5f';
 
 const classesPath = '/api/v1/coach/group_classes';
 
-const rateHint = r'Type a rate from S$1.04 to S$1,000 an hour, such as 60.';
+const rateHint = r'Type a rate up to S$1,000 an hour, such as 60.';
 
 Map<String, dynamic> classExample({String? status}) {
   final j = deepCopy(readExample('coach_group_class')) as Map<String, dynamic>;
@@ -671,7 +671,11 @@ void main() {
       await t.tap(find.text('OK'));
       await t.pumpAndSettle();
       await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      // The class declines the requests for its time.
+      final requestsRead = await holdRequests(t, app);
+      final before = requestsRead();
       await tapText(t, 'Create class link');
+      expect(requestsRead(), before + 1);
       final body = sentBody(app, 'POST', classesPath);
       expect(body['repeats'], isTrue);
       expect(body['ends_on'], '2027-03-07');
@@ -1133,6 +1137,7 @@ void main() {
             'learner_name': 'Nina Park',
             'learner_age': null,
             'payer_name': null,
+            'way_line': 'Joins automatically',
           },
           {
             'learner_name': 'Chloe',
@@ -1149,6 +1154,23 @@ void main() {
         t.getTopLeft(find.text('Nina Park')).dy,
         lessThan(t.getTopLeft(find.text('Chloe, 9 this year')).dy),
       );
+      expect(find.text('Joins automatically'), findsOneWidget);
+    });
+
+    testPhone('shows the forecast and the rain check', (t) async {
+      const forecast = "NEA's forecast: thundery showers";
+      const check = 'No rain near Kallang Tennis Centre as of 7:15 am';
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['rain'] = {
+        'forecast': 'Thundery showers',
+        'line': forecast,
+        'card_line': 'Thundery showers · no rain as of 7:15 am',
+        'check': {'rained': false, 'line': check, 'ask': null},
+      };
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      expect(find.text(forecast), findsOneWidget);
+      expect(find.text(check), findsOneWidget);
+      expect(find.text('Weather data: NEA'), findsOneWidget);
     });
 
     testPhone('reports the time weather stopped the class', (t) async {

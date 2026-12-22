@@ -69,6 +69,8 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 @media (max-width: 719px) {
   html:has(.web-tabbed) { scroll-padding-bottom: calc(69px + var(--space-4) + env(safe-area-inset-bottom)); }
 }
+/* A form or row a refusal comes back to, clear of the top edge. */
+:target { scroll-margin-top: var(--space-4); }
 
 /* From 720px the tabs fit beside the logo: the bar at the bottom goes, and the current tab gets an
    Emerald 50 fill and a bar along the header's lower edge. */
@@ -420,6 +422,8 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-wait .web-link-button { padding-left: 0; }
 /* A notice above the coach's photo and name. */
 .web-notice + .web-center { margin-top: var(--space-5); }
+/* "Your HiCoach account is closed." above the sign-in box on Home. */
+.web-notice + .web-sign-in { margin-top: var(--space-3); }
 
 /* The coach's classes anyone can join, on their booking page, above the free times. */
 .web-classes { margin: var(--space-6) 0; }
@@ -599,11 +603,11 @@ div.web-row-link { padding-right: var(--space-4); }
 .web-account-signout .web-button:hover { background: var(--paper-2); }
 .web-account-signout .web-button .web-icon { width: 20px; height: 20px; }
 
-/* Lesson history's rows, as the app has them: when, what, whose, how it was paid; a cancelled one says so
-   in a chip at the right. */
+/* Lesson history's rows, as the app has them: when, what and whose, with what it cost at the right ("S$80",
+   "Cancelled, S$80"). */
 .web-past-row { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .web-past-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.web-past-row .web-chip { flex: none; margin-top: 2px; }
+.web-past-cost { flex: 0 1 auto; max-width: 128px; font-size: 14px; line-height: 20px; text-align: right; }
 
 /* =============================================================================
    A lesson's page and the pages under it (design/student, Lesson; the app's lesson screen, cancel sheet
@@ -649,7 +653,7 @@ button.web-head-back { background: none; border: 0; }
 
 .web-detail { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-detail > * { margin: 0; }
-.web-detail .web-button { margin-top: 0; }
+.web-detail .web-button, .web-ask > .web-button { margin-top: 0; }
 .web-lines { display: flex; flex-direction: column; gap: var(--space-2); }
 .web-lines p { margin: 0; overflow-wrap: anywhere; }
 .web-lines form { margin-top: var(--space-2); }
@@ -754,7 +758,7 @@ button.web-head-back { background: none; border: 0; }
 .web-time:has(input:checked) { background: var(--emerald-50); border-color: var(--emerald-700); color: var(--emerald-800); }
 .web-time:has(input:checked) .web-icon { display: block; }
 .web-time:has(input:focus-visible) { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
-.web-time-words { display: flex; flex-direction: column; min-width: 0; }
+.web-time-words { display: flex; flex-direction: column; min-width: 0; text-wrap: balance; }
 .web-times-noted .web-time { justify-content: flex-start; text-align: left; padding: var(--space-3) var(--space-4); }
 .web-time-note { color: var(--grey); font: 500 12px/16px var(--font-body); }
 .web-more-days > summary {
@@ -893,18 +897,27 @@ button.web-head-back { background: none; border: 0; }
 .web-book-title { margin: 0; font: 600 20px/26px var(--font-display); letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .web-book-coach-line { margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }
 .web-head .web-book-coach-line { color: var(--grey-on-dark); }
-.web-book-message { gap: var(--space-2); margin-top: 0; color: var(--ink); text-decoration: none; }
+/* Message and "Buy a package": one under the other on a phone, side by side from 720. */
+.web-book-ways { display: flex; flex-direction: column; gap: var(--space-2); }
+.web-book-message, .web-book-packages { gap: var(--space-2); margin-top: 0; color: var(--ink); text-decoration: none; }
 .web-book-message .web-icon { width: 20px; height: 20px; }
-/* On the Ink band Message is a Paper button, so the band's one Emerald stays for what is picked. */
-.web-head .web-book-message { background: var(--paper); border-color: var(--paper); }
-.web-head .web-book-message:hover { background: var(--paper-2); }
-.web-head .web-book-message:focus-visible { outline-color: var(--emerald-400); }
+/* On the Ink band Message and "Buy a package" are Paper buttons, so the band's one Emerald stays for what is picked. */
+.web-head .web-book-message, .web-head .web-book-packages { background: var(--paper); border-color: var(--paper); }
+.web-head .web-book-message:hover, .web-head .web-book-packages:hover { background: var(--paper-2); }
+.web-head .web-book-message:focus-visible, .web-head .web-book-packages:focus-visible { outline-color: var(--emerald-400); }
 .web-book-welcome { margin-bottom: var(--space-6); }
 .web-book-welcome .web-button { margin-top: 0; }
 .web-book-welcome-line { color: var(--ink); }
 @media (min-width: 720px) {
-  .web-book-message, .web-book-welcome .web-button, .web-book-play { align-self: flex-start; width: auto; }
+  .web-book-ways { flex-direction: row; }
+  .web-book-message, .web-book-packages, .web-book-welcome .web-button, .web-book-play { align-self: flex-start; width: auto; }
 }
+
+/* The coach's packages on offer (web/booking_pages/packages): each as its package link page shows it, the name,
+   the deal or the price, "Use it by" and its button 12 apart; 32 between packages, so each reads as one thing. */
+.web-offers { display: flex; flex-direction: column; gap: var(--space-8); }
+.web-offer { display: flex; flex-direction: column; gap: var(--space-3); }
+.web-offer > * { margin: 0; }
 
 /* The badge as on the Find a coach card, as a button whose line shows under it on hover, keyboard focus or a
    tap, over what follows rather than pushing it down. The words keep a tight focus ring and pressed fill;
@@ -1137,6 +1150,12 @@ button.web-keep:hover { text-decoration: underline; }
 .web-ask .web-field input, .web-ask .web-field select { color: var(--ink); }
 /* "Renew automatically" is a row of the buy box, not a box of its own inside it. */
 .web-box .web-toggle { min-height: 48px; padding: 0; border: 0; }
+/* So is "Promo code", the booking page's row that opens: the code and its "Apply" side by side. */
+.web-box .web-pick summary { min-height: 48px; padding: 0; }
+.web-box .web-pick-body { padding: var(--space-2) 0 0; }
+.web-promo { display: flex; gap: var(--space-2); }
+.web-promo input { flex: 1; min-width: 0; }
+.web-promo .web-button { flex: none; width: auto; }
 
 /* =============================================================================
    A group class's page, the payment page and Your card (design/student, Card, Card-none, Card-owed; the app's
@@ -1230,6 +1249,9 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 .web-explore-verified { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--emerald-700); font: 600 14px/20px var(--font-body); }
 .web-explore-seal { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--emerald-500); color: var(--ink); }
 .web-explore-seal .web-icon { width: 14px; height: 14px; }
+/* "ID checked": the seal's outline, in the words' colour, so it never reads as the verified seal. */
+.web-explore-seal.is-outline { border: 2px solid currentColor; background: none; color: inherit; }
+.web-explore-seal.is-outline .web-icon { width: 12px; height: 12px; }
 /* The price in Sora, as the brand's coach card has it. */
 .web-explore-line { margin: 0; font: 600 15px/22px var(--font-display); letter-spacing: -0.01em; }
 .web-explore-distance { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }

@@ -4,17 +4,17 @@ module GroupClasses
   # rate is the most a class takes, and a class needs a rate for every size it can run at.
   # Kept on the class as {"1" => 10000, "2" => 6000}.
   class Rates
-    RATE_CENTS = (Fees::MINIMUM_CHARGE_CENTS..CoachSport::MAX_RATE_CENTS)
     SIZES = (1..GroupClass::CAPACITIES.max)
 
     # From a request: [{students: 2, hourly_rate_cents: 6000}, ...]. Raises Requests::Refused
-    # (class_rates, or code) unless every row is a class size from 1 to 30 with a rate from S$1.04 to S$1,000
-    # and no size is there twice.
+    # (class_rates, or code) unless every row is a class size from 1 to 30 with a rate a coach can set
+    # (CoachSport.rate_range) and no size is there twice.
     def self.read(given, code: "class_rates")
       rows = given.is_a?(Array) ? given : []
       by_size = rows.filter_map { |row| [ whole(row[:students]), whole(row[:hourly_rate_cents]) ] if row.respond_to?(:key?) }.to_h
+      rates = CoachSport.rate_range
       fine = rows.any? && by_size.size == rows.size &&
-             by_size.all? { |size, cents| size && SIZES.cover?(size) && cents && RATE_CENTS.cover?(cents) }
+             by_size.all? { |size, cents| size && SIZES.cover?(size) && cents && rates.cover?(cents) }
       refuse(code) unless fine
 
       new(by_size)

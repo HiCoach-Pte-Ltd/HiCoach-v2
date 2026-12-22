@@ -27,9 +27,11 @@ module Web
 
       result = GroupClasses::Join.new(@group_class, current_user, now: Time.current, myself: params[:myself],
                                                                   child_names: params[:child_names],
-                                                                  child_birth_years: params[:child_birth_years]).call
+                                                                  child_birth_years: params[:child_birth_years],
+                                                                  one_week: params[:one_week], one_week_class: params[:one_week_class]).call
       joined(result)
     rescue Requests::Refused => e
+      keep_who
       flash[:join_error] = e.message
       redirect_to page_path
     end
@@ -61,6 +63,7 @@ module Web
       GroupClasses::GivePlaces.new(@group_class, now: now).call
       redirect_to page_path
     rescue Requests::Refused => e
+      keep_who
       flash[:join_error] = e.message
       redirect_to page_path
     end
@@ -94,6 +97,16 @@ module Web
 
     private
 
+    # Who a refused form was for, so the page shows it as it was sent: most of all that the login wasn't
+    # ticked, or sending it again would book them a place too. Cut to what the form has room for: it is
+    # kept in the session's cookie.
+    def keep_who
+      names, years = [ params[:child_names], params[:child_birth_years] ].map do |sent|
+        Array(sent).first(GroupClasses::Page::CHILD_FIELDS).map { _1.to_s.first(GroupClasses::Join::NAME_MAX) }
+      end
+      flash[:who_sent] = { "myself" => params[:myself].present?, "names" => names, "years" => years }
+    end
+
     # The bank wants to approve the payment with the student: that page, which then finishes joining.
     def joined(result)
       return redirect_to(page_path) unless result.status == :needs_approval
@@ -110,21 +123,14 @@ module Web
       redirect_to "/#{@group_class.coach_profile.slug}"
     end
 
+    # @week: the class shown is another week than the one the link itself opens.
     def find_class
-      series = GroupClassSeries.find_by_code(params[:code]) || GroupClass.find_by_code(params[:code])&.group_class_series
-      @group_class = series ? series.class_to_show(Time.current) : GroupClass.find_by_code(params[:code])
+      now = Time.current
+      @group_class = GroupClasses::Linked.find(params[:code], current_user, week: params[:week], now: now)
       return not_found unless @group_class
 
-      @week = week_of(series) if series && params[:week].present?
-      @group_class = @week if @week
-    end
-
-    # Another week of the weekly class, when the student has a place in it.
-    def week_of(series)
-      week = series.group_classes.where(status: "open").find_by(starts_at: series.starts_at_on(Date.iso8601(params[:week].to_s)))
-      week if week && week != @group_class && current_user && Family.places(current_user).confirmed.exists?(group_class: week)
-    rescue Date::Error
-      nil
+      series = @group_class.group_class_series
+      @week = @group_class if series && @group_class != series.class_to_show(now)
     end
 
     def page_path = @week ? GroupClasses::Page.week_path(@week) : "/g/#{@group_class.shared_code}"

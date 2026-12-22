@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import '../lesson/lesson_details.dart' show DisagreeForm, DisagreementInfo;
+import '../links/link_models.dart' show LinkShare;
 import 'card_models.dart' show ApproveLink;
 import 'review_models.dart';
 
@@ -87,6 +88,17 @@ class AgendaCard {
 class StudentHome {
   StudentHome.fromJson(Map<String, dynamic> j)
     : today = jsonString(j, 'today'),
+      // A copy kept from before 22 Dec 2026 doesn't have it.
+      toPay = switch (j.containsKey('to_pay')
+          ? jsonOptMap(j, 'to_pay')
+          : null) {
+        final p? => (
+          title: jsonString(p, 'title'),
+          line: jsonString(p, 'line'),
+          button: jsonString(p, 'button'),
+        ),
+        null => null,
+      },
       nextLesson = switch (jsonOptMap(j, 'next_lesson')) {
         final card? => AgendaCard.fromJson(card),
         null => null,
@@ -106,6 +118,9 @@ class StudentHome {
 
   /// "Sat 12 Dec".
   final String today;
+
+  /// "S$80 to pay", while they can't book until it is; null otherwise.
+  final ({String title, String line, String button})? toPay;
   final AgendaCard? nextLesson;
   final List<AgendaCard> waitingForYou;
   final List<AgendaCard> waitingForCoach;
@@ -260,6 +275,15 @@ class StudentLesson {
         final r? => OwnRequest.fromJson(r),
         null => null,
       },
+      otherTimes = switch (j.containsKey('other_times')
+          ? jsonOptMap(j, 'other_times')
+          : null) {
+        final o? => (
+          label: jsonString(o, 'label'),
+          address: jsonString(o, 'address'),
+        ),
+        null => null,
+      },
       reportWeather = switch (jsonOptMap(j, 'report_weather')) {
         final r? => jsonString(r, 'label'),
         null => null,
@@ -345,6 +369,10 @@ class StudentLesson {
   final LessonButtons buttons;
   final CoachRequest? coachRequest;
   final OwnRequest? ownRequest;
+
+  /// "Pick another time", for a request the coach declined or didn't answer,
+  /// and the app's booking screen it opens, with times near the one asked for.
+  final ({String label, String address})? otherTimes;
 
   /// "Report weather", while weather can be reported on the lesson; it opens
   /// the screen at its `api_path` (`weatherPath`).
@@ -560,6 +588,9 @@ class LinkAccept {
         ),
         null => null,
       },
+      shownCents = j.containsKey('shown_cents')
+          ? jsonInt(j, 'shown_cents')
+          : null,
       name = switch (jsonOptMap(j, 'name')) {
         final n? => (
           label: jsonString(n, 'label'),
@@ -590,6 +621,10 @@ class LinkAccept {
   /// "Lessons are paid by card. …", with "Add a card" and hicoach.app's card
   /// page; an account that can't book has no button.
   final ({String line, String? button, String? webUrl})? blocked;
+
+  /// What the page said the card pays, sent back with Accept: when it has
+  /// changed since, the API holds nothing. Null from a server without it.
+  final int? shownCents;
 
   /// A new student's own name, or a new child's, with the name to offer.
   final ({String label, String hint, String? value, int max})? name;
@@ -640,7 +675,8 @@ class LinkPlace {
 /// when they aren't offered.
 class GroupClassPage {
   GroupClassPage.fromJson(Map<String, dynamic> j)
-    : when = jsonString(j, 'when'),
+    : id = jsonString(j, 'id'),
+      when = jsonString(j, 'when'),
       title = jsonString(j, 'title'),
       lines = jsonStrings(j, 'lines'),
       waits = jsonList(
@@ -687,8 +723,20 @@ class GroupClassPage {
         final s? => ClassJoinStep.fromJson(s),
         null => null,
       },
-      messageLabel = jsonString(jsonMap(j, 'buttons'), 'message'),
+      invite = switch (jsonOptMap(j, 'invite')) {
+        final i? => (
+          title: jsonString(i, 'title'),
+          line: jsonString(i, 'line'),
+          button: jsonString(i, 'button'),
+          share: LinkShare.fromJson(jsonMap(i, 'share')),
+        ),
+        null => null,
+      },
+      messageLabel = jsonOptString(jsonMap(j, 'buttons'), 'message'),
+      bookingPageLabel = jsonOptString(jsonMap(j, 'buttons'), 'booking_page'),
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
+
+  final String id;
 
   /// "Wed 16 Dec, 8:00 am": the week the card opened, for a weekly class.
   final String when;
@@ -721,10 +769,17 @@ class GroupClassPage {
   /// What joining its waiting list asks first; null with [waitLabel].
   final ClassJoinStep? wait;
 
-  /// "Message Daniel".
-  final String messageLabel;
+  /// "Bring a friend", for a student with a place while there is space.
+  final ({String title, String line, String button, LinkShare share})? invite;
 
-  /// The coach's address, which opens the chat with them ("Message Daniel").
+  /// "Message Daniel"; null when the coach opens the link of their own class.
+  final String? messageLabel;
+
+  /// "Go to Daniel's booking page", once another booking took the time.
+  final String? bookingPageLabel;
+
+  /// The coach's address, which opens the chat with them and their booking
+  /// page.
   final String coachSlug;
 }
 
@@ -783,6 +838,8 @@ class ClassJoinStep {
   ClassJoinStep.fromJson(Map<String, dynamic> j)
     : apiPath = jsonString(j, 'api_path'),
       lines = jsonStrings(j, 'lines'),
+      oneWeek = j['one_week'] == null ? const [] : jsonStrings(j, 'one_week'),
+      oneWeekClass = jsonOptString(j, 'one_week_class'),
       button = jsonString(j, 'button'),
       blocked = switch (jsonOptMap(j, 'blocked')) {
         final b? => (
@@ -814,6 +871,14 @@ class ClassJoinStep {
 
   /// What is held on the card and when; what the waiting list means.
   final List<String> lines;
+
+  /// The learners [lines] say this week of a weekly class only for. Sent back
+  /// as `one_week`, so joining never gives, or costs, more than was read.
+  final List<String> oneWeek;
+
+  /// The class [lines] speak of, sent back with [oneWeek]: once it has started,
+  /// the join is refused rather than made for the week after.
+  final String? oneWeekClass;
 
   /// "Add to the class", "Join the waiting list".
   final String button;

@@ -56,13 +56,23 @@ class RetentionTest < ActiveSupport::TestCase
     assert_equal 2, cleared.messages
   end
 
+  test "the security log goes after 1 year" do
+    old, kept = [ 1.year + 1.day, 1.year - 1.day ].map do |ago|
+      SecurityEvent.create!(user: daniel, kind: "sign_in", way: "google", place: "app", created_at: now - ago)
+    end
+
+    assert_equal 1, Retention.clear_old!(now:).sign_ins
+    assert_equal [ kept.id ], SecurityEvent.where(id: [ old, kept ]).pluck(:id)
+  end
+
   test "the job runs it, and each run is logged with what went" do
     notice(Time.current - 100.days)
     lines = []
     logger = Rails.logger
     Rails.logger = ActiveSupport::Logger.new(StringIO.new).tap { |l| l.formatter = ->(_, _, _, msg) { lines << msg } }
     ClearOldRecordsJob.perform_now
-    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages" ], lines.grep(/Retention/)
+    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages, 0 sign_ins",
+                   "Retention: emailed 0 inactive accounts and closed 0" ], lines.grep(/Retention/)
   ensure
     Rails.logger = logger
   end

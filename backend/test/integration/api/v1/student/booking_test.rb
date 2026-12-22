@@ -42,10 +42,36 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     bearer(response.parsed_body.fetch("token"))
   end
 
+  test "wanted times bring suggested starts the screen has on their days too; the declined lesson's screen opens it" do
+    assert_nil ask["suggested"]
+    screen = ask(params: { length: 60, wanted: [ SUNDAY, WEDNESDAY ] })
+    starts = screen["days"].flat_map { _1["parts"] }.flat_map { _1["starts"] }
+    assert_equal "Suggested", screen.dig("suggested", "label")
+    assert screen.dig("suggested", "starts").any?
+    screen.dig("suggested", "starts").each do |start|
+      assert_equal start.except("label"), starts.find { _1["starts_at"] == start["starts_at"] }.except("label")
+      assert start["free"]
+      assert_match(/\A\w{3} \d+ \w{3}, /, start["label"])
+      assert_not_includes [ SUNDAY, WEDNESDAY ], start["starts_at"]
+    end
+
+    asked = create_request(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 07:00"), ends_at: t("2026-12-16 08:00"))
+    get "/api/v1/student/lessons/#{asked.id}", headers: auth(:lisa)
+    assert_nil response.parsed_body["other_times"]
+    asked.update!(status: "declined")
+    get "/api/v1/student/lessons/#{asked.id}", headers: auth(:lisa)
+    assert_equal({ "label" => "Pick another time", "address" => "/my/coaches/daniel-reyes/book?length=60&wanted=2026-12-16T07%3A00%3A00%2B08%3A00" },
+                 response.parsed_body["other_times"])
+    CoachSport.where(coach_profile: daniel).delete_all
+    get "/api/v1/student/lessons/#{asked.id}", headers: auth(:lisa)
+    assert_nil response.parsed_body["other_times"], "the coach takes no bookings"
+  end
+
   test "the booking screen: the coach, the lengths with their price, the days and starts, and the form's words" do
     key = "coaches/#{daniel.id}/video/rally.mp4"
-    daniel.update!(verified_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)
+    daniel.update!(verified_at: t("2026-12-01 10:00"), id_checked_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)
     Review.create!(coach_profile: daniel, author: users(:priya), stars: 5, words: "Patient with Chloe.")
+    PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
     screen = ask
     assert_response :ok
     assert_matches_example "student_booking.json", screen
@@ -53,7 +79,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     # Slice 11, piece 3: the video through a signed link that runs out (Coach::Media::READ_LINK), the badge
     # with its words and line, and the tags in CoachProfile::TAGS order.
     assert_equal [ "https://storage.example.test/#{key}?expires_in=21600", "Watch Daniel's video", true,
-                   { "label" => "Verified Coach", "spoken" => "Verified coach", "line" => "HiCoach has checked this coach." },
+                   { "label" => "Verified Coach", "spoken" => "Verified coach", "line" => "HiCoach has checked this coach's ID and coaching certificate.", "seal" => true },
                    [ "Balls Provided", "Kid-Friendly" ] ],
                  screen["coach"].values_at("video_url", "video_label", "verified", "badge", "tags")
     assert_equal [ [ 30, "30 min", false ], [ 60, "1 h", true ], [ 90, "1 h 30 min", false ], [ 120, "2 h", false ] ],
@@ -67,7 +93,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "", "Me" ], [ learners(:chloe).id, "Chloe" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
     assert_equal [ "Custom time", "Repeat every week", FREE, "Ask Daniel", 12, 300 ],
                  [ screen["custom_label"], screen["repeat_label"], screen["money_line"], screen["button"], screen["max_times"], screen.dig("note", "max") ]
-    assert_equal({ "place" => "Place", "court" => "Court booking", "note" => "Note" }, screen["rows"])
+    assert_equal({ "place" => "Place", "court" => "Court booking", "note" => "Title and note" }, screen["rows"])
 
     longer = ask(params: { length: 90 })
     assert_equal [ "1 h 30 min, S$120" ], longer["length_price_lines"]
@@ -121,8 +147,10 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, Lesson.where(payer: lisa, created_via: "student_booking").count
     assert_equal 1, Notification.where(kind: "booking_requested").count
 
-    send_it(params.merge(note: "Forehand"))
-    assert_refused :conflict, "book_asked_already"
+    [ { note: "Forehand" }, { title: "Match play" } ].each do |other|
+      send_it(params.merge(other))
+      assert_refused :conflict, "book_asked_already"
+    end
   end
 
   test "a note or place with a NUL character is kept without it, and a note that isn't text is no note" do
@@ -329,6 +357,38 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       assert_equal [ "The price of a lesson in the next 6 days is held on your card, not taken. #{FREE}", nil, nil ],
                    nothing.values_at("money_line", "title", "weekly")
     end
+  end
+
+  test "a promo code: the details step says what it takes off, the request keeps it, and a wrong one is refused in words" do
+    with_payments do
+      give_card(lisa)
+      code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
+
+      details = ask("/details", params: { times: [ WEDNESDAY ], promo_code: "summer 10" })
+      assert_equal [ "This lesson is S$40 (S$40 off with SUMMER10).", "S$40 is held on your card, not taken. #{FREE}" ], details.values_at("promo_line", "money_line")
+      wrong = ask("/details", params: { times: [ WEDNESDAY ], promo_code: "nosuch" })
+      assert_equal [ "NOSUCH isn't a code we know. Check the spelling.", "S$80 is held on your card, not taken. #{FREE}" ], wrong.values_at("promo_line", "money_line")
+
+      send_it(times: [ WEDNESDAY ], learner_id: learners(:chloe).id, promo_code: "nosuch")
+      assert_response :unprocessable_entity
+      assert_equal [ "promo_code", "NOSUCH isn't a code we know. Check the spelling." ], response.parsed_body["error"].values_at("code", "message")
+      assert_equal 0, Lesson.where(coach_profile: daniel, starts_at: Time.zone.iso8601(WEDNESDAY)).count
+
+      sent = send_it(times: [ WEDNESDAY ], learner_id: learners(:chloe).id, promo_code: "summer 10")
+      assert_response :ok
+      lesson = Lesson.find(sent["lesson_ids"].sole)
+      assert_equal [ code, 1 ], [ lesson.promo_code, code.uses.counted.count ]
+      assert_equal 4000, Lessons::Payment.new(lesson, now: Time.current).card_cents
+    end
+  end
+
+  test "the promo code row: the booking page's words while Daniel has a code running, null without one" do
+    assert_nil ask.fetch("promo"), "no code of Daniel's"
+    code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
+    assert_equal({ "row" => "Promo code", "unset" => "Add", "label" => "Promo code",
+                   "hint" => "What it takes off shows above the button once you pick a time.", "max" => 40 }, ask["promo"])
+    code.update!(stopped_at: Time.current)
+    assert_nil ask.fetch("promo"), "a stopped code"
   end
 
   test "the place: a suggestion's ticket gives Daniel's distance charge before asking, and the request keeps it" do

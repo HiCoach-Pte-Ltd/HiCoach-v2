@@ -411,6 +411,37 @@ void main() {
       expect(_box, findsNothing);
     });
 
+    testPhone(
+      'a coach who closed their account: the chat is read, and the menu '
+      'has no Block',
+      (t) async {
+        const line =
+            'Daniel is no longer on HiCoach. You can still read this chat, '
+            'but no new messages can be sent.';
+        final app = _app(
+          replies: {
+            ('GET', _daniel): (_) => jsonReply(
+              200,
+              _chat({
+                'blocked': 'by_them',
+                'blocked_line': line,
+                'can_block': false,
+                'can_write': false,
+              }),
+            ),
+          },
+        );
+        await _openDaniel(t, app);
+        expect(find.text(line), findsOneWidget);
+        expect(_box, findsNothing);
+        await t.tap(find.byKey(const ValueKey('chat-menu')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const ValueKey('menu-report')), findsOneWidget);
+        expect(find.byKey(const ValueKey('menu-block')), findsNothing);
+        expect(find.byKey(const ValueKey('menu-unblock')), findsNothing);
+      },
+    );
+
     testPhone('Block from the menu asks first, then shows the blocked line', (
       t,
     ) async {
@@ -437,34 +468,37 @@ void main() {
       );
     });
 
-    testPhone('with no number: the line and a button to hicoach.app', (
-      t,
-    ) async {
-      final sharing = FakeSharing();
+    testPhone('with no number: the line, and a button to add it, after which '
+        'the chat can be written in', (t) async {
+      var added = false;
       final app = _app(
-        overrides: [sharingProvider.overrideWithValue(sharing)],
         replies: {
           ('GET', _daniel): (_) => jsonReply(
             200,
-            _chat({
-              'can_write': false,
-              'write_line':
-                  'Add your WhatsApp number on hicoach.app to send messages.',
-            }),
+            added
+                ? _chat()
+                : _chat({
+                    'can_write': false,
+                    'write_line': 'Add your WhatsApp number to send messages.',
+                  }),
           ),
         },
       );
       await _openDaniel(t, app);
       expect(
-        find.text('Add your WhatsApp number on hicoach.app to send messages.'),
+        find.text('Add your WhatsApp number to send messages.'),
         findsOneWidget,
       );
       expect(_box, findsNothing);
-      await t.tap(find.byKey(const ValueKey('chat-open-web')));
+      await t.tap(find.text('Add your WhatsApp number'));
       await t.pumpAndSettle();
-      expect(sharing.opened, [
-        Uri.parse('https://hicoach.app/chat/daniel-reyes'),
-      ]);
+      final router = app.container.read(routerProvider);
+      expect(router.state.uri.path, Routes.studentNumber);
+
+      added = true;
+      router.pop();
+      await t.pumpAndSettle();
+      expect(_box, findsOneWidget);
     });
 
     testPhone('Report sends what happened and shows the notice; a refusal '
@@ -665,5 +699,26 @@ void main() {
       () => StudentChat.fromJson(_chat({'blocked': 'maybe'})),
       throwsFormatException,
     );
+  });
+
+  testPhone('words typed to one coach never show in the chat with another a '
+      'notice opens', (t) async {
+    final app = _app(
+      replies: {
+        ('GET', '$_chats/mei-tan'): (_) => jsonReply(200, _chat()),
+        ('POST', '$_chats/mei-tan/read'): (_) => jsonReply(200, {'unread': 0}),
+      },
+    );
+    await app.pump(t);
+    // As a tapped notice or link does.
+    app.container.read(routerProvider).go(Routes.studentChat('daniel-reyes'));
+    await t.pumpAndSettle();
+    await t.enterText(_box, 'Can Chloe come at 9 instead?');
+    await t.pumpAndSettle();
+    app.container.read(routerProvider).go(Routes.studentChat('mei-tan'));
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.studentChat('mei-tan'));
+    expect(find.text('Can Chloe come at 9 instead?'), findsNothing);
+    expect(_box, findsOneWidget);
   });
 }

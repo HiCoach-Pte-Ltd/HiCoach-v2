@@ -13,7 +13,7 @@ module Web
 
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: :show
     rate_limit to: SETUPS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "card",
-               with: -> { render json: { error: Copy.refusal("card_unavailable") }, status: :too_many_requests },
+               with: -> { render json: { error: Copy.refusal("slow_down") }, status: :too_many_requests },
                only: %i[setup create pay]
 
     before_action -> { not_found unless Payments.on? }, only: :show

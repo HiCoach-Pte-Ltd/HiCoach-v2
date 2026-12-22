@@ -13,6 +13,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/refusal.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import 'bank_account_controller.dart';
 import 'bank_account_models.dart';
@@ -273,13 +274,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
           ),
           if (_error != null) ...[
             const SizedBox(height: HiCoachShape.space16),
-            Text(
-              _error!,
-              style: HiCoachText.label.copyWith(
-                color: c.danger,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            HcRefusal(_error!),
           ],
           const SizedBox(height: HiCoachShape.space24),
           Text(

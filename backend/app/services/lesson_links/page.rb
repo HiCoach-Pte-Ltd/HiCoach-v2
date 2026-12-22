@@ -133,13 +133,13 @@ module LessonLinks
     end
 
     def place_line
-      @lesson.location_name || (needs_place? ? "You choose the place" : "To be agreed with #{coach_first_name}")
+      @lesson.location_name || (needs_place? ? "You choose the place" : "Agree with #{coach_first_name}")
     end
 
     def court_line
       case @lesson.court_booker
-      when "student" then "You book the court"
-      when "coach" then "#{coach_first_name} books the court"
+      when "student" then "You book it"
+      when "coach" then "#{coach_first_name} books it"
       end
     end
 
@@ -172,6 +172,9 @@ module LessonLinks
       [ credit_sentence, card_sentence ].compact.join(" ")
     end
 
+    # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
+    def shown_cents = payment.card_cents
+
     # While payments are on, a lesson with a part to pay by card needs a saved card to confirm.
     def card_needed? = self.class.card_needed?(@lesson, @now, @user)
 
@@ -179,7 +182,7 @@ module LessonLinks
     # card whatever credit there is: the credit runs out and the lessons go on.
     def self.card_needed?(lesson, now, user = nil)
       return false unless Payments.on?
-      return Fees.charge_cents(lesson.price_cents + lesson.surcharge_cents).positive? if lesson.recurring_series_id
+      return lesson.fee.charge_cents(lesson.price_cents + lesson.surcharge_cents).positive? if lesson.recurring_series_id
 
       Lessons::Payment.new(lesson, now: now, confirming: user).card_cents.positive?
     end

@@ -29,7 +29,7 @@ module GroupClasses
 
     # "You earn S$76.12 with 1 student, and S$184.80 with 4."
     def self.earn_line(request)
-      alone, full = [ 1, request.capacity ].map { |students| students * Fees.coach_receives_cents(Price.cents(request, students)) }
+      alone, full = [ 1, request.capacity ].map { |students| students * request.fee.coach_receives_cents(Price.cents(request, students)) }
       "You earn #{Copy.money(alone)} with 1 student, and #{Copy.money(full)} with #{request.capacity}."
     end
     private_class_method :earn_line

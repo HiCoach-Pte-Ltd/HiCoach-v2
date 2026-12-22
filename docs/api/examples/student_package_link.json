@@ -20,10 +20,21 @@
   "buy": {
     "api_path": "/api/v1/student/package_links/K7QM4-XP2RD/buy",
     "blocked": null,
+    "shown_cents": 95500,
     "auto_renew": {
       "label": "Renew automatically",
       "hint": "When your last hour is booked, we buy this package again at Daniel's price then. We tell you when you have 1 hour left. You can turn this off on your home page.",
       "checked": true
+    },
+    "promo": {
+      "row": "Promo code",
+      "unset": "Add",
+      "label": "Promo code",
+      "hint": "Type a code Daniel gave you. What it takes off shows before you pay.",
+      "max": 40,
+      "code": null,
+      "line": null,
+      "refusal": null
     },
     "payment_line": "S$955 is taken from your card now.",
     "paying_with": "Paying with Visa ending 4242",

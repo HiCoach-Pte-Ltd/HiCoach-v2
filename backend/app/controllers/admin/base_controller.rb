@@ -45,6 +45,7 @@ module Admin
     def current_sign_in?(user) = session[:staff_access_stamp] == ::Identity::Access.stamp(user)
 
     def sign_in_staff(user)
+      SecurityEvent.signed_in(user, way: "google", place: "admin")
       reset_session
       session[:staff_user_id] = user.id
       session[:staff_access_stamp] = ::Identity::Access.stamp(user)
@@ -76,6 +77,13 @@ module Admin
       else "#{minutes / (24 * 60)} days"
       end
       "Card holds last checked #{ago} ago: lessons may go unheld."
+    end
+
+    # A refused form on a list page: the page again with what was typed (its view reads params) and why.
+    def show_again(message)
+      flash.now[:alert] = message
+      index
+      render :index, status: :unprocessable_entity
     end
 
     # "Tue 8 Dec, 3:05 pm" in Singapore time.

@@ -44,9 +44,6 @@ module Student
 
     def title = "#{Coach::LessonDetailLines.title(@lesson)} with #{coach_name}"
 
-    # The rows the top of the page already says (heading and who_line), so fact_rows leaves them out.
-    BAND_ROWS = %w[When Length For].freeze
-
     # The top of the page, as the app's lesson screen has it (App::LessonScreen): the day and time as the
     # heading ("Today, 11:00 am", "Sat 19 Dec, 11:00 am", or "3 times offered"), what it is ("Tennis with
     # Daniel") and whose it is with its length ("Chloe, 1 h").
@@ -61,9 +58,6 @@ module Student
 
     # A booking offering several times, which the coach hasn't picked from yet.
     def offers_several? = @lesson.status == "waiting_for_coach" && @lesson.several_times?
-
-    # The rows under the top of the page: the ones it doesn't already say.
-    def fact_rows = rows.reject { BAND_ROWS.include?(_1.first) }
 
     # Where the place opens on Google Maps, or nil for a place HiCoach can't find. The link is the place's
     # name; screen readers hear MAPS_LABEL after it.
@@ -173,6 +167,14 @@ module Student
       return @review_link if defined?(@review_link)
 
       @review_link = (ReviewPage.link(@user, coach, now: @now) if Reviews::Allowed.taught?(@lesson, @now))
+    end
+
+    # The end of the coach's booking page address that suggests times near this one (BookingPage.suggested), for a
+    # request the coach declined or didn't answer; else nil. A skipped week has its own page for that.
+    def other_times_query
+      return unless @lesson.status == "declined" || @lesson.cancellation&.reason == "no_answer_from_coach"
+
+      BookingPage.other_times_query(coach, @lesson.starts_at, @lesson.duration_minutes) unless @lesson.make_up?
     end
 
     # Where "Take back request" posts, for a booking the coach hasn't answered; else nil.
@@ -300,26 +302,32 @@ module Student
       "/home/lessons/#{@lesson.id}/disagree/files" if !disagreement.writable? && disagreement.files_form
     end
 
-    # Label and value pairs.
+    # Label and value pairs, for the app's lesson screen too. The day, the length and whose lesson it is are at the
+    # top (heading, who_line) and not said again here. A booking offering several times lists them.
     def rows
       [
-        when_row,
+        ([ "Times", @lesson.times.map { Copy.day_time(_1.starts_at) }.join("; ") ] if offers_several?),
         ([ "Repeats", repeats_line ] if weekly?),
-        [ "Length", Copy.duration(@lesson.duration_minutes) ],
-        [ "Place", @lesson.location_name || "To be agreed with #{coach_first_name}" ],
+        ([ "Place", @lesson.location_name || "Agree with #{coach_first_name}" ] if @lesson.location_name || !past?),
         ([ "Court", court_line ] if court_line),
-        ([ "For", @lesson.learner.name ] if @lesson.learner.user_id != @user.id),
         ([ "Paid by", other_payer.name ] if other_payer),
         *price_rows,
         ([ "Payment", payment_line ] if payment_line)
       ].compact
     end
 
+    # The price while it is still to be paid. A booking that asks for a group class has the price for each number of
+    # students instead. A lesson that is over has what was paid (payment_line), and with a promo code also the full
+    # price and what the code took off (spec, "Promo codes", what the student reads).
     def price_rows
-      return GroupClasses::AskedFor.student_rows(@lesson, coach_first_name) if @lesson.for_class?
+      return GroupClasses::AskedFor.student_rows(@lesson, coach_first_name) if @lesson.for_class? && @lesson.status == "waiting_for_coach"
 
-      [ [ "Price", price_line || Copy.money(@lesson.price_cents) ],
-        ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?) ]
+      price = price_line
+      distance = ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if @lesson.surcharge_cents.positive?)
+      return [ distance, [ "Price", price ] ].compact if price
+
+      promo = promo_row
+      promo ? [ distance, [ "Price", Copy.money(@lesson.price_cents) ], [ "Promo code", promo ] ].compact : []
     end
 
     # How a lesson still to be paid is paid: "1 h of credit", "S$80", or "30 min of credit, S$40". It
@@ -331,19 +339,23 @@ module Student
 
       payment = Lessons::Payment.new(@lesson, now: @now, confirming: @user)
       credit = payment.credit_minutes
-      return Copy.money(@lesson.price_cents) if credit.zero?
+      card = Copy.promo_price_of(payment) || Copy.money(payment.lesson_part_cents)
+      return card if credit.zero?
 
-      [ Copy.credits(credit), (Copy.money(payment.lesson_part_cents) if payment.lesson_part_cents.positive?) ].compact.join(", ")
+      [ Copy.credits(credit), (card if payment.lesson_part_cents.positive?) ].compact.join(", ")
+    end
+
+    # A lesson that is over, or was cancelled and charged, says what its code took off beside the price:
+    # "SUMMER10: S$40 off". Nil with no code, when the code took nothing off, or for a lesson nobody pays for.
+    def promo_row
+      return if @lesson.status == "declined" || (@lesson.status == "cancelled" && !@lesson.cancellation&.charged?)
+
+      payment = Lessons::Payment.new(@lesson, now: @now)
+      "#{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off" if payment.promo_off_cents.positive?
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence
 
-    # A booking offering several times lists them until the coach picks one.
-    def when_row
-      return [ "When", Copy.day_time(@lesson.starts_at) ] unless offers_several?
-
-      [ "Times offered", @lesson.times.map { Copy.day_time(_1.starts_at) }.join("; ") ]
-    end
     def note_for_coach = @lesson.student_note_for_coach.presence
 
     # The notes, as the app's lesson screen labels them: [["From Daniel", text], ["From you", text]], the
@@ -379,6 +391,7 @@ module Student
         charge = late_charge(cancellation)
         why = Copy.cancel_detail("student", cancellation.detail)
         [ "#{who} cancelled #{this_lesson(on)}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
+      when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time. Nothing is charged."
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
@@ -466,8 +479,8 @@ module Student
 
     def court_line
       case @lesson.court_booker
-      when "student" then "You book the court"
-      when "coach" then "#{coach_first_name} books the court"
+      when "student" then "You book it"
+      when "coach" then "#{coach_first_name} books it"
       end
     end
   end

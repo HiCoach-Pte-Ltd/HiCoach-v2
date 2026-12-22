@@ -68,7 +68,13 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ { "id" => chloe.id, "name" => "Chloe", "button" => "Cancel Chloe's place", "question" => "Cancel Chloe's place in this class?",
                      "note" => nil, "cost" => nil, "choices" => [ { "scope" => "this_class", "label" => "Yes, cancel the place" } ],
                      "keep" => "Keep the place", "line" => "You aren't charged for cancelling. Daniel is told." } ], body["learners"]
-    assert_equal({ "join" => "Add to the class", "wait" => nil, "message" => "Message Daniel" }, body["buttons"])
+    assert_equal({ "join" => "Add to the class", "wait" => nil, "message" => "Message Daniel", "booking_page" => nil }, body["buttons"])
+    shown = group_class.url.delete_prefix("https://")
+    assert_equal [ "Bring a friend", "3 places are left. Send your friends the link and they can join the class themselves.", "Invite a friend" ],
+                 body["invite"].values_at("title", "line", "button")
+    assert_equal({ "url" => group_class.url, "shown" => shown, "code" => group_class.display_code, "heading" => "Beginners' clinic with Daniel Reyes",
+                   "message" => "I've booked a place in Daniel's group class, Beginners' clinic: Wed 16 Dec, 8:00 am at Kallang Tennis Centre. " \
+                                "3 places are left. See the details and join here: #{shown}" }, body.dig("invite", "share"))
     assert_equal [ group_class.url, "https://hicoach.app/chat/daniel-reyes" ], body.values_at("web_url", "chat_url")
   end
 

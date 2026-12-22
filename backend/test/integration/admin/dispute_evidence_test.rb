@@ -49,6 +49,13 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
     assert_equal [ [ @staff.id, chat.id ] ], ChatOpening.pluck(:staff_id, :conversation_id)
   end
 
+  test "the coach's record that the student didn't show up is among the reports" do
+    StudentNoShows.record(@lesson, now: t("2026-12-08 10:20"))
+    evidence
+    assert_select "td", "Tue 8 Dec 2026, 10:20 am"
+    assert_select "td", "Student didn't show up, recorded by the coach"
+  end
+
   test "with nothing recorded, each part says so, and no chat opening is logged" do
     evidence
     assert_response :ok
@@ -89,6 +96,13 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
                                         amount_cents: 6000, reason: "DUPLICATE", opened_at: t("2026-12-12 08:45"))
     chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
     Message.create!(conversation: chat, sent_by: "student", sender: users(:lisa), body: "Chloe can't come on Thursday", created_at: t("2026-12-09 19:55"))
+
+    # The Disputes page links to it while the dispute is open, and once it is over.
+    get admin_disputes_path
+    assert_select "a[href=?]", evidence_admin_dispute_path(class_dispute), "Evidence"
+    class_dispute.update!(status: "WON")
+    get admin_disputes_path
+    assert_select "a[href=?]", evidence_admin_dispute_path(class_dispute), "Evidence"
 
     get evidence_admin_dispute_path(class_dispute)
     assert_response :ok

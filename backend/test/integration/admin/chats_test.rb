@@ -39,6 +39,30 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
     assert_not_includes body, users(:alex).email
   end
 
+  test "not answering lists the lesson requests a coach has left for 24 hours, a weekly lesson once" do
+    Lesson.waiting_for_coach.update_all(status: "declined")
+    series = RecurringSeries.create!(coach_profile: coach, learner: learners(:chloe), payer: users(:lisa), sport: sports(:tennis),
+                                     weekday: 1, start_minute: 600, duration_minutes: 60, starts_on: Date.new(2026, 12, 14), rate_cents: 8000)
+    ask = ->(asked, day, **more) do
+      create_request(learner: :chloe, payer: users(:lisa), starts_at: t("#{day} 10:00"), ends_at: t("#{day} 11:00"), created_at: t(asked), **more)
+    end
+    ask.("2026-12-10 09:00", "2026-12-21", recurring_series: series, series_usual_starts_at: t("2026-12-21 10:00"))
+    first_week = ask.("2026-12-10 09:00", "2026-12-14", recurring_series: series, series_usual_starts_at: t("2026-12-14 10:00"))
+    one_off = ask.("2026-12-11 12:00", "2026-12-18")
+    ask.("2026-12-11 12:01", "2026-12-19")
+    ask.("2026-12-09 09:00", "2026-12-20").update!(status: "confirmed")
+
+    at_sample_time { get "/admin/chats" }
+    assert_response :ok
+    links = css_select("section[aria-labelledby=requests-waiting] tbody a").map { _1["href"] }
+    assert_equal [ first_week, one_off ].map { "/admin/lessons/#{_1.id}" }, links, "longest wait first"
+    assert_select ".admin-tabs a.is-current .admin-count", "2"
+
+    Lesson.waiting_for_coach.update_all(status: "declined")
+    at_sample_time { get "/admin/chats" }
+    assert_select "section[aria-labelledby=requests-waiting] .admin-empty", "No coach has left a lesson request for 24 hours."
+  end
+
   test "opening a chat logs who opened it and when, then shows every message with who sent it" do
     chat = chat_with(:lisa, [ "coach", "See you Saturday.", "2026-12-10 18:00" ], [ "student", "Great", "2026-12-10 18:05" ])
 

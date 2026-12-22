@@ -592,10 +592,8 @@ class _Classes extends StatelessWidget {
 }
 
 /// A class, as on the coach's booking page: when, what, with whom, where and
-/// how far, the places left and the price. A tap opens its hicoach.app page
-/// in the browser (the app's class screen is for a class the family is in),
-/// which the icon at the right says; a screen reader hears the row as one
-/// button.
+/// how far, the places left and the price. A tap opens the class, where it can
+/// be joined; a screen reader hears the row as one button.
 class _ClassRowView extends ConsumerWidget {
   const _ClassRowView(this.row);
 
@@ -605,10 +603,7 @@ class _ClassRowView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
-    void open() {
-      final uri = Uri.tryParse(row.webUrl);
-      if (uri != null) ref.read(sharingProvider).open(uri);
-    }
+    void open() => openPage(context, ref.read(sharingProvider), row.webUrl);
 
     Text line(String text, {Color? color}) =>
         Text(text, style: HiCoachText.label.copyWith(color: color ?? c.ink));
@@ -626,40 +621,26 @@ class _ClassRowView extends ConsumerWidget {
               border: Border.all(color: pressed ? c.emerald600 : c.line),
               borderRadius: radius,
             ),
-            child: Row(
+            width: double.infinity,
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: HiCoachShape.space8,
+              spacing: 2,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      line(row.whenLine, color: c.grey),
-                      Text(
-                        row.title,
-                        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                      ),
-                      line(row.coachLine),
-                      line(row.locationName),
-                      if (row.distanceLine case final distance?)
-                        line(distance, color: c.grey),
-                      Text(
-                        row.placesLine,
-                        style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                      ),
-                      line(row.priceLine),
-                      if (row.firstLine case final first?) line(first),
-                    ],
-                  ),
+                line(row.whenLine, color: c.grey),
+                Text(
+                  row.title,
+                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
-                ExcludeSemantics(
-                  child: Icon(
-                    Symbols.open_in_new_rounded,
-                    size: 20,
-                    color: c.grey,
-                  ),
+                line(row.coachLine),
+                line(row.locationName),
+                if (row.distanceLine case final distance?)
+                  line(distance, color: c.grey),
+                Text(
+                  row.placesLine,
+                  style: HiCoachText.labelStrong.copyWith(color: c.ink),
                 ),
+                line(row.priceLine),
+                if (row.firstLine case final first?) line(first),
               ],
             ),
           ),
@@ -766,19 +747,10 @@ class _CardWords extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       spacing: 6,
                       children: [
-                        Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            color: c.emerald500,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Symbols.check_rounded,
-                            size: 14,
-                            weight: 700,
-                            color: c.ink,
-                          ),
+                        BadgeSeal(
+                          filled: badge.seal,
+                          size: 20,
+                          color: c.emerald700,
                         ),
                         Flexible(
                           child: Text(

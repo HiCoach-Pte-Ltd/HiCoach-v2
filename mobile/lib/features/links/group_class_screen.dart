@@ -12,6 +12,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/link_line.dart';
 import '../places/open_in_maps.dart';
+import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
 import 'class_weather_sheet.dart';
 import 'group_class_controller.dart';
@@ -310,6 +311,13 @@ class _Body extends StatelessWidget {
                 ),
                 if (details.place.mapsUrl != null)
                   OpenInMapsLink(mapsUrl: details.place.mapsUrl!),
+                if (details.rain case final rain?) ...[
+                  if (rain.line case final line?)
+                    _Fact(icon: Symbols.rainy_rounded, text: line),
+                  if (rain.check case final check?)
+                    _Fact(icon: Symbols.umbrella_rounded, text: check.line),
+                  const RainCredit(),
+                ],
                 // The file holds one class: a weekly class says so.
                 if (onAddToCalendar != null)
                   HcLinkLine(
@@ -553,7 +561,8 @@ class _StudentList extends StatelessWidget {
 
 /// "Chloe", with "Lisa Moh pays" under it when a parent pays, and "Pays
 /// monthly" or "Lisa Moh pays monthly" for someone whose month, paid before
-/// monthly payments were taken out, covers this class.
+/// monthly payments were taken out, covers this class. On the waiting list,
+/// "Joins automatically" or "Asked to be told".
 class _StudentRow extends StatelessWidget {
   const _StudentRow({required this.student, required this.first});
 
@@ -587,6 +596,8 @@ class _StudentRow extends StatelessWidget {
               '${student.paysMonthly ? ' monthly' : ''}',
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
+          if (student.wayLine case final line?)
+            Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
         ],
       ),
     );

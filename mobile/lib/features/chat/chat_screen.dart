@@ -148,6 +148,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       (_) => ChatMenuSheet(
         firstName: thread.firstName,
         blockedByMe: thread.blocked == ChatBlock.byYou,
+        canBlock: thread.canBlock,
       ),
     );
     if (!mounted) return;
@@ -239,10 +240,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             Expanded(child: body),
             if (thread != null && thread.blocked != null)
               ChatBlockedNotice(
-                line: thread.blocked == ChatBlock.byYou
-                    ? 'You blocked ${thread.firstName}. Neither of you can '
-                          'send messages here.'
-                    : "You can't send messages in this chat.",
+                line:
+                    thread.blockedLine ??
+                    (thread.blocked == ChatBlock.byYou
+                        ? 'You blocked ${thread.firstName}. Neither of you '
+                              'can send messages here.'
+                        : "You can't send messages in this chat."),
                 canUnblock: thread.blocked == ChatBlock.byYou,
                 error: _error,
                 onUnblock: () => _try(

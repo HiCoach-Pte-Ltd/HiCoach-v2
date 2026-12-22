@@ -51,21 +51,22 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "cancellation_window_hours" => 24, "cancellation_night_before" => nil, "minimum_notice_hours" => 0,
                    "travel_minutes" => 0, "weather_step_minutes" => 15, "reschedule_times_limit" => nil,
                    "trips_start_from" => nil, "trips_start_place_id" => nil, "trips_start_address" => nil, "surcharge_tiers" => [], "surcharge_when_no_trip" => false, "tags" => [],
-                   "custom_times" => true, "confirm_same_time_accept" => true }, body["settings"])
+                   "custom_times" => true, "confirm_same_time_accept" => true, "in_find_a_coach" => true }, body["settings"])
     assert_equal [ "2 hours before", "4 hours before", "6 hours before", "12 hours before", "24 hours before", "48 hours before",
                    "72 hours before", "6 pm the night before", "7 pm the night before", "8 pm the night before",
                    "9 pm the night before", "10 pm the night before" ], body.dig("choices", "cancellation").map { _1["label"] }
     assert_equal [ "No limit", "No reschedules", "1 time", "2 times", "3 times", "5 times" ], body.dig("choices", "reschedule_times").map { _1["label"] }
     assert_equal [ "15 minutes", "20 minutes", "30 minutes", "1 hour", "Whole lesson" ], body.dig("choices", "weather_step").map { _1["label"] }
-    assert_equal 6, body.dig("choices", "tags").size
+    assert_equal [ "Balls Provided", "Kid-Friendly", "Group Lessons", "Court Provided", "Court Booking Required" ],
+                 body.dig("choices", "tags").map { _1["label"] }
     assert_equal "Students can cancel free until 24 hours before a lesson. Lessons already booked keep the window they were booked with.",
                  body.dig("lines", "cancellation")
   end
 
   test "PATCH changes only the settings sent; the night-before window replaces the hours and back" do
-    patch_settings(:new_coach, cancellation_night_before: "20:00", travel_minutes: 15, tags: %w[trial_class kid_friendly])
+    patch_settings(:new_coach, cancellation_night_before: "20:00", travel_minutes: 15, tags: %w[court_provided kid_friendly])
     assert_response :ok
-    assert_equal [ nil, "20:00", 15, %w[kid_friendly trial_class], 15 ],
+    assert_equal [ nil, "20:00", 15, %w[kid_friendly court_provided], 15 ],
                  body["settings"].values_at("cancellation_window_hours", "cancellation_night_before", "travel_minutes", "tags", "weather_step_minutes")
     assert_equal "Students can cancel free until 8 pm the night before a lesson. Lessons already booked keep the window they were booked with.",
                  body.dig("lines", "cancellation")
@@ -108,7 +109,8 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
   test "a setting that isn't one of its choices is 422 invalid_setting and nothing changes" do
     [ { travel_minutes: 7 }, { cancellation_window_hours: 3 }, { cancellation_night_before: "17:00" }, { cancellation_night_before: "8pm" },
       { weather_step_minutes: "soon" }, { reschedule_times_limit: 4 }, { tags: [ "free_coffee" ] }, { surcharge_when_no_trip: "yes" },
-      { trips_start_from: "x" * 121 }, { custom_times: "off" }, { custom_times: nil }, { confirm_same_time_accept: "no" } ].each do |change|
+      { trips_start_from: "x" * 121 }, { custom_times: "off" }, { custom_times: nil }, { confirm_same_time_accept: "no" },
+      { in_find_a_coach: "off" }, { in_find_a_coach: nil }, { tags: %w[trial_class] } ].each do |change|
       patch_settings(:new_coach, **change)
       assert_response :unprocessable_entity, change.inspect
       assert_equal "invalid_setting", error_code
@@ -315,7 +317,15 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     post "/api/v1/coach/setup/invite_done", headers: auth(:new_coach), as: :json
     assert_response :ok
     assert_equal [ "5 of 6 done", "photo_video" ], body.values_at("label", "next_step")
-    assert_equal [ "Tennis", "S$80 an hour" ], body["steps"].values_at(1, 3).map { _1["line"] }
+    assert_equal [ "Tennis", "S$80 an hour", "Mon" ], body["steps"].values_at(1, 3, 4).map { _1["line"] }
+
+    morning = [ { starts: "07:00", ends: "10:00" } ]
+    { [ 6, 1, 3 ] => "Mon, Wed, Sat", (1..7).to_a => "Every day", [] => "When students can book you" }.each do |days, line|
+      put_hours(:new_coach, days.map { { weekday: _1, blocks: morning } })
+      get "/api/v1/coach/setup", headers: auth(:new_coach)
+      assert_equal line, body["steps"][4]["line"]
+    end
+    put_hours(:new_coach, [ { weekday: 1, blocks: morning } ])
 
     coach_profiles(:new_coach).update!(photo_url: "https://hicoach.app/images/coaches/ben-ong.jpg")
     get "/api/v1/coach/setup", headers: auth(:new_coach)
@@ -337,6 +347,22 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 422, "too_many_times", "Offer one new time." ], [ response.status, error_code, error_message ]
     at_sample_time { post path, params: { times: times.first(1), scope: "this_lesson" }, headers: auth(:daniel), as: :json }
     assert_response :created
+  end
+
+  # Spec, "Decisions of 21 Dec 2026".
+  test "a coach takes themselves out of Find a coach and comes back; the points line stays away meanwhile" do
+    coach = coach_profiles(:daniel)
+    at_sample_time do
+      5.times { |n| coach.penalty_points.create!(reason: "added_by_staff", added_by: users(:daniel), note: "Test", given_at: Time.current - n.hours) }
+      patch_settings(:daniel, in_find_a_coach: false)
+      assert_equal [ false, "You're not in Find a coach. Anyone with your link can still book you.", nil ],
+                   [ body.dig("settings", "in_find_a_coach"), body.dig("lines", "in_find_a_coach"), body.dig("find_coach", "hidden_line") ]
+
+      patch_settings(:daniel, in_find_a_coach: true)
+      assert_equal [ true, "Students who don't know you yet can find you and your open group classes." ],
+                   [ body.dig("settings", "in_find_a_coach"), body.dig("lines", "in_find_a_coach") ]
+      assert_match "hidden from Find a coach", body.dig("find_coach", "hidden_line")
+    end
   end
 
   # Slice 11, piece 10.

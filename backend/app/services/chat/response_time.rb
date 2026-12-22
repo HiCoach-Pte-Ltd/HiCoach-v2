@@ -17,8 +17,11 @@ module Chat
       @now = now
     end
 
-    # "Usually replies within 1 hour", or nil until there are enough replies.
+    # "Usually replies within 1 hour", or nil until there are enough replies, and for a coach who
+    # can no longer reply: one who closed their own account, whose chats stay to be read.
     def line
+      return nil if Identity::Access.closed?(@coach.user)
+
       typical = seconds
       return nil unless typical
 

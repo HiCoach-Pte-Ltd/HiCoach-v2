@@ -10,7 +10,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
-import '../links/links_test.dart' show FakeSharing;
 
 // "Holidays" in the app (piece A9, 3), on the API's example answers
 // (docs/api/examples/student_holidays.json, student_holiday_preview.json and
@@ -535,8 +534,7 @@ void main() {
 
   testPhone('changes the dates: the review asks first, and Holidays shows '
       'the notice and the new dates', (t) async {
-    final sharing = FakeSharing();
-    final app = await _onHolidays(t, _app(sharing: sharing));
+    final app = await _onHolidays(t, _app());
     await _tap(t, _inCard(find.text('Change dates')));
     expect(_at(app), Routes.studentHolidayChange(_id));
     // The holiday's own dates, picked.
@@ -563,9 +561,11 @@ void main() {
       expect(_inSheet(find.text(text)), findsOneWidget, reason: text);
     }
     expect(_inSheet(find.text('Back on.')), findsNWidgets(2));
-    // The class place opens on hicoach.app, where joining happens.
+    // The class opens over the review, which waits under it.
     await _tap(t, _inSheet(find.text('Open the class')));
-    expect(sharing.opened, [Uri.parse('https://hicoach.app/g/AB12CD')]);
+    expect(_at(app), Routes.studentClassLink('AB12C-D34EF'));
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
 
     await _tap(t, _inSheet(find.widgetWithText(FilledButton, 'Change dates')));
     expect(app.requestsTo('PATCH', '$_path/$_id').single.data, {

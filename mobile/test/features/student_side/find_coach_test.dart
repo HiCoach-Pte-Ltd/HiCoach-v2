@@ -69,20 +69,6 @@ Map<String, dynamic> _answer(RequestOptions o) {
   return base;
 }
 
-/// Records what the app asked to open in the browser.
-class _FakeSharing implements Sharing {
-  @override
-  dynamic noSuchMethod(Invocation _) => throw UnimplementedError();
-
-  final opened = <Uri>[];
-
-  @override
-  Future<bool> open(Uri uri) async {
-    opened.add(uri);
-    return true;
-  }
-}
-
 /// Lisa's phone. [reply] answers first; the examples the rest.
 TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
@@ -206,10 +192,9 @@ void main() {
   });
 
   // Slice 11, piece 9.
-  testPhone('Group classes on the switch: the rows, each opening its page '
-      'in the browser, and the filters kept', (t) async {
-    final sharing = _FakeSharing();
-    final app = _app(sharing: sharing);
+  testPhone('Group classes on the switch: the rows, each opening the '
+      'class, and the filters kept', (t) async {
+    final app = _app();
     await app.pump(t);
     await _open(t, app);
     final classes = find.descendant(
@@ -236,12 +221,10 @@ void main() {
       expect(find.text(line), findsOneWidget, reason: line);
     }
     await _tap(t, find.text("Beginners' clinic"));
-    expect(sharing.opened, [Uri.parse('https://hicoach.app/g/K7QM4XP2RD')]);
-    expect(
-      _path(app),
-      Routes.studentFind,
-      reason: 'the app stays where it was',
-    );
+    expect(_path(app), Routes.studentClassLink('K7QM4XP2RD'));
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(_path(app), Routes.studentFind);
 
     await _tap(t, _sport('tennis'));
     expect(_asked(app)['sport'], 'tennis');
@@ -355,21 +338,21 @@ void main() {
       'sport': 'pickleball',
       'tags[]': ['kid_friendly'],
     });
-    await _tap(t, _tag('trial_class'));
+    await _tap(t, _tag('court_provided'));
     expect(_asked(app), {
       'sport': 'pickleball',
-      'tags[]': ['kid_friendly', 'trial_class'],
+      'tags[]': ['kid_friendly', 'court_provided'],
     });
     await _tap(t, _tag('kid_friendly'));
     expect(_asked(app), {
       'sport': 'pickleball',
-      'tags[]': ['trial_class'],
+      'tags[]': ['court_provided'],
     });
 
     await _pickArea(t, 'Ang Mo Kio');
     expect(_asked(app), {
       'sport': 'pickleball',
-      'tags[]': ['trial_class'],
+      'tags[]': ['court_provided'],
       'area': 'ang-mo-kio',
     });
 
@@ -652,6 +635,35 @@ void main() {
       expect(_path(app), Routes.studentFind);
       await _tap(t, find.byTooltip('Back'));
       expect(_path(app), Routes.studentHome);
+    });
+
+    testPhone('says what is owed first, and leads to Your card', (t) async {
+      final app = _app(
+        reply: (o) => o.path == _home
+            ? jsonReply(200, {
+                ..._example('home'),
+                'to_pay': {
+                  'title': r'S$80 to pay',
+                  'line': "You can't book another lesson until this is paid.",
+                  'button': "See what's owed",
+                },
+              })
+            : null,
+      );
+      await app.pump(t);
+      expect(
+        t.getTopLeft(find.text(r'S$80 to pay')).dy,
+        lessThan(t.getTopLeft(find.text('Waiting for you')).dy),
+      );
+      await _tap(t, find.text("See what's owed"));
+      expect(_path(app), Routes.studentCard);
+    });
+
+    test('a Home kept from before the API said what is owed still reads', () {
+      expect(
+        StudentHome.fromJson(_example('home')..remove('to_pay')).toPay,
+        isNull,
+      );
     });
 
     testPhone('has no Find a coach when the API sends none', (t) async {

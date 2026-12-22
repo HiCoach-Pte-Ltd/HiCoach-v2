@@ -17,6 +17,9 @@ module Student
     # there it says this, with a link to this page on hicoach.app (WEB_PATH).
     BROWSER = "The app can't open the card form in a browser. Add or change your card on hicoach.app.".freeze
     WEB_PATH = "account/card".freeze
+    BLOCKED = "You can't book another lesson until this is paid.".freeze
+    # On Home, which says that something is owed and leads here (Recommended: Claude's choice, 22 Dec 2026).
+    OWED_BUTTON = "See what's owed".freeze
 
     # What Pay now did. approve: the lesson or class place whose payment the bank wants to approve with the
     # person, on its own page; notice: PAID; refusal: the code of the sentence when something still isn't paid.
@@ -47,6 +50,14 @@ module Student
       Paid.new(approve: nil, notice: (PAID if charges.any?), refusal: nil)
     end
 
+    # What Home says about it: {title: "S$80 to pay", line:, button:}; nil with nothing owed, and while payments
+    # are off, when nobody is kept from booking (BookingPage).
+    def self.on_home(user, now:)
+      return unless Payments.on? && UnpaidCharge.owing_by?(user)
+
+      { title: new(user, now: now).owed_title, line: BLOCKED, button: OWED_BUTTON }
+    end
+
     # The login's saved card, expired or not; nil with none.
     attr_reader :card
     # The login's UnpaidCharges still owing, oldest first.
@@ -55,7 +66,12 @@ module Student
     def initialize(user, now:)
       @card = user.payment_cards.active.first
       @expired = @card&.expired?(Credits.today(now)) || false
-      @owed = UnpaidCharge.owing.where(payer: user).includes(:lesson, group_class_place: :group_class).order(:created_at).to_a
+      @owed = UnpaidCharge.owing.where(payer: user)
+                          .includes(:lesson, group_class_place: :group_class, package_purchase: { coach_profile: :user })
+                          .order(:created_at).to_a
+      # What a card can pay. The credit used from a package whose payment the bank took back is paid to
+      # HiCoach another way (Payments::Unpaid.pay).
+      @by_card = @owed.reject(&:for_package?)
     end
 
     def expired? = @expired
@@ -68,18 +84,24 @@ module Student
     def add_button = @card ? "Use a different card" : "Add a card"
 
     # The amber box's heading, as the drawing has it: "S$80 to pay".
-    def owed_title = "#{total} to pay"
+    def owed_title = "#{Copy.money(@owed.sum(&:amount_cents))} to pay"
 
-    # Only with a card to try.
-    def pay_button = ("Pay #{total} now" if usable?)
+    # Only with a card to try, and something a card can pay.
+    def pay_button = ("Pay #{Copy.money(@by_card.sum(&:amount_cents))} now" if usable? && @by_card.any?)
 
     def owed_hint
-      "You can't book another lesson until this is paid. " \
+      return BLOCKED if @by_card.empty?
+
+      "#{BLOCKED} " \
         "#{usable? ? 'Pay now with your card, or use a different card: it is taken from the card you add.' : 'It is taken from the card you add.'}"
     end
 
-    # "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined."
+    # "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined." For a package whose
+    # payment the bank took back: "S$366.04 for the credit you used with Daniel isn't paid: your bank took back
+    # the payment for the package. Message HiCoach on WhatsApp to pay it."
     def line(charge)
+      return package_line(charge) if charge.for_package?
+
       "#{Copy.money(charge.amount_cents)} for your #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}."
     end
 
@@ -88,10 +110,13 @@ module Student
 
     # The three facts under the button (spec, "Student screens in the phone app"): nothing is taken, unless
     # something is owed; HiCoach never sees the number; only Singapore cards.
-    def facts_line = "#{'Nothing is taken when you add a card. ' if @owed.empty?}#{Payments::PageBand::SAFE}"
+    def facts_line = "#{'Nothing is taken when you add a card. ' if @by_card.empty?}#{Payments::PageBand::SAFE}"
 
     private
 
-    def total = Copy.money(@owed.sum(&:amount_cents))
+    def package_line(charge)
+      coach = Copy.first_name(charge.coach_profile.user.name)
+      "#{Copy.money(charge.amount_cents)} for the credit you used with #{coach} isn't paid: #{charge.why}. Message HiCoach on WhatsApp to pay it."
+    end
   end
 end

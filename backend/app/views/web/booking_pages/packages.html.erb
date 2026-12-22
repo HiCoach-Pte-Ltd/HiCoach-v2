@@ -1,0 +1,52 @@
+<% content_for :title, "#{@offered.title} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
+<% state = @offered.state %>
+<% listed = %i[signed_out own open].include?(state) %>
+
+<%# The coach's packages on offer (PackageLinks::Offered), in the package link page's frame: the Ink band with the
+    way back to the booking page and the coach, then each package as its link page shows it (the deal or the
+    price, then "Use it by") with one button, which opens that page. Nothing is bought here. %>
+<%= render "web/shared/head", title: @offered.heading, sheet: false,
+      page: @offered, back_path: @offered.booking_path, back_label: @offered.back_label,
+      **(listed ? { line: @offered.line } : {}) %>
+
+<div class="web-detail">
+  <%# A refused pick says why; a stopped login has the same sentence below, once. %>
+  <% if flash[:package_error] && state != :stopped %>
+    <p class="web-error" role="alert"><%= flash[:package_error] %></p>
+  <% end %>
+
+  <% if state == :stopped %>
+    <p class="web-error" role="alert"><%= @offered.line %></p>
+  <% elsif state == :none %>
+    <%# No dead end: what the coach does offer, and Message below. %>
+    <div class="web-empty"><p class="web-empty-text"><%= @offered.line %></p></div>
+    <a class="web-button" href="<%= @offered.booking_path %>"><%= @offered.book_button %></a>
+  <% else %>
+    <div class="web-offers">
+      <% @offered.offers.each do |offer| %>
+        <section class="web-offer" aria-labelledby="offer-<%= offer.id %>">
+          <h2 class="web-box-title" id="offer-<%= offer.id %>"><%= offer.title %></h2>
+          <% if offer.deal %>
+            <%= render "web/package_links/deal", deal: offer.deal %>
+          <% end %>
+          <%= render "web/home/facts", rows: offer.rows, notes: [], maps_url: nil %>
+          <% if state == :open %>
+            <%= button_to offer.button, "#{@offered.path}/#{offer.id}", class: "web-button" %>
+          <% elsif state == :signed_out %>
+            <a class="web-button" href="#sign-in"><%= PackageLinks::Offered::SIGN_IN_BUTTON %><span class="web-sr">: <%= offer.title %></span></a>
+          <% end %>
+        </section>
+      <% end %>
+    </div>
+    <% if state == :signed_out %>
+      <%= render "web/shared/sign_in_pop", heading: PackageLinks::Offered::SIGN_IN_BUTTON, return_to: @offered.path %>
+    <% end %>
+  <% end %>
+
+  <% unless state == :own %>
+    <div class="web-actions" role="group" aria-label="Ask about these packages">
+      <a class="web-action" href="/chat/<%= @offered.coach.slug %>">Message <%= @offered.coach_first_name %><%= icon(:messages) %></a>
+    </div>
+  <% end %>
+</div>

@@ -8,6 +8,7 @@ import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/calendar/phone_calendar.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
+import 'package:hi_coach/features/student_side/booking_coach.dart';
 import 'package:hi_coach/features/student_side/booking_models.dart';
 import 'package:hi_coach/features/student_side/calendar_offer_card.dart';
 import 'package:hi_coach/features/student_side/coach_video_screen.dart';
@@ -228,6 +229,7 @@ TestApp _app({
   Future<void>? Function(RequestOptions)? wait,
   PhoneCalendar? iphone,
   bool web = false,
+  int placeChargeCents = 2000,
   VideoPlayerController Function(Uri)? video,
 }) => TestApp(
   token: 'tok',
@@ -259,7 +261,7 @@ TestApp _app({
           ('POST', '$_booking/place') => jsonReply(200, {
             'name': 'Kallang Tennis Centre',
             'address': '52 Stadium Rd, Singapore',
-            'charge_cents': 2000,
+            'charge_cents': placeChargeCents,
             'charge_line': 'Daniel adds S\$20 for the trip to this place.',
           }),
           ('POST', _booking) => jsonReply(200, _sent()),
@@ -594,11 +596,13 @@ void main() {
         'Agree with Daniel',
         'Court booking',
         'Not sure yet',
-        'Note',
-        'Add',
+        'Title and note',
+        'Promo code',
       ]) {
         expect(find.text(word), findsOneWidget, reason: word);
       }
+      // The note and the promo code, neither set.
+      expect(find.text('Add'), findsNWidgets(2));
     });
 
     testPhone('the money line is read again as the request changes', (t) async {
@@ -664,12 +668,15 @@ void main() {
       expect(find.text('Who books the court?'), findsOneWidget);
       await _tapText(t, 'Daniel books the court');
       // One row is open at a time: the court row closes, saying what is set.
-      await _tapText(t, 'Note');
+      await _tapText(t, 'Title and note');
       expect(find.text('Who books the court?'), findsNothing);
       expect(find.text('Daniel books the court'), findsOneWidget);
       await typeIn(t, 'Note for Daniel', 'Backhand please');
       await t.pumpAndSettle();
       expect(find.text('Backhand please'), findsNWidgets(2));
+      await typeIn(t, 'Lesson title (optional)', 'Match play');
+      await t.pumpAndSettle();
+      expect(find.text('Match play, Backhand please'), findsOneWidget);
       await _ask(t);
       expect(_lastBody(app), {
         'times': ['2026-12-13T07:00:00+08:00'],
@@ -677,6 +684,7 @@ void main() {
         'repeat': false,
         'learner_id': '00000000-0000-4000-8000-000000000031',
         'court_booker': 'coach',
+        'title': 'Match play',
         'note': 'Backhand please',
       });
     });
@@ -735,6 +743,183 @@ void main() {
     });
   });
 
+  group('The promo code', () {
+    const off = 'This lesson is S\$40 (S\$40 off with SUMMER10).';
+    const held40 =
+        'S\$40 is held on your card, not taken. Free to cancel until 24 hours '
+        'before.';
+    const unknown = "NOSUCH isn't a code we know. Check the spelling.";
+
+    /// The details as the API answers a code: SUMMER10 takes half off, any
+    /// other is unknown and changes nothing.
+    ResponseBody? details(RequestOptions o) {
+      if (o.path != '$_booking/details') return null;
+      return switch (o.queryParameters['promo_code']) {
+        null => null,
+        'SUMMER10' => jsonReply(200, {
+          ..._details(money: held40),
+          'promo_line': off,
+        }),
+        _ => jsonReply(200, {..._details(), 'promo_line': unknown}),
+      };
+    }
+
+    Future<void> typeCode(WidgetTester t, String code) async {
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      await typeIn(t, 'Promo code', code);
+    }
+
+    bool canAsk(WidgetTester t) =>
+        t
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Ask Daniel'),
+            )
+            .onPressed !=
+        null;
+
+    testPhone('no row while the coach has no code running', (t) async {
+      final app = await _book(
+        t,
+        _app(screen: _screen(changes: {'promo': null})),
+      );
+      await _toDetails(t);
+      expect(find.text('Title and note'), findsOneWidget);
+      expect(find.text('Promo code'), findsNothing);
+      await _ask(t);
+      expect(_lastBody(app), isNot(contains('promo_code')));
+    });
+
+    testPhone('a code typed is asked about once the typing stops, and the '
+        "API's line shows before the money line", (t) async {
+      final app = await _book(t, _app(reply: details));
+      await _toDetails(t);
+      await typeCode(t, 'summer10');
+      expect(
+        find.text(
+          'What it takes off shows above the button once you pick a time.',
+        ),
+        findsOneWidget,
+      );
+      // In capitals as typed: in the box and on the row.
+      expect(find.text('SUMMER10'), findsNWidgets(2));
+      // Not asked yet, and the button waits for the answer.
+      expect(_requests(app, 'GET', '$_booking/details'), hasLength(1));
+      expect(canAsk(t), isFalse);
+      await pause(t);
+      final asked = _requests(app, 'GET', '$_booking/details');
+      expect(asked, hasLength(2));
+      expect(asked.last.queryParameters['promo_code'], 'SUMMER10');
+      expect(asked.last.queryParameters['times[]'], [
+        '2026-12-13T07:00:00+08:00',
+      ]);
+      expect(find.text('$off $held40'), findsOneWidget);
+      expect(canAsk(t), isTrue);
+
+      // Taken out again: asked without it, and the line goes.
+      await typeIn(t, 'Promo code', '');
+      await pause(t);
+      expect(
+        _requests(app, 'GET', '$_booking/details').last.queryParameters,
+        isNot(contains('promo_code')),
+      );
+      expect(find.text(_held), findsOneWidget);
+      expect(find.text('Add'), findsNWidgets(2));
+    });
+
+    testPhone("a code that can't be used: the API's sentence says why", (
+      t,
+    ) async {
+      await _book(t, _app(reply: details));
+      await _toDetails(t);
+      await typeCode(t, 'nosuch');
+      await pause(t);
+      expect(find.text('$unknown $_held'), findsOneWidget);
+    });
+
+    testPhone('the code is sent with the request', (t) async {
+      final app = await _book(t, _app(reply: details));
+      await _toDetails(t);
+      await typeCode(t, ' summer10 ');
+      await pause(t);
+      await _ask(t);
+      expect(_lastBody(app), containsPair('promo_code', 'SUMMER10'));
+      expect(_path(app), Routes.studentLesson(_lessonId));
+    });
+
+    testPhone('a refusal is said above the button and keeps the code, in its '
+        'row opened to fix it', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? jsonReply(422, {
+                  'error': {'code': 'promo_code', 'message': unknown},
+                })
+              : details(o),
+        ),
+      );
+      await _toDetails(t);
+      await typeCode(t, 'nosuch');
+      await pause(t);
+      // The row shut again before asking.
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
+      expect(find.text('NOSUCH'), findsOneWidget);
+      await _ask(t);
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
+      expect(find.text(unknown), findsOneWidget);
+      expect(find.text('NOSUCH'), findsNWidgets(2));
+
+      // Typed over, what was said about the old code goes.
+      await typeIn(t, 'Promo code', 'summer10');
+      await pause(t);
+      expect(find.text(unknown), findsNothing);
+      expect(find.text('$off $held40'), findsOneWidget);
+    });
+
+    testPhone("the coach's codes ended since it was typed: with the row gone, "
+        'the code is not sent', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) => o.path == _booking && o.method == 'GET'
+              ? jsonReply(
+                  200,
+                  o.queryParameters['length'] == '90'
+                      ? _screen(minutes: 90, changes: {'promo': null})
+                      : _screen(),
+                )
+              : details(o),
+        ),
+      );
+      await _toDetails(t);
+      await typeCode(t, 'summer10');
+      await pause(t);
+      await _tap(t, find.byTooltip('Back'));
+      await _tapText(t, '1 h 30 min');
+      await _toDetails(t);
+      expect(find.byKey(const Key('booking-row-promo')), findsNothing);
+      expect(
+        _requests(app, 'GET', '$_booking/details').last.queryParameters,
+        isNot(contains('promo_code')),
+      );
+      await _ask(t);
+      expect(_lastBody(app), isNot(contains('promo_code')));
+    });
+
+    testPhone('a custom time takes a code too', (t) async {
+      final app = await _book(t, _app(reply: details));
+      await _toCustom(t);
+      await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+      await typeCode(t, 'summer10');
+      await pause(t);
+      final asked = _requests(app, 'GET', '$_booking/details').last;
+      expect(asked.queryParameters['promo_code'], 'SUMMER10');
+      expect(asked.queryParameters['day'], '2026-12-13');
+      await _ask(t);
+      expect(_lastBody(app), containsPair('promo_code', 'SUMMER10'));
+    });
+  });
+
   group('The weekly question', () {
     testPhone('"Just this lesson" sends the one lesson', (t) async {
       final app = await _book(t, _app(details: _details(weekly: true)));
@@ -761,6 +946,34 @@ void main() {
       expect(_lastBody(app)['repeat'], true);
       await _noticeGone(t);
     });
+
+    // The times say "at S$80 a lesson", which leaves the distance charge out.
+    for (final (name, cents) in [('names', 2000), ("doesn't name", 0)]) {
+      testPhone('$name a distance charge of $cents cents', (t) async {
+        await _book(
+          t,
+          _app(details: _details(weekly: true), placeChargeCents: cents),
+        );
+        await _toDetails(t);
+        await _tapText(t, 'Place');
+        await typeIn(t, 'Where?', 'kall');
+        await pause(t);
+        await _tapText(t, 'Kallang Tennis Centre');
+        await _ask(t);
+        expect(find.text('Make this a weekly lesson?'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text(
+              'Daniel adds S\$20 for the trip to this place.',
+            ),
+          ),
+          cents > 0 ? findsOneWidget : findsNothing,
+        );
+        await _tap(t, find.widgetWithText(OutlinedButton, 'Just this lesson'));
+        await _noticeGone(t);
+      });
+    }
 
     testPhone('is not asked when the API has none to ask', (t) async {
       final app = await _book(t, _app(details: _details()));
@@ -924,6 +1137,58 @@ void main() {
       expect(_requests(app, 'GET', _booking), hasLength(2));
     });
 
+    testPhone("a declined lesson's button opens the times near it, and a gone "
+        'start asks for others near that one', (t) async {
+      const wanted = '2026-12-13T17:30:00+08:00';
+      const address =
+          '/my/coaches/daniel-reyes/book?length=60'
+          '&wanted=2026-12-13T17%3A30%3A00%2B08%3A00';
+      final near = {
+        ..._start('5:00 pm', '17:00', '18:00'),
+        'label': 'Sun 13 Dec, 5:00 pm',
+      };
+      final app = _app(
+        screen: _screen(
+          changes: {
+            'suggested': {
+              'label': 'Suggested',
+              'starts': [near],
+            },
+          },
+        ),
+        reply: (o) => switch ((o.method, o.path)) {
+          ('GET', '/api/v1/student/lessons/$_lessonId') => jsonReply(200, {
+            ..._example('lesson'),
+            'other_times': {'label': 'Pick another time', 'address': address},
+          }),
+          ('POST', _booking) => errorReply(422, 'slot_not_offered'),
+          _ => null,
+        },
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go('/my/lessons/$_lessonId');
+      await t.pumpAndSettle();
+      await _tap(t, find.widgetWithText(FilledButton, 'Pick another time'));
+
+      final asked = _requests(app, 'GET', _booking).single.queryParameters;
+      expect(asked['length'], '60');
+      expect(asked['wanted[]'], [wanted]);
+      expect(
+        t.getTopLeft(find.text('Suggested')).dy,
+        lessThan(t.getTopLeft(find.text('Morning')).dy),
+      );
+      // The suggested start and the same one on its day are one pick.
+      await _tapText(t, 'Sun 13 Dec, 5:00 pm');
+      expect(find.text('Chosen'), findsNWidgets(2));
+      await _tap(t, find.widgetWithText(FilledButton, 'Next'));
+      await _ask(t);
+      expect(_lastBody(app)['times'], [near['starts_at']]);
+      expect(_requests(app, 'GET', _booking).last.queryParameters['wanted[]'], [
+        near['starts_at'],
+      ]);
+      expect(find.text('Chosen'), findsNothing);
+    });
+
     testPhone("a new child's refusal is said under the child", (t) async {
       await _book(
         t,
@@ -1040,7 +1305,7 @@ void main() {
       );
       await _toDetails(t);
       await _tapText(t, 'Chloe');
-      await _tapText(t, 'Note');
+      await _tapText(t, 'Title and note');
       await typeIn(t, 'Note for Daniel', 'Backhand');
       await t.pumpAndSettle();
       await _ask(t);
@@ -1355,7 +1620,8 @@ void main() {
 
   group("The coach's badge, tags and video", () {
     const badge = 'Verified Coach';
-    const line = 'HiCoach has checked this coach.';
+    const line =
+        "HiCoach has checked this coach's ID and coaching certificate.";
     const watch = "Watch Daniel's video";
 
     Map<String, dynamic> coach(Map<String, dynamic> changes) {
@@ -1430,6 +1696,33 @@ void main() {
       expect(t.getSize(video).height, greaterThanOrEqualTo(48));
       expect(t.getSemantics(video).getSemanticsData().label, contains(watch));
       semantics.dispose();
+    });
+
+    testPhone('an ID alone reads "ID checked", with the outline', (t) async {
+      final idOnly = {
+        ...without,
+        'badge': {
+          'label': 'ID checked',
+          'spoken': 'ID checked',
+          'line': "HiCoach has checked this coach's ID.",
+          'seal': false,
+        },
+      };
+      await _book(t, _app(screen: coach(idOnly)));
+      expect(find.text('ID checked'), findsOneWidget);
+      expect(t.widget<BadgeSeal>(find.byType(BadgeSeal)).filled, isFalse);
+      await _tapText(t, 'ID checked');
+      expect(find.text("HiCoach has checked this coach's ID."), findsOneWidget);
+      expect(find.text(badge), findsNothing);
+    });
+
+    test('a badge from a server without "seal" is a verified one', () {
+      final old = CoachBadge.fromJson({
+        'label': badge,
+        'spoken': 'Verified coach',
+        'line': line,
+      });
+      expect(old.seal, isTrue);
     });
 
     testPhone('a coach without them shows none of them', (t) async {
@@ -1540,7 +1833,7 @@ void main() {
           'tags': [
             'Balls Provided',
             'Kid-Friendly',
-            'Trial Class',
+            'Court Provided',
             'Group Lessons',
             'Court Provided',
             'Court Booking Required',
@@ -1591,6 +1884,8 @@ void main() {
       expect(t.takeException(), isNull);
       await _tap(t, find.widgetWithText(FilledButton, 'Next'));
       await _tapText(t, 'Court booking');
+      expect(t.takeException(), isNull);
+      await _tap(t, find.byKey(const Key('booking-row-promo')));
       expect(t.takeException(), isNull);
       await _tapText(t, 'Place');
       await _tapText(t, 'A new child');

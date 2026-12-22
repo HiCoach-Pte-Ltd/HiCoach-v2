@@ -33,6 +33,15 @@ module Web
       response.headers["Referrer-Policy"] = "strict-origin"
     end
 
+    # Find a coach and a coach's booking page: search engines may list them (Joshua, 21 Dec 2026), at the page's
+    # plain address. Only on hicoach.app: the test site has made-up coaches.
+    def open_to_search(path)
+      return unless WebAddress.base == WebAddress::DEFAULT
+
+      response.headers.delete("X-Robots-Tag")
+      @open_to_search = WebAddress.url(path)
+    end
+
     def current_tab = tab
 
     # The chat messages the signed-in person hasn't read, for the number on Messages, as the app shows it.
@@ -46,8 +55,9 @@ module Web
       @current_user = nil unless session[:password_stamp] == @current_user&.authenticatable_salt
       # Signed in before the account was switched off: signed out now, and told why by the sign-in buttons.
       if @current_user && ::Identity::Access.refused?(@current_user)
+        sentence = ::Identity::Access.sentence(@current_user)
         sign_out
-        flash.now[:sign_in_error] = ::Identity::Access::SWITCHED_OFF
+        flash.now[:sign_in_error] = sentence
       end
       # Signed in before the account was switched off, and it is on again: that sign-in stays ended.
       @current_user = nil if @current_user && session[:access_stamp] != ::Identity::Access.stamp(@current_user)
@@ -56,8 +66,10 @@ module Web
     end
 
     # Nobody is signed in to an account that can't be used, whichever way in led here.
-    def sign_in(user)
+    # way: how, for the security log (SecurityEvent::WAYS).
+    def sign_in(user, way:)
       ::Identity::Access.check!(user)
+      SecurityEvent.signed_in(user, way: way, place: "web")
       reset_session
       session[:user_id] = user.id
       session[:password_stamp] = user.authenticatable_salt

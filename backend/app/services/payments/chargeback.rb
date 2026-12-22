@@ -13,6 +13,10 @@ module Payments
   #
   # The coach is told each time money moves. A dispute of a payment HiCoach doesn't know is left
   # alone.
+  #
+  # A dispute of a package's payment is recorded in the same way, against its purchase. What it takes
+  # is not the disputed amount but the package's unused credit and what that is worth to the coach, and
+  # the student owes for the credit they used (Packages::Chargeback; Joshua, 21 Dec 2026).
   class Chargeback
     def initialize(airwallex_id, now:)
       @airwallex_id = airwallex_id
@@ -41,23 +45,46 @@ module Payments
     # The CardDispute, or nil. Raises Unavailable when Airwallex can't be asked.
     def call
       found = Payments.gateway.dispute(@airwallex_id)
-      payment = CardPayment.find_by(intent_id: found.intent_id, status: "charged") if found.intent_id.present?
-      return unless payment
+      return if found.intent_id.blank?
 
-      coach = payment.occasion.coach_profile
+      payment = CardPayment.find_by(intent_id: found.intent_id, status: "charged")
+      purchase = PackagePurchase.paid.find_by(intent_id: found.intent_id) unless payment
+      return unknown(found) unless payment || purchase
+
+      coach = purchase ? purchase.coach_profile : payment.occasion.coach_profile
       CoachLock.with(coach) do
-        dispute = record(found, payment)
-        settle(dispute, payment, coach)
-        dispute
+        # Asked again under the lock: the first answer only said whose lock to take. Of two messages
+        # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
+        dispute = record(Payments.gateway.dispute(@airwallex_id), payment || purchase)
+        if purchase
+          ::Packages::Chargeback.settle(purchase, now: @now)
+          dispute.reload
+        else
+          settle(dispute, payment, coach)
+          dispute
+        end
       end
     end
 
     private
 
-    def record(found, payment)
+    # A dispute of a package payment that was never a purchase: its money has gone back to the card already
+    # (Packages::Buy.send_back), so if the bank gives it back too the student has it twice. Staff must answer
+    # it at Airwallex.
+    def unknown(found)
+      return unless (purchase = PackagePurchase.find_by(intent_id: found.intent_id, status: "failed"))
+
+      Rails.logger.error("Dispute #{@airwallex_id} is of package purchase #{purchase.id}, which failed (#{purchase.failure_code}): " \
+                         "any money taken for it was sent back to the card. Staff must answer it at Airwallex.")
+      nil
+    end
+
+    # paid: the CardPayment or the PackagePurchase the dispute is of.
+    def record(found, paid)
       dispute = CardDispute.find_or_initialize_by(airwallex_id: found.id)
-      dispute.update!(card_payment: payment, stage: found.stage, status: found.status, reason: found.reason,
-                      amount_cents: amount(found, payment), respond_by: found.respond_by, opened_at: dispute.opened_at || @now)
+      dispute.update!(card_payment: (paid if paid.is_a?(CardPayment)), package_purchase: (paid if paid.is_a?(PackagePurchase)),
+                      stage: found.stage, status: found.status, reason: found.reason,
+                      amount_cents: amount(found, paid), respond_by: found.respond_by, opened_at: dispute.opened_at || @now)
       dispute
     end
 

@@ -1,0 +1,46 @@
+<% content_for :title, "Check the change to the fee" %>
+<% day = sg_day(@fee.starts_at) %>
+<p class="admin-back"><%= link_to "Go back and edit", admin_fees_path(@typed) %></p>
+<h1 class="admin-title">Check the change</h1>
+<p class="admin-hint">Nothing is saved yet. Read what changes and for whom, then save it or go back.</p>
+
+<section class="admin-card" aria-labelledby="fee-numbers">
+  <h2 class="admin-subtitle" id="fee-numbers">What HiCoach takes</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="The fee now and from <%= day %>">
+  <table class="admin-table">
+    <thead><tr><th></th><th>Now</th><th>From <%= day %></th></tr></thead>
+    <tbody>
+      <tr><th scope="row">From each payment</th><td><%= @now.rule %></td><td><%= @fee.rule %></td></tr>
+      <tr><th scope="row">From a package</th><td><%= @now.package_rule %></td><td><%= @fee.package_rule %></td></tr>
+      <tr><th scope="row">Lowest card payment, and lowest rate a coach can set</th>
+        <td><%= Copy.money(@now.minimum_charge_cents) %></td><td><%= Copy.money(@fee.minimum_charge_cents) %></td></tr>
+      <tr><th scope="row">A coach receives from an <%= Copy.money(@example_cents) %> lesson</th>
+        <td><%= Copy.money(@now.coach_receives_cents(@example_cents)) %></td><td><%= Copy.money(@fee.coach_receives_cents(@example_cents)) %></td></tr>
+      <tr><th scope="row">A coach receives from a <%= @example_package[:hours] %>-hour package sold for <%= Copy.money(@example_package[:price_cents]) %></th>
+        <td><%= Copy.money(@now.package_coach_receives_cents(*@example_package.values)) %></td>
+        <td><%= Copy.money(@fee.package_coach_receives_cents(*@example_package.values)) %></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="admin-card" aria-labelledby="fee-reach">
+  <h2 class="admin-subtitle" id="fee-reach">Who it reaches</h2>
+  <ul class="admin-list">
+    <li>Every coach. Every lesson, class and package booked from <%= day %> takes the new fee.</li>
+    <li>What is booked before <%= day %> keeps the fee it has now, however late it is paid, moved, cancelled or refunded.
+      Credit from a package bought before that day keeps that package's fee.</li>
+    <li>A weekly lesson or class booked earlier: the weeks it puts on the calendar from <%= day %> take the new fee.
+      A week goes on the calendar 4 weeks ahead, so its first lesson at the new fee is about 4 weeks after <%= day %>.</li>
+    <li>A package that renews by itself from <%= day %> is a new purchase at the new fee. A package priced under its new
+      lowest price can't be bought or renewed until its coach sets a new price.</li>
+    <li><%= pluralize(@coaches, "coach") %> <%= @coaches == 1 ? "gets" : "get" %> a notice in the app and an email today, as soon as you save.</li>
+    <li>You can cancel the change until an hour before <%= day %>. Every coach is told of that too.</li>
+  </ul>
+</section>
+
+<%= form_with url: admin_fees_path, method: :post, class: "admin-inline-form" do %>
+  <% @typed.each do |name, value| %><input type="hidden" name="<%= name %>" value="<%= value %>"><% end %>
+  <button type="submit" class="admin-button">Save the change and tell every coach</button>
+  <%= link_to "Go back and edit", admin_fees_path(@typed), class: "admin-link-button" %>
+<% end %>

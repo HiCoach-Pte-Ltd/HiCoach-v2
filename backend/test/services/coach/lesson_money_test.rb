@@ -35,6 +35,19 @@ class CoachLessonMoneyTest < ActiveSupport::TestCase
     assert_nil money(lessons(:james_wong_cancelled)), "cancelled"
   end
 
+  test "a lesson that is over says what the student still owes, until it is paid or HiCoach pays the coach" do
+    alex = lessons(:alex_sun)
+    owed = UnpaidCharge.create!(lesson: alex, payer: alex.payer, amount_cents: 8000, reason: "issuer_declined")
+    assert_equal({ line: "S$80 not paid yet", card_cents: 8000, coach_receives_cents: 7612 }, money(alex.reload))
+    shown = Coach::LessonCard.for_list([ alex ], now: t("2026-12-12 08:45")).sole
+    assert_equal "S$80 not paid yet", shown.dig(:money, :line)
+
+    owed.update!(covered_at: Time.current, covered_by: users(:daniel))
+    assert_nil money(alex.reload)
+    owed.update!(covered_at: nil, covered_by: nil, paid_at: Time.current)
+    assert_nil money(alex.reload)
+  end
+
   test "it is on Home, Schedule and Requests, and not on the lesson's own screen" do
     travel_to(t("2026-12-12 08:45")) do
       daniel = coach_profiles(:daniel)

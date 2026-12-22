@@ -14,8 +14,13 @@
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= month.payer.name %>'s card</strong>, for a class
           <%= month.coach_profile.user.name %> cancelled in <%= month.name %>, which was paid monthly. The coach isn't paid for it.</p>
       <% elsif (purchase = refund.package_purchase) %>
-        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s card</strong>, for unused package credit
-          with <%= purchase.coach_profile.user.name %>, who was removed.</p>
+        <% if purchase.paid? %>
+          <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s card</strong>, for unused package credit
+            with <%= purchase.coach_profile.user.name %>, who was removed.</p>
+        <% else %>
+          <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s card</strong>, for a payment for a package
+            with <%= purchase.coach_profile.user.name %> that didn't become a purchase. No credit was given for it.</p>
+        <% end %>
       <% else %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.lesson.payer.name %>'s card</strong>, for the lesson with
           <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. It is already off the coach's wallet.</p>
@@ -48,6 +53,10 @@
     </p>
     <p><%= link_to "The lesson's history", admin_lesson_path(lesson) %>
       <% if (chat = @chats[[ lesson.coach_profile_id, lesson.payer_id ]]) %> · <%= link_to "Their chat", admin_chat_path(chat) %><% end %></p>
+    <% if lesson.student_no_show_at %>
+      <p><%= coach %> recorded that <%= lesson.learner.name %> didn't show up, <%= sg_time(lesson.student_no_show_at) %>.
+        <span class="admin-muted">The student isn't told of this record.</span></p>
+    <% end %>
 
     <p><strong><%= disagreement.opened_by.name %></strong> <span class="admin-muted">(<%= disagreement.side %>) disagrees, <%= sg_time(disagreement.opened_at) %></span></p>
     <p class="admin-text"><%= disagreement.reason %></p>
@@ -62,17 +71,18 @@
 
     <% if @approver %>
       <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
-                    html: { onsubmit: "return confirm('Decide this? It is final, and both sides are told.')" } do %>
+                    html: { onsubmit: "return confirm(this.choice.selectedOptions[0].text + '? This is final, and both sides are told.')" } do %>
         <% back = Disagreements::GiveBack.new(lesson, now: @now) %>
+        <% typed = params[:id] == disagreement.id ? params : {} %>
         <label class="admin-field">
           <span class="admin-label">Decision</span>
-          <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now)),
+          <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
         <% if (note = back.problem || back.credit_note) %><p class="admin-muted"><%= note %></p><% end %>
         <label class="admin-field">
           <span class="admin-label">Why? Both sides read this.</span>
-          <textarea name="decision" rows="3" required maxlength="<%= Disagreement::MAX_LENGTH %>"></textarea>
+          <textarea name="decision" rows="3" required maxlength="<%= Disagreement::MAX_LENGTH %>"><%= typed[:decision] %></textarea>
         </label>
         <button type="submit" class="admin-button">Decide</button>
       <% end %>
@@ -82,6 +92,7 @@
 
 <% if @decided.any? %>
   <h2 class="admin-subtitle">Decided</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Decided">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Lesson</th><th>Student</th><th>Coach</th><th>Who disagreed</th><th>Decision</th><th>Decided</th></tr></thead>
     <tbody>
@@ -98,4 +109,5 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>

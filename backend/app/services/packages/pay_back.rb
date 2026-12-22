@@ -15,7 +15,7 @@ module Packages
   #   payment; CardRefundsJob sends it and tries again while Airwallex can't be reached), and the
   #   credit can't be booked with any more (CreditBatch#paid_back_minutes).
   # - The payer is told (package_paid_back), unless their own account is switched off: the money goes
-  #   back all the same.
+  #   back all the same. They also get one email with all of their packages in it (PaidBackMailer).
   #
   # Only credit that can still be booked with: credit past its last day is the coach's, as always
   # (Earn.expired). Credit a lesson that has started still holds stays with that lesson. Credit with
@@ -27,7 +27,10 @@ module Packages
   # for credit that came back after the removal: a lesson that couldn't be cancelled at once.
   module PayBack
     # One batch of credit: the minutes unused and what goes back for them.
-    Row = Data.define(:batch, :minutes, :cents) do
+    # notice: what the payer was told once it is paid back; nil when nobody is told.
+    Row = Data.define(:batch, :minutes, :cents, :notice) do
+      def initialize(notice: nil, **rest) = super(notice: notice, **rest)
+
       def purchase = batch.package_purchase
       def payer = batch.payer
       # The part that comes off the coach's wallet.
@@ -57,6 +60,7 @@ module Packages
       ids = open_batches(coach, now).select { paid_for?(_1) && _1.left_minutes.positive? }.map(&:id)
       paid = ids.filter_map { one(coach, _1, now) }
       CardRefundsJob.perform_later if paid.any? { _1.cents.positive? }
+      paid.filter_map(&:notice).group_by(&:user).each_value { email(_1) }
       paid
     end
 
@@ -122,8 +126,7 @@ module Packages
         batch.update!(paid_back_minutes: batch.paid_back_minutes + minutes)
         purchase.update!(paid_back_cents: purchase.paid_back_cents + row.cents, settled_at: settled)
         send_back(coach, row, now) if row.cents.positive?
-        tell(row)
-        row
+        row.with(notice: tell(row))
       end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { credit_not_paid_back: "CreditBatch #{batch_id}" })
@@ -146,6 +149,18 @@ module Packages
                     data: { coach_name: row.batch.coach_profile.user.name, sport_name: row.batch.sport.name,
                             minutes: row.minutes, amount_cents: row.cents })
     end
-    private_class_method :open_batches, :paid_for?, :coming_back, :one, :send_back, :tell
+
+    # Queued first and marked after, so a notice never says an email went that didn't. A fault never stops the
+    # paying back; the notice in the app stands without it.
+    def self.email(notices)
+      user = notices.first.user
+      return unless Emails.on? && user.email.present? && !Emails.sample?(user)
+
+      PaidBackMailer.paid_back(notices).deliver_later
+      Notification.where(id: notices.map(&:id)).update_all(emailed_at: Time.current)
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { paid_back_not_emailed: "User #{user&.id}" })
+    end
+    private_class_method :open_batches, :paid_for?, :coming_back, :one, :send_back, :tell, :email
   end
 end

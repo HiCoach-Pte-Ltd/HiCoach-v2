@@ -122,7 +122,8 @@
             .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
             .then(function () {
               return window.AirwallexComponentsSDK.createElement("dropIn", {
-                intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency, methods: ["card"],
+                intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
+                <%= pay_form_methods(saving: true) %>,
                 payment_consent: { next_triggered_by: "merchant", merchant_trigger_reason: "unscheduled" }
               });
             })

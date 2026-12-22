@@ -139,9 +139,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
           );
       final details = LessonDetails.fromJson(json);
       container.read(lessonDetailsProvider(_id).notifier).replace(details);
-      // The lesson leaves Schedule and Home.
+      // The lesson leaves Schedule and Home, and a request to move it goes too.
       container
         ..invalidate(scheduleProvider)
+        ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       navigator.pop(details);
     } on ApiError catch (e) {

@@ -78,6 +78,7 @@ module GroupClasses
     def who_line = (@group_class.shown_title unless state == :open)
 
     # The tile under the page that opens the chat with the coach, as on a lesson's page.
+    def booking_page_button = "Go to #{coach_first_name}'s booking page"
     def message_label = "Message #{coach_first_name}"
     def chat_path = "/chat/#{@coach.slug}"
 
@@ -88,7 +89,7 @@ module GroupClasses
     def intro
       {
         joined: [ (mine? ? "You started this class." : "#{coach_first_name} has been told."), joined_line, guest_line, away_line ].compact.join(" "),
-        waiting: "You're told when a place opens.",
+        waiting: waiting_line,
         full: full_intro,
         started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
@@ -129,8 +130,8 @@ module GroupClasses
     end
 
     # Under the prices while the class can be joined or left: until when cancelling is free, or that
-    # it no longer is. Nil while payments are off, and once it is late in a full class: a place from
-    # the waiting list is free to cancel for an hour even then (wait_lines).
+    # it no longer is. Nil while payments are off, and once it is late in a full class for someone not in it:
+    # a place from the waiting list is free to cancel for an hour even then (wait_lines).
     def cancel_line
       return unless Payments.on? && self.class.open?(@group_class, @now)
       if @series
@@ -139,7 +140,10 @@ module GroupClasses
 
       closes_at = @group_class.cancellation_window_closes_at
       return "Free to cancel until #{Copy.day_time(closes_at)}. After that you pay for your place." if @now <= closes_at
-      return unless can_join? || state == :joined
+      # Someone in the class: whoever booked the place pays, and a place from the waiting list can still be free
+      # to cancel (given_lines says so).
+      return "#{LateCancel.why(@group_class)}, so a place cancelled now is still paid for." if state == :joined && given_lines.empty?
+      return unless can_join?
 
       "#{LateCancel.why(@group_class)}, so if you join and then cancel, you pay for your place."
     end
@@ -161,7 +165,7 @@ module GroupClasses
     end
 
     # What weather stopping the class partway means for this account's places, or nil.
-    def weather_line = (WeatherStop.student_line(@group_class, my_places) if my_places.any?)
+    def weather_line = (WeatherStop.student_line(@group_class, my_places, @user) if my_places.any?)
 
     def details? = %i[open joined waiting full].include?(state)
 
@@ -221,7 +225,7 @@ module GroupClasses
     def wait_ways
       paid = Payments.on?
       [ [ "automatic", WAY_LABELS.fetch("automatic"),
-          "You're in the class as soon as a place opens and you're first in line#{", and it's charged to your card like any class" if paid}." ],
+          "You're in the class as soon as a place opens and you're first in line#{", and it's charged to your card like any class" if paid}.#{' You need a saved card.' if card_missing?}" ],
         [ "tell", WAY_LABELS.fetch("tell"), "We tell you and everyone else who asked. #{'Nothing is held. ' if paid}The first to join the class gets the place." ] ]
     end
 
@@ -296,21 +300,35 @@ module GroupClasses
         "before, it is cancelled and nobody is charged.#{again}"
     end
 
-    # Under the join button of a weekly class, or nil.
+    # Under the join button of a weekly class, or nil. For a child the other parent booked every week, who has
+    # given up this one, it adds what adding them back means: "Adding Chloe back is for Wed 16 Dec only: you pay
+    # for that class, and Lisa still pays for the other weeks." Not when a paid month covers this one already.
     def weekly_line
-      "Joining gives you a place in the class every week." if @series
+      return unless @series
+
+      back = one_week_members.group_by(&:payer).map do |payer, members|
+        "Adding #{members.map { |m| Copy.first_name(m.learner.name) }.to_sentence} back is for #{Copy.day(@group_class.starts_at)} only: " \
+          "you pay for that class, and #{Copy.first_name(payer.name)} still pays for the other weeks."
+      end
+      [ every_week_line, *back ].join(" ")
     end
+
+    # The learners that line says this week only for. The join form sends them (Join's one_week), so the line
+    # still holds if the other parent ends the weekly class before the form is sent.
+    def one_week_ids = one_week_members.map(&:learner_id)
 
     def description = @group_class.description.presence
     def prerequisite = @group_class.prerequisite.presence
 
-    # Under the join button: what happens on the card (spec, "Paying per class, the hold").
+    # Under the join button: what happens on the card (spec, "Paying per class, the hold"). For someone coming
+    # back to a class a paid month covers, that it costs nothing comes first.
     def payment_line
       return "Payment comes in a later update: on this test site you join without paying." unless Payments.on?
 
       most = Copy.money(Price.most_cents(@group_class))
-      held = Payments::ClassHold.due?(@group_class, @now) ? "We hold #{most} on your card for each student now" : "Nothing is taken now. We hold #{most} on your card for each student 6 days before #{@series ? 'each' : 'the'} class"
-      "#{held}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card."
+      held = Payments::ClassHold.due?(@group_class, @now) ? "we hold #{most} on your card for each student now" : "nothing is taken now. We hold #{most} on your card for each student 6 days before #{@series ? 'each' : 'the'} class"
+      free = covered_line
+      "#{free ? "#{free} For anyone else you add, #{held}" : held.upcase_first}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card."
     end
 
     # How each of this account's learners with a month paid before monthly payments were taken out stands:
@@ -371,15 +389,18 @@ module GroupClasses
     end
 
     # In this class; for a weekly class in every week too, unless one of theirs only wants this week back.
-    def spaces_left
-      here = @group_class.capacity - @joined
-      return here if @series.nil? || back_for_this_week?
+    def spaces_left = back_for_this_week? ? spaces_here : spaces_for_new
 
-      [ here, WaitingList.spaces_every_week(@series) ].min
-    end
+    def spaces_here = @group_class.capacity - @joined
+    # For someone who isn't in it yet, who joins a weekly class every week.
+    def spaces_for_new = @series ? [ spaces_here, WaitingList.spaces_every_week(@series) ].min : spaces_here
 
     # Ticked to start with, unless the account's own learner is already in.
     def myself_ticked? = (my_places + my_members).none? { _1.learner.user_id == @user&.id }
+
+    # The account's own learner has a place already, by the rule of the service its form is sent to (Join or
+    # JoinWaitingList), so the form doesn't offer it again.
+    def myself_in?(service) = service.in_ids(@group_class).include?(Learner.find_by(user: @user)&.id)
 
     # The same on the waiting list form: not when they are in the class or in line already.
     def myself_waits? = ((@series ? my_members : my_places) + my_waits).none? { own?(_1) }
@@ -400,13 +421,15 @@ module GroupClasses
     #            Centre. 2 places are left. See the details and join here: hicoach.app/g/K7QM4-XP2RD"
     #            (with a title: "...in Daniel's group class, Beginners' clinic: ..."; weekly: "...in
     #            Daniel's weekly tennis group class: every Wednesday, 8:00 am at ...")
+    INVITE_TITLE = "Bring a friend".freeze
+    INVITE_BUTTON = "Invite a friend".freeze
     Invite = Data.define(:line, :heading, :summary, :url, :shown, :message, :whatsapp_url)
 
     def invite
-      return unless state == :joined && can_join?
+      return unless state == :joined && can_join? && spaces_for_new.positive?
 
       shown = WebAddress.shown(@group_class.url)
-      left = spaces_left == 1 ? "1 place is left" : "#{spaces_left} places are left"
+      left = spaces_for_new == 1 ? "1 place is left" : "#{spaces_for_new} places are left"
       message = "I've booked a place in #{coach_first_name}'s #{Share.what(@group_class)}: " \
                 "#{Share.time_of(@group_class)} at #{@group_class.location_name}. #{left}. See the details and join here: #{shown}"
       Invite.new(line: "#{left}. Send your friends the link and they can join the class themselves.",
@@ -440,6 +463,17 @@ module GroupClasses
       "#{who} on the waiting list"
     end
 
+    # What a place that opens means for them: "Join automatically" books it and charges it, so the page says so.
+    # Once automatic joining has stopped, everyone is only told.
+    def waiting_line
+      booked = WaitingList.gives?(@group_class, @now) ? my_waits.select(&:automatic?) : []
+      return "You're told when a place opens." if booked.empty?
+
+      mine = booked.one? && own?(booked.first)
+      who = mine ? "You're" : "#{booked.map { _1.learner.name }.to_sentence} #{booked.one? ? 'is' : 'are'}"
+      "#{who} in the class as soon as a place opens and it's #{mine ? 'your' : 'their'} turn#{", and it's charged like any class" if Payments.on?}."
+    end
+
     # "You're next in line.", or "2 people are ahead of Chloe Moh.": among those who join automatically.
     def stands(wait, ahead)
       name = own?(wait) ? "you" : wait.learner.name
@@ -467,9 +501,43 @@ module GroupClasses
     end
 
     # A weekly class: one of theirs comes every week, but not to this one.
-    def back_for_this_week?
+    def back_for_this_week? = members_away.any?
+
+    # The form can show when nobody new fits every week: one of theirs gave up this class and can have it back.
+    def every_week_line
+      return "Joining gives you a place in the class every week." if members_away.empty? || WaitingList.spaces_every_week(@series).positive?
+
+      names = members_away.map { own?(_1) ? "you" : Copy.first_name(_1.learner.name) }
+      "There's no place every week just now. Only #{names.to_sentence} can be added, for #{Copy.day(@group_class.starts_at)}."
+    end
+
+    # The account's members of a weekly class who come every week, but gave up this one. Not one who cancelled
+    # the entire series and keeps their place until a day before it: they join as anyone does.
+    def members_away
       in_class = my_places.map(&:learner_id)
-      my_members.any? { !in_class.include?(_1.learner_id) }
+      date = @group_class.starts_at.in_time_zone.to_date
+      my_members.select { _1.there_on?(date) && !in_class.include?(_1.learner_id) }
+    end
+
+    # Those of them whose paid month covers this class, and those the other parent booked whose doesn't.
+    def covered_away = @covered_away ||= members_away.select { month_payers.key?(_1.learner_id) }
+    def one_week_members = members_away.reject { _1.payer_id == @user.id || month_payers.key?(_1.learner_id) }
+
+    # { learner id => who paid } for the months paid that cover this class.
+    def month_payers
+      @month_payers ||= ClassMonthShare.of_paid_months.where(group_class: @group_class).includes(class_month: :payer)
+                                       .to_h { [ _1.class_month.learner_id, _1.class_month.payer ] }
+    end
+
+    # "Adding Chloe back costs nothing: the month Lisa paid for covers Wed 16 Dec."
+    def covered_line
+      return if covered_away.empty?
+
+      covered_away.group_by { month_payers[_1.learner_id] }.map do |payer, members|
+        names = members.map { own?(_1) ? "yourself" : Copy.first_name(_1.learner.name) }.to_sentence
+        "Adding #{names} back costs nothing: the month #{payer.id == @user.id ? 'you' : Copy.first_name(payer.name)} paid for " \
+          "covers #{Copy.day(@group_class.starts_at)}."
+      end.join(" ")
     end
 
     # "Every place has been taken. 2 people are on the waiting list."
@@ -601,7 +669,7 @@ module GroupClasses
     # "Priya, who started the class, cancelled it. You pay nothing.", or for the one who did: "You cancelled
     # this class on Tue 15 Dec. You pay S$50 for your place, because it was late."
     def starter_cancelled_intro
-      place = @user && Family.places(@user).find_by(group_class: @group_class, learner_id: @group_class.started_by_id)
+      place = @user && Family.places(@user).where(group_class: @group_class, learner_id: @group_class.started_by_id).max_by { _1.cancelled_at || _1.created_at }
       return "#{Copy.first_name(@group_class.started_by.name)}, who started the class, cancelled it. You pay nothing." unless place
 
       "You cancelled this class on #{Copy.day(@group_class.cancelled_at)}. " +
@@ -627,8 +695,8 @@ module GroupClasses
     # For someone whose paid month covered a cancelled class: "S$45 of the month you paid goes back to your
     # card. ", or for weather "The month you paid isn't refunded for weather. "
     def month_back_line
-      return unless my_places.any?(&:monthly)
-      return "The month you paid isn't refunded for weather. " if @group_class.cancelled_reason == "weather"
+      return unless @user
+      return ("The month you paid isn't refunded for weather. " if my_places.any? { _1.monthly && _1.month_payer == @user }) if @group_class.cancelled_reason == "weather"
 
       cents = ClassMonthShare.of_paid_months.where(status: "back", group_class: @group_class, class_months: { payer_id: @user.id }).sum(:cents)
       "#{Copy.money(cents)} of the month you paid goes back to your card. " if cents.positive?
@@ -706,7 +774,7 @@ module GroupClasses
     def my_members
       return [] unless @user && @series
 
-      @my_members ||= @series.members.confirmed.where(id: Family.members(@user).select(:id)).includes(:learner)
+      @my_members ||= @series.members.confirmed.where(id: Family.members(@user).select(:id)).includes(:learner, :payer)
                              .sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
     end
 

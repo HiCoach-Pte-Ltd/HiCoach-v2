@@ -30,6 +30,7 @@ module Coach
         weather: weather,
         student_weather: student_weather,
         no_show: no_show,
+        student_no_show: student_no_show,
         lost_hold: lost_hold,
         disagreement: disagreement,
         disagree: disagree,
@@ -82,8 +83,9 @@ module Coach
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           line: Copy.old_app_paid(@lesson) ||
                 LessonDetailLines.payment(@payment, state: money&.state || payment_state, card_cents: money&.cents),
-          note: Copy.sentences(LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
-                                                                             cents: money&.note_cents)),
+          note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
+                                                                               cents: money&.note_cents),
+                                 LessonDetailLines.promo_note(@payment) ].compact.join(" ").presence),
           credit_left: credit_left }
       end
     end
@@ -243,6 +245,22 @@ module Coach
       report if report&.answerable?
     end
 
+    # What the coach recorded about the student not showing up (StudentNoShows), or nil. The student
+    # never sees it.
+    def student_no_show
+      return unless student_no_show?
+
+      { recorded_at: iso(@lesson.student_no_show_at),
+        line: LessonDetailLines.student_no_show(@lesson),
+        note: LessonDetailLines.student_no_show_note(payer: @payment.payer_first_name) }
+    end
+
+    def student_no_show?
+      return @student_no_show if defined?(@student_no_show)
+
+      @student_no_show = StudentNoShows.recorded?(@lesson)
+    end
+
     def disagreement_page
       @disagreement_page ||= Disagreements::Page.new(@lesson, side: "coach", viewer: @coach.user, now: @now)
     end
@@ -347,11 +365,14 @@ module Coach
       max = waivable.waivable_max_minutes
       payer = @payment.payer_first_name
       weather = waivable.is_a?(WeatherReport)
+      choices = waivable.waiver_choices
+      # Said on the lowest amount, where the coach finds that it goes no lower.
+      floor = LessonDetailLines.waiver_taken(waivable.waiver_taken_minutes, payer: payer) if choices.size < waivable.waiver_steps.size
       { max_minutes: max,
         of_line: LessonDetailLines.waiver_of(max),
         current_minutes: waivable.waived_minutes,
-        options: waivable.waiver_steps.map do |minutes|
-          LessonDetailLines.waiver_option(minutes, payer: payer, current_minutes: waivable.waived_minutes,
+        options: choices.map do |minutes|
+          LessonDetailLines.waiver_option(minutes, payer: payer, current_minutes: waivable.waived_minutes, floor: (floor if minutes == choices.first),
                                           whole_late_cancellation: waivable.is_a?(Cancellation) && waivable.reason == "student" && minutes == @lesson.duration_minutes,
                                           whole_weather: (weather || waivable.is_a?(CreditRefund)) && minutes == max)
         end }
@@ -397,6 +418,8 @@ module Coach
         ("decline_weather" if waiting_student_weather),
         ("agree_no_show" if waiting_no_show),
         ("decline_no_show" if waiting_no_show),
+        ("student_no_show" if StudentNoShows.open?(@lesson, now: @now)),
+        ("undo_student_no_show" if student_no_show? && StudentNoShows.in_time?(@lesson, now: @now)),
         ("cancel" if cancellable?),
         ("waive" if @cancellation&.waivable?(now: @now) || @lesson.weather_report&.waivable?(now: @now) ||
                     credit_refund&.waivable?(now: @now)),

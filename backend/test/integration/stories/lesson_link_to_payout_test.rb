@@ -64,8 +64,8 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
       lesson = Lesson.find(lesson_id)
       assert_equal 8000, lesson.price_cents, "an hour at Daniel's S$80 rate"
       price = Copy.money(lesson.price_cents)
-      charge_cents = Fees.charge_cents(lesson.price_cents)
-      receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+      charge_cents = lesson.fee.charge_cents(lesson.price_cents)
+      receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
 
       # 2. Lisa opens the link on hicoach.app, signs in, adds a card, and confirms.
       path = URI(link["url"]).path

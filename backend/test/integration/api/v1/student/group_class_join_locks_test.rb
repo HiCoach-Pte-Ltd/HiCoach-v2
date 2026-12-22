@@ -40,6 +40,7 @@ class StudentGroupClassJoinLocksTest < ActionDispatch::IntegrationTest
     Learner.where(id: ids).delete_all
     AllowlistedJwt.where(user_id: @user.id).delete_all
     PaymentCard.where(user_id: @user.id).delete_all
+    SecurityEvent.where(user_id: @user.id).delete_all
     @user.delete
     @sport.delete
   end

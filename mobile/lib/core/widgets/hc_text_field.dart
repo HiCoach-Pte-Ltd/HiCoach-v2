@@ -52,39 +52,47 @@ class HcTextField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        // The label is the box's name for a screen reader, so the words above
+        // the box aren't read a second time on their own.
+        ExcludeSemantics(
+          child: Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        ),
         const SizedBox(height: 6),
-        TextField(
-          controller: controller,
-          minLines: 1,
-          maxLines: maxLines,
-          enabled: enabled,
-          keyboardType: keyboardType,
-          textInputAction: textInputAction,
-          autofillHints: autofillHints,
-          obscureText: obscureText,
-          autocorrect: false,
-          enableSuggestions: !obscureText,
-          smartDashesType: SmartDashesType.disabled,
-          smartQuotesType: SmartQuotesType.disabled,
-          textCapitalization: textCapitalization,
-          inputFormatters: [
-            ...inputFormatters,
-            if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
-          ],
-          style: HiCoachText.bodyText.copyWith(color: c.ink),
-          cursorColor: c.emerald700,
-          onChanged: onChanged,
-          onSubmitted: onSubmitted,
-          decoration: InputDecoration(
-            isDense: false,
-            errorText: errorText,
-            // A server's sentence is longer than one line on a phone, and
-            // longer still with large text: never cut short.
-            errorMaxLines: 10,
-            errorStyle: HiCoachText.caption.copyWith(
-              color: c.danger,
-              fontWeight: FontWeight.w600,
+        Semantics(
+          label: label,
+          child: TextField(
+            controller: controller,
+            minLines: 1,
+            maxLines: maxLines,
+            enabled: enabled,
+            keyboardType: keyboardType,
+            textInputAction: textInputAction,
+            autofillHints: autofillHints,
+            obscureText: obscureText,
+            autocorrect: false,
+            enableSuggestions: !obscureText,
+            smartDashesType: SmartDashesType.disabled,
+            smartQuotesType: SmartQuotesType.disabled,
+            textCapitalization: textCapitalization,
+            inputFormatters: [
+              ...inputFormatters,
+              if (maxLength != null)
+                LengthLimitingTextInputFormatter(maxLength),
+            ],
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+            cursorColor: c.emerald700,
+            onChanged: onChanged,
+            onSubmitted: onSubmitted,
+            decoration: InputDecoration(
+              isDense: false,
+              errorText: errorText,
+              // A server's sentence is longer than one line on a phone, and
+              // longer still with large text: never cut short.
+              errorMaxLines: 10,
+              errorStyle: HiCoachText.caption.copyWith(
+                color: c.danger,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ),

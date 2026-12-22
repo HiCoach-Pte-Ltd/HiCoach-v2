@@ -13,11 +13,14 @@ module Payments
   # its charge with none: the holds check wasn't running, or the lesson was booked before payments
   # were on and the payer has saved a card since.
   class Charge
+    # How long after a late cancellation its missing charge is still made (cancellations_owed).
+    LATE_CHARGE_FOR = 30.days
+
     # The charge for a lesson, or for a student's place in a group class.
     def self.for(subject, now:) = (subject.is_a?(GroupClassPlace) ? ClassCharge : self).new(subject, now: now)
 
     # Records the coach's earning for cents paid for a lesson or a place in a class: the cents less
-    # HiCoach's fee.
+    # HiCoach's fee, the lesson's or the class's own (HasFee) however long after booking the money comes.
     def self.earn(subject, cents, now:)
       what = if subject.is_a?(GroupClassPlace)
         { coach_profile: subject.group_class.coach_profile, group_class_place: subject, source: "class_charge" }
@@ -25,7 +28,7 @@ module Payments
         { coach_profile: subject.coach_profile, lesson: subject,
           source: subject.status == "cancelled" ? "cancellation_charge" : "lesson_charge" }
       end
-      CoachEarning.create!(**what, earned_at: now, amount_cents: Fees.coach_receives_cents(cents))
+      CoachEarning.create!(**what, earned_at: now, amount_cents: subject.fee.coach_receives_cents(cents))
     end
 
     # The cancelled lessons whose cancellation is charged and may still have money to take
@@ -34,22 +37,31 @@ module Payments
     # - a hold or payment of theirs is open;
     # - a hold of theirs was let go at or after the cancellation: it turned out to be gone at
     #   Airwallex, and the fresh one was never finished or never begun;
+    # - its payer once had a hold that was let go before it was cancelled, with no new one yet (an old hold
+    #   being replaced, say), and it was cancelled in the last 30 days: nobody expects a charge months later;
     # - the hold was lost close to the lesson's time (LostHold).
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
-    # card is never tried again by itself (Payments::Unpaid). One whose hold was let go before it was
-    # cancelled, with no new hold yet (a hold being renewed, say), is left out too: nothing charges it
-    # (docs/roadmap.md, "To fix").
-    # shortcut: one whose hold was let go because credit paid it in full stays in this list, and each
-    # run finds nothing to take for it (two small queries). Mark them settled if they become many.
+    # card is never tried again by itself (Payments::Unpaid).
+    # shortcut: one whose hold was let go because credit paid it in full is in this list too, and each run
+    # finds nothing to take for it (a few small queries). Mark them settled if they become many. Whoever asks
+    # whether money is still to be taken asks still_to_charge.
     def self.cancellations_owed
       payments = CardPayment.for_lessons
-      let_go_since = payments.where(status: "released").joins(lesson: :cancellation).where("card_payments.settled_at >= cancellations.cancelled_at")
+      let_go = payments.where(status: "released").joins(lesson: :cancellation)
+                       .where("card_payments.settled_at >= cancellations.cancelled_at OR (card_payments.held_at IS NOT NULL " \
+                              "AND card_payments.payer_id = lessons.payer_id AND cancellations.cancelled_at > ?)", LATE_CHARGE_FOR.ago)
       owed = Lesson.where(id: payments.where(status: CardPayment::OPEN_STATUSES).select(:lesson_id))
-                   .or(Lesson.where(id: let_go_since.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
+                   .or(Lesson.where(id: let_go.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
       Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
             .where(id: owed.select(:id))
             .where.not(id: payments.where(status: "charged").select(:lesson_id))
+    end
+
+    # Those of cancellations_owed, narrowed by a where, that a card really still pays something for.
+    def self.still_to_charge(now:, **where)
+      cancellations_owed.where(**where).includes(:cancellation)
+                        .select { _1.cancellation.charged? && Lessons::Payment.new(_1, now: now).card_cents.positive? }
     end
 
     def initialize(lesson, now:)

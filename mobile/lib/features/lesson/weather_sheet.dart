@@ -88,6 +88,7 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
       // The lesson's credit line changes on Schedule and Home too.
       container
         ..invalidate(scheduleProvider)
+        ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       messenger
         ..hideCurrentSnackBar()

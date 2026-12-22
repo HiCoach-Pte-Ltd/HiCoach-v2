@@ -3,24 +3,27 @@ module Api
     module Student
       # A group class's page, joining it or its waiting list, giving up a place and leaving the waiting list (spec,
       # "Group classes"): the same services and sentences as hicoach.app's /g/CODE. The id is the one a card of kind
-      # group_class carries. Adding a card, paying what is owed and the bank's approval carry web_url, hicoach.app's
-      # page for it, which the app opens as its own screen (piece A5). "Bring a friend" stays on hicoach.app.
+      # group_class carries, for a class the family is in; or a class link's code, which opens the class for whoever
+      # has the link, as hicoach.app does (week: another week of a weekly class the family has a place in). Adding a
+      # card, paying what is owed and the bank's approval carry web_url, hicoach.app's page for it, which the app opens
+      # as its own screen (piece A5).
       class GroupClassesController < StudentController
         before_action :find_class
 
-        # GET /api/v1/student/group_classes/:id
+        # GET /api/v1/student/group_classes/:id {week}
         def show
           # A student in the class opening it after it was cancelled is when they saw it (LessonEvent).
           LessonEvent.seen!(@group_class, current_user) if @group_class.places.exists?(payer: current_user)
           render json: screen
         end
 
-        # POST /api/v1/student/group_classes/:id/join {myself, child_names: [], child_birth_years: []}: as hicoach.app's
+        # POST /api/v1/student/group_classes/:id/join {myself, child_names: [], child_birth_years: [], one_week: [], one_week_class}: as hicoach.app's
         # join (Web::GroupClassesController#join), paying for each class. Sent again (a double tap, or an answer lost),
         # nobody is in it twice, so it answers as the first time did: nothing more is held and the coach isn't told again.
         def join
           result = ::GroupClasses::Join.new(class_to_join, current_user, now: Time.current, myself: params[:myself],
-                                            child_names: params[:child_names], child_birth_years: params[:child_birth_years]).call
+                                            child_names: params[:child_names], child_birth_years: params[:child_birth_years],
+                                            one_week: params[:one_week], one_week_class: params[:one_week_class]).call
           return answer(nil) unless result.status == :needs_approval
 
           approval_url = WebAddress.url("account/pay/class/#{result.place.id}?#{{ return_to: page_path }.to_query}")
@@ -82,14 +85,20 @@ module Api
 
         private
 
-        # A login whose family only had a place or a place in line may send leave and stop_waiting again.
+        # A login whose family only had a place or a place in line may send leave and stop_waiting again. A class its
+        # coach hid from this login says only that it is no longer available, as its link does on hicoach.app.
         def find_class
-          @group_class = ::Student::App::ClassScreen.find(current_user, params[:id], now: Time.current,
-                                                          had: %w[leave stop_waiting wait_way].include?(action_name))
-          not_found unless @group_class
+          now = Time.current
+          @group_class = ::Student::App::ClassScreen.find(current_user, params[:id], now: now, had: %w[leave stop_waiting wait_way].include?(action_name))
+          return if @group_class
+
+          @group_class = ::GroupClasses::Linked.find(params[:id], current_user, week: params[:week], now: now)
+          return not_found("group_class_not_found") unless @group_class
+
+          not_found("class_gone") if ::GroupClasses::Hiding.hidden_from?(@group_class, current_user, now: now)
         end
 
-        def not_found = render_error(:not_found, "not_found", Copy.refusal("group_class_not_found"))
+        def not_found(sentence) = render_error(:not_found, "not_found", Copy.refusal(sentence))
 
         # The class hicoach.app's page for this id joins (Web::GroupClassesController#find_class): a weekly class's next
         # class, or another week of it the family has a place in, whose page is its ?week= one.

@@ -145,20 +145,20 @@ class StudentChatsApiTest < ActionDispatch::IntegrationTest
     assert_nil chat_of(lisa)
   end
 
-  test "without a WhatsApp number Lisa reads the chat but writes, reports and blocks on hicoach.app, which asks for it" do
+  test "without a WhatsApp number Lisa reads the chat but can't write, report or block" do
     conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
     headers = auth(:lisa)
     lisa.update!(whatsapp_number: nil)
 
     get CHAT, headers: headers
-    assert_equal [ [ "Hi Lisa." ], false, "Add your WhatsApp number on hicoach.app to send messages.", nil, "https://hicoach.app/chat/daniel-reyes" ],
+    assert_equal [ [ "Hi Lisa." ], false, "Add your WhatsApp number to send messages.", nil, "https://hicoach.app/chat/daniel-reyes" ],
                  [ body["messages"].pluck("text"), *body.values_at("can_write", "write_line", "whatsapp_url", "web_url") ]
 
     [ -> { send_text("Hello", headers: headers) }, -> { post "#{CHAT}/report", params: { reason: "Rude." }, headers: headers, as: :json },
       -> { post "#{CHAT}/block", headers: headers }, -> { delete "#{CHAT}/block", headers: headers } ].each do |ask|
       ask.call
       assert_response :conflict
-      assert_equal [ "number_needed", "Add your WhatsApp number on hicoach.app to send messages.", "https://hicoach.app/chat/daniel-reyes" ],
+      assert_equal [ "number_needed", "Add your WhatsApp number to send messages.", "https://hicoach.app/chat/daniel-reyes" ],
                    body["error"].values_at("code", "message", "web_url")
     end
     assert_equal 1, conversation.messages.count

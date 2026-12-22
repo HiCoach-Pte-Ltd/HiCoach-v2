@@ -102,8 +102,43 @@ ButtonStyle inkFocusRing(HiCoachColors c, {BorderSide? rest}) => ButtonStyle(
   ),
 );
 
-/// The verified badge on the Ink band (docs/brand.md: the 26px Emerald 500
-/// seal and "Verified Coach"). A tap shows or hides the API's line under it;
+/// The badge's seal: the Emerald 500 circle of a verified coach, or its
+/// outline in the words' [color] for one whose ID alone was checked.
+class BadgeSeal extends StatelessWidget {
+  const BadgeSeal({
+    super.key,
+    required this.filled,
+    required this.size,
+    required this.color,
+  });
+
+  final bool filled;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: filled ? c.emerald500 : null,
+        border: filled ? null : Border.all(color: color, width: 2),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        Symbols.check_rounded,
+        size: size * (filled ? 0.7 : 0.6),
+        weight: 700,
+        color: filled ? c.ink : color,
+      ),
+    );
+  }
+}
+
+/// The badge on the Ink band (docs/brand.md: a 26px seal and "Verified
+/// Coach" or "ID checked"). A tap shows or hides the API's line under it;
 /// a screen reader hears the spoken label and the line together.
 class CoachBadgeButton extends StatefulWidget {
   const CoachBadgeButton({super.key, required this.badge});
@@ -156,19 +191,10 @@ class _CoachBadgeButtonState extends State<CoachBadgeButton> {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 6,
                   children: [
-                    Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: c.emerald500,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Symbols.check_rounded,
-                        size: 18,
-                        weight: 700,
-                        color: c.ink,
-                      ),
+                    BadgeSeal(
+                      filled: badge.seal,
+                      size: 26,
+                      color: c.emerald400,
                     ),
                     Flexible(
                       child: Text(

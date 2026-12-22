@@ -5,21 +5,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
 import '../../app/router.dart';
-import '../../app/web_links.dart' show cardScreenFor;
+import '../../app/web_links.dart' show appScreenFor, cardScreenFor;
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
-
-// Where to do what the app can't do yet. Piece A10 of the student app plan
-// took the line off a lesson opened from "Waiting for you" (a disagreement is
-// answered on the lesson now), and piece A5 off a payment (the lesson's alert
-// opens the app's approval screen).
-const answerOnTheWebsite = 'Answer on hicoach.app for now.';
 
 /// The button under a refusal that hicoach.app fixes (a package's bank
 /// approval), whose answer names no button.
@@ -45,6 +40,18 @@ Future<void> openFix(GoRouter router, Sharing sharing, String url) async {
     await router.push(route);
   } else {
     await sharing.open(uri);
+  }
+}
+
+/// Opens the API's address of a page: the app's screen for it over this one
+/// (web_links.dart's [appScreenFor]), or else hicoach.app.
+void openPage(BuildContext context, Sharing sharing, String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null) return;
+  if (appScreenFor(uri) case final route?) {
+    context.push(route);
+  } else {
+    sharing.open(uri);
   }
 }
 
@@ -86,21 +93,8 @@ ButtonStyle dangerButtonStyle(HiCoachColors c, {required bool ready}) =>
       ),
     );
 
-/// A refusal, said where the person acted; read out as it appears.
-class StudentRefusal extends StatelessWidget {
-  const StudentRefusal(this.message, {super.key});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: Text(
-      message,
-      style: HiCoachText.labelStrong.copyWith(color: context.colors.danger),
-    ),
-  );
-}
+/// A refusal on the student side, the same as the coach's.
+typedef StudentRefusal = HcRefusal;
 
 /// Asked once before a change that can't be undone: "[label]?" (or [title]),
 /// [line] under it when there is one, [label] as the Danger button, and

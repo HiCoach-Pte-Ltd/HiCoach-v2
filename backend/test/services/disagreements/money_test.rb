@@ -13,6 +13,9 @@ module Disagreements
     def credit_left = Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: Time.current).minutes
     def line(side) = Page.new(lesson.reload, side: side, viewer: side == "coach" ? daniel.user : sarah, now: Time.current).line
 
+    # "Price and payment" on Daniel's lesson screen: the line and the note under it.
+    def coach_payment = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment].values_at(:line, :note)
+
     def staff
       @staff ||= User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: [ "admin" ], password: "correct-horse").tap do |user|
         StaffMember.create!(email: user.email, user: user, approves_payouts: true)
@@ -35,6 +38,21 @@ module Disagreements
       travel_to t("2026-12-15 11:01")
       CardChargesJob.perform_now
       lesson.reload
+    end
+
+    test "nothing can be given back while a late cancellation is still to be charged; once it is, it can" do
+      with_payments do
+        book
+        Payments::PlaceHold.new(lesson, now: Time.current).call
+        travel_to t("2026-12-15 08:00")
+        Payments::ReleaseHold.new(lesson.card_payments.sole, now: Time.current).call
+        Cancellation.create!(lesson: lesson, reason: "student", inside_window: true, cancelled_at: Time.current)
+        lesson.update!(status: "cancelled")
+        assert_match(/isn't charged yet/, GiveBack.new(lesson.reload, now: Time.current).problem)
+
+        CardChargesJob.perform_now
+        assert_nil GiveBack.new(Lesson.find(lesson.id), now: Time.current).problem
+      end
     end
 
     def disagree(side: "student", at: "2026-12-15 12:00")
@@ -64,6 +82,7 @@ module Disagreements
         assert_equal [ -8000, "refund" ], lesson.coach_profile.coach_earnings.where(lesson: lesson).order(:amount_cents).first.then { [ _1.amount_cents, _1.source ] }
         assert_equal "HiCoach looked into it. S$80 goes back to your card. The bank can take some days to show it.", line("student")
         assert_equal "HiCoach looked into it. S$80 goes back to Sarah's card and comes off your wallet.", line("coach")
+        assert_equal [ "S$80 charged to Sarah's card", "S$80 is going back to Sarah's card." ], coach_payment
         told = Notification.where(kind: "lesson_disagreement_decided", lesson: lesson)
         assert_equal [ daniel.user_id, sarah.id ].sort, told.map(&:user_id).sort
         assert_equal [ "refunded", 8000, 0 ], told.first.data.values_at("outcome", "refunded_cents", "refunded_credit_minutes")
@@ -75,6 +94,7 @@ module Disagreements
         fake.refund_becomes(id, "ACCEPTED")
         2.times { CardRefundsJob.perform_now }
         assert_equal [ "done", 1 ], [ refund.status, fake.refunds.size ]
+        assert_equal [ "S$80 charged to Sarah's card", "S$80 went back to Sarah's card." ], coach_payment
       end
     end
 
@@ -114,6 +134,20 @@ module Disagreements
         assert_equal "Give back 30 min: S$40 to Sarah's card", choices["refunded-30"]
         decide("refunded-30")
         assert_equal [ 4000, before + 3612 ], [ refund.amount_cents, wallet_cents ]
+      end
+    end
+
+    # Spec, "Promo codes": Daniel's 50% code took S$40 off, so S$40 was charged.
+    test "a lesson a promo code came off: what goes back is the price after the code, never more than was charged" do
+      with_payments do
+        code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50)
+        teach(promo_code: code, surcharge_cents: 1000, surcharge_km: 5)
+        assert_equal 5000, lesson.card_payments.find_by!(status: "charged").charged_cents
+        disagree
+        assert_equal [ "Give back 30 min: S$20 to Sarah's card", "Give back 1 h (all of it): S$50 to Sarah's card" ],
+                     choices.values_at("refunded-30", "refunded-60")
+        decide("refunded-30")
+        assert_equal 2000, refund.amount_cents
       end
     end
 
@@ -266,6 +300,14 @@ module Disagreements
       CardHoldsJob.perform_now
       assert_equal "released", lesson.card_payments.sole.status
       disagree(side: "coach", at: "2026-12-16 08:00")
+    end
+
+    test "the charge-after-all choice names the price after the lesson's promo code" do
+      with_payments do
+        miss
+        lesson.update!(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: lesson.coach_profile, percent_off: 50))
+        assert_equal "Charge it after all: S$40, from Sarah's credit first, then the card", choices["charged"]
+      end
     end
 
     test "for Daniel: a lesson cancelled as a no-show is charged after all" do

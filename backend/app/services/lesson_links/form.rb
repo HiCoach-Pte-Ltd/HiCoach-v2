@@ -16,7 +16,7 @@ module LessonLinks
       def new? = learner.nil?
     end
 
-    attr_reader :coach, :sport, :rate_cents, :starts_at, :duration_minutes, :repeats, :student, :place_chosen_by,
+    attr_reader :now, :coach, :sport, :rate_cents, :starts_at, :duration_minutes, :repeats, :student, :place_chosen_by,
                 :location_name, :place, :location_detail, :court_booker, :title, :note_for_student, :private_note
 
     # time_only: read only what checking a time needs (Check).
@@ -59,14 +59,14 @@ module LessonLinks
       sport
     end
 
-    # hourly_rate_cents, the rate for this link only (from S$1.04 to S$1,000, as a sport's rate), or
+    # hourly_rate_cents, the rate for this link only (as a sport's rate can be, CoachSport.rate_range), or
     # the coach's rate when it isn't sent.
     def read_rate
       value = @params[:hourly_rate_cents]
       return usual_rate_cents if value.blank?
 
       cents = value.is_a?(Integer) ? value : Integer(value.to_s, 10, exception: false)
-      refuse("link_rate") unless cents && (Fees::MINIMUM_CHARGE_CENTS..CoachSport::MAX_RATE_CENTS).cover?(cents)
+      refuse("link_rate") unless cents && CoachSport.rate_range.cover?(cents)
       cents
     end
 

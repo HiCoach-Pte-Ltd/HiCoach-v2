@@ -3,7 +3,7 @@ module Web
   # 8 Dec 2026"): the coach's free times, and asking for one or more of them. Anyone sees the page;
   # asking needs a sign-in. An address the coach used before forwards to the current one.
   class BookingPagesController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create place]
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create place package]
     # The custom time asks the server each time the day, start or end changes: its own count, so
     # trying times never stops the booking itself.
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
@@ -16,9 +16,10 @@ module Web
                only: :reviews, name: "reviews"
 
     before_action :find_coach
-    before_action -> { ask_for_number("/#{@coach.slug}") }
+    before_action -> { ask_for_number(%w[packages package].include?(action_name) ? "/#{@coach.slug}/packages" : "/#{@coach.slug}") }
 
-    # GET /:slug?length=90 (the length in minutes; 1 h when there is none). With a custom time
+    # GET /:slug?length=90&wanted=2026-12-16T19:00:00+08:00 (the length in minutes; 1 h when there is none; wanted: a time,
+    # or times, the person couldn't have, for the suggested ones). With a custom time
     # (?day=2026-12-16&starts=06:00&minutes=75) the form asks for it in place of the starts; a time
     # that can't be asked for goes back to the custom time page, which says why.
     def show
@@ -26,7 +27,9 @@ module Web
         @custom = custom_page
         return redirect_to(@custom.time_path) unless @custom.open? && @custom.picked? && @custom.free?
       end
-      @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
+      @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length],
+                                                                  wanted: read_times(params[:wanted]).compact)
+      open_to_search(@coach.slug) if ::Explore::Listed.shown?(@coach, Time.current)
       # Coming back from the custom time isn't a new view.
       count_view unless @custom
     end
@@ -36,6 +39,24 @@ module Web
     def reviews
       @page = ::Student::ReviewsPage.new(@coach, page: params[:page], now: Time.current)
       redirect_to(@page.path) if @page.past_the_end?
+    end
+
+    # GET /:slug/packages (spec, "Buying a package from the coach's booking page"): the coach's packages on
+    # offer, which "Buy a package" on the booking page opens. Anyone sees them; picking one needs a sign-in.
+    def packages
+      @offered = ::PackageLinks::Offered.new(@coach, current_user, now: Time.current)
+    end
+
+    # POST /:slug/packages/:id: the package picked. It opens its package link page, hicoach.app/p/CODE, through
+    # a link of the login's own, where it is bought as one the coach sent (Web::PackageLinksController).
+    def package
+      offered = ::PackageLinks::Offered.new(@coach, current_user, now: Time.current)
+      return redirect_to(offered.path) unless current_user
+
+      redirect_to "/p/#{offered.link_for(params[:id]).display_code}"
+    rescue Requests::Refused => e
+      flash[:package_error] = e.message
+      redirect_to offered.path
     end
 
     # GET /:slug/custom?day=&starts=&minutes= (spec, "A custom time, 11 Dec 2026"): the day, the start
@@ -55,19 +76,20 @@ module Web
       render partial: "custom_panel", locals: { custom: @custom }
     end
 
-    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=
+    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=&promo_code=
     # (or day, starts and minutes for a custom time): the line above "Ask Daniel" about the money and
-    # cancelling, from what Requests::Book would hold for that request. The page puts it in place as
-    # the form changes. Nothing is saved.
+    # cancelling, from what Requests::Book would hold for that request, after what a promo code typed would
+    # take off or why it can't be used. The page puts it in place as the form changes. Nothing is saved.
     def money
       now = Time.current
       page = ::Student::BookingPage.new(@coach, current_user, now: now)
       return head(:not_found) unless page.state == :open
 
-      held = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: now, custom: custom_param,
+      book = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: now, custom: custom_param,
                                                         sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
-                                                        place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents]).held_cents
-      render partial: "money", locals: { line: page.money_line(held) }
+                                                        place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
+                                                        promo_code: text_param(:promo_code))
+      render partial: "money", locals: { line: page.money_line(book.held_cents), promo: book.promo_line }
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers
@@ -87,7 +109,7 @@ module Web
 
     # POST /:slug/book {length (minutes), times: [ISO 8601 start], sport_id, repeat,
     # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
-    # court_booker, note}; for a custom time {day, starts, minutes} in place of length and times.
+    # court_booker, title, note, promo_code}; for a custom time {day, starts, minutes} in place of length and times.
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
@@ -97,11 +119,11 @@ module Web
                                                           repeat: params[:repeat], learner_id: params[:learner_id],
                                                           child_name: text_param(:child_name), child_birth_year: params[:child_birth_year],
                                                           location_name: text_param(:location_name), court_booker: text_param(:court_booker),
-                                                          note: text_param(:note), place_ticket: params[:place_ticket],
+                                                          title: text_param(:title), note: text_param(:note), place_ticket: params[:place_ticket],
                                                           place_charge_cents: params[:place_charge_cents],
                                                           place_session: params[:place_session],
                                                           location_detail: text_param(:location_detail),
-                                                          class_size: params[:class_size]).call
+                                                          class_size: params[:class_size], promo_code: text_param(:promo_code)).call
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.
       if result.approve
         return redirect_to(payment_page_path(result.approve.id, return_to: "/home/lessons/#{result.approve.id}"))
@@ -117,7 +139,9 @@ module Web
       return redirect_to(custom_page.time_path) if custom_param
 
       flash[:book_kept] = keep_picks
-      redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)))
+      # A start gone meanwhile: the page suggests others near it.
+      wanted = times_param.compact.first(::Requests::Book::MAX_TIMES).map(&:iso8601) if e.code == "slot_not_offered"
+      redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)), wanted: wanted)
     end
 
     private
@@ -125,9 +149,9 @@ module Web
     # What the form sent that the page puts back after a refusal: the starts ticked, who it is for, the
     # switch, the place, the court and the note.
     KEPT = %w[sport_id repeat learner_id child_name child_birth_year class_size court_booker location_name location_detail
-              place_ticket place_charge_cents place_session note].freeze
+              place_ticket place_charge_cents place_session title note promo_code].freeze
     # The typed words, left out when keeping them would make the session cookie too big.
-    KEPT_TYPED = %w[child_name location_name location_detail place_ticket place_charge_cents place_session note].freeze
+    KEPT_TYPED = %w[child_name location_name location_detail place_ticket place_charge_cents place_session title note].freeze
     KEPT_BYTES = 1500
 
     # shortcut: kept in the session cookie, so long typed words (over KEPT_BYTES) are dropped rather than
@@ -137,7 +161,7 @@ module Web
       kept = KEPT.filter_map do |name|
         [ name, params[name].first(KEPT_TYPED.include?(name) ? ::Requests::Book::NOTE_MAX : 40) ] if params[name].is_a?(String)
       end.to_h
-      times = Array(params[:times]).grep(String).first(::Requests::Book::MAX_TIMES).map { _1.first(40) }
+      times = Array(params[:times]).grep(String).uniq.first(::Requests::Book::MAX_TIMES).map { _1.first(40) }
       kept["times"] = times if times.any?
       kept.to_json.bytesize > KEPT_BYTES ? kept.except(*KEPT_TYPED) : kept
     end
@@ -174,8 +198,10 @@ module Web
     end
 
     # The starts ticked: a Time for each, nil for one that can't be read.
-    def times_param
-      Array(params[:times]).first(50).map do |value|
+    def times_param = read_times(params[:times])
+
+    def read_times(values)
+      Array(values).first(50).map do |value|
         Time.zone.iso8601(value) if value.is_a?(String)
       rescue ArgumentError
         nil

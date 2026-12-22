@@ -24,7 +24,7 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "11:00 am"
       # The card's time block says "No lesson"; the sentence beside it doesn't say it again.
       assert_includes response.body, %(<span class="web-agenda-length">No lesson</span>)
-      assert_includes response.body, "<span>Daniel is away. Pick another time by Sat 23 Jan.</span>"
+      assert_includes response.body, "<span>Pick another time by Sat 23 Jan.</span>"
       assert_not_includes response.body, "No lesson:"
       assert_includes response.body, %(href="#{page_path}")
 
@@ -69,14 +69,13 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to "/home/lessons/#{lesson.id}"
       follow_redirect!
       assert_includes response.body, "Daniel has your request. You&#39;ll be told when Daniel answers."
-      assert_includes response.body, "Times offered"
+      assert_select ".web-fact dt", "Times"
       assert_includes response.body, "Instead of Chloe&#39;s weekly lesson on Sat 26 Dec, which was skipped."
       assert_includes response.body, "Daniel picks one of the times offered, or declines."
       assert_equal 2, lesson.booking_times.count
 
       get "/home"
-      assert_includes response.body, "Instead of Sat 26 Dec. Daniel hasn&#39;t confirmed yet."
-      assert_includes response.body, "or 1 other time"
+      assert_includes response.body, "1 other time offered. Instead of Sat 26 Dec."
       assert_not_includes response.body, "Skipped weeks"
 
       get page_path

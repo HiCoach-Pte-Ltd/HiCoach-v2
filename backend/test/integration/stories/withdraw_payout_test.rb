@@ -76,7 +76,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
   # Sunday) or "lately" (the table of payouts that were paid or failed).
   def daniels(section)
     all = if section == "lately" # the table under the "Lately" heading, which has no id of its own
-      document_root_element.xpath("//h2[normalize-space()='Lately']/following-sibling::table[1]//tbody/tr").map { _1.text.squish }
+      document_root_element.xpath("//h2[normalize-space()='Lately']/following-sibling::*[1]//tbody/tr").map { _1.text.squish }
     else
       rows(section)
     end
@@ -140,7 +140,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         give_phone(lisa)
         daniel_headers = auth(:daniel)
         lesson = book_and_charge(fake, daniel_headers)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         money = Copy.money(receives_cents)
         push.sent.clear
         ActionMailer::Base.deliveries.clear
@@ -256,7 +256,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       daniel_headers = auth(:daniel)
       lesson = book_and_charge(fake, daniel_headers)
-      receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+      receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
       refused = "There is nothing to withdraw yet."
 
       # Everything a refused withdrawal must leave alone: Daniel's withdrawals, his wallet, and the list staff see.
@@ -336,7 +336,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
         give_phone(daniel.user)
         daniel_headers = auth(:daniel)
         lesson = book_and_charge(fake, daniel_headers)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         money = Copy.money(receives_cents)
         id = travel_to(t("2026-12-18 10:30")) do
           withdraw(daniel_headers)
@@ -368,7 +368,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           body = wallet(daniel_headers)
           assert_equal [ "failed", "Couldn't be paid: check your bank account, and HiCoach will send it again" ],
                        body["withdrawals"].find { _1["id"] == id }.values_at("status", "line")
-          assert_equal "#{money} is waiting to be paid.", body.dig("on_the_way", "line")
+          assert_equal "#{money} couldn't be paid: check your bank account.", body.dig("on_the_way", "line")
           assert_equal 0, body["available_cents"], "the money of a payout the bank refused went back into the wallet"
           withdraw(daniel_headers)
           assert_response :conflict
@@ -388,10 +388,14 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           put "/api/v1/coach/bank_account", headers: daniel_headers, as: :json,
                                             params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" }
           assert_response :ok, "Daniel couldn't replace his bank account: #{response.body}"
+          body = wallet(daniel_headers)
+          assert_equal "Couldn't be paid. HiCoach will send it again, to your new bank account",
+                       body["withdrawals"].find { _1["id"] == id }["line"]
+          assert_equal "#{money} is waiting to be paid.", body.dig("on_the_way", "line")
 
           staff_open_payouts
           assert_includes daniel_row("approve"), "UOB account ending 7890"
-          perform_enqueued_jobs { post send_again_admin_payout_path(id) }
+          perform_enqueued_jobs { post send_again_admin_payout_path(id), params: css_select("form[action='#{send_again_admin_payout_path(id)}'] input[type=hidden]").to_h { [ _1["name"], _1["value"] ] } }
           assert_redirected_to admin_payouts_path
           follow_redirect!
           assert_includes flashes, "Daniel Reyes's #{money} is being sent again."
@@ -437,7 +441,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
       with_payments do |fake|
         daniel_headers = auth(:daniel)
         lesson = book_and_charge(fake, daniel_headers)
-        receives_cents = Fees.coach_receives_cents(lesson.price_cents)
+        receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
         money = Copy.money(receives_cents)
 
         travel_to(t(at)) do
@@ -466,7 +470,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       daniel_headers = auth(:daniel)
       lesson = book_and_charge(fake, daniel_headers)
-      money = Copy.money(Fees.coach_receives_cents(lesson.price_cents))
+      money = Copy.money(lesson.fee.coach_receives_cents(lesson.price_cents))
       id = travel_to(t("2026-12-18 10:30")) do
         withdraw(daniel_headers)
         assert_response :created

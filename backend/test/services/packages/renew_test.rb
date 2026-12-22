@@ -197,6 +197,26 @@ module Packages
       end
     end
 
+    test "her card declines or her bank wants to approve it, and Airwallex then can't cancel the payment: she is told all the same" do
+      with_payments do |fake|
+        first = buy(fake)
+        fake.decline_with = "insufficient_funds"
+        cancel = fake.method(:release)
+        fake.define_singleton_method(:release) { |_id| raise Payments::Unavailable, "timed out" }
+        book(3, 3, 3, 1)
+        assert_emails(1) { perform_enqueued_jobs }
+        assert_equal 1, told("package_renewal_declined").count
+        assert_not first.reload.auto_renew
+        assert_equal "starting", first.renewal.status
+
+        # The payment is given up by the hourly check once Airwallex answers, and takes nothing.
+        fake.define_singleton_method(:release) { |id| cancel.call(id) }
+        Buy.sweep(now: Time.current + 3.days)
+        assert_equal [ "failed", [] ], [ first.renewal.reload.status, fake.captured ]
+        assert_equal 1, told("package_renewal_declined").count
+      end
+    end
+
     test "when Airwallex can't be reached nothing is bought, and the hourly job tries again" do
       with_payments do |fake|
         first = buy(fake)
@@ -234,7 +254,7 @@ module Packages
         assert_equal 60, plain.reserved_credit_minutes
         assert_equal [ renewal.hour_cents ], CoachEarning.where(lesson: plain, source: "package_credit_used").pluck(:amount_cents)
         # The distance charge is still owed by card; the other coach's lesson isn't touched.
-        assert_equal Fees.charge_cents(1_500), far.reload.unpaid_charge.amount_cents
+        assert_equal far.fee.charge_cents(1_500), far.reload.unpaid_charge.amount_cents
         assert_equal 8_000, with_mei.reload.unpaid_charge.amount_cents
         assert UnpaidCharge.owing_by?(sarah)
 
@@ -385,9 +405,9 @@ module Packages
         PayOwed.call(first, now: now)
 
         assert Payments::Unpaid.settle(stale, now: now).paid?
-        assert_equal [ Fees.charge_cents(1_500) ], fake.captured.map(&:last)
+        assert_equal [ far.fee.charge_cents(1_500) ], fake.captured.map(&:last)
         assert_equal %w[lesson_charge package_credit_used], CoachEarning.where(lesson: far).order(:source).pluck(:source)
-        assert_equal Fees.coach_receives_cents(Fees.charge_cents(1_500)), CoachEarning.find_by!(lesson: far, source: "lesson_charge").amount_cents
+        assert_equal far.fee.coach_receives_cents(far.fee.charge_cents(1_500)), CoachEarning.find_by!(lesson: far, source: "lesson_charge").amount_cents
       end
     end
   end

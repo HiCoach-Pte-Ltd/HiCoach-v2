@@ -83,6 +83,22 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_nil after["earnings"].first["available_on"]
   end
 
+  test "what students still owe is said apart from the figures, until it is paid or HiCoach pays the coach" do
+    assert_nil wallet_at("2026-12-12 08:45")["unpaid_line"]
+    owe = ->(name) { UnpaidCharge.create!(lesson: lessons(name), payer: lessons(name).payer, amount_cents: 8000, reason: "issuer_declined") }
+    first = owe.call(:alex_sun)
+    body = wallet_at("2026-12-12 08:45")
+    assert_equal "S$80 for a lesson isn't paid yet. Your share is added once the student pays.", body["unpaid_line"]
+    assert_equal [ 139_956, 7612 ], body.values_at("available_cents", "pending_cents")
+
+    owe.call(:priya_done)
+    assert_equal "S$160 for 2 lessons isn't paid yet. Your share is added once the students pay.", wallet_at("2026-12-12 08:45")["unpaid_line"]
+
+    first.update!(paid_at: t("2026-12-12 08:00"))
+    UnpaidCharge.owing.update_all(covered_at: t("2026-12-12 08:00"))
+    assert_nil wallet_at("2026-12-12 08:45")["unpaid_line"]
+  end
+
   test "upfront package money is available at once" do
     CoachEarning.create!(coach_profile: daniel, amount_cents: 96_500, source: "package_upfront", earned_at: t("2026-12-12 08:40"))
     body = wallet_at("2026-12-12 08:45")
@@ -135,6 +151,18 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     assert_response :created
     assert_equal Date.new(2026, 12, 20), daniel.withdrawals.order(:requested_at).last.paid_on
     assert_equal "S$1,399.56 is to be paid on Sun 20 Dec.", response.parsed_body.dig("on_the_way", "line")
+  end
+
+  test "a withdrawal the bank turned away is said before one still to be paid" do
+    # The wallet has S$50 less to withdraw, because this one holds no earnings of its own.
+    travel_to t("2026-12-12 08:45") do
+      failed = daniel.withdrawals.create!(amount_cents: 5000, requested_at: 1.week.ago, paid_on: Date.new(2026, 12, 6), status: "failed")
+      post "/api/v1/coach/withdrawals", headers: auth(:daniel)
+      assert_equal({ "amount_cents" => 139_956, "paid_on" => "2026-12-13",
+                     "line" => "S$50 couldn't be paid: check your bank account. S$1,349.56 is to be paid on Sun 13 Dec." },
+                   response.parsed_body["on_the_way"])
+      assert_equal "failed", failed.reload.status
+    end
   end
 
   test "a coach who has earned nothing has an empty wallet and nothing to withdraw" do

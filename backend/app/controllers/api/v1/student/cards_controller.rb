@@ -9,7 +9,7 @@ module Api
       class CardsController < StudentController
         # Each of these asks Airwallex, so they are limited as the website limits them, for each login.
         rate_limit to: ::Web::CardsController::SETUPS_A_MINUTE, within: 1.minute, by: -> { current_user.id }, name: "card",
-                   with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("card_unavailable")) }, store: Rails.cache,
+                   with: -> { render_error(:too_many_requests, "slow_down", Copy.refusal("slow_down")) }, store: Rails.cache,
                    only: %i[setup create pay]
 
         before_action -> { render_error(:conflict, "cards_off", Copy.refusal("cards_off")) unless Payments.on? }, only: %i[setup create pay]

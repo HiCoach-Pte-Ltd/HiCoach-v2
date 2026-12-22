@@ -11,10 +11,11 @@ class CoachProfile < ApplicationRecord
   # How many times one reschedule request can offer; nil (not in the list) is no limit, 0 is no
   # reschedule requests.
   RESCHEDULE_TIMES_LIMITS = [ 0, 1, 2, 3, 5 ].freeze
-  # v1's six coach tags (spec, "Student web app"), in the order students see them.
+  # v1's coach tags (spec, "Student web app") without "Trial Class", which a promo code for new students
+  # replaces (Joshua, 21 Dec 2026), in the order students see them.
   TAGS = {
-    "balls_provided" => "Balls Provided", "kid_friendly" => "Kid-Friendly", "trial_class" => "Trial Class",
-    "group_lessons" => "Group Lessons", "court_provided" => "Court Provided", "court_booking_required" => "Court Booking Required"
+    "balls_provided" => "Balls Provided", "kid_friendly" => "Kid-Friendly", "group_lessons" => "Group Lessons",
+    "court_provided" => "Court Provided", "court_booking_required" => "Court Booking Required"
   }.freeze
   MAX_SURCHARGE_TIERS = 5
   # Whole km and whole dollars (spec, 7 Dec 2026); the most of each guards against a typing slip.
@@ -51,6 +52,8 @@ class CoachProfile < ApplicationRecord
   has_many :conversations, dependent: :destroy
   has_many :reviews, dependent: :delete_all
   has_many :favourites, dependent: :delete_all
+  # The coach's own promo codes (PromoCodes); a code that was used can't go.
+  has_many :promo_codes, dependent: :destroy
 
   before_validation :generate_slug, on: :create, if: -> { slug.blank? }
   after_save :keep_trips_start, if: :saved_change_to_trips_start_place_id?
@@ -89,8 +92,10 @@ class CoachProfile < ApplicationRecord
     list.one? && sport_id.blank? ? list.first : list.find { _1.id == sport_id.to_s }
   end
 
-  # The verified badge, given by HiCoach staff (spec, Decided 9 Dec 2026).
+  # What HiCoach staff have checked (Admin::Verification): the ID and a coaching certificate, or the ID.
+  # Coach::Badge says it to students.
   def verified? = verified_at.present?
+  def id_checked? = id_checked_at.present?
 
   # The penalty points that count now (PenaltyPoint.count_now).
   def penalty_points_now(now = Time.current) = PenaltyPoint.count_now(penalty_points.to_a, now)
@@ -103,13 +108,17 @@ class CoachProfile < ApplicationRecord
   def booking_page_url = WebAddress.url(slug)
 
   # The photo to show: an uploaded one through a signed link (Coach::Media), else photo_url (a photo
-  # from elsewhere, such as the v1 import), else nil.
+  # from elsewhere, such as the v1 import), else nil. Nil for a coach who closed their account: the
+  # file is deleted then, and nobody is shown it while the bucket hasn't done so yet
+  # (Coach::CloseAccount#delete_outside).
   def photo_link
+    return if Identity::Access.closed?(user)
+
     photo_key ? Coach::Media.link(photo_key) : photo_url.presence
   end
 
-  # The showcase video's signed link, or nil.
-  def video_link = video_key && Coach::Media.link(video_key)
+  # The showcase video's signed link, or nil; nil for a coach who closed their account, as the photo.
+  def video_link = (Coach::Media.link(video_key) if video_key && !Identity::Access.closed?(user))
 
   private
 

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,12 +15,14 @@ import '../places/place_models.dart';
 import 'booking_models.dart';
 import 'student_page.dart';
 
-/// The three rows of the details step (design/student, Book-details).
-enum BookingRow { place, court, note }
+/// The rows of the details step (design/student, Book-details); the promo
+/// code's only while the coach has a code running.
+enum BookingRow { place, court, note, promo }
 
 /// Where a refusal is said: on the times, on the custom time, under the
-/// place, under the new child, or above the button.
-enum BookingAt { times, custom, place, child, send }
+/// place, under the new child, or above the button. One about the promo code
+/// is above the button too, until the code is typed over.
+enum BookingAt { times, custom, place, child, send, promo }
 
 /// What the details step holds. Everything sent is made from it, so a
 /// request sent again after a dropped connection is the same request.
@@ -47,7 +50,12 @@ class BookingForm {
   /// The place picked from the suggestions, with its charge.
   PickedPlace? picked;
   String court = '';
+  final title = TextEditingController();
   final note = TextEditingController();
+
+  /// The promo code as typed; the server reads it and says what it does.
+  final promo = TextEditingController();
+  String get _promoCode => promo.text.trim();
 
   /// The row open now.
   BookingRow? open;
@@ -74,12 +82,14 @@ class BookingForm {
       'place_ticket': p.ticket,
       'place_charge_cents': '${p.chargeCents}',
     },
+    if (_promoCode.isNotEmpty) 'promo_code': _promoCode,
   };
 
   /// Everything but the times and the length, or the custom time, which is
   /// never [weekly].
   Map<String, Object> body({bool weekly = true}) {
     final childName = this.childName.text.trim();
+    final title = this.title.text.trim();
     final note = this.note.text.trim();
     return {
       'sport_id': ?sport,
@@ -98,20 +108,25 @@ class BookingForm {
       if (place.detailText.isNotEmpty) 'location_detail': place.detailText,
       if (classSize.isNotEmpty) 'class_size': classSize,
       if (court.isNotEmpty) 'court_booker': court,
+      if (title.isNotEmpty) 'title': title,
       if (note.isNotEmpty) 'note': note,
+      if (_promoCode.isNotEmpty) 'promo_code': _promoCode,
     };
   }
 
   void dispose() {
     childName.dispose();
     place.dispose();
+    title.dispose();
     note.dispose();
+    promo.dispose();
   }
 }
 
-/// Who it is for, every week or not, and the three rows: Place, Court
-/// booking and Note, each saying what is set and opening when tapped. The
-/// sport and the class size come first when the coach offers a choice.
+/// Who it is for, every week or not, and the rows: Place, Court booking,
+/// Note and, while the coach has a code running, Promo code, each saying
+/// what is set and opening when tapped. The sport and the class size come
+/// first when the coach offers a choice.
 class BookingDetailsStep extends StatelessWidget {
   const BookingDetailsStep({
     super.key,
@@ -122,6 +137,7 @@ class BookingDetailsStep extends StatelessWidget {
     required this.onPickPlace,
     required this.onChanged,
     required this.onRequestChanged,
+    required this.onPromoTyped,
     this.weekly = true,
   });
 
@@ -139,6 +155,10 @@ class BookingDetailsStep extends StatelessWidget {
 
   /// Something changed that the money line depends on.
   final VoidCallback onRequestChanged;
+
+  /// The promo code changed: the money line is asked for again once the
+  /// typing stops.
+  final VoidCallback onPromoTyped;
 
   String? _refusalAt(BookingAt at) =>
       refusal?.at == at ? refusal!.message : null;
@@ -246,13 +266,23 @@ class BookingDetailsStep extends StatelessWidget {
     }
 
     return ListenableBuilder(
-      listenable: Listenable.merge([form.place, form.place.text, form.note]),
+      listenable: Listenable.merge([
+        form.place,
+        form.place.text,
+        form.title,
+        form.note,
+        form.promo,
+      ]),
       builder: (context, _) {
         final place = form.place.name;
         final court = screen.courtChoices
             .where((choice) => choice.value == form.court)
             .firstOrNull;
-        final note = form.note.text.trim();
+        final note = [
+          form.title.text.trim(),
+          form.note.text.trim(),
+        ].where((words) => words.isNotEmpty).join(', ');
+        final promo = form._promoCode;
         final rows = [
           (
             row: BookingRow.place,
@@ -279,6 +309,14 @@ class BookingDetailsStep extends StatelessWidget {
             set: note.isNotEmpty,
             body: _noteBody,
           ),
+          if (screen.promo case final row?)
+            (
+              row: BookingRow.promo,
+              name: row.row,
+              value: promo.isNotEmpty ? promo : row.unset,
+              set: promo.isNotEmpty,
+              body: (context) => _promoBody(context, row),
+            ),
         ];
         return Container(
           decoration: BoxDecoration(
@@ -385,6 +423,19 @@ class BookingDetailsStep extends StatelessWidget {
   ];
 
   List<Widget> _noteBody(BuildContext context) => [
+    if (screen.title case final title?) ...[
+      HcTextField(
+        label: title.label,
+        controller: form.title,
+        enabled: enabled,
+        maxLength: title.max,
+        textCapitalization: TextCapitalization.sentences,
+      ),
+      Text(
+        title.hint,
+        style: HiCoachText.label.copyWith(color: context.colors.grey),
+      ),
+    ],
     HcTextField(
       label: screen.noteLabel,
       controller: form.note,
@@ -395,6 +446,62 @@ class BookingDetailsStep extends StatelessWidget {
       textCapitalization: TextCapitalization.sentences,
     ),
   ];
+
+  List<Widget> _promoBody(BuildContext context, PromoRow row) => [
+    PromoCodeField(
+      row: row,
+      controller: form.promo,
+      enabled: enabled,
+      onTyped: onPromoTyped,
+    ),
+  ];
+}
+
+/// The promo code's box, in capitals as typed, with the row's hint under it;
+/// a lesson's and a package's. [refusal] is why the code typed can't be used,
+/// said under the box.
+class PromoCodeField extends StatelessWidget {
+  const PromoCodeField({
+    super.key,
+    required this.row,
+    required this.controller,
+    required this.enabled,
+    required this.onTyped,
+    this.refusal,
+  });
+
+  final PromoRow row;
+  final TextEditingController controller;
+  final bool enabled;
+  final VoidCallback onTyped;
+  final String? refusal;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: HiCoachShape.space8,
+    children: [
+      HcTextField(
+        label: row.label,
+        controller: controller,
+        enabled: enabled,
+        errorText: refusal,
+        maxLength: row.max,
+        textCapitalization: TextCapitalization.characters,
+        // Capitals as typed: the code is kept that way.
+        inputFormatters: [
+          TextInputFormatter.withFunction(
+            (_, typed) => typed.copyWith(text: typed.text.toUpperCase()),
+          ),
+        ],
+        onChanged: (_) => onTyped(),
+      ),
+      Text(
+        row.hint,
+        style: HiCoachText.label.copyWith(color: context.colors.grey),
+      ),
+    ],
+  );
 }
 
 /// One answer from a few: segments for two to four, a list for more.

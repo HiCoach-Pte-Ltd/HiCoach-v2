@@ -4,7 +4,7 @@
 # as is a report that the coach didn't show up at the end of the lesson's day (NoShows::AcceptUnanswered).
 # Last, the reminders for whatever still waits (Reminders::Run), so nothing that just lapsed is reminded,
 # then the student's lesson reminders (Reminders::Coming) and the coach's 8 pm briefing
-# (Reminders::Briefing), slice 8, piece 7. They run here, not as jobs of their own, because
+# (Reminders::Briefing), slice 8, piece 7, and the urgent emails that couldn't be queued (Emails::Missed). They run here, not as jobs of their own, because
 # config/recurring.yml has no minute left with room for one more every-minute job
 # (test/jobs/recurring_schedule_test.rb).
 #
@@ -33,7 +33,7 @@ class LapseRequestsJob < ApplicationJob
   # and doesn't stop the others or mark the lapses failed: they are done by then, and the next minute
   # tries again.
   def remind(now)
-    [ Reminders::Run, Reminders::Coming, Reminders::Briefing ].each do |run|
+    [ Reminders::Run, Reminders::Coming, Reminders::Briefing, Emails::Missed ].each do |run|
       run.new(now: now).call
     rescue StandardError => e
       Rails.logger.error("#{run.name} at #{now.iso8601} failed: #{e.class}")

@@ -16,7 +16,7 @@ module Student
       def self.review(link, coach) = link && { label: link.label, slug: coach.slug }
 
       def call
-        { first_name: Copy.first_name(@user.name), today: Copy.day(@now),
+        { first_name: Copy.first_name(@user.name), today: Copy.day(@now), to_pay: CardPage.on_home(@user, now: @now),
           next_lesson: @agenda.upcoming.first&.then { @cards.booked(_1) },
           waiting_for_you: waiting_for_you, waiting_for_coach: waiting_for_coach, coaches: coaches,
           unread_messages: Chat::Unread.total_for_person(@user), find_coach: find_coach }
@@ -49,7 +49,7 @@ module Student
         @agenda.coaches.map do |coach|
           name = coach.user.name
           { id: coach.id, slug: coach.slug, name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-            credit_lines: credit_lines(coach), packages: packages(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
+            credit_lines: @agenda.credit_lines(coach), packages: packages(coach), closed_line: (Copy.refusal("coach_off") unless ::Identity::Access.bookable?(coach)),
             # shortcut: three small queries a coach card, as on hicoach.app's Home; batch them if a family ever has many coaches.
             review: self.class.review(ReviewPage.link(@user, coach, now: @now), coach) }
         end
@@ -59,12 +59,6 @@ module Student
         return if (@web_home ||= Student::Home.new(@user, now: @now)).renewals(coach).empty?
 
         { label: PackagesScreen::TITLE, api_path: PackagesScreen::PATH }
-      end
-
-      # "3 h of credit until 1 Oct 2027"; with credit in more than one sport each names its own.
-      def credit_lines(coach)
-        credit = @agenda.credit(coach)
-        credit.map { |sport_name, balance| Credits.short_line(balance, sport_name: (sport_name if credit.many?), now: @now) }
       end
     end
   end

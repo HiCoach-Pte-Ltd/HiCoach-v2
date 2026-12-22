@@ -38,7 +38,14 @@ module Requests
   # (GroupClasses::FromRequest). It needs a place, so friends know where to go. The distance charge is
   # split among the students, and the hold is for the most a place can cost.
   #
-  # Refused (Requests::Refused): book_class_size (a size the coach has no rate for in the sport),
+  # A promo code (promo_code; spec, "Promo codes", the rules of 21 Dec 2026): one of the coach's own, typed on
+  # the page. A login uses a code once, so it comes off one lesson: the earliest lesson asked for that a card
+  # pays anything for (rule 3), or the first weekly lesson asked for, whose lessons then take it for as long
+  # as the code says (rule 4). The use is counted here, as the request is sent (rule 14). Never on a group
+  # class (rule 5). One of HiCoach's own codes is taken as a coach's is: HiCoach pays its part (HicoachPays).
+  #
+  # Refused (Requests::Refused): promo_code (the code can't be used: the message says why), promo_class,
+  # promo_no_card (credit pays for every lesson asked for), book_class_size (a size the coach has no rate for in the sport),
   # book_class_place, book_own_page, book_closed (the coach has no rate or no weekly
   # hours yet), book_sport, text_too_long, book_court, book_who, payment_owed, card_needed,
   # book_times (none, more than 12, or one that can't be read), book_length (not one of LENGTHS),
@@ -114,12 +121,13 @@ module Requests
     # it asks for already waits for the coach exactly as asked, call answers with those and makes,
     # holds and tells nothing new (hicoach.app refuses it, book_asked_already).
     def initialize(user, coach_profile, times:, now:, length: nil, sport_id: nil, repeat: false, learner_id: nil,
-                   child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, note: nil,
+                   child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, title: nil, note: nil,
                    place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil,
-                   custom: nil, again: false)
+                   custom: nil, again: false, promo_code: nil)
       @user = user
       @coach = coach_profile
-      @times = Array(times)
+      # A suggested start is on its day too, so the page can send it twice.
+      @times = Array(times).uniq
       @custom = custom
       @length = length.to_s.presence || DEFAULT_LENGTH.to_s
       @now = now
@@ -134,21 +142,24 @@ module Requests
       @place_session = place_session
       @location_detail = location_detail.to_s.squish.presence
       @court_booker = court_booker.to_s.presence
+      @title = title.to_s.squish.presence
       @note = note.to_s.strip.presence
       @class_size = class_size.to_s.presence
       @again = again
+      @promo = promo_code.to_s.strip.presence
     end
 
     def call
       refuse("book_own_page") if @coach.user_id == @user.id
       refuse("book_closed") unless self.class.open?(@coach)
       coach_sport = coach_sport!
-      refuse("text_too_long") if (@location_name && @location_name.length > PLACE_MAX) || (@note && @note.length > NOTE_MAX)
+      refuse("text_too_long") if [ [ @location_name, PLACE_MAX ], [ @title, LessonLinks::Form::TITLE_MAX ], [ @note, NOTE_MAX ] ].any? { |text, max| text.to_s.length > max }
       refuse("book_court") unless @court_booker.nil? || COURT_BOOKERS.include?(@court_booker)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "book_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
       @class_rates = class_rates!(coach_sport)
+      refuse("promo_class") if @promo && @class_size
       # Before the coach's lock: reading the place can mean asking Google.
       @pick = pick!
       refuse("book_class_place") if @class_size && @location_name.nil?
@@ -161,8 +172,12 @@ module Requests
         learner = learner!
         waiting = asked_before(coach_sport, learner, runs) if @again
         refuse("book_asked_already") if waiting.nil? && runs.any? { asked_already?(_1, _2) }
+        next waiting if waiting
 
-        waiting || runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
+        code = promo_code!(coach_sport, runs)
+        records = runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
+        use_code!(code, records) if code
+        records
       end
       return made_already(waiting) if waiting
 
@@ -184,17 +199,32 @@ module Requests
     def held_cents
       return 0 if @repeat || !Payments.on?
 
-      coach_sport = coach_sport!
-      @class_rates = class_rates!(coach_sport)
-      credit = Credits.balance(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: coach_sport.sport_id, now: @now).minutes
-      runs!.sum do |starts_at, ends_at|
-        lesson = Lesson.new(**lesson_columns(coach_sport, nil, starts_at, ends_at), surcharge_cents: (@place_ticket ? [ @shown_charge_cents, 0 ].max : 0))
-        lesson.reserved_credit_minutes = [ Credits::Settle.wanted_minutes(lesson), credit ].min
-        credit -= lesson.reserved_credit_minutes
-        Payments::PlaceHold.due?(lesson, @now) ? Lessons::Payment.new(lesson, now: @now).card_cents : 0
-      end
+      planned.sum { Payments::PlaceHold.due?(_1, @now) ? Lessons::Payment.new(_1, now: @now).card_cents : 0 }
     rescue Refused
       nil
+    end
+
+    # What the promo code typed would do, for the booking page, before anything is sent: a sentence with the
+    # price after it, "S$40 (S$40 off with SUMMER10)", or why it can't be used. nil with no code typed, or
+    # while the request itself would be refused (no start picked yet). Nothing is saved or counted.
+    def promo_line
+      return unless @promo
+
+      coach_sport = coach_sport!
+      return Copy.refusal("promo_class") if @class_size.present?
+
+      runs = runs!
+      code = promo_code!(coach_sport, runs)
+      price = self.class.price_cents(coach_sport, ((runs.first.last - runs.first.first) / 60).round)
+      return Copy.promo_weekly(code, price) if @repeat
+
+      on = takes_code(planned) || (return Copy.refusal("promo_no_card"))
+      PromoCodes::Find.check_time!(code, on.starts_at)
+      Copy.promo_lesson(Lessons::Payment.new(on, now: @now), first_of_several: runs.size > 1)
+    rescue PromoCodes::Refused => e
+      e.message
+    rescue Refused => e
+      e.message if e.code.start_with?("promo_")
     end
 
     # What this request asks for, for the app's details step: the coach's sport and [[starts_at,
@@ -209,11 +239,60 @@ module Requests
 
     private
 
+    # The lessons this request would make, unsaved, each with the credit it would reserve (Credits::Settle:
+    # the payer's credit with the coach for the sport, the earliest lesson first) and the promo code on the
+    # one that would take it. The place's distance charge is the one the page showed. A code that can't be
+    # used is left off: promo_line says why.
+    def planned
+      coach_sport = coach_sport!
+      @class_rates = class_rates!(coach_sport)
+      credit = Credits.balance(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: coach_sport.sport_id, now: @now).minutes
+      lessons = runs!.map do |starts_at, ends_at|
+        lesson = Lesson.new(**lesson_columns(coach_sport, nil, starts_at, ends_at), surcharge_cents: (@place_ticket ? [ @shown_charge_cents, 0 ].max : 0))
+        lesson.reserved_credit_minutes = [ Credits::Settle.wanted_minutes(lesson), credit ].min
+        credit -= lesson.reserved_credit_minutes
+        lesson
+      end
+      code = begin
+        promo_code!(coach_sport, lessons.map { [ _1.starts_at, _1.ends_at ] }) unless @class_size
+      rescue Refused
+        nil
+      end
+      on = takes_code(lessons) if code
+      on.promo_code = code if on && (@repeat || PromoCodes::Find.lesson_time?(code, on.starts_at))
+      lessons
+    end
+
+    # The typed code, if this login can use it with the coach; nil with none typed. A weekly lesson is asked
+    # about the first time asked for. One of HiCoach's codes can be for some lesson days and times only, and a
+    # code comes off the earliest lesson a card pays for, so a request for lessons is asked about that lesson's
+    # start once it is known (use_code!, planned, promo_line).
+    def promo_code!(coach_sport, runs)
+      return unless @promo
+
+      PromoCodes::Find.call(typed: @promo, coach: @coach, sport: coach_sport.sport, payer: @user, starts_at: runs.first.first,
+                            time: @repeat, now: @now)
+    rescue PromoCodes::Refused => e
+      raise Refused.new("promo_code", e.message)
+    end
+
+    # Counts the use and puts the code on the record that takes it.
+    def use_code!(code, records)
+      on = @repeat ? records.first : takes_code(records) || refuse("promo_no_card")
+      PromoCodes::Find.check_time!(code, on.starts_at) unless @repeat
+      PromoCodes::Uses.count!(code, payer: @user, on: on)
+    rescue PromoCodes::Refused => e
+      raise Refused.new("promo_code", e.message)
+    end
+
+    # The lesson a code comes off: the earliest a card pays anything for.
+    def takes_code(lessons) = lessons.find { Lessons::Payment.new(_1, now: @now).lesson_part_cents.positive? }
+
     # The login's requests still waiting that are this same request (the learner, sport, times,
-    # place, court, note and class), one for each lesson or weekly time asked for; nil unless all are.
+    # place, court, title, note and class), one for each lesson or weekly time asked for; nil unless all are.
     def asked_before(coach_sport, learner, runs)
       same = { coach_profile: @coach, payer: @user, learner: learner, sport: coach_sport.sport, status: "waiting_for_coach",
-               location_name: @location_name, court_booker: @court_booker, student_note_for_coach: @note, class_rates: @class_rates }
+               location_name: @location_name, court_booker: @court_booker, title: @title, student_note_for_coach: @note, class_rates: @class_rates }
       found = runs.map do |starts_at, ends_at|
         if @repeat
           RecurringSeries.find_by(**same, weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
@@ -343,7 +422,7 @@ module Requests
     # What a lesson asked for keeps, but its place: held_cents builds the same lesson.
     def lesson_columns(coach_sport, learner, starts_at, ends_at)
       { coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
-        starts_at: starts_at, ends_at: ends_at, court_booker: @court_booker,
+        starts_at: starts_at, ends_at: ends_at, court_booker: @court_booker, title: @title,
         student_note_for_coach: @note, status: "waiting_for_coach", created_via: "student_booking", class_rates: @class_rates,
         rate_cents: coach_sport.hourly_rate_cents, created_at: @now, **@coach.booked_settings }
     end
@@ -352,7 +431,7 @@ module Requests
       RecurringSeries.create!(coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
                               weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
                               duration_minutes: ((ends_at - starts_at) / 60).round, starts_on: starts_at.to_date,
-                              court_booker: @court_booker, student_note_for_coach: @note,
+                              court_booker: @court_booker, title: @title, student_note_for_coach: @note,
                               status: "waiting_for_coach", class_rates: @class_rates, rate_cents: coach_sport.hourly_rate_cents, created_at: @now,
                               **@coach.booked_settings, **place_columns)
     end

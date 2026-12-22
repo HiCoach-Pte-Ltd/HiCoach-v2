@@ -42,8 +42,9 @@ module Identity
     # Sets the password and returns the user, or raises Refused. Every token the person had stops
     # working; the student pages' cookie stops with the password (Web::BaseController). The account's
     # address is then told the password changed. An account switched off after its code was sent
-    # raises Access::Refused: the code is spent and the password stays as it was.
-    def self.finish(email:, code:, password:)
+    # raises Access::Refused: the code is spent and the password stays as it was. place: where it was done, for the
+    # security log (SecurityEvent::PLACES).
+    def self.finish(email:, code:, password:, place:)
       raise Refused.new("invalid_password", "Use a password of #{PASSWORD_MIN} characters or more.") if password.length < PASSWORD_MIN
       raise Refused.new("invalid_password", "That password is too long. Use a shorter one.") if password.bytesize > PASSWORD_MAX_BYTES
 
@@ -57,6 +58,7 @@ module Identity
         user.password = password
         user.save!(validate: false)
         user.allowlisted_jwts.delete_all
+        SecurityEvent.create!(user: user, kind: "password_changed", way: "password_reset", place: place)
         user
       end
       raise Refused.new("invalid_code", WRONG_CODE) unless user

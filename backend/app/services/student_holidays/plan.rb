@@ -46,6 +46,7 @@ module StudentHolidays
       unless [ @starts_on, @ends_on ].all?(Date) && @ends_on >= @starts_on && @starts_on >= @now.in_time_zone.to_date
         refuse("invalid_date", Copy.refusal("holiday_date"))
       end
+      refuse("invalid_date", Copy.refusal("holiday_too_long")) if Holidays.too_long?(@starts_on, @ends_on)
       refuse("holiday_nobody", Copy.refusal("holiday_nobody")) if @learners.empty?
 
       taken = StudentHolidays::Plan.covering(StudentHoliday.where(learner_id: learner_ids), @coach).where.not(id: @except&.id)

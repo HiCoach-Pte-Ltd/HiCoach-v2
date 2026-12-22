@@ -181,6 +181,7 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
       // Home and the schedule now show the lesson as "Reschedule requested".
       container
         ..invalidate(scheduleProvider)
+        ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       if (mounted) _leave();
     } on ApiError catch (e) {

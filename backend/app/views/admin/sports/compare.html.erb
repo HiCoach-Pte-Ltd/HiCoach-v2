@@ -18,6 +18,7 @@
     <% totals = sides.map { _1.lessons_to_come + _1.lessons_done } %>
     <section class="admin-card" id="coach-<%= coach.id %>">
       <h2 class="admin-subtitle"><%= link_to coach.user.name, admin_coach_path(coach) %> <span class="admin-muted"><%= coach.user.email %></span></h2>
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="<%= coach.user.name %>'s two listings">
       <table class="admin-table admin-compare">
         <thead>
           <tr>
@@ -56,6 +57,7 @@
           </tr>
         </tbody>
       </table>
+      </div>
     </section>
   <% end %>
 <% end %>

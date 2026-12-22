@@ -31,7 +31,7 @@ module Disagreements
     def problem
       return @problem if defined?(@problem)
 
-      @problem = if @lesson.status == "confirmed" || (charged_for? && @lesson.card_payments.any?(&:held?))
+      @problem = if @lesson.status == "confirmed" || (charged_for? && (@lesson.card_payments.any?(&:held?) || still_to_charge?))
         "This lesson isn't charged yet, so there is nothing to give back. Try again a few minutes after it ends."
       elsif !charged_for? then "Nothing was charged for this lesson, so there is nothing to give back."
       elsif paid_outside?
@@ -89,6 +89,9 @@ module Disagreements
         (@lesson.status == "completed" || (@lesson.status == "cancelled" && @lesson.cancellation&.charged?))
     end
 
+    # A late cancellation the charging job hasn't reached, or couldn't finish: a card is about to pay for it.
+    def still_to_charge? = Payments.on? && Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
+
     def steps = @steps ||= (owing ? [ length ] : Waivers.steps(length)).reject { amounts(_1).none? }
 
     # Credit given back for the lesson before the decision, and how much of it lessons have taken.
@@ -102,7 +105,7 @@ module Disagreements
       credit = [ back - from_card, @payment.credit_minutes ].min
       return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if back.zero? || (owing && already_used.positive?)
       if owing
-        covered = owing.covered? ? Fees.coach_receives_cents(owing.amount_cents) : 0
+        covered = owing.covered? ? owing.fee.coach_receives_cents(owing.amount_cents) : 0
         return Amounts.new(card_cents: 0, owed_cents: owing.amount_cents, credit_minutes: credit, coach_cents: covered)
       end
 
@@ -113,7 +116,9 @@ module Disagreements
     # The price of those minutes, never more than was charged. With the whole lesson, also what was
     # charged on top of its price: the distance charge.
     def card_cents(minutes, whole:, by_card:)
-      price = ->(part) { Lesson.price_cents_for(@lesson.rate_cents, part) }
+      # A promo code came off the card's part: each minute carries its share of what the code took off.
+      off = @payment.promo_off_cents
+      price = ->(part) { Lesson.price_cents_for(@lesson.rate_cents, part) - (by_card.positive? ? off * part / by_card : 0) }
       cents = price[minutes]
       cents += charged.charged_cents - price[by_card] if whole
       cents.clamp(0, charged.charged_cents)

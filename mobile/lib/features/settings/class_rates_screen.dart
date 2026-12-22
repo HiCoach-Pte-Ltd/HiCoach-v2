@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/refusal.dart';
 import '../links/class_rate_boxes.dart';
 import '../links/group_class_models.dart';
 import '../links/link_form_widgets.dart';
@@ -203,7 +204,7 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
         ),
         if (error != null) ...[
           const SizedBox(height: HiCoachShape.space12),
-          Text(error, style: HiCoachText.label.copyWith(color: c.danger)),
+          HcRefusal(error),
         ],
         if (sport.classRates.isNotEmpty) ...[
           const SizedBox(height: HiCoachShape.space16),

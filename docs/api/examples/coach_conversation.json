@@ -6,6 +6,8 @@
     "line": "Parent of Chloe",
     "whatsapp_url": "https://wa.me/6591230006",
     "blocked": null,
+    "blocked_line": null,
+    "can_block": true,
     "unread": 2
   },
   "messages": [

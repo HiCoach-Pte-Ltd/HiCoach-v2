@@ -33,6 +33,9 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     text = page
     [ "Disagreements (1)", "Chloe with Daniel Reyes, Sat 12 Dec 2026, 11:00 am", "Lisa Moh", "Daniel left at 11:30.",
       "S$76.12 waits for Daniel Reyes", "The coach hasn't answered yet." ].each { assert_includes text, _1 }
+    assert_not_includes text, "didn't show up,"
+    StudentNoShows.record(lesson, now: t("2026-12-12 11:20"))
+    assert_includes page, "Daniel Reyes recorded that Chloe didn't show up, Sat 12 Dec 2026, 11:20 am."
     assert_not_includes text, "Leave it as it is"
     assert_includes text, "Only staff named to approve payouts can decide."
 
@@ -45,10 +48,11 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     disagreement
     assert_includes page, "Leave it as it is"
     post decide_admin_disagreement_path(disagreement), params: { decision: "Because." }
-    follow_redirect!
+    assert_response :unprocessable_entity
+    assert_select "#disagreement-#{disagreement.id} textarea", text: "Because."
     assert_includes CGI.unescapeHTML(response.body), "Pick a decision."
     post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: " " }
-    follow_redirect!
+    assert_select "#disagreement-#{disagreement.id} option[selected][value=unchanged]"
     assert_includes CGI.unescapeHTML(response.body), "Type why, in up to 1,000 characters."
 
     post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "The chat shows the lesson ran to 12." }
@@ -69,6 +73,8 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       travel_to t("2026-12-12 13:00")
       sign_in_approver
       assert_includes page, "Give back 30 min: S$40 to Lisa's card"
+      # The question before a final decision names the choice picked.
+      assert_select "form[action=?][onsubmit*=?]", decide_admin_disagreement_path(disagreement), "this.choice.selectedOptions[0].text"
       post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "Both photos show 11:30." }
       follow_redirect!
       text = CGI.unescapeHTML(response.body)
@@ -106,6 +112,21 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_equal "starting", refund.reload.status
   end
 
+  test "a refund that failed for a package payment that never became a purchase says so, and is sent again" do
+    daniel = coach_profiles(:daniel)
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    failed = PackagePurchase.create!(package: package, coach_profile: daniel, sport: sports(:tennis), payer: users(:lisa), hours: 10,
+                                     price_cents: 95_500, expiry_weeks: 52, payout: "per_lesson", status: "failed", intent_id: "int_failed")
+    refund = failed.card_refunds.create!(amount_cents: 95_500, status: "failed", failure_reason: "Card closed")
+    sign_in_approver
+    text = Nokogiri::HTML(page).text.squish
+    assert_includes text, "S$955 to Lisa Moh's card, for a payment for a package with Daniel Reyes that didn't become a purchase. " \
+                          "No credit was given for it."
+    assert_not_includes text, "who was removed"
+    post refund_again_admin_coach_removal_path(daniel, refund.id)
+    assert_equal "starting", refund.reload.status
+  end
+
   test "staff open the photos and PDFs each side sent" do
     MediaStore.current = MediaStore::Fake.new
     files = Disagreements::Files.new(lesson, user: users(:lisa), side: "student", now: t("2026-12-12 12:30"))
@@ -124,10 +145,24 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "when Airwallex can't be reached, the choice and what was written stay on that disagreement" do
+    sign_in_approver
+    disagreement
+    down = ->(*, **) { raise Payments::Unavailable, "timeout" }
+    Disagreements::Decide.stub(:new, down) do
+      post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "The chat shows the lesson ran to 12." }
+    end
+    assert_response :unprocessable_entity
+    assert_select ".admin-flash-error", text: /nothing is decided yet/
+    assert_select "#disagreement-#{disagreement.id} option[selected][value=unchanged]"
+    assert_select "#disagreement-#{disagreement.id} textarea", text: "The chat shows the lesson ran to 12."
+    assert_nil disagreement.reload.decided_at
+  end
+
   test "other staff can't decide" do
     sign_in_staff
     post decide_admin_disagreement_path(disagreement), params: { choice: "unchanged", decision: "No." }
-    follow_redirect!
+    assert_response :unprocessable_entity
     assert_includes CGI.unescapeHTML(response.body), "Only staff named to approve payouts can decide"
     assert_not disagreement.reload.decided?
   end

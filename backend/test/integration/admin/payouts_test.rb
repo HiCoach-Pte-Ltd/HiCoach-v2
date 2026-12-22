@@ -172,7 +172,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         shown = wallet
         assert_equal 0, shown[:available_cents]
         assert_equal "Couldn't be paid: check your bank account, and HiCoach will send it again", shown[:withdrawals].first[:line]
-        assert_equal [ 139_956, "S$1,399.56 is waiting to be paid." ], shown[:on_the_way].values_at(:amount_cents, :line)
+        assert_equal [ 139_956, "S$1,399.56 couldn't be paid: check your bank account." ], shown[:on_the_way].values_at(:amount_cents, :line)
 
         body = page
         [ "Payouts (1)", "Failed", "90101: Invalid account name/number", "to the DBS / POSB account ending 4321",
@@ -181,10 +181,32 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
       # The coach puts their bank account right, and staff send it again.
       travel_to t("2026-12-13 11:00") do
+        old_account = daniel.bank_accounts.current.sole
         put "/api/v1/coach/bank_account", params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" },
                                           headers: auth(:daniel), as: :json
         assert_response :ok
-        post send_again_admin_payout_path(withdrawal)
+        # It asks first, with the amount and the account, and sends only the amount it asked about.
+        page
+        again = css_select("form[action='#{send_again_admin_payout_path(withdrawal)}']").sole
+        assert_includes again["onsubmit"].delete("\\"), "Send S$1,399.56 again, to Daniel Reyes's UOB account ending 7890? This can't be taken back"
+        assert_includes css_select("#approve form[action='#{approve_admin_payouts_path}']").sole["onsubmit"].delete("\\"), "Send S$1,399.56 in 1 payout?"
+        asked = again.css("input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
+        # Another amount, or the account the coach had before, is not what was asked about.
+        [ { "total_cents" => 100_000 }, { "bank_account_id" => old_account.id } ].each do |stale|
+          post send_again_admin_payout_path(withdrawal), params: asked.merge(stale)
+          assert_includes back_on_the_page, "The list changed while you were looking at it."
+        end
+        assert_equal [ 1, "failed" ], [ withdrawal.payouts.count, withdrawal.reload.status ]
+        # Nor is one made smaller by a chargeback while Airwallex is asked for its balance.
+        balance = fake.balance
+        fake.define_singleton_method(:balance_cents) { withdrawal.update!(amount_cents: 100_000) && balance }
+        post send_again_admin_payout_path(withdrawal), params: asked
+        assert_includes back_on_the_page, "The list changed while you were looking at it."
+        assert_equal 1, withdrawal.payouts.count
+        fake.singleton_class.remove_method(:balance_cents)
+        withdrawal.update!(amount_cents: 139_956)
+
+        post send_again_admin_payout_path(withdrawal), params: asked
         assert_includes back_on_the_page, "Daniel Reyes&#39;s S$1,399.56 is being sent again."
         perform_enqueued_jobs
 
@@ -258,6 +280,22 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "every table on the page scrolls inside its own box on a narrow screen, and the keyboard reaches it" do
+    with_payments do
+      asked
+      sign_in_approver
+      travel_to(t(SUNDAY)) { approve(count: 1, total_cents: 139_956) }
+      perform_enqueued_jobs
+      mei_asks
+      mei_earns
+      asked(mei, at: "2026-12-13 12:00")
+      body = travel_to(t(SUNDAY)) { page }
+      tables = body.scan("<table").size
+      assert_operator tables, :>=, 3
+      assert_equal tables, body.scan(/<div class="admin-table-scroll" role="region" tabindex="0" aria-label="[^"]+">\s*<table/).size
+    end
+  end
+
   test "staff who aren't named to approve payouts see the list and can hold back, but can't send" do
     with_payments do |fake|
       withdrawal = asked
@@ -291,6 +329,104 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_includes page, "Send again now"
         assert_includes approve(count: 1, total_cents: 139_956), "Approved. 1 payout is being sent"
       end
+    end
+  end
+
+  # --- Coaches who closed their account and left something only staff can settle -----------------
+  # (Coach::CloseAccount.for_staff). Ben Ong has just signed up and has nothing outstanding.
+
+  def ben = coach_profiles(:new_coach)
+  def close_ben = Identity::CloseAccount.new(ben.user, now: Time.current).close!("CLOSE")
+
+  test "while no closed coach needs anything, the page says nothing about closed accounts" do
+    sign_in_staff
+    travel_to t(SATURDAY)
+    close_ben
+
+    page
+    assert_select "#closed-coaches", count: 0
+    assert_not_includes response.body, "Closed accounts"
+  end
+
+  test "a closed coach whose student holds unused credit is at the top of the page, with what goes back and a link to remove the coach" do
+    with_payments do |fake|
+      sign_in_staff
+      travel_to t(SATURDAY)
+      # Sarah's payment went through as Ben closed, and HiCoach learns of it an hour later.
+      package = Package.create!(coach_profile: ben, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: "per_lesson")
+      link = PackageLink.create!(coach_profile: ben, package: package)
+      intent_id = Packages::Buy.new(link, users(:sarah_koh), now: Time.current).start[:intent_id]
+      fake.intent_becomes(intent_id, "SUCCEEDED")
+      link.update!(cancelled_at: Time.current)
+      close_ben
+      travel_to t(SATURDAY) + 1.hour
+      PackageCreditsJob.perform_now
+
+      page
+      assert_select "section#closed-coaches[aria-labelledby=closed-coaches-title] h2#closed-coaches-title", "Closed and removed accounts that need you"
+      assert_select "ul#closed-credit li", "Ben Ong: Sarah Koh has unused credit. Removing the coach pays back S$915.12."
+      assert_select "ul#closed-credit li a[href=?]", admin_coach_path(ben, anchor: "removal"), "Ben Ong"
+      assert_select "ul#closed-unpaid", count: 0
+
+      # The link leads to the card that pays her back.
+      get admin_coach_path(ben)
+      assert_select "section#removal h2", "Remove this coach"
+    end
+  end
+
+  test "a closed coach with money that can't be paid out is at the top of the page, with the reason" do
+    with_payments do
+      sign_in_staff
+      travel_to t(SATURDAY)
+      # An empty wallet and no bank account: nothing stops Ben closing. A dispute is then won.
+      close_ben
+      CoachEarning.create!(coach_profile: ben, amount_cents: 5000, source: "chargeback_returned", earned_at: Time.current)
+      travel_to t(SATURDAY) + 1.hour
+      PackageCreditsJob.perform_now
+      assert_empty ben.withdrawals
+
+      page
+      assert_select "section#closed-coaches h2", "Closed and removed accounts that need you"
+      assert_select "ul#closed-unpaid li",
+                    "Ben Ong: S$50. This is in the wallet with no bank account to pay it to, and the coach can't sign in to add one."
+      assert_select "ul#closed-unpaid li a[href=?]", admin_coach_path(ben), "Ben Ong"
+      assert_select "ul#closed-credit", count: 0
+    end
+  end
+
+  # Student::CloseAccount.for_staff: the same notice, for a student or parent who closed their account.
+  test "a closed student who holds unused credit, or whose card Airwallex hasn't removed, is in the same notice with a link to their page" do
+    sarah = users(:sarah_koh)
+    give_card(sarah)
+    with_payments do |fake|
+      sign_in_staff
+      travel_to t(SATURDAY)
+      fake.down = true
+      Identity::CloseAccount.new(sarah, now: Time.current).close!("CLOSE")
+      # Credit given back by a decision HiCoach made after she left.
+      give_credit(sarah, 60, source: "decision")
+
+      page
+      assert_select "section#closed-coaches h2", "Closed and removed accounts that need you"
+      assert_select "ul#closed-students li a[href=?]", admin_student_path(sarah), text: "Sarah Koh", count: 2
+      assert_select "ul#closed-students li", "Sarah Koh: Unused: 1 h of credit with Daniel Reyes. It can't be booked with, and nothing pays it back by itself: settle it by hand."
+      assert_select "ul#closed-students li", "Sarah Koh: The saved card (Visa ending 4242) isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it."
+      assert_select "ul#closed-credit", count: 0
+
+      # Someone on the staff list has no student page, so their name is no link to a page that isn't there.
+      member = StaffMember.create!(email: "sarah@hicoach.app", user: sarah)
+      page
+      assert_select "ul#closed-students li", text: /\ASarah Koh: /, count: 2
+      assert_select "ul#closed-students a", count: 0
+      member.destroy!
+
+      # Airwallex is back, and staff settled the credit by hand: nothing is left to say.
+      fake.down = false
+      CreditBatch.where(payer: sarah).update_all(paid_back_minutes: 60)
+      travel_to t(SATURDAY) + 1.hour
+      PackageCreditsJob.perform_now
+      page
+      assert_select "#closed-coaches", count: 0
     end
   end
 

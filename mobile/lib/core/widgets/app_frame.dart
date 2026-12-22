@@ -41,6 +41,9 @@ class _AppFrameState extends ConsumerState<AppFrame>
     with WidgetsBindingObserver {
   GoRouter? _router;
 
+  /// The app left the screen and hasn't come back to the front yet.
+  bool _wasHidden = false;
+
   @override
   void initState() {
     super.initState();
@@ -70,9 +73,14 @@ class _AppFrameState extends ConsumerState<AppFrame>
   /// Messages tab's, docs/requirements.md, "Chat, 8 Dec 2026", and the
   /// bell's, with the list of notices) are asked for again, the server
   /// hears about this phone again, and Apple Calendar is brought up to date.
+  /// After the background, so are the lessons on screen; not after the
+  /// phone's own notices or a click in another window, which only cover it.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden) _wasHidden = true;
     if (state != AppLifecycleState.resumed) return;
+    final wasHidden = _wasHidden;
+    _wasHidden = false;
     ref.read(pushDevicesProvider).tell();
     ref.read(phoneCalendarSyncProvider).run();
     final session = ref.read(sessionControllerProvider);
@@ -81,6 +89,9 @@ class _AppFrameState extends ConsumerState<AppFrame>
       ref.read(unreadNoticesProvider.notifier).refresh();
       // And the list of notices, if it is open.
       ref.invalidate(noticesProvider);
+      if (wasHidden) {
+        readLessonsAgain(ref.invalidate, student: session.side == Side.student);
+      }
     }
   }
 
@@ -215,6 +226,10 @@ class _WideShell extends ConsumerWidget {
     final c = context.colors;
     final media = MediaQuery.of(context);
     final current = menuIndexFor(uri);
+    // New lesson and Invite have buttons of their own in the menu, so no item
+    // is lit while one is open (Joshua, 21 Dec 2026).
+    final ownButton =
+        uri.path == Routes.lessonLink || uri.path == Routes.invite;
     // The tabs, and the one calendar that has two columns of its own.
     final fills =
         _tabPaths.contains(uri.path) || uri.path == Routes.studentsAway;
@@ -228,7 +243,7 @@ class _WideShell extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HcSideMenu(
-            currentIndex: current,
+            currentIndex: ownButton ? null : current,
             requestsWaiting: ref.watch(requestsWaitingProvider),
             unreadMessages: ref.watch(unreadMessagesProvider),
             onSelected: (i) => onGo(Routes.forTab(i)),

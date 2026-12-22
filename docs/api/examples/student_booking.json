@@ -8,7 +8,7 @@
     "video_url": "https://storage.googleapis.com/hicoach-media/coaches/00000000-0000-4000-8000-000000000020/video/2f1c.mp4?X-Goog-Expires=21600&X-Goog-Signature=...",
     "video_label": "Watch Daniel's video",
     "verified": true,
-    "badge": { "label": "Verified Coach", "spoken": "Verified coach", "line": "HiCoach has checked this coach." },
+    "badge": { "label": "Verified Coach", "spoken": "Verified coach", "line": "HiCoach has checked this coach's ID and coaching certificate.", "seal": true },
     "tags": ["Balls Provided", "Kid-Friendly"],
     "favourite": false,
     "heart_label": "Add Daniel Reyes to your favourites",
@@ -29,6 +29,7 @@
   "state_line": null,
   "web_label": null,
   "web_url": null,
+  "packages": null,
   "length_label": "Length",
   "lengths": [
     { "minutes": 30, "label": "30 min", "current": false },
@@ -37,6 +38,7 @@
     { "minutes": 120, "label": "2 h", "current": false }
   ],
   "length_price_lines": ["1 h, S$80"],
+  "suggested": null,
   "days": [
     {
       "date": "2026-12-13",
@@ -74,7 +76,7 @@
   ],
   "new_child": { "name_label": "New child's name", "name_max": 80, "year_label": "New child's birth year", "years": [2026, 2025, 2009] },
   "repeat_label": "Repeat every week",
-  "rows": { "place": "Place", "court": "Court booking", "note": "Note" },
+  "rows": { "place": "Place", "court": "Court booking", "note": "Title and note" },
   "place": {
     "unset": "Agree with Daniel",
     "needed": "Needed for a class",
@@ -97,7 +99,15 @@
       { "value": "coach", "label": "Daniel books the court" }
     ]
   },
+  "title": { "label": "Lesson title (optional)", "hint": "Shown in place of \"Tennis lesson\" to you and Daniel, and in calendars.", "max": 60 },
   "note": { "unset": "Add", "label": "Note for Daniel", "max": 300 },
+  "promo": {
+    "row": "Promo code",
+    "unset": "Add",
+    "label": "Promo code",
+    "hint": "What it takes off shows above the button once you pick a time.",
+    "max": 40
+  },
   "money_line": "Free to cancel until 24 hours before.",
   "button": "Ask Daniel"
 }

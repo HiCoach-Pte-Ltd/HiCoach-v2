@@ -21,6 +21,8 @@ module Packages
   #   student is emailed a link to the package, where they pay and their bank asks them to approve
   #   (package_renewal_needs_approval). "Renew automatically" stays checked there, so the package
   #   they buy renews in turn.
+  # - Nothing while the student's bank has the package's payment (a dispute; Packages::Chargeback): its
+  #   credit was taken, not used.
   #
   # Credits::Settle asks for this as soon as a lesson's reservation leaves a package with an hour or
   # less, and when the coach accepts a request that took some of it (RenewPackageJob);
@@ -32,7 +34,7 @@ module Packages
     # credit still bookable.
     def self.switchable?(purchase, now:)
       batch = purchase.credit_batch
-      purchase.paid? && purchase.renewed_at.nil? && purchase.package.active? && batch.present? &&
+      purchase.paid? && purchase.renewed_at.nil? && purchase.package.on_sale? && batch.present? &&
         batch.expires_on >= Credits.today(now)
     end
 
@@ -80,6 +82,9 @@ module Packages
     # The checks call makes before anything else, so the line price_now_cents backs is never said where call does nothing.
     def renewable?(batch)
       return false if Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
+      # Its credit is gone because the payer's bank took its payment back, not because it was used
+      # (Chargeback): no card is charged for another.
+      return false if @purchase.card_disputes.any?(&:money_taken?)
 
       batch.present? && batch.expires_on >= Credits.today(@now)
     end
@@ -95,7 +100,7 @@ module Packages
     end
 
     def tell_soon
-      return unless @purchase.renew_notice_at.nil? && package.active?
+      return unless @purchase.renew_notice_at.nil? && package.on_sale?
 
       @purchase.update!(renew_notice_at: @now)
       tell("package_renews_soon", price_cents: package.price_cents)
@@ -116,6 +121,8 @@ module Packages
 
     def why_not
       return "package_#{package.status}" unless package.active?
+      # HiCoach's fee changed and now passes the package's price: nobody can buy it until the coach sets one.
+      return "package_under_fee" if package.under_its_fee?
       return "price_changed" if package.hours != @purchase.hours || package.price_cents > @purchase.price_cents
       return "account_stopped" if BookingStop.stopped?(payer)
       return unless Payments.on?
@@ -124,7 +131,7 @@ module Packages
     end
 
     def stop(reason)
-      link = fresh_link if package.active?
+      link = fresh_link if package.on_sale?
       tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url)
     end
 
@@ -133,7 +140,7 @@ module Packages
       return Buy.grant(purchase, charged_cents: 0, now: @now) unless Payments.on?
 
       begin
-        purchase.update!(intent_id: gateway.create_payment(customer_id: payer.airwallex_customer_id, amount_cents: purchase.price_cents,
+        purchase.update!(intent_id: gateway.create_payment(customer_id: payer.airwallex_customer_id, amount_cents: purchase.due_cents,
                                                            order_id: "package-#{purchase.id}"))
       rescue Payments::Unavailable
         # Nothing was asked of the card: try again later.
@@ -157,18 +164,28 @@ module Packages
     end
 
     def needs_approval(purchase)
-      purchase.update!(status: "failed", failure_code: "needs_approval")
-      gateway.release(purchase.intent_id)
+      return if paid_after_all?(purchase, "needs_approval")
+
       tell("package_renewal_needs_approval", price_cents: purchase.price_cents, link_url: fresh_link.url)
     end
 
     def declined(purchase, code)
-      if purchase.status == "starting"
-        purchase.update!(status: "failed", failure_code: code)
-        gateway.release(purchase.intent_id)
-      end
+      # Airwallex's message can have paid it meanwhile.
+      return if purchase.status == "starting" && paid_after_all?(purchase, code)
+
       @purchase.update!(auto_renew: false)
       tell("package_renewal_declined", price_cents: purchase.price_cents, link_url: fresh_link.url)
+    end
+
+    # Gives the payment up, unless it was paid meanwhile. When Airwallex can't be asked or won't cancel, the
+    # student is told all the same (nobody would tell them later) and Buy.sweep gives it up; except for one that
+    # was held, which can still turn out paid.
+    def paid_after_all?(purchase, code)
+      Buy.give_up(purchase, code, now: @now).paid?
+    rescue Payments::Unavailable
+      raise if code == "held"
+
+      false
     end
 
     # A link only this student can buy the package through, as the coach would send.

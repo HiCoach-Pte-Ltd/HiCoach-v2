@@ -132,7 +132,7 @@ class WeeklyHours {
 
   final List<HoursDay> days;
 
-  /// "Students book 1-hour lessons inside these times. Tap a day to change
+  /// "Students book lessons inside these times. Tap a day to change
   /// it, or to use its hours on other days."
   final String line;
   final bool calendarConnected;

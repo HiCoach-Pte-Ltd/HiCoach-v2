@@ -40,21 +40,58 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_equal [ t("2026-12-18 11:00"), t("2026-12-18 12:30") ], [ lesson.reload.starts_at, lesson.ends_at ]
 
     at_sample_time { get new_admin_lesson_change_path(lesson) }
-    assert_includes page, "Changed before"
-    assert_includes page, "Both agreed in WhatsApp"
+    changed = "Sat 19 Dec 2026, 11:00 am to Fri 18 Dec 2026, 11:00 am; 1 h to 1 h 30 min."
+    assert_select "#staff-changes li", text: /#{Regexp.escape(changed)}\s+Both agreed in WhatsApp/
+    at_sample_time { get admin_lesson_path(lesson) }
+    assert_select "#staff-changes li", text: /#{Regexp.escape(changed)}/
   end
 
-  test "a refusal goes back to the form with the reason, and nothing changes" do
+  test "a refusal says why and keeps what was typed, and nothing changes" do
     sign_in_staff
     at_sample_time do
-      post admin_lesson_change_path(lesson), params: { date: "2026-12-25", time: "11:00", reason: "Agreed" }
+      post admin_lesson_change_path(lesson), params: { scope: "all_later", date: "2026-12-25", time: "11:30", minutes: "90",
+                                                       reason: "Agreed by phone" }
     end
-    assert_redirected_to new_admin_lesson_change_path(lesson)
-    assert_equal "Not changed: Daniel Reyes is on holiday then.", flash[:alert]
+    assert_response :unprocessable_entity
+    assert_select ".admin-flash-error", text: "Not changed: Daniel Reyes is on holiday then."
+    assert_select "input[name=scope][value=all_later][checked]"
+    assert_select "input[name=scope][checked]", 1
+    assert_select "input[name=date][value='2026-12-25']"
+    assert_select "input[name=time][value='11:30']"
+    assert_select "option[selected][value='90']"
+    assert_select "input[name=reason][value='Agreed by phone']"
 
     at_sample_time { post admin_lesson_change_path(lesson), params: { date: "2026-12-19", time: "11:00", minutes: "60", reason: "Agreed" } }
-    assert_equal "Change the day, time, length or place.", flash[:alert]
+    assert_select ".admin-flash-error", text: "Change the day, time, length or place."
     assert_equal t("2026-12-19 11:00"), lesson.reload.starts_at
+  end
+
+  test "a refusal keeps the place that was picked, and a wrong or old pick is dropped" do
+    sign_in_staff
+    with_places do
+      ticket = Places::Ticket.for(Places.suggest("kallang tennis").first)
+      typed = { date: "2026-12-25", time: "11:00", reason: "Agreed", place_session: "typing-1", location_detail: "Court 3" }
+      at_sample_time { post admin_lesson_change_path(lesson), params: typed.merge(place_ticket: ticket) }
+      assert_select "#place-picked", text: "New place: Kallang Tennis Centre"
+      assert_select "input[name=place_ticket][value='#{ticket}']"
+      assert_select "input[name=location_detail][value='Court 3']"
+
+      at_sample_time { post admin_lesson_change_path(lesson), params: typed.merge(place_ticket: "made-up") }
+      assert_response :unprocessable_entity
+      assert_select "#place-picked", text: /New place/, count: 0
+      assert_select "input[name=place_ticket][value='made-up']", 0
+    end
+  end
+
+  test "a new place with its distance charge, or only a new court, is said in words" do
+    sign_in_staff
+    was = { starts_at: t("2026-12-19 11:00").iso8601, ends_at: t("2026-12-19 12:00").iso8601, location_name: "Condo court", surcharge_cents: 0 }
+    [ { location_name: "Kallang Tennis Centre", surcharge_cents: 3000 }, {} ].each do |new|
+      LessonChange.create!(lesson: lesson, staff: users(:lisa), scope: "this_lesson", reason: "Agreed", was: was, became: was.merge(new))
+    end
+    at_sample_time { get admin_lesson_path(lesson) }
+    assert_select "#staff-changes li", text: /Condo court to Kallang Tennis Centre; distance charge S\$0 to S\$30\./
+    assert_select "#staff-changes li", text: /: *\s*the court or meeting point\./
   end
 
   test "place search answers staff with suggestions and tickets" do

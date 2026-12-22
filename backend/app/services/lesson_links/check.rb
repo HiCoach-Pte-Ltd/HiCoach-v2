@@ -47,6 +47,7 @@ module LessonLinks
       warnings = []
       refusal = refusal_or_skipped_weeks(warnings)
       warnings << stops_line(skipped: warnings.size) if refusal.nil? && ends_on
+      warnings.concat(declines_line) if refusal.nil? && @form.repeats && @noun == "class"
       warnings.unshift(Copy.calendar_busy(google: CalendarConnection.all_google?([ @coach.user ]))) if calendar_busy?
       warnings.unshift(Copy.refusal("outside_hours")) if outside_hours?
       { refusal: refusal, warnings: warnings, price: Copy.money(@form.price_cents + @quote.cents),
@@ -112,6 +113,13 @@ module LessonLinks
       last_on = [ checker.check_until(first_on), @until_date ].compact.min
       @weekly_starts = (first_on..last_on).step(7).map { @form.starts_at + (_1 - first_on).to_i.days }
       Series::Clash.class_ahead(checker, @weekly_starts, @form.duration_minutes.minutes)
+    end
+
+    # A weekly class holds its time at once, so the requests waiting for it are declined
+    # (GroupClasses::HoldWeeks): the coach reads whose before making it. [] when there are none.
+    def declines_line
+      names = GroupClasses::HoldWeeks.asking(@coach, free_weeks, @form.duration_minutes.minutes, now: @form.now)
+      [ Copy.declines(names, "class", "Creating the class") ].compact
     end
 
     # "This weekly lesson runs from Wed 16 Dec to Wed 24 Feb, 11 lessons. It stops there because

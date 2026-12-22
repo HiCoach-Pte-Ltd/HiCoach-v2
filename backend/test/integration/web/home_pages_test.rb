@@ -54,7 +54,7 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, %(href="/home/history">History)
       get "/home/history"
       assert_response :ok
-      assert_includes response.body, "December 2026"
+      assert_select "h2.web-section-label", "December"
       assert_includes response.body, "Sat 12 Dec, 11:00 am"
       assert_includes response.body, %(href="/home/lessons/#{lessons(:chloe_today).id}")
       assert_not_includes response.body, "Sat 19 Dec"
@@ -77,7 +77,7 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Booked"
     assert_includes response.body, "Chloe&#39;s backhand with Daniel Reyes"
     assert_includes response.body, "Condo court, East Coast"
-    assert_includes response.body, "You book the court"
+    assert_includes response.body, "You book it"
     assert_includes response.body, "Every Saturday"
     # Lisa's credit pays for it, and the page says so.
     assert_select ".web-fact", text: /Price\s*1 h of credit/

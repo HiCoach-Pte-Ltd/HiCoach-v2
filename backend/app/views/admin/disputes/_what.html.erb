@@ -1,0 +1,6 @@
+<%# What was paid for: the lesson's or class's time, or the package. %>
+<% if (purchase = dispute.package_purchase) %>
+  Package: <%= Copy.package_title(purchase.hours, purchase.sport.name) %>, bought <%= sg_time(purchase.paid_at) %>
+<% else %>
+  <%= sg_time(dispute.card_payment.occasion.starts_at) %><%= " (class)" if dispute.card_payment.noun == "class" %>
+<% end %>

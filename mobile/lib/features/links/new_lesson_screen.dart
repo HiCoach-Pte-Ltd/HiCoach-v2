@@ -14,6 +14,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/price_advice.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../chat/chat_controller.dart';
 import '../home/home_controller.dart';
@@ -267,7 +268,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     setState(
       () => _rateError = valid
           ? null
-          : r'Type a rate from S$1.04 to S$1,000 an hour, such as 80.',
+          : r'Type a rate up to S$1,000 an hour, such as 80.',
     );
     if (valid) {
       _rateTimer = Timer(const Duration(milliseconds: 400), _runCheck);
@@ -507,6 +508,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }
       ref
         ..invalidate(scheduleProvider)
+        // Other requests for this time are now declined.
+        ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       if (!mounted) return;
       context.go(Routes.lesson(lessonId));
@@ -703,8 +706,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           title: 'Price',
           children: [..._rateBox(context), _price(context, check)],
         ),
-        if (_error != null)
-          Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+        if (_error != null) HcRefusal(_error!),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space8,

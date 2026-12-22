@@ -13,9 +13,11 @@ import '../../core/calendar/phone_calendar.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/refusal.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
 import '../calendar/calendar_controller.dart';
 import '../payments/bank_account_controller.dart';
+import 'close_account_screen.dart';
 import 'settings_controller.dart';
 import 'settings_models.dart';
 import 'settings_sheets.dart';
@@ -140,6 +142,13 @@ class SettingsScreen extends ConsumerWidget {
                         onTap: () => context.push(Routes.settingsPackages),
                       ),
                       HcListRow(
+                        key: const ValueKey('settings-promo-codes'),
+                        icon: Symbols.sell_rounded,
+                        title: 'Promo codes',
+                        sub: 'A discount for students who type your code',
+                        onTap: () => context.push(Routes.settingsPromoCodes),
+                      ),
+                      HcListRow(
                         icon: Symbols.schedule_rounded,
                         title: 'Weekly hours',
                         sub: 'When students can book you',
@@ -211,6 +220,15 @@ class SettingsScreen extends ConsumerWidget {
                               .read(sessionControllerProvider.notifier)
                               .useSide(Side.student),
                         ),
+                      // The last row: the screen behind it says what closing
+                      // does before anything is closed.
+                      HcListRow(
+                        key: const ValueKey('settings-close-account'),
+                        icon: Symbols.no_accounts_rounded,
+                        title: CloseAccountScreen.title,
+                        sub: 'What it does, and what to finish first',
+                        onTap: () => context.push(Routes.settingsCloseAccount),
+                      ),
                     ],
                   ),
                   const SizedBox(height: HiCoachShape.space12),
@@ -303,7 +321,25 @@ class _Rules extends ConsumerWidget {
           const SizedBox(height: HiCoachShape.space24),
           const HcSectionLabel('Same-time requests'),
           const SizedBox(height: HiCoachShape.space8),
-          _SameTimeSwitch(on: on, line: s.lines.confirmSameTimeAccept),
+          // "Don't ask me again" on that question turns it off; this is where
+          // it is turned back on (spec, Joshua, 11 Dec 2026).
+          _SettingSwitch(
+            field: 'confirm_same_time_accept',
+            on: on,
+            title: 'Ask before accepting one of several requests for the same time',
+            line: s.lines.confirmSameTimeAccept,
+          ),
+        ],
+        if (s.inFindACoach case final on?) ...[
+          const SizedBox(height: HiCoachShape.space24),
+          const HcSectionLabel('Find a coach'),
+          const SizedBox(height: HiCoachShape.space8),
+          _SettingSwitch(
+            field: 'in_find_a_coach',
+            on: on,
+            title: 'Show me in Find a coach',
+            line: s.lines.inFindACoach,
+          ),
         ],
         const SizedBox(height: HiCoachShape.space24),
         const HcSectionLabel('Tags'),
@@ -405,20 +441,27 @@ class _CustomTimesState extends ConsumerState<_CustomTimes> {
   }
 }
 
-/// Whether Accept asks first when other students asked for the same time
-/// (spec, Joshua, 11 Dec 2026). "Don't ask me again" on that question turns
-/// it off; this is where it is turned back on. Saved as soon as it is flipped.
-class _SameTimeSwitch extends ConsumerStatefulWidget {
-  const _SameTimeSwitch({required this.on, required this.line});
+/// A setting that is on or off, in a box of its own, saved as soon as it is
+/// flipped. The line under it is the API's.
+class _SettingSwitch extends ConsumerStatefulWidget {
+  const _SettingSwitch({
+    required this.field,
+    required this.on,
+    required this.title,
+    required this.line,
+  });
 
+  /// The setting's name in `PATCH /api/v1/coach/settings`.
+  final String field;
   final bool on;
+  final String title;
   final String? line;
 
   @override
-  ConsumerState<_SameTimeSwitch> createState() => _SameTimeSwitchState();
+  ConsumerState<_SettingSwitch> createState() => _SettingSwitchState();
 }
 
-class _SameTimeSwitchState extends ConsumerState<_SameTimeSwitch> {
+class _SettingSwitchState extends ConsumerState<_SettingSwitch> {
   bool _sending = false;
   String? _error;
 
@@ -428,9 +471,7 @@ class _SameTimeSwitchState extends ConsumerState<_SameTimeSwitch> {
       _error = null;
     });
     try {
-      await ref.read(settingsProvider.notifier).change({
-        'confirm_same_time_accept': on,
-      });
+      await ref.read(settingsProvider.notifier).change({widget.field: on});
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {
@@ -451,11 +492,11 @@ class _SameTimeSwitchState extends ConsumerState<_SameTimeSwitch> {
         Material(
           type: MaterialType.transparency,
           child: SwitchListTile(
-            key: const ValueKey('setting-confirm-same-time'),
+            key: ValueKey('setting-${widget.field}'),
             value: widget.on,
             onChanged: _sending ? null : _flip,
             title: Text(
-              'Ask before accepting one of several requests for the same time',
+              widget.title,
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
             subtitle: line == null
@@ -511,7 +552,7 @@ class _HiddenNotice extends StatelessWidget {
   }
 }
 
-/// The six tags, each saved as soon as it is ticked or cleared.
+/// The tags, each saved as soon as it is ticked or cleared.
 class _Tags extends ConsumerStatefulWidget {
   const _Tags({required this.settings});
 
@@ -574,7 +615,7 @@ class _TagsState extends ConsumerState<_Tags> {
         ),
         if (_error != null) ...[
           const SizedBox(height: HiCoachShape.space8),
-          Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+          HcRefusal(_error!),
         ],
       ],
     );

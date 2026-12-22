@@ -11,7 +11,7 @@ module Api
         before_action -> { ::Student::App::Booking.check_open!(page) }, only: %i[custom details place]
         rescue_from ::Requests::Refused, with: :refused
 
-        # GET /api/v1/student/coaches/:slug/booking {length}
+        # GET /api/v1/student/coaches/:slug/booking {length, wanted: a time, or times, the person couldn't have}
         def show
           render json: ::Student::App::Booking.screen(page)
         end
@@ -40,7 +40,8 @@ module Api
         # POST /api/v1/student/coaches/:slug/booking: the website's form, as JSON.
         def create
           result = book(learner_id: params[:learner_id], child_name: text_param(:child_name), child_birth_year: params[:child_birth_year],
-                        location_name: text_param(:location_name), court_booker: text_param(:court_booker), note: text_param(:note),
+                        location_name: text_param(:location_name), court_booker: text_param(:court_booker),
+                        title: text_param(:title), note: text_param(:note),
                         place_session: params[:place_session], location_detail: text_param(:location_detail), again: true).call
           render json: ::Student::App::Booking.sent(result, @coach, current_user, now: Time.current)
         end
@@ -52,12 +53,14 @@ module Api
           not_found if @coach.nil? || @coach.user_id == current_user.id || !::Identity::Access.bookable?(@coach)
         end
 
-        def page = @page ||= ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
+        def page = @page ||= ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length],
+                                                                          wanted: read_times(params[:wanted]).compact)
 
         def book(**more)
           ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: Time.current, custom: custom_param,
                                                      sport_id: params[:sport_id], repeat: book_repeat?, class_size: params[:class_size],
-                                                     place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents], **more)
+                                                     place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
+                                                     promo_code: text_param(:promo_code), **more)
         end
 
         def book_repeat? = ActiveModel::Type::Boolean.new.cast(params[:repeat]) || false
@@ -68,8 +71,10 @@ module Api
         end
 
         # A Time for each start sent, nil for one that can't be read (Book refuses it).
-        def times_param
-          Array(params[:times]).first(50).map do |value|
+        def times_param = read_times(params[:times])
+
+        def read_times(values)
+          Array(values).first(50).map do |value|
             Time.zone.iso8601(value) if value.is_a?(String)
           rescue ArgumentError
             nil

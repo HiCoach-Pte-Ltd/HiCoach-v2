@@ -10,19 +10,20 @@
   </label>
   <label class="admin-field">
     <span class="admin-label">What the image shows</span>
-    <input type="text" name="alt_text" required maxlength="<%= Banners::ALT_MAX %>" placeholder="20% off your first package this December">
+    <input type="text" name="alt_text" required maxlength="<%= Banners::ALT_MAX %>" placeholder="20% off your first package this December"
+           value="<%= params[:alt_text] %>">
   </label>
   <label class="admin-field">
     <span class="admin-label">Link (optional, a page on hicoach.app)</span>
-    <input type="text" name="link" placeholder="https://hicoach.app/explore?sport=tennis" autocomplete="off">
+    <input type="text" name="link" placeholder="https://hicoach.app/explore?sport=tennis" autocomplete="off" value="<%= params[:link] %>">
   </label>
   <label class="admin-field">
     <span class="admin-label">First day</span>
-    <input type="date" name="starts_on" required value="<%= @today.iso8601 %>">
+    <input type="date" name="starts_on" required value="<%= params[:starts_on].presence || @today.iso8601 %>">
   </label>
   <label class="admin-field">
     <span class="admin-label">Last day</span>
-    <input type="date" name="ends_on" required>
+    <input type="date" name="ends_on" required value="<%= params[:ends_on] %>">
   </label>
   <button type="submit" class="admin-button">Put up</button>
 <% end %>

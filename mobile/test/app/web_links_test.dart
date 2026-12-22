@@ -32,6 +32,7 @@ const _mapped = {
   '/l/k7qm4xp2rd': '/my/links/k7qm4xp2rd',
   '/p/K7QM4-XP2RD': '/my/package-links/K7QM4-XP2RD',
   '/p/k7qm4xp2rd': '/my/package-links/k7qm4xp2rd',
+  '/g/K7QM4-XP2RD': '/my/classes/K7QM4-XP2RD',
   '/home': '/my/home',
   '/lessons': '/my/lessons',
   '/home/history': '/my/lessons?show=history',
@@ -54,10 +55,9 @@ const _mapped = {
   '/explore': '/my/find',
 };
 
-/// Pages the app doesn't show (paying, the card, joining a class,
-/// a parent's invitation, the website), and addresses in the wrong shape.
+/// Pages the app doesn't show (paying, the card, a parent's
+/// invitation, the website), and addresses in the wrong shape.
 const _browser = [
-  '/g/K7QM4-XP2RD',
   '/account/card',
   '/account/pay/$_lesson',
   '/parent/K7QM4-XP2RD',
@@ -74,6 +74,7 @@ const _browser = [
   '/daniel-reyes/money',
   '/l/K7QM4',
   '/p/K7QM4',
+  '/g/K7QM4',
   '/chat/home',
 ];
 
@@ -420,8 +421,8 @@ void main() {
       expect(_at(app), Routes.signInEmail);
       await t.enterText(find.byType(TextField).at(0), 'lisa@example.com');
 
-      await _tapLink(t, app, '/g/K7QM4-XP2RD');
-      expect(sharing.opened, [_link('/g/K7QM4-XP2RD')]);
+      await _tapLink(t, app, '/account/card');
+      expect(sharing.opened, [_link('/account/card')]);
       expect(_at(app), Routes.signInEmail);
       expect(find.text('lisa@example.com'), findsOneWidget);
     });
@@ -470,8 +471,8 @@ void main() {
       final sharing = FakeSharing();
       final app = _app(signedIn: false, sharing: sharing);
       await app.pump(t);
-      await _tapLink(t, app, '/g/K7QM4-XP2RD');
-      expect(sharing.opened, [_link('/g/K7QM4-XP2RD')]);
+      await _tapLink(t, app, '/account/card');
+      expect(sharing.opened, [_link('/account/card')]);
       await _signInWithGoogle(t);
       expect(_at(app), Routes.studentHome);
     });
@@ -551,6 +552,13 @@ void main() {
       expect(find.text('Welcome, Mei'), findsOneWidget);
     });
   }
+
+  test("a class link keeps the week it names", () {
+    expect(
+      appScreenFor(_link('/g/K7QM4-XP2RD?week=2026-12-30')),
+      '/my/classes/K7QM4-XP2RD?week=2026-12-30',
+    );
+  });
 
   // Android hands the app only the addresses in AndroidManifest.xml's App
   // Links filter. Each must be one the app shows, so Android never opens the

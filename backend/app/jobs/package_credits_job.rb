@@ -7,6 +7,13 @@
 #   finished is given up after 2 days. Packages::Buy.sweep.
 # - A package nearly used up is told about, or renewed, if that was missed when its credit was
 #   reserved (Packages::Renew).
+# - For the accounts their own people closed (Identity::CloseAccount.sweep): a photo, video,
+#   calendar connection or saved card that closing couldn't delete outside is tried again; money that
+#   has reached a closed coach's wallet is asked to be paid on the next Sunday, as the coach can no
+#   longer ask; and HiCoach is told of a closed student who holds unused credit. After the expired
+#   credit above, which can be such money.
+# - What is left in a removed coach's wallet is asked to be paid, 14 days after the removal
+#   (Coach::RemovedPayout).
 class PackageCreditsJob < ApplicationJob
   queue_as :default
 
@@ -15,5 +22,7 @@ class PackageCreditsJob < ApplicationJob
     Packages::Earn.expired(now: now)
     Packages::Buy.sweep(now: now) if Payments.on?
     Packages::Renew.sweep(now: now)
+    Identity::CloseAccount.sweep(now: now)
+    Coach::RemovedPayout.sweep(now: now)
   end
 end

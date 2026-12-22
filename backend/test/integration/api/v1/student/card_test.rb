@@ -55,6 +55,17 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       Notification.order(:id).pluck(:user_id, :kind) ]
   end
 
+  test "Home says what is owed, to the one who pays" do
+    owed_lesson
+    with_payments do
+      get "/api/v1/student/home", headers: auth(:lisa)
+      assert_equal({ "title" => "S$80 to pay", "line" => "You can't book another lesson until this is paid.", "button" => "See what's owed" },
+                   response.parsed_body["to_pay"])
+    end
+    get "/api/v1/student/home", headers: auth(:lisa)
+    assert_nil response.parsed_body.fetch("to_pay")
+  end
+
   test "signed out is 401 for the screen and for everything it can do" do
     with_payments do
       get CARD
@@ -428,7 +439,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
         assert_response :ok
         post "#{CARD}/setup", headers: lisas
         assert_response :too_many_requests
-        assert_equal [ "slow_down", "Cards can't be added right now. Try again in a minute." ], error
+        assert_equal [ "slow_down", "That's a lot at once. Wait a minute, then try again." ], error
 
         # The screen itself, and another login, aren't held up by it.
         get CARD, headers: lisas

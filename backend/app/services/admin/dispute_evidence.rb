@@ -3,8 +3,13 @@ module Admin
   # send in Airwallex (spec, "Chargebacks", 7 Dec 2026: "Evidence is kept for every lesson: booking,
   # acceptance, calendar events, chat and reports"). Read only: the page shows what HiCoach recorded; it
   # decides nothing.
+  #
+  # A disputed package payment gets the same page from its purchase: what was bought and paid, what became
+  # of its credit, the lessons that hold or used that credit, and the same chat.
   class DisputeEvidence
     Report = Data.define(:at, :what, :text)
+    # One lesson that holds or used credit of the disputed package: the minutes, and what became of the lesson.
+    Use = Data.define(:lesson, :minutes, :outcome)
     # The chat from this long before the booking was made, so the messages that led to it are in.
     CHAT_FROM = 30.days
     # shortcut: the latest 300 messages of that stretch; page them if a dispute's chat is ever longer.
@@ -12,22 +17,51 @@ module Admin
     PLACE_STATUSES = { "confirmed" => "Has a place", "paying" => "Paying for the place",
                        "giving" => "Giving the place up", "cancelled" => "Left the class" }.freeze
 
-    attr_reader :dispute, :lesson, :place
+    attr_reader :dispute, :lesson, :place, :purchase
 
-    def initialize(dispute)
+    # now: when the page is read, for whether a package's credit is past its last day.
+    def initialize(dispute, now:)
       @dispute = dispute
+      @now = now
+      @purchase = dispute.package_purchase
       @payment = dispute.card_payment
-      @lesson = @payment.lesson
-      @place = @payment.group_class_place
+      @lesson = @payment&.lesson
+      @place = @payment&.group_class_place
       # The lesson, or the group class the disputed place is in: what the history and calendars are of.
-      @record = @lesson || @place.group_class
+      @record = @lesson || @place&.group_class
     end
 
     def group_class = @place&.group_class
     def learner = (@lesson || @place).learner
-    def payer = (@lesson || @place).payer
-    def coach = @record.coach_profile.user
-    def what = @lesson ? "lesson" : "group class"
+    def payer = (@purchase || @lesson || @place).payer
+    def coach = (@purchase || @record).coach_profile.user
+    def what = @purchase ? "package" : @lesson ? "lesson" : "group class"
+
+    # What became of the package's credit, from its batch and the lessons' uses of it.
+    def credit
+      batch = @purchase.credit_batch
+      used, held = batch.credit_uses.reject(&:returned?).partition { _1.status == "used" }.map { |uses| uses.sum(&:minutes) }
+      # The batch counts what a dispute holds with what went back to the card (Packages::Chargeback); each
+      # dispute keeps its own part.
+      taken = @purchase.card_disputes.sum(:credit_minutes)
+      paid_back = batch.paid_back_minutes - taken
+      [ minutes_line("Credit bought", batch.minutes),
+        LessonMoney::Line.new(label: "Last day to book with it", value: Copy.day_year(batch.expires_on)),
+        minutes_line("Used by lessons", used),
+        minutes_line("Held by booked lessons", held),
+        minutes_line(batch.expires_on < Credits.today(@now) ? "Unused, past its last day" : "Unused, free to book", batch.left_minutes),
+        (minutes_line("Unused, taken while the bank has the payment", taken) if taken.positive?),
+        (minutes_line("Unused, paid back to the card", paid_back) if paid_back.positive?) ].compact
+    end
+
+    # The lessons that hold or used the package's credit, the earliest first. A lesson that gave its credit
+    # back (cancelled free, or declined) is not one of them.
+    def lessons
+      @purchase.credit_batch.credit_uses.where.not(status: "returned")
+               .includes(lesson: [ :learner, :cancellation, :no_show_report, :credit_batches ])
+               .sort_by { _1.lesson.starts_at }
+               .map { Use.new(lesson: _1.lesson, minutes: _1.minutes, outcome: outcome(_1)) }
+    end
 
     def status
       return @lesson.status.tr("_", " ").capitalize if @lesson
@@ -68,6 +102,10 @@ module Admin
       if (report = @lesson.no_show_report)
         rows << Report.new(at: report.reported_at, what: "Coach didn't show up, reported by the student", text: answer(report).upcase_first)
       end
+      if @lesson.student_no_show_at
+        rows << Report.new(at: @lesson.student_no_show_at, what: "Student didn't show up, recorded by the coach",
+                           text: "The coach's own record: the student isn't told of it, and the charge doesn't depend on it")
+      end
       if (disagreement = @lesson.disagreement)
         rows << Report.new(at: disagreement.opened_at, what: "Disagreement opened by the #{disagreement.side}", text: disagreement.reason)
         rows << Report.new(at: disagreement.replied_at, what: "Reply", text: disagreement.reply) if disagreement.replied_at
@@ -86,18 +124,44 @@ module Admin
     def chat
       return @chat if defined?(@chat)
 
-      @chat = Conversation.find_by(coach_profile_id: @record.coach_profile_id, person_id: payer&.id)
+      @chat = Conversation.find_by(coach_profile_id: (@purchase || @record).coach_profile_id, person_id: payer&.id)
     end
 
-    # Its messages from CHAT_FROM before the booking was made, oldest first. The caller logs the opening.
+    # Its messages from CHAT_FROM before the booking or the purchase was made, oldest first. The caller logs
+    # the opening.
     def messages
       return [] unless chat
 
-      from = (@lesson ? @lesson.events.first&.at || @lesson.created_at : @place.created_at) - CHAT_FROM
-      chat.messages.where(created_at: from..).includes(:sender).order(created_at: :desc, id: :desc).limit(CHAT_SHOWN).to_a.reverse
+      made = @purchase&.created_at || @place&.created_at || @lesson.events.first&.at || @lesson.created_at
+      chat.messages.where(created_at: (made - CHAT_FROM)..).includes(:sender).order(created_at: :desc, id: :desc).limit(CHAT_SHOWN).to_a.reverse
     end
 
     private
+
+    def minutes_line(label, minutes) = LessonMoney::Line.new(label: label, value: Copy.duration(minutes))
+
+    # What became of a lesson with the package's credit, with any credit given back for it since, a
+    # student's report that the coach didn't show up, and the coach's record that the student didn't.
+    def outcome(use)
+      lesson = use.lesson
+      back = lesson.credit_batches.sum(&:minutes)
+      report = lesson.no_show_report
+      [ went(use, lesson), ("#{Copy.credits(back)} given back" if back.positive?),
+        ("the student reported that the coach didn't show up, and #{answer(report)}" if report),
+        ("the coach recorded that the student didn't show up" if lesson.student_no_show_at) ].compact.join("; ")
+    end
+
+    # A lesson that holds the credit is still booked. One that used it went ahead, or was cancelled with a
+    # charge: late, or for weather (Cancellations::Rules.charged?). Anything else reads as its status does
+    # on the Lessons page.
+    def went(use, lesson)
+      return "Booked" if use.reserved? && lesson.status == "confirmed"
+      return "Taught" if lesson.status == "completed"
+      return "Cancelled late" if lesson.cancellation&.late?
+      return "Cancelled for weather" if lesson.cancellation&.reason == "weather"
+
+      lesson.status.tr("_", " ").capitalize
+    end
 
     def time(at) = at.in_time_zone("Asia/Singapore").strftime("%-l:%M %P")
 

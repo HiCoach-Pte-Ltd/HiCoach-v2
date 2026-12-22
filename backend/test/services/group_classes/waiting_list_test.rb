@@ -126,6 +126,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_equal 5000, GroupClasses::LateCancel.cost_cents(mine, now: t("2026-12-16 06:01"))
       page = GroupClasses::Page.new(group_class.reload, users(:lisa), now: t("2026-12-16 05:30"))
       assert_equal [ "Your place came from the waiting list, so you can cancel it for free until Wed 16 Dec, 6:00 am." ], page.given_lines
+      assert_nil page.cancel_line
     end
   end
 
@@ -143,6 +144,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_equal [ 1, 1 ], [ told(:lisa, "class_place_open").count, told(:nina, "class_place_open").count ]
       assert_empty told(:lisa, "class_place_given")
       assert_equal "Automatic joining has stopped. We'll tell you when there's a place.", wait_line(group_class, :lisa, at: late)
+      assert_equal "You're told when a place opens.", GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).intro
       # The spec lets her change way at any time (Decided); now nothing is held for it either.
       assert_equal "automatic", GroupClasses::Page.new(group_class, users(:nina), now: late).my_wait_rows.sole.other_way
       change_way(group_class, :nina, "automatic", at: late)
@@ -343,14 +345,16 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
-  test "joining the list needs one of the two ways, and a saved card for either" do
+  test "joining the list needs one of the two ways, and a saved card only to join automatically" do
     with_payments do
       group_class = full_class
       assert_equal "class_way", refusal { queue_up(group_class, :lisa, at: now, way: "") }
       assert_equal "class_way", refusal { queue_up(group_class, :lisa, at: now, way: "first") }
       users(:lisa).payment_cards.update_all(status: "disabled")
-      assert_equal %w[card_needed card_needed], %w[automatic tell].map { |way| refusal { queue_up(group_class, :lisa, at: now, way: way) } }
+      assert_equal "card_needed", refusal { queue_up(group_class, :lisa, at: now, way: "automatic") }
       assert_not GroupClassWait.exists?(payer: users(:lisa))
+      queue_up(group_class, :lisa, at: now, way: "tell")
+      assert_equal "tell", wait_of(:lisa).way
     end
   end
 
@@ -514,11 +518,29 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     assert_equal 2, first.joined
   end
 
+  test "a weekly class with a gap this week only: whoever gave it up can have it back, and a new child is told why they can't" do
+    first = full_weekly
+    leave(first, :priya, at: now)
+    page = GroupClasses::Page.new(first.reload, users(:priya), now: now)
+    assert page.can_join?
+    assert_equal "There's no place every week just now. Only you can be added, for Wed 16 Dec.", page.weekly_line
+    assert_nil page.invite, "a friend was offered a class nobody new fits in"
+
+    add = ->(**who) { GroupClasses::Join.new(first, users(:priya), now: now, **who).call }
+    travel_to(now) do
+      refused = assert_raises(Requests::Refused) { add.(child_names: [ "Mia" ], child_birth_years: [ "2018" ]) }
+      assert_equal [ "class_full", "There aren't enough places every week for everyone you added." ], [ refused.code, refused.message ]
+      assert_equal :joined, add.(myself: true).status
+    end
+    assert in_class?(first, :priya)
+  end
+
   test "the coach cancelling the class ends its list, and those in line are told" do
     group_class = full_class
     queue_up(group_class, :lisa, at: now + 1.minute)
     details = GroupClasses::Details.call(group_class, now: now + 1.hour)
-    assert_equal [ { learner_name: users(:lisa).name, learner_age: nil, payer_name: nil, pays_monthly: false } ], details[:waiting_list]
+    assert_equal [ { learner_name: users(:lisa).name, learner_age: nil, payer_name: nil, pays_monthly: false,
+                     way_line: "Joins automatically" } ], details[:waiting_list]
     assert_equal "When a place opens, the first in line who chose to join automatically gets it, until 3 hours before the class. " \
                  "The others are told, and the first to join gets it.", details[:waiting_line]
     assert_equal "Its 3 students are told, and nobody is charged. The one on the waiting list is told too.", details[:cancel_line]

@@ -18,6 +18,8 @@ class GroupClass < ApplicationRecord
   include LinkCode
   include CancellationWindow
   include WritesToCalendar
+  # Every place in the class has the class's fee: each week of a weekly class is made with its own.
+  include HasFee
 
   # When a class too small to run is first checked: this time on the day before it, Singapore time
   # (GroupClasses::MinimumCheck).
@@ -116,6 +118,16 @@ class GroupClass < ApplicationRecord
 
   def duration_minutes = ((ends_at - starts_at) / 60).round
 
+  # The row a learner's place goes on when payer takes it, new if need be: the place they are in the class
+  # with; else payer's own, a late one first, so its hold is used again. Never another payer's: their hold, a
+  # late cancel they pay for (GroupClasses::LateCancel) and a week a holiday gives back stay theirs. Run it
+  # inside the coach's lock.
+  def place_for(learner, payer)
+    rows = places.where(learner: learner).order(:created_at, :id).to_a
+    mine = rows.select { _1.payer_id == payer.id }
+    rows.find { _1.status == "confirmed" } || mine.find(&:late?) || mine.last || places.build(learner: learner)
+  end
+
   # How many students have joined.
   def joined = places.confirmed.count
 
@@ -136,7 +148,7 @@ class GroupClass < ApplicationRecord
   def canceller
     case cancelled_reason
     when "coach", "weather", "holiday" then coach_profile.user
-    when "starter" then places.find_by(learner_id: started_by_id)&.payer
+    when "starter" then places.where(learner_id: started_by_id).where.not(cancelled_at: nil).order(:cancelled_at).last&.payer
     end
   end
 

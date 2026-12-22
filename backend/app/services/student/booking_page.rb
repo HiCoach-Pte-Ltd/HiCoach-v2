@@ -24,12 +24,27 @@ module Student
     attr_reader :coach, :length
 
     # length: the minutes asked for in the address; the page opens on 1 h, and on 1 h for anything
-    # that isn't one of the lengths.
-    def initialize(coach_profile, user, now:, length: nil)
+    # that isn't one of the lengths. wanted: the times someone couldn't have (a request the coach declined or
+    # didn't answer, or a start taken meanwhile), which the suggested ones are near.
+    def initialize(coach_profile, user, now:, length: nil, wanted: [])
       @coach = coach_profile
       @user = user
       @now = now
       @length = Requests::Book::LENGTHS.find { _1.to_s == length.to_s } || Requests::Book::DEFAULT_LENGTH
+      @wanted = wanted
+    end
+
+    # The end of this page's address that suggests times near the one wanted: "length=60&wanted=2026-12-16T19%3A00..."
+    # A length that can't be picked here (a custom time's 75 minutes) is left out.
+    def self.wanted_query(starts_at, minutes)
+      { length: minutes.presence_in(Requests::Book::LENGTHS), wanted: starts_at.in_time_zone.iso8601 }.compact.to_query
+    end
+
+    OTHER_TIMES_LABEL = "Pick another time".freeze
+
+    # The end of that address from the page of a request that came to nothing, or nil while the coach takes no bookings.
+    def self.other_times_query(coach_profile, starts_at, minutes)
+      wanted_query(starts_at, minutes) if Identity::Access.bookable?(coach_profile) && Requests::Book.open?(coach_profile)
     end
 
     def coach_name = @coach.user.name
@@ -77,6 +92,12 @@ module Student
       :open
     end
 
+    # "Buy a package" under Message (PackageLinks::Offered; Joshua, 21 Dec 2026): nil when the coach has none on
+    # offer that this visitor could buy. Booking a lesson and paying for it stay as they are.
+    def packages = @packages ||= PackageLinks::Offered.new(@coach, @user, now: @now)
+    def packages_label = (PackageLinks::Offered::BUTTON if packages.button?)
+    def packages_path = packages.path
+
     # The coach's classes anyone can join, the first few open on the page and the rest behind a line.
     CLASSES_SHOWN = 3
 
@@ -92,17 +113,10 @@ module Student
     # "Tennis · S$80 an hour" for each sport the coach has a rate for.
     def price_lines = sports.map { |_, label| label }
 
-    # The verified badge's words, from the Find a coach card (Explore::Search), and the line that tapping,
-    # hovering or a screen reader gives (plan, gap choice 9; Recommended, its wording for Joshua to confirm).
-    Badge = Data.define(:label, :spoken, :line)
-    BADGE_LINE = "HiCoach has checked this coach.".freeze
-
     def verified? = @coach.verified?
 
-    # nil unless HiCoach staff gave the coach the badge.
-    def badge
-      Badge.new(label: Explore::Search::VERIFIED, spoken: Explore::Search::VERIFIED_SPOKEN, line: BADGE_LINE) if verified?
-    end
+    # nil unless HiCoach staff gave the coach one.
+    def badge = Coach::Badge.for(@coach)
 
     # The coach's rating (Reviews::Rating) under the heading, and the newest reviews that show at the foot of
     # the page, with "Show all reviews" opening hicoach.app/daniel-reyes/reviews when there are more.
@@ -181,7 +195,8 @@ module Student
     # The four lengths, each a link to the page with that length (a new length starts afresh, so the
     # starts picked are cleared).
     def lengths
-      Requests::Book::LENGTHS.map { Length.new(label: Copy.duration(_1), path: "#{path}?length=#{_1}", current: _1 == @length) }
+      wanted = { wanted: @wanted.map(&:iso8601) } if @wanted.any?
+      Requests::Book::LENGTHS.map { Length.new(label: Copy.duration(_1), path: "#{path}?#{{ length: _1, **wanted.to_h }.to_query}", current: _1 == @length) }
     end
 
     # What one lesson of the length costs: "1 h 30 min, S$120"; with several sports, "Tennis: 1 h 30 min, S$120" for each.
@@ -216,6 +231,24 @@ module Student
 
     # The days with a start that can be picked, which the page lists, as the move page does.
     def free_days = days.select(&:free)
+
+    SUGGESTED_LABEL = "Suggested".freeze
+
+    # Free starts near the time someone couldn't have, shown before the days (spec, "Suggesting another time",
+    # 6 Dec 2026): the nearest on the same day, then the same time on other days, as many as
+    # Suggestions::OtherTimes gives for a skipped week. From the page's own starts, so each can be picked, and
+    # never the time wanted. Several wanted: near the first that is no longer free. Each says its day.
+    def suggested
+      return [] if @wanted.empty?
+
+      free = days.flat_map(&:parts).flat_map(&:starts).select(&:free).to_h { [ Time.zone.at(_1.from), _1 ] }
+      wanted = (@wanted.find { !free.key?(_1) } || @wanted.first).in_time_zone
+      same_day, other_days = free.except(*@wanted).partition { |at, _| at.to_date == wanted.to_date }
+      nearest = same_day.sort_by { |at, _| [ (at - wanted).abs, at ] }.first(Suggestions::OtherTimes::SAME_DAY)
+      same_time = other_days.select { |at, _| at.seconds_since_midnight == wanted.seconds_since_midnight }
+                            .sort_by { |at, _| [ (at.to_date - wanted.to_date).abs, at ] }.first(Suggestions::OtherTimes::SAME_TIME)
+      (nearest + same_time).map { |at, start| start.with(label: Copy.day_time(at)) }
+    end
 
     # The switch that asks for a weekly lesson, in the app's words.
     def repeat_label = App::Booking::REPEAT_LABEL
@@ -294,12 +327,25 @@ module Student
     # name, and what it says while nothing is set. The page shows what is set once it is.
     def place_row = "Place"
     def court_row = "Court booking"
-    def note_row = "Note"
+    def note_row = "Title and note"
     def place_unset = "Agree with #{coach_first_name}"
     # While a group class is picked: a class needs a place.
     def place_needed = "Needed for a class"
     def court_unset = court_choices.first.last
     def note_unset = "Add"
+
+    # The promo code row, only while the coach has a code running, or HiCoach has one that this coach's
+    # students can use (spec, "Promo codes").
+    def promo_row?
+      PromoCode.where(coach_profile_id: [ @coach.id, nil ]).running(@now.in_time_zone("Asia/Singapore").to_date)
+               .any? { _1.only_coach_ids.empty? || _1.only_coach_ids.include?(@coach.id) }
+    end
+    def promo_row = "Promo code"
+    def promo_unset = "Add"
+    def promo_label = "Promo code"
+    def promo_hint = "What it takes off shows above the button once you pick a time."
+    # The most characters the field takes, here and in the app.
+    def promo_max = PromoCodes::MAX_TYPED
 
     def place_label = "Where?"
     def place_hint = "Leave it empty to agree the place with #{coach_first_name}."
@@ -328,6 +374,10 @@ module Student
 
       "#{coach_first_name} adds a distance charge for a place #{nearest} km or more away. It shows here when you pick the place."
     end
+    # The lesson's own title, in place of "Tennis lesson" (spec, "Class title and notes").
+    def title_label = "Lesson title (optional)"
+    def title_hint = "Shown in place of \"Tennis lesson\" to you and #{coach_first_name}, and in calendars."
+    def title_max = LessonLinks::Form::TITLE_MAX
     def note_label = "Note for #{coach_first_name}"
     def note_max = Requests::Book::NOTE_MAX
     def button = "Ask #{coach_first_name}"

@@ -350,22 +350,24 @@ void main() {
           200,
           settingsWith(
             settings: {
-              'tags': ['balls_provided', 'kid_friendly', 'trial_class'],
+              'tags': ['balls_provided', 'kid_friendly', 'court_provided'],
             },
           ),
         ),
       },
     );
     await openSettings(t, app);
-    await t.tap(find.byKey(const ValueKey('tag-trial_class')));
+    // The tags are the last list on the page, below the fold.
+    await scrollTo(t, find.byKey(const ValueKey('tag-kid_friendly')));
+    await t.tap(find.byKey(const ValueKey('tag-court_provided')));
     await t.pumpAndSettle();
     expect(patchSent(app), {
-      'tags': ['balls_provided', 'kid_friendly', 'trial_class'],
+      'tags': ['balls_provided', 'kid_friendly', 'court_provided'],
     });
     await t.tap(find.byKey(const ValueKey('tag-kid_friendly')));
     await t.pumpAndSettle();
     expect(patchSent(app), {
-      'tags': ['balls_provided', 'trial_class'],
+      'tags': ['balls_provided', 'court_provided'],
     });
   });
 
@@ -374,7 +376,7 @@ void main() {
         'When students ask for the same time, Accept answers at once and '
         'declines the others.';
     SwitchListTile row(WidgetTester t) => t.widget<SwitchListTile>(
-      find.byKey(const ValueKey('setting-confirm-same-time')),
+      find.byKey(const ValueKey('setting-confirm_same_time_accept')),
     );
 
     testPhone('is on, with what Accept does, and turns off', (t) async {
@@ -398,7 +400,9 @@ void main() {
         ),
         findsOneWidget,
       );
-      await t.tap(find.byKey(const ValueKey('setting-confirm-same-time')));
+      await t.tap(
+        find.byKey(const ValueKey('setting-confirm_same_time_accept')),
+      );
       await t.pumpAndSettle();
       expect(patchSent(app), {'confirm_same_time_accept': false});
       expect(row(t).value, isFalse);
@@ -436,6 +440,57 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testPhone('"Show me in Find a coach" is on, and turns off', (t) async {
+    const off =
+        "You're not in Find a coach. Anyone with your link can still book you.";
+    final app = settingsApp(
+      replies: {
+        ('PATCH', '/api/v1/coach/settings'): (_) => jsonReply(
+          200,
+          settingsWith(
+            settings: {'in_find_a_coach': false},
+            lines: {'in_find_a_coach': off},
+          ),
+        ),
+      },
+    );
+    await openSettings(t, app);
+    final tile = find.byKey(const ValueKey('setting-in_find_a_coach'));
+    await scrollTo(t, tile);
+    expect(t.widget<SwitchListTile>(tile).value, isTrue);
+    expect(find.bySemanticsLabel(RegExp('^Show me in Find')), findsOneWidget);
+    expect(
+      find.text(
+        "Students who don't know you yet can find you and your open group "
+        'classes.',
+      ),
+      findsOneWidget,
+    );
+    await t.tap(tile);
+    await t.pumpAndSettle();
+    expect(patchSent(app), {'in_find_a_coach': false});
+    expect(t.widget<SwitchListTile>(tile).value, isFalse);
+    expect(find.text(off), findsOneWidget);
+  });
+
+  testPhone('a server from before the Find a coach switch shows no switch', (
+    t,
+  ) async {
+    final body = settingsWith();
+    (body['settings'] as Map).remove('in_find_a_coach');
+    (body['lines'] as Map).remove('in_find_a_coach');
+    await openSettings(
+      t,
+      settingsApp(
+        replies: {
+          ('GET', '/api/v1/coach/settings'): (_) => jsonReply(200, body),
+        },
+      ),
+    );
+    await scrollTo(t, find.byKey(const ValueKey('tag-kid_friendly')));
+    expect(find.text('Show me in Find a coach'), findsNothing);
   });
 
   testPhone('while hidden for points, Settings says so under the name', (

@@ -1,0 +1,62 @@
+module Admin
+  # HiCoach's own promo codes (spec, "Promo codes"): HiCoach bears their discounts, so only the staff named to
+  # approve payouts make and stop them; everyone on staff can read the list. A coach's own codes are the
+  # coach's, in the app.
+  class PromoCodesController < BaseController
+    helper_method :limits, :state
+
+    # GET /promo_codes
+    def index
+      @today = Time.current.in_time_zone("Asia/Singapore").to_date
+      @approver = StaffMember.approves_payouts?(current_staff)
+      @codes = PromoCode.hicoach.order(created_at: :desc)
+      @used = PromoCodeUse.counted.where(promo_code_id: @codes.map(&:id)).group(:promo_code_id).count
+      # What HiCoach has paid coaches for each code so far: the wallet's own rows, added up (rule 16).
+      @paid = CoachEarning.where(source: "promo_code").joins(:lesson).where(lessons: { promo_code_id: @codes.map(&:id) })
+                          .group("lessons.promo_code_id").sum(:amount_cents)
+      @sports = Sport.order(:name)
+    end
+
+    # POST /promo_codes
+    def create
+      fields = %i[code kind value weekly weeks coaches lessons_from lessons_to from_time to_time max_uses ends_on]
+      code = ::PromoCodes.create_hicoach!(staff: current_staff, sport_ids: Array(params[:sport_ids]).grep(String),
+                                          **fields.index_with { text_param(_1) })
+      redirect_to admin_promo_codes_path, notice: "#{code.code} is saved."
+    rescue Refused => e
+      show_again(e.message)
+    end
+
+    # DELETE /promo_codes/:id: stops it. It stays on what was booked with it.
+    def destroy
+      code = PromoCode.hicoach.find(params[:id])
+      ::PromoCodes.stop_hicoach!(code, staff: current_staff)
+      redirect_to admin_promo_codes_path, notice: "#{code.code} is stopped."
+    rescue Refused => e
+      redirect_to admin_promo_codes_path, alert: e.message
+    end
+
+    private
+
+    def state(code)
+      return "Stopped #{sg_day(code.stopped_at)}" if code.stopped?
+      return "Ended" if code.ends_on && code.ends_on < @today
+
+      "Can be used"
+    end
+
+    # What the code is limited to, a line for each limit; none is "Every coach, sport, day and time".
+    def limits(code)
+      lines = []
+      lines << "Coaches: #{CoachProfile.where(id: code.only_coach_ids).order(:slug).pluck(:slug).to_sentence}" if code.only_coach_ids.any?
+      lines << "Sports: #{Sport.where(id: code.only_sport_ids).order(:name).pluck(:name).to_sentence}" if code.only_sport_ids.any?
+      if code.lessons_from || code.lessons_to
+        lines << "Lessons #{[ ("from #{sg_day(code.lessons_from)}" if code.lessons_from), ("until #{sg_day(code.lessons_to)}" if code.lessons_to) ].compact.join(' ')}"
+      end
+      if code.from_minute || code.to_minute
+        lines << "Starting #{[ ("from #{::PromoCodes.clock(code.from_minute)}" if code.from_minute), ("until #{::PromoCodes.clock(code.to_minute)}" if code.to_minute) ].compact.join(' ')}"
+      end
+      lines.presence || [ "Every coach, sport, day and time" ]
+    end
+  end
+end

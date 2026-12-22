@@ -28,9 +28,15 @@ module Payouts
       record(status: "failed", airwallex_id: @payout.airwallex_id, airwallex_status: nil, reason: reason)
     end
 
+    # HiCoach stopped it before Airwallex had it: the withdrawal is asked for again, as if never approved, and the
+    # coach isn't told that a payout failed.
+    def not_sent(reason)
+      record(status: "failed", airwallex_id: nil, airwallex_status: nil, reason: reason, withdrawal_status: "requested")
+    end
+
     private
 
-    def record(status:, airwallex_id:, airwallex_status:, reason:)
+    def record(status:, airwallex_id:, airwallex_status:, reason:, withdrawal_status: status)
       withdrawal = @payout.withdrawal
       CoachLock.with(withdrawal.coach_profile) do
         @payout.lock!
@@ -40,8 +46,8 @@ module Payouts
                         paid_at: (@payout.paid_at || @now if status == "paid"),
                         failed_at: (@payout.failed_at || @now if status == "failed"))
         if @payout.id == withdrawal.payouts.order(:created_at, :id).last.id
-          follow(withdrawal, status)
-          tell_coach(withdrawal, status) if was != status
+          follow(withdrawal, withdrawal_status)
+          tell_coach(withdrawal, withdrawal_status) if was != status
         end
       end
       @payout
@@ -50,8 +56,8 @@ module Payouts
     def follow(withdrawal, status)
       case status
       when "paid" then withdrawal.update!(status: "paid", paid_on: @now.to_date)
-      when "failed"
-        withdrawal.update!(status: "failed")
+      when "failed", "requested"
+        withdrawal.update!(status: status)
         Payments::Chargeback.recover(withdrawal.coach_profile, @now)
       else withdrawal.update!(status: "sending")
       end

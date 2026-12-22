@@ -28,6 +28,7 @@ class BookingScreen {
       stateLine = jsonOptString(j, 'state_line'),
       webLabel = jsonOptString(j, 'web_label'),
       webUrl = jsonOptString(j, 'web_url'),
+      packages = _packages(j),
       lengthLabel = jsonString(j, 'length_label'),
       lengths = jsonList(
         j,
@@ -39,6 +40,15 @@ class BookingScreen {
         ),
       ),
       lengthPriceLines = jsonStrings(j, 'length_price_lines'),
+      suggested = switch (j.containsKey('suggested')
+          ? jsonOptMap(j, 'suggested')
+          : null) {
+        final s? => (
+          name: jsonString(s, 'label'),
+          starts: jsonList(s, 'starts', BookingStart.fromJson),
+        ),
+        null => null,
+      },
       days = jsonList(j, 'days', BookingDay.fromJson),
       noneLine = jsonOptString(j, 'none_line'),
       customLabel = jsonOptString(j, 'custom_label'),
@@ -68,9 +78,19 @@ class BookingScreen {
         'choices',
         (c) => _choice(c, 'value'),
       ),
+      title = j['title'] == null
+          ? null
+          : (
+              label: jsonString(jsonMap(j, 'title'), 'label'),
+              hint: jsonString(jsonMap(j, 'title'), 'hint'),
+              max: jsonInt(jsonMap(j, 'title'), 'max'),
+            ),
       noteUnset = jsonString(jsonMap(j, 'note'), 'unset'),
       noteLabel = jsonString(jsonMap(j, 'note'), 'label'),
       noteMax = jsonInt(jsonMap(j, 'note'), 'max'),
+      promo = j['promo'] == null
+          ? null
+          : PromoRow.fromJson(jsonMap(j, 'promo')),
       moneyLine = jsonString(j, 'money_line'),
       button = jsonString(j, 'button');
 
@@ -82,7 +102,7 @@ class BookingScreen {
   /// a server older than slice 11's piece 3.
   final ({String url, String label})? coachVideo;
 
-  /// Null unless the coach is verified.
+  /// Null unless HiCoach has checked the coach.
   final CoachBadge? coachBadge;
 
   /// The coach's tags in their fixed order ("Balls Provided").
@@ -132,11 +152,25 @@ class BookingScreen {
 
   bool get open => state == 'open';
 
+  /// "Buy a package", while the coach has a package on offer that this login
+  /// could buy; null otherwise, and from a server older than 22 Dec 2026.
+  final String? packages;
+
+  static String? _packages(Map<String, dynamic> j) {
+    if (!j.containsKey('packages')) return null;
+    final packages = jsonOptMap(j, 'packages');
+    return packages == null ? null : jsonString(packages, 'label');
+  }
+
   final String lengthLabel;
   final List<({int minutes, String label, bool current})> lengths;
 
   /// "1 h 30 min, S$120", one for each sport.
   final List<String> lengthPriceLines;
+
+  /// "Suggested": free starts near the time asked for, each with its day in
+  /// its label. They are on their days too.
+  final ({String name, List<BookingStart> starts})? suggested;
 
   /// The next 4 weeks.
   final List<BookingDay> days;
@@ -179,10 +213,18 @@ class BookingScreen {
   final String courtQuestion;
   final List<BookingChoice> courtChoices;
 
+  /// "Lesson title (optional)", in the note's row; null from a server that
+  /// takes none.
+  final ({String label, String hint, int max})? title;
+
   /// "Add".
   final String noteUnset;
   final String noteLabel;
   final int noteMax;
+
+  /// The "Promo code" row; null unless the coach has a code running, and
+  /// from a server older than slice 11's piece 14: then there is no row.
+  final PromoRow? promo;
 
   /// The general one, before a start is picked.
   final String moneyLine;
@@ -216,18 +258,26 @@ class BookingReviews {
   bool get more => allCount > newest.length;
 }
 
-/// The verified badge: "Verified Coach", "Verified coach" for a screen
-/// reader, and the line a tap shows ("HiCoach has checked this coach.").
+/// The badge: "Verified Coach" or "ID checked", its words for a screen
+/// reader, and the line a tap shows ("HiCoach has checked this coach's ID.").
 class CoachBadge {
   CoachBadge.fromJson(Map<String, dynamic> j)
     : label = jsonString(j, 'label'),
       spoken = jsonString(j, 'spoken'),
-      line = jsonString(j, 'line');
+      line = jsonString(j, 'line'),
+      seal = badgeSeal(j);
 
   final String label;
   final String spoken;
   final String line;
+
+  /// The filled seal of a verified coach; false draws its outline.
+  final bool seal;
 }
+
+/// A server from before "ID checked" sends no `seal`, and only verified
+/// coaches have a badge there.
+bool badgeSeal(Map<String, dynamic> badge) => badge['seal'] != false;
 
 class BookingDay {
   BookingDay.fromJson(Map<String, dynamic> j)
@@ -337,6 +387,25 @@ class PlaceRow {
   final int detailMax;
 }
 
+/// The "Promo code" row's words and limit.
+class PromoRow {
+  PromoRow.fromJson(Map<String, dynamic> j)
+    : row = jsonString(j, 'row'),
+      unset = jsonString(j, 'unset'),
+      label = jsonString(j, 'label'),
+      hint = jsonString(j, 'hint'),
+      max = jsonInt(j, 'max');
+
+  /// "Promo code" and "Add".
+  final String row;
+  final String unset;
+  final String label;
+
+  /// "What it takes off shows above the button once you pick a time."
+  final String hint;
+  final int max;
+}
+
 /// One of the custom time's days, starts or ends: the value to send, the
 /// words for it, and whether it is the one asked about.
 typedef CustomChoice = ({String value, String label, bool current});
@@ -417,6 +486,7 @@ extension CustomTimeQuery on CustomTime {
 class BookingDetails {
   BookingDetails.fromJson(Map<String, dynamic> j)
     : moneyLine = jsonString(j, 'money_line'),
+      promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
       title = jsonOptString(j, 'title'),
       line = jsonOptString(j, 'line'),
       weekly = switch (jsonOptMap(j, 'weekly')) {
@@ -432,6 +502,10 @@ class BookingDetails {
   /// "S$80 is held on your card, not taken. Free to cancel until 24 hours
   /// before."
   final String moneyLine;
+
+  /// What the code typed takes off ("This lesson is S$40 (S$40 off with
+  /// SUMMER10)."), or why it can't be used; null with no code typed.
+  final String? promoLine;
 
   /// "Wed 16 Dec, 7:00 am" and "1 h of tennis with Daniel, S$80"; null while
   /// the request would be refused.

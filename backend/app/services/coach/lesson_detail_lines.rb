@@ -71,7 +71,25 @@ module Coach
 
     # The sentence under the payment line while payments are on, when there is more to say than the
     # line does (LessonCardMoney's note). at: the day the hold is placed, or the time it must be
-    # placed by. cents: the amount a dispute is about.
+    # placed by. cents: the amount a dispute or a refund is about.
+    # "Lisa used your code SUMMER10: S$40 off." so the coach sees why the card's part is less than the price.
+    # With one of HiCoach's codes it also says what HiCoach paid for it (the wallet's own row, rule 16), or
+    # what HiCoach pays while the lesson is still to come. A lesson that brought nothing says neither.
+    def self.promo_note(payment)
+      return unless payment.promo_off_cents.positive?
+
+      code = payment.promo_code
+      used = "#{payment.payer_first_name} used #{code.hicoach? ? "HiCoach's" : 'your'} code #{code.code}: #{Copy.money(payment.promo_off_cents)} off."
+      return used unless code.hicoach?
+
+      paid = CoachEarning.find_by(lesson_id: payment.lesson.id, source: "promo_code")&.amount_cents
+      if paid then "#{used} HiCoach paid you #{Copy.money(paid)} for it."
+      elsif Payments.on? && LessonMoney::STATUSES.include?(payment.lesson.status)
+        "#{used} HiCoach pays you #{Copy.money(payment.hicoach_pays_cents)} for it, so you earn what the full price brings."
+      else used
+      end
+    end
+
     def self.payment_note(kind, payer:, at: nil, cents: nil)
       case kind
       when nil then nil
@@ -89,9 +107,13 @@ module Coach
         "#{payer}'s card was declined when the lesson ended. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_approval
         "#{payer}'s bank wanted #{payer} to approve the payment. #{payer} can't book again until it's paid, and you're paid once the money arrives."
+      when :unpaid_no_card
+        "#{payer} had no card to charge. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
       when :hold_failed then "The lesson was cancelled because #{payer}'s card couldn't be held."
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
+      when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
+      when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
       when :dispute_taken
         "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet, and goes back if the dispute is won."
@@ -163,6 +185,11 @@ module Coach
       "of #{Copy.duration(max_minutes)}"
     end
 
+    # "Alex's lessons already use 45 min of it, so you can't give back less."
+    def self.waiver_taken(minutes, payer:)
+      "#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less."
+    end
+
     # "Waived Sat 12 Dec: James gets 35 min of credit back." (the date of the latest change).
     def self.waived(waived_at, minutes, payer:)
       "Waived #{Copy.day(waived_at)}: #{payer} gets #{Copy.credits(minutes)} back."
@@ -223,6 +250,17 @@ module Coach
       "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{paid}."
     end
 
+    # "Chloe didn't show up. You recorded it on Sat 12 Dec, 11:20 am."
+    def self.student_no_show(lesson)
+      Copy.sentences("#{Copy.first_name(lesson.learner.name)} didn't show up. You recorded it on #{Copy.day_time(lesson.student_no_show_at)}.")
+    end
+
+    # Who knows of it, and that the money stays as it was (spec, "A student who does not turn up is
+    # charged in full").
+    def self.student_no_show_note(payer:)
+      Copy.sentences("#{payer} isn't told, and the payment doesn't change. HiCoach can see it if the lesson is disputed.")
+    end
+
     # A lesson whose hold was lost close to it (LostHold): what each answer does. "Lisa's card can't be
     # held for this lesson any more (S$80). If you teach it, the card is tried again at the end, and
     # you're paid once the money arrives. If you call it off, Lisa isn't charged and you get no
@@ -243,11 +281,11 @@ module Coach
     # lesson of a cancellation the student asked for is worded as the Late-cancel-waive board; the
     # amount that gives back the whole lesson with the weather credit says so.
     # Once an amount is given the stepper changes it: that amount has no button, the others "Change to".
-    def self.waiver_option(minutes, payer:, current_minutes: nil, whole_late_cancellation: false, whole_weather: false)
+    def self.waiver_option(minutes, payer:, current_minutes: nil, floor: nil, whole_late_cancellation: false, whole_weather: false)
       label = Copy.duration(minutes)
       change = current_minutes ? { button: (minutes == current_minutes ? nil : "Change to #{label}") } : {}
       option = waiver_option_lines(minutes, label, payer: payer, whole_late_cancellation: whole_late_cancellation, whole_weather: whole_weather)
-      option.merge(change)
+      option.merge(change).merge(lines: option[:lines] + [ floor ].compact)
     end
 
     def self.waiver_option_lines(minutes, label, payer:, whole_late_cancellation:, whole_weather:)

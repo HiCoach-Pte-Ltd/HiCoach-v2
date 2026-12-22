@@ -99,8 +99,9 @@ module Payments
   Hold = Data.define(:status, :failure_code)
   # issuer_country: where the card the payment was last tried on was issued ("SG"), when Airwallex says.
   Intent = Data.define(:id, :status, :customer_id, :consent_id, :amount_cents, :issuer_country)
+  # wallet: "apple_pay" for a card saved through Apple Pay, nil for one typed in.
   Consent = Data.define(:id, :status, :customer_id, :next_triggered_by, :payment_method_id, :brand, :last4,
-                        :expiry_month, :expiry_year, :issuer_country)
+                        :expiry_month, :expiry_year, :issuer_country, :wallet)
   # stage and status are Airwallex's words (CardDispute); reason is its type of reason, such as
   # "FRAUDULENT"; respond_by is when it needs HiCoach's answer.
   Dispute = Data.define(:id, :intent_id, :stage, :status, :amount_cents, :currency, :reason, :respond_by)
@@ -128,6 +129,10 @@ module Payments
   def self.card_allowed?(country) = card_countries.include?(country.to_s.upcase)
 
   def self.on? = !gateway.nil?
+
+  # Whether the card forms on the web pages offer Apple Pay. Only once Airwallex has registered the site's
+  # address with Apple (docs/deploy/staging.md, "Apple Pay"): before that the button shows and every try fails.
+  def self.apple_pay? = on? && ENV["AIRWALLEX_APPLE_PAY"] == "1"
 
   def self.build
     client_id = ENV["AIRWALLEX_CLIENT_ID"].presence

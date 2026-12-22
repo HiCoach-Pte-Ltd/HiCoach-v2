@@ -668,6 +668,15 @@ void main() {
       expect(bar.widthFactor, 1.0);
     });
 
+    testPhone('past the best month it says so', (t) async {
+      await appWith(home({'month.best_month_cents': 100000})).pump(t);
+      expect(
+        find.text('Your best month so far. The best before it was S\$1,000'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('of your best month'), findsNothing);
+    });
+
     testPhone('no best month: no milestone', (t) async {
       await appWith(home({'month.best_month_cents': null})).pump(t);
       expect(find.text('December to date'), findsNothing);

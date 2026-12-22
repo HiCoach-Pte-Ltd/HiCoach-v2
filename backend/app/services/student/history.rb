@@ -13,9 +13,9 @@ module Student
     LAST_PAGE = 1000
 
     # title and who: the app's words ("Tennis with Daniel", "Chloe"; App::Words), as on Home and Lessons.
-    # path: the lesson's own page; nil for a class, whose link shows the class still to come.
-    # state: "Cancelled", or nil for one that went ahead. payment: PaymentLine, or nil.
-    Item = Data.define(:when_line, :title, :who, :state, :payment, :path)
+    # id and path: the lesson and its own page; nil for a class, whose link shows the class still to come.
+    # cost: "S$80", "1 h of credit" or "Cancelled" (PaymentLine#short), or nil. The lesson's page has the whole line.
+    Item = Data.define(:id, :when_line, :title, :who, :cost, :path)
     Month = Data.define(:name, :items)
 
     # Whether a lesson's own page leads back here: it has ended, or it was cancelled with a charge.
@@ -52,7 +52,7 @@ module Student
     def older_page = (@page + 1 if rows.size > PER_PAGE)
 
     def months
-      @months ||= records.group_by { |starts_at, _| starts_at.in_time_zone.strftime("%B %Y") }
+      @months ||= records.group_by { |starts_at, _| month(starts_at) }
                       .map { |name, found| Month.new(name: name, items: found.map { |_, record| item(record) }) }
     end
 
@@ -69,6 +69,12 @@ module Student
     end
 
     private
+
+    # "December", or "December 2025" in another year than this one.
+    def month(starts_at)
+      local = starts_at.in_time_zone
+      local.strftime(local.year == @now.in_time_zone.year ? "%B" : "%B %Y")
+    end
 
     # [start, record] for this page, and one more to know whether there is an older page.
     def rows
@@ -98,20 +104,25 @@ module Student
 
     def lessons = self.class.past_lessons(Family.lessons(@user), @now)
 
-    # A place asked for and never had has no cancelled_at.
+    # A place asked for and never had has no cancelled_at. A child both parents had in the class, one after the
+    # other, is in it once: the place they were in with, else the one given up late that is paid for,
+    # else the last one given up.
     def places
       Family.places(@user).joins(:group_class).where(group_classes: { status: %w[open cancelled], ends_at: ..@now })
             .where("group_class_places.status = 'confirmed' OR (group_class_places.status = 'cancelled' AND group_class_places.cancelled_at IS NOT NULL)")
+            .where("NOT EXISTS (SELECT 1 FROM group_class_places other WHERE other.group_class_id = group_class_places.group_class_id " \
+                   "AND other.learner_id = group_class_places.learner_id AND other.id <> group_class_places.id " \
+                   "AND (other.status = 'confirmed' OR (group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL " \
+                   "AND (other.late_charge_cents IS NOT NULL OR other.cancelled_at > group_class_places.cancelled_at))))")
     end
 
     def item(record)
       lesson = record.is_a?(Lesson)
       event = lesson ? record : record.group_class
-      Item.new(when_line: Copy.day_time(event.starts_at),
+      Item.new(id: (record.id if lesson), when_line: Copy.day_time(event.starts_at),
                title: lesson ? App::Words.lesson(record) : App::Words.group_class(event),
                who: App::Words.who(record.learner, @user),
-               state: ("Cancelled" if record.status == "cancelled" || event.status == "cancelled"),
-               payment: PaymentLine.new(record, @user).call,
+               cost: PaymentLine.new(record, @user).short,
                path: ("/home/lessons/#{record.id}" if lesson))
     end
   end

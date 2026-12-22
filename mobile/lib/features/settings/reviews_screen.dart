@@ -155,8 +155,11 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
   List<Widget> _list(CoachReviewsPage page) {
     final c = context.colors;
     return [
-      RatingLine(page.rating),
-      const SizedBox(height: HiCoachShape.space16),
+      // With none, the empty line below says so itself.
+      if (page.reviews.isNotEmpty) ...[
+        RatingLine(page.rating),
+        const SizedBox(height: HiCoachShape.space16),
+      ],
       if (page.reviews.isEmpty)
         Text(
           page.emptyLine,

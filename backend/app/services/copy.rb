@@ -2,6 +2,8 @@
 # times, and the Google Calendar line. Outcome sentences are built from these by the *Lines classes.
 module Copy
   WEEKDAY_NAMES = %w[Monday Tuesday Wednesday Thursday Friday Saturday Sunday].freeze
+  # Stands in a refusal's sentence for the lowest hourly rate, which follows HiCoach's fee (refusal).
+  LOWEST_RATE = "{lowest rate}".freeze
 
   # The sentence shown with each refusal code (Requests::Refused), shared by the journey services.
   REFUSALS = {
@@ -51,6 +53,10 @@ module Copy
     # not_reportable, for weather stopping a group class (GroupClasses::WeatherStop)
     "class_not_reportable" => "Weather can be reported once for a class, while it is on and a student is in it.",
     "no_show_answered" => "That report has already been answered, or it was taken back.",
+    # The coach's record that the student didn't show up (StudentNoShows)
+    "cant_record_no_show" => "You can record this from the lesson's start until 48 hours after it ends, unless the lesson was cancelled, " \
+                             "weather was reported, or a report that you didn't show up is open or accepted.",
+    "cant_undo_no_show" => "This can't be undone any more: the 48 hours after the lesson are over.",
     # Disagreeing about a lesson, and answering the other side (Disagreements::Write)
     "cant_disagree" => "That can't be sent now: it was sent already, or the 48 hours after the lesson are over.",
     "disagree_text" => "Say what happened, in up to 1,000 characters.",
@@ -63,6 +69,7 @@ module Copy
     "invalid_amount" => "Pick one of the amounts shown. The credit given back can't be more than the lesson.",
     # invalid_date, for a holiday's dates
     "holiday_date" => "Pick a first and last day that are today or later, with the last day not before the first.",
+    "holiday_too_long" => "A holiday can last up to 1 year. Pick an earlier last day.",
     "holiday_overlaps" => "You already have a holiday in those dates.",
     "holiday_nobody" => "Tick who is away.",
     "holiday_not_found" => "That holiday isn't in your schedule.",
@@ -73,7 +80,7 @@ module Copy
     "link_time" => "Pick a start time on the hour or half hour that hasn't passed.",
     "link_length" => "Pick a length from 30 minutes to 3 hours.",
     "link_sport" => "Pick one of the sports you teach.",
-    "link_rate" => "Set a rate from S$1.04 to S$1,000 an hour.",
+    "link_rate" => "Set a rate from #{LOWEST_RATE} to S$1,000 an hour.",
     "link_student" => "Pick one of your students, or New student.",
     "link_place" => "Type the place, or leave it to the student.",
     "link_court" => "Choose who books the court.",
@@ -86,9 +93,9 @@ module Copy
     # Creating a group class
     "class_capacity" => "Set how many students the class takes, from 2 to 30.",
     "class_minimum" => "Set the fewest students the class needs, from 1 to the number it takes.",
-    "class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from the fewest students " \
+    "class_rates" => "Set a rate per student from #{LOWEST_RATE} to S$1,000 an hour for every class size, from the fewest students " \
                      "the class needs to the most it takes.",
-    "usual_class_rates" => "Set a rate per student from S$1.04 to S$1,000 an hour for every class size, from 2 students " \
+    "usual_class_rates" => "Set a rate per student from #{LOWEST_RATE} to S$1,000 an hour for every class size, from 2 students " \
                            "to the most you take.",
     "class_place" => "Type where the class is.",
     "class_ends_on" => "Pick an end date on or after the first class, or leave it empty to run every week until you stop it.",
@@ -107,13 +114,15 @@ module Copy
     "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
     "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
     "class_full" => "There aren't enough places left for everyone you added.",
+    "class_full_weekly" => "There aren't enough places every week for everyone you added.",
     "class_list_closed" => "The waiting list has closed: it can be joined until 3 hours before the class.",
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",
     "class_not_in_line" => "That place in line isn't there any more.",
-    "class_who" => "Tick yourself, or type a child's name.",
+    "class_who" => "Choose who is joining, or type a child's name.",
     "class_name" => "Keep each name to 80 characters.",
     "class_card_needed" => "Add a card before you join.",
+    "class_wait_card_needed" => "Add a card to join automatically, or pick \"Tell me when there's a place\".",
     "class_card_declined" => "Your card was declined, so nobody has joined. Change your card, then join again.",
     "class_not_monthly" => "This class is paid for each time, not monthly.",
     "class_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then join.",
@@ -135,8 +144,8 @@ module Copy
     "card_unknown" => "That card can't be sent.",
     "card_student" => "Pick a student this person books for.",
     "report_reason" => "Say what happened, in up to 500 characters.",
-    # The student app, until it asks for the WhatsApp number itself
-    "number_needed" => "Add your WhatsApp number on hicoach.app to send messages.",
+    # The student app
+    "number_needed" => "Add your WhatsApp number to send messages.",
     # The Invite list
     "invite_name" => "Type the student's name.",
     "invite_mobile" => "Type a mobile number with 8 to 15 digits.",
@@ -197,7 +206,7 @@ module Copy
     # Coach set-up (slice 6)
     "sport_unknown" => "That sport isn't on HiCoach's list.",
     "sport_name" => "Type the sport's name, 2 to 40 letters.",
-    "invalid_rate" => "Set a rate from S$1.04 to S$1,000 an hour.",
+    "invalid_rate" => "Set a rate from #{LOWEST_RATE} to S$1,000 an hour.",
     "media_kind" => "That isn't a photo or a video.",
     "media_missing" => "The upload didn't arrive. Try again.",
     "media_unavailable" => "Uploads aren't working right now. Try again soon.",
@@ -226,24 +235,45 @@ module Copy
     "package_discount" => "Type a discount from 1% to 99%, in whole numbers.",
     "package_discount_rate" => "Set your hourly rate for this sport first.",
     "package_limit" => "You have 20 packages. Delete one before adding another.",
+    # A coach's own promo codes (Coach::PromoCodes)
+    "promo_word" => "A code is 4 to 20 letters and digits.",
+    "promo_taken" => "That word is already a code. Pick another.",
+    "promo_discount" => "Pick a percentage from 1 to 100, or an amount off from S$1 to S$1,000.",
+    "promo_weekly" => "Pick which lessons of a weekly lesson get the discount: the first, every one, or 1 to 52 weeks.",
+    "promo_uses" => "The most uses is a whole number, 1 or more.",
+    "promo_day" => "Pick a last day from today on.",
+    "promo_flag" => "Pick yes or no again.",
+    "promo_limit" => "You have 20 codes running. Stop one before making another.",
+    "promo_not_found" => "That isn't one of your codes.",
+    "promo_class" => "A promo code can't be used for a group class. Take the code out to ask for the class.",
+    "promo_no_card" => "A promo code comes off what your card pays, and your credit pays for this in full. Take the code out to book.",
     "package_paused" => "This package is paused. Put it back on offer before you send it.",
     "package_link_bought" => "A student has already bought through this link.",
     "package_link_closed" => "This package can't be bought through this link any more.",
+    "package_not_offered" => "That package isn't on offer any more.",
     "package_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card before you buy a package.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
     "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
-    "package_needs_approval" => "Your bank wants to approve this payment with you."
+    "package_needs_approval" => "Your bank wants to approve this payment with you.",
+    "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
+    "package_price_changed" => "The price changed. Check the new price and try again."
   }.freeze
 
+  # The lowest rate a coach can set is the lowest card payment of the fee in force now (CoachSport.rate_range).
   def self.refusal(code)
-    REFUSALS.fetch(code)
+    REFUSALS.fetch(code).sub(LOWEST_RATE) { money(CoachSport.rate_range.min) }
   end
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
   def self.package_price(min_cents, max_cents)
     "Set a price from #{money(min_cents)} to #{money(max_cents)}."
+  end
+
+  # A package priced before HiCoach's fee changed, which the fee now passes (package_price; Package#on_sale?).
+  def self.package_under_fee(min_cents)
+    "HiCoach's fee is now more than this package's price, so it can't be bought. Set a price of #{money(min_cents)} or more first."
   end
 
   # A discount that leaves less than the package's own fee (package_price).
@@ -413,9 +443,55 @@ module Copy
   # 8000 -> "S$80", 9650 -> "S$96.50", 148_600 -> "S$1,486".
   # A lesson card's money line: only what the coach earns, "You earn S$76.12" (Joshua, 9 Dec 2026).
   # What the student's card pays is on the lesson's own page.
-  def self.card_money_line(receives_cents)
-    "You earn #{money(receives_cents)}"
+  # code: the word of the coach's own promo code that came off the lesson, when one did: "You earn S$37.56
+  # with SUMMER10". hicoach_cents: HiCoach's part for one of its own codes (rule 16): "You earn S$76.12
+  # (HiCoach paid S$38.56)" reads "pays" here, as the lesson is still to come.
+  def self.card_money_line(receives_cents, code: nil, hicoach_cents: 0)
+    return "You earn #{money(receives_cents)} (HiCoach pays #{money(hicoach_cents)})" if hicoach_cents.positive?
+
+    "You earn #{money(receives_cents)}#{" with #{code}" if code}"
   end
+
+  # The same on a weekly request: "You earn S$76.12 per lesson paid by card", and "..., before your
+  # code SUMMER10" when the student used one.
+  def self.weekly_money_line(receives_cents, code: nil)
+    "You earn #{money(receives_cents)} per lesson paid by card#{", before your code #{code}" if code}"
+  end
+
+  # A price a promo code came off, as the one who pays reads it (spec, "Promo codes", rule 16): "S$40 (S$40
+  # off with SUMMER10)".
+  def self.promo_price(after_cents, off_cents, word) = "#{money(after_cents)} (#{money(off_cents)} off with #{word})"
+
+  # The same for a lesson's payment (Lessons::Payment), nil when no code takes anything off. A card's part
+  # that the code brings under the minimum charge says so (rule 9).
+  def self.promo_price_of(payment)
+    return unless payment.promo_off_cents.positive?
+
+    least = money(payment.fee.minimum_charge_cents)
+    raised = payment.card_cents > payment.card_lesson_cents + payment.surcharge_cents
+    promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) +
+      (raised ? ". HiCoach doesn't allow a payment below #{least}, so your card pays #{least}" : "")
+  end
+
+  # What a code would do to the lesson it comes off, on the booking page before asking.
+  def self.promo_lesson(payment, first_of_several:)
+    "#{first_of_several ? 'Your first lesson is' : 'This lesson is'} #{promo_price_of(payment)}." \
+      "#{' A code comes off one lesson.' if first_of_several}"
+  end
+
+  # The same for a weekly lesson of that price: which of its lessons get the discount (rule 4).
+  def self.promo_weekly(code, price_cents)
+    off = PromoCodes::Price.off_cents(code, price_cents)
+    which = case code.weekly_weeks
+    when nil then "Every lesson is"
+    when 1 then "The first lesson is"
+    else "Lessons in the first #{code.weekly_weeks} weeks are"
+    end
+    "#{which} #{promo_price(price_cents - off, off, code.code)}#{'. After that, ' + money(price_cents) + ' a lesson' if code.weekly_weeks}."
+  end
+
+  # What the coach reads of a package bought with their own code: "Lisa used your code SUMMER10: S$40 off."
+  def self.promo_used(payer_name, word, off_cents) = "#{first_name(payer_name)} used your code #{word}: #{money(off_cents)} off."
 
   def self.money(cents)
     dollars, rest = cents.divmod(100)
@@ -487,6 +563,16 @@ module Copy
   # 1 (Monday) to 7 (Sunday) -> "Mon" ... "Sun".
   def self.weekday_short(weekday)
     WEEKDAY_NAMES.fetch(weekday - 1).first(3)
+  end
+
+  # What a form says before it takes a time others asked for (Requests::DeclineCompeting.asking):
+  # "James Wu and Priya Lim asked for a time this class takes. Creating the class declines those
+  # requests and says the time is taken." nil when nobody did.
+  def self.declines(names, noun, doing)
+    return if names.empty?
+
+    "#{names.to_sentence(last_word_connector: ' and ')} asked for a time this #{noun} takes. #{doing} declines " \
+      "#{names.one? ? 'that request' : 'those requests'} and says the time is taken."
   end
 
   # How a line that names several people says each one: by first name, or by full name for people who

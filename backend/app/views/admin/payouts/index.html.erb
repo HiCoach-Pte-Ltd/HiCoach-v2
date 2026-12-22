@@ -1,9 +1,46 @@
 <% content_for :title, "Payouts" %>
 <% ready = @list.ready %>
+<% no_way_back = "This can't be taken back once Airwallex has sent the money." %>
 <h1 class="admin-title">Payouts</h1>
 <p class="admin-hint">Coaches withdraw from their wallet by Saturday 11:59 pm and are paid on Sunday. Approving the
   list tells Airwallex to send each payout from HiCoach's balance to the coach's bank account. A payout that fails
   comes back onto this list to send again; its money doesn't go back into the coach's wallet.</p>
+
+<%# People who closed their own account, and coaches HiCoach removed, who left something the hourly run can't settle
+    (Coach::CloseAccount.for_staff, Coach::RemovedPayout.for_staff, Student::CloseAccount.for_staff). Shown only when there is one. %>
+<% if @closed.values.any?(&:any?) || @closed_students.any? %>
+  <section class="admin-note" id="closed-coaches" aria-labelledby="closed-coaches-title">
+    <h2 class="admin-subtitle" id="closed-coaches-title">Closed and removed accounts that need you</h2>
+    <% if @closed[:credit].any? %>
+      <p>A student holds unused credit with a coach who closed their account. The student can't book with it, and
+        nothing is paid out to the coach meanwhile. Open the coach's page and remove the coach: that pays the student back.</p>
+      <ul class="admin-list" id="closed-credit">
+        <% @closed[:credit].each do |row| %>
+          <li><%= link_to row.coach.user.name, admin_coach_path(row.coach, anchor: "removal") %>: <%= row.line %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if @closed[:unpaid].any? %>
+      <p>A coach who closed their account, or whom HiCoach removed, has money that can't be paid out.</p>
+      <ul class="admin-list" id="closed-unpaid">
+        <% @closed[:unpaid].each do |row| %>
+          <li><%= link_to row.coach.user.name, admin_coach_path(row.coach) %>: <%= Copy.money(row.cents) %>. <%= row.line %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if @closed_students.any? %>
+      <p>A student or parent who closed their account still has something with HiCoach. They can't sign in to deal with it.</p>
+      <ul class="admin-list" id="closed-students">
+        <% @closed_students.each do |row| %>
+          <%# A login that is also a coach has its coach page only; one on the staff list has neither. %>
+          <% coach = row.user.coach_profile %>
+          <% account_page = coach ? admin_coach_path(coach) : (admin_student_path(row.user) if Admin::Students.all.exists?(row.user.id)) %>
+          <li><%= link_to_if account_page, row.user.name, account_page %>: <%= row.line %></li>
+        <% end %>
+      </ul>
+    <% end %>
+  </section>
+<% end %>
 
 <section class="admin-card" id="approve">
   <h2 class="admin-subtitle">To send now</h2>
@@ -25,6 +62,7 @@
   <% if @list.due.empty? %>
     <p class="admin-empty">Nothing to send.</p>
   <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts to send now">
     <table class="admin-table">
       <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Asked</th><th>Where it stands</th><th></th></tr></thead>
       <tbody>
@@ -46,9 +84,10 @@
                 <%= sg_time(last.failed_at) %>, to the <%= last.bank_line %>: <span class="admin-text"><%= last.failure_reason %></span>
               <% elsif row.problem == "No bank account" %>
                 Waiting for the coach to add a bank account
-              <% elsif !withdrawal.held? %>
+              <% elsif row.ready? %>
                 Ready
               <% end %>
+              <% if row.waits_for %><%= row.waits_for %><% end %>
             </td>
             <td class="admin-actions">
               <% if withdrawal.held? %>
@@ -57,7 +96,11 @@
                 <% end %>
               <% else %>
                 <% if withdrawal.status == "failed" && row.ready? && Payments.on? && @approver %>
-                  <%= form_with url: send_again_admin_payout_path(withdrawal), method: :post, class: "admin-row-form" do %>
+                  <% again = "Send #{Copy.money(withdrawal.amount_cents)} again, to #{withdrawal.coach_profile.user.name}'s #{row.bank_account.line}? #{no_way_back}" %>
+                  <%= form_with url: send_again_admin_payout_path(withdrawal), method: :post, class: "admin-row-form",
+                                html: { onsubmit: "return confirm('#{j again}')" } do %>
+                    <input type="hidden" name="total_cents" value="<%= withdrawal.amount_cents %>">
+                    <input type="hidden" name="bank_account_id" value="<%= row.bank_account.id %>">
                     <button type="submit" class="admin-link-button">Send again now</button>
                   <% end %>
                 <% end %>
@@ -71,17 +114,19 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   <% end %>
 
   <% if ready.any? && !@approver %>
     <p class="admin-note">Only staff named to approve payouts can send this list. The <%= link_to "Staff page", admin_staff_index_path %> shows who they are.</p>
   <% elsif Payments.on? && ready.any? && !@list.balance_cents.nil? && !@list.short? %>
-    <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form" do %>
+    <% send_list = "Send #{Copy.money(@list.total_cents)} in #{pluralize(ready.size, "payout")}? #{no_way_back}" %>
+    <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form", html: { onsubmit: "return confirm('#{j send_list}')" } do %>
       <input type="hidden" name="count" value="<%= ready.size %>">
       <input type="hidden" name="total_cents" value="<%= @list.total_cents %>">
       <button type="submit" class="admin-button">Approve and send <%= Copy.money(@list.total_cents) %> in <%= pluralize(ready.size, "payout") %></button>
     <% end %>
-    <p class="admin-hint">This can't be taken back once Airwallex has sent the money.</p>
+    <p class="admin-hint"><%= no_way_back %></p>
   <% end %>
 </section>
 
@@ -89,6 +134,7 @@
 <% if with_airwallex.any? %>
   <section class="admin-card" id="sending">
     <h2 class="admin-subtitle">With Airwallex</h2>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts with Airwallex">
     <table class="admin-table">
       <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Approved</th><th>Where it stands</th><th>Airwallex's id</th></tr></thead>
       <tbody>
@@ -104,6 +150,7 @@
         <% end %>
       </tbody>
     </table>
+    </div>
     <%= form_with url: check_admin_payouts_path, method: :post, class: "admin-inline-form" do %>
       <button type="submit" class="admin-button admin-button-secondary">Check with Airwallex now</button>
     <% end %>
@@ -114,6 +161,7 @@
 <% if @list.coming.any? %>
   <section class="admin-card" id="coming">
     <h2 class="admin-subtitle">For a later Sunday</h2>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts for a later Sunday">
     <table class="admin-table admin-table-quiet">
       <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>To be paid on</th><th></th></tr></thead>
       <tbody>
@@ -123,7 +171,8 @@
             <td><%= link_to withdrawal.coach_profile.user.name, admin_coach_path(withdrawal.coach_profile) %></td>
             <td><%= Copy.money(withdrawal.amount_cents) %></td>
             <td><%= row.bank_account ? row.bank_account.line : "None yet" %></td>
-            <td><%= Copy.day(withdrawal.paid_on) %><% if withdrawal.held? %> · <span class="admin-pill admin-pill-danger">On hold</span> <span class="admin-text"><%= withdrawal.held_reason %></span><% end %></td>
+            <td><%= Copy.day(withdrawal.paid_on) %><% if withdrawal.held? %> · <span class="admin-pill admin-pill-danger">On hold</span> <span class="admin-text"><%= withdrawal.held_reason %></span><% end %>
+              <% if row.waits_for %><br><%= row.waits_for %><% end %></td>
             <td class="admin-actions">
               <% if withdrawal.held? %>
                 <%= form_with url: hold_admin_payout_path(withdrawal), method: :delete, class: "admin-row-form" do %>
@@ -140,12 +189,14 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   </section>
 <% end %>
 
 <% finished = @list.finished.to_a %>
 <% if finished.any? %>
   <h2 class="admin-subtitle">Lately</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts lately">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Approved</th><th>What came of it</th><th>Airwallex's id</th></tr></thead>
     <tbody>
@@ -167,4 +218,5 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>

@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../home/home_controller.dart';
 import '../places/place_field.dart';
@@ -229,11 +230,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
-              if (_error != null)
-                Text(
-                  _error!,
-                  style: HiCoachText.label.copyWith(color: c.danger),
-                ),
+              if (_error != null) HcRefusal(_error!),
               FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Text(_saving ? 'Saving…' : 'Save'),

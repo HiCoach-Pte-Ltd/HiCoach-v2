@@ -17,5 +17,20 @@ module GroupClasses
       end
       [ weeks, declined.uniq ]
     end
+
+    # The names of the people whose request a weekly class not made yet would decline, for the form to
+    # say first. starts: its first weeks that are free; those past the 4 weeks made at once don't count
+    # yet, except the first (ExtendWeekly). A weekly request with room before the class stays, as in call.
+    def self.asking(coach, starts, length, now:)
+      return [] if starts.empty?
+
+      made_until = now.in_time_zone.to_date + ExtendWeekly::AHEAD_DAYS
+      keep = Coach::Requests.waiting_series(coach).includes(:series_periods, :series_weeks).select do |request|
+        weeks = Series::Occurrences.new(request).between(now, starts.first)
+        weeks.count { _1.status != "skipped" } >= Series::Clash::MIN_WEEKS_BEFORE
+      end
+      starts.select { _1 == starts.first || _1.in_time_zone.to_date < made_until }
+            .flat_map { Requests::DeclineCompeting.asking(coach, starts_at: _1, ends_at: _1 + length, except: keep) }.uniq
+    end
   end
 end

@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import 'booking_models.dart' show PromoRow;
 import 'student_models.dart' show LessonFact;
 
 /// "Your packages" (`GET /api/v1/student/packages`): the login's credit and
@@ -114,6 +115,70 @@ class PackageLinkPage {
   final String? bookButton;
 }
 
+/// A coach's packages on offer (`GET /api/v1/student/coaches/:slug/packages`),
+/// as hicoach.app/daniel-reyes/packages reads them, from the booking screen's
+/// "Buy a package". Only the way in: a package picked is bought on the
+/// package link's screen.
+class CoachPackages {
+  CoachPackages.fromJson(Map<String, dynamic> j)
+    : title = jsonString(j, 'title'),
+      line = jsonString(j, 'line'),
+      coachName = jsonString(jsonMap(j, 'coach'), 'name'),
+      coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
+      offers = jsonList(j, 'packages', PackageOffer.fromJson),
+      bookButton = jsonOptString(j, 'book_button');
+
+  /// "Buy a package".
+  final String title;
+
+  /// Above the packages ("Choose a package to see it in full. ..."), or in
+  /// their place when there is none to pick: nothing on offer, or a login
+  /// HiCoach stopped from booking.
+  final String line;
+  final String coachName;
+  final String? coachPhotoUrl;
+
+  /// By sport, then the fewest hours first; empty with nothing to pick.
+  final List<PackageOffer> offers;
+
+  /// "Book a lesson with Daniel", only with nothing on offer.
+  final String? bookButton;
+}
+
+/// One package on offer, with its button.
+class PackageOffer {
+  PackageOffer.fromJson(Map<String, dynamic> j)
+    : id = jsonString(j, 'id'),
+      title = jsonString(j, 'title'),
+      // A package's rows have no place to open in Maps.
+      rows = jsonList(
+        j,
+        'rows',
+        (r) => LessonFact.fromJson({'maps_url': null, ...r}),
+      ),
+      deal = switch (jsonOptMap(j, 'deal')) {
+        final d? => PackageDeal.fromJson(d),
+        null => null,
+      },
+      button = jsonString(j, 'button'),
+      apiPath = jsonString(j, 'api_path');
+
+  final String id;
+
+  /// "10 hours of tennis".
+  final String title;
+
+  /// Price and Use it by. A [deal] takes the Price row's place.
+  final List<LessonFact> rows;
+  final PackageDeal? deal;
+
+  /// "Buy 10 hours of tennis".
+  final String button;
+
+  /// POSTed to pick it: answers the code of the link to buy it through.
+  final String apiPath;
+}
+
 /// A package priced as a discount off the coach's hourly rate (Joshua, 20
 /// Dec 2026), in the API's words: the rate's price to cross out, the price,
 /// the label and the saving.
@@ -157,13 +222,30 @@ class PackageBuy {
       autoRenewLabel = jsonString(jsonMap(j, 'auto_renew'), 'label'),
       autoRenewHint = jsonString(jsonMap(j, 'auto_renew'), 'hint'),
       autoRenewChecked = jsonBool(jsonMap(j, 'auto_renew'), 'checked'),
+      promo = switch (jsonOptMap(j, 'promo')) {
+        final p? => (
+          row: PromoRow.fromJson(p),
+          line: jsonOptString(p, 'line'),
+          refusal: jsonOptString(p, 'refusal'),
+        ),
+        null => null,
+      },
       paymentLine = jsonOptString(j, 'payment_line'),
       payingWith = jsonOptString(j, 'paying_with'),
       cardUrl = jsonOptString(j, 'card_url'),
+      shownCents = j.containsKey('shown_cents')
+          ? jsonInt(j, 'shown_cents')
+          : null,
       button = jsonString(j, 'button');
 
   /// POSTed to buy; null while [blocked].
   final String? apiPath;
+
+  /// The price [button] and the lines here were written with, in cents. It
+  /// is never shown or worked with: it goes back to the API with Pay as it
+  /// came, and the API refuses a press whose price has changed since. Null
+  /// from a server from before it was sent, which compares nothing.
+  final int? shownCents;
 
   /// "Add a card before you buy." with "Add a card to buy" and hicoach.app's
   /// card page; a login HiCoach stopped from booking has no button.
@@ -172,13 +254,57 @@ class PackageBuy {
   final String autoRenewHint;
   final bool autoRenewChecked;
 
-  /// "S$955 is taken from your card now."
+  /// The "Promo code" row, while the coach has a code for packages running
+  /// or one was typed; null otherwise and while [blocked]. With a code
+  /// typed, `line` says what it takes off ("This package is S$915 (S$40 off
+  /// with SUMMER).") or `refusal` why it can't be used here.
+  final ({PromoRow row, String? line, String? refusal})? promo;
+
+  /// "S$955 is taken from your card now.", or "Nothing is taken from your
+  /// card." when a code takes the whole price.
   final String? paymentLine;
 
-  /// "Paying with Visa ending 4242", with [cardUrl] for "Change".
+  /// "Paying with Visa ending 4242", with [cardUrl] for "Change"; null when
+  /// nothing is taken.
   final String? payingWith;
   final String? cardUrl;
 
-  /// "Pay S$955".
+  /// "Pay S$955", or "Get this package" when nothing is taken.
   final String button;
+}
+
+/// The bank's approval of a package payment, when it asked for one (`approve`
+/// in Pay's refusal), in hicoach.app's words.
+class PackageApproval {
+  PackageApproval.fromJson(Map<String, dynamic> j)
+    : line = jsonString(j, 'line'),
+      button = jsonString(j, 'button'),
+      openingLabel = jsonString(j, 'opening_label'),
+      failedLine = jsonString(j, 'failed_line'),
+      factsLine = jsonString(j, 'facts_line'),
+      notNowLabel = jsonString(j, 'not_now_label'),
+      setupPath = jsonString(j, 'setup_path'),
+      payPath = jsonString(j, 'pay_path');
+
+  /// "Your bank wants to approve this payment with you. S$955 is taken from
+  /// your card once it has."
+  final String line;
+
+  /// "Approve with your bank", then [openingLabel] while Airwallex's screen
+  /// opens.
+  final String button;
+  final String openingLabel;
+
+  /// Said when Airwallex's screen fails without a sentence of its own.
+  final String failedLine;
+
+  /// Where the card's details go, and Singapore cards only.
+  final String factsLine;
+
+  /// "Not now", which goes back to Pay.
+  final String notNowLabel;
+
+  /// POSTed for what Airwallex's screen needs, then once it has finished.
+  final String setupPath;
+  final String payPath;
 }

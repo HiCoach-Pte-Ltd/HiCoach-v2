@@ -32,6 +32,9 @@ screen and page serves that coach-first story; students and parents are still we
   `docs/requirements.md` differ, copy follows the spec (see "Copy that follows the spec" below).
   Sample coaches (Daniel Reyes, Sara Lin) are always labelled illustrative, never shown as real
   coaches with real ratings.
+- Questions and calendars that open over a screen in the app are cards too: Paper, radiusLg, a title2 title
+  (a calendar's date is title1). Dates in them read "Tue 22 Dec" and are typed day first (Recommended: Claude's
+  choice, 22 Dec 2026).
 - Cards (Decided, 5 Dec 2026): coach and lesson cards use Paper with a 1px Line border; there is
   no white colour token. "White" in the core components table means Paper.
 - The verified badge reads **"Verified Coach"** with a capital C (Decided, 5 Dec 2026), the one
@@ -282,6 +285,7 @@ above; gradients, glows and stock photos stay out.
 | Secondary button | Paper2 fill, 1px Line border, semibold text, radius 13px |
 | Compact "Book" pill | Emerald 500 fill, Ink text 13px semibold, padding 7×14px, radius 100px, tap area ≥ 44px |
 | Verified badge | 26px Emerald 500 circle seal, check stroke 3.4, "Verified Coach"; screen-reader label "Verified coach" |
+| "ID checked" badge | The same circle as an outline only: 2px stroke and check in the words' green, no fill; "ID checked" (Recommended: Claude's choice, 22 Dec 2026) |
 | Coach card | White, 1px Line, radius 18–22px; photo, name, sport · years, ★ rating, "From $X" (price in Sora; rating and price on one row) |
 
 States for every interactive component: default, pressed (Emerald 600), disabled (Paper2 fill, Grey text), loading, focus ring (2px Emerald 700, web only).

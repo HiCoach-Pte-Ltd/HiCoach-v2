@@ -564,11 +564,6 @@ class HolidayReviewSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
-    Future<void> open(String url) async {
-      final uri = Uri.tryParse(url);
-      if (uri != null) await ref.read(sharingProvider).open(uri);
-    }
-
     void close(bool yes) => Navigator.of(context).pop(yes);
 
     return SafeArea(
@@ -608,7 +603,11 @@ class HolidayReviewSheet extends ConsumerWidget {
                     children: [
                       HolidayNote(rejoin.line),
                       TextButton(
-                        onPressed: () => open(rejoin.webUrl),
+                        onPressed: () => openPage(
+                          context,
+                          ref.read(sharingProvider),
+                          rejoin.webUrl,
+                        ),
                         style: TextButton.styleFrom(
                           foregroundColor: c.emerald700,
                           padding: EdgeInsets.zero,

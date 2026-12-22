@@ -37,7 +37,8 @@ module LessonLinks
 
     test "Lisa declines: the link closes, nothing is charged, no penalty point, and Daniel is told once" do
       link = make_link
-      decline(link, users(:lisa))
+      # A minute after the link was made: two events of the same instant have no order of their own.
+      decline(link, users(:lisa), at: now + 1.minute)
 
       lesson = link.lesson.reload
       assert_equal "cancelled", lesson.status

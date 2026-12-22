@@ -45,20 +45,27 @@ module Payments
       consent_id = answer["payment_consent_id"] || answer.dig("latest_payment_attempt", "payment_consent_id")
       Intent.new(id: answer.fetch("id"), status: answer["status"], customer_id: answer["customer_id"], consent_id: consent_id,
                  amount_cents: (BigDecimal(answer["amount"].to_s.presence || "0") * 100).to_i,
-                 issuer_country: country(answer.dig("latest_payment_attempt", "payment_method", "card")))
+                 issuer_country: country(card_in(answer.dig("latest_payment_attempt", "payment_method"))))
     end
 
     def consent(id)
       answer = get("/api/v1/pa/payment_consents/#{path_part(id)}")
-      card = answer.dig("payment_method", "card") || {}
+      card = card_in(answer["payment_method"])
       Consent.new(id: answer.fetch("id"), status: answer["status"], customer_id: answer["customer_id"],
                   next_triggered_by: answer["next_triggered_by"], payment_method_id: answer.dig("payment_method", "id"),
                   brand: card["brand"], last4: card["last4"], expiry_month: card["expiry_month"].to_i,
-                  expiry_year: card["expiry_year"].to_i, issuer_country: country(card))
+                  expiry_year: card["expiry_year"].to_i, issuer_country: country(card),
+                  wallet: ("apple_pay" if answer.dig("payment_method", "type") == "applepay"))
     end
 
+    # Ends HiCoach's permission to charge a saved card. One that has ended already counts as ended (an
+    # earlier try whose answer never arrived).
     def disable_consent(id)
       post("/api/v1/pa/payment_consents/#{path_part(id)}/disable", request_id: SecureRandom.uuid)
+      nil
+    rescue Unavailable
+      raise unless consent(id).status == "DISABLED"
+
       nil
     end
 
@@ -214,9 +221,17 @@ module Payments
       Refund.of(id: answer.fetch("id"), state: answer["status"], failure_reason: reason.to_s.first(200).presence)
     end
 
+    # The card behind a payment method: typed into the form, or the one Apple Pay stands for (Airwallex's
+    # official Node library, 2.1.0-beta.5: applepay.tokenized_card, with the same fields as card).
+    def card_in(method)
+      return {} unless method.is_a?(Hash)
+
+      method["card"] || method.dig("applepay", "tokenized_card") || {}
+    end
+
     # Where a card was issued, as Airwallex's two-letter code; nil when it gives none.
     def country(card)
-      code = card.is_a?(Hash) ? card["issuer_country_code"].to_s.strip.upcase : ""
+      code = card["issuer_country_code"].to_s.strip.upcase
       code.match?(/\A[A-Z]{2}\z/) ? code : nil
     end
 

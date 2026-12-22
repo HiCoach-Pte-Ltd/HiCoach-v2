@@ -780,9 +780,10 @@ void main() {
 
       await tapText(t, 'Lisa Moh');
       await typeIn(t, 'Place', 'Condo court');
-      await typeIn(t, r'Hourly rate (S$)', '0.50');
+      // The lowest rate follows HiCoach's fee, so only the API checks it.
+      await typeIn(t, r'Hourly rate (S$)', '1000.01');
       expect(
-        find.text(r'Type a rate from S$1.04 to S$1,000 an hour, such as 80.'),
+        find.text(r'Type a rate up to S$1,000 an hour, such as 80.'),
         findsWidgets,
       );
       await tapText(t, 'Send lesson link');
@@ -1292,7 +1293,9 @@ void main() {
     expect(parseRateCents(' 92.5 '), 9250);
     expect(parseRateCents(r'S$1,000'), 100000);
     expect(parseRateCents(r'$1.04'), 104);
-    expect(parseRateCents('1.03'), isNull);
+    // Under the lowest rate, which the API knows and the app doesn't.
+    expect(parseRateCents('1.03'), 103);
+    expect(parseRateCents('0'), isNull);
     expect(parseRateCents('1000.01'), isNull);
     expect(parseRateCents('80.555'), isNull);
     expect(parseRateCents('eighty'), isNull);

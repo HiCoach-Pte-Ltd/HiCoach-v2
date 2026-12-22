@@ -14,22 +14,29 @@ import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
+import '../links/share_link_sheet.dart' show showShareLinkSheet;
 import 'student_lesson_screen.dart'
     show StudentFact, StudentNote, StudentPageBand;
 import 'student_models.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
 
-/// A group class the family is in (spec, "The app's class page"), in every
-/// state the API gives, in hicoach.app's words and order: how it stands, a
-/// payment the bank wants approved, each place in line with its button, the
-/// class's details, joining it or its waiting list (who, in a sheet), Message
-/// (the app's chat with the coach) and each place that can be cancelled,
-/// which asks first.
+/// A group class the family is in, or one whose link they have (spec, "The
+/// app's class page"), in every state the API gives, in hicoach.app's words
+/// and order: how it stands, a payment the bank wants approved, each place in
+/// line with its button, the class's details, "Bring a friend", joining it or
+/// its waiting list (who, in a sheet), Message (the app's chat with the coach)
+/// and each place that can be cancelled, which asks first.
 class StudentClassScreen extends ConsumerStatefulWidget {
-  const StudentClassScreen({super.key, required this.id});
+  const StudentClassScreen({super.key, required this.id, this.week});
 
+  /// The class's id, or its link's code.
   final String id;
+
+  /// With a weekly class's code, another week of it (`?week=2026-12-30`).
+  final String? week;
+
+  ClassKey get classKey => (id: id, week: week);
 
   @override
   ConsumerState<StudentClassScreen> createState() => _StudentClassScreenState();
@@ -45,7 +52,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   _Refusal? _refusal;
 
   AsyncNotifierProvider<GroupClassController, GroupClassPage> get _provider =>
-      groupClassProvider(widget.id);
+      groupClassProvider(widget.classKey);
 
   /// The card or the bank's approval in the app, then the class read again;
   /// anything else on hicoach.app.
@@ -71,10 +78,11 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   }
 
   Future<void> _leave(ClassLearner learner) =>
-      _sheet((_) => _LeaveSheet(id: widget.id, learner: learner));
+      _sheet((_) => _LeaveSheet(classKey: widget.classKey, learner: learner));
 
-  Future<void> _join(String title, ClassJoinStep step) =>
-      _sheet((_) => _JoinSheet(id: widget.id, title: title, step: step));
+  Future<void> _join(String title, ClassJoinStep step) => _sheet(
+    (_) => _JoinSheet(classKey: widget.classKey, title: title, step: step),
+  );
 
   /// hicoach.app takes a place in line back, and changes its way of waiting,
   /// without asking, so the app does too.
@@ -171,6 +179,13 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       StudentNote.lines(label: note.label, lines: note.lines),
                   ],
                 ),
+              if (page.invite case final invite?)
+                _InviteBox(
+                  title: invite.title,
+                  line: invite.line,
+                  button: invite.button,
+                  onTap: () => showShareLinkSheet(context, invite.share),
+                ),
               for (final (label, step) in [
                 (page.joinLabel, page.join),
                 (page.waitLabel, page.wait),
@@ -180,14 +195,21 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                     onPressed: _busy ? null : () => _join(label, step),
                     child: Text(label, textAlign: TextAlign.center),
                   ),
+              if (page.bookingPageLabel case final label?)
+                FilledButton(
+                  onPressed: () =>
+                      context.push(Routes.studentBook(page.coachSlug)),
+                  child: Text(label, textAlign: TextAlign.center),
+                ),
               HcLessonActionBar(
                 actions: [
-                  HcLessonAction(
-                    icon: Symbols.chat_bubble_rounded,
-                    label: page.messageLabel,
-                    onTap: () =>
-                        context.push(Routes.studentChat(page.coachSlug)),
-                  ),
+                  if (page.messageLabel case final label?)
+                    HcLessonAction(
+                      icon: Symbols.chat_bubble_rounded,
+                      label: label,
+                      onTap: () =>
+                          context.push(Routes.studentChat(page.coachSlug)),
+                    ),
                   for (final learner in page.learners)
                     HcLessonAction(
                       icon: Symbols.cancel_rounded,
@@ -261,6 +283,53 @@ class _ApprovalBox extends StatelessWidget {
   }
 }
 
+/// "Bring a friend": the places left, and the button to the sheet a link is
+/// sent from.
+class _InviteBox extends StatelessWidget {
+  const _InviteBox({
+    required this.title,
+    required this.line,
+    required this.button,
+    required this.onTap,
+  });
+
+  final String title;
+  final String line;
+  final String button;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.all(HiCoachShape.space16),
+      decoration: BoxDecoration(
+        color: c.paper,
+        border: Border.all(color: c.line),
+        borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space12,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
+          ),
+          Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          OutlinedButton(
+            onPressed: onTap,
+            child: Text(button, textAlign: TextAlign.center),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// One of the family's learners in line: where they stand, the button that
 /// changes them to the other way of waiting while the API offers it, and the
 /// button that takes them off the list.
@@ -320,9 +389,9 @@ class _WaitBox extends StatelessWidget {
 /// meanwhile) closes the sheet and is given back to the page, which reads the
 /// class again; one worth trying again (no connection) stays here.
 class _LeaveSheet extends ConsumerStatefulWidget {
-  const _LeaveSheet({required this.id, required this.learner});
+  const _LeaveSheet({required this.classKey, required this.learner});
 
-  final String id;
+  final ClassKey classKey;
   final ClassLearner learner;
 
   @override
@@ -341,7 +410,7 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
       _sending = true;
       _refusal = null;
     });
-    final provider = groupClassProvider(widget.id);
+    final provider = groupClassProvider(widget.classKey);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
@@ -439,9 +508,13 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
 /// (no connection) stays here. While something stops joining for now, the
 /// sheet says so with its button to hicoach.app instead.
 class _JoinSheet extends ConsumerStatefulWidget {
-  const _JoinSheet({required this.id, required this.title, required this.step});
+  const _JoinSheet({
+    required this.classKey,
+    required this.title,
+    required this.step,
+  });
 
-  final String id;
+  final ClassKey classKey;
 
   /// The page's button: "Add to the class", "Join the waiting list".
   final String title;
@@ -504,6 +577,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
         for (final _ in _children) null,
         for (final c in typed) c.year,
       ],
+      if (widget.step.oneWeek.isNotEmpty) ...{
+        'one_week': widget.step.oneWeek,
+        'one_week_class': widget.step.oneWeekClass,
+      },
     };
   }
 
@@ -513,7 +590,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       _sending = true;
       _refusal = null;
     });
-    final provider = groupClassProvider(widget.id);
+    final provider = groupClassProvider(widget.classKey);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
@@ -555,7 +632,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       router,
       sharing,
       url,
-    ).then((_) => container.invalidate(groupClassProvider(widget.id)));
+    ).then((_) => container.invalidate(groupClassProvider(widget.classKey)));
   }
 
   @override

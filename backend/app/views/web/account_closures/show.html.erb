@@ -1,0 +1,56 @@
+<%# "Close your account" (Identity::CloseAccount writes every sentence), in the order of the app's screen:
+    what must be finished first, what closing does, what HiCoach keeps, then the word to type. The button
+    is the page's destructive one, in Danger: closing can't be undone. %>
+<% content_for :title, "#{@screen[:title]} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
+
+<%= render "web/shared/head", back_path: student_account_page_path, back_label: "Account", title: @screen[:title], sheet: false %>
+
+<div class="web-detail">
+  <% if flash[:error].present? %>
+    <p class="web-error" role="alert"><%= flash[:error] %></p>
+  <% end %>
+
+  <% if (outstanding = @screen[:outstanding]) %>
+    <section class="web-section" aria-labelledby="close-outstanding">
+      <h2 class="web-section-label" id="close-outstanding"><%= outstanding[:title] %></h2>
+      <div class="web-lines"><p><%= outstanding[:line] %></p></div>
+      <ul class="web-cost-rows">
+        <% outstanding[:items].each do |item| %>
+          <li>
+            <span class="web-cost-when"><%= item[:line] %></span>
+            <span class="web-cost"><%= item[:where] %></span>
+          </li>
+        <% end %>
+      </ul>
+    </section>
+  <% end %>
+
+  <% [ [ :does, "close-does" ], [ :kept, "close-kept" ] ].each do |part, id| %>
+    <section class="web-section" aria-labelledby="<%= id %>">
+      <h2 class="web-section-label" id="<%= id %>"><%= @screen[part][:title] %></h2>
+      <div class="web-lines">
+        <% @screen[part][:lines].each do |line| %>
+          <p><%= line %></p>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <% if (confirm = @screen[:confirm]) %>
+    <%= form_with url: Web::AccountClosuresController::PATH, method: :post, class: "web-box" do %>
+      <p class="web-box-lead"><%= confirm[:line] %></p>
+      <% error = flash[:close_word_error] %>
+      <div class="web-field">
+        <label class="web-label" for="close-word"><%= confirm[:label] %></label>
+        <input id="close-word" type="text" name="confirm" required autocomplete="off" autocapitalize="characters" spellcheck="false"
+               maxlength="20"<%# The field is under every section: autofocus brings the page to its error. %><%= %( autofocus aria-describedby="close-word-error" aria-invalid="true").html_safe if error %>>
+        <% if error %>
+          <p class="web-field-error" id="close-word-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
+        <% end %>
+      </div>
+      <button type="submit" class="web-button web-button-danger"><%= confirm[:button] %></button>
+    <% end %>
+  <% end %>
+  <a class="web-keep" href="<%= student_account_page_path %>">Keep my account</a>
+</div>

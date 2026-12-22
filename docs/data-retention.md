@@ -91,7 +91,8 @@ When someone closes their account (a coach can't while a student still holds pac
 3. **Chat text**, and the **photos and PDFs sent with a disagreement**, follow their own 2-year rule.
 
 **Inactive accounts:** an account with no sign-in for 3 years, no money in its wallet and no unexpired
-credits is sent an email; if there is still no sign-in 30 days later, it is closed as above.
+credits is sent an email; if there is still no sign-in 30 days later, it is closed as above. (Built 22 Dec
+2026: `Identity::Inactive`; `docs/requirements.md`, "Accounts nobody signs in to".)
 
 ## How it is carried out
 

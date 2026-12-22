@@ -1,0 +1,102 @@
+<% content_for :title, "Promo codes" %>
+<h1 class="admin-title">Promo codes</h1>
+<p class="admin-hint">HiCoach's own codes. HiCoach pays the discount: the coach still gets the full price less the fee.
+  A HiCoach code works on lessons booked from a coach's page, once for each login. It doesn't work on packages,
+  lesson links or group classes. A coach's own codes are made by the coach, in the app.</p>
+
+<% if @approver %>
+  <%= form_with url: admin_promo_codes_path, method: :post, class: "admin-inline-form" do %>
+    <label class="admin-field">
+      <span class="admin-label">Code (4 to 20 letters and digits)</span>
+      <input type="text" name="code" required maxlength="20" autocomplete="off" placeholder="SUMMER10" value="<%= params[:code] %>">
+    </label>
+    <label class="admin-field">
+      <span class="admin-label">Discount</span>
+      <select name="kind">
+        <%= options_for_select([ [ "A percentage off", "percent" ], [ "An amount off, in S$", "amount" ] ], params[:kind]) %>
+      </select>
+    </label>
+    <label class="admin-field">
+      <span class="admin-label">How much (20 for 20%, or 10.50 for S$10.50)</span>
+      <input type="text" name="value" required inputmode="decimal" autocomplete="off" value="<%= params[:value] %>">
+    </label>
+    <label class="admin-field">
+      <span class="admin-label">On a weekly lesson</span>
+      <select name="weekly">
+        <%= options_for_select([ [ "The first lesson only", "first" ], [ "Every lesson", "every" ], [ "A set number of weeks", "weeks" ] ], params[:weekly]) %>
+      </select>
+    </label>
+    <label class="admin-field">
+      <span class="admin-label">Number of weeks (only for a set number)</span>
+      <input type="number" name="weeks" min="1" max="<%= PromoCodes::MOST_WEEKS %>" value="<%= params[:weeks] %>">
+    </label>
+    <label class="admin-field">
+      <span class="admin-label">Only these coaches (booking page names; empty for every coach)</span>
+      <input type="text" name="coaches" autocomplete="off" placeholder="daniel-reyes, mei-tan" value="<%= params[:coaches] %>">
+    </label>
+    <fieldset class="admin-field">
+      <legend class="admin-label">Only these sports (none ticked for every sport)</legend>
+      <% @sports.each do |sport| %>
+        <label><input type="checkbox" name="sport_ids[]" value="<%= sport.id %>" <%= "checked" if Array(params[:sport_ids]).include?(sport.id) %>> <%= sport.name %></label>
+      <% end %>
+    </fieldset>
+    <label class="admin-field">
+      <span class="admin-label">Lessons from this day (optional)</span>
+      <input type="date" name="lessons_from" value="<%= params[:lessons_from] %>">
+    </label>
+    <label class="admin-field">
+      <span class="admin-label">Lessons until this day (optional)</span>
+      <input type="date" name="lessons_to" value="<%= params[:lessons_to] %>">
+    </label>
+    <label class="admin-field">
+      <span class="admin-label">Lessons starting from this time (optional)</span>
+      <input type="time" name="from_time" value="<%= params[:from_time] %>">
+    </label>
+    <label class="admin-field">
+      <span class="admin-label">Lessons starting until this time (optional)</span>
+      <input type="time" name="to_time" value="<%= params[:to_time] %>">
+    </label>
+    <label class="admin-field">
+      <span class="admin-label">Most uses in total (optional)</span>
+      <input type="number" name="max_uses" min="1" value="<%= params[:max_uses] %>">
+    </label>
+    <label class="admin-field">
+      <span class="admin-label">Last day it can be typed (optional)</span>
+      <input type="date" name="ends_on" min="<%= @today.iso8601 %>" value="<%= params[:ends_on] %>">
+    </label>
+    <button type="submit" class="admin-button">Save code</button>
+  <% end %>
+<% else %>
+  <p class="admin-hint">Only the staff who approve payouts can make or stop a HiCoach code.</p>
+<% end %>
+
+<h2 class="admin-subtitle">HiCoach's codes</h2>
+<% if @codes.empty? %>
+  <p class="admin-hint">None yet.</p>
+<% else %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="HiCoach's codes">
+  <table class="admin-table">
+    <thead><tr><th>Code</th><th>Discount</th><th>On a weekly lesson</th><th>Limits</th><th>Used</th><th>Paid to coaches</th><th>Last day</th><th>State</th><th></th></tr></thead>
+    <tbody>
+      <% @codes.each do |code| %>
+        <tr>
+          <td><%= code.code %></td>
+          <td><%= code.discount_words %></td>
+          <td><%= case code.weekly_weeks when nil then "Every lesson" when 1 then "The first lesson only" else "The first #{code.weekly_weeks} weeks" end %></td>
+          <td><% limits(code).each do |line| %><div><%= line %></div><% end %></td>
+          <td><%= @used.fetch(code.id, 0) %><%= " of #{code.max_uses}" if code.max_uses %></td>
+          <td><%= Copy.money(@paid.fetch(code.id, 0)) %></td>
+          <td><%= code.ends_on ? code.ends_on.strftime("%a %-d %b %Y") : "None" %></td>
+          <td><%= state(code) %></td>
+          <td class="admin-actions">
+            <% if @approver && !code.stopped? %>
+              <%= button_to "Stop", admin_promo_code_path(code), method: :delete, class: "admin-link-button admin-danger",
+                            form: { onsubmit: "return confirm('Stop #{j code.code}? It stays on lessons already booked with it.')" } %>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+<% end %>

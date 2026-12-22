@@ -33,6 +33,21 @@ module Credits
       batch
     end
 
+    test "a pass that fails is reported and tried again by a job, which gives the lesson its credit" do
+      lesson = book("2026-12-14 16:00")
+      batch = CreditBatch.create!(payer: lisa, coach_profile: daniel, sport: tennis, source: "package", minutes: 60,
+                                  added_at: Time.current, expires_on: Date.new(2027, 12, 11))
+      reports = Settle.stub(:new, ->(*, **) { raise "a fault" }) do
+        capture_error_reports(RuntimeError) { TopUp.attempt(batch) }
+      end
+      assert_equal 1, reports.size
+      assert_equal 0, lesson.reload.reserved_credit_minutes
+
+      assert_enqueued_with(job: TopUpCreditJob, args: [ batch ])
+      2.times { TopUpCreditJob.perform_now(batch) }
+      assert_equal [ 60, 0 ], [ lesson.reload.reserved_credit_minutes, batch.reload.left_minutes ]
+    end
+
     def buy(hours:, price_cents:, auto_renew: false)
       package = Package.create!(coach_profile: daniel, sport: tennis, hours: hours, price_cents: price_cents)
       Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), lisa, now: Time.current, auto_renew: auto_renew).call

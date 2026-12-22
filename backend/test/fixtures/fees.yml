@@ -1,0 +1,7 @@
+# The fee HiCoach started with (Fees::FIRST), from before anything was booked: every lesson in the fixtures has it.
+first:
+  percent_hundredths: 360
+  flat_cents: 100
+  package_flat_cents: 50
+  package_hour_cents: 50
+  starts_at: 2000-01-01 00:00:00 UTC

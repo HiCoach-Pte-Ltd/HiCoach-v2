@@ -28,17 +28,17 @@ module Api
         user = Identity::PasswordLogin.call(email: params[:email], password: params[:password])
         return render_invalid_login unless user
 
-        render_signed_in(user)
+        render_signed_in(user, way: "password")
       end
 
       def google
         claims = Identity::GoogleToken.verify(params.require(:id_token))
-        render_signed_in Identity::SocialLogin.google(claims, password: params[:password])
+        render_signed_in Identity::SocialLogin.google(claims, password: params[:password]), way: "google"
       end
 
       def apple
         claims = Identity::AppleToken.verify(params.require(:identity_token))
-        render_signed_in Identity::SocialLogin.apple(claims, name: params[:name])
+        render_signed_in Identity::SocialLogin.apple(claims, name: params[:name]), way: "apple"
       end
 
       # Deletes this token's allowlist row, so it stops working. Done here rather than by

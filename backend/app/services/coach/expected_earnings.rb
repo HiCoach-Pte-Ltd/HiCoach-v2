@@ -20,7 +20,7 @@ module Coach
       credit = LessonCredit.for(lessons, now: @now)
       lessons.map do |lesson|
         card_cents = Lessons::Payment.new(lesson, now: @now).card_cents
-        [ lesson, (card_cents.positive? ? Fees.coach_receives_cents(card_cents) : 0) + credit.dig(lesson.id, :wallet_cents).to_i ]
+        [ lesson, (card_cents.positive? ? lesson.fee.coach_receives_cents(card_cents) : 0) + credit.dig(lesson.id, :wallet_cents).to_i ]
       end
     end
 
@@ -37,10 +37,15 @@ module Coach
         counted = group_class.places.count(&:counts?)
         next if counted < group_class.min_students
 
-        price = GroupClasses::Price.cents(group_class, counted)
-        paid = group_class.places.reject(&:monthly).filter_map { _1.late? ? _1.late_charge_cents : (price if _1.status == "confirmed") }
-        [ group_class, paid.sum { Fees.coach_receives_cents(GroupClasses::Price.due_cents(group_class, _1)) } + GroupClasses::Monthly.coach_cents(group_class) ]
+        [ group_class, self.class.class_worth(group_class) ]
       end
+    end
+
+    # What a class with these students in it pays the coach, less what weather stopped of it.
+    def self.class_worth(group_class)
+      price = GroupClasses::Price.cents(group_class, group_class.places.count(&:counts?))
+      paid = group_class.places.reject(&:monthly).filter_map { _1.late? ? _1.late_charge_cents : (price if _1.status == "confirmed") }
+      paid.sum { group_class.fee.coach_receives_cents(GroupClasses::Price.due_cents(group_class, _1)) } + GroupClasses::Monthly.coach_cents(group_class)
     end
   end
 end

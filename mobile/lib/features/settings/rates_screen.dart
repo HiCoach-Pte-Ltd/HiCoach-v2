@@ -12,6 +12,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/refusal.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
@@ -189,7 +190,7 @@ class _SportRates extends StatelessWidget {
         ),
         if (refusal != null) ...[
           const SizedBox(height: HiCoachShape.space8),
-          Text(refusal, style: HiCoachText.label.copyWith(color: c.danger)),
+          HcRefusal(refusal),
         ],
       ],
     );
@@ -385,7 +386,9 @@ class _LoadingOrRetry extends StatelessWidget {
 }
 
 /// A page under Settings: Back, a [title] and [line], its [children], and an
-/// optional [action] fixed at the bottom.
+/// optional [action] fixed at the bottom. [back] is where Back goes when the
+/// page was opened by its address: Settings, unless the page is also opened
+/// from somewhere else.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
@@ -393,12 +396,14 @@ class SettingsPage extends StatelessWidget {
     this.line,
     required this.children,
     this.action,
+    this.back = Routes.settings,
   });
 
   final String title;
   final String? line;
   final List<Widget> children;
   final Widget? action;
+  final String back;
 
   @override
   Widget build(BuildContext context) {
@@ -420,39 +425,41 @@ class SettingsPage extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: IconButton(
                   tooltip: 'Back',
-                  onPressed: () => context.canPop()
-                      ? context.pop()
-                      : context.go(Routes.settings),
+                  onPressed: () =>
+                      context.canPop() ? context.pop() : context.go(back),
                   icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
                 ),
               ),
             ),
             Expanded(
-              child: ListView(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
                   HiCoachShape.space20,
                   HiCoachShape.space8,
                   HiCoachShape.space20,
                   HiCoachShape.space32,
                 ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: HiCoachText.title1.copyWith(color: c.ink),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: HiCoachText.title1.copyWith(color: c.ink),
+                      ),
                     ),
-                  ),
-                  if (line != null) ...[
-                    const SizedBox(height: HiCoachShape.space8),
-                    Text(
-                      line!,
-                      style: HiCoachText.bodyText.copyWith(color: c.grey),
-                    ),
+                    if (line != null) ...[
+                      const SizedBox(height: HiCoachShape.space8),
+                      Text(
+                        line!,
+                        style: HiCoachText.bodyText.copyWith(color: c.grey),
+                      ),
+                    ],
+                    const SizedBox(height: HiCoachShape.space20),
+                    ...children,
                   ],
-                  const SizedBox(height: HiCoachShape.space20),
-                  ...children,
-                ],
+                ),
               ),
             ),
             if (action != null)

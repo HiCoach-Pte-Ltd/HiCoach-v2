@@ -19,6 +19,9 @@ module LessonLinks
   #   for a series link a weekly class at its time with no room before it), the
   #   link closes as taken instead, and the coach is told (link_taken), as when they accept another
   #   booking for it.
+  # - The page and the app send back what they said the card pays (shown_cents). When that has changed since, because
+  #   the student's credit was used or ran out, or another place was picked, nothing is held or confirmed
+  #   (link_price_changed) and the page shows it as it is now.
   # - The student joins the coach's students; the coach is told (link_confirmed).
   class Confirm
     NAME_MAX = 80
@@ -28,7 +31,9 @@ module LessonLinks
 
     # birth_year: for a link marked for a child, the child's (Children.year); a new child needs it.
     # location_detail: the optional "Court or meeting point" line for a place the student chooses.
-    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil)
+    # shown_cents: Page#shown_cents as the page was drawn; nil from an app build that doesn't send it, and then nothing
+    # is compared.
+    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil, shown_cents: nil)
       @link = link
       @user = user
       @now = now
@@ -36,30 +41,34 @@ module LessonLinks
       @birth_year = Children.year(birth_year, now)
       @location_name = location_name.to_s.strip.presence
       @location_detail = location_detail.to_s.squish.presence
+      @shown = shown_cents.to_s.strip.presence
       @coach = link.coach_profile
     end
 
     # Result status :confirmed or :taken. Raises Requests::Refused (link_closed, link_other_account,
     # payment_owed, card_needed, card_declined, card_needs_approval, card_hold_unavailable, link_name,
-    # link_place_needed, place_pick, text_too_long).
+    # link_place_needed, place_pick, text_too_long, link_price_changed).
     def call
       # Asked once, before the coach's lock: finding out can mean asking Google.
       @place_search = @link.place_chosen_by == "student" && Places.working?
       payment = hold_first
-      confirm
+      confirm(payment)
     ensure
-      # A hold placed for a confirmation that didn't go through is let go.
-      let_go(payment) if payment && @link.first_lesson.reload.status != "confirmed"
+      # A hold placed for a confirmation that didn't go through is let go, also when someone else confirmed first.
+      let_go(payment) if payment && !booked_for_me?
     end
 
     private
+
+    def booked_for_me? = @link.first_lesson.reload.then { _1.status == "confirmed" && _1.payer_id == @user.id }
 
     # The hold a lesson starting within 6 days needs, placed before anything is confirmed and outside
     # the coach's lock (Airwallex can take seconds). Nil when none is due, or when the time has been
     # taken: confirming then closes the link.
     def hold_first
       lesson = @link.first_lesson
-      return unless Payments::PlaceHold.due?(lesson, @now, confirming: @user)
+      due = Payments::PlaceHold.due?(lesson, @now, confirming: @user)
+      return unless due || leftovers(lesson).exists?
 
       free = CoachLock.with(@coach) do
         @link.reload
@@ -67,6 +76,10 @@ module LessonLinks
         free?(lesson)
       end
       return unless free
+
+      # Not let_go: when one can't be let go, nothing is confirmed.
+      leftovers(lesson).find_each { Payments::ReleaseHold.new(_1, now: @now).call }
+      return unless due
 
       payment = Payments::PlaceHold.new(lesson, now: @now, payer: @user).call
       # No payment: the login isn't a customer at Airwallex yet, which adding a card makes it.
@@ -80,6 +93,13 @@ module LessonLinks
       refuse(code)
     rescue Payments::Unavailable
       refuse("card_hold_unavailable")
+    end
+
+    # Holds from an earlier try that this confirmation must not use: another login's (a new student's link can be
+    # opened by anyone, and that person's card would pay for this lesson), or for an amount the card no longer pays.
+    def leftovers(lesson)
+      cents = Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents
+      lesson.card_payments.open.where.not(payer: @user, amount_cents: cents)
     end
 
     def let_go(payment)
@@ -98,14 +118,17 @@ module LessonLinks
       refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed") if Page.card_needed?(lesson, @now, @user) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
       read_inputs(lesson)
+      refuse("link_price_changed") if Payments.on? && @shown && @shown != Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents.to_s
     end
 
-    def confirm
+    def confirm(payment)
       CoachLock.with(@coach) do
         @link.reload
         lesson = @link.first_lesson
         check(lesson)
         next taken(lesson) unless free?(lesson)
+        # Someone else opened the link meanwhile and their try let this hold go.
+        refuse("card_hold_unavailable") if payment && !payment.reload.held?
 
         claim(lesson)
         skipped, ending = @link.recurring_series ? confirm_series : [ confirm_lesson(lesson.reload), nil ]
