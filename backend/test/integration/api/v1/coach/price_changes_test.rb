@@ -37,7 +37,8 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "Ravi", "Mondays at 7:00 pm", "rise" ], [ "Sarah", "Thursdays at 6:00 pm", "rise" ], [ "Chloe", "Saturdays at 11:00 am", "rise" ] ],
                  body["series"].map { _1.values_at("student", "when", "change") }
     assert_equal "Goes up to S$90 an hour from Sun 27 Dec.", body["series"].first["line"]
-    assert_equal "Students in a weekly lesson you pick are told today. A rise reaches their lessons from Sun 27 Dec, and they can cancel the weekly lesson free.",
+    assert_equal "Students in a weekly lesson you pick are told today. A rise reaches their lessons from Sun 27 Dec, and they can cancel the weekly lesson free. " \
+                 "Only a lesson already inside your cancellation window is still charged.",
                  body["lines"].first
     assert_equal "Lesson links already sent keep their price.", body["lines"].last
 
@@ -47,6 +48,21 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "drop" ] * 3, body["series"].map { _1["change"] }
     assert_equal "Goes down to S$70 an hour from the next lesson.", body["series"].first["line"]
     assert_equal "2027-01-04", body["rises_from_on"]
+  end
+
+  test "the price sheet says a package priced as a discount follows, and it then does" do
+    package = Package.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hours: 10, price_cents: 72_000, discount_percent: 10)
+    line = "Your package priced as a discount off your rate follows it."
+    shown = [ 8000, 9000 ].map do |cents|
+      at_sample_time { get "/api/v1/coach/sports/#{@tennis.id}/price_change", params: { hourly_rate_cents: cents }, headers: auth(:daniel) }
+      body["lines"].include?(line)
+    end
+    assert_equal [ false, true ], shown, "said only when the rate changes"
+    assert_equal 72_000, package.reload.price_cents
+
+    at_sample_time { change_rate(9000) }
+    assert_includes body["lines"], line
+    assert_equal 81_000, package.reload.price_cents
   end
 
   test "a rise for every recurring class reaches lessons from 14 days after the students are told" do
