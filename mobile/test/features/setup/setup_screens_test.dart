@@ -389,7 +389,7 @@ void main() {
       expect(find.text('2 of 6 done'), findsOneWidget);
       expect(
         find.text(
-          'Students book 1-hour lessons inside these times. Tap a day to '
+          'Students book lessons inside these times. Tap a day to '
           'change it, or to use its hours on other days.',
         ),
         findsOneWidget,

@@ -100,9 +100,9 @@ class StudentScreen extends ConsumerWidget {
                     child: ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.fromLTRB(
-                        wide ? HiCoachShape.space32 : HiCoachShape.space16,
+                        wide ? HiCoachShape.space32 : HiCoachShape.margin,
                         HiCoachShape.space8,
-                        wide ? HiCoachShape.space32 : HiCoachShape.space16,
+                        wide ? HiCoachShape.space32 : HiCoachShape.margin,
                         HiCoachShape.space40,
                       ),
                       children: children,

@@ -317,7 +317,15 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     post "/api/v1/coach/setup/invite_done", headers: auth(:new_coach), as: :json
     assert_response :ok
     assert_equal [ "5 of 6 done", "photo_video" ], body.values_at("label", "next_step")
-    assert_equal [ "Tennis", "S$80 an hour" ], body["steps"].values_at(1, 3).map { _1["line"] }
+    assert_equal [ "Tennis", "S$80 an hour", "Mon" ], body["steps"].values_at(1, 3, 4).map { _1["line"] }
+
+    morning = [ { starts: "07:00", ends: "10:00" } ]
+    { [ 6, 1, 3 ] => "Mon, Wed, Sat", (1..7).to_a => "Every day", [] => "When students can book you" }.each do |days, line|
+      put_hours(:new_coach, days.map { { weekday: _1, blocks: morning } })
+      get "/api/v1/coach/setup", headers: auth(:new_coach)
+      assert_equal line, body["steps"][4]["line"]
+    end
+    put_hours(:new_coach, [ { weekday: 1, blocks: morning } ])
 
     coach_profiles(:new_coach).update!(photo_url: "https://hicoach.app/images/coaches/ben-ong.jpg")
     get "/api/v1/coach/setup", headers: auth(:new_coach)

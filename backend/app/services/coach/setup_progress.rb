@@ -69,7 +69,13 @@ module Coach
     end
 
     def hours
-      [ "Weekly hours", "When students can book you", @coach.weekly_availabilities.exists? ]
+      days = @coach.weekly_availabilities.distinct.order(:weekday).pluck(:weekday)
+      line = case days.size
+      when 0 then "When students can book you"
+      when 7 then "Every day"
+      else days.map { WeeklyHours::WEEKDAYS[_1 - 1] }.join(", ")
+      end
+      [ "Weekly hours", line, days.any? ]
     end
 
     # Done once the coach has shared their booking page, invited someone, sent a lesson link or has a

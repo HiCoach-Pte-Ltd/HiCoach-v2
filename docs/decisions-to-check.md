@@ -600,6 +600,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   understand." It now says "Something went wrong at HiCoach. Try again in a minute." hicoach.app showed a giant red
   number with "If you're the application owner check the logs". Its five error pages now have HiCoach's look, a plain
   sentence and a button. The one for a fault says to look at your lessons first if you were booking or paying.
+- **S39. A new coach's set-up.** The hours step said "Students book 1-hour lessons inside these times", but students have
+  picked 30 minutes to 2 hours since 12 Dec. It now says "Students book lessons inside these times." Once hours are
+  saved, the "Weekly hours" row names the days ("Mon, Wed, Sat", or "Every day"), as Sport and Rate show theirs. The
+  Students tab and a student's page have the same 20 px side margin as the other tabs. They had 16.
 
 ## Design findings waiting for your pick
 
