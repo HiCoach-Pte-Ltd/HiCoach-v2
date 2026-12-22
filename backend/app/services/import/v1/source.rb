@@ -23,6 +23,12 @@ module Import
         connection.select_all(sql).to_a
       end
 
+      # A table's columns and their types, { "id" => "uuid", ... }; empty when v1 has no such table.
+      def self.columns(table)
+        rows("SELECT attname AS name, format_type(atttypid, NULL) AS type FROM pg_attribute " \
+             "WHERE attrelid = to_regclass(#{connection.quote(table)}) AND attnum > 0 AND NOT attisdropped").to_h { [ _1["name"], _1["type"] ] }
+      end
+
       # Until connect! has run, Rails would hand this class v2's own connection, which can write.
       def self.check_read_only!
         return if connection.select_value("SHOW transaction_read_only") == "on"
