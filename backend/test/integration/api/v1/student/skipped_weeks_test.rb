@@ -59,6 +59,7 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     assert_nil body["suggested"]
     page = Student::SkippedWeekPage.new(boxing_day, lisa, now: Time.current)
     assert_equal page.days.map { [ _1.label, _1.slots.map(&:value) ] }, body["days"].map { [ _1["label"], _1["slots"].map { |s| s["value"] } ] }
+    assert_equal({ "first_days" => 3, "more_label" => "Show #{page.days.size - 3} more days", "fewer_label" => "Show fewer days" }, body["fold"])
     assert_equal [ false, 12, "Note for Daniel (optional)", 300, "Ask Daniel", nil, nil, "Back to your lessons" ],
                  body.values_at("one_time", "max_times", "note_label", "note_max", "button", "none_line", "message_label", "back_label")
   end

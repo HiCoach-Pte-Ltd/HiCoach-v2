@@ -16,33 +16,47 @@ class StudentPageController extends AsyncNotifier<StudentPage> {
 
   String get _path => '/api/v1/coach/students/$learnerId';
 
+  /// Read again, the page keeps as much history as was shown, so the coach
+  /// coming back from a lesson further down finds the list where it was.
   @override
-  Future<StudentPage> build() async =>
-      StudentPage.fromJson(await ref.watch(apiClientProvider).get(_path));
+  Future<StudentPage> build() async {
+    final api = ref.watch(apiClientProvider);
+    final shown = state.value?.history.length ?? 0;
+    var page = StudentPage.fromJson(await api.get(_path));
+    while (page.history.length < shown) {
+      final next = page.nextPage;
+      if (next == null) break;
+      page = _adding(page, await _history(next));
+    }
+    return page;
+  }
 
-  /// Adds the next 20 history rows to the ones shown. A lesson finished since
-  /// the last page was read moves the rest down one, so a row already shown
-  /// can come again: it is left out.
+  /// Adds the next 20 history rows to the ones shown.
   Future<void> showMore() async {
     final page = state.value;
     final next = page?.nextPage;
     if (page == null || next == null) return;
-    final more = HistoryPage.fromJson(
-      await ref
-          .read(apiClientProvider)
-          .get('$_path/history', query: {'page': '$next'}),
-    );
+    final more = await _history(next);
     if (!ref.mounted) return;
-    final now = state.value ?? page;
-    final shown = {for (final row in now.history) row.id};
-    state = AsyncData(
-      now.copyWith(
-        history: [
-          ...now.history,
-          ...more.lessons.where((row) => !shown.contains(row.id)),
-        ],
-        nextPage: () => more.nextPage,
-      ),
+    state = AsyncData(_adding(state.value ?? page, more));
+  }
+
+  Future<HistoryPage> _history(int page) async => HistoryPage.fromJson(
+    await ref
+        .read(apiClientProvider)
+        .get('$_path/history', query: {'page': '$page'}),
+  );
+
+  /// A lesson finished since the last page was read moves the rest down one,
+  /// so a row already shown can come again: it is left out.
+  static StudentPage _adding(StudentPage page, HistoryPage more) {
+    final shown = {for (final row in page.history) row.id};
+    return page.copyWith(
+      history: [
+        ...page.history,
+        ...more.lessons.where((row) => !shown.contains(row.id)),
+      ],
+      nextPage: () => more.nextPage,
     );
   }
 
