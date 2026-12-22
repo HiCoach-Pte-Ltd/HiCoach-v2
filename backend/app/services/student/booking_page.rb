@@ -366,6 +366,8 @@ module Student
 
     def place_label = "Where?"
     def place_hint = "Leave it empty to agree the place with #{coach_first_name}."
+    # In its place while a group class is picked.
+    def place_class_hint = "A group class needs a place, so your friends know where to go."
     def place_max = Requests::Book::PLACE_MAX
     def detail_max = Requests::Book::DETAIL_MAX
     def detail_label = "Court or meeting point (optional)"

@@ -357,6 +357,16 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_nil ask["custom_label"]
   end
 
+  test "a group class asked for: the place's hint says it needs one, and the weekly question says class" do
+    CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000, "3" => 5000 })
+    assert_equal "A group class needs a place, so your friends know where to go.", ask.dig("place", "class_hint")
+
+    details = ask("/details", params: { times: [ WEDNESDAY ], class_size: "3" })
+    assert_equal({ "question" => "Make this a weekly class?",
+                   "lines" => [ "Every Wednesday, 7:00 to 8:00 am, with Daniel.", "Each class is free to cancel until 24 hours before." ],
+                   "yes_label" => "Repeat every week", "no_label" => "Just this class" }, details["weekly"])
+  end
+
   test "the details step: the money line, the heading, and the weekly question while Repeat every week is off" do
     with_payments do
       give_card(lisa)
