@@ -484,6 +484,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   each coach who is in Find a coach. A coach who took themselves out of it is kept out of Google too, and so is the
   test site. On hicoach.app, turning on auto-renew for a used-up package now says "Turn on and pay S$955". Before, it
   bought the next package without saying so.
+- **S18. "Pick another time"** (your rule of 6 Dec 2026, 22 Dec). When a coach declines a request, or doesn't answer in
+  time, the lesson's page has this button. It opens the coach's booking page with "Suggested" at the top: up to 3
+  free times that day, then up to 6 other days at the same time. A coach who takes no bookings has no button.
 
 ## Design findings waiting for your pick
 
