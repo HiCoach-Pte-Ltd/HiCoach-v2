@@ -37,6 +37,15 @@ module GroupClasses
       "Each student pays #{sizes.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')}."
     end
 
+    # When a place costs less than the lowest card payment at some class size: "HiCoach doesn't allow a payment
+    # below S$1.04, so a price under that is charged as S$1.04." nil otherwise.
+    def self.least_line(group_class)
+      least = group_class.fee.minimum_charge_cents
+      return unless rows(group_class).any? { _1[:price_cents].positive? && _1[:price_cents] < least }
+
+      "#{Copy.least_payment(group_class.fee)}, so a price under that is charged as #{Copy.money(least)}."
+    end
+
     # The class size whose rate this many students pay.
     def self.size(group_class, students) = students.clamp(group_class.min_students, group_class.capacity)
 

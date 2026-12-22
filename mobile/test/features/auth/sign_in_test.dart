@@ -372,6 +372,7 @@ void main() {
       expect(app.requestsTo('POST', '/api/v1/sessions/apple').single.data, {
         'identity_token': 'apple-identity-token',
         'name': 'Mei Tan',
+        'authorization_code': 'apple-code',
       });
       // A new login is asked first, and made a coach only if they say so.
       expect(find.text('How will you use HiCoach?'), findsOneWidget);

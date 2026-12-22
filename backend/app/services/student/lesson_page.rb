@@ -19,6 +19,8 @@ module Student
     FIX_LABEL = "Fix the payment".freeze
     # What the home says once a booking or weekly request is taken back.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
+    # A booking or lesson link whose time went to another booking first.
+    TAKEN_LINE = "Someone else was confirmed for this time first. Nothing is charged.".freeze
 
     attr_reader :lesson
 
@@ -118,7 +120,8 @@ module Student
         else
           [ "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
         end
-      when "declined" then "#{coach_first_name} couldn't take this time."
+      when "declined"
+        @lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time."
       when "cancelled" then cancelled_line
       when "confirmed" then booked_by_coach_line
       end
@@ -367,7 +370,7 @@ module Student
 
       payment = Lessons::Payment.new(@lesson, now: @now, confirming: @user)
       credit = payment.credit_minutes
-      card = Copy.promo_price_of(payment) || Copy.money(payment.lesson_part_cents)
+      card = Copy.card_price_of(payment)
       return card if credit.zero?
 
       [ Copy.credits(credit), (card if payment.lesson_part_cents.positive?) ].compact.join(", ")
@@ -429,7 +432,7 @@ module Student
       when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. Nothing is charged."
       when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. Nothing is charged."
       when "week_skipped" then "#{week_skipped_reason} Nothing is charged."
-      when "another_booking_accepted" then "Someone else was confirmed for this time first. Nothing is charged."
+      when "another_booking_accepted" then TAKEN_LINE
       when "no_answer_from_student" then "Nobody accepted this lesson before it ended. Nothing is charged."
       when "failed_hold" then "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged."
       when "series_cancelled"
@@ -456,12 +459,21 @@ module Student
     end
 
     # "It was a late cancellation, so the lesson is charged." and, when the coach gave credit back
-    # afterwards (Waivers::Set), "Daniel gave back 1 h 30 min of credit."; or "Nothing is charged."
+    # afterwards (Waivers::Set), "Daniel gave back 1 h 30 min of credit."; or "Nothing is charged." and, for a
+    # lesson paid with credit, "1 h of credit went back to your credits."
     def late_charge(cancellation)
-      return "Nothing is charged." unless cancellation.charged?
+      return [ "Nothing is charged.", credit_back(cancellation) ].compact.join(" ") unless cancellation.charged?
 
       gave = " #{coach_first_name} gave back #{Copy.credits(cancellation.waived_minutes)}." if cancellation.waived_minutes.to_i.positive?
       "It was a late cancellation, so the lesson is charged.#{gave}"
+    end
+
+    def credit_back(cancellation)
+      minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))
+      return unless minutes.positive?
+
+      payer = Family.payer_for(@user, @lesson)
+      "#{Copy.credits(minutes)} went back to #{payer ? "#{Copy.first_name(payer.name)}'s" : 'your'} credits."
     end
 
     def this_lesson(on) = @named || "this lesson on #{on}"

@@ -774,8 +774,12 @@ class _TimeOption extends StatelessWidget {
       child: GestureDetector(
         key: ValueKey('offered-${time.startsAtWire}'),
         behavior: HitTestBehavior.opaque,
-        onTap: free && enabled ? onPick : () {},
-        child: row,
+        onTap: () {},
+        child: HcPressable(
+          onTap: free && enabled ? onPick : null,
+          radius: radius,
+          builder: (_, _) => row,
+        ),
       ),
     );
   }
@@ -901,14 +905,19 @@ class _AnswerButton extends StatelessWidget {
     final live = accept && !unpicked;
     final button = OutlinedButton(
       onPressed: sending ? null : onPressed,
-      style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(
-          horizontal: HiCoachShape.space12,
-          vertical: HiCoachShape.space12,
-        ),
-        side: BorderSide(color: live ? c.emerald700 : c.line),
-        disabledForegroundColor: live ? c.emerald800 : c.grey,
-      ),
+      style:
+          OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(
+              horizontal: HiCoachShape.space12,
+              vertical: HiCoachShape.space12,
+            ),
+            disabledForegroundColor: live ? c.emerald800 : c.grey,
+          ).copyWith(
+            side: hcButtonSide(
+              c,
+              rest: BorderSide(color: live ? c.emerald700 : c.line),
+            ),
+          ),
       child: Text(label, textAlign: TextAlign.center),
     );
     // A button that is off has no tap of its own, so the tap would fall

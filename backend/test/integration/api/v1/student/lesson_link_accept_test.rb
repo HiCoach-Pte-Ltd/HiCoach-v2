@@ -199,14 +199,13 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     assert_equal "waiting_for_student", lesson.status
   end
 
-  test "a declined card books nothing and says so" do
+  test "a declined card books nothing, says so and gives the card page to change it" do
     give_card(users(:lisa))
     with_payments do |fake|
       fake.decline_with = "issuer_declined"
       post path("accept"), headers: auth(:lisa)
       assert_response :conflict
-      assert_equal "card_declined", error["code"]
-      assert_nil error["web_url"]
+      assert_equal [ "card_declined", "https://hicoach.app/account/card?return_to=%2Fl%2F#{@link.display_code}" ], error.values_at("code", "web_url")
     end
     assert_equal "waiting_for_student", lesson.status
   end

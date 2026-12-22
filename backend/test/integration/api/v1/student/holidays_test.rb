@@ -108,8 +108,8 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_matches_example "student_holiday_preview.json", body
     assert_equal [ "Holiday, Sat 19 Dec – Sat 9 Jan", "Away: Chloe.", nil, nil ], body.values_at("title", "away_line", "warning", "nothing_line")
-    assert_equal [ [ "Sat 19 Dec, 11:00 am with Daniel, for Chloe", "Cancelled. Nothing is charged.", false ],
-                   [ "Sat 2 Jan, 11:00 am with Daniel, for Chloe", "Cancelled. Nothing is charged.", false ],
+    assert_equal [ [ "Sat 19 Dec, 11:00 am with Daniel, for Chloe", "Cancelled. Nothing is charged. Your 1 h of credit comes back.", false ],
+                   [ "Sat 2 Jan, 11:00 am with Daniel, for Chloe", "Cancelled. Nothing is charged. Your 1 h of credit comes back.", false ],
                    [ "Sat 9 Jan, 11:00 am with Daniel, for Chloe", "No lesson that week.", false ] ],
                  body["lines"].map { _1.values_at("title", "detail", "charged") }
     assert_equal [ [ "Chloe's weekly lesson with Daniel starts again on Sat 16 Jan." ], "Daniel is told.", "Set holiday", "Go back" ],

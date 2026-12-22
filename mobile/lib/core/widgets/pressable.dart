@@ -7,7 +7,8 @@ import '../../app/theme/hicoach_colors.dart';
 /// look shared by cards, segments and tabs. Not tappable when [onTap] is null.
 ///
 /// It also works without a mouse or finger: Tab reaches it, Enter or Space
-/// taps it, and focus shows the 2px Emerald 700 ring (docs/brand.md, "States").
+/// taps it, and focus shows the 2px Emerald 700 ring (docs/brand.md, "States"),
+/// Emerald 400 on Ink.
 /// A mouse gets the hand cursor and a faint Ink tint while over it.
 class HcPressable extends StatefulWidget {
   const HcPressable({
@@ -32,7 +33,8 @@ class HcPressable extends StatefulWidget {
   /// follow its shape. Rows inside a list leave it square.
   final BorderRadius radius;
 
-  /// Drawn on Ink or Ink 2: the hover tint is Paper instead of Ink.
+  /// Drawn on Ink or Ink 2: the hover tint is Paper instead of Ink, and the
+  /// ring Emerald 400.
   final bool onDark;
 
   @override
@@ -92,7 +94,12 @@ class _HcPressableState extends State<HcPressable> {
             // Hover: a tint distinct from the pressed look, never colour alone
             // (the cursor changes too).
             color: _hovered && !_pressed ? _hoverTint(c, widget.onDark) : null,
-            border: _focused ? Border.all(color: c.emerald700, width: 2) : null,
+            border: _focused
+                ? Border.all(
+                    color: widget.onDark ? c.emerald400 : c.emerald700,
+                    width: 2,
+                  )
+                : null,
             borderRadius: widget.radius,
           ),
           child: child,

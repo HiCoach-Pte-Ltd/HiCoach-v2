@@ -67,11 +67,21 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_nil response.parsed_body["other_times"], "the coach takes no bookings"
   end
 
+  # Daniel answers a message from Priya 50 minutes after noon on each of the days.
+  def answer_messages(days)
+    chat = Conversation.find_or_create_by!(coach_profile: daniel, person: users(:priya))
+    days.each do |day|
+      Chat::Post.new(chat, sender: users(:priya), as: "student", text: "Hello", now: t("#{day} 12:00")).call
+      Chat::Post.new(chat, sender: users(:daniel), as: "coach", text: "Hi", now: t("#{day} 12:50")).call
+    end
+  end
+
   test "the booking screen: the coach, the lengths with their price, the days and starts, and the form's words" do
     key = "coaches/#{daniel.id}/video/rally.mp4"
     daniel.update!(verified_at: t("2026-12-01 10:00"), id_checked_at: t("2026-12-01 10:00"), tags: %w[kid_friendly balls_provided], video_key: key)
     Review.create!(coach_profile: daniel, author: users(:priya), stars: 5, words: "Patient with Chloe.")
     PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50, weekly_weeks: 1)
+    answer_messages(%w[2026-12-07 2026-12-08 2026-12-09 2026-12-10 2026-12-11])
     screen = ask
     assert_response :ok
     assert_matches_example "student_booking.json", screen
@@ -151,6 +161,15 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     daniel.weekly_availabilities.delete_all
     screen = ask
     assert_equal [ "closed", "Message Daniel" ], [ screen["state"], screen["coach"]["message_label"] ]
+  end
+
+  test "how fast the coach replies, once they have 5 timed replies" do
+    answer_messages(%w[2026-12-07 2026-12-08 2026-12-09 2026-12-10])
+    coach = ask["coach"]
+    assert coach.key?("reply_line")
+    assert_nil coach["reply_line"]
+    answer_messages(%w[2026-12-11])
+    assert_equal "Usually replies within 1 hour", ask["coach"]["reply_line"]
   end
 
   test "a coach without a video, tags or the badge: the fields are there, empty" do
@@ -332,6 +351,17 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       lisa.payment_cards.delete_all
       ask("/details", params: { times: [ SUNDAY ] })
       assert_response :ok
+      assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
+    end
+  end
+
+  test "a declined card books nothing and gives the card page to change it" do
+    give_card(lisa)
+    with_payments do |fake|
+      fake.decline_with = "card_declined"
+      send_it(times: [ SUNDAY ])
+      assert_refused :conflict, "card_declined"
+      assert_equal "https://hicoach.app/account/card?return_to=/daniel-reyes", response.parsed_body.dig("error", "web_url")
       assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
     end
   end

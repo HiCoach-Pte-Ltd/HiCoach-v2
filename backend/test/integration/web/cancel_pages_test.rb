@@ -210,6 +210,21 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a late cancel of a lesson a promo code paid for in full says they pay nothing" do
+    lisa = users(:lisa)
+    give_card(lisa)
+    code = PromoCode.create!(code: "FREE100", coach_profile: coach_profiles(:daniel), percent_off: 100)
+    starts_at = t("2026-12-15 10:00")
+    booked = create_confirmed(learner: :chloe, payer: lisa, starts_at: starts_at, ends_at: starts_at + 1.hour, promo_code: code)
+    with_payments do
+      travel_to(starts_at - 2.hours) do
+        sign_in_as_lisa
+        get "/home/lessons/#{booked.id}/cancel"
+        assert_includes response.body, "so you pay nothing and get no credit."
+      end
+    end
+  end
+
   test "once a weekly lesson has moved to another day for good, its page and the page that ends it say the new day" do
     at_sample_time do
       request = Reschedules::Propose.new(coach_profiles(:daniel), dec_19, starts_at: t("2026-12-17 19:00"), scope: "all_later", now: Time.current).call

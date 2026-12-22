@@ -99,7 +99,8 @@ class _WaiveSectionState extends State<WaiveSection> {
   }
 
   void _done() {
-    if (mounted) setState(() => _sending = false);
+    if (!mounted) return;
+    setState(() => _sending = false);
     widget.onFinished?.call();
   }
 
@@ -209,7 +210,7 @@ Future<void> showWaiveSheet(
               name: name,
               waiver: waiver,
               framed: false,
-              onFinished: () => Navigator.of(sheet).pop(),
+              onFinished: () => closeLessonSheet<void>(sheet),
             ),
             TextButton(
               onPressed: () => Navigator.of(sheet).pop(),

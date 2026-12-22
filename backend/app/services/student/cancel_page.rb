@@ -83,11 +83,32 @@ module Student
 
     def charged?(lesson) = decision(lesson).charged
 
-    # "Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit."
+    # "Nothing is charged." with what happens to the lesson's credit, or "It's less than 24 hours before the lesson,
+    # so you pay S$80 and get no credit."
     def cost_line(lesson)
-      return "Nothing is charged." unless charged?(lesson)
+      return free_line(Credits.freed_by_cancelling(lesson, now: @now)) unless charged?(lesson)
 
       "#{late_clause(lesson)}, so #{pay_clause(lesson)}."
+    end
+
+    # "Nothing is charged. Your 1 h of credit comes back, and still expires on 31 Dec." Credit past its last day can't
+    # be booked with again (spec, "Buying a package"). The other parent reads whose credit it is and no dates.
+    def free_line(freed)
+      back, expired = freed.back, freed.expired_minutes
+      whose = @payer_name ? "#{@payer_name}'s" : "your"
+      why = @payer_name ? "it has expired" : "it expired on #{Credits.expiry_day(freed.expired_on, @now)}" if expired.positive?
+      return "Nothing is charged, but #{whose} #{Copy.credits(expired)} for the lesson doesn't come back: #{why}." if expired.positive? && back.none?
+
+      [ "Nothing is charged.", ("#{whose.upcase_first} #{Copy.credits(back.minutes)} comes back#{expiry_clause(back)}." unless back.none?),
+        ("The other #{Copy.duration(expired)} doesn't come back: #{why}." if expired.positive?) ].compact.join(" ")
+    end
+
+    # ", and still expires on 31 Dec"; ", and 15 min of it still expires on 31 Dec" when the rest lasts longer.
+    def expiry_clause(back)
+      return if @payer_name || back.expires_on.nil?
+
+      part = "#{Copy.duration(back.expiring_minutes)} of it " if back.expiring_minutes < back.minutes
+      ", and #{part}still expires on #{Credits.expiry_day(back.expires_on, @now)}"
     end
 
     def late_clause(lesson)
@@ -99,7 +120,7 @@ module Student
       end
     end
 
-    # What a late cancellation takes: the card, the credit reserved for the lesson, or both.
+    # What a late cancellation takes: the card, the credit reserved for the lesson, both, or nothing (a promo code paid).
     def pay_clause(lesson)
       payment = Lessons::Payment.new(lesson, now: @now)
       credit = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
@@ -108,7 +129,7 @@ module Student
 
       if credit && card then "your #{credit} for the lesson is used and you pay #{card}"
       elsif credit then "your #{credit} for the lesson is used and doesn't come back"
-      else "you pay #{card} and get no credit"
+      else "you pay #{card || "nothing"} and get no credit"
       end
     end
 
@@ -116,7 +137,7 @@ module Student
     def other_pays_clause(credit, card)
       if credit && card then "#{@payer_name}'s #{credit} for the lesson is used and #{@payer_name} pays #{card}"
       elsif credit then "#{@payer_name}'s #{credit} for the lesson is used and doesn't come back"
-      else "#{@payer_name} pays #{card} and gets no credit"
+      else "#{@payer_name} pays #{card || "nothing"} and gets no credit"
       end
     end
 

@@ -66,4 +66,12 @@ void main() {
     expect(() => SgFormat.everyWeekday(0), throwsArgumentError);
     expect(() => SgFormat.everyWeekday(8), throwsArgumentError);
   });
+
+  test('a sentence keeps each date and time in it whole', () {
+    expect(
+      SgFormat.wholeDates('Asked to move to Sun 13 Dec, 7:00 am, with 2 more.'),
+      'Asked to move to Sun\u00A013\u00A0Dec, 7:00\u00A0am, with 2 more.',
+    );
+    expect(SgFormat.wholeDates('Every Wednesday.'), 'Every Wednesday.');
+  });
 }
