@@ -304,6 +304,33 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "until students can book, the set-up path and the booking page say what is missing" do
+    ben = coach_profiles(:new_coach)
+    missing = lambda do
+      get "/api/v1/coach/setup", headers: auth(:new_coach)
+      setup = body["to_book"]
+      get "/api/v1/coach/booking_page", headers: auth(:new_coach)
+      assert_equal [ setup, Requests::Book.open?(ben) ], [ body["to_book"], setup.nil? ]
+      setup&.values_at("step", "title", "line")
+    end
+
+    assert_equal [ "hours", "Set your hours so students can book",
+                   "Students can't book on this page yet. Still to add: your sport, your rate, and your weekly hours." ], missing.call
+
+    put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "07:00", ends: "10:00" } ] } ])
+    assert_equal [ "sport", "Add your sport so students can book",
+                   "Students can't book on this page yet. Still to add: your sport and your rate." ], missing.call
+
+    tennis = CoachSport.create!(coach_profile: ben, sport: sports(:tennis))
+    assert_equal [ "rate", "Set your rate so students can book", "Students can't book on this page yet. Still to add: your rate." ], missing.call
+
+    tennis.update!(hourly_rate_cents: 8000)
+    assert_nil missing.call
+    # A second sport with no rate leaves the first one open to book.
+    CoachSport.create!(coach_profile: ben, sport: Sport.create!(name: "Padel"))
+    assert_nil missing.call
+  end
+
   test "the set-up path counts what the coach has saved, and the Invite step when they share their page" do
     get "/api/v1/coach/setup", headers: auth(:new_coach)
     assert_response :ok

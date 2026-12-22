@@ -123,8 +123,8 @@ module Coach
     test "withdrawing a lesson link the student hasn't accepted: no reason, no hold to release, no penalty point" do
       link = create_confirmed(learner: :marcus, starts_at: t("2026-12-12 18:00"), ends_at: t("2026-12-12 19:00"), status: "waiting_for_student")
       assert_equal({ reason: nil, scope: "this_lesson", lessons_count: 1, note_needed: false,
-                     outcome: [ "Marcus isn't charged. Nothing is taken from the card.", "The lesson leaves your Google Calendar." ] },
-                   preview(link, nil))
+                     outcome: [ "Marcus isn't charged. Nothing is taken from the card." ] },
+                   preview(link, nil), "no calendar line: an unconfirmed lesson was never in one")
     end
   end
 end
