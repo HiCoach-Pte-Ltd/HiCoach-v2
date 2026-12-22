@@ -126,7 +126,8 @@ module Requests
                    custom: nil, again: false, promo_code: nil)
       @user = user
       @coach = coach_profile
-      @times = Array(times)
+      # A suggested start is on its day too, so the page can send it twice.
+      @times = Array(times).uniq
       @custom = custom
       @length = length.to_s.presence || DEFAULT_LENGTH.to_s
       @now = now

@@ -9,6 +9,9 @@
     <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>
   <div class="web-lines"><p><%= @page.intro(lessons: "the Lessons tab") %></p></div>
+  <% if @page.other_times_query %>
+    <a class="web-button" href="/<%= @page.coach.slug %>?<%= @page.other_times_query %>"><%= Student::BookingPage::OTHER_TIMES_LABEL %></a>
+  <% end %>
 
   <div class="web-actions" role="group" aria-label="<%= Student::LessonPage::ACTIONS_LABEL %>">
     <a class="web-action" href="<%= @page.chat_path %>"><span><%= Student::LessonPage::MESSAGE_LABEL %><span class="web-sr"> <%= @page.coach_first_name %></span></span><%= icon(:messages) %></a>

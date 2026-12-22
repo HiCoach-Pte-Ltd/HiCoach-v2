@@ -188,7 +188,10 @@ module Push
     # The lesson's screen, on the side the notice is for.
     def lesson_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}"
     def class_screen(id = group_class.id) = coach? ? "/classes/#{id}" : "/my/classes/#{id}"
-    def booking_page = "/my/coaches/#{coach_profile.slug}/book"
+    # wanted: the time the person couldn't have, which the page suggests others near.
+    def booking_page(wanted)
+      "/my/coaches/#{coach_profile.slug}/book?#{Student::BookingPage.wanted_query(wanted, (@lesson || series).duration_minutes)}"
+    end
 
     # "the lesson with Marcus Tan" for the coach, "your lesson" or "Chloe's lesson" for the family.
     def lesson_ref = coach? ? "the lesson with #{learner.name}" : "#{whose} lesson"

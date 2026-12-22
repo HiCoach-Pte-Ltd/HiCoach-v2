@@ -68,6 +68,11 @@ module Student
     # The class a request for a weekly group class became.
     def class_path = ("/g/#{@series.group_class_series.display_code}" if @series.status == "class_made")
 
+    # As LessonPage#other_times_query, for a weekly request the coach declined.
+    def other_times_query
+      BookingPage.other_times_query(coach, @series.first_starts_at, @series.duration_minutes) if @series.status == "declined"
+    end
+
     def take_back_path = ("#{path}/take_back" if waiting?)
 
     # Label and value pairs.

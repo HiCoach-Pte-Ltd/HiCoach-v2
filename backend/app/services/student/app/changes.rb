@@ -9,6 +9,12 @@ module Student
           take_back: (LessonPage::TAKE_BACK_LABEL if page.take_back_path), no_moves_line: page.no_moves_line }
       end
 
+      # "Pick another time" for a request that came to nothing, with the app's booking screen it opens; or nil.
+      def self.other_times(page)
+        query = page.other_times_query
+        { label: BookingPage::OTHER_TIMES_LABEL, address: "/my/coaches/#{page.coach.slug}/book?#{query}" } if query
+      end
+
       # The coach's request to move the lesson, for the login to answer; or nil.
       def self.coach_request(card)
         return unless card

@@ -169,6 +169,14 @@ module Student
       @review_link = (ReviewPage.link(@user, coach, now: @now) if Reviews::Allowed.taught?(@lesson, @now))
     end
 
+    # The end of the coach's booking page address that suggests times near this one (BookingPage.suggested), for a
+    # request the coach declined or didn't answer; else nil. A skipped week has its own page for that.
+    def other_times_query
+      return unless @lesson.status == "declined" || @lesson.cancellation&.reason == "no_answer_from_coach"
+
+      BookingPage.other_times_query(coach, @lesson.starts_at, @lesson.duration_minutes) unless @lesson.make_up?
+    end
+
     # Where "Take back request" posts, for a booking the coach hasn't answered; else nil.
     def take_back_path
       "/home/lessons/#{@lesson.id}/take_back" if Requests::TakeBack.open?(@lesson, @user)
@@ -383,6 +391,7 @@ module Student
         charge = late_charge(cancellation)
         why = Copy.cancel_detail("student", cancellation.detail)
         [ "#{who} cancelled #{this_lesson(on)}.", ("Reason: #{why}." if why), charge ].compact.join(" ")
+      when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time. Nothing is charged."
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
