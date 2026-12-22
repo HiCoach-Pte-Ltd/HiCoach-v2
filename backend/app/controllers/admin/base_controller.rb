@@ -12,6 +12,11 @@ module Admin
     # Sign-in attempts are slowed down: this many a minute from one address.
     REQUESTS_A_MINUTE = 30
 
+    # What someone else removed, merged or sent while this page was open.
+    GONE = "Nothing was done: this isn't there to change any more. Someone may have dealt with it already.".freeze
+
+    rescue_from ActiveRecord::RecordNotFound, with: :gone
+
     before_action :keep_private
     before_action :require_staff
     helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning
@@ -77,6 +82,14 @@ module Admin
       else "#{minutes / (24 * 60)} days"
       end
       "Card holds last checked #{ago} ago: lessons may go unheld."
+    end
+
+    # A button on a page that is out of date: back to that page, as it is now, saying so. An address that was
+    # never on a page of the panel is still "not found".
+    def gone(error)
+      raise error if request.get? || request.head? || url_from(request.referer).nil?
+
+      redirect_back_or_to admin_root_path, allow_other_host: false, alert: GONE
     end
 
     # A refused form on a list page: the page again with what was typed (its view reads params) and why.

@@ -12,7 +12,8 @@
     "tags": ["Balls Provided", "Kid-Friendly"],
     "favourite": false,
     "heart_label": "Add Daniel Reyes to your favourites",
-    "heart": true
+    "heart": true,
+    "message_label": "Message Daniel"
   },
   "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
   "reviews": [
@@ -27,7 +28,6 @@
   "price_lines": ["Tennis · S$80 an hour"],
   "state": "open",
   "state_line": null,
-  "message_label": "Message Daniel",
   "web_label": null,
   "web_url": null,
   "packages": null,

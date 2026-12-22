@@ -25,7 +25,8 @@ module Reviews
 
     # In place of the name on an anonymous review (Joshua, 21 Dec 2026; the words are Recommended: Claude's
     # choice, 22 Dec 2026). It stays when the author closes their account: FORMER would tell the coach who
-    # had just left.
+    # had just left. A login moved from the old app without a name reads the same until its owner gives one:
+    # its name until then is the start of its email.
     ANONYMOUS = "A student".freeze
 
     def self.item(review, now)
@@ -34,7 +35,7 @@ module Reviews
     end
 
     def self.shown_author(review)
-      return ANONYMOUS if review.anonymous?
+      return ANONYMOUS if review.anonymous? || review.author.name_needed
 
       Identity::Access.closed?(review.author) ? FORMER : author(review.author.name)
     end

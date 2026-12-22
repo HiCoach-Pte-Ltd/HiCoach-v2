@@ -22,13 +22,13 @@ class BookingScreen {
           ? jsonStrings(jsonMap(j, 'coach'), 'tags')
           : const [],
       coachHeart = _heart(jsonMap(j, 'coach')),
+      messageLabel = jsonMap(j, 'coach').containsKey('message_label')
+          ? jsonString(jsonMap(j, 'coach'), 'message_label')
+          : null,
       reviews = BookingReviews.of(j),
       priceLines = jsonStrings(j, 'price_lines'),
       state = jsonString(j, 'state'),
       stateLine = jsonOptString(j, 'state_line'),
-      messageLabel = j.containsKey('message_label')
-          ? jsonString(j, 'message_label')
-          : null,
       webLabel = jsonOptString(j, 'web_label'),
       webUrl = jsonOptString(j, 'web_url'),
       packages = _packages(j),
@@ -130,6 +130,10 @@ class BookingScreen {
         )
       : null;
 
+  /// "Message Daniel", which opens the chat with the coach; null from a
+  /// server older than 23 Dec 2026.
+  final String? messageLabel;
+
   /// The coach's rating and newest reviews; null from a server older than
   /// slice 11's piece 6a.
   final BookingReviews? reviews;
@@ -154,10 +158,6 @@ class BookingScreen {
   /// stands in place of the form.
   final String state;
   final String? stateLine;
-
-  /// "Message Daniel", which opens the chat; null from a server older than
-  /// 23 Dec 2026.
-  final String? messageLabel;
 
   /// For `owes` and `card`: hicoach.app's card page, until the app has one.
   final String? webLabel;

@@ -17,10 +17,7 @@ module Admin
       @now = Time.current
       scope = CoachProfile.includes(:user, :penalty_points, coach_sports: :sport)
       scope = scope.where.not(verified_at: nil) if @view == "verified"
-      if @query.present?
-        like = "%#{CoachProfile.sanitize_sql_like(@query)}%"
-        scope = scope.where(user_id: User.where("name ILIKE :q OR email ILIKE :q", q: like).select(:id))
-      end
+      scope = scope.where(user_id: People.search(@query).select(:id)) if @query.present?
       # Hidden coaches are found among those with a point in the last 14 days: older points have reset.
       if @view == "hidden"
         recent = PenaltyPoint.standing.where(given_at: (@now - PenaltyPoint::RESET_AFTER)..@now).select(:coach_profile_id)

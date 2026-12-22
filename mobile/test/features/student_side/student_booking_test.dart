@@ -683,25 +683,6 @@ void main() {
     });
   });
 
-  testPhone('"Message Daniel" opens the chat, also while he takes no '
-      'bookings', (t) async {
-    final app = await _book(
-      t,
-      _app(
-        screen: _screen(
-          changes: {
-            'state': 'closed',
-            'state_line':
-                "Daniel isn't taking bookings here yet. Message Daniel to set "
-                'up a lesson.',
-          },
-        ),
-      ),
-    );
-    await _tap(t, find.widgetWithText(OutlinedButton, 'Message Daniel'));
-    expect(_path(app), Routes.studentChat('daniel-reyes'));
-  });
-
   group('The details', () {
     testPhone("show the API's heading, rows and money line", (t) async {
       final app = await _book(t, _app());
@@ -2073,6 +2054,25 @@ void main() {
         'line': line,
       });
       expect(old.seal, isTrue);
+    });
+
+    testPhone('Message Daniel opens the chat, also while he takes no '
+        'bookings; none from an older server', (t) async {
+      final message = find.widgetWithText(OutlinedButton, 'Message Daniel');
+      final app = await _book(
+        t,
+        _app(screen: {...coach({}), 'state': 'closed', 'state_line': 'Closed'}),
+      );
+      expect(t.getSize(message).height, greaterThanOrEqualTo(48));
+      await _tap(t, message);
+      expect(
+        app.requestsTo('GET', '/api/v1/student/chats/daniel-reyes'),
+        isNotEmpty,
+      );
+
+      final older = coach({});
+      (older['coach'] as Map).remove('message_label');
+      expect(BookingScreen.fromJson(older).messageLabel, isNull);
     });
 
     testPhone('a coach without them shows none of them', (t) async {

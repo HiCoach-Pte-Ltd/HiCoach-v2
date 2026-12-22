@@ -12,7 +12,7 @@ module Student
       # The booking screen for one coach at one length.
       def self.screen(page)
         { coach: coach(page), **reviews(page), reviews_heading: BookingPage::REVIEWS_HEADING, all_reviews_label: BookingPage::ALL_REVIEWS_LABEL,
-          price_lines: page.price_lines, **state(page), message_label: page.message_label,
+          price_lines: page.price_lines, **state(page),
           packages: page.packages_label&.then { { label: _1, api_path: "/api/v1/student/coaches/#{page.coach.slug}/packages" } },
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
@@ -132,13 +132,15 @@ module Student
       # favourite: whether the login keeps the coach in "Your favourites" (slice 11, piece 7), for the app's heart;
       # heart_label: its name for a screen reader, which says what pressing it does; heart: whether the screen
       # shows it (slice 11, piece 8): while the coach can be added, or to take away one already kept.
+      # message_label: "Message Daniel", which opens the chat with the coach.
       def self.coach(page)
         coach = page.coach
         video_url = page.video_url
         { id: coach.id, slug: coach.slug, name: page.coach_name, first_name: page.coach_first_name, photo_url: page.coach_photo_url,
           video_url: video_url, video_label: (page.video_label if video_url),
           verified: page.verified?, badge: page.badge&.to_h, tags: page.tag_labels,
-          favourite: page.favourite?, heart_label: Favourites.heart_label(page.coach_name, page.favourite?), heart: page.heart? }
+          favourite: page.favourite?, heart_label: Favourites.heart_label(page.coach_name, page.favourite?), heart: page.heart?,
+          message_label: page.message_label }
       end
 
       # The coach's rating and the newest reviews that show, as on the booking page (slice 11, piece 5; the

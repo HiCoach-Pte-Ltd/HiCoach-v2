@@ -1090,6 +1090,9 @@ class _Band extends StatelessWidget {
             )
           else if (screen != null)
             Row(
+              // The photo and the heart stay by the name when a badge and
+              // tags make the words tall, as on hicoach.app.
+              crossAxisAlignment: CrossAxisAlignment.start,
               spacing: HiCoachShape.space12,
               children: [
                 HcAvatar(
@@ -1151,6 +1154,8 @@ class _Band extends StatelessWidget {
                     icon: const Icon(Symbols.play_arrow_rounded, size: 20),
                     label: Text(video.label),
                   ),
+                // The lines for no free times and for a coach who isn't
+                // taking bookings say to message them: this is where.
                 if (screen?.messageLabel case final label?)
                   OutlinedButton.icon(
                     style: inkFocusRing(c, rest: BorderSide(color: c.line)),
