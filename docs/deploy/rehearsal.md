@@ -481,7 +481,7 @@ Not given:
 | Weather | `DATA_GOV_SG_API_KEY` | NEA's forecast and rain check need no key, so the code would still try them; the network stops that, see below. | `backend/app/services/rain.rb:55` |
 | Photos and videos | `MEDIA_BUCKET`, `MEDIA_SIGNER` | No file storage. | `backend/app/services/media_store.rb:27` |
 | Push notifications | none exists | Not built in v2 yet. | |
-| Timed jobs: holds, charges, reminders, weekly lessons booked ahead, payouts | `SOLID_QUEUE_IN_PUMA` | No job worker and no timetable runs. A job that is queued waits and is never carried out. | `backend/config/puma.rb:38` |
+| Timed jobs: holds, charges, reminders, weekly lessons booked ahead, payouts | `SOLID_QUEUE_IN_PUMA` | No job worker and no timetable runs. A job that is queued waits and is never carried out. | `backend/config/puma.rb:39` |
 | The sample week | `HICOACH_STAGING`, `SAMPLE_COACH_PASSWORD` | The made-up people can't be loaded into it. | `backend/lib/tasks/staging.rake:12` |
 | Sign-in with Google or Apple | `GOOGLE_WEB_CLIENT_ID`, `APPLE_WEB_CLIENT_ID`, `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | The buttons are hidden. Staff can't sign in to the admin panel on the rehearsal site yet. | `backend/app/controllers/web/base_controller.rb:85`, `backend/app/controllers/admin/base_controller.rb:59` |
 | Links to the site | `WEB_BASE_URL`, `CORS_ORIGINS`, `ADMIN_HOST` | A link the site builds points at hicoach.app. Nothing is sent, so no such link leaves the site. | `backend/app/services/web_address.rb:8` |
