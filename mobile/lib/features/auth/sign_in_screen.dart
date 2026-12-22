@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,10 +12,13 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../app/web_links.dart' show webHost;
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/pressable.dart';
 import 'court_rally.dart';
 
 /// Sign in or create an account: Google, Apple, or email for existing users.
@@ -109,6 +115,22 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         setState(() => _message = startAgain);
       }
     }
+  }
+
+  /// The terms or the privacy policy, on hicoach.app.
+  Future<void> _openPage(String path) async {
+    var opened = false;
+    try {
+      opened = await ref.read(sharingProvider).open(Uri.https(webHost, path));
+    } on Object {
+      // Nothing on the phone opens the page.
+    }
+    if (!mounted) return;
+    setState(
+      () => _message = opened
+          ? null
+          : "Couldn't open the page. You can read it at $webHost$path.",
+    );
   }
 
   @override
@@ -222,7 +244,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                   child: const Text('Sign in with email'),
                                 ),
                                 const SizedBox(height: HiCoachShape.space8),
-                                const _Terms(),
+                                _Terms(onOpen: _openPage),
                               ],
                       ),
                     ),
@@ -256,7 +278,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         message,
       ],
       const SizedBox(height: HiCoachShape.space8),
-      const _Terms(),
+      _Terms(onOpen: _openPage),
     ];
   }
 }
@@ -293,15 +315,121 @@ class _Message extends StatelessWidget {
   }
 }
 
+/// "By continuing you agree to our terms and privacy policy.", word for word
+/// (legal text), with the two pages as links. Each link is at least 44 by 44,
+/// which is what keeps its line this tall.
 class _Terms extends StatelessWidget {
-  const _Terms();
+  const _Terms({required this.onOpen});
+
+  /// Opens a page of hicoach.app, by its path.
+  final ValueChanged<String> onOpen;
 
   @override
-  Widget build(BuildContext context) => Text(
-    'By continuing you agree to our terms and privacy policy.',
-    textAlign: TextAlign.center,
-    style: HiCoachText.caption.copyWith(color: context.colors.greyOnDark),
-  );
+  Widget build(BuildContext context) {
+    final style = HiCoachText.caption.copyWith(
+      color: context.colors.greyOnDark,
+    );
+    // Where the sentence wraps, its lines close up by the empty space above
+    // the link's words, never over the words.
+    final lineHeight = MediaQuery.textScalerOf(context)
+        .scale(style.fontSize! * style.height!);
+    // A screen reader goes by where things start, and the links start above
+    // the words beside them: the sentence's own order is given.
+    Widget at(double order, Widget child) =>
+        Semantics(sortKey: OrdinalSortKey(order), child: child);
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: math.min(0, (lineHeight - _TermsLink.size) / 2),
+        children: [
+          at(
+            0,
+            Text(
+              'By continuing you agree to our',
+              textAlign: TextAlign.center,
+              style: style,
+            ),
+          ),
+          at(1, _TermsLink('terms', onTap: () => onOpen('/terms'))),
+          at(2, Text('and', style: style)),
+          // The full stop stays with the last word when the line wraps.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: at(
+                  3,
+                  _TermsLink(
+                    'privacy policy',
+                    endsSentence: true,
+                    onTap: () => onOpen('/privacy'),
+                  ),
+                ),
+              ),
+              at(4, Text('.', style: style)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TermsLink extends StatelessWidget {
+  const _TermsLink(
+    this.label, {
+    required this.onTap,
+    this.endsSentence = false,
+  });
+
+  /// The least width and height a link takes a tap in.
+  static const size = 44.0;
+
+  final String label;
+  final VoidCallback onTap;
+
+  /// Nothing but a full stop follows, so there is no space after it.
+  final bool endsSentence;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Semantics(
+      link: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: HcPressable(
+        onTap: onTap,
+        onDark: true,
+        radius: BorderRadius.circular(HiCoachShape.radiusSm),
+        builder: (context, pressed) => ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: size, minHeight: size),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: HiCoachShape.space4,
+                right: endsSentence ? 0 : HiCoachShape.space4,
+              ),
+              child: Text(
+                label,
+                style: HiCoachText.caption.copyWith(
+                  color: pressed ? c.paper : c.emerald400,
+                  decoration: TextDecoration.underline,
+                  decorationColor: pressed ? c.paper : c.emerald400,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The top half: the lockup, then what HiCoach does for a coach's business,

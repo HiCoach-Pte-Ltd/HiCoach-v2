@@ -873,6 +873,25 @@ void main() {
       }
     });
 
+    // As a coach's photo (avatar_test.dart): a browser draws a picture from
+    // another site with a focus node of its own, and Tab stopped on it. That
+    // node only exists in a browser, so this stands one in its place.
+    testPhone('its picture takes no press of Tab', (t) async {
+      final app = _app(reply: answering(withLink(null)));
+      await app.pump(t);
+      await _open(t, app);
+      final picture = FocusNode();
+      addTearDown(picture.dispose);
+      picture
+          .attach(
+            t.element(
+              find.descendant(of: banner(), matching: find.byType(Image)),
+            ),
+          )
+          .reparent();
+      expect(picture.canRequestFocus, isFalse);
+    });
+
     testPhone('no banner while none is live, or from an older server', (
       t,
     ) async {

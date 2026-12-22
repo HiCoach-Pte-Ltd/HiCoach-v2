@@ -33,6 +33,8 @@ module Coach
     def items = screen[:outstanding]&.fetch(:items) || []
     def codes = items.map { _1[:code] }
     def item(code) = items.find { _1[:code] == code }&.values_at(:line, :where)
+    # The app's screen the row opens, or nil for a row that is plain text.
+    def address(code) = items.find { _1[:code] == code }.fetch(:address)
     def close(word = "CLOSE") = closing(ben.reload).close!(word)
 
     # The coach is told the same when they try: nothing is closed.
@@ -106,6 +108,7 @@ module Coach
       give_credit(users(:lisa), 60, coach_profile: ben, source: "weather")
       assert_equal [ "2 students still have unused credit with you: Lisa Moh and Sarah Koh.",
                      "Students. To leave before the credit is used, write to hello@hicoach.app." ], item("credit")
+      assert_equal "/students", address("credit")
       assert_equal %w[credit], codes
       assert_not_closed
     end
@@ -120,6 +123,7 @@ module Coach
       lesson("2026-12-14 10:00")
       lesson("2026-12-12 08:00")
       assert_equal [ "You have 2 lessons still to come.", "Schedule. Teach or cancel each one first." ], item("lessons")
+      assert_equal "/schedule", address("lessons")
       assert_equal %w[lessons], codes
       assert_not_closed
     end
@@ -127,6 +131,7 @@ module Coach
     test "decided: a wallet below zero stops closing" do
       earn(-8000, ended: "2026-12-01 19:00", source: "refund")
       assert_equal [ "Your wallet is S$80 below zero.", "Wallet. Write to hello@hicoach.app to settle what you owe." ], item("owed")
+      assert_equal "/wallet", address("owed")
       assert_equal %w[owed], codes
       assert_not_closed
     end
@@ -135,6 +140,7 @@ module Coach
       RecurringSeries.create!(coach_profile: ben, sport: sports(:tennis), learner: learners(:sarah_koh), payer: sarah, weekday: 3,
                               start_minute: 1140, duration_minutes: 60, starts_on: Date.new(2026, 12, 16), status: "active", rate_cents: 8000)
       assert_equal [ "1 weekly lesson is still running.", "Schedule. End each weekly lesson first." ], item("weekly")
+      assert_equal "/schedule", address("weekly")
       assert_not_closed
     end
 
@@ -142,6 +148,7 @@ module Coach
       GroupClass.create!(coach_profile: ben, sport: sports(:tennis), starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"),
                          location_name: "Kallang Tennis Centre", capacity: 4, min_students: 2, rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
       assert_equal [ "You have a group class still to come, or a weekly class still running.", "Schedule. Cancel each one first." ], item("classes")
+      assert_equal "/schedule", address("classes")
       assert_equal %w[classes], codes
       assert_not_closed
     end
@@ -153,6 +160,7 @@ module Coach
     test "choice: a request waiting for the coach's answer stops closing" do
       create_request(learner: :sarah_koh, coach_profile: ben, starts_at: t("2026-12-14 10:00"), ends_at: t("2026-12-14 11:00"))
       assert_equal [ "1 request is waiting for your answer.", "Schedule, under Requests. Answer each one first." ], item("requests")
+      assert_equal "/schedule?show=requests", address("requests")
       assert_equal %w[requests], codes
       assert_not_closed
     end
@@ -164,10 +172,17 @@ module Coach
       PackageLink.create!(coach_profile: ben, package: package, cancelled_at: now)
       assert_equal [ "1 lesson link and 1 package link you sent are waiting for a student.",
                      "Cancel each one, or wait for the student's answer." ], item("sent")
+      assert_nil address("sent")
       assert_not_closed
 
+      # Links of one kind are cancelled on one screen: the row opens it.
       Lesson.where(coach_profile: ben).update_all(status: "declined")
+      assert_equal "/settings/packages", address("sent")
       waiting.update!(cancelled_at: now)
+      Lesson.where(coach_profile: ben).update_all(status: "waiting_for_student")
+      assert_equal "/schedule", address("sent")
+
+      Lesson.where(coach_profile: ben).update_all(status: "declined")
       assert_empty codes
 
       # A link a student made for themself on the booking page was never sent: the coach can't see or
@@ -184,6 +199,7 @@ module Coach
       with_payments do
         assert_equal [ "A lesson or class that ended, or was cancelled late, is still being charged.",
                        "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again." ], item("settling")
+        assert_nil address("settling")
         assert_equal %w[settling], codes
         assert_not_closed
       end
@@ -193,6 +209,7 @@ module Coach
       taught = lesson("2026-12-01 10:00", status: "completed")
       Disagreement.create!(lesson: taught, opened_by: user, side: "coach", opened_at: now, reason: "The student left early")
       assert_equal [ "HiCoach is still deciding about 1 lesson.", "You can close once HiCoach has decided." ], item("deciding")
+      assert_nil address("deciding")
       assert_not_closed
     end
 
@@ -201,8 +218,17 @@ module Coach
       assert_equal [ "S$76.12 from your latest lessons is still pending.",
                      "A student has 48 hours after a lesson to disagree with it. You can close your account after Sun 13 Dec, 7:00 pm." ],
                    item("pending")
+      assert_nil address("pending")
       assert_equal %w[pending], codes
       assert_not_closed
+    end
+
+    test "money pending for longer, while HiCoach decides about its lesson, sends the coach to Wallet" do
+      taught = earn(7612, ended: "2026-12-05 19:00").lesson
+      Disagreement.create!(lesson: taught, opened_by: sarah, side: "student", opened_at: t("2026-12-06 10:00"), reason: "The coach left early")
+      assert_equal [ "S$76.12 from your latest lessons is still pending.",
+                     "Wallet shows the day it becomes available. Close your account after that." ], item("pending")
+      assert_equal "/wallet", address("pending")
     end
 
     # Booked with credit HiCoach gave, or with a code for the whole price: nothing reaches the wallet,
@@ -249,11 +275,13 @@ module Coach
 
       withdrawal.update!(held_at: now, held_by: users(:nina), held_reason: "Checking the bank account")
       assert_equal [ "A payout of S$76.12 is on hold while HiCoach checks it.", "You can close once HiCoach has released it." ], item("payout")
+      assert_nil address("payout")
       assert_not_closed
 
       withdrawal.update!(held_at: nil, held_by: nil, held_reason: nil, status: "failed")
       assert_equal [ "A payout of S$76.12 couldn't be paid.",
                      "Settings, Bank account. Check the account, and close once the payout has been sent again." ], item("payout")
+      assert_equal "/settings/bank-account", address("payout")
       assert_not_closed
     end
 
@@ -261,6 +289,7 @@ module Coach
       earn(7612, ended: "2026-12-01 19:00")
       with_payments do
         assert_equal [ "Your wallet has S$76.12 and no bank account to pay it to.", "Settings, Bank account. Add one first." ], item("bank")
+        assert_equal "/settings/bank-account", address("bank")
         assert_not_closed
 
         bank

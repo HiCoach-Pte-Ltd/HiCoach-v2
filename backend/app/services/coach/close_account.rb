@@ -32,6 +32,8 @@ module Coach
     Item = Identity::CloseAccount::Item
     # Before where each thing is dealt with, for a login that also has student screens.
     SCREENS = "Coach screens".freeze
+    SCHEDULE = "/schedule".freeze
+    BANK_ACCOUNT = "/settings/bank-account".freeze
 
     # A student holds package credit with a coach who closed their account: it arrived after closing.
     # Reported every hour until staff remove the coach, which pays the student back.
@@ -209,19 +211,19 @@ module Coach
 
       shown = names.first(3) + (names.size > 3 ? [ "#{names.size - 3} more" ] : [])
       Item.new("credit", "#{some(names.size, 'student')} still #{names.one? ? 'has' : 'have'} unused credit with you: #{shown.to_sentence}.",
-               "Students. To leave before the credit is used, write to #{Emails::HELP}.")
+               "Students. To leave before the credit is used, write to #{Emails::HELP}.", "/students")
     end
 
     def lessons
       count = Lesson.where(coach_profile: @coach, status: "confirmed").where("ends_at > ?", @now).count
-      Item.new("lessons", "You have #{some(count, 'lesson')} still to come.", "Schedule. Teach or cancel each one first.") if count.positive?
+      Item.new("lessons", "You have #{some(count, 'lesson')} still to come.", "Schedule. Teach or cancel each one first.", SCHEDULE) if count.positive?
     end
 
     def weekly
       count = RecurringSeries.where(coach_profile: @coach, status: "active").count
       return unless count.positive?
 
-      Item.new("weekly", "#{some(count, 'weekly lesson')} #{count == 1 ? 'is' : 'are'} still running.", "Schedule. End each weekly lesson first.")
+      Item.new("weekly", "#{some(count, 'weekly lesson')} #{count == 1 ? 'is' : 'are'} still running.", "Schedule. End each weekly lesson first.", SCHEDULE)
     end
 
     # An open class is on offer whether or not anyone has joined, so it is ended by the coach, not
@@ -230,7 +232,7 @@ module Coach
       return unless GroupClass.where(coach_profile: @coach, status: "open").where("ends_at > ?", @now).exists? ||
                     GroupClassSeries.where(coach_profile: @coach, status: "active").exists?
 
-      Item.new("classes", "You have a group class still to come, or a weekly class still running.", "Schedule. Cancel each one first.")
+      Item.new("classes", "You have a group class still to come, or a weekly class still running.", "Schedule. Cancel each one first.", SCHEDULE)
     end
 
     # Ended, or cancelled late, and not charged yet (CardChargesJob, ClassPaymentsJob). Where payments
@@ -252,7 +254,8 @@ module Coach
       count = Requests.waiting_count(@coach)
       return unless count.positive?
 
-      Item.new("requests", "#{some(count, 'request')} #{count == 1 ? 'is' : 'are'} waiting for your answer.", "Schedule, under Requests. Answer each one first.")
+      Item.new("requests", "#{some(count, 'request')} #{count == 1 ? 'is' : 'are'} waiting for your answer.", "Schedule, under Requests. Answer each one first.",
+               "/schedule?show=requests")
     end
 
     # What the coach sent that a student hasn't answered: lesson links, weekly lesson links, new times
@@ -271,7 +274,15 @@ module Coach
 
       count = links + moves + packages
       Item.new("sent", "#{parts.map { some(*_1) }.to_sentence} you sent #{count == 1 ? 'is' : 'are'} waiting for a student.",
-               "Cancel each one, or wait for the student's answer.")
+               "Cancel each one, or wait for the student's answer.", sent_address(schedule: links + moves, packages: packages))
+    end
+
+    # Lesson links and new times are cancelled from Schedule, package links from Packages. With both, no
+    # one screen finishes it.
+    def sent_address(schedule:, packages:)
+      return SCHEDULE if packages.zero?
+
+      "/settings/packages" if schedule.zero?
     end
 
     def deciding
@@ -282,7 +293,7 @@ module Coach
     def owed
       return unless available.negative?
 
-      Item.new("owed", "Your wallet is #{Copy.money(-available)} below zero.", "Wallet. Write to #{Emails::HELP} to settle what you owe.")
+      Item.new("owed", "Your wallet is #{Copy.money(-available)} below zero.", "Wallet. Write to #{Emails::HELP} to settle what you owe.", "/wallet")
     end
 
     # The 48 hours a student has to disagree with a lesson are over before the coach leaves: nobody
@@ -304,7 +315,7 @@ module Coach
       else
         "Wallet shows the day it becomes available. Close your account after that."
       end
-      Item.new("pending", line, where)
+      Item.new("pending", line, where, ("/wallet" unless free_at))
     end
 
     # When the last contest window still open closes (Disagreements.until), or nil when none is open:
@@ -328,14 +339,15 @@ module Coach
         Item.new("payout", "A payout of #{Copy.money(held.amount_cents)} is on hold while HiCoach checks it.", "You can close once HiCoach has released it.")
       elsif (failed = waiting.find { _1.status == "failed" })
         Item.new("payout", "A payout of #{Copy.money(failed.amount_cents)} couldn't be paid.",
-                 "Settings, Bank account. Check the account, and close once the payout has been sent again.")
+                 "Settings, Bank account. Check the account, and close once the payout has been sent again.", BANK_ACCOUNT)
       end
     end
 
     def bank
       return unless available.positive? && Wallet.bank_account_needed?(@coach)
 
-      Item.new("bank", "Your wallet has #{Copy.money(available)} and no bank account to pay it to.", "Settings, Bank account. Add one first.")
+      Item.new("bank", "Your wallet has #{Copy.money(available)} and no bank account to pay it to.", "Settings, Bank account. Add one first.",
+               BANK_ACCOUNT)
     end
 
     def some(count, word) = "#{count} #{word.pluralize(count)}"

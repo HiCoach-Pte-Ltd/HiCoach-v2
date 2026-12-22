@@ -26,8 +26,11 @@ module Identity
       "Reports and blocks in your chats are deleted 2 years after your account closes."
     ].freeze
 
-    # One thing still outstanding: what it is, and where the person deals with it.
-    Item = Data.define(:code, :line, :where)
+    # One thing still outstanding: what it is, and where the person deals with it. address: the app's screen
+    # that finishes it, as a notice's address is, or nil when no screen does (a wait, or HiCoach's answer).
+    Item = Data.define(:code, :line, :where, :address) do
+      def initialize(address: nil, **) = super
+    end
 
     # Every hour (PackageCreditsJob), for the accounts their own people closed. What closing couldn't
     # delete at Google, in the bucket or at Airwallex is tried again, for the accounts that still hold

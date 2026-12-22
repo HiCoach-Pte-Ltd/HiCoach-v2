@@ -3,18 +3,58 @@ import 'dart:async';
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart'
     show
         AutofillHints,
         BackButton,
         CustomPaint,
         FilledButton,
+        Focus,
+        Size,
         TextField,
         TextInputType;
 import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/auth/court_rally.dart';
 
 import '../../support/fake_api.dart';
+
+/// The phone's browser: what was opened, and whether it opens anything.
+class _Pages implements Sharing {
+  _Pages({this.opens = true});
+
+  bool opens;
+
+  /// The phone's own refusal, thrown.
+  bool fails = false;
+  final opened = <Uri>[];
+
+  @override
+  dynamic noSuchMethod(Invocation _) => throw UnimplementedError();
+
+  @override
+  Future<bool> open(Uri uri) async {
+    opened.add(uri);
+    if (fails) throw PlatformException(code: 'no_browser');
+    return opens;
+  }
+}
+
+/// The sign-in screen on a phone, signed out, with [pages] for its browser.
+Future<void> _signIn(WidgetTester t, _Pages pages) async {
+  t.view
+    ..physicalSize = const Size(390, 844)
+    ..devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await TestApp(
+    reply: (_) => errorReply(401, 'unauthorized'),
+    overrides: [sharingProvider.overrideWithValue(pages)],
+  ).pump(t);
+  // The last line: the test font is wider than the app's.
+  await t.ensureVisible(find.text('privacy policy'));
+  await t.pumpAndSettle();
+}
 
 Future<void> _openEmail(WidgetTester t) async {
   await t.tap(find.text('Sign in with email'));
@@ -57,10 +97,108 @@ void main() {
       'Continue with Apple',
       'Already use an email and password?',
       'Sign in with email',
-      'By continuing you agree to our terms and privacy policy.',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
+  });
+
+  group('the terms and the privacy policy', () {
+    // Legal text: read in order, the pieces are the sentence word for word.
+    testOn(
+      TargetPlatform.iOS,
+      'are links in the sentence, which reads as it '
+      'did',
+      (t) async {
+        final h = t.ensureSemantics();
+        await _signIn(t, _Pages());
+        const pieces = [
+          'By continuing you agree to our',
+          'terms',
+          'and',
+          'privacy policy',
+          '.',
+        ];
+        expect([
+          for (final node in t.semantics.simulatedAccessibilityTraversal())
+            if (pieces.contains(node.label)) node.label,
+        ], pieces);
+        for (final link in ['terms', 'privacy policy']) {
+          expect(
+            t.getSemantics(find.bySemanticsLabel(link)),
+            isSemantics(isLink: true, hasTapAction: true),
+            reason: link,
+          );
+        }
+        await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+        h.dispose();
+      },
+    );
+
+    testOn(
+      TargetPlatform.iOS,
+      'open on hicoach.app, by a tap or the '
+      'keyboard',
+      (t) async {
+        final pages = _Pages();
+        await _signIn(t, pages);
+        await t.tap(find.text('terms'));
+        await t.tap(find.text('privacy policy'));
+        await t.pumpAndSettle();
+        expect(pages.opened, [
+          Uri.parse('https://hicoach.app/terms'),
+          Uri.parse('https://hicoach.app/privacy'),
+        ]);
+        expect(find.textContaining("Couldn't open"), findsNothing);
+
+        // The last two stops on the screen.
+        pages.opened.clear();
+        final focus = Focus.of(t.element(find.text('Sign in with email')));
+        focus.requestFocus();
+        for (var i = 0; i < 2; i++) {
+          await t.sendKeyEvent(LogicalKeyboardKey.tab);
+          await t.sendKeyEvent(LogicalKeyboardKey.enter);
+          await t.pumpAndSettle();
+        }
+        expect(pages.opened, [
+          Uri.parse('https://hicoach.app/terms'),
+          Uri.parse('https://hicoach.app/privacy'),
+        ]);
+      },
+    );
+
+    testOn(TargetPlatform.iOS, "say so when the page can't be opened", (
+      t,
+    ) async {
+      final pages = _Pages(opens: false);
+      await _signIn(t, pages);
+      await t.tap(find.text('terms'));
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          "Couldn't open the page. You can read it at hicoach.app/terms.",
+        ),
+        findsOneWidget,
+      );
+      // Said again for the other page, and gone once one opens.
+      pages.fails = true;
+      await t.ensureVisible(find.text('privacy policy'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('privacy policy'));
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          "Couldn't open the page. You can read it at hicoach.app/privacy.",
+        ),
+        findsOneWidget,
+      );
+      pages
+        ..fails = false
+        ..opens = true;
+      await t.tap(find.text('privacy policy'));
+      await t.pumpAndSettle();
+      expect(find.textContaining("Couldn't open"), findsNothing);
+    });
   });
 
   testOn(
