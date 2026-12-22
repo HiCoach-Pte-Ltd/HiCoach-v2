@@ -36,10 +36,13 @@
 .hero-phones .device--right { right: 6%; rotate: 4deg; }
 .hero-phones .device--front { z-index: 2; margin-top: 2%; }
 @media (max-width: 1023px) { .hero-phones .device--side { display: none; } }
-@media (max-width: 639px) {
-  .hero-phones { height: auto; justify-content: center; }
-  .hero-phones .device { --dw: min(220px, 56vw, calc((100svh - 470px) * 9 / 19.2)); }
+/* the words, the phone and the button one under the other: the phone takes what the other two leave of the
+   first screen, and the hero grows on a screen too short for all three */
+@media (max-width: 1023px) {
+  .hero-phones { height: auto; flex: none; }
+  .hero-phones .device { --dw: min(300px, 56vw, max(150px, calc((100svh - 470px) * 9 / 19.2))); }
 }
+@media (max-width: 639px) { .hero-phones .device { --dw: min(220px, 56vw, calc((100svh - 470px) * 9 / 19.2)); } }
 
 /* ---- the coach tour: a sticky phone, steps on the left -------------------------- */
 .tour { position: relative; }

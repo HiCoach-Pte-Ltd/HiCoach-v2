@@ -86,6 +86,16 @@ class ScrollTest(unittest.TestCase):
         self.assertEqual(samples[-1][1], settled, f'{selector} at {width}px: the picture is still catching up with the scroll')
         return count
 
+    def test_the_first_screens_button_is_never_covered(self):
+        # between a phone and a computer the picture once lay over "Get the app" (found 23 Dec 2026)
+        for width, height in ((390, 844), (640, 900), (768, 1024), (820, 1180), (1000, 700), (1024, 768), (1280, 900)):
+            page = self.browser.new_page(viewport={'width': width, 'height': height})
+            page.goto(self.url, wait_until='networkidle')
+            covered = page.evaluate("""() => { const b = document.querySelector('.hero__cta .btn'); b.scrollIntoView({ block: 'center' });
+                const r = b.getBoundingClientRect(); return !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }""")
+            page.close()
+            self.assertFalse(covered, f'"Get the app" is covered at {width} x {height}')
+
     # the three phone tours: the coach app, payment links and booking from chat; each ends on its last step
     TOURS = {'#tour': '04 / 04', '#links': '04 / 04', '#chat': '04 / 04'}
 

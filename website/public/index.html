@@ -8,7 +8,11 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="HiCoach: business app for sports coaches in Singapore">
 <meta property="og:description" content="Lesson requests, packages, calendar sync and a wallet in one app for coaches.">
-<meta property="og:image" content="/share.jpg">
+<meta property="og:url" content="https://hicoach.app/">
+<meta property="og:site_name" content="HiCoach">
+<meta property="og:image" content="https://hicoach.app/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/assets/img/favicon.svg?v=9682529cd0" type="image/svg+xml">
 <meta name="theme-color" content="#F6FAF8">
@@ -26,7 +30,7 @@
 <!-- the palette and type: start.mjs brand (HiCoach's own colours, pairing "sora"), set to docs/brand.md in hicoach.css -->
 <link rel="stylesheet" href="/assets/css/hicoach.css?v=7198b7c858">
 <link rel="stylesheet" href="/assets/kit/ui/base.css?v=a56ab8379c">
-<link rel="stylesheet" href="/assets/css/screens.css?v=5d929a9295">
+<link rel="stylesheet" href="/assets/css/screens.css?v=6e690cbfba">
 <link rel="preload" href="/assets/screens/coach-home.webp?v=07e3ed8e82" as="image">
 <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 <script src="/assets/kit/backgrounds/backgrounds.js?v=9a4ad0356d"></script>
@@ -378,7 +382,7 @@
       <div class="reel__row">
           <div class="reel__item"><p class="reel__label"><b>01</b><span>Pick a time</span></p><div class="device"><div class="device__screen"><img src="/assets/screens/student-book.webp?v=cc89d8978f" alt="A student booking a lesson: lesson type, duration, date and open times" width="750" height="2367" loading="lazy" decoding="async" data-screen="student-book"></div></div></div>
           <div class="reel__item"><p class="reel__label"><b>02</b><span>Confirm and pay</span></p><div class="device"><div class="device__screen"><img src="/assets/screens/student-confirm.webp?v=aa2159039b" alt="Confirming a booking: lesson details, location and card payment" width="750" height="2196" loading="lazy" decoding="async" data-screen="student-confirm"></div></div></div>
-          <div class="reel__item"><p class="reel__label"><b>03</b><span>Paid, waiting for the coach</span></p><div class="device"><div class="device__screen"><img class="is-dark-top" src="/assets/screens/student-paid.webp?v=1658eb184d" alt="Payment successful, waiting for the coach to confirm the lesson" width="750" height="2222" loading="lazy" decoding="async" data-screen="student-paid"></div></div></div>
+          <div class="reel__item"><p class="reel__label"><b>03</b><span>Sent, waiting for the coach</span></p><div class="device"><div class="device__screen"><img class="is-dark-top" src="/assets/screens/student-paid.webp?v=1658eb184d" alt="Payment successful, waiting for the coach to confirm the lesson" width="750" height="2222" loading="lazy" decoding="async" data-screen="student-paid"></div></div></div>
           <div class="reel__item"><p class="reel__label"><b>04</b><span>Every lesson in one list</span></p><div class="device"><div class="device__screen"><img class="is-dark-top" src="/assets/screens/student-bookings.webp?v=cf6dbe5686" alt="A student's upcoming lessons with Reschedule and Cancel" width="750" height="2340" loading="lazy" decoding="async" data-screen="student-bookings"></div></div></div>
           <div class="reel__item"><p class="reel__label"><b>05</b><span>Buy a package</span></p><div class="device"><div class="device__screen"><img src="/assets/screens/student-packages.webp?v=6530101c94" alt="A coach's packages as a student sees them, with savings and Buy Package" width="750" height="1979" loading="lazy" decoding="async" data-screen="student-packages"></div></div></div>
           <div class="reel__end" aria-hidden="true"></div>
@@ -402,10 +406,10 @@
         </div>
         <div class="faq span-6 start-7">
           <div class="faq__item"><h3>What does HiCoach cost?</h3><p>3.6% + $1 on each payment, taken before the money reaches your wallet. Students pay your listed price. A package’s fee is 3.6% + $0.50, plus $0.50 for each hour in it, taken once when it’s bought; lessons paid with its credits carry no new fee.</p></div>
-          <div class="faq__item"><h3>When do I get paid?</h3><p>Your earnings collect in your wallet in the app, held by Airwallex. Withdraw by Saturday 11:59 pm and the money is paid out to your bank account that Sunday, with no minimum and no withdrawal fee. Lesson money reaches your wallet after the lesson. For a package paid per lesson, each credit’s share of the price, less the fee, reaches your wallet as it’s used. Once you’ve completed your first package you can choose paid upfront instead; verified coaches can from the start.</p></div>
+          <div class="faq__item"><h3>When do I get paid?</h3><p>Your earnings collect in your wallet in the app, held by Airwallex. Withdraw by Saturday 11:59 pm and the money is paid out to your bank account that Sunday, with no minimum and no withdrawal fee. Lesson money reaches your wallet after the lesson, and you can withdraw it from 48 hours after the lesson ends. For a package paid per lesson, each credit’s share of the price, less the fee, reaches your wallet as it’s used. Once you’ve completed your first package you can choose paid upfront instead; verified coaches can from the start.</p></div>
           <div class="faq__item"><h3>When is the student charged?</h3><p>Their card is checked at booking, held 6 days before the lesson and charged when it ends. If the hold fails, the lesson is cancelled at once.</p></div>
-          <div class="faq__item"><h3>What if a student cancels?</h3><p>You set your own cancellation window. A student who cancels is charged; if they cancel before your window closes, they get the lesson back as credits.</p></div>
-          <div class="faq__item faq__item--sm"><h3>What if it rains?</h3><p>The lesson is still charged and the student gets one credit to book with you again.</p></div>
+          <div class="faq__item"><h3>What if a student cancels?</h3><p>You set your own cancellation window. A student who cancels before it closes isn’t charged. A student who cancels after that is charged in full and you’re paid for the lesson, less the fee. You can still choose to give them the lesson back as credit.</p></div>
+          <div class="faq__item faq__item--sm"><h3>What if it rains?</h3><p>The lesson is still charged and you’re still paid. The student gets the time you didn’t play back as credit, to book with you again.</p></div>
           <div class="faq__item faq__item--sm"><h3>Which calendars does it sync with?</h3><p>Google Calendar and Apple Calendar. Confirmed lessons are added, cancelled ones removed, and your own events block those times for students.</p></div>
           <div class="faq__item"><h3>Can I teach more than one sport?</h3><p>Yes. Add each sport with its own hourly rate and packages; it then shows in search. Credits stay with one coach and one sport.</p></div>
         </div>

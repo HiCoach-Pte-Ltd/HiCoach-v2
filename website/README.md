@@ -35,6 +35,7 @@ Static site served by Firebase Hosting. GoDaddy holds the domain; its DNS points
   closes it, and it opens again once the pointer leaves. `test_nav.py` checks this in Chromium.
 - `/get` – where every "Get the app" button lands: a phone goes straight to its store, a desktop
   sees both store links.
+- `public/robots.txt` and `public/sitemap.xml` – for search engines. `build.py` writes the sitemap from the pages it makes.
 - `test_site.py` – checks the pages (run `python3 -m unittest website/test_site.py`); GitHub runs
   it on every pull request (`.github/workflows/website.yml`).
 - `test_scroll.py` – opens the home page in Chromium at desktop and phone sizes and scrolls through
