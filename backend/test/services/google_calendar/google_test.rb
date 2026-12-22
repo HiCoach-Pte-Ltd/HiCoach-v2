@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # What HiCoach sends Google and how it reads the answers. No request leaves the test: http is a list
 # of prepared answers.
@@ -110,5 +111,28 @@ class GoogleCalendarGoogleTest < ActiveSupport::TestCase
     assert_equal({ "timeMin" => "2026-12-12T00:00:00Z", "timeMax" => "2026-12-19T00:00:00Z", "items" => [ { "id" => "me@gmail.example" } ] },
                  JSON.parse(@requests[0].body))
     assert_raises(GoogleCalendar::AccessLost) { @google.busy("acc", ids: [ "x" ], from: t("2026-12-12 08:00"), to: t("2026-12-13 08:00")) }
+  end
+
+  test "a calendar Google can't read just now isn't taken as free; one the person no longer has is" do
+    ask = -> { @google.busy("acc", ids: %w[main old], from: t("2026-12-12 08:00"), to: t("2026-12-19 08:00")) }
+    busy = { busy: [ { start: "2026-12-14T02:00:00Z", end: "2026-12-14T03:00:00Z" } ] }
+    @replies.push(reply(200, calendars: { "main" => { errors: [ { domain: "global", reason: "internalError" } ], busy: [] }, "old" => busy }),
+                  reply(200, calendars: { "main" => busy, "old" => { errors: [ { domain: "global", reason: "notFound" } ], busy: [] } }))
+    assert_raises(GoogleCalendar::Unavailable) { ask.call }
+    assert_equal [ t("2026-12-14 10:00") ], ask.call.map(&:starts_at)
+  end
+
+  test "with someone waiting, Google has only so long for everything asked" do
+    google = GoogleCalendar::Google.new(client_id: "the-client", client_secret: "the-secret")
+    waits = []
+    ask = -> { google.busy("acc", ids: [ "main" ], from: t("2026-12-12 08:00"), to: t("2026-12-19 08:00")) }
+    Net::HTTP.stub(:start, ->(*, **options) { waits << options.values_at(:open_timeout, :read_timeout); raise Net::ReadTimeout }) do
+      assert_raises(GoogleCalendar::Unavailable) { GoogleCalendar.within(3) { ask.call } }
+      assert_raises(GoogleCalendar::Unavailable) { GoogleCalendar.within(0) { ask.call } }
+      assert_raises(GoogleCalendar::Unavailable) { ask.call }
+    end
+    assert_equal 2, waits.size, "out of time, Google isn't asked at all"
+    assert_operator waits.first.max, :<=, 3
+    assert_equal [ 5, 20 ], waits.last
   end
 end

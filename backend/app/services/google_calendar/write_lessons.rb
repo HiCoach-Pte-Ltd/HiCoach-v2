@@ -13,6 +13,12 @@ module GoogleCalendar
   # (its row is kept, marked DELETED, so it isn't written again), and one they changed is left as
   # they made it until the lesson itself changes.
   #
+  # An event of HiCoach's with no CalendarEvent is taken away, so no lesson is there twice: one left by an
+  # earlier connection HiCoach couldn't clear (Google was down, or its access already gone), or one Google
+  # made although its answer never came. Events the person added themself carry no key, and stay. Two logins
+  # can share one Google account, and so one HiCoach calendar (two parents, say): nothing is taken away then,
+  # as it may be the other's.
+  #
   # An iPhone's HiCoach calendar runs the same rules (PhoneCalendars.sync): its client is
   # PhoneCalendars::Phone, which answers with the events the phone sent and turns what would be
   # written at Google into the answer to the phone. Its connection has no token.
@@ -43,17 +49,36 @@ module GoogleCalendar
     private
 
     def write
+      had_calendar = @connection.hicoach_calendar_id.present?
       calendar_id = hicoach_calendar
       user = @connection.user
       to = @now + WEEKS_AHEAD.weeks
       coaching = user.coach_profile ? Events.new(user.coach_profile, from: @now, to: to).call : {}
       drafts = StudentEvents.new(user, from: @now, to: to).call.merge(coaching)
       rows = @connection.calendar_events.to_a.index_by(&:key)
-      found = rows.empty? ? {} : @client.events(@token, calendar_id, from: @now - 1.day, to: @now + (WEEKS_AHEAD + 1).weeks).index_by(&:id)
+      found = had_calendar ? events_in(calendar_id, unless_gone: rows.empty? && drafts.empty?) : {}
+      strays(found, rows).each { @client.delete_event(@token, calendar_id, _1.id) }
       drafts.each_value do |draft|
         coaching.key?(draft.key) ? put(calendar_id, draft, rows[draft.key], found) : put_student(calendar_id, draft, rows[draft.key], found)
       end
       (rows.keys - drafts.keys).each { take_away(calendar_id, rows[_1]) }
+    end
+
+    # { Google's id => Event } from yesterday on. unless_gone: with nothing to write or take away, a calendar
+    # the person deleted isn't made again.
+    def events_in(calendar_id, unless_gone:)
+      @client.events(@token, calendar_id, from: @now - 1.day, to: @now + (WEEKS_AHEAD + 1).weeks).index_by(&:id)
+    rescue CalendarGone
+      raise unless unless_gone
+
+      {}
+    end
+
+    def strays(found, rows)
+      return [] if CalendarConnection.where(hicoach_calendar_id: @connection.hicoach_calendar_id).where.not(id: @connection.id).exists?
+
+      known = rows.values.map(&:google_event_id)
+      found.values.select { _1.key && _1.status != "cancelled" && _1.ends_at > @now && known.exclude?(_1.id) }
     end
 
     def hicoach_calendar
