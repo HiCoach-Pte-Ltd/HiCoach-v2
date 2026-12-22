@@ -100,8 +100,8 @@ The full questions are in `docs/roadmap.md` under "Questions for Joshua", number
   to come, money owed, requests waiting, links the coach sent that nobody has answered, a lesson still being
   charged or decided, a disagreement not decided, earnings inside their 48 hours, any lesson or class that
   ended less than 48 hours ago (a student can still disagree with it, even when it earned nothing), a held or
-  failed payout, money in the wallet with no bank account, and a login that is also a student's or a
-  parent's. The other choice for each is to close it for the coach.
+  failed payout, and money in the wallet with no bank account. A login that is also a student's or a
+  parent's closes once, with both sides clear (M68). The other choice for each is to close it for the coach.
 - **M38. Credit that was not bought** (weather, given by the coach or by HiCoach) stops closing too, and
   nothing pays it back. Staff settle it by hand.
 - **M39. An open card dispute or a student's unpaid late charge** doesn't stop closing.
@@ -125,6 +125,52 @@ The full questions are in `docs/roadmap.md` under "Questions for Joshua", number
   the closed coach. On a S$955 "Paid per lesson" package that is S$915.12 to the coach and nothing back to
   the student. Recommended: staff remove the coach within the week, prompted by the Payouts page. The other
   choice is to refund such credit to the card by itself when the coach closes.
+
+### A student or parent closing their account
+
+Built 22 Dec 2026 without your answers to the eleven questions, each on the side that moves no money. The
+questions, with what is built for each, are in `docs/roadmap.md` under "Questions for Joshua"; the full rules
+are in `docs/requirements.md`, "A student or parent who leaves".
+
+- **M60. Unused credit stops a student or parent closing.** Built: credit of every kind counts, bought or
+  given back with no price. The screen says how much with which coach and "Use it first, or write to
+  HiCoach." Nothing in the admin panel ends one student's credit yet, so credit nobody uses can stop a person
+  closing until its last day, up to 52 weeks. Closing pays nothing back and takes nothing away. The other choices: pay it back as removing a
+  coach does, or let them give it up by typing a word.
+- **M61. Lessons, weekly lessons and class places stop closing.** Built: closing cancels nothing, so they
+  cancel each one themselves under the usual rules and a late cancellation is charged as usual. A lesson or
+  class still being charged stops it too, and so does a class place given up late, until the class has ended
+  and the place is charged. The other choices: closing cancels them under the usual rules, or
+  cancels them free.
+- **M62. The 48 hours after a lesson or class stop closing.** Built: the person reads "You can close your
+  account after Mon 14 Dec, 8:00 am." A person who has closed can't sign in to report a problem with the
+  lesson. The 48 hours a coach has to disagree with a no-show report count too. The other choice is to
+  let them close and lose the 48 hours.
+- **M63. Money owed and open matters stop closing.** Built: an unpaid lesson or class place, credit used
+  from a package the bank took back, a weather or no-show report the coach hasn't answered, and a
+  disagreement HiCoach hasn't decided. A card that couldn't be held leaves nothing owed, since the lesson is
+  cancelled at once.
+- **M64. An open card dispute stops the person who pays from closing.** Built: until the bank has decided.
+  If the bank takes the money they can come to owe for hours they used, and if it doesn't, their credit comes
+  back; both need an open account. A coach can close with a student's dispute open (M39). The other choice
+  is to let the student close too.
+- **M65. What closing cancels, free.** Built: requests still waiting, lesson links, new times and package
+  links sent to them, and waiting-list places. Nobody is charged, and packages stop renewing by themselves.
+- **M66. The saved card.** Built: closing takes away HiCoach's permission to charge it at Airwallex, and
+  for a card they had replaced too. If
+  Airwallex can't be reached the account still closes, HiCoach tries again every hour, never charges the card
+  meanwhile, and the Payouts page lists the person until it is done. Payment records stay.
+- **M67. Credit that reaches a closed student later** (for example a package whose payment the bank took as
+  they closed). Built: nothing pays it back by itself. HiCoach is told every hour and the Payouts page lists
+  the person under "Closed accounts that need you", for staff to settle by hand. If nobody does, it runs to
+  its last day like any other credit. The other choice is to refund it to the card.
+- **M68. A login that is both a coach and a student or parent.** Built: one close of the login, from either
+  app's screen, and both sides must be clear. The other choice is two closings, one for each side.
+- **M69. A package payment not finished when they close.** Built: it doesn't stop closing. An amount held on
+  the card is let go, no credit is given, and a promo code's use that the try was keeping comes back at once
+  (not after the 2 days of M54), so the coach's code is free for someone else. Money Airwallex had already
+  taken still gives its credit, which staff then read as in M67. The other choices: stop them closing until
+  the payment is finished or 2 days have passed, or take the held money and give the credit.
 
 ### Changing the fee
 
@@ -256,6 +302,41 @@ because M36 to M46 were taken by other work while this was built, and M70 to M83
   fee gave S$876.56. If the new fee's lowest price is above what the code would leave, the code is refused
   and the student can go on without it. The other choice is for the new try to keep the first try's fee.
 
+### A package payment is never taken twice
+
+Built 22 Dec 2026 (`docs/requirements.md`, "Lesson packages", "A package payment is taken once"). Three faults
+the reviewers proved by running code are fixed: two tabs could charge twice, a payment whose answer was lost
+could be taken again on the next press, and a page left open charged the package's new price. The examples
+use 10 hours of tennis at S$955.
+
+- **M56. The price changed since the page was drawn.** Built: the page and the app send back the amount their
+  button showed. If the price is no longer that amount at the press, nothing is charged and the student reads
+  "The price changed. Check the new price and try again." with the new price on the button. This holds when
+  the price went up, when it went down, with a promo code, for a free package and in the bank's approval step.
+  An app build from before this sends no amount and is charged the price as it is at the press, as before. The
+  other choices: charge the new price without asking, or take a lower price without asking and stop only a
+  higher one.
+- **M57. An earlier try that turns out to have been paid.** Built: before a new try, HiCoach asks Airwallex
+  what became of the login's earlier try through the link. If its money was already taken, the package is
+  bought with that payment and the card is asked for nothing more. So a student whose first press at S$955
+  lost its answer, and who presses again after the coach lowered the price to S$900, has paid S$955: the money
+  had already left the card. If the money was only held, it is taken when it is the amount the new button
+  showed, and let go when it isn't, so the same student pays S$900. The package renews automatically or not as
+  the newest press said. The other choice is to send a first payment that was taken back and charge the new press.
+- **M58. When Airwallex can't say what became of an earlier try.** Built: the new press is refused with "Your
+  card couldn't be checked right now. Try again in a minute." and nothing is charged. A try is recorded as
+  given up only after Airwallex has cancelled its payment, here and in the hourly check that gives up a
+  payment nobody finished after 2 days. The other choice is to give the earlier try up and charge again, which
+  is how the second charge happened.
+- **M59. Money taken for a try that is not a purchase.** Built: the whole amount goes back to the card, once,
+  and no credit is given. This covers money Airwallex reports for a try HiCoach had already given up or that
+  had failed (HiCoach itself never takes it, so someone took it by hand in Airwallex's pages), and a payment
+  whose answer was lost when another login bought through the same link before HiCoach heard of it. It is what
+  a month of a weekly class already does. The server's log has an error line, and a refund that fails is on
+  the Disagreements page with "Send it again". The student isn't told that money is on its way back; tell me if
+  they should be, and in what words. If their bank also gives the money back in a dispute they have it twice, so
+  staff must answer that dispute at Airwallex; only the server's log says so. The other choice is to keep the money and give the package.
+
 ## Money decisions in work that is not merged yet
 
 Nothing is waiting here now.
@@ -273,9 +354,14 @@ Nothing is waiting here now.
 - **P1. What closing an account deletes.** The retention policy's "at once" list names photos, the video, the
   password and the calendar connections. The WhatsApp number, bio, bank record and the Google or Apple ids are
   kept. Whether they should go needs the policy changed.
-- **P2. A student or parent closing their account.** Not built. Eleven questions are in `docs/roadmap.md`:
-  unused credit, booked lessons, money owed, the saved card, children, chats, reviews. Apple asks for a way to
-  delete an account inside the app, so this is needed before the student app goes to the App Store.
+- **P2. A student or parent closing their account.** Built 22 Dec 2026, in the student app (which is what
+  Apple asks for), on hicoach.app and on the server. The money side is M60 to M69. Nothing about privacy was
+  decided for you: only the retention policy's "at once" list is deleted (the password, sign-ins with their
+  phones, calendar connections), and no child's profile is deleted or changed. Left for you, in
+  `docs/roadmap.md` under "Questions for Joshua": a child's profile when the last parent closes, which the
+  policy has no row for; the saved card's own record and the customer record at Airwallex, which are kept;
+  whether a closed student leaves their coaches' Students lists, as the policy's "other people's lists" may
+  mean; and the name, email, WhatsApp number and Google or Apple id, kept as for a coach (P1).
 - **P3. The retention policy** needs three rows changed after your 21 Dec answers.
 - **P4. Crash reports and Firebase Analytics** need your accounts and a line in the privacy policy.
 - **P5. The terms and the privacy policy.**
@@ -325,6 +411,20 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   6. A refusal is a red box on the web and small red text under the field in the app.
   7. "Apply" is the site's pale-edged second button, whose edge is faint against the box.
   8. The address keeps the code as it was typed ("promo_code=summer") while the page shows it in capitals.
+- **S9. A student or parent closing their account, the screens** (18 choices; "A student or parent who
+  leaves"). The app's screen is the coach's screen with the student's sentences, opened from the last row of
+  Account. On hicoach.app, "Close your account" is a quiet link under "Sign out" on the Account page, and its
+  page has an outlined red "Close my account" button and a "Keep my account" link. After closing, hicoach.app's
+  Home page says "Your HiCoach account is closed." above the sign-in box, in the quiet notice style (the coach
+  app's sign-in screen says it in red). A coach's chat with a closed student has no "Block" and no WhatsApp
+  link. A closed student's review reads "A former student". The admin panel's student page shows "Closed",
+  and the Payouts page's "Closed accounts that need you" also lists closed students who hold credit or whose
+  card isn't removed yet.
+- **S10. Accounts nobody has signed in to for 3 years** (5 choices; "Accounts nobody signs in to"). The rule is
+  your retention policy's: an email, then closed 30 days later. Chosen: anything outstanding leaves the account
+  alone, not only money and credit; an account moved from the old app counts from the day it was moved; accounts
+  that are switched off or on the staff list are left alone; the email's words. The first
+  can't go out until 3 years after launch.
 - **S11. "Verified Coach" and "ID checked"** (5 choices; "Decisions of 21 Dec 2026", "The badge"). Staff tick what
   they checked. "ID checked" has the outline of the seal. An ID alone doesn't open "Paid upfront" packages and
   doesn't put the coach first in Find a coach. A coach verified before this rule keeps the badge with the older,
@@ -355,10 +455,18 @@ Everything above has run in tests, and most screens were clicked through in a br
 it has run on the test site, in Airwallex's test system, or on a real phone, and no screen reader has read it.
 The list is in `docs/roadmap.md` under "Not tried for real yet".
 
+- **A student or parent closing their account.** The page on hicoach.app and the admin panel were clicked
+  through on this machine at 390 and 1280 wide. The screen in the student app has run in widget tests only,
+  and whether Apple accepts closing as its "delete account" is not tried.
 - **A coach's promo code on a package.** The web page was clicked through with payments off only, so no card
   was asked and no money moved. Not tried: payments on (a card paying the price after the code, a declined
   card, the bank's approval with a code, a 100% code), the app's package screen on a phone, a screen reader,
   and the test site.
+- **A package payment is never taken twice.** Every case ran in tests against a stand-in for Airwallex, two of
+  them with two database connections waiting on each other. The page was clicked through at phone width with
+  payments off for a price that changed (up, with a code, and down). Not tried: Airwallex's test system (a
+  lost answer, a payment it won't cancel, its message arriving as Pay is pressed), two real servers racing,
+  the bank's step with a changed price in a browser, and the app's screen on a phone.
 - Changing the fee has run in tests, and its admin page was clicked through in a browser on this machine at
   computer and phone width. Not tried: the page on the test site, the email reaching an inbox, the notice on a
   phone, a change that really starts at midnight with bookings on both sides of it, a payment under a new fee

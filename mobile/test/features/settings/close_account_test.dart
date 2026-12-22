@@ -321,4 +321,159 @@ void main() {
       },
     );
   }
+
+  // The same screen for a student or parent (docs/requirements.md, "A
+  // student or parent who leaves"), reached from the Account tab without
+  // leaving the app, against docs/api/examples/student_account_closure*.json.
+  group("from the student's Account", () {
+    testPhone('the last row opens the screen at the student address; with '
+        'things outstanding it lists them and offers nothing to type', (
+      t,
+    ) async {
+      final app = _studentApp(
+        screen: () => jsonReply(200, _example('student_account_closure')),
+      );
+      await _openAsStudent(t, app);
+
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.studentCloseAccount,
+      );
+      expect(app.requestsTo('GET', _studentPath), hasLength(1));
+      expect(app.requestsTo('GET', _path), isEmpty);
+      expect(find.text('Finish these first'), findsOneWidget);
+      expect(
+        find.text('You still have 3 h of credit with Daniel Reyes.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Use it first, or write to HiCoach. Closing '
+          'gives nothing up and pays nothing back.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Reviews you wrote stay, without your name.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(_button), findsNothing);
+      expect(_word, findsNothing);
+
+      // Back leaves for Account, where the row still is.
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.studentAccount,
+      );
+    });
+
+    testPhone('with nothing outstanding the student types the word and '
+        'closes: the app is signed out to Sign in, which says so', (t) async {
+      final app = _studentApp(
+        screen: () => jsonReply(200, _example('student_account_closure_ready')),
+        post: (_) => jsonReply(200, {'notice': _notice}),
+      );
+      await _openAsStudent(t, app);
+      await _typeAndClose(t, 'CLOSE');
+
+      expect(app.requestsTo('POST', _studentPath).single.data, {
+        'confirm': 'CLOSE',
+      });
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text(_notice), findsOneWidget);
+      expect(await app.tokens.read(), isNull);
+      expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
+    });
+
+    testPhone('the row is there while the account failed to load, and the '
+        'screen opened by its address goes back to Account', (t) async {
+      final app = _studentApp(
+        screen: () => jsonReply(200, _example('student_account_closure_ready')),
+        account: () => errorReply(500, 'server_error'),
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.studentAccount);
+      await t.pumpAndSettle();
+      expect(find.byKey(_studentRow), findsOneWidget);
+
+      app.container.read(routerProvider).go(Routes.studentCloseAccount);
+      await t.pumpAndSettle();
+      expect(find.text('Type CLOSE to confirm'), findsOneWidget);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.studentAccount,
+      );
+    });
+
+    testAt(
+      'the Account row and the screen fit and can be tapped',
+      const Size(320, 640),
+      2,
+      (t) async {
+        final app = _studentApp(
+          screen: () => jsonReply(200, _example('student_account_closure')),
+        );
+        await app.pump(t);
+        app.container.read(routerProvider).go(Routes.studentAccount);
+        await t.pumpAndSettle();
+        await scrollTo(t, find.byKey(_studentRow));
+        final h = t.ensureSemantics();
+        await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+
+        await t.tap(find.byKey(_studentRow));
+        await t.pumpAndSettle();
+        await scrollTo(
+          t,
+          find.text('Chat messages are deleted 2 years after they were sent.'),
+        );
+        await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+        h.dispose();
+      },
+    );
+  });
+}
+
+const _studentPath = '/api/v1/student/account_closure';
+const _studentRow = ValueKey('account-close');
+
+/// A signed-in student whose closing screen answers [screen] and whose POST
+/// answers [post].
+TestApp _studentApp({
+  required ResponseBody Function() screen,
+  FutureOr<ResponseBody> Function(RequestOptions)? post,
+  ResponseBody Function()? account,
+}) => TestApp(
+  token: 'tok',
+  now: DateTime.utc(2026, 12, 12, 0, 45),
+  reply: (o) => switch ((o.method, o.path)) {
+    ('GET', '/api/v1/me') => jsonReply(200, {
+      'user': userJson(sides: ['student']),
+    }),
+    ('GET', '/api/v1/student/home') => jsonReply(
+      200,
+      readExample('student_home'),
+    ),
+    ('GET', '/api/v1/student/account') =>
+      account?.call() ?? jsonReply(200, readExample('student_account')),
+    ('GET', _studentPath) => screen(),
+    ('POST', _studentPath) =>
+      post == null ? errorReply(500, 'unused') : post(o),
+    _ => errorReply(404, 'not_found'),
+  },
+);
+
+/// The Account tab, then the row at its bottom.
+Future<void> _openAsStudent(WidgetTester t, TestApp app) async {
+  await app.pump(t);
+  app.container.read(routerProvider).go(Routes.studentAccount);
+  await t.pumpAndSettle();
+  await scrollTo(t, find.byKey(_studentRow));
+  await t.tap(find.byKey(_studentRow));
+  await t.pumpAndSettle();
 }

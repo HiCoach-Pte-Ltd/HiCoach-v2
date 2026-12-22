@@ -47,18 +47,25 @@ Read the root `CLAUDE.md` first; its rules apply here too.
 - `app/services/identity/access.rb` – the one rule for an account that is switched off
   (`users.switched_off_at`; spec, "Accounts that are switched off"). Every way of signing in asks it,
   and so does every request of a sign-in the person already has. A new way in, or a new long-lived
-  token or link that acts for a person, must ask it too. "Closed" (`users.closed_at`, a coach who
-  closed their own account with nothing outstanding: `Coach::CloseAccount`) is the second name in its
-  `SHUT_BY` list, so every check that refuses a switched-off account refuses a closed one. A refusal
+  token or link that acts for a person, must ask it too. "Closed" (`users.closed_at`, a person who
+  closed their own account with nothing outstanding) is the second name in its
+  `SHUT_BY` list, so every check that refuses a switched-off account refuses a closed one.
+  `Identity::CloseAccount` is the one place that closes an account, for the whole login, also for one nobody
+  has used for 3 years (`Identity::Inactive`, daily); it asks
+  `Coach::CloseAccount` and `Student::CloseAccount` what is outstanding on each side, what closing
+  does to it and what it holds outside the database. A new thing a coach or a student can be left
+  holding must be counted in that side's `outstanding`, or closed in its `settle`. A refusal
   is worded by `Identity::Access.sentence(user)`, never by a constant: a closed account doesn't read
-  "switched off". Only a closed coach's chats stay for their students to read (`chats_hidden`,
-  `chat_kept?`). A closed coach's photo and video are shown to nobody (`CoachProfile#photo_link`,
-  `video_link`), and `Coach::CloseAccount.sweep` (hourly, in `PackageCreditsJob`) deletes what
-  closing couldn't delete in the bucket or at Google, and asks for the payout of money that reached
-  the wallet later. What the sweep can't settle (a student left holding credit, money with no bank
-  account to pay it to) is listed for staff at the top of the admin Payouts page
-  (`Coach::CloseAccount.for_staff`), since an error report only goes to the server's log until crash reporting is set up; a new file or outside access a coach's account holds must be deleted in
-  `Coach::CloseAccount#delete_outside`. Shutting an account either way ends every sign-in for good (`Identity::Access.shut!`
+  "switched off". Only a closed account's chats stay for the other person to read (`chats_hidden`,
+  `chat_kept?`), and only its reviews stay, as "A former student" (`reviews_hidden`). A closed coach's
+  photo and video are shown to nobody (`CoachProfile#photo_link`,
+  `video_link`), and `Identity::CloseAccount.sweep` (hourly, in `PackageCreditsJob`) deletes what
+  closing couldn't delete in the bucket, at Google or at Airwallex (a student's saved card), and asks
+  for the payout of money that reached a closed coach's wallet later. What the sweep can't settle (a
+  student left holding credit, money with no bank account to pay it to, a card Airwallex hasn't removed)
+  is listed for staff at the top of the admin Payouts page
+  (`Coach::CloseAccount.for_staff`, `Student::CloseAccount.for_staff`), since an error report only goes to the server's log until crash reporting is set up; a new file or outside access an account holds must be deleted in
+  that side's `delete_outside`, and found by `Identity::CloseAccount.left_outside`. Shutting an account either way ends every sign-in for good (`Identity::Access.shut!`
   deletes the tokens and sets `users.sign_ins_ended_at`): a new kind of session must keep
   `Identity::Access.stamp` when it starts and compare it at each request, as the web and admin
   sessions do. A service that makes something new for two people (a booking, a message, a link)

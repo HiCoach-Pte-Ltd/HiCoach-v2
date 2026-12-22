@@ -9,7 +9,7 @@
 <section class="admin-card" id="removal">
   <h2 class="admin-subtitle"><%= coach.removed_at ? "Removed" : "Remove this coach" %></h2>
   <% if coach.removed_at %>
-    <% refunds = CardRefund.where(package_purchase_id: coach.package_purchases.select(:id)).includes(package_purchase: %i[payer sport]).order(:created_at) %>
+    <% refunds = CardRefund.where(package_purchase_id: coach.package_purchases.paid.select(:id)).includes(package_purchase: %i[payer sport]).order(:created_at) %>
     <% owes = -Coach::Wallet.available_cents(coach, now) %>
     <p>Removed on <%= Copy.day_year(coach.removed_at.in_time_zone("Asia/Singapore").to_date) %>. Students got back what their
       unused package credit was worth, without HiCoach's fee, to the card they paid with.</p>
@@ -44,11 +44,11 @@
     <% end %>
     <p class="admin-hint">Credit that comes back later, from a lesson that couldn't be cancelled at once, is paid back by itself
       within a few minutes.
-      <% if closed %><%= user.name %> closed this account, so it can't be switched on again.
+      <% if closed %><%= user.name %>'s account is closed, so it can't be switched on again.
       <% else %>"Switch on again" above brings <%= user.name %> back as a coach; what was paid back stays paid back.<% end %></p>
   <% else %>
     <% if closed %>
-      <p class="admin-note" id="closed-with-credit"><%= user.name %> closed this account, and a student has had credit with them since:
+      <p class="admin-note" id="closed-with-credit"><%= user.name %>'s account is closed, and a student has had credit with them since:
         a package paid for as the account closed, or credit given back after a disagreement. The student can't use it. Nothing
         from the wallet is paid out while package credit is unused.</p>
     <% end %>

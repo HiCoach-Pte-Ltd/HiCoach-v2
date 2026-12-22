@@ -1,0 +1,45 @@
+{
+  "title": "Close your account",
+  "does": {
+    "title": "What closing does",
+    "lines": [
+      "You can no longer book lessons or buy packages, and coaches can no longer send you any.",
+      "Your coaches can still read their chats with you. Nobody can send new messages.",
+      "Reviews you wrote stay, without your name.",
+      "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
+      "Your saved card, Visa ending 4242, is removed. The records of your payments stay.",
+      "Your children's profiles stay with the records of their lessons. A child with another parent linked stays on that parent's account. Nobody can open the profile of a child without one.",
+      "Your password and calendar connection are deleted at once.",
+      "You are signed out on every phone and browser, and can't sign in again."
+    ]
+  },
+  "kept": {
+    "title": "What HiCoach keeps",
+    "lines": [
+      "Your name and email stay on your lessons and money records for 7 years, because the law requires it. They are used for nothing else.",
+      "Chat messages are deleted 2 years after they were sent."
+    ]
+  },
+  "outstanding": {
+    "title": "Finish these first",
+    "line": "You can close your account once nothing is outstanding.",
+    "items": [
+      {
+        "code": "my_credit",
+        "line": "You still have 3 h of credit with Daniel Reyes.",
+        "where": "Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back."
+      },
+      {
+        "code": "my_lessons",
+        "line": "2 lessons you booked are still to come.",
+        "where": "Lessons. Take or cancel each one first."
+      },
+      {
+        "code": "my_weekly",
+        "line": "1 weekly lesson you booked is still running.",
+        "where": "Lessons. End each weekly lesson first."
+      }
+    ]
+  },
+  "confirm": null
+}

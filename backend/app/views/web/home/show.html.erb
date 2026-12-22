@@ -8,6 +8,10 @@
     <h1 class="web-head-title">Your lessons</h1>
     <p class="web-head-line">Sign in to see your lessons and your coach.</p>
   </header>
+  <%# Where closing an account ends (Web::AccountClosuresController): signed out, and told it is closed. %>
+  <% if flash[:notice].present? %>
+    <p class="web-notice" role="status"><%= flash[:notice] %></p>
+  <% end %>
   <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/home" %>
 <% else %>
   <% content_for :main_class, "web-main-home" %>

@@ -150,7 +150,8 @@ module Admin
       end
 
       # Card charges for lessons, packages and months of a weekly class this year, less money their bank took back in a dispute
-      # and what HiCoach sent back to the card.
+      # and what HiCoach sent back to the card. Money that came in and went back for a package payment that was
+      # never a purchase is in neither (Packages::Buy.send_back).
       def spent_cents
         range = @now.in_time_zone.beginning_of_year..@now
         charges = CardPayment.where(payer: user, status: "charged", settled_at: range).sum(:charged_cents)
@@ -160,7 +161,8 @@ module Admin
                            .select(&:money_taken?).sum(&:amount_cents)
         months = ClassMonth.paid.where(payer: user, paid_at: range).sum(:amount_cents)
         back = CardRefund.left_joins(:card_payment, :class_month, :package_purchase).where(created_at: range)
-                         .where("card_payments.payer_id = :id OR class_months.payer_id = :id OR package_purchases.payer_id = :id", id: user.id)
+                         .where("card_payments.payer_id = :id OR class_months.payer_id = :id OR " \
+                                "(package_purchases.payer_id = :id AND package_purchases.status = 'paid')", id: user.id)
                          .sum(:amount_cents)
         charges + packages + months - taken - back
       end

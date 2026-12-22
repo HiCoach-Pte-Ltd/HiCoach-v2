@@ -202,6 +202,9 @@ abstract final class Routes {
   /// "Notifications", from Account (push).
   static const studentNotifications = '/my/account/notifications';
 
+  /// "Close your account", from the bottom of Account (push).
+  static const studentCloseAccount = '/my/account/close';
+
   /// "Your card", from Account (push). A payment the bank wants to approve
   /// opens `/my/payments/lessons/<id>` or `/my/payments/class_places/<id>`
   /// (push, from the address the API gives: card_models.dart's
@@ -792,6 +795,13 @@ GoRouter buildRouter({
         ),
       ),
       GoRoute(
+        path: Routes.studentCloseAccount,
+        builder: (_, _) => const CloseAccountScreen(
+          side: Side.student,
+          back: Routes.studentAccount,
+        ),
+      ),
+      GoRoute(
         path: '/my/account/holidays/:id/dates',
         builder: (_, state) =>
             StudentHolidayChangeScreen(id: state.pathParameters['id']!),
@@ -840,7 +850,8 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.settingsCloseAccount,
-        builder: (_, _) => const CloseAccountScreen(),
+        builder: (_, _) =>
+            const CloseAccountScreen(side: Side.coach, back: Routes.settings),
       ),
       GoRoute(
         path: Routes.settingsReviews,

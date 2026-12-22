@@ -14,6 +14,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../chat/chat_parts.dart' show ChatRow;
+import '../settings/close_account_screen.dart' show CloseAccountScreen;
 import 'student_chat_controller.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
@@ -257,6 +258,15 @@ class StudentAccountScreen extends ConsumerWidget {
                       onTap: coaches
                           ? () => control.useSide(Side.coach)
                           : () => context.go(Routes.holding, extra: true),
+                    ),
+                    // The last row, as at the bottom of the coach's Settings:
+                    // the screen behind it says what closing does before
+                    // anything is closed.
+                    _Row(
+                      key: const ValueKey('account-close'),
+                      icon: Symbols.no_accounts_rounded,
+                      name: CloseAccountScreen.title,
+                      onTap: () => context.push(Routes.studentCloseAccount),
                     ),
                   ],
                 ),

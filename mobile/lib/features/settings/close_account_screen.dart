@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart' show Side;
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -14,13 +15,20 @@ import 'close_account_controller.dart';
 import 'close_account_models.dart';
 import 'rates_screen.dart' show SettingsPage;
 
-/// "Close your account", from the bottom of Settings (docs/requirements.md,
-/// "A coach who leaves", built 22 Dec 2026). The API says what closing does,
-/// what HiCoach keeps, and either what must be finished first or the word to
-/// type; it also checks the word. Once the account is closed the app is
-/// signed out to the sign-in screen, which says so.
+/// "Close your account", from the bottom of the coach's Settings and of the
+/// student's and parent's Account (docs/requirements.md, "A coach who leaves"
+/// and "A student or parent who leaves", built 22 Dec 2026). The API says
+/// what closing does, what HiCoach keeps, and either what must be finished
+/// first or the word to type; it also checks the word. Once the account is
+/// closed the app is signed out to the sign-in screen, which says so.
 class CloseAccountScreen extends ConsumerStatefulWidget {
-  const CloseAccountScreen({super.key});
+  const CloseAccountScreen({super.key, required this.side, required this.back});
+
+  /// The screens it was opened from: the API is asked at that side's address.
+  final Side side;
+
+  /// Where Back goes when the screen was opened by its address.
+  final String back;
 
   /// The title while the API's own hasn't loaded; the Settings row's words.
   static const title = 'Close your account';
@@ -39,6 +47,8 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
   /// Any other refusal, such as a booking that arrived meanwhile.
   String? _error;
 
+  late final _provider = closeAccountProvider(widget.side);
+
   @override
   void dispose() {
     _word.dispose();
@@ -52,7 +62,7 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
       _error = null;
     });
     try {
-      await ref.read(closeAccountProvider.notifier).close(_word.text);
+      await ref.read(_provider.notifier).close(_word.text);
       // Signed out: the router leaves for the sign-in screen.
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -64,7 +74,7 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
         }
       });
       // Something became outstanding: the screen now lists it.
-      if (e.code == 'close_outstanding') ref.invalidate(closeAccountProvider);
+      if (e.code == 'close_outstanding') ref.invalidate(_provider);
     } on FormatException {
       if (mounted) {
         setState(
@@ -80,14 +90,15 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final state = ref.watch(closeAccountProvider);
+    final state = ref.watch(_provider);
     final page = state.value;
     if (page == null) {
       return SettingsPage(
         title: CloseAccountScreen.title,
+        back: widget.back,
         children: [
           if (state.hasError)
-            _Failed(onRetry: () => ref.invalidate(closeAccountProvider))
+            _Failed(onRetry: () => ref.invalidate(_provider))
           else
             Padding(
               padding: const EdgeInsets.only(top: HiCoachShape.space40),
@@ -106,6 +117,7 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
     final confirm = page.confirm;
     return SettingsPage(
       title: page.title,
+      back: widget.back,
       action: confirm == null
           ? null
           : FilledButton(

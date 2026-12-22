@@ -90,7 +90,10 @@ module Packages
         assert_equal 1, credit.count
         assert_equal [ [ second, 95_500 ] ], fake.captured
         assert_raises(Requests::Refused) { buy.finish(first) }
-        assert_raises(Requests::Refused) { buy.start }
+        # Bought: the form has nothing to open, and nothing more is asked of the card.
+        assert_equal({ done: true }, buy.start)
+        assert_equal [ [ second, 95_500 ] ], fake.captured
+        assert_empty fake.held
       end
     end
 

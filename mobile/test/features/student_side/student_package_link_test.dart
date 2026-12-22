@@ -269,7 +269,8 @@ void main() {
       await t.pumpAndSettle();
 
       expect(app.requestsTo('POST', _buyPath), hasLength(1));
-      expect(_sent(app), {'auto_renew': true});
+      // The price the button was drawn with goes back as it came.
+      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
       expect(find.text(_notice), findsWidgets);
       expect(find.text('Your package is bought'), findsOneWidget);
       expect(_pay, findsNothing);
@@ -288,7 +289,7 @@ void main() {
       await _tap(t, _box);
       expect(t.widget<CheckboxListTile>(_box).value, isFalse);
       await _tap(t, _pay);
-      expect(_sent(app), {'auto_renew': false});
+      expect(_sent(app), {'auto_renew': false, 'shown_cents': 95500});
     });
 
     testPhone('bought, "Book a lesson with Daniel" opens his booking screen', (
@@ -365,6 +366,45 @@ void main() {
       expect(find.text(openOnTheWebsite), findsNothing);
       expect(find.byType(FilledButton), findsNothing);
       expect(app.requestsTo('GET', _path), hasLength(2));
+    });
+
+    testPhone('the price changed since the screen was read: the sentence, and '
+        'the button says the new price', (t) async {
+      const message = 'The price changed. Check the new price and try again.';
+      var raised = false;
+      final dearer = _link({
+        'buy': {
+          ..._buy,
+          'shown_cents': 150000,
+          'payment_line': r'S$1,500 is taken from your card now.',
+          'button': r'Pay S$1,500',
+        },
+      });
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _path) when raised => jsonReply(200, dearer),
+            ('POST', _buyPath) => () {
+              raised = true;
+              return _refusal(409, 'package_price_changed', message);
+            }(),
+            _ => null,
+          },
+        ),
+      );
+      await _tap(t, _pay);
+      // Refused with the price she was shown; nothing was bought.
+      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
+      expect(find.text(message), findsOneWidget);
+      expect(_pay, findsNothing);
+      expect(app.requestsTo('GET', _path), hasLength(2));
+      // The next press sends the new price.
+      await _tap(t, find.widgetWithText(FilledButton, r'Pay S$1,500'));
+      expect(app.requestsTo('POST', _buyPath).last.data, {
+        'auto_renew': true,
+        'shown_cents': 150000,
+      });
     });
 
     testPhone('a card turned down says the sentence and Pay stays', (t) async {
@@ -524,6 +564,7 @@ void main() {
                 'hint': renewal,
               },
               'payment_line': taken,
+              'shown_cents': 91500,
               'button': r'Pay S$915',
             },
             promo: {'code': 'SUMMER', 'line': off},
@@ -536,6 +577,7 @@ void main() {
               'payment_line': 'Nothing is taken from your card.',
               'paying_with': null,
               'card_url': null,
+              'shown_cents': 0,
               'button': 'Get this package',
             },
             promo: {
@@ -574,7 +616,7 @@ void main() {
       );
       expect(find.text('Promo code'), findsNothing);
       await _tap(t, _pay);
-      expect(_sent(app), {'auto_renew': true});
+      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
     });
 
     testPhone('a code typed is asked about once the typing stops; the price '
@@ -606,7 +648,11 @@ void main() {
       expect(canPay(t, r'Pay S$915'), isTrue);
 
       await _tap(t, find.widgetWithText(FilledButton, r'Pay S$915'));
-      expect(_sent(app), {'auto_renew': true, 'promo_code': 'SUMMER'});
+      expect(_sent(app), {
+        'auto_renew': true,
+        'promo_code': 'SUMMER',
+        'shown_cents': 91500,
+      });
       expect(find.text('Your package is bought'), findsOneWidget);
     });
 
@@ -623,7 +669,7 @@ void main() {
       );
       expect(find.text(r'S$955 is taken from your card now.'), findsOneWidget);
       await _tap(t, _pay);
-      expect(_sent(app), {'auto_renew': true});
+      expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
     });
 
     testPhone("a code that can't be used: the API's sentence is under the "
@@ -651,7 +697,11 @@ void main() {
       expect(find.text('Paying with Visa ending 4242'), findsNothing);
       expect(find.text('Change'), findsNothing);
       await _tap(t, find.widgetWithText(FilledButton, 'Get this package'));
-      expect(_sent(app), {'auto_renew': true, 'promo_code': 'FREE'});
+      expect(_sent(app), {
+        'auto_renew': true,
+        'promo_code': 'FREE',
+        'shown_cents': 0,
+      });
       expect(find.text('Your package is bought'), findsOneWidget);
     });
 
