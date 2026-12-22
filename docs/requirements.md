@@ -973,7 +973,10 @@ Small choices Joshua left to Claude on the same day ("I agree you decide whats b
    - "Hours taught" and "lessons given" still count the lesson, because the coach was there and was paid for it.
 4. A holiday's last day is no more than 1 year after its first. Built 22 Dec 2026, for a coach's and a student's holiday. A longer one is refused: "A holiday can last up to 1 year. Pick an earlier last day."
 5. On a computer, no tab is lit in the menu while New lesson or Invite is open. Built 22 Dec 2026.
-6. Password reset: the retention policy says how long a code for an unknown address is kept, and the sign-in log is built before launch.
+6. Password reset: the retention policy says how long a code for an unknown address is kept, and the sign-in log is built before launch. The log is built (22 Dec 2026, `SecurityEvent`). The details below are Recommended: Claude's choice, 22 Dec 2026:
+   - Each sign-in and each new password is one line: who, when, how (Google, Apple, email and password, or a code sent by email) and where (the app, hicoach.app or the admin panel). It is kept for 1 year, then deleted by the daily run.
+   - A try that fails isn't written down, and nor is an internet address or anything about the phone or browser.
+   - Staff see a person's last 10 on their page in the admin panel, under "Sign-ins".
 7. HiCoach's emails give hello@hicoach.app for help. Built 22 Dec 2026: every email ends "Need help? Write to hello@hicoach.app.", as plain words, because an email with a sign-in code has no link in it.
 8. A waiting request is reminded every 4 hours for 3 days, then once a day. Built 22 Dec 2026.
 9. Notices over the lock screen keep first names.

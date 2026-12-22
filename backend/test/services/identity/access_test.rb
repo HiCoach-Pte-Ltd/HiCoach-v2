@@ -132,7 +132,7 @@ class Identity::AccessTest < ActiveSupport::TestCase
     ActionMailer::Base.deliveries.clear
 
     perform_enqueued_jobs do
-      assert_switched_off { Identity::PasswordReset.finish(email: lisa.email, code: code, password: "new-horse-battery") }
+      assert_switched_off { Identity::PasswordReset.finish(email: lisa.email, code: code, password: "new-horse-battery", place: "app") }
     end
 
     assert_equal before, lisa.reload.encrypted_password

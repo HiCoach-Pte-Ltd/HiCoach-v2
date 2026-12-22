@@ -370,6 +370,9 @@ Nothing is waiting here now.
   whether the terms should promise them is yours. The website states the fee by hand, "3.6% + $1 per
   payment", in the menu of all 10 pages and in four places on the home page. Nothing changes those words when
   the fee changes: they are changed by hand on the start day (`docs/deploy/joshua-steps.md`, section M).
+- **P7. The sign-in log.** Each sign-in and new password is kept for 1 year, as the retention policy says, without
+  internet addresses, devices or failed tries. The privacy policy doesn't mention the log yet
+  (`docs/roadmap.md`, "Questions for Joshua").
 
 ## Choices on screens: no reply needed unless you want a change
 

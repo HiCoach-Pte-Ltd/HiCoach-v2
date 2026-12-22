@@ -605,6 +605,12 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   2. A student paid, Airwallex's answer was lost, and the coach was switched off or removed before HiCoach heard
      of it. The student now gets the credit, which nobody can book with, as they would had the answer arrived
      in time. Reply "refund" to send the money back at once instead, or "keep". Recommended: refund.
+- The sign-in log (built 22 Dec 2026). Two things are open:
+  1. The privacy policy doesn't say that HiCoach keeps a record of sign-ins for 1 year. Your retention policy does.
+     Reply "add it" to have a sentence written for you to read, or "leave it". Recommended: add it before launch.
+  2. The log says who, when, how and where, and nothing else. An internet address and failed tries would help
+     staff look into a stolen account, but they are more personal data. Reply "add addresses", "add failed tries",
+     "both" or "no". Recommended: no for now.
 - "Verified" on coaches who move from the old app. The old app marks some coaches "verified", and the import
   gives them the badge. Your rule of 21 Dec says "Verified" needs an ID and a coaching certificate checked. Did
   HiCoach check both for them? Reply "keep" if so, "ID only" if only the ID was checked, or "take away" to have
