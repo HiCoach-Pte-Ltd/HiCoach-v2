@@ -689,6 +689,9 @@ different one. Airwallex's page also says the address must be in the business in
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.
+- A merge that changes only the app publishes the coach app and leaves the test backend running, so nobody's page waits
+  for a restart. After changing a GitHub variable or a stored secret, restart it by hand: **Actions → Staging → Run
+  workflow**.
 - The sample week is dated from the week it was loaded, so it goes stale. To start it again from this
   week: **Actions → Staging → Run workflow**, tick "Reload the sample week". Anything you changed while
   testing as daniel@example.sg is replaced.
