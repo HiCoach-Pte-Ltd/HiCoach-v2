@@ -5,8 +5,10 @@ switch, the weeks before and after) is "Cutover plan" in `docs/requirements.md`.
 doing, and why, is "Cutover night: what to stop, in what order" in `docs/migration/v1-findings.md`,
 section 5. The import itself is `docs/superpowers/plans/2026-12-12-v1-import.md`.
 
-**Not run.** Nothing here has been run on a real copy of v1. The commands have run on the made-up v1
-of the tests only. The times in "How long each step took" are empty until the rehearsal.
+**Rehearsed once, for the commands of steps 6 to 8.** On 21 and 22 Dec 2026 Joshua ran the import, the
+fill forward and the check on a real copy of v1 (the snapshot of 17 Dec), and every number passed ("The
+first rehearsal", below). The rest of the night has not been rehearsed: stopping v1, taking the final
+copy, files, saved cards, and the sign-ins and payments a person tries at the end.
 
 **Not written yet.** The live v2 on Google Cloud does not exist (`.github/workflows/` has no deploy for
 it). The steps below say what must happen; the exact clicks for the live site are added when it is
@@ -106,15 +108,44 @@ night", above).
 
 ## How long each step took
 
-Filled in at the rehearsal.
+From the first rehearsal. Each time is from starting the job to its end.
 
 | Step | Time |
 |---|---|
-| Restoring the copy | |
-| Dry run of the import | |
-| The import | |
-| The fill forward | |
-| The check | |
+| Restoring the copy | not timed for the 17 Dec copy; the 12 Dec one took 5 min 32 s |
+| Dry run of the import | 32 s |
+| The import | 45 s |
+| Dry run of the fill forward | 26 s |
+| The fill forward | 28 s |
+| The check | 24 s |
+
+## The first rehearsal (21 and 22 Dec 2026)
+
+On the copy of 17 Dec, loaded into `v1_copy`. The dry run was on 21 Dec, the rest on 22 Dec, with the code
+the rehearsal site had on 21 Dec.
+
+| | In v1 | Moved | Left out |
+|---|---|---|---|
+| Logins | 948 | 768 | 180: 84 closed, 91 never confirmed, 3 staff, 2 test |
+| Coaches | 58 | 29 | 29: 28 deleted, 1 whose login did not move |
+| Students | 716 | 658 | 58: 56 deleted, 2 whose login did not move |
+| Credit balances | 30 | 26 | 4: 3 empty, 1 whose coach did not move |
+| Packages on sale | 26 | 17 | 9: 6 deleted, 3 outside 2 to 100 hours |
+| Weekly lessons | 38 | 5 | 33: 28 not running, 2 never accepted, 3 whose next time has passed |
+| Upcoming bookings | 4 | 4 | 0 |
+| Past bookings | 824 | 816 | 8: 6 still open after their end, 1 closed account, 1 whose student did not move |
+| Chats | 515 | 249 | 266: 172 with staff, 70 with no text to move, 24 where a person did not move |
+| Messages | 4,395 | 4,030 | 365: 332 in those chats, 33 with no text |
+
+- The fill forward made 17 lessons for the 5 weekly lessons and reserved 1,020 minutes of credit for them.
+- The check: 4 of 4 upcoming bookings the same in v2; 18 weeks of weekly lessons, each with a lesson; no
+  date with two lessons; no balance with more taken than it holds; no refund owed. "Every number passes."
+- All 768 email addresses were replaced and all 658 phone numbers blanked.
+- **The age of the copy changes the counts.** v1's copy stands still and the clock does not. The 3 weekly
+  lessons whose next time has passed are only this: the same test on the same copy found none on 18 Dec
+  (query 8.57), 2 on 21 Dec and 3 on 22 Dec. On the night the copy is fresh, so expect them to move. Run a
+  rehearsal within a day of taking its copy.
+- No wallet lacked an expiry date, and no upcoming credit lesson lacked a usable wallet.
 
 ## After the night
 

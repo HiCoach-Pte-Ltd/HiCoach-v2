@@ -282,8 +282,8 @@ added to one of the two lists in the code, and to the tables above.
 
 ## Running the import
 
-Added 21 Dec 2026. **Not run for real.** The command passes `bash -n` and shellcheck; the import, the
-fill forward and the check it starts are tested on a made-up v1 only.
+Added 21 Dec 2026. Joshua ran `dry`, `write`, `fill-dry`, `fill` and `check` for real on 21 and 22 Dec 2026,
+and every number passed (`docs/deploy/cutover.md`, "The first rehearsal"). `empty` has not been run.
 
 `bash rehearsal.sh import <step>` runs one step as a Cloud Run job, `hicoach-rehearsal-import`: the
 rehearsal site's own code, on its private network, against its database. The job runs as an account of
@@ -371,14 +371,13 @@ Each "Step:" line says how many seconds the step took. Those go into the table i
 the steps above. Ask Claude for the Cloud Shell block if you want to sign in to the rehearsal site
 as yourself.
 
-To confirm on screen: that a Cloud Run job can use the private network the way the site does; that
-the job's lines show in the log within 15 seconds of its end; and that `db:schema:load` is allowed
-for the login `v2_rehearsal`.
+Seen on the real runs: the job reaches the database over the private network, and its lines show in the
+log within 15 seconds of its end. To confirm on screen: that `db:schema:load` (`empty`) is allowed for
+the login `v2_rehearsal`.
 
 ## Opening the rehearsal site
 
-Today there is little to see. The rehearsal v2 is empty until an import has run, and the button that
-runs the import isn't built yet. One page shows that the site and its database work:
+The rehearsal v2 holds the import of 22 Dec 2026, but there is no way to sign in to the site yet. One page shows that the site and its database work:
 
 **1.** In Cloud Shell, paste this line and press Enter. Leave it running.
 
@@ -514,8 +513,8 @@ could read a table there has not been tried on Cloud SQL.
 
 These come in the next pull requests. The script marks the place of each with the word `PLACEHOLDER`.
 
-1. Built 21 Dec 2026, as a command and not a GitHub button: `bash rehearsal.sh import` ("Running the import", above). Not run on Google Cloud.
-2. Built 12 Dec 2026: replacing every email address and phone number in the rehearsal v2. The import does it itself ("The import replaces every contact", above). Not run on Google Cloud.
+1. Built 21 Dec 2026, as a command and not a GitHub button: `bash rehearsal.sh import` ("Running the import", above). Run on Google Cloud on 21 and 22 Dec 2026.
+2. Built 12 Dec 2026: replacing every email address and phone number in the rehearsal v2. The import does it itself ("The import replaces every contact", above). Run on Google Cloud on 22 Dec 2026.
 3. Putting new code on the rehearsal site from GitHub. Until then, `bash rehearsal.sh site` copies the test site's.
 4. Signing in to the rehearsal site, for Joshua and for staff.
 
