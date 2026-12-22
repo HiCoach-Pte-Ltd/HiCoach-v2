@@ -441,6 +441,14 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal "Daniel set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec. Each late cancellation comes back as credit to book with Daniel again.",
                  words(lisa, "student_holiday_set", data: set.merge(set_by_name: "Daniel Reyes", waived: true,
                                                                    lessons: [ set[:lessons].first.merge(charged: true) ])).body
+    late = set.merge(lessons: [ set[:lessons].first.merge(charged: true), { starts_at: "2026-12-27T09:00:00+08:00", learner_name: "Chloe", charged: false } ])
+    assert_equal "Tom set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec and Sun 27 Dec. " \
+                 "The lesson on Sat 26 Dec is a late cancellation, so it is charged.",
+                 words(lisa, "student_holiday_set", data: late.merge(set_by_name: "Tom Moh")).body
+    both = late.merge(lessons: late[:lessons].map { _1.merge(charged: true) }, to_coach: true)
+    assert_equal "Lisa set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec and Sun 27 Dec. " \
+                 "The lessons on Sat 26 Dec and Sun 27 Dec are late cancellations, so they are charged.",
+                 words(daniel, "student_holiday_set", data: both).body
     assert_equal "Marcus set a holiday, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec.",
                  words(daniel, "student_holiday_set", data: set.merge(set_by_name: "Marcus Tan", learner_names: [ "Marcus Tan" ], to_coach: true)).body
 

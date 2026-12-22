@@ -2416,6 +2416,7 @@ Details of student holidays (Confirmed by Joshua, 11 Dec 2026; were Claude's cho
 - A booking in the dates that the coach hasn't answered is taken back, free. A lesson link the coach sent and nobody confirmed is left: the student simply doesn't confirm it. A weekly request that still waits for the coach is left too: when the coach accepts it, its weeks in the holiday are skipped.
 - A request to move a lesson into the holiday's dates is left alone; the student takes theirs back, or declines the coach's.
 - Each coach the holiday changes something with is told once, with the lessons cancelled (and whether each is charged), the weeks skipped and the class places given up. When one parent sets a holiday that cancels a lesson the other parent pays for, that parent is told the same way. The student gets no "week skipped" notice for a week their own holiday skips.
+  - The notice says each late cancellation is charged: "The lesson on Wed 23 Dec is a late cancellation, so it is charged." The coach's page of a lesson a holiday cancelled says whose holiday it was: "For Chloe's holiday, Wed 23 – Tue 29 Dec. Counts as Lisa's late cancellation.", and for the coach's own "For your holiday, Sat 26 – Thu 31 Dec. Lisa isn't charged." Recommended: Claude's choice, 23 Dec 2026 (the wording).
 - A lesson a holiday cancelled says so on its page: "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 9 Jan. Nothing is charged."
 
 Details of removing or changing a student holiday (Confirmed by Joshua, 11 Dec 2026; were Claude's choices; built in piece 5b):
