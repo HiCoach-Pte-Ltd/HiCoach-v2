@@ -61,7 +61,7 @@ dependencies:
   # Push notifications on the phone (slice 8), reached only through
   # lib/core/push/push_phone.dart; the browser build never starts Firebase.
   firebase_core: ^5.2.0
-  firebase_messaging: ^17.1.0
+  firebase_messaging: ^17.2.0
   # Android's notice channels and the coach's full-screen alarm (slice 8),
   # both in firebase_push_phone.dart.
   # Kept below 23, which needs compileSdk 37 (Flutter's default is 36).
