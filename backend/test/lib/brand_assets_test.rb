@@ -24,4 +24,12 @@ class BrandAssetsTest < ActiveSupport::TestCase
       assert_includes css, "#{token}: #{hex}"
     end
   end
+
+  # Grey 2 is 2.9:1 on Paper, under the 4.5:1 text needs: placeholder and disabled text only.
+  test "no page's words are Grey 2" do
+    sheets = Rails.root.glob("app/assets/stylesheets/*.css").reject { |sheet| sheet.basename.to_s == "brand.css" }
+    rules = sheets.flat_map { |sheet| sheet.read.scan(/[^{}]*\{[^{}]*\}/) }
+    assert_operator rules.size, :>, 300
+    assert_empty rules.grep(/[{;\s]color:\s*var\(--grey-2\)/).grep_v(/placeholder|disabled/)
+  end
 end
