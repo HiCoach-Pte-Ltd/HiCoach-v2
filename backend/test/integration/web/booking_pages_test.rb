@@ -699,10 +699,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     assert_includes response.body, "This is your booking page."
+    assert_includes response.body, "Students pick a time here"
     assert_select "a.web-book-message", 0, "nobody writes to themselves"
     assert_not_includes response.body, %(name="times[]")
 
     coach.coach_sports.update_all(hourly_rate_cents: nil)
+    at_sample_time { get PAGE }
+    assert_includes response.body, "This is your booking page. Students can&#39;t book on this page yet. Still to add: your rate."
+    assert_not_includes response.body, "Students pick a time here"
     reset!
     at_sample_time { get PAGE }
     assert_includes response.body, "Daniel isn&#39;t taking bookings here yet. Message Daniel to set up a lesson."

@@ -64,7 +64,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Ada Low", "Ben Ong" ], names, "the verified coach first, and no coach who can't be booked"
 
     ada = cards.first
-    assert_select ada, "a.web-explore-link[href='/ada-low']", "Ada Low"
+    assert_select ada, "a.web-explore-link[href=?]", "/ada-low?from=%2Fexplore", "Ada Low"
     assert_select ada, ".web-explore-verified span[aria-hidden=true]", "Verified Coach"
     assert_select ada, ".web-explore-verified .web-sr", "Verified coach"
     assert_select ada, ".web-explore-seal.is-outline", 0
@@ -75,6 +75,30 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
 
     get "/ada-low"
     assert_response :ok, "the card's address is the booking page"
+  end
+
+  test "a coach's page goes back to Find a coach with its filters, also after signing in there; from Home, to Home" do
+    make_coach("Ada Low", tags: %w[kid_friendly])
+    make_coach("Ben Ong")
+    find = "/explore?sport=tennis&tags=kid_friendly"
+    get find
+    get css_select("a.web-explore-link").sole["href"]
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/ada-low" }
+    follow_redirect!
+    assert_select "a.web-head-back[href=?]", find, "Find a coach"
+    get "/ada-low?length=90"
+    assert_select "a.web-head-back[href=?]", find, "Find a coach"
+    get "/ben-ong"
+    assert_select "a.web-head-back[href='/home']", "Home"
+
+    get "/home"
+    get "/ada-low"
+    assert_select "a.web-head-back[href='/home']", "Home"
+    # Only Find a coach's own address is taken.
+    [ "https://example.com", "//example.com/explore", "/explorer", "/account" ].each do |from|
+      get "/ada-low", params: { from: from }
+      assert_select "a.web-head-back[href='/home']", "Home"
+    end
   end
 
   test "signed in, the same page, with no tab marked" do

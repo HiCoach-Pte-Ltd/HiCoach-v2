@@ -41,6 +41,7 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     rows = css_select("details.web-pick summary").map { |summary| summary.css("span").map(&:text) }
     assert_equal [ [ "Place", "Agree with Daniel" ], [ "Court booking", "Not sure yet" ], [ "Title and note", "Add" ] ], rows
     assert_equal "Needed for a class", css_select('[data-book-row="place"]').sole["data-needed"]
+    assert_select '[data-place-for="class"][hidden]', text: "A group class needs a place, so your friends know where to go."
     [ %(name="location_name"), %(name="location_detail"), %(name="court_booker" value="coach"), %(name="note" rows="3" maxlength="300") ]
       .each { assert_includes response.body, _1 }
     # Payments are off here: nothing is held, so the line is only the cancelling.
@@ -192,6 +193,8 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       assert_equal "S$160 is held on your card, not taken. #{first}", line(times: [ tonight, SUNDAY ])
       assert_equal "S$80 a lesson. #{first}", line(times: [ tonight ], repeat: "1")
       assert_equal "S$80 is held on your card, not taken. #{one}", line(day: "2026-12-12", starts: "17:15", minutes: "60")
+      CoachSport.where(coach_profile: coach).update_all(class_rates: { "2" => 6000 })
+      assert_equal "S$80 is held on your card, not taken. #{one.sub('lesson', 'class')}", line(times: [ tonight ], class_size: "2")
 
       # It is what cancelling the lesson then costs.
       at_sample_time do
