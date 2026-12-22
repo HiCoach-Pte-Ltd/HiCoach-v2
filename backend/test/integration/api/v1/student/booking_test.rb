@@ -103,6 +103,25 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
                  longer["days"].find { _1["date"] == "2026-12-14" }["parts"].flat_map { _1["starts"] }.find { _1["starts_at"] == "2026-12-14T18:00:00+08:00" }["taken_line"]
   end
 
+  test "the coach's classes anyone can join, 3 to show and the rest behind a line; not one hidden from the login" do
+    classes = (1..5).map do |n|
+      GroupClasses::Create.new(daniel, ActionController::Parameters.new(
+        starts_at: "2026-12-#{13 + n}T15:00:00+08:00", duration_minutes: 90, location_name: "Kallang Tennis Centre", capacity: 2,
+        rates: [ { students: 1, hourly_rate_cents: 6000 }, { students: 2, hourly_rate_cents: 4000 } ], title: "Clinic #{n}", listed: n < 5
+      ), now: Time.current).call
+    end
+    screen = ask
+    assert_equal [ "Group classes", [ "Clinic 1", "Clinic 2", "Clinic 3", "Clinic 4" ], 3, "Show 1 more class" ],
+                 [ screen["classes_heading"], screen["classes"].map { _1["title"] }, *screen.values_at("classes_shown", "more_classes_label") ]
+    assert_equal [ "Mon 14 Dec, 3:00 pm · 1 h 30 min", "2 of 2 places left", "https://hicoach.app/g/#{classes.first.display_code}" ],
+                 screen["classes"].first.values_at("when_line", "places_line", "web_url")
+
+    GuardianLink.find_or_create_by!(parent: lisa, learner: learners(:chloe))
+    GroupClassHiding.create!(group_class: classes.first, learner: learners(:chloe))
+    screen = ask
+    assert_equal [ [ "Clinic 2", "Clinic 3", "Clinic 4" ], nil ], [ screen["classes"].map { _1["title"] }, screen["more_classes_label"] ]
+  end
+
   # Slice 11, piece 5: what the app's booking screen shows from piece 6.
   test "the rating, the newest 5 reviews that show as others see them, and how many show in all" do
     reviews = (1..7).map do |n|

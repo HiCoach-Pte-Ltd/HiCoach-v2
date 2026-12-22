@@ -12,7 +12,7 @@ module Student
       # The booking screen for one coach at one length.
       def self.screen(page)
         { coach: coach(page), **reviews(page), reviews_heading: BookingPage::REVIEWS_HEADING, all_reviews_label: BookingPage::ALL_REVIEWS_LABEL,
-          price_lines: page.price_lines, **state(page),
+          price_lines: page.price_lines, **state(page), **classes(page),
           packages: page.packages_label&.then { { label: _1, api_path: "/api/v1/student/coaches/#{page.coach.slug}/packages" } },
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
@@ -152,6 +152,13 @@ module Student
           reviews: page.reviews.map(&:to_h), all_reviews_count: rating.count }
       end
 
+      # The coach's "Anyone" classes, as on hicoach.app's booking page: the first classes_shown of them show, the
+      # rest behind more_classes_label.
+      def self.classes(page)
+        { classes_heading: BookingPage::CLASSES_HEADING, classes: page.classes.map(&:row), classes_shown: BookingPage::CLASSES_SHOWN,
+          more_classes_label: page.more_classes_label }
+      end
+
       # state: open, closed, stopped or owes (a lesson unpaid). state_line says why the times can't be asked for;
       # for owes, web_label and web_url open hicoach.app's card page, and for stopped, HiCoach's WhatsApp chat.
       # With no card yet the times are asked for as usual, and sending is refused with card_needed.
@@ -195,7 +202,7 @@ module Student
                    "Each lesson is free to cancel until #{page.window_line}." ].compact,
           yes_label: REPEAT_LABEL, no_label: one ? "Just this lesson" : "Just these lessons" }
       end
-      private_class_method :coach, :state, :promo, :day, :start, :weekly
+      private_class_method :coach, :classes, :state, :promo, :day, :start, :weekly
     end
   end
 end

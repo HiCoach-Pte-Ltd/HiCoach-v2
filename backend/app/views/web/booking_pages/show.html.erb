@@ -33,12 +33,12 @@
 
   <% if @page.classes.any? %>
     <section class="web-section web-classes" aria-labelledby="book-classes">
-      <h2 class="web-section-label" id="book-classes">Group classes</h2>
+      <h2 class="web-section-label" id="book-classes"><%= Student::BookingPage::CLASSES_HEADING %></h2>
       <%= render "classes", classes: @page.classes.first(Student::BookingPage::CLASSES_SHOWN) %>
-      <% if (more = @page.classes.drop(Student::BookingPage::CLASSES_SHOWN)).any? %>
+      <% if @page.more_classes_label %>
         <details class="web-more">
-          <summary>Show <%= pluralize(more.size, "more class", plural: "more classes") %></summary>
-          <%= render "classes", classes: more %>
+          <summary><%= @page.more_classes_label %></summary>
+          <%= render "classes", classes: @page.classes.drop(Student::BookingPage::CLASSES_SHOWN) %>
         </details>
       <% end %>
     </section>
