@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -162,7 +163,8 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
         ],
         startsOn: _riseReached(p) ? p.risesFromOn : null,
       );
-      if (mounted) context.pop(lines);
+      if (!mounted) return;
+      context.canPop() ? context.pop(lines) : context.go(Routes.settingsRates);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {

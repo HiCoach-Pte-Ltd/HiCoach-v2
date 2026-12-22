@@ -407,6 +407,22 @@ void main() {
       expect(app.requestsTo('GET', _path), hasLength(1));
     });
 
+    testPhone('opened by its own address, it goes to the list once saved', (
+      t,
+    ) async {
+      final app = _app();
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.settingsPromoCodeNew);
+      await t.pumpAndSettle();
+      await t.enterText(_box('promo-code'), 'SUMMER10');
+      await t.enterText(_box('promo-value'), '10');
+      await t.pumpAndSettle(packageLiveDelay);
+      await t.tap(_save);
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', _path), hasLength(1));
+      expect(_at(app), Routes.settingsPromoCodes);
+    });
+
     testPhone('an amount code for a set number of weeks sends cents and the '
         'weeks, which stop at the most the server allows', (t) async {
       final app = _app();

@@ -326,6 +326,31 @@ void main() {
     );
   });
 
+  testPhone('both rate forms, opened by their own address, go to Sports and '
+      'rates once saved', (t) async {
+    final app = ratesApp();
+    await app.pump(t);
+    final router = app.container.read(routerProvider);
+
+    router.go(Routes.priceChange(_tennis));
+    await t.pumpAndSettle();
+    await t.enterText(rateBox(), '90');
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('applies-new_bookings')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save new rate'));
+    await t.pumpAndSettle();
+    expect(router.state.uri.toString(), Routes.settingsRates);
+
+    router.go(Routes.classRates(_tennis));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Save rates'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('PUT', _classRatesPath), hasLength(1));
+    expect(router.state.uri.toString(), Routes.settingsRates);
+  });
+
   testPhone('a refused rate shows the message; typing again starts over', (
     t,
   ) async {

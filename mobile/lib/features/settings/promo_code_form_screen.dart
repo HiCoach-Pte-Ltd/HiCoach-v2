@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -174,7 +175,8 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         if (_maxUses.text.trim().isNotEmpty) 'max_uses': _typed(_maxUses.text),
         if (_endsOn case final day?) 'ends_on': isoDate(day),
       });
-      if (mounted) context.pop();
+      if (!mounted) return;
+      context.canPop() ? context.pop() : context.go(Routes.settingsPromoCodes);
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {
