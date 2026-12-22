@@ -600,6 +600,76 @@ void main() {
       expect(_count(app, 'POST', _card), 0);
     });
 
+    testPhone('an answer lost after the card was typed in: the next tap sends '
+        'that card again, with no second form', (t) async {
+      var lost = true;
+      final form = FakeCardForm();
+      final app = _app(
+        card: _none,
+        form: form,
+        reply: (o) {
+          if (o.method != 'POST' || o.path != _card || !lost) return null;
+          lost = false;
+          return offline(o);
+        },
+      );
+      await _open(t, app);
+      await _tap(t, _filled('Add a card'));
+      expect(find.textContaining('Could not reach HiCoach.'), findsOneWidget);
+      await _tap(t, _filled('Add a card'));
+      expect(form.sessions, hasLength(1));
+      final sent = app.requestsTo('POST', _card).toList();
+      expect(sent, hasLength(2));
+      expect(sent.last.data, sent.first.data);
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+      expect(find.textContaining('Could not reach HiCoach.'), findsNothing);
+
+      // Kept: the button is for another card again.
+      await _tap(t, _outlined('Use a different card'));
+      expect(form.sessions, hasLength(2));
+    });
+
+    testPhone('a card the server turned down is not sent again: the next tap '
+        'opens the form', (t) async {
+      final form = FakeCardForm();
+      final app = _app(
+        card: _none,
+        form: form,
+        reply: (o) => o.method == 'POST' && o.path == _card
+            ? _refusal(409, 'card_not_saved', 'Try adding it again.')
+            : null,
+      );
+      await _open(t, app);
+      await _tap(t, _filled('Add a card'));
+      await _tap(t, _filled('Add a card'));
+      expect(form.sessions, hasLength(2));
+    });
+
+    testPhone('read again after a lost answer, a card that was saved after all '
+        'is not sent again', (t) async {
+      var reads = 0;
+      final form = FakeCardForm();
+      final app = _app(
+        form: form,
+        reply: (o) => switch ((o.method, o.path)) {
+          ('GET', _card) => jsonReply(200, reads++ == 0 ? _none : _saved),
+          ('POST', _card) => offline(o),
+          _ => null,
+        },
+      );
+      await _open(t, app);
+      await _tap(t, _filled('Add a card'));
+      await t.fling(
+        find.text(_none['none_line'] as String),
+        const Offset(0, 400),
+        1000,
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+      await _tap(t, _outlined('Use a different card'));
+      expect(form.sessions, hasLength(2));
+    });
+
     for (final (status, code, sentence, at) in [
       (
         409,
@@ -722,6 +792,34 @@ void main() {
 
       checking.complete();
       await t.pumpAndSettle();
+      expect(_path(app), Routes.studentCard);
+    });
+
+    testPhone('an answer lost after the bank approved: the next tap asks the '
+        'server about that approval, and goes back', (t) async {
+      var lost = true;
+      final form = FakeCardForm();
+      final app = _app(
+        form: form,
+        reply: (o) {
+          if (o.method != 'POST' || !lost) return null;
+          if (o.path == _approval) {
+            lost = false;
+            return offline(o);
+          }
+          return null;
+        },
+      );
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      await _tap(t, _filled('Approve with your bank'));
+      expect(find.textContaining('Could not reach HiCoach.'), findsOneWidget);
+      await _tap(t, _filled('Approve with your bank'));
+      expect(form.sessions, hasLength(1));
+      expect(_count(app, 'POST', '$_approval/setup'), 1);
+      final sent = app.requestsTo('POST', _approval).toList();
+      expect(sent, hasLength(2));
+      expect(sent.last.data, sent.first.data);
       expect(_path(app), Routes.studentCard);
     });
 

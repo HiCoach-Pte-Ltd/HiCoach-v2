@@ -12,7 +12,7 @@ module Student
       # The booking screen for one coach at one length.
       def self.screen(page)
         { coach: coach(page), **reviews(page), reviews_heading: BookingPage::REVIEWS_HEADING, all_reviews_label: BookingPage::ALL_REVIEWS_LABEL,
-          price_lines: page.price_lines, **state(page),
+          price_lines: page.price_lines, **state(page), message_label: page.message_label,
           packages: page.packages_label&.then { { label: _1, api_path: "/api/v1/student/coaches/#{page.coach.slug}/packages" } },
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
@@ -38,7 +38,7 @@ module Student
                    choices: page.court_choices.map { |value, label| { value: value, label: label } } },
           title: { label: page.title_label, hint: page.title_hint, max: page.title_max },
           note: { unset: page.note_unset, label: page.note_label, max: page.note_max },
-          promo: promo(page), money_line: page.money_line, card_line: page.card_line, button: page.button }
+          promo: promo(page), money_line: page.money_line, card_line: page.card_line, button: page.button, sending_label: page.asking_sending }
       end
 
       # The coach's packages on offer (PackageLinks::Offered), which the screen's "Buy a package" opens, as

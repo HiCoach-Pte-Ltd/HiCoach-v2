@@ -775,6 +775,7 @@ GoRouter buildRouter({
             final AskingCard asking => asking,
             _ => null,
           },
+          closes: state.extra != null,
         ),
       ),
       _ownScreen(

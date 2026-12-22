@@ -27,6 +27,7 @@
   "price_lines": ["Tennis · S$80 an hour"],
   "state": "open",
   "state_line": null,
+  "message_label": "Message Daniel",
   "web_label": null,
   "web_url": null,
   "packages": null,
@@ -111,5 +112,6 @@
   },
   "money_line": "Free to cancel until 24 hours before.",
   "card_line": null,
-  "button": "Book now"
+  "button": "Book now",
+  "sending_label": "Sending your booking"
 }

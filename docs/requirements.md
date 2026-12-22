@@ -2884,7 +2884,7 @@ Built 12 Dec 2026 (the server and hicoach.app first, then the app's screen): Dec
 
 The app's screen, built 12 Dec 2026 (Recommended: Claude's choice, 12 Dec 2026, where the drawing and the rules above are silent or differ):
 
-- A "Waiting for you" card opens the lesson's screen in the app: the time, "Accept this lesson?" (or "Accept this weekly lesson?") with Accept and Decline, the rows the link page has (when, length, place, court, who it is for, price), how it is paid, the coach's note and "Message Daniel".
+- A "Waiting for you" card opens the lesson's screen in the app: the time, "Accept this lesson?" (or "Accept this weekly lesson?") with how it is paid right above Accept and Decline, the rows the link page has (when, length, place, court, who it is for, price), the coach's note and "Message Daniel".
 - Accept opens the lesson's page on hicoach.app until accepting moves into the app, which needs the card (piece A5). "Message Daniel" opens the chat on hicoach.app until the app has its own (piece A8). Accepting moved into the app on 16 Dec 2026; see below.
 
 Accepting in the app, built 16 Dec 2026 (Recommended: Claude's choice, 16 Dec 2026, where the drawing and the rules above are silent):
