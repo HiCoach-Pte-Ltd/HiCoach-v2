@@ -20,7 +20,9 @@ module GroupClasses
   #   as taken.
   # - A member who gave up a week and joins again only comes back to it (weeks_back): the parent who
   #   booked the weekly class goes on paying for it. When the other parent adds them back, only that
-  #   one week is theirs to pay for.
+  #   one week is theirs to pay for. That holds when the weekly place ends meanwhile, before the bank approves
+  #   the payment (GroupClassPlace#one_week) or after the page said so (one_week): joining never gives more
+  #   than was asked for.
   #
   # While payments are on (spec, "Paying per class, the hold"), joining needs a saved card, and an
   # account that owes for something it had can't join. For a class within 6 days each learner's place
@@ -49,11 +51,19 @@ module GroupClasses
     def self.in_ids(group_class)
       confirmed = group_class.places.confirmed.pluck(:learner_id)
       series = group_class.group_class_series
-      series ? confirmed & series.members.confirmed.pluck(:learner_id) : confirmed
+      series ? confirmed & members_on(group_class).map(&:learner_id) : confirmed
     end
 
-    # child_birth_years: the birth year typed beside each name, in the same order.
-    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [])
+    # The members of its weekly class who come to this class: not one who cancelled the entire series and
+    # keeps their place until a day before it (leaves_on).
+    def self.members_on(group_class)
+      date = group_class.starts_at.in_time_zone.to_date
+      group_class.group_class_series.members.confirmed.includes(:learner).select { _1.there_on?(date) }
+    end
+
+    # child_birth_years: the birth year typed beside each name, in the same order. one_week: the ids of the
+    # learners the page said this week only for (Page#one_week_ids).
+    def initialize(group_class, user, now:, myself: false, child_names: [], child_birth_years: [], one_week: [])
       @class = group_class
       @user = user
       @now = now
@@ -64,6 +74,7 @@ module GroupClasses
       @child_names = @children.map(&:first)
       @coach = group_class.coach_profile
       @series = group_class.group_class_series
+      @one_week = Array(one_week).map(&:to_s)
     end
 
     # Result status :joined (learners: those who took a place now), :taken, or :needs_approval
@@ -85,6 +96,7 @@ module GroupClasses
         refuse("class_closed") unless Page.open?(@class, @now)
 
         next taken if @class.joined.zero? && !@series && !free?
+        @one_week = places.select(&:one_week).map(&:learner_id)
         refuse("class_full") unless room?(places.map(&:learner_id))
 
         join(places.map(&:learner))
@@ -115,10 +127,13 @@ module GroupClasses
     def start
       @class.reload
       check
+      # Only a student another account booked every week can have been offered one week.
+      @one_week &= @series ? @series.members.where.not(payer: @user).pluck(:learner_id) : []
       in_class = @class.places.confirmed.pluck(:learner_id)
       return taken if in_class.empty? && !@series && !free?
 
-      there = self.class.in_ids(@class)
+      # Someone asked for one week, who has it already, has nothing more to join.
+      there = self.class.in_ids(@class) | (@one_week & in_class)
       wanted = wanted_learners.reject { there.include?(_1.id) }
       refuse("class_full") unless room?(wanted.map(&:id), behind_the_line: true)
 
@@ -132,7 +147,7 @@ module GroupClasses
 
       # Someone in an earlier try that wasn't finished, and not in this one.
       paying.where.not(learner: fresh).update_all(status: "cancelled", updated_at: @now)
-      fresh.each { @class.place_for(_1, @user).update!(payer: @user, status: "paying", updated_at: @now) }
+      fresh.each { @class.place_for(_1, @user).update!(payer: @user, status: "paying", one_week: one_week?(_1), updated_at: @now) }
       Result.new(status: :paying)
     end
 
@@ -142,7 +157,7 @@ module GroupClasses
       return true if learner_ids.empty?
 
       new_here = learner_ids - @class.places.confirmed.pluck(:learner_id)
-      new_ones = learner_ids - members
+      new_ones = learner_ids - members - (@one_week & learner_ids)
       return false if new_here.size > WaitingList.spaces(@class) || (@series && new_ones.size > WaitingList.spaces_every_week(@series))
 
       !(behind_the_line && WaitingList.ahead?(@class, @now))
@@ -192,9 +207,11 @@ module GroupClasses
     # Inside the coach's lock: these learners take their places. For someone in the weekly class already
     # that is never joining it anew, which would make this account the payer of every week.
     def join(learners)
-      back = @series ? @series.members.confirmed.where(learner: learners).includes(:learner).to_a : []
+      back = @series ? self.class.members_on(@class).select { learners.include?(_1.learner) } : []
       back.each { TakePlaces.call([ _1.learner ], payer: @user, classes: weeks_back(_1), now: @now) }
       new_here = learners - back.map(&:learner)
+      this_week, new_here = new_here.partition { one_week?(_1) }
+      TakePlaces.call(this_week, payer: @user, classes: [ @class ], now: @now) if this_week.any?
       TakePlaces.call(new_here, payer: @user, classes: classes_joined, now: @now, every_week: @series.present?) if new_here.any?
       tell_coach(learners, @class.joined) if learners.any?
       Result.new(status: :joined, learners: learners)
@@ -217,6 +234,11 @@ module GroupClasses
     def wanted_learners
       own = Learner.find_by(user: @user) || Learner.create!(user: @user, name: @user.name) if @myself
       [ own, *@children.map { |name, year| Children.find_or_add(@user, name: name, birth_year: year, now: @now) } ].compact
+    end
+
+    # Whether joining is for this week of the weekly class only: they are booked every week.
+    def one_week?(learner)
+      @series.present? && (@one_week.include?(learner.id) || self.class.members_on(@class).any? { _1.learner_id == learner.id })
     end
 
     # The weeks a member of the weekly class gets back: this one, and for the parent who pays for the

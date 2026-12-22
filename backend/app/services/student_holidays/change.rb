@@ -43,7 +43,10 @@ module StudentHolidays
     # A week of a weekly class the learner is a member of. place: the place the holiday gave up, or
     # nil for a week made during the holiday, which gave the member none. why: nil when the place
     # comes back; soon or full when it stays given up.
-    ClassWeek = Struct.new(:group_class, :place, :member, :why, keyword_init: true)
+    ClassWeek = Struct.new(:group_class, :place, :member, :why, keyword_init: true) do
+      # Who pays for that week: the other parent, for one they added.
+      def payer = place&.payer || member.payer
+    end
 
     attr_reader :holiday, :back, :staying
 
@@ -364,13 +367,13 @@ module StudentHolidays
       told.each { |coach| record(coach.user, coach: coach) }
       return tell_family if by_coach?
 
-      payers = @back.map { _1.series.payer } + class_back.map { _1.member.payer } + added_plans.flat_map { Set.other_payers(_1, @by) }
+      payers = @back.map { _1.series.payer } + class_back.map(&:payer) + added_plans.flat_map { Set.other_payers(_1, @by) }
       payers.compact.uniq.reject { _1.id == @by.id }.each { |payer| record(payer, payer: payer) }
     end
 
     # The coach changed a coach's holiday: everyone told when it was set hears all of it.
     def tell_family
-      people = StudentHolidays.told(@learner) + @back.map { _1.series.payer } + class_back.map { _1.member.payer } +
+      people = StudentHolidays.told(@learner) + @back.map { _1.series.payer } + class_back.map(&:payer) +
                added_plans.flat_map { Set.told_by_coach(_1) }
       people.compact.uniq.each { record(_1, coach: @coach) }
     end
@@ -378,7 +381,7 @@ module StudentHolidays
     # The coach's own notification says to_coach (the push's words, Push::Words).
     def record(user, coach: nil, payer: nil)
       back = @back.select { coach ? _1.series.coach_profile == coach : _1.series.payer == payer }
-      classes = class_back.select { coach ? _1.group_class.coach_profile == coach : _1.member.payer == payer }
+      classes = class_back.select { coach ? _1.group_class.coach_profile == coach : _1.payer == payer }
       added = added_plans.map { Set.changes(_1, coach: coach, payer: payer) }
       Notify.record(user: user, kind: removing? ? "student_holiday_removed" : "student_holiday_changed",
                     data: { was_starts_on: was[0].iso8601, was_ends_on: was[1].iso8601,

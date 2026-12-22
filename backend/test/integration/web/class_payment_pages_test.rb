@@ -235,6 +235,32 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The page said "for Wed 16 Dec only"; Lisa ends the weekly class before Tom taps the button.
+  test "Tom's join form sends that it is for one week, and he gets no more when Lisa ends the weekly class first" do
+    chloe = learners(:chloe)
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse", whatsapp_number: "+6591239999")
+    [ lisa, tom ].each { give_card(_1) }
+    with_payments do
+      travel_to(now) do
+        ParentLinks.accept(ParentLinks.create(lisa, chloe, now: now), tom, now: now)
+        GroupClass.where(id: @class.id).update_all(status: "cancelled")
+        @class = make_class("2026-12-16T08:00:00+08:00", repeats: true)
+        GroupClasses::Join.new(@class, lisa, now: now, child_names: [ "Chloe" ]).call
+        GroupClasses::Leave.new(@class, lisa, learner_id: chloe.id, scope: "this_class", now: now).call
+        post "/auth/password", params: { email: tom.email, password: "correct-horse", return_to: path }
+        get path
+        promised = css_select("form[action$='/join'] input[name='one_week[]']").map { _1["value"] }
+        assert_equal [ chloe.id ], promised
+
+        week = @class.group_class_series.group_classes.order(:starts_at).second
+        GroupClasses::Leave.new(week, lisa, learner_id: chloe.id, scope: "every_week", now: now).call
+        post "#{path}/join", params: { child_names: [ "Chloe" ], one_week: promised }
+      end
+      assert_equal [ [ @class.id, tom.id ] ], GroupClassPlace.confirmed.where(learner: chloe).pluck(:group_class_id, :payer_id)
+      assert_empty @class.group_class_series.members.confirmed
+    end
+  end
+
   test "someone else's place has no approval page" do
     give_card(users(:marcus))
     with_payments do |fake|

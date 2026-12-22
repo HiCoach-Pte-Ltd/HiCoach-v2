@@ -12,7 +12,7 @@ module GroupClasses
       empty = classes.reject { _1.weekly? || _1.joined.positive? }
       learners.each do |learner|
         # A member first: how they pay is kept on each place (GroupClassPlace#monthly).
-        member = join_series(series, learner, payer, monthly) if series
+        member = join_series(series, learner, payer, monthly, classes.first) if series
         there = classes.select { member.nil? || member.there_on?(_1.starts_at.in_time_zone.to_date) }
         there.each { take(_1, learner, payer, free_until) }
         end_tries(there, learner)
@@ -37,9 +37,11 @@ module GroupClasses
           .update_all(status: "cancelled", updated_at: Time.current)
     end
 
-    def self.join_series(series, learner, payer, monthly)
+    # first: the first class they get a place in. Someone whose last day (leaves_on) is before it joins anew.
+    def self.join_series(series, learner, payer, monthly, first)
       member = series.members.find_or_initialize_by(learner: learner)
-      member.assign_attributes(pays_monthly: false, leaves_on: nil) unless member.persisted? && member.status == "confirmed"
+      there = member.persisted? && member.status == "confirmed" && member.there_on?(first.starts_at.in_time_zone.to_date)
+      member.assign_attributes(pays_monthly: false, leaves_on: nil) unless there
       member.pays_monthly = true if monthly
       member.update!(payer: payer, status: "confirmed")
       member

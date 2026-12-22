@@ -93,10 +93,11 @@ module Student
       OWES_LINE = "A lesson you've had isn't paid for yet. Pay for it before you join.".freeze
       CARD_LINE = "Classes are paid by card. Nothing is taken when you add it.".freeze
 
-      # The join form: who, the lines under it (what is held on the card, and when), and its button.
+      # The join form: who, the lines under it (what is held on the card, and when), and its button. one_week: the
+      # learners the lines say this week only for, which the app sends back with the form.
       def join_step
         { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?, GroupClasses::Join),
-          lines: [ @page.weekly_line, @page.payment_line ].compact, ways: nil, button: @page.join_button,
+          one_week: @page.one_week_ids, lines: [ @page.weekly_line, @page.payment_line ].compact, ways: nil, button: @page.join_button,
           blocked: blocked("Add a card to join") }
       end
 

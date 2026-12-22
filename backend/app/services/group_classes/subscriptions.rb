@@ -91,13 +91,23 @@ module GroupClasses
     private
 
     # The next place no paid month covers, once its hold is TOLD_BEFORE_HOLD away or less, that isn't held.
-    # Only one the payer of the weekly class pays for: a week the other parent added isn't theirs.
+    # Only one the payer of the weekly class pays for: a week the other parent added isn't theirs. None once
+    # they have paid for a class singly since that month, or have one held: they pay for each class already.
     def first_to_hold(member)
+      return if pays_for_each?(member)
+
       last = @now + Lessons::Payment::HOLD_DAYS_BEFORE.days + TOLD_BEFORE_HOLD
       GroupClassPlace.confirmed.where(monthly: false, learner_id: member.learner_id, payer_id: member.payer_id)
                      .where.not(id: CardPayment.where(status: "held").for_classes.select(:group_class_place_id)).joins(:group_class)
                      .where(group_classes: { group_class_series_id: member.group_class_series_id, status: "open", starts_at: @now..last })
                      .order("group_classes.starts_at").first
+    end
+
+    def pays_for_each?(member)
+      paid_at = ClassMonth.paid.where(group_class_series_id: member.group_class_series_id, learner_id: member.learner_id).maximum(:paid_at)
+      CardPayment.where(payer_id: member.payer_id, status: %w[held charged]).where("card_payments.created_at > ?", paid_at)
+                 .joins(group_class_place: :group_class)
+                 .exists?(group_class_places: { learner_id: member.learner_id }, group_classes: { group_class_series_id: member.group_class_series_id })
     end
 
     def told_of_hold?(member)

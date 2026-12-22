@@ -23,6 +23,9 @@
 # (GroupClasses::Monthly). It is never held or charged for, and giving it up never costs more. A
 # place no paid month covers is paid for as any other.
 #
+# one_week: joining (paying) asked for this week of a weekly class only, because the student was booked every week
+# (GroupClasses::Join). It stays so if the weekly place ends before the payment is through.
+#
 # free_until: a place from the waiting list can be given up free until then, however close the class is.
 class GroupClassPlace < ApplicationRecord
   include WritesToCalendar

@@ -186,6 +186,62 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
+  test "someone who pays for a class singly since that month isn't told of a later one" do
+    with_payments do
+      paid_december
+      # 6 Jan was given up in December and joined again in January, so it is held on joining.
+      jan = week("2027-01-06")
+      travel_to(t("2026-12-20 09:00")) do
+        GroupClasses::Leave.new(jan, users(:marcus), learner_id: marcus.id, scope: "this_class", now: Time.current).call
+      end
+      start_january
+      @class = jan
+      join(at: t("2027-01-02 09:00"))
+      assert_equal [ jan ], CardPayment.where(status: "held").map { _1.group_class_place.group_class }
+      run_job(t("2027-01-04 09:00"))
+      assert_empty told(:marcus, "class_month_ending"), "held: from 13 Jan would be wrong"
+      run_job(t("2027-01-06 09:05"))
+      run_job(t("2027-01-11 09:00"))
+      assert_empty told(:marcus, "class_month_ending"), "charged"
+    end
+  end
+
+  test "the notice never names a class held before the month was paid" do
+    with_payments do
+      join
+      run_job(t("2026-12-31 09:00"))
+      travel_to(t("2026-12-31 10:00")) { give_month(@series, learner: learners(:marcus), payer: users(:marcus), now: Time.current) }
+      2.times { |i| run_job(t("2026-12-31 10:05") + (i * 5).minutes) }
+      assert_equal [ "6 Jan" ], CardPayment.where(status: "held").map { _1.group_class_place.group_class.starts_at.in_time_zone.strftime("%-d %b") }
+      assert_empty told(:marcus, "class_month_ending")
+    end
+  end
+
+  test "a payer who was never set up to pay by card is told nothing" do
+    with_payments do
+      paid_december
+      customer = users(:marcus).airwallex_customer_id
+      users(:marcus).update_columns(airwallex_customer_id: nil)
+      # The first run ends the month's cover of 6 Jan; the notice is due from the next.
+      2.times { run_job(t("2026-12-28 09:00")) }
+      assert_empty told(:marcus, "class_month_ending")
+      users(:marcus).update_columns(airwallex_customer_id: customer)
+      run_job(t("2026-12-28 09:05"))
+      assert_equal 1, told(:marcus, "class_month_ending").count
+    end
+  end
+
+  test "someone who paid singly before that month is still told when it ends" do
+    with_payments do
+      join
+      run_job(t("2026-12-16 09:05"))
+      assert_equal 1, CardPayment.where(status: "charged").count
+      travel_to(t("2026-12-17 10:00")) { give_month(@series, learner: marcus, payer: users(:marcus), now: Time.current) }
+      2.times { run_job(t("2026-12-28 09:00")) }
+      assert_equal 1, told(:marcus, "class_month_ending").count
+    end
+  end
+
   test "nobody whose account is switched off or closed is told, and one switched on again is" do
     with_payments do |fake|
       paid_december

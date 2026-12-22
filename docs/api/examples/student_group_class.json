@@ -63,6 +63,7 @@
   },
   "join": {
     "api_path": "/api/v1/student/group_classes/00000000-0000-4000-8000-000000000501/join",
+    "one_week": [],
     "who": {
       "label": "Who is joining?",
       "myself": { "label": "Me, Lisa Moh", "ticked": true, "in": false },

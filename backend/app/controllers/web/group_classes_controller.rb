@@ -27,7 +27,8 @@ module Web
 
       result = GroupClasses::Join.new(@group_class, current_user, now: Time.current, myself: params[:myself],
                                                                   child_names: params[:child_names],
-                                                                  child_birth_years: params[:child_birth_years]).call
+                                                                  child_birth_years: params[:child_birth_years],
+                                                                  one_week: params[:one_week]).call
       joined(result)
     rescue Requests::Refused => e
       flash[:join_error] = e.message

@@ -230,4 +230,189 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
                  "and Lisa still pays for the other weeks.", line.(@tom)
     assert_equal "Joining gives you a place in the class every week.", line.(lisa)
   end
+
+  # Tom's payment, approved by his bank at `at`; the block is what happens after he asked to join.
+  def approve(fake, place, at:)
+    travel_to(at) do
+      intent = Payments::ClassApproval.new(place, @tom, now: at).start.fetch(:intent_id)
+      fake.approve(intent)
+      yield intent if block_given?
+    end
+  end
+
+  test "Lisa ends the weekly class before Tom's bank approves: he still gets that one week, on the page or from the job" do
+    [ true, false ].each do |on_the_page|
+      ActiveRecord::Base.transaction(requires_new: true) do
+        with_payments do |fake|
+          add_chloe(lisa)
+          give_up(lisa)
+          fake.needs_action = true
+          place = add_chloe(@tom).place
+          give_up(lisa, week("2026-12-23"), at: now + 1.minute, scope: "every_week")
+          approve(fake, place, at: now + 2.minutes) do |intent|
+            Payments::ClassApproval.new(place, @tom, now: Time.current).finish(intent) if on_the_page
+          end
+          unless on_the_page
+            # He closed the page: only Airwallex knows, and the job finishes it.
+            travel_to(now + 3.minutes) { place.card_payments.open.each { Payments::Sync.new(_1, now: Time.current).call } }
+            run_job(now + 5.minutes)
+          end
+          assert_equal({ "16 Dec" => "Tom" }, payers)
+          assert_equal [ lisa, "cancelled" ], [ member.payer, member.status ]
+          travel_to(t("2026-12-20 03:23")) { ExtendWeeklyClassesJob.perform_now }
+          assert_equal({ "16 Dec" => "Tom" }, payers)
+        end
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "Lisa ends the weekly class after Tom opened the page: the page's word for one week holds, with a new child every week" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(lisa)
+      assert_equal [ chloe.id ], GroupClasses::Page.new(@first.reload, @tom, now: now).one_week_ids
+      give_up(lisa, week("2026-12-23"), at: now + 1.minute, scope: "every_week")
+      assert_empty GroupClasses::Page.new(@first.reload, @tom, now: now + 1.minute).one_week_ids
+      told_before = Notification.where(kind: "class_joined").count
+      # Sent twice, as a double tap is.
+      2.times do
+        travel_to(now + 2.minutes) do
+          GroupClasses::Join.new(@first, @tom, now: Time.current, child_names: [ "Chloe", "Max" ], child_birth_years: [ nil, 2018 ], one_week: [ chloe.id ]).call
+        end
+      end
+      assert_equal 1, Notification.where(kind: "class_joined").count - told_before
+      assert_equal({ "16 Dec" => "Tom" }, payers)
+      assert_equal "cancelled", member.status
+      assert_equal @tom, @series.members.confirmed.sole.payer
+      assert_equal 4, GroupClassPlace.confirmed.where(learner: Learner.find_by!(name: "Max")).count
+    end
+  end
+
+  test "asking for one week is only for a student the other parent booked every week" do
+    travel_to(now) do
+      GroupClasses::Join.new(@first, @tom, now: now, child_names: [ "Chloe" ], one_week: [ chloe.id ]).call
+    end
+    assert_equal %w[Tom], payers.values.uniq
+    assert_equal 4, payers.size
+    assert_equal "confirmed", member.status
+  end
+
+  test "Lisa cancelled the entire series and keeps December: a class after it is joined as anyone joins, by either of them" do
+    [ lisa, @tom ].each do |user|
+      ActiveRecord::Base.transaction(requires_new: true) do
+        with_payments do
+          travel_to(now) { give_month(@series, learner: chloe, payer: lisa, now: now) }
+          give_up(lisa, at: now + 1.hour, scope: "every_week")
+          assert_equal Date.new(2026, 12, 31), member.leaves_on
+          travel_to(t("2026-12-30 03:23")) { ExtendWeeklyClassesJob.perform_now }
+          at = t("2026-12-31 10:00")
+          jan = week("2027-01-06")
+          assert_equal jan, @series.class_to_show(at)
+          assert_equal "Joining gives you a place in the class every week.", GroupClasses::Page.new(jan, user, now: at).weekly_line
+
+          add_chloe(user, to: jan, at: at)
+          run_job(t("2027-01-01 00:05"))
+          assert_equal [ user, "confirmed", nil, false ], [ member.payer, member.status, member.leaves_on, member.pays_monthly ]
+          assert_equal [ user.name.split.first ], payers.except("16 Dec", "23 Dec", "30 Dec").values.uniq
+          assert_operator payers.size, :>, 5
+        end
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "a week Lisa comes back to before the last day paid for doesn't bring back the weeks after it" do
+    with_payments do
+      travel_to(now) { give_month(@series, learner: chloe, payer: lisa, now: now) }
+      give_up(lisa, at: now + 1.hour, scope: "every_week")
+      give_up(lisa, at: now + 2.hours)
+      assert_equal %w[23\ Dec 30\ Dec], payers.keys
+      add_chloe(lisa, at: now + 3.hours)
+      assert_equal [ "16 Dec", "23 Dec", "30 Dec" ], payers.keys
+      assert_equal Date.new(2026, 12, 31), member.leaves_on
+    end
+  end
+
+  test "in a week Lisa's paid month covers, the page says it costs nothing, and holds are for anyone else" do
+    with_payments do
+      travel_to(now) { give_month(@series, learner: chloe, payer: lisa, now: now) }
+      rest = "When the class ends you pay the price above for the number of students in it, and the rest goes back to your card."
+      line = ->(user) { GroupClasses::Page.new(@first.reload, user, now: now).payment_line }
+      assert_equal "We hold S$60 on your card for each student now. #{rest}", line.(@tom)
+      give_up(lisa)
+      assert_equal "Adding Chloe back costs nothing: the month Lisa paid for covers Wed 16 Dec. For anyone else you add, " \
+                   "we hold S$60 on your card for each student now. #{rest}", line.(@tom)
+      assert_equal "Adding Chloe back costs nothing: the month you paid for covers Wed 16 Dec. For anyone else you add, " \
+                   "we hold S$60 on your card for each student now. #{rest}", line.(lisa)
+    end
+  end
+
+  test "the coach cancels a week Lisa's paid month covers that Tom added: both are told, and Lisa's share goes back" do
+    with_payments do
+      travel_to(now) { give_month(@series, learner: chloe, payer: lisa, now: now) }
+      give_up(lisa)
+      add_chloe(@tom)
+      result = travel_to(now + 1.hour) { GroupClasses::Cancel.new(coach, @first, scope: "this_class", reason: "other", now: Time.current).call }
+      assert_equal [ "Tom Lee", lisa.name ], result.told_names
+      toms, lisas = [ @tom, lisa ].map { Notification.where(user: _1, kind: "class_cancelled").sole }
+      assert_nil toms.data["month_back_cents"]
+      assert_equal [ 3600, [ "Chloe" ], 1 ], [ lisas.data["month_back_cents"], lisas.data["learner_names"], lisas.data["starts_at"].size ]
+      travel_to(now + 1.hour) do
+        assert_includes Push::Words.for(lisas).body, "S$36 of the month you paid goes back to your card."
+        assert_not_includes Push::Words.for(toms).body, "month"
+      end
+    end
+  end
+
+  # Tom's week given up for a holiday Lisa sets, and back when it is removed.
+  def holiday_on_toms_week
+    add_chloe(lisa)
+    give_up(lisa)
+    add_chloe(@tom)
+    travel_to(now + 1.hour) do
+      StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 16), now: Time.current).call
+    end
+    assert_nil payers["16 Dec"]
+    StudentHoliday.where(learner: chloe).sole
+  end
+
+  def told_of_removal(user) = Notification.where(user: user, kind: "student_holiday_removed")
+
+  test "a holiday Lisa removes brings back the week Tom added: his card is held again, so he is told" do
+    with_payments do
+      holiday = holiday_on_toms_week
+      run_job(now + 65.minutes)
+      assert_empty holds
+      travel_to(now + 2.hours) { StudentHolidays::Change.new(holiday, by: lisa, now: Time.current).call }
+      run_job(now + 125.minutes)
+      assert_equal "Tom", payers["16 Dec"]
+      assert_equal [ [ "Tom", "16 Dec" ] ], holds
+      assert_equal [ @first.id ], told_of_removal(@tom).sole.data["back_classes"].map { _1["group_class_id"] }
+    end
+  end
+
+  test "a holiday Tom removes brings back his own week: Lisa isn't told of a week that isn't hers" do
+    with_payments do
+      holiday = holiday_on_toms_week
+      travel_to(now + 2.hours) { StudentHolidays::Change.new(holiday, by: @tom, now: Time.current).call }
+      assert_equal "Tom", payers["16 Dec"]
+      assert_empty told_of_removal(lisa)
+    end
+  end
+
+  test "a holiday over Tom's week and one of Lisa's: each is told of their own" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(lisa)
+      add_chloe(@tom)
+      travel_to(now + 1.hour) do
+        StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 23), now: Time.current).call
+      end
+      holiday = StudentHoliday.where(learner: chloe).sole
+      travel_to(now + 2.hours) { StudentHolidays::Change.new(holiday, by: @tom, now: Time.current).call }
+      assert_equal [ week("2026-12-23").id ], told_of_removal(lisa).sole.data["back_classes"].map { _1["group_class_id"] }
+      assert_equal %w[Tom Lisa], payers.values_at("16 Dec", "23 Dec")
+    end
+  end
 end
