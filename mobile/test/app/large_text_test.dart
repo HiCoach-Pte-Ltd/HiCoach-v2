@@ -97,7 +97,7 @@ void main() {
     await _shot(t, 'sign-in-320x640-200');
     expect(t.takeException(), isNull, reason: 'it overflowed');
     // The last line is reachable by scrolling.
-    final terms = find.textContaining('By continuing');
+    final terms = find.text('privacy policy');
     await t.ensureVisible(terms);
     await t.pumpAndSettle();
     expect(t.getBottomLeft(terms).dy, lessThanOrEqualTo(640));
@@ -116,7 +116,7 @@ void main() {
     await app.pump(t);
     expect(t.takeException(), isNull);
     expect(
-      t.getBottomLeft(find.textContaining('By continuing')).dy,
+      t.getBottomLeft(find.text('privacy policy')).dy,
       lessThanOrEqualTo(844),
     );
     await _shot(t, 'sign-in-390-100');
