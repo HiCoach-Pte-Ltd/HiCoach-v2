@@ -2139,7 +2139,7 @@ Saving a card, the first piece built (Recommended details, 8 Dec 2026):
   - Due and not held yet (Airwallex couldn't be reached, or James has removed his card): "S$80 on James's card", and under it "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by Mon 14 Dec, 10:00 am, the lesson is cancelled."
   - The bank wants James to approve the hold: "S$80 on James's card", and under it "James's bank wants James to approve the payment. If it isn't approved by Mon 14 Dec, 10:00 am, the lesson is cancelled."
   - The lesson has ended (or was cancelled with a charge) and the charge is a few minutes away: "S$80 held on James's card", and under it "It's charged within a few minutes."
-  - Charged: "S$80 charged to James's card", naming the amount really taken.
+  - Charged: "S$80 charged to James's card", naming the amount really taken. When HiCoach has decided that money goes back, under it "S$40 is going back to James's card.", and "S$40 went back to James's card." once the card's side has accepted it. A dispute with the bank is said instead when there is one (Recommended: Claude's choice, 22 Dec 2026).
   - Unpaid: "S$80 not paid yet", and under it "James's card was declined when the lesson ended. James can't book again until it's paid, and you're paid once the money arrives." (or "James's bank wanted James to approve the payment. ..."). Once James pays it reads "S$80 charged to James's card".
   - Cancelled because the hold failed: "Nothing charged to James's card", and under it "The lesson was cancelled because James's card couldn't be held."
   - Cancelled without a charge, declined or lapsed: "Nothing charged to James's card", as before.

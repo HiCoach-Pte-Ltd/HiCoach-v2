@@ -13,6 +13,9 @@ module Disagreements
     def credit_left = Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: Time.current).minutes
     def line(side) = Page.new(lesson.reload, side: side, viewer: side == "coach" ? daniel.user : sarah, now: Time.current).line
 
+    # "Price and payment" on Daniel's lesson screen: the line and the note under it.
+    def coach_payment = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment].values_at(:line, :note)
+
     def staff
       @staff ||= User.create!(email: "sam@hicoach.app", name: "Sam Staff", roles: [ "admin" ], password: "correct-horse").tap do |user|
         StaffMember.create!(email: user.email, user: user, approves_payouts: true)
@@ -79,6 +82,7 @@ module Disagreements
         assert_equal [ -8000, "refund" ], lesson.coach_profile.coach_earnings.where(lesson: lesson).order(:amount_cents).first.then { [ _1.amount_cents, _1.source ] }
         assert_equal "HiCoach looked into it. S$80 goes back to your card. The bank can take some days to show it.", line("student")
         assert_equal "HiCoach looked into it. S$80 goes back to Sarah's card and comes off your wallet.", line("coach")
+        assert_equal [ "S$80 charged to Sarah's card", "S$80 is going back to Sarah's card." ], coach_payment
         told = Notification.where(kind: "lesson_disagreement_decided", lesson: lesson)
         assert_equal [ daniel.user_id, sarah.id ].sort, told.map(&:user_id).sort
         assert_equal [ "refunded", 8000, 0 ], told.first.data.values_at("outcome", "refunded_cents", "refunded_credit_minutes")
@@ -90,6 +94,7 @@ module Disagreements
         fake.refund_becomes(id, "ACCEPTED")
         2.times { CardRefundsJob.perform_now }
         assert_equal [ "done", 1 ], [ refund.status, fake.refunds.size ]
+        assert_equal [ "S$80 charged to Sarah's card", "S$80 went back to Sarah's card." ], coach_payment
       end
     end
 

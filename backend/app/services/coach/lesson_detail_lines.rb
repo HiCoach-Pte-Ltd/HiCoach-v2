@@ -71,7 +71,7 @@ module Coach
 
     # The sentence under the payment line while payments are on, when there is more to say than the
     # line does (LessonCardMoney's note). at: the day the hold is placed, or the time it must be
-    # placed by. cents: the amount a dispute is about.
+    # placed by. cents: the amount a dispute or a refund is about.
     # "Lisa used your code SUMMER10: S$40 off." so the coach sees why the card's part is less than the price.
     # With one of HiCoach's codes it also says what HiCoach paid for it (the wallet's own row, rule 16), or
     # what HiCoach pays while the lesson is still to come. A lesson that brought nothing says neither.
@@ -112,6 +112,8 @@ module Coach
       when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
       when :hold_failed then "The lesson was cancelled because #{payer}'s card couldn't be held."
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
+      when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
+      when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
       when :dispute_taken
         "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet, and goes back if the dispute is won."

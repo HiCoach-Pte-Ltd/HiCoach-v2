@@ -72,6 +72,8 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       travel_to t("2026-12-12 13:00")
       sign_in_approver
       assert_includes page, "Give back 30 min: S$40 to Lisa's card"
+      # The question before a final decision names the choice picked.
+      assert_select "form[action=?][onsubmit*=?]", decide_admin_disagreement_path(disagreement), "this.choice.selectedOptions[0].text"
       post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "Both photos show 11:30." }
       follow_redirect!
       text = CGI.unescapeHTML(response.body)

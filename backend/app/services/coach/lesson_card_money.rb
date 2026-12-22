@@ -39,7 +39,8 @@ module Coach
 
     def records = @records ||= @lesson.card_payments.to_a
 
-    # Charged, with what the student's bank has done since if they disputed it (the latest dispute).
+    # Charged, with what the student's bank has done since if they disputed it (the latest dispute), or else
+    # what HiCoach has sent back to the card.
     def charged_money(charged)
       dispute = charged.card_disputes.max_by(&:opened_at)
       note = if dispute.nil? then nil
@@ -47,7 +48,11 @@ module Coach
       elsif dispute.coach_earnings.any? then :dispute_returned
       elsif !dispute.over? then :dispute_asked
       end
-      Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: dispute&.amount_cents)
+      return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: dispute.amount_cents) if note
+
+      refunds = charged.card_refunds.to_a
+      note = refunds.all? { _1.status == "done" } ? :went_back : :going_back if refunds.any?
+      Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: refunds.sum(&:amount_cents))
     end
 
     def held = records.find(&:held?)
