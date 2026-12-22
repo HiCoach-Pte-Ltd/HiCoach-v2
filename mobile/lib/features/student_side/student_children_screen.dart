@@ -23,8 +23,9 @@ import 'student_providers.dart';
 /// stays, the other parents, and "Add another parent" or the link still
 /// open; then "Add a child". Each change shows the API's notice and the
 /// screen it answers with. A refusal says the server's sentence where the
-/// person acted, keeps what was typed and changes nothing else. One change
-/// at a time: the buttons are off while one is on its way.
+/// person acted and keeps what was typed; one about a child reads the screen
+/// again, as the other parent may have changed it. One change at a time: the
+/// buttons are off while one is on its way.
 class StudentChildrenScreen extends ConsumerStatefulWidget {
   const StudentChildrenScreen({super.key});
 
@@ -75,7 +76,21 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
     } on Object catch (e) {
       // A 401 is a sign-out the session is already acting on.
       if (!mounted || (e is ApiError && e.status == 401)) return;
-      setState(() => _refusal = (at: at, message: refusalMessage(e)));
+      final message = refusalMessage(e);
+      if (at != null && e is ApiError && e.status != 0) {
+        final gone = await ref
+            .read(childrenProvider.notifier)
+            .goneAfterReading(at);
+        if (!mounted) return;
+        // The child's card has gone, and the refusal can't be said on it.
+        if (gone) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(message)));
+          return;
+        }
+      }
+      setState(() => _refusal = (at: at, message: message));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

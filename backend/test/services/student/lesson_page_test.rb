@@ -1,0 +1,60 @@
+require "test_helper"
+
+# A cancelled lesson's page says who cancelled it, or what did, and whether it was charged (spec, "Details of
+# cancelling"). Lisa pays for her daughter Chloe's Saturday 11:00 am lessons with Daniel.
+module Student
+  class LessonPageTest < ActiveSupport::TestCase
+    def now = t("2026-12-12 08:45")
+    def daniel = coach_profiles(:daniel)
+    def lesson = lessons(:chloe_dec_19)
+    def said = LessonPage.new(lesson.reload, users(:lisa), now: now).intro
+
+    def cancel(reason, **attributes)
+      Cancellation.create!(lesson: lesson, reason: reason, inside_window: false, cancelled_at: now, **attributes)
+      lesson.update!(status: "cancelled")
+    end
+
+    test "every reason a lesson can be cancelled for is said, with what it costs" do
+      Cancellation::REASONS.each do |reason|
+        Cancellation.transaction(requires_new: true) do
+          cancel(reason)
+          assert_match(/charged/, said.to_s, reason)
+          raise ActiveRecord::Rollback
+        end
+        lesson.reload
+      end
+    end
+
+    test "a lesson in the coach's holiday names the holiday, also when it is a week of weekly lessons" do
+      travel_to(now) { Holidays::Set.new(daniel, starts_on: Date.new(2026, 12, 18), ends_on: Date.new(2026, 12, 20), now: now).call }
+      assert_equal "coach_holiday", lesson.reload.cancellation.reason
+      assert_equal "This lesson was cancelled for Daniel's holiday, Fri 18 – Sun 20 Dec. Nothing is charged.", said
+    end
+
+    test "a holiday removed since leaves no dates to say" do
+      cancel("coach_holiday")
+      assert_equal "This lesson was cancelled for Daniel's holiday. Nothing is charged.", said
+    end
+
+    test "a week the coach skipped, or whose time was taken, says so" do
+      travel_to(now) { Series::SkipWeek.call(lesson.recurring_series, usual_starts_at: lesson.starts_at, reason: "coach", now: now) }
+      assert_equal "Daniel skipped this week. Nothing is charged.", said
+      SeriesWeek.find_by!(lesson: lesson).update!(reason: "taken")
+      assert_equal "Daniel's time was taken. Nothing is charged.", said
+    end
+
+    test "a payment that couldn't be held, and the third one that stops the weekly lessons" do
+      travel_to(now) { Payments::HoldFailed.new(lesson, now: now).call }
+      assert_equal "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.", said
+      lesson.cancellation.update_columns(reason: "series_cancelled")
+      assert_equal "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times. Nothing is charged.", said
+    end
+
+    test "a lesson link nobody answered, or whose time someone else took" do
+      cancel("no_answer_from_student")
+      assert_equal "Nobody accepted this lesson before it ended. Nothing is charged.", said
+      lesson.cancellation.update_columns(reason: "another_booking_accepted")
+      assert_equal "Someone else was confirmed for this time first. Nothing is charged.", said
+    end
+  end
+end
