@@ -19,7 +19,7 @@
     },
     "alerts": [],
     "approve": null,
-    "lines": ["Daniel hasn't confirmed yet. If someone else is confirmed for this time first, you'll be told and can pick another time."],
+    "lines": ["If someone else is confirmed for this time first, you'll be told and can pick another time."],
     "rows": [
       { "label": "Place", "value": "Agree with Daniel", "maps_url": null },
       { "label": "Price", "value": "S$80", "maps_url": null }

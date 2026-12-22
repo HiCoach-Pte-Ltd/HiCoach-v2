@@ -719,7 +719,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   unless one was picked. The pages for moving a lesson and for a skipped week still list the days.
 - **S68. Booking steps, "Book now" and the green tick** (23 Dec 2026). You asked for the three. The choices made for you:
   the steps are "Pick a time", "Add a card" (left out for someone who has one) and "Book"; the finish says "Booking sent"
-  and that Daniel has to accept, never "booked"; and moving a lesson or a skipped week still says "Ask Daniel".
+  and that Daniel has to accept, never "booked", so the sentence under it no longer repeats "Daniel hasn't confirmed yet"; and moving a lesson or a skipped week still says "Ask Daniel".
 - **S65. Pick a time first, then add a card** (23 Dec 2026). You chose this. The choices made for you: the card page names
   the time and what is held before the card is added, opens the card form by itself, and sends the request as soon as
   the card is saved, with no second "Ask Daniel". In the app you press "Add a card"
