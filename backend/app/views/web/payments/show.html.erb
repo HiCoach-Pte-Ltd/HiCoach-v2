@@ -107,11 +107,12 @@
                 });
               })
               .then(function (form) {
+                // The form takes some seconds to draw: the button says it is opening until it is there.
                 box.hidden = false;
-                button.hidden = true;
-                form.mount("pay-form");
+                form.mount("pay-form"); // before the listeners: Airwallex's form only tells those added after it
+                form.on("ready", function () { button.hidden = true; });
                 form.on("success", done);
-                form.on("error", failed);
+                form.on("error", function (event) { button.hidden = true; failed(event); });
               })
               .catch(function (e) { busy(false); say((e && e.message) || sorry); });
           });
