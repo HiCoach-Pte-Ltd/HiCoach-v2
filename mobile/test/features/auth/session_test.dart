@@ -267,6 +267,8 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Sign out'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
       expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));
@@ -285,6 +287,8 @@ void main() {
       );
       await app.pump(t);
       await t.tap(find.text('Account'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Sign out'));
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();

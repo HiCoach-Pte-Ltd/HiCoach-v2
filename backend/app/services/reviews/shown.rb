@@ -18,8 +18,12 @@ module Reviews
             .map { item(_1, now) }
     end
 
+    # In place of the name of an author who closed their own account (Recommended: Claude's choice,
+    # 22 Dec 2026): the review stays, and says no more of who wrote it.
+    FORMER = "A former student".freeze
+
     def self.item(review, now)
-      Item.new(id: review.id, author: author(review.author.name), stars: review.stars,
+      Item.new(id: review.id, author: Identity::Access.closed?(review.author) ? FORMER : author(review.author.name), stars: review.stars,
                stars_spoken: "#{review.stars} out of 5 stars", words: review.words, changed: changed(review.updated_at, now))
     end
 

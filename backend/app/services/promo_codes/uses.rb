@@ -90,9 +90,11 @@ module PromoCodes
     end
 
     # Uses still held on ended tries that nobody came back for: those first counted before that time.
-    def self.give_back_waiting(before:, now: Time.current)
-      PromoCodeUse.counted.where(created_at: ..before, package_purchase_id: PackagePurchase.where(status: "failed").select(:id))
-                  .update_all(given_back_at: now, updated_at: now)
+    # user: only that login's, when it can't come back (it closed its account).
+    def self.give_back_waiting(before:, now: Time.current, user: nil)
+      uses = PromoCodeUse.counted.where(created_at: ..before, package_purchase_id: PackagePurchase.where(status: "failed").select(:id))
+      uses = uses.where(user_id: user.id) if user
+      uses.update_all(given_back_at: now, updated_at: now)
     end
 
     def self.count_again(use)

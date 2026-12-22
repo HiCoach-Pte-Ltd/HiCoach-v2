@@ -1,7 +1,8 @@
 module Api
   module V1
     module Coach
-      # The coach closes their own account (Coach::CloseAccount; spec, "A coach who leaves").
+      # The coach closes their own account (Identity::CloseAccount; spec, "A coach who leaves"). A login
+      # that is also a student's or a parent's closes here too, once both sides are clear.
       class AccountClosuresController < CoachController
         # GET /api/v1/coach/account_closure: what closing does, what is kept, and what is outstanding
         # or the word to type.
@@ -19,7 +20,7 @@ module Api
 
         private
 
-        def closure = ::Coach::CloseAccount.new(coach_profile, now: Time.current)
+        def closure = ::Identity::CloseAccount.new(current_user, now: Time.current)
       end
     end
   end

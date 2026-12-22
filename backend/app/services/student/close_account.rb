@@ -1,0 +1,265 @@
+module Student
+  # The student's or parent's side of a person closing their own account (spec, "A student or parent
+  # who leaves", built 22 Dec 2026). Identity::CloseAccount decides the closing, for the whole login;
+  # this says what is outstanding for someone who books and pays, what closing does to their things,
+  # and what staff are told after.
+  #
+  # Every rule here is Recommended: Claude's choice, 22 Dec 2026, for Joshua to change (the spec
+  # lists each one), and each is on the side that moves no money: nothing is paid back, given up,
+  # charged or cancelled for them by closing. The person is told what to finish and can't close yet.
+  #
+  # What is theirs is what the login pays for, and what its own learner has (as SwitchedOff::Booked
+  # reads it). A child's lesson another parent booked is that parent's, and stays.
+  #
+  # Children: closing shuts one login and deletes no child's profile. A child stays on their lessons.
+  # One with another parent linked (ParentLinks) stays on that parent's account; one without can no
+  # longer be opened by anyone. Who pays is not changed: whoever books pays, as before.
+  class CloseAccount
+    Item = Identity::CloseAccount::Item
+    # Before where each thing is dealt with, for a login that also has coach screens.
+    SCREENS = "Student screens".freeze
+    HOURS = Disagreements::HOURS
+
+    # A person who closed their account holds unused credit: it reached them after closing. They
+    # can't book with it, and nothing pays it back. Reported every hour until staff have settled it.
+    class CreditLeft < StandardError; end
+
+    # Something only staff can settle for a student or parent who closed their account, in staff's words.
+    ForStaff = Data.define(:user, :line)
+
+    # Every hour (Identity::CloseAccount.sweep). A package link made for someone as they closed is
+    # cancelled, and HiCoach is told of each closed account that holds unused credit.
+    def self.sweep(now:)
+      links(Identity::Access.closed.select(:id)).update_all(cancelled_at: now, updated_at: now)
+      credit_left(now).each_key do |user|
+        Rails.error.report(CreditLeft.new("A person who closed their account holds unused credit. Settle it with them by hand."),
+                           handled: true, context: { closed_student: "User #{user.id}" })
+      end
+    end
+
+    # What the hourly run can't settle, for the admin Payouts page (beside Coach::CloseAccount.for_staff):
+    # the closed accounts that hold unused credit, those whose saved card Airwallex hasn't removed yet,
+    # and those with a lesson or class that nothing charges any more (closing waits for each charge, so
+    # only one that came back later is here: a disagreement decided after they had gone). A list of
+    # ForStaff, by name.
+    def self.for_staff(now:)
+      credit = credit_left(now).map do |user, batches|
+        ForStaff.new(user: user, line: "Unused: #{with_coaches(batches)}. It can't be booked with, and nothing pays it back by itself: settle it by hand.")
+      end
+      cards = PaymentCard.permitted.where(user_id: Identity::Access.closed.select(:id)).includes(user: :coach_profile).map do
+        ForStaff.new(user: _1.user, line: "The saved card (#{_1.label}) isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it.")
+      end
+      charges = SwitchedOff.not_charged_payers(Identity::Access.closed, now: now).includes(:coach_profile).filter_map do |user|
+        cents = SwitchedOff.not_charged(user, now: now).sum { _1[:cents] }
+        next if cents.zero?
+
+        ForStaff.new(user: user, line: "#{Copy.money(cents)} for a lesson or class isn't charged, and won't be. " \
+                                       "HiCoach can pay the coach: open their page, under Account.")
+      end
+      (credit + cards + charges).sort_by { _1.user.name.downcase }
+    end
+
+    # { the closed account => its batches of unused credit }
+    def self.credit_left(now)
+      unused(CreditBatch.where(payer_id: Identity::Access.closed.select(:id)), now).group_by(&:payer)
+    end
+
+    # The batches with credit that can still be booked with.
+    def self.unused(batches, now)
+      batches.bookable(Credits.today(now)).where("minutes > paid_back_minutes")
+             .includes(:credit_uses, payer: :coach_profile, coach_profile: :user).select { _1.left_minutes.positive? }
+    end
+
+    # "3 h of credit with Daniel Reyes and 1 h of credit with Mei Tan", at most three coaches by name.
+    def self.with_coaches(batches)
+      coaches = batches.group_by { _1.coach_profile.user.name }.sort.map { |name, theirs| "#{Copy.credits(theirs.sum(&:left_minutes))} with #{name}" }
+      (coaches.first(3) + (coaches.size > 3 ? [ "credit with #{coaches.size - 3} more" ] : [])).to_sentence
+    end
+
+    # The package links made for these logins that nobody has bought through or cancelled.
+    def self.links(user_ids)
+      open = PackageLink.where(cancelled_at: nil).where.not(id: PackagePurchase.linked)
+      open.where(payer_id: user_ids).or(open.where(claimed_by_id: user_ids))
+    end
+
+    def initialize(user, now: Time.current)
+      @user = user
+      @now = now.in_time_zone
+    end
+
+    # What closing does to a student's or parent's things, for the screen.
+    def does
+      card = @user.payment_cards.active.first
+      [ "You can no longer book lessons or buy packages, and coaches can no longer send you any.",
+        "Your coaches can still read their chats with you. Nobody can send new messages.",
+        "Reviews you wrote stay, without your name.",
+        "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
+        ("A package payment you haven't finished is given up. Nothing is taken from your card." if PackagePurchase.exists?(payer_id: @user.id, status: "starting")),
+        ("Your packages stop renewing by themselves." if PackagePurchase.paid.exists?(payer_id: @user.id, auto_renew: true)),
+        ("Your saved card, #{card.label}, is removed. The records of your payments stay." if card),
+        ("Your children's profiles stay with the records of their lessons. A child with another parent linked stays on " \
+         "that parent's account. Nobody can open the profile of a child without one." if Children.of(@user).any?) ].compact
+    end
+
+    # Nothing of a student's own is on the retention policy's "at once" list beyond what every login has.
+    def deleted = []
+
+    # What closing does to a student's records, inside the closing's lock: the package links made for
+    # them are cancelled, so no coach is left with a link nobody can buy through. Requests still
+    # waiting, lesson links, waiting-list places and packages that renew are SwitchedOff::Close's,
+    # once the closing is saved.
+    def settle
+      self.class.links(@user.id).update_all(cancelled_at: @now, updated_at: @now)
+    end
+
+    # What closing ends outside the database, at Airwallex. A package payment they hadn't finished is
+    # given up (Packages::Buy.drop_unfinished: a hold is let go, and a promo code's use comes back);
+    # if Airwallex can't be asked, Packages::Buy.sweep settles it within the hour or gives it up after
+    # its 2 days. Then HiCoach's permission to charge the saved card: the card's row stays as the
+    # record its payments point at, and stays active until Airwallex has answered, so a failure is
+    # tried again by the hourly sweep. No card of a closed account is held or charged meanwhile
+    # (Identity::Access.check_payer!). A card they had replaced goes the same way: its permission ended
+    # when they saved the next one, unless Airwallex couldn't be reached then (Payments::SaveCard).
+    def delete_outside
+      Identity::CloseAccount.attempt(@user, package: "unfinished payment") { Packages::Buy.drop_unfinished(@user, now: @now) }
+      @user.payment_cards.permitted.each do |card|
+        Identity::CloseAccount.attempt(@user, card: card.id) do
+          gateway = Payments.gateway or raise Payments::Unavailable, "payments are off"
+          gateway.disable_consent(card.consent_id)
+          card.update_columns(status: "disabled", replaced_at: card.replaced_at || @now, updated_at: @now)
+        end
+      end
+    end
+
+    # --- What is outstanding ---------------------------------------------------------------------
+    #
+    # Each mirrors the coach's (Coach::CloseAccount), seen from the side that pays. Requests still
+    # waiting for an answer, links and waiting-list places are not here: closing closes them free.
+    def outstanding
+      [ credit, lessons, weekly, classes, late_places, settling, reports, deciding, owed, disputes, pending ].compact
+    end
+
+    private
+
+    def theirs(records) = records.where(payer_id: @user.id).or(records.where(learner_id: own_learners))
+    def own_learners = @own_learners ||= Learner.where(user_id: @user.id).ids
+
+    # Credit of every kind: bought in a package, or given back by a coach or by HiCoach with no price.
+    def credit
+      batches = self.class.unused(CreditBatch.where(payer_id: @user.id), @now)
+      return if batches.empty?
+
+      Item.new("my_credit", "You still have #{self.class.with_coaches(batches)}.",
+               "Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back.")
+    end
+
+    def lessons
+      count = theirs(Lesson).where(status: "confirmed").where("ends_at > ?", @now).count
+      Item.new("my_lessons", "#{some(count, 'lesson')} you booked #{count == 1 ? 'is' : 'are'} still to come.", "Lessons. Take or cancel each one first.") if count.positive?
+    end
+
+    def weekly
+      count = theirs(RecurringSeries).where(status: "active").count
+      return unless count.positive?
+
+      Item.new("my_weekly", "#{some(count, 'weekly lesson')} you booked #{count == 1 ? 'is' : 'are'} still running.", "Lessons. End each weekly lesson first.")
+    end
+
+    # A place in a class still to come, a weekly class they are in, a month of one not paid yet, and a
+    # class their own booking started, which goes with the student who started it.
+    def classes
+      to_come = GroupClass.where(status: "open").where("ends_at > ?", @now)
+      return unless theirs(GroupClassPlace).where(status: SwitchedOff::Booked::OPEN_PLACES, group_class_id: to_come.select(:id)).exists? ||
+                    theirs(GroupClassMember).confirmed.exists? || theirs(ClassMonth).open.exists? ||
+                    to_come.exists?(started_by_id: own_learners) || GroupClassSeries.exists?(status: "active", started_by_id: own_learners)
+
+      Item.new("my_classes", "You have a place in a group class still to come, or in a weekly class.", "Lessons. Give up each place first.")
+    end
+
+    # A place given up late in a class still to come: it is charged when the class ends, from an account
+    # that is open.
+    def late_places
+      return unless Payments.on?
+
+      ends_at = GroupClass.where(status: "open", id: late_in_classes).where("ends_at > ?", @now).maximum(:ends_at) or return
+      Item.new("my_late_places", "You gave up a place in a group class late, so it is charged when the class ends.",
+               "Nothing to do. You can close your account after the class on #{Copy.day_time(ends_at)} has been charged.")
+    end
+
+    def late_in_classes = theirs(GroupClassPlace).late.where(monthly: false).select(:group_class_id)
+
+    # Ended, or cancelled late, and not charged yet (CardChargesJob, ClassPaymentsJob). Where payments
+    # are off nothing is ever charged, so nothing waits.
+    def settling
+      return unless Payments.on?
+
+      return unless theirs(Lesson).where(status: "confirmed", ends_at: ..@now).exists? ||
+                    Payments::Charge.cancellations_owed.where(payer_id: @user.id).includes(:cancellation).any? { _1.cancellation.charged? } ||
+                    ended_classes.where(settled_at: nil).exists? ||
+                    GroupClass.exists?(status: "cancelled", cancelled_reason: "starter", settled_at: nil, id: late_in_classes)
+
+      Item.new("my_settling", "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
+               "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again.")
+    end
+
+    # The classes that have ended in which they had a place they pay for.
+    def ended_classes
+      GroupClass.where(status: "open", ends_at: ..@now, id: theirs(GroupClassPlace).paid_for.select(:group_class_id))
+    end
+
+    # A weather report or a report that the coach didn't show up, still waiting for the coach's answer.
+    def reports
+      lessons = theirs(Lesson).select(:id)
+      return unless StudentWeatherReport.answerable.exists?(lesson_id: lessons) || NoShowReport.answerable.exists?(lesson_id: lessons)
+
+      Item.new("my_reports", "A report you sent about a lesson is waiting for the coach's answer.", "You can close once it has been answered.")
+    end
+
+    def deciding
+      count = Disagreement.undecided.where(lesson_id: theirs(Lesson).select(:id)).count
+      Item.new("my_deciding", "HiCoach is still deciding about #{some(count, 'lesson')} you booked.", "You can close once HiCoach has decided.") if count.positive?
+    end
+
+    # An unpaid lesson or class place, and credit used from a package whose payment the bank took back.
+    def owed
+      cents = UnpaidCharge.owing.where(payer_id: @user.id).sum(:amount_cents)
+      Item.new("my_owed", "You still owe #{Copy.money(cents)}.", "Account, Your card. It says what the money is for and how to pay it.") if cents.positive?
+    end
+
+    # A payment they disputed with their bank, until the bank has decided. If the bank takes the money
+    # they can come to owe for what they used, and if it doesn't, credit can come back to them: both
+    # need an account that is open.
+    def disputes
+      open = CardDispute.where.not(status: CardDispute::OVER_STATUSES)
+      return unless open.where(card_payment_id: CardPayment.where(payer_id: @user.id).select(:id))
+                        .or(open.where(package_purchase_id: PackagePurchase.where(payer_id: @user.id).select(:id))).exists?
+
+      Item.new("my_disputes", "Your bank is still looking at a payment you disputed.", "You can close once the bank has decided.")
+    end
+
+    # The 48 hours they have to tell HiCoach about a problem with a lesson are over before they
+    # leave: afterwards they couldn't sign in to do it, or to answer the coach.
+    def pending
+      free_at = contest_over_at or return
+
+      Item.new("my_pending", "A lesson or class you booked ended less than #{HOURS} hours ago.",
+               "You have #{HOURS} hours after a lesson to report a problem with it. You can close your account after #{Copy.day_time(free_at)}.")
+    end
+
+    # When the last contest window still open closes (Disagreements.until), or nil when none is open:
+    # a lesson or class that ended less than 48 hours ago, and a cancelled lesson that they or the coach
+    # can still disagree with, whose 48 hours run from the time it was booked for. The coach's counts
+    # because HiCoach can then charge the lesson after all.
+    def contest_over_at
+      since = @now - HOURS.hours
+      lessons = theirs(Lesson).where("ends_at > ?", since)
+      ended = lessons.where(status: %w[confirmed completed], ends_at: ..@now).maximum(:ends_at)
+      cancelled = lessons.where(status: "cancelled").includes(:cancellation, :disagreement)
+                         .select { |lesson| %w[student coach].any? { Disagreements.open?(lesson, side: _1, now: @now) } }.map(&:ends_at).max
+      classes = ended_classes.where("ends_at > ?", since).maximum(:ends_at)
+      [ ended, cancelled, classes ].compact.max&.+(HOURS.hours)
+    end
+
+    def some(count, word) = "#{count} #{word.pluralize(count)}"
+  end
+end

@@ -233,6 +233,8 @@ class ChatThread {
     required this.line,
     required this.whatsappUrl,
     required this.blocked,
+    required this.blockedLine,
+    required this.canBlock,
     required this.unread,
     required this.messages,
     required this.earlier,
@@ -251,6 +253,14 @@ class ChatThread {
 
   /// Who has blocked whom, if anyone. While set, nobody can send.
   final ChatBlock? blocked;
+
+  /// The API's own words in place of the box to write in: a person who
+  /// closed their account. Null for a block, whose words the app has.
+  final String? blockedLine;
+
+  /// Whether the menu offers "Block": not for a person who closed their
+  /// account, whom nobody can write to anyway.
+  final bool canBlock;
   final int unread;
 
   /// "Lisa", for "Block Lisa" and the like.
@@ -289,6 +299,8 @@ class ChatThread {
     line: line,
     whatsappUrl: whatsappUrl,
     blocked: blocked,
+    blockedLine: blockedLine,
+    canBlock: canBlock,
     unread: unread,
     messages: messages,
     earlier: earlier,
@@ -310,6 +322,9 @@ class ChatThread {
           '"blocked" is not a known value: $other',
         ),
       },
+      blockedLine: jsonOptString(chat, 'blocked_line'),
+      // A server from before accounts could close doesn't send it.
+      canBlock: !chat.containsKey('can_block') || jsonBool(chat, 'can_block'),
       unread: jsonInt(chat, 'unread'),
       messages: jsonList(j, 'messages', ChatMessage.fromJson),
       earlier: jsonOptString(j, 'earlier'),

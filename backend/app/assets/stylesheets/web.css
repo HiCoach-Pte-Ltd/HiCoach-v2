@@ -420,6 +420,8 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-wait .web-link-button { padding-left: 0; }
 /* A notice above the coach's photo and name. */
 .web-notice + .web-center { margin-top: var(--space-5); }
+/* "Your HiCoach account is closed." above the sign-in box on Home. */
+.web-notice + .web-sign-in { margin-top: var(--space-3); }
 
 /* The coach's classes anyone can join, on their booking page, above the free times. */
 .web-classes { margin: var(--space-6) 0; }

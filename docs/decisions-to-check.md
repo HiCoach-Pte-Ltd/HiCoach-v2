@@ -100,8 +100,8 @@ The full questions are in `docs/roadmap.md` under "Questions for Joshua", number
   to come, money owed, requests waiting, links the coach sent that nobody has answered, a lesson still being
   charged or decided, a disagreement not decided, earnings inside their 48 hours, any lesson or class that
   ended less than 48 hours ago (a student can still disagree with it, even when it earned nothing), a held or
-  failed payout, money in the wallet with no bank account, and a login that is also a student's or a
-  parent's. The other choice for each is to close it for the coach.
+  failed payout, and money in the wallet with no bank account. A login that is also a student's or a
+  parent's closes once, with both sides clear (M68). The other choice for each is to close it for the coach.
 - **M38. Credit that was not bought** (weather, given by the coach or by HiCoach) stops closing too, and
   nothing pays it back. Staff settle it by hand.
 - **M39. An open card dispute or a student's unpaid late charge** doesn't stop closing.
@@ -125,6 +125,52 @@ The full questions are in `docs/roadmap.md` under "Questions for Joshua", number
   the closed coach. On a S$955 "Paid per lesson" package that is S$915.12 to the coach and nothing back to
   the student. Recommended: staff remove the coach within the week, prompted by the Payouts page. The other
   choice is to refund such credit to the card by itself when the coach closes.
+
+### A student or parent closing their account
+
+Built 22 Dec 2026 without your answers to the eleven questions, each on the side that moves no money. The
+questions, with what is built for each, are in `docs/roadmap.md` under "Questions for Joshua"; the full rules
+are in `docs/requirements.md`, "A student or parent who leaves".
+
+- **M60. Unused credit stops a student or parent closing.** Built: credit of every kind counts, bought or
+  given back with no price. The screen says how much with which coach and "Use it first, or write to
+  HiCoach." Nothing in the admin panel ends one student's credit yet, so credit nobody uses can stop a person
+  closing until its last day, up to 52 weeks. Closing pays nothing back and takes nothing away. The other choices: pay it back as removing a
+  coach does, or let them give it up by typing a word.
+- **M61. Lessons, weekly lessons and class places stop closing.** Built: closing cancels nothing, so they
+  cancel each one themselves under the usual rules and a late cancellation is charged as usual. A lesson or
+  class still being charged stops it too, and so does a class place given up late, until the class has ended
+  and the place is charged. The other choices: closing cancels them under the usual rules, or
+  cancels them free.
+- **M62. The 48 hours after a lesson or class stop closing.** Built: the person reads "You can close your
+  account after Mon 14 Dec, 8:00 am." A person who has closed can't sign in to report a problem with the
+  lesson. The 48 hours a coach has to disagree with a no-show report count too. The other choice is to
+  let them close and lose the 48 hours.
+- **M63. Money owed and open matters stop closing.** Built: an unpaid lesson or class place, credit used
+  from a package the bank took back, a weather or no-show report the coach hasn't answered, and a
+  disagreement HiCoach hasn't decided. A card that couldn't be held leaves nothing owed, since the lesson is
+  cancelled at once.
+- **M64. An open card dispute stops the person who pays from closing.** Built: until the bank has decided.
+  If the bank takes the money they can come to owe for hours they used, and if it doesn't, their credit comes
+  back; both need an open account. A coach can close with a student's dispute open (M39). The other choice
+  is to let the student close too.
+- **M65. What closing cancels, free.** Built: requests still waiting, lesson links, new times and package
+  links sent to them, and waiting-list places. Nobody is charged, and packages stop renewing by themselves.
+- **M66. The saved card.** Built: closing takes away HiCoach's permission to charge it at Airwallex, and
+  for a card they had replaced too. If
+  Airwallex can't be reached the account still closes, HiCoach tries again every hour, never charges the card
+  meanwhile, and the Payouts page lists the person until it is done. Payment records stay.
+- **M67. Credit that reaches a closed student later** (for example a package whose payment the bank took as
+  they closed). Built: nothing pays it back by itself. HiCoach is told every hour and the Payouts page lists
+  the person under "Closed accounts that need you", for staff to settle by hand. If nobody does, it runs to
+  its last day like any other credit. The other choice is to refund it to the card.
+- **M68. A login that is both a coach and a student or parent.** Built: one close of the login, from either
+  app's screen, and both sides must be clear. The other choice is two closings, one for each side.
+- **M69. A package payment not finished when they close.** Built: it doesn't stop closing. An amount held on
+  the card is let go, no credit is given, and a promo code's use that the try was keeping comes back at once
+  (not after the 2 days of M54), so the coach's code is free for someone else. Money Airwallex had already
+  taken still gives its credit, which staff then read as in M67. The other choices: stop them closing until
+  the payment is finished or 2 days have passed, or take the held money and give the credit.
 
 ### Changing the fee
 
@@ -308,9 +354,14 @@ Nothing is waiting here now.
 - **P1. What closing an account deletes.** The retention policy's "at once" list names photos, the video, the
   password and the calendar connections. The WhatsApp number, bio, bank record and the Google or Apple ids are
   kept. Whether they should go needs the policy changed.
-- **P2. A student or parent closing their account.** Not built. Eleven questions are in `docs/roadmap.md`:
-  unused credit, booked lessons, money owed, the saved card, children, chats, reviews. Apple asks for a way to
-  delete an account inside the app, so this is needed before the student app goes to the App Store.
+- **P2. A student or parent closing their account.** Built 22 Dec 2026, in the student app (which is what
+  Apple asks for), on hicoach.app and on the server. The money side is M60 to M69. Nothing about privacy was
+  decided for you: only the retention policy's "at once" list is deleted (the password, sign-ins with their
+  phones, calendar connections), and no child's profile is deleted or changed. Left for you, in
+  `docs/roadmap.md` under "Questions for Joshua": a child's profile when the last parent closes, which the
+  policy has no row for; the saved card's own record and the customer record at Airwallex, which are kept;
+  whether a closed student leaves their coaches' Students lists, as the policy's "other people's lists" may
+  mean; and the name, email, WhatsApp number and Google or Apple id, kept as for a coach (P1).
 - **P3. The retention policy** needs three rows changed after your 21 Dec answers.
 - **P4. Crash reports and Firebase Analytics** need your accounts and a line in the privacy policy.
 - **P5. The terms and the privacy policy.**
@@ -360,6 +411,15 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   6. A refusal is a red box on the web and small red text under the field in the app.
   7. "Apply" is the site's pale-edged second button, whose edge is faint against the box.
   8. The address keeps the code as it was typed ("promo_code=summer") while the page shows it in capitals.
+- **S9. A student or parent closing their account, the screens** (18 choices; "A student or parent who
+  leaves"). The app's screen is the coach's screen with the student's sentences, opened from the last row of
+  Account. On hicoach.app, "Close your account" is a quiet link under "Sign out" on the Account page, and its
+  page has an outlined red "Close my account" button and a "Keep my account" link. After closing, hicoach.app's
+  Home page says "Your HiCoach account is closed." above the sign-in box, in the quiet notice style (the coach
+  app's sign-in screen says it in red). A coach's chat with a closed student has no "Block" and no WhatsApp
+  link. A closed student's review reads "A former student". The admin panel's student page shows "Closed",
+  and the Payouts page's "Closed accounts that need you" also lists closed students who hold credit or whose
+  card isn't removed yet.
 
 ## Design findings waiting for your pick
 
@@ -382,6 +442,9 @@ Everything above has run in tests, and most screens were clicked through in a br
 it has run on the test site, in Airwallex's test system, or on a real phone, and no screen reader has read it.
 The list is in `docs/roadmap.md` under "Not tried for real yet".
 
+- **A student or parent closing their account.** The page on hicoach.app and the admin panel were clicked
+  through on this machine at 390 and 1280 wide. The screen in the student app has run in widget tests only,
+  and whether Apple accepts closing as its "delete account" is not tried.
 - **A coach's promo code on a package.** The web page was clicked through with payments off only, so no card
   was asked and no money moved. Not tried: payments on (a card paying the price after the code, a declined
   card, the bank's approval with a code, a 100% code), the app's package screen on a phone, a screen reader,

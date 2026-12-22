@@ -48,7 +48,7 @@ class CoachCloseAccountLocksTest < ActiveSupport::TestCase
 
     answer = Queue.new
     closing = on_its_own_connection do
-      Coach::CloseAccount.new(CoachProfile.find(@coach.id), now: now).close!("CLOSE")
+      Identity::CloseAccount.new(User.find(@user.id), now: now).close!("CLOSE")
       answer << :closed
     rescue Requests::Refused => e
       answer << e.code
@@ -65,7 +65,7 @@ class CoachCloseAccountLocksTest < ActiveSupport::TestCase
   end
 
   test "with the lock free, the same coach closes" do
-    assert_equal({ notice: "Your HiCoach account is closed." }, Coach::CloseAccount.new(@coach, now: now).close!("CLOSE"))
+    assert_equal({ notice: "Your HiCoach account is closed." }, Identity::CloseAccount.new(@user, now: now).close!("CLOSE"))
     assert_equal now, @user.reload.closed_at
   end
 end

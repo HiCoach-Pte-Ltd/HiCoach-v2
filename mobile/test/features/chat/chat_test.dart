@@ -827,6 +827,29 @@ void main() {
     expect(find.byKey(const ValueKey('menu-block')), findsOneWidget);
   });
 
+  testPhone('a chat with a person who closed their account can be read, '
+      "says so in the API's words, and offers nobody to block", (t) async {
+    const line =
+        'Lisa is no longer on HiCoach. You can still read this chat, but no '
+        'new messages can be sent.';
+    final closed = _thread(blocked: 'by_them', whatsapp: false);
+    (closed['conversation'] as Map)
+      ..['blocked_line'] = line
+      ..['can_block'] = false;
+    final app = chatApp(
+      replies: {('GET', '$_chats/$_lisa'): (_) => jsonReply(200, closed)},
+    );
+    await openLisa(t, app);
+    expect(find.text(line), findsOneWidget);
+    expect(find.text('Great, see you at 11.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chat-text')), findsNothing);
+    expect(find.byKey(const ValueKey('chat-unblock')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('chat-menu')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('menu-report')), findsOneWidget);
+    expect(find.byKey(const ValueKey('menu-block')), findsNothing);
+  });
+
   testPhone('New message finds a person and opens their chat', (t) async {
     final alex = {
       'id': 'p-alex',
@@ -848,6 +871,8 @@ void main() {
         'person_id': 'p-alex',
         'whatsapp_url': null,
         'blocked': null,
+        'blocked_line': null,
+        'can_block': true,
         'unread': 0,
       },
       'messages': <Object?>[],

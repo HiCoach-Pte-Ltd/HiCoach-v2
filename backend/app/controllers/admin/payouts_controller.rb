@@ -7,8 +7,9 @@ module Admin
     # GET /payouts
     def index
       @list = Payouts::List.new(now: Time.current)
-      # Coaches who closed their account and left something only staff can settle.
+      # Coaches, students and parents who closed their account and left something only staff can settle.
       @closed = Coach::CloseAccount.for_staff(now: Time.current)
+      @closed_students = Student::CloseAccount.for_staff(now: Time.current)
       @approver = StaffMember.approves_payouts?(current_staff)
     end
 
