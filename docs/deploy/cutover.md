@@ -36,6 +36,7 @@ A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all 
 
 Apple Pay on hicoach.app needs `docs/deploy/staging.md`, step 13, done again in the real Airwallex account once
 v2 answers on that address. Leave `AIRWALLEX_APPLE_PAY` off until then: cards work without it.
+Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
 
 ## The night, in order
 
