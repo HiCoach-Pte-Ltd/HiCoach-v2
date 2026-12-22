@@ -1,0 +1,190 @@
+<%# The days as buttons, each opening its own starts, and changing the length without a page load. The other
+    lengths' parts (GET /:slug/times) are fetched once the page has loaded, so a tapped length is there at once;
+    it is asked for again behind the tap, in case a start has gone since. Everything outside those parts stays as
+    it was typed. Each length is a step in the browser's history. When the parts can't be had, the length's link
+    opens its page as it does without JavaScript. %>
+<script>
+  (function () {
+    var lengths = document.querySelector(".web-lengths");
+    var links = Array.prototype.slice.call(lengths.querySelectorAll("a"));
+    var times = document.querySelector('[data-length-part="times"]');
+    var form = document.querySelector("[data-book-form]");
+    var steps = document.querySelector("[data-steps]");
+    var day; // the day chosen: kept while another length has no free start on it, for when one does again
+    // Signed out, the day open and the start tapped are kept in this tab until they are signed in, whichever way.
+    var tapped = "book-time:" + location.pathname;
+
+    function show(id) {
+      if (!form) sessionStorage.setItem("book-day", id);
+      times.querySelectorAll("[data-book-day][id]").forEach(function (item) { item.hidden = item.id !== id; });
+      times.querySelectorAll("[data-day]").forEach(function (button) {
+        button.setAttribute("aria-pressed", String(button.getAttribute("data-day") === id));
+      });
+    }
+
+    // Opens on a day with a start ticked, else on the day chosen, else on the first.
+    function lay() {
+      var row = times.querySelector("[data-day-row]");
+      if (!row) return;
+      var days = Array.prototype.slice.call(times.querySelectorAll("[data-book-day][id]"));
+      // One list of days: the later ones come out from behind "Show 21 more days".
+      var more = times.querySelector(".web-more-days");
+      if (more) {
+        days.forEach(function (item) { if (more.contains(item)) more.before(item); });
+        more.remove();
+      }
+      var first = days.find(function (item) { return item.querySelector("input:checked"); }) ||
+        days.find(function (item) { return item.id === day; }) || days[0];
+      show(first.id);
+      day = day || first.id;
+      row.hidden = false;
+      // The open day in the middle of the row, where the row is wider than the phone.
+      var open = row.querySelector("[aria-pressed=true]");
+      row.scrollLeft = open.offsetLeft - (row.clientWidth - open.offsetWidth) / 2;
+    }
+
+    times.addEventListener("click", function (event) {
+      var start = event.target.closest("[data-sign-in-for]");
+      if (start) sessionStorage.setItem(tapped, start.getAttribute("data-sign-in-for"));
+      var button = event.target.closest("[data-day]");
+      if (!button) return;
+      day = button.getAttribute("data-day");
+      show(day);
+    });
+    // The sign-in closed: they aren't asking for that start after all.
+    if (!form) document.addEventListener("toggle", function (event) {
+      if (event.target.id === "sign-in" && event.newState === "closed") sessionStorage.removeItem(tapped);
+    }, true);
+
+    // Signed in since: the start they tapped is ticked.
+    function tick() {
+      var start = sessionStorage.getItem(tapped);
+      sessionStorage.removeItem(tapped);
+      var box = start && !times.querySelector("input:checked") && times.querySelector('input[value="' + CSS.escape(start) + '"]');
+      if (!box) return;
+      box.checked = true;
+      document.getElementById("book").scrollIntoView();
+    }
+
+    day = sessionStorage.getItem("book-day");
+    sessionStorage.removeItem("book-day");
+    if (form) tick();
+    lay();
+
+    var shown = lengths.querySelector("[aria-current]"); // the length whose starts are on the page
+    var wanted = shown; // the length tapped last, until its parts are here
+    var fetched = {};
+    var asking = {};
+
+    function minutes(address) { return new URLSearchParams(address).get("length"); }
+
+    // The length's parts from the server, kept for the next tap. A tap while they are on their way waits for those.
+    function get(link) {
+      if (!asking[link.search]) asking[link.search] = ask(link).finally(function () { delete asking[link.search]; });
+      return asking[link.search];
+    }
+
+    function ask(link) {
+      return fetch(link.pathname + "/times" + link.search, { credentials: "same-origin", headers: { "Accept": "text/html" } })
+        .then(function (response) {
+          if (!response.ok) throw new Error(String(response.status));
+          return response.text();
+        })
+        .then(function (html) {
+          // Another page (it asks for a name or a number first), or the person signed in or out in another tab since.
+          if (html.indexOf('data-pick="' + Boolean(form) + '"') < 0) throw new Error("another page");
+          fetched[link.search] = html;
+          return html;
+        });
+    }
+
+    function mark(link, opening) {
+      links.forEach(function (item) { item.removeAttribute("aria-current"); });
+      link.setAttribute("aria-current", "true");
+      if (opening) lengths.setAttribute("aria-busy", "true"); else lengths.removeAttribute("aria-busy");
+    }
+
+    // Signing in comes back to this length, so the start tapped is there to be ticked. So do the heart and "Change
+    // your card".
+    function comeBack(link) {
+      var back = link.pathname + link.search;
+      document.querySelectorAll('[name="return_to"]').forEach(function (field) { field.value = back; });
+      document.querySelectorAll('a[href*="return_to="]').forEach(function (item) {
+        var to = new URL(item.href);
+        to.searchParams.set("return_to", back);
+        item.href = to.href;
+      });
+    }
+
+    function put(link, html) {
+      var fresh = document.createElement("div");
+      fresh.innerHTML = html;
+      fresh.querySelectorAll("[data-length-part]").forEach(function (part) {
+        document.querySelector('[data-length-part="' + part.getAttribute("data-length-part") + '"]').innerHTML = part.innerHTML;
+      });
+      shown = link;
+      lay();
+      comeBack(link);
+      if (!form) return;
+      form.hidden = steps.hidden = !times.querySelector("[data-book-day]");
+      // The form's other scripts hear it as a field that changed: no start is ticked now.
+      var field = form.querySelector('[name="length"]');
+      field.value = minutes(link.search);
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    // A start may have gone since the parts were fetched. Not once one is ticked: the server refuses one that has gone.
+    function refresh(link, before) {
+      get(link).then(function (html) {
+        if (html !== before && shown === link && wanted === link && !times.querySelector("input:checked")) put(link, html);
+      }).catch(function () {});
+    }
+
+    function open(link, tapped) {
+      var ready = fetched[link.search];
+      wanted = link;
+      mark(link, true);
+      (ready ? Promise.resolve(ready) : get(link)).then(function (html) {
+        if (wanted !== link) return; // another length was tapped meanwhile
+        mark(link, false);
+        if (tapped) history.pushState(null, "", link.href);
+        var left = shown;
+        put(link, html);
+        if (!fetched[left.search]) get(left).catch(function () {}); // the page's own length, for the way back
+        if (ready) refresh(link, html);
+      }).catch(function () {
+        if (wanted !== link) return;
+        if (day) sessionStorage.setItem("book-day", day);
+        if (tapped) location.assign(link.href); else location.reload();
+      });
+    }
+
+    lengths.addEventListener("click", function (event) {
+      var link = event.target.closest("a");
+      if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return; // opened in a new tab
+      event.preventDefault();
+      if (link === wanted) return;
+      if (link !== shown) return open(link, true);
+      wanted = link; // back to the length still on the page, before the other one came
+      mark(link, false);
+    });
+
+    window.addEventListener("popstate", function () {
+      var asked = minutes(location.search);
+      var link = links.find(function (item) { return minutes(item.search) === asked; }) ||
+        links.find(function (item) { return minutes(item.search) === lengths.getAttribute("data-default"); });
+      if (link !== shown || link !== wanted) open(link, false);
+    });
+
+    // Back to this page as the browser kept it, after a link opened another: its own length again.
+    window.addEventListener("pageshow", function (event) {
+      if (!event.persisted) return;
+      wanted = shown;
+      mark(shown, false);
+    });
+
+    window.addEventListener("load", function () {
+      links.forEach(function (link) { if (link !== shown) get(link).catch(function () {}); });
+    });
+  })();
+</script>
