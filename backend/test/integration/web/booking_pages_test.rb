@@ -27,7 +27,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Free to cancel until 24 hours before the lesson. After that you pay for the lesson in full."
     assert_includes response.body, "Rescheduling is always free, if Daniel accepts the new time."
     assert_includes response.body, "Sun 13 Dec"
-    assert_includes response.body, %(<span class="web-time web-time-shown">9:00 am</span>)
+    start = css_select("a.web-time[data-sign-in-for='2026-12-13T09:00:00+08:00']").sole
+    assert_equal [ "#sign-in", "9:00 am", "9:00 am, sign in to book" ], [ start["href"], start.text, start["aria-label"] ], "a tap opens the sign-in"
+    assert_select "#sign-in form[action='/auth/password'] input[name=return_to][value=?]", "#{PAGE}?length=60"
     assert_includes response.body, %(<s>8:00 am</s>)
     assert_includes response.body, "Sign in to book"
     assert_not_includes response.body, %(name="times[]")
@@ -161,7 +163,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_select "[data-book-picked][hidden] .web-label", "Picked"
       assert_select "[data-book-money-line]"
       assert_select "button[type=submit]", "Book now"
+      assert_select "[data-book-picked-list][data-weekly='Every week from ']"
     end
+    assert_select "[data-book-form][data-sending='Sending your booking']"
     assert_equal [ "me", "Chloe", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
   end
 
@@ -204,7 +208,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(name="learner_id" value="#{learners(:chloe).id}")
     assert_equal "A new child", css_select("input[name=learner_id][value=new]:not([checked]) + span").sole.text
     assert_includes response.body, %(name="child_name")
-    assert_includes response.body, %(<select name="child_birth_year">)
+    assert_includes response.body, %(<select id="book-child-year" name="child_birth_year">)
     assert_includes response.body, %(<option value="2009">2009</option>)
     assert_includes response.body, "Daniel books the court"
     assert_includes response.body, "Book now"
@@ -327,7 +331,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_no_difference([ "Learner.count", "Lesson.count" ]) do
         post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: "new", child_name: "Ethan" }
       end
-      assert_redirected_to PAGE
+      assert_redirected_to "#{PAGE}#book-child-year"
       follow_redirect!
       assert_includes response.body, "Choose Ethan&#39;s birth year."
 
@@ -428,10 +432,12 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       sign_in_as_lisa
       post "#{PAGE}/book", params: { length: "90", times: [ "2026-12-16T07:30:00+08:00" ], repeat: "1", learner_id: "new",
                                      child_name: "Ethan", note: "Backhand please", location_name: "Kallang" }
-      assert_redirected_to "#{PAGE}?length=90"
+      assert_redirected_to "#{PAGE}?length=90#book-child-year"
       follow_redirect!
     end
-    assert_equal 1, css_select("[role=alert]").size
+    assert_equal "Choose Ethan's birth year.", css_select("[role=alert]").sole.text, "beside the field, not at the top too"
+    assert_equal %w[true book-error], css_select("select#book-child-year").sole.then { [ _1["aria-invalid"], _1["aria-describedby"] ] }
+    assert_select ".web-book-child #book-error"
     assert css_select("input[value='2026-12-16T07:30:00+08:00']").sole.key?("checked")
     assert css_select("input[name=learner_id][value=new]").sole.key?("checked")
     assert css_select("input[name=repeat]").sole.key?("checked")
@@ -441,6 +447,54 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
     at_sample_time { get PAGE }
     assert_not css_select("input[name=repeat]").sole.key?("checked"), "only the page after the refusal keeps them"
+  end
+
+  test "a time Lisa has asked for already is marked, can't be picked again and is never suggested" do
+    asked = "2026-12-16T18:00:00+08:00"
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ asked ] }
+      get PAGE, params: { wanted: "2026-12-16T18:30:00+08:00" }
+    end
+    marked = css_select("#day-2026-12-16 button[data-taken]").find { _1.text.include?("You asked for this") }
+    assert_equal [ "6:00 pm", "You asked for this" ], marked.css(".web-time-words > span").map(&:text)
+    said = "You've already asked for that time. It is on Home, under \"Waiting for your coach\"."
+    assert_equal said, marked["data-taken"]
+    assert_empty css_select("input[value='#{asked}']"), "nor under Suggested"
+    assert_equal said, css_select("#day-2026-12-16 button[aria-label='6:30 pm, not free']").sole["data-taken"], "one that overlaps it is refused too"
+    assert_select "#day-2026-12-16 input[value='2026-12-16T19:00:00+08:00']"
+    assert_select "#day-2026-12-23 input[value='2026-12-23T18:00:00+08:00']"
+
+    # The words name a place that is there.
+    at_sample_time { get "/home" }
+    assert_includes response.body, "Waiting for your coach"
+    # Signed out, or as anyone else, it is still a free time: a request doesn't hold it.
+    at_sample_time { delete "/auth"; get PAGE }
+    assert_select "#day-2026-12-16 a.web-time[data-sign-in-for='#{asked}']"
+  end
+
+  test "a weekly lesson Lisa has asked for marks its time in every week" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-16T18:00:00+08:00" ], repeat: "1" }
+      get PAGE
+    end
+    %w[2026-12-16 2026-12-23].each { |day| assert_select "#day-#{day} button[data-taken] .web-time-note", "You asked for this" }
+  end
+
+  test "a day whose every free time Lisa has asked for is left out, as any day with nothing to pick" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-16T18:00:00+08:00" ] }
+      get PAGE
+      left = css_select("#day-2026-12-16 input").map { _1["value"] }
+      assert left.any?
+      left.each { |time| post "#{PAGE}/book", params: { times: [ time ] } } # one that now overlaps another is refused
+      get PAGE
+    end
+    assert_select "#day-2026-12-16", { count: 0 }, "asking again would be refused"
+    assert_select "[data-day='day-2026-12-16']", count: 0
+    assert_select "#day-2026-12-23"
   end
 
   test "with no free times at all, the page says what to do: a custom time, or a message" do
@@ -614,9 +668,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     with_payments do
       at_sample_time do
         sign_in_as_lisa
-        post "#{PAGE}/book", params: { day: "2026-12-16", starts: "07:15", minutes: "75" }
+        post "#{PAGE}/book", params: { day: "2026-12-16", starts: "07:15", minutes: "75", learner_id: learners(:chloe).id, note: "Backhand" }
         assert_select ".web-book-picked li", "Wed 16 Dec, 7:15 to 8:30 am"
         assert_equal %w[2026-12-16 07:15 75], %w[day starts minutes].map { |name| css_select("form#card-ask input[name=#{name}]").sole["value"] }
+        back = css_select("a.web-head-back").sole["href"]
+        assert_equal "#{PAGE}?day=2026-12-16&minutes=75&starts=07%3A15", back, "back to the booking, not to picking the time"
+        get back
+        assert css_select("input[name=learner_id][value='#{learners(:chloe).id}']").sole.key?("checked")
+        assert_equal "Backhand", css_select("textarea[name=note]").sole.text.strip
       end
     end
   end
@@ -719,7 +778,6 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_select ".web-head-back[href=?]", back
 
         get back
-        get "#{PAGE}?day=2026-12-16&starts=07:15&minutes=75"
         assert_select "textarea[name=note]", text: "Bring balls"
         assert_select "input[name=learner_id][value='#{learners(:chloe).id}'][checked]"
       end
@@ -807,6 +865,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get page
       assert_response :ok
       assert_includes response.body, "Waiting for Daniel"
+      assert_select "button[data-busy='Taking it back…']", "Take back request"
       assert_includes response.body, "Tennis lesson with Daniel Reyes"
       assert_includes response.body, "Wednesdays at 7:00 am"
       assert_includes response.body, "Wed 16 Dec"
@@ -836,7 +895,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
   test "signed out, a weekly request's page goes to the home" do
     get "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}"
-    assert_redirected_to "/home"
+    assert_redirected_to student_home_page_path(return_to: request.path)
     post "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}/take_back"
     assert_redirected_to "/home"
     assert_equal "waiting_for_coach", recurring_series(:sarah_koh_wednesdays).reload.status
@@ -903,11 +962,11 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "For example, your condo court"
       with_places do
         post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id, location_name: "Condo court" }
-        assert_redirected_to PAGE
+        assert_redirected_to "#{PAGE}#book-place"
         follow_redirect!
       end
     end
-    assert_includes response.body, "Pick the place from the suggestions."
+    assert_includes css_select("details.web-pick[open] #book-error").sole.text, "Pick the place from the suggestions."
     assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
   end
 

@@ -325,7 +325,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
   test "not found: someone else's lesson or request; signed out goes home" do
     other = lessons(:alex_next_sunday)
     get "#{page}/move"
-    assert_redirected_to "/home"
+    assert_redirected_to student_home_page_path(return_to: request.path)
     post "#{page}/move"
     assert_redirected_to "/home"
     at_sample_time do

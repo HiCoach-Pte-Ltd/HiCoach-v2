@@ -1,6 +1,10 @@
 <%# One start (Student::BookingPage::Start), on its day or among the suggested ones; a suggested start is on its
     day too, and _starts_script keeps the two ticked alike. Locals: start, pick, kept, as _day has them. %>
-<% if !start.free %>
+<% if start.asked %>
+  <button type="button" class="web-time web-time-taken" data-taken="<%= start.taken_line %>">
+    <span class="web-time-words"><span><%= start.label %></span><span class="web-time-note"><%= Student::BookingPage::ASKED_WORDS %></span></span>
+  </button>
+<% elsif !start.free %>
   <button type="button" class="web-time web-time-taken" data-taken="<%= start.taken_line %>"
           aria-label="<%= start.label %>, not free"><s><%= start.label %></s></button>
 <% elsif pick %>
@@ -14,5 +18,5 @@
     </span>
   </label>
 <% else %>
-  <span class="web-time web-time-shown"><%= start.label %></span>
+  <a class="web-time" href="#sign-in" data-sign-in-for="<%= start.value %>" aria-label="<%= start.label %>, sign in to book"><%= start.label %></a>
 <% end %>

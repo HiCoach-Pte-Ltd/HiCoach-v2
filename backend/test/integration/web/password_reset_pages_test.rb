@@ -40,7 +40,7 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
   test "the emailed code and a new password sign Lisa in, where she came from" do
     ask(LISA)
     assert_select "p[role=status]", /If lisa.moh@example.sg has a HiCoach password, a code is on its way\s+to it. The code lasts 15 minutes./
-    assert_select "input[name=code][autocomplete=one-time-code][inputmode=numeric][maxlength='8']"
+    assert_select "input[name=code][autocomplete=one-time-code][inputmode=numeric]:not([maxlength])"
     assert_select "#code-rule", "8 digits."
     assert_select "input[name=password][autocomplete=new-password][minlength='8']"
     assert_select "#password-rule", "8 characters or more."
@@ -142,6 +142,12 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     jar = ActionDispatch::Request.new(Rails.application.env_config.dup).cookie_jar
     jar.encrypted[name] = { value: { "session_id" => SecureRandom.hex(16), "user_id" => user.id } }
     cookies[name] = jar[name]
+  end
+
+  test "a code pasted with spaces around it or in it is the same code" do
+    ask(LISA)
+    finish(" #{emailed_code.insert(4, " ")}\n")
+    assert signed_in_as_lisa?
   end
 
   test "a cookie from before this was built signs a password account out once, and it stays in after signing in again" do

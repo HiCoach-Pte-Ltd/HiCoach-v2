@@ -68,7 +68,10 @@
     <% end %>
   </section>
 <% when "reported", "dealt_with" %>
-  <p class="admin-hint"><%= @view == "reported" ? %(Someone in the chat pressed "Report", and nobody has marked it dealt with yet. Newest first.) : "Reports staff have marked as dealt with, most recent first." %></p>
+  <p class="admin-hint"><%= @view == "reported" ? %(Someone in the chat pressed "Report", and nobody has marked it dealt with yet. Oldest first.) : "Reports staff have marked as dealt with, most recent first." %></p>
+  <% if @view == "reported" && @reported_count > Admin::ChatsController::LIST_SIZE %>
+    <p class="admin-hint">Showing the oldest <%= Admin::ChatsController::LIST_SIZE %>. Deal with these to see the rest.</p>
+  <% end %>
   <% if @reports.empty? %>
     <p class="admin-empty"><%= @view == "reported" ? "No reports are waiting." : "No report has been marked as dealt with yet." %></p>
   <% else %>
@@ -88,6 +91,9 @@
       </tbody>
     </table>
     </div>
+    <% if @view == "dealt_with" && @reports.size == Admin::ChatsController::LIST_SIZE %>
+      <p class="admin-hint">The last <%= Admin::ChatsController::LIST_SIZE %> are shown. An older one is on its chat's page.</p>
+    <% end %>
   <% end %>
 <% else %>
   <%= form_with url: admin_chats_path, method: :get, class: "admin-inline-form" do %>
