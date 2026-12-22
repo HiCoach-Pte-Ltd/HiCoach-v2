@@ -11,6 +11,10 @@ module Web
     # The money line is asked for again as starts are picked: its own count too.
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
                only: :money, name: "money"
+    # Opening the page asks for the other three lengths, and each change of length asks again: its own count,
+    # four for each page a person could open.
+    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+               only: :times, name: "times"
     # So the reviews can't be read in bulk, as Find a coach can't.
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
                only: :reviews, name: "reviews"
@@ -38,6 +42,19 @@ module Web
       flash.keep(:book_kept) if flash[:book_card_declined]
       # Coming back from the custom time isn't a new view.
       count_view unless @custom
+    end
+
+    # GET /:slug/times?length=90&wanted=...: the parts of the page that depend on the length, which the page puts in
+    # place as the length changes. Not a new view of the page.
+    def times
+      page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length],
+                                                              wanted: read_times(params[:wanted]).compact)
+      state = page.state
+      return head(:not_found) unless %i[open signed_out].include?(state)
+
+      # Several of these are on their way at once: none may put back the session cookie from before a sign-in or a booking.
+      request.session_options[:skip] = true
+      render partial: "length_parts", locals: { page: page, pick: state == :open }
     end
 
     # GET /:slug/reviews?page=2 (spec, "Find a coach, 14 Dec 2026"): every review of the coach that shows,

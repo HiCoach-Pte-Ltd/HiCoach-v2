@@ -798,7 +798,7 @@ button.web-head-back { background: none; border: 0; }
   .web-day-row { grid-auto-flow: row; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; }
 }
 .web-day-row[hidden], .web-book-day[hidden] { display: none; }
-:not(.web-sheet) > .web-day-row + [data-day-times] { margin-top: var(--space-5); }
+:not(.web-sheet) > .web-length-part > .web-day-row + [data-day-times] { margin-top: var(--space-5); }
 .web-day-pick {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 0;
   background: var(--paper); border: 1px solid var(--grey); border-radius: var(--radius-md); color: var(--ink); cursor: pointer;
@@ -1033,8 +1033,13 @@ button.web-head-back { background: none; border: 0; }
 .web-lengths { margin-top: 0; }
 .web-lengths .web-switch-item { min-width: 0; padding: var(--space-1); text-align: center; }
 .web-lengths .web-switch-item[aria-current] { color: var(--ink); }
-/* A length was tapped and its page is opening: the old length's price and times can't be picked. */
-.web-lengths[aria-busy] ~ .web-book-price, .web-field:has(> .web-lengths[aria-busy]) ~ * { opacity: 0.5; pointer-events: none; }
+/* What a change of length puts in place: its contents are laid out as if they were the box's own. */
+.web-length-part { display: contents; }
+.web-length-price { display: flex; flex-direction: column; gap: var(--space-2); }
+.web-booking > .web-length-part > * { margin-top: 0; margin-bottom: 0; }
+/* A length was tapped and its times aren't here yet: the old length's price and times can't be picked. */
+.web-lengths[aria-busy] ~ .web-length-price, .web-field:has(> .web-lengths[aria-busy]) ~ *,
+.web-field:has(> .web-lengths[aria-busy]) ~ .web-length-part > * { opacity: 0.5; pointer-events: none; }
 
 .web-book-form { gap: var(--space-5); }
 /* A field the page opens at, or the browser says is missing: its name shows too, under the steps. */
@@ -1113,6 +1118,7 @@ a.web-time { text-decoration: none; }
    screen while the booking form scrolls, so the way to the end is always in sight. */
 .web-booking { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-booking > * { margin-top: 0; margin-bottom: 0; }
+.web-booking > .web-steps[hidden], .web-booking > .web-book-form[hidden] { display: none; }
 .web-steps { display: flex; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .web-step { flex: 1; min-width: 0; padding-top: var(--space-2); border-top: 4px solid var(--line); color: var(--grey); font: 500 14px/20px var(--font-body); }
 .web-step[aria-current] { border-color: var(--emerald-500); color: var(--ink); font-weight: 600; }

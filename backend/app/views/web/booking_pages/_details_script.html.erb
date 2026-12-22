@@ -72,6 +72,11 @@
     form.addEventListener("input", rows);
     form.addEventListener("change", function (event) {
       rows();
+      // Another length: the picks are cleared, so the money line for them goes at once, and one on its way isn't put in.
+      if (event.target.name === "length") {
+        asked++;
+        money.textContent = form.getAttribute("data-money-general");
+      }
       if (sent.indexOf(event.target.name) >= 0) later();
     });
     form.addEventListener("invalid", function (event) {
@@ -79,7 +84,8 @@
       if (row) row.open = true;
     }, true);
 
-    form.addEventListener("click", function (event) {
+    // On the document: with no free start for a length, "Custom time" is outside the form (_length_none).
+    document.addEventListener("click", function (event) {
       var link = event.target.closest("[data-book-keep]");
       if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;
       event.preventDefault();
