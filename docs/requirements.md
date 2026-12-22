@@ -1620,6 +1620,7 @@ Built so far (8 Dec 2026), the server side of a one-off class for the coach (pla
 
 - A class starts on the hour or half hour and runs 30 minutes to 3 hours, as a lesson link does (Recommended). It can't be made for a time a confirmed lesson, a recurring class or a holiday takes; outside the coach's weekly hours or busy in Google Calendar only warns.
 - The title is up to 60 characters, the place up to 120, the description up to 600 and the prerequisite up to 300.
+- The coach can change the title and the description after making the class, until it is over: "Edit title and description" on the class's screen, with the same limits. For a week of a weekly class they also pick "Just this class" or "This and all future classes", as when cancelling; weeks already past keep theirs. Nothing else about the class changes, and nobody is told. Notices already sent keep the title they were sent with. (Recommended: Claude's choice, 23 Dec 2026)
 - A new class's form starts with the coach's usual rates (below). Until the coach sets them it starts with the rates, size and minimum of their last class in that sport, or with the sport's hourly rate for one student.
 - The class's address is `hicoach.app/g/` and a code like a lesson link's. The ready-made message reads "Hi, I'm running a tennis group class: Wed 16 Dec, 8:00 am at Kallang Tennis Centre, for up to 4 students. See the details and join here: hicoach.app/g/K7QM4-XP2RD".
 
